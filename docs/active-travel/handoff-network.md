@@ -2531,3 +2531,401 @@ above.
 The scripts are in the scratchpad, read only and run under `nice`: `n9/run9.py`, `n9/sum9.py`, `n9/show.py`,
 `n9/post9.sh`, `n9/bake5.sh`, `n9/samefiles.py`, `n9/walks9.py`, `n9/loosetrack.py`, `n9/check5.py`, `n8/marks.py`,
 and `n9/beside_check2.py` (the orchestrator's reader, copied). Nothing is packed, pinned, pushed or merged.
+
+## 9 December 2026: loose joins across water refused, across tracks measured, a missing fence layer, and two islands (measured, not baked)
+
+The orchestrator checked the fifth bakes and asked for three things, the first two small:
+
+1. A missing `fence` layer must stop the bake, with a test.
+2. The bake's own loose joins across a track, water or a barrier:
+   - leave trams, light rail in a street, and the fences, walls, retaining walls, hedges and guard rails, and give the counts;
+   - across heavy rail, metro and light rail in its own corridor, measure before anything changes. Sort each join into a
+     mapped crossing within a few metres, an end on a structure, or the rest; for the rest, measure what refusing them
+     would do;
+   - across water, list every join, say whether a bridge or culvert carries a road or path there, and refuse those with none.
+3. Find why footway nodes are joined to nothing at two counted places, by the Southern Cross Bridge's path in Melbourne and
+   at Craigend Street in Sydney, and propose the mend.
+
+It also asked what `no_walk` costs a bake in time and memory. Everything here was measured in scratch, under `nice`,
+on the fifth bakes' states and on `city5`'s tiles. Nothing was baked into a city folder, packed, pinned, pushed or
+merged.
+
+The commits:
+
+- 7693e00: a missing `fence` layer stops the state (1);
+- ce0fbe8: no loose join across water without a bridge, culvert or pier near (2). It also splits `join_loose` into choosing
+  the joins (`loose_joins`) and laying them, so that a scratch runner can record or filter the choice. That split changes
+  nothing: the recording run laid 359,687 and 633,693 loose joins, the fifth bakes' counts.
+
+This section is the commit after them. There are 240 tests and all pass.
+
+### A missing fence layer stops the state (7693e00)
+
+`paths.state` now begins by checking the layers. Where they have no `fence` layer, it stops with "the layers have no
+fences, walls or ditches: delete osm/layers.pkl to extract them again", as bake.py says for signs. `bake.py` reaches the
+network through `paths.bake`, which calls `state`, so a full bake stops there too. The test gives `state` layers without
+the layer and checks the message.
+
+ce0fbe8 adds a second guard of the same kind. A state made between ca5f5fc and ce0fbe8 has NOWALK but not WATERX (below),
+and `build` stops on such a state with "the state has no WATERX, the bridges and culverts over water: make it again with
+paths.py state". The fifth bakes' states are such states; the scratch runs here add WATERX to them from the layers.
+
+### The bake's loose joins that cross a track, water or a barrier
+
+`join_loose` joins a loose end to the nearest walked line within 10 m. In the fifth bakes it laid 359,687 such joins in
+Sydney and 633,693 in Melbourne. Of them, 1,375 and 1,581 cross a track, water or a barrier on the ground. The joiner of
+rule 1 refuses those; `join_loose` did not. They fall into three groups with no overlap:
+
+| the loose joins that cross | Sydney | Melbourne |
+|---|---|---|
+| a railway or tram track | 448 | 861 |
+| water, and no track | 104 | 42 |
+| only a fence, wall, retaining wall, hedge or guard rail | 823 | 678 |
+
+The full lists are in [loose-joins.md](loose-joins.md): every join across water, and a dozen of each kind across a track.
+
+**Fences, walls, retaining walls, hedges and guard rails: left as they are.** The joins that cross only these
+number 823 in Sydney and 678 in Melbourne. By what they cross (a join may cross more than one):
+
+| crossed | Sydney | Melbourne |
+|---|---|---|
+| fence | 490 | 483 |
+| retaining wall | 212 | 92 |
+| wall | 78 | 107 |
+| guard rail | 42 | 27 |
+| hedge | 24 | 10 |
+
+On the aerial tiles the orchestrator found these to be a house's path meeting the footpath, or steps. `join_loose`
+lays them as before. Rule 1's joiner still refuses them.
+
+#### Across water: refused unless a bridge, culvert or pier is near (ce0fbe8)
+
+`water_crossings` collects what carries a road or path over water, from the layers:
+
+- every road or path way tagged as a bridge that crosses a waterway's line, a drain or ditch, or a water area;
+- every culvert (a waterway's line, drain or ditch in a tunnel) that a road or path way crosses;
+- every pier, breakwater and quay (the `pier` layer).
+
+That makes 7,358 in Sydney and 4,681 in Melbourne. The state keeps them as WATERX. `loose_joins` now lays a join across
+water only where, at every point it crosses water, one of them lies within WATER_NEAR, 10 m. A refused join gets no
+second choice, the same as a join refused for crossing a carriageway, so its end stays loose.
+
+**The piers are my own reading.** The request named bridges and culverts. I added the piers after 13 of the joins that
+would have been refused turned out to start on a pier or within 3 m of one.
+
+| loose joins across water | Sydney | Melbourne |
+|---|---|---|
+| joins (crossings by kind: water's edge, stream, drain, ditch) | 104 (64, 29, 19, 2) | 42 (16, 24, 0, 2) |
+| a bridge, culvert or pier within 5 m; 10 m; 15 m; 20 m | 47; 54; 57; 59 | 25; 34; 34; 34 |
+| kept (within 10 m) | 54 | 34 |
+| refused | 50 | 8 |
+| refused: from steps that run into the water | 22 | 1 |
+| refused: with an end inside a water area | 29 | 3 |
+| refused: across a stream, drain or ditch only | 13 | 1 |
+| refused: how far the nearest bridge, culvert or pier lies, median | 107 m | 61 m |
+
+In Sydney 22 of the 50 refused joins start from steps that run down into the water and stop there, within 10 m of a
+path on the shore. Of the 13 across a stream, drain or ditch only, six join a bush track or path on one bank to one on the
+other, with nothing mapped to carry it. The other seven touch a street's footpath or crossing that the bake laid, and
+these look wrong to refuse:
+
+- four join the bake's own footpaths and crossings at a street corner where a mapped drain, stream or ditch comes close:
+  Merlin and Hugh Terraces (−33.91420, 150.84107), Mitchell Street and Waters Road (−33.81875, 151.19665), and both
+  sides of The Crescent (−34.03160, 151.03729);
+- three join a path to such a footpath: at Minnamurra Drive, Denman Parade and Cassia Street.
+
+At two of the seven a street or path crosses the creek's line on the ground within 6 m, with no culvert mapped:
+Minnamurra Drive (0.1 m) and Mitchell Street (5.5 m). Melbourne has one such join, between two of Findon Road's
+footpaths across a ditch (−37.63827, 145.03445). Melbourne's other seven cross a water area's edge:
+
+- two paths at −37.82522, 144.97596 joined to a third;
+- a pair of paths at −37.71208, 144.92932, joined each way;
+- steps at −37.81322, 145.01531;
+- a track and a path at −37.76626, 145.35680;
+- a path and a footpath at −38.07216, 145.13803.
+
+A join whose two ends are both the bake's own footpaths or crossings along a street could be let across a drain, stream
+or ditch, since the street itself is the evidence that people pass. I have not changed this; it is open question 2.
+
+**Its effect on the walking network.** The orchestrator's reader and my reach check, from `city5/p` to the same tiles
+without the 50 and 8 joins (how this is measured is under "What refusing them would do" below):
+
+| the water refusal, from city5 | Sydney | Melbourne |
+|---|---|---|
+| links closed | 52, 0.34 km | 8, 0.05 km |
+| the model's walkers on them before | 81 people-km a weekday; 2 links at 1,000 or more | 12 people-km; none at 300 or more |
+| pieces cut from the main one | 2, 0.349 km | 0 |
+| stations' nodes (stations.json) and marked stops no longer on the main piece | 0 | 0 |
+| new dead ends | 53, 1.4 km, median 12 m | 8, 0.2 km, median 15 m |
+| places measured from | 87 | 14 |
+| the worst walk from each, longer by: median | 18.8 m | 54.5 m |
+| places with a walk over 100 m longer (not a new dead end) | 26 (6) | 6 (2) |
+| the same, leaving out the new dead ends at both ends of the walk | 2 of 32 | 0 of 6 |
+
+The two busiest links closed carry 1,521 walkers a weekday each in the model. They are joins from two flights of steps
+that run into the harbour at Pyrmont (1270364016 and 1270364017, −33.86256, 151.19591) to the Pyrmont Park harbour
+walkway. The model walks people down the steps, from their foot in the water 7.6 and 8.8 m to the walkway. The larger
+piece cut, 0.343 km around −33.96081, 150.96569, hung on two paths (1339445599, 1339445603) joined each way across a
+stream, 312 m from any crossing. In Sydney five more joins have a bridge, culvert or pier within 20 m but not 10, such
+as the footways 38099898 and 38418249 across a stream at −34.07583, 150.80347, 20.5 m from a footbridge. In Melbourne
+no join lies in that band.
+
+#### Across a track: sorted and measured, nothing changed
+
+The track crossed sorts the 448 joins in Sydney and the 861 in Melbourne first:
+
+- **Tram tracks**, all of them: left alone.
+- **Light rail in a street**, left alone. That means either `embedded=yes` (no line in either city is tagged so) or a
+  carriageway or pedestrian street (class 7 or below, on the ground) running within 20° of the track, within 12 m of
+  where the join crosses it. Of the 124 light rail crossings in Sydney, 26 have such a street within 4 m and 81 within
+  12 m; I took 12 m, to keep the stops in a street's median that the orchestrator saw on the imagery. The 81 are on
+  the Parramatta line (32), the CBD and South East line (35), the Inner West line (8, all on Hay Street in Haymarket,
+  where it runs along the pedestrian street) and track with no name (6). The other 43 lie in an own corridor:
+  Parramatta 14, CBD and South East 7, no name 22.
+- **Everything else**: heavy rail, metro, and light rail in its own corridor. In Sydney that is 332 joins across rail,
+  36 across light rail and 17 across the metro. In Melbourne it is 281 across rail and 2 across narrow gauge. These I
+  sorted as asked:
+  - **a mapped crossing within 5 m:** a `railway=crossing` or `railway=level_crossing` node within 5 m of where the join
+    crosses the track, or a mapped way on the ground that crosses the same track there. The nodes are read from the PBF,
+    since the layers do not keep them;
+  - **an end on a structure:** either end's line is on a bridge or in a tunnel, or its way has a `layer` or `level` other
+    than 0, or either end stands inside a `building=train_station` outline;
+  - **the rest.**
+
+| loose joins across a track | Sydney | Melbourne |
+|---|---|---|
+| tram | — | 578 |
+| light rail in a street | 63 | — |
+| a mapped crossing within 5 m (within 10 m) | 13 (20) | 10 (20) |
+| an end on a structure | 187 | 109 |
+| the rest | 185 (rail 158, light rail 26, metro 1) | 164 (rail 163, narrow gauge 1) |
+
+**The structures need a second look.** The orchestrator's false join, platform to platform across the metro's tracks
+at −33.92279, 151.06795, is in this group and not in "the rest". Its two paths (1181507799, 1181507803) are 8 m stubs
+tagged `level=-1`, and a level counts as a structure. A `level` is counted within a building, though, so a platform in
+a cutting is `level=-1` at the track's own height. I sorted the 187 and 109 again, against the `layer` of the track crossed:
+
+| "an end on a structure", by what makes it one | Sydney | Melbourne |
+|---|---|---|
+| a bridge or tunnel on an end's line | 5 | 2 |
+| an end's way with a layer other than the track's | 72 | 51 |
+| inside a station building's outline (and none of the above) | 18 | 11 |
+| a level alone, or a layer equal to the track's | 92 (52 below the ground, 35 above, 5 other) | 45 (38 below, 7 above) |
+
+The last row holds the doubtful ones. In Melbourne most of them join two footways tagged `layer=-1` and `level=-1`
+across a track at `layer=-1`, as at a station in a trench. One pair is named "Platform 2" and "Platform 3"
+(−37.82658, 145.05845). The angle does not tell them apart from a subway under the tracks. In 129 of the 137, an end's
+way meets the track at 60° or more, because a platform's stub ends square to the track, just as a subway's gap does.
+A dozen of each city's are in loose-joins.md. So I measured three refusals:
+
+- **C**, the rest;
+- **E**, the rest and the level-only joins below the ground: every `level` on their ends negative, as on a platform in a
+  cutting (52 in Sydney, 38 in Melbourne);
+- **D**, the rest and every level-only join.
+
+**What refusing them would do.** I first ran the bake from the fifth bakes' states with the joins refused. But M's
+model held the machine at a load of 100 to 150, at nice 5 and 10. My runs went to nice 20, because zsh adds 5 to a
+background job, and they moved at about 1% of a core a worker. So I measured instead on `city5/p` itself. A refused
+join's links are taken out of the tiles as they are read: every link the bake laid itself whose two ends lie on the
+join's line from its loose end to the point it joined, within 0.16 m. The links taken out measure within 11 m of the
+joins' own length in every case: in Sydney's C, 1,715.8 m against 1,709.5 m. That leaves the far line split where the
+join met it, and any knock-on effect on later steps is missed. Melbourne's bake with the water refusal did finish
+(B, 95 min). From city5 to B, the orchestrator's reader and my reach check agree with the filtered measure on:
+
+- the pieces cut;
+- the stations' nodes and marked stops;
+- the new dead ends: 8, 0.2 km, median 15 m.
+
+The real run measures from 12 places, not 14, because it does not split the far line. Its walks lengthen a little
+less: 129 pairs over 30.5 m against 174, and a median worst of 31.9 m against 54.5 m. So the walk figures below lean
+long. Each is measured from the tiles with the water refusal, the same way, to the tiles with each refusal added:
+
+| Sydney | C: the rest | E: and level-only below | D: and every level-only |
+|---|---|---|---|
+| joins refused | 185 | 237 | 277 |
+| links closed | 185, 1.38 km | 237, 1.77 km | 279, 2.05 km |
+| the model's walkers on them before: people-km a weekday; links at 1,000 or more | 189; 8 | 214; 8 | 234; 8 |
+| pieces cut from the main one | 2, 0.015 km | 5, 0.058 km | 7, 1.038 km |
+| stations' nodes (stations.json) no longer on the main piece | 0 | 0 | 2 |
+| marked stations and stops no longer on the main piece | 0 | 0 | 2 stations |
+| new dead ends | 185, 1.3 km, median 6 m | 237, 1.7 km, median 6 m | 279, 2.0 km, median 6 m |
+| pairs of nodes: walks over 30.5 m longer; not reached within 300 m more | 12,720 of 60,225; 554 | 16,149 of 73,787; 2,035 | 18,753 of 86,161; 2,779 |
+| places measured from; the worst walk from each, longer by: median, nine in ten within | 266; 64.2 m, 120.6 m | 330; 65.2 m, 145.0 m | 390; 64.2 m, 180.4 m |
+| places with a walk over 100 m longer | 45 | 65 | 82 |
+| the same, leaving out the new dead ends at both ends | 8 of 75 | 11 of 87 | 14 of 104 |
+
+| Melbourne | C: the rest | E: and level-only below | D: and every level-only |
+|---|---|---|---|
+| joins refused | 164 | 202 | 209 |
+| links closed | 164, 1.13 km | 202, 1.42 km | 209, 1.46 km |
+| the model's walkers on them before: people-km a weekday; links at 1,000 or more | 124; 3 | 143; 3 | 146; 3 |
+| pieces cut from the main one | 3, 0.166 km | the same | the same |
+| stations' nodes (stations.json) no longer on the main piece | 0 | 0 | 0 |
+| marked stations and stops no longer on the main piece | a station's, a stop | the same | the same |
+| new dead ends | 163, 2.3 km, median 10 m | 200, 2.9 km, median 10 m | 207, 3.2 km, median 10 m |
+| pairs of nodes: walks over 30.5 m longer; not reached within 300 m more | 12,459 of 48,463; 609 | 13,397 of 56,131; 609 | 13,614 of 57,848; 609 |
+| places measured from; the worst walk from each, longer by: median, nine in ten within | 227; 98.8 m, 259.2 m | 271; 93.8 m, 258.5 m | 279; 96.5 m, 244.9 m |
+| places with a walk over 100 m longer | 108 | 118 | 126 |
+| the same, leaving out the new dead ends at both ends | 17 of 45 | 18 of 52 | 18 of 53 |
+
+**D is too much.** The level-only joins above the ground are mostly footbridges and concourses whose paths carry
+`level=1` and no bridge tag. Refusing them cuts 0.967 km of 156 links from the main piece at Central (−33.88387,
+151.20741), through two `level=1` footways over the tracks (1116723935 to 1116723947, and 1116723955 to 1541145898).
+It also takes two stations' nodes off the main piece. Station 216010's is at −33.83681, 150.99233, on a `level=1`
+footway (995149920). Station 275020's is at −33.74570, 150.67158, on `level=0;1` (221320595).
+
+**E adds little to C.** In Sydney it cuts three more short pieces:
+
+- 18 m of 7 links at −33.71214, 150.31199, where a `level=-1;0` footway (1088715804) meets steps (842310637) across the
+  tracks;
+- two 12 m platform stubs at `level=-1` in the cutting at −33.90730, 151.18083 (1206769699, 1206769700).
+
+In Melbourne it cuts nothing more. It refuses the orchestrator's false metro join, and Melbourne's pairs of platforms
+in a trench.
+
+**What C costs.** In Sydney, C takes two links of 10 m and 4 m from the main piece at −33.90120, 151.18527. They are
+footways 1206043090 to 1206043092, joined across the tracks in a chain. In Melbourne it cuts three pieces:
+
+- 99 m of 10 links at −37.84935, 145.01221, with a stop's node (−37.84932, 145.01249). That piece reached the rest only
+  by two joins between two stops' stubs, 6.2 m across the tracks (nodes 2273616497 and 4113380572);
+- 54 m and 13 m at −37.84129, 145.26766, with Bayswater station's marked node (−37.84174, 145.26812). These reached
+  the rest only by joins from two footways (1460772493, 1485871753) across the tracks and a retaining wall to the
+  Ringwood–Belgrave Rail Trail.
+
+Both places want a look on the imagery before C is laid.
+
+The busiest links C closes carry 1,521 walkers a weekday each in the model, and each lies within 64 m of a station's
+node, as the orchestrator expected. In Sydney there are eight:
+
+- one at Pendle Hill (−33.80109, 150.95596);
+- one at Westmead (−33.80845, 150.98785);
+- two at Wentworthville (−33.80703, 150.97224);
+- three at Penrith (−33.75014, 150.69648);
+- one 42 m from Central's Chalmers Street stop (−33.88399, 151.20793).
+
+In Melbourne there are three, at Blackburn (−37.82007, 145.15012). From a place that is not a new dead end, the worst
+walk C lengthens is 459.8 m longer in Sydney (−33.92817, 151.15391). In Melbourne two places at Bayswater are not
+reached at all, and the next worst is 438.2 m longer (−37.85027, 144.88514).
+
+### The two islands (3)
+
+M's two places are pieces of the walking network with no link to the rest. Each piece's links join one another, but no
+edge goes in or out. Both are in city4 and city5 alike. Neither is a car park or a join's doing: each piece is the bake's
+own footpaths and crossings, laid where the tags of the street they belong to say nothing.
+
+**Craigend Street, Sydney.** The counted place is "Craigend Road, South side, between Nimrod Street and Surry Street"
+(−33.876462, 151.223381). The island is the footpaths and crossings of Royston Street (−33.87659, 151.22297): 40 nodes,
+52 links, 0.35 km, a short street whose only way out is onto Craigend Street. There Craigend Street is a `primary_link`
+(790232278, `layer=1` over William Street's tunnel) with no sidewalk tag. The bake infers a footpath beside streets of
+classes 2 to 5 but not beside links. A link's edge is walked only where a tag says so, and none does. So nothing is walked
+along Craigend Street's south side, the side the City of Sydney counts. Royston Street's footpaths turn its corners and
+meet only each other. The piece has no loose end for `join_loose` to join. The mapped sidewalk on Craigend Street's
+north side (1463837184) passes 11 m away across the carriageway, and the main piece's nearest node is 38 m off.
+
+**Southern Cross Bridge, Melbourne.** The counted path is the Bourke Street Footbridge's ramp (−37.817752, 144.950348),
+which is on the main piece. The island beside it is the footpaths and crossings of Bourke Street's last 45 m
+(−37.81789, 144.95046): 21 nodes, 29 links, 0.11 km. There Bourke Street ends under the footbridge, at Wurundjeri Way
+(trunk, `foot=no`, `sidewalk=no`). That stretch is mapped in four short pieces (780439481, 1274774679, 1499827775,
+1499827776, 9 to 14 m, two of them `covered=yes`) with no sidewalk tag. The piece before them is tagged
+`sidewalk:left=separate` and `sidewalk:right=no`, and its mapped sidewalk ends about 14 m short of them. So the bake
+infers footpaths on both sides of the four pieces, and they close into a ring with crossings. Of its three loose ends, one has
+the main piece within 18 m (14.6 m), but that join would cross Wurundjeri Way's carriageway, which the joiner refuses.
+The other two have nothing within 18 m at their height; the footbridge above is 6.5 m higher.
+
+**The mends I propose.** Neither is made here.
+
+1. **Footpaths beside a link a street opens onto.** Lay an inferred footpath beside a link of classes 2 to 5 with no
+   sidewalk tag where a street, lane or pedestrian way meets it between its ends, as beside a street of its class. That
+   is 45 links (5.8 km) in Sydney and 60 (5.6 km) in Melbourne. Craigend Street is one: Surrey Lane, Royston Street
+   (twice) and Nimrod Street meet it between its ends. It would give the counted south side its footpath and join
+   Royston Street to Nimrod and Surrey Streets.
+2. **Carry a street's sidewalk tags into its untagged pieces.** An untagged piece of a street takes the sidewalk tags of
+   the next piece of the same name and class. On Bourke Street the four pieces would then have no footpath on the left
+   (`separate`) and a walked edge on the right (`no`) where not covered, as on the piece before, and the ring would not
+   be laid. This touches up to 1,755 pieces (199 km) in Sydney and 2,655 (233 km) in Melbourne. Where a mapped sidewalk
+   already runs beside them it changes nothing, so it would change much less. I have not measured how much.
+
+Extending the cut-off join (`join_cut_off`, 18 m) to every piece off the main one would not mend Bourke Street, as above.
+Craigend Street has no loose end for it.
+
+**How often.** In city5, outside the main piece, are 3,929 pieces (1,167 km) in Sydney and 4,479 (1,185 km) in
+Melbourne.
+Most of them (3,001 and 2,806) are made mostly of mapped paths. Pieces of 10 nodes or more made mostly of the bake's own
+lines number 159 (234 km) in Sydney and 484 (564 km) in Melbourne. The largest in Melbourne, 392 km, is the Bellarine
+Peninsula's towns, cut off where their roads leave the map; it is left out below. By the two causes above:
+
+| pieces of the bake's own lines off the main one, 10 nodes or more | Sydney | Melbourne |
+|---|---|---|
+| beside a link with no sidewalk tag (cause 1) | 5 | 9 |
+| beside an untagged piece of a street tagged `separate` or `no` (cause 2) | 3 | 12 |
+| with a loose end within 18 m of the main piece | 29 | 65 |
+| with no loose end at all | 71 | 346 |
+
+A piece may fall under more than one row. The pieces with no loose end are mostly small, a median 11 or 12 nodes and
+about 0.1 km: 8.6 km in Sydney and 24.2 km in Melbourne. I looked at the ways around seven in Melbourne. Each lies in
+a street with mapped sidewalks or paths beside it. Six of the streets carry no sidewalk tag: Fitzgerald Road, Australis
+Drive, Main Road, Liberty Parade, Roseleigh Boulevard and Community Hub. Moorna Drive is tagged `sidewalk=both`. The one
+I opened, on Australis Drive, is 92 m of the bake's footpaths, crossings and short joining paths. It rings a junction of
+short pieces of the street, 16 m from the main piece, and the mapped sidewalks pass beside it. I have not traced why
+these rings form, and neither mend touches them.
+
+### What `no_walk` costs a bake (4)
+
+`no_walk` costs a bake about 70 MB and a few seconds. Melbourne's 16.3 GB, the `tiles` step's peak memory footprint,
+does not come from it.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| in the state, made from the layers: NOWALK; WATERX | 41,434 lines, under 0.1 s; 7,358, 1.6 s | 73,702 lines, 0.6 s; 4,681, 0.4 s |
+| in the state's pickle | 9.0 MB; 0.7 MB | 10.8 MB; 0.4 MB |
+| in memory, unpickled, with their search trees | 43 MB + 7 MB | 60 MB + 9 MB |
+| the fifth bake's peak memory footprint, for scale | 9.6 GB | 16.3 GB |
+
+The memory was measured in a fresh process that loaded only NOWALK and WATERX and built their two trees. For the time,
+Melbourne ran twice side by side from the same state at ce0fbe8, once as it stands (B) and once with NOWALK and WATERX
+emptied (N), under the same load. Their logs agree to within a few seconds through every step that reads NOWALK:
+
+| step, seconds | B | N |
+|---|---|---|
+| the loose joins chosen (the water and crossing checks) | 84.4 | 79.9 |
+| the cut-off joins (rule 2) | 43.1 | 43.1 |
+| rule 1 | 38.9 | 39.1 |
+| everything to the end of rule 1 | 757.3 | 748.2 |
+
+Steps that never read NOWALK differ by up to 4 s between the two runs, so the 4.5 s in the loose joins is close to
+noise. After rule 1, nothing reads NOWALK. I stopped N there, because the machine's load (110 to 150) held the tile
+step's workers to about 1% of a core each. Comparing the two runs' whole peaks would have measured only that noise.
+B ran to the end in 95 min. Its peak memory footprint was 17.8 GB, against the fifth bake's 16.3 GB. But B ran beside
+three other runs of mine for part of that time, and its runner keeps a record of every loose join, so the difference
+is not `no_walk`'s.
+
+### What this changes for others
+
+- **`p` tiles:** nothing baked. A bake from ce0fbe8 differs from city5 by the water joins refused above: 50 in
+  Sydney and 8 in Melbourne. Melbourne's, run in scratch (B), shows this. Its `loose ends joined` is 633,685, 8 fewer
+  than city5's, and 13 links differ by tile and id. Those are the eight joins and the lines they had split.
+- **The state:** `paths.py state` adds WATERX beside NOWALK, and stops on layers with no `fence` layer. A state made
+  before ce0fbe8 stops the build, saying to make it again. The fifth bakes' states are such states.
+- **The layers:** unchanged.
+- **M:** the two islands are explained above. No mend is made, so both stay islands in any bake from this branch.
+- **R, L:** nothing new.
+
+### Open questions for the orchestrator
+
+1. **Across a track:** refuse C (the rest), or E (the rest and the level-only joins below the ground)? D, every
+   level-only join, cuts Central's footbridges and two stations' nodes. E adds the false metro join and Melbourne's
+   platforms in a trench, for three short pieces more in Sydney. Either way, two places want a look on the imagery
+   first: Bayswater (−37.84174, 145.26812) and the stop at −37.84932, 145.01249, which C cuts off the main piece.
+2. **Across water:**
+   - I let a pier, breakwater or quay carry a join across water, as a bridge does. Keep that?
+   - Let a join between two of the bake's own footpaths or crossings along a street cross a drain, stream or ditch?
+     That is four in Sydney and one in Melbourne.
+   - WATER_NEAR: 10 m, or 20 m, which keeps five more in Sydney (none in Melbourne)?
+3. **The islands:** build mend 1 (footpaths beside a link that streets open onto), mend 2 (a street's sidewalk tags
+   carried into its untagged pieces), both, or neither for now? Neither is measured beyond the counts above.
+
+The scripts are in the scratchpad, read only and run under `nice`. They are all in `n10/`: `osmx.py`, `run10.py`,
+`classify10.py`, `sort10.py`, `refine10.py`, `along10.py`, `reach10.py`, `filt.py`, `beside_filter.py` (the
+orchestrator's reader with the filter), `reach_filter.py`, `survey.py`, `island.py`, `gen_doc.py` and `runpair.sh`.
+The segments of each refusal are `segW-<city>.pkl`, `segWC-`, `segWE-` and `segWD-`. Nothing is packed, pinned, pushed
+or merged.
