@@ -3357,3 +3357,195 @@ The scripts are in the scratchpad's `n11/`, read only and run under `nice`:
 - `isl11.py`, `idcheck11.py` and `cranb11.py`: the mends, the ids and Cranbourne.
 
 Nothing is packed, pinned, pushed or merged.
+
+## 9 December 2026: one piece drawn twice (measured, nothing baked)
+
+M counted twins on the fifth bakes. These are pairs of nodes joined by two walking links at exactly one cost. There are
+168,642 such pairs in Melbourne and 59,608 in Sydney. Of those, 135,052 and 45,386 are the same piece drawn twice:
+lines within 5 cm, 1 to 6 m long. The orchestrator asked three things:
+
+- which steps of the bake lay the second line;
+- how many twins there are, by pair of kinds;
+- what dropping the less particular twin would change: links and kilometres, ids, nodes and marks, the riding bit and
+  stations' nodes.
+
+M's model orders such a tie by kind and then by key. This round measures only.
+
+How it was counted:
+
+- **From city5's `p` tiles.** Walking links whose two ends have the same two node keys, and whose lines in plan lie within
+  5 cm of each other (Hausdorff distance).
+- **The steps.** A run of the bake from 41da9ac had both mends off and used the fifth bakes' states. It stopped after
+  `finish` and wrote no tiles. It found the same twins with each link's source: 53,179 node pairs in Sydney, against
+  city5's 53,185, and 158,715 in Melbourne, against 158,716. Sydney's run took 13 min (peak 11.5 GB) and Melbourne's
+  19 min (peak 18.4 GB), at nice 10, into the scratchpad.
+
+M counted by cost and this count is by line, so it finds more: twins whose lengths differ by millimetres cost
+differently by that much. Of the pairs more than 5 cm apart, most are a street's two riding edges tapered into the same two
+junction nodes (11,043 of Sydney's 15,060). Those are two pieces, and are left
+alone.
+
+### How many, by pair of kinds (city5)
+
+| kinds | Sydney | Melbourne |
+|---|---|---|
+| crossing + footpath | 15,118 | 69,976 |
+| crossing + path | 5,122 | 25,253 |
+| crossing + street | 10,159 | 23,174 |
+| footpath + street | 7,961 | 24,590 |
+| footpath + path | 6,654 | 10,847 |
+| path + path | 3,033 | 9,092 |
+| crossing + shared | 3,084 | 9,006 |
+| path + street | 3,096 | 8,074 |
+| footpath + footpath | 6,166 | 7,268 |
+| crossing + crossing | 3,807 | 4,253 |
+| shared + street | 1,014 | 1,873 |
+| street + street | 898 | 1,329 |
+| track, steps, mall, lane, and footpath + shared | 1,261 | 766 |
+| **pairs of links** | **67,373** | **195,501** |
+| node pairs | 53,185 | 158,716 |
+| of which three or more links | 6,690 | 17,736 |
+
+These are pairs of links. A node pair with three twins counts three times. Half the twins are 1.25 m or shorter in
+Sydney and 1.5 m in Melbourne; nine in ten are 5.25 m or 5.5 m or shorter. 1,541 and 3,886 are longer than 6 m, and 60
+and 267 longer than 10 m.
+
+### Which steps lay the second line
+
+Each twin dropped below is named by the two sources of its pair. The kept twin is the one of the more particular kind
+(M's `KIND_ORDER`), then the one with the least id.
+
+| steps | Sydney links (km) | Melbourne links (km) | median length |
+|---|---|---|---|
+| 1. a crossing laid along a mapped way (j + w, x + w) | 24,041 (66.5) | 102,215 (361.8) | 2.1 m, 3.6 m |
+| 2. a connector to a riding edge (k with j, w, k) | 15,340 (17.1) | 39,902 (36.6) | 0.6 to 1.2 m |
+| 3. two loose ends joined to each other (l + l) | 13,152 (47.5) | 22,305 (73.9) | 3.6 m, 3.4 m |
+| 4. the street's own lines at kerbs and corners | 4,818 (4.2) | 9,215 (8.3) | 0.2 to 1 m |
+| 5. a mapped way along the bake's footpath (f + w) | 2,786 (3.4) | 3,250 (4.4) | 0.7 m, 0.8 m |
+| other | 1 | 1 | |
+
+1. **The junction step's crossing over a mapped way.** `lay_streets` (`paths.py`, lines 717 to 724) lays a crossing
+   from kerb to kerb at each crossing the junction step found on a street. It leaves one out only where `CROSS_DIR`
+   holds the point, and `CROSS_DIR` (`bake.py`, lines 129 to 131) holds only the nodes of ways tagged
+   `footway=crossing`. Where any other mapped way crosses the street at that crossing, both lines are laid. The ways
+   under these crossings are:
+
+   | the way under the crossing | Sydney | Melbourne |
+   |---|---|---|
+   | a sidewalk mapped on across a side street (`footway=sidewalk`) | 12,454 | 66,173 |
+   | a plain footway | 4,917 | 24,981 |
+   | a cycleway, with a crossing tag or without | 5,939 | 8,419 |
+   | a path | 240 | 1,281 |
+   | `footway=crossing` | 62 | 703 |
+
+   In the `footway=crossing` cases the guard missed, perhaps because its point, rounded to 0.25 m, is not the way's own
+   node; I did not look further. `node_crossings` then cuts both lines wherever riding edges and footpaths cross them, so every piece
+   across the street is there twice. An implied crossing (x) does the same over 315 and 513 mapped ways.
+2. **The connector from a mapped way to a street's riding edges.** Where a mapped way shares a vertex with a street
+   between its junctions, `paths.py` (lines 1268 to 1287) lays a `street` link from that vertex to the riding edge on
+   each side. Where the way runs on across that edge, the connector lies along the way itself (k + w: 6,123 in Sydney,
+   17,190 in Melbourne). It also lies along any junction crossing there (j + k: 9,054 and 22,498).
+   `node_crossings` has already joined the way to the edge where they cross. Two ways that share the vertex lay two
+   connectors (k + k: 124 and 162).
+3. **Two loose ends joined to each other.** `join_loose` joins each loose end to the nearest walking line within reach.
+   Where two loose ends lie within reach of each other, each is joined to the other's end, so the same piece is laid
+   once from each end. All 12,997 and 22,013 l + l twins start from two different loose ends. Another 155 and 292 are a
+   join laid along a line already there: a footpath, a crossing or a mapped way.
+4. **The street's own lines.** A crossing starts on the footpath a few centimetres to a metre from where the footpath
+   was cut (f + x: 1,415 and 2,393). Other cases:
+   - a corner laid where two footpaths already meet (c + f: 795 and 1,440);
+   - two streets' footpaths overlapping at a junction (f + f: 645 and 1,281);
+   - a walked riding edge under an implied crossing (r + x: 756 and 514);
+   - two junction crossings in one place (j + j: 192 and 1,928).
+
+   All are short except a corner along a walked riding edge (c + r: 5.3 m).
+5. **A mapped way along the bake's footpath.** Where rule 1 keeps the bake's footpath, a mapped way that meets it at a
+   shallow angle, or ends on it, shares a short piece with it. Among these, 788 in Sydney and 651 in Melbourne are
+   `footway=crossing`. OpenStreetMap also draws two ways on one line 53 and 51 times. The longest twins are of that kind
+   (322 m in Melbourne), or are two streets' footpaths lying on each other (86 m in Sydney, 65 m in Melbourne).
+
+### What dropping the less particular twin would change
+
+| | Sydney | Melbourne |
+|---|---|---|
+| walking links (city5) | 2,017,281 (51,470 km) | 3,515,087 (64,396 km) |
+| links dropped | 60,138 (3.0%) | 176,888 (5.0%) |
+| kilometres dropped | 138.7 (0.27%) | 485.0 (0.75%) |
+| kept links whose id changes | none (at most the 14 salted) | none (at most the 26 salted) |
+| nodes lost | none | none |
+| node marks only on a dropped twin | none | none |
+| dropped twins ending at a node in `stations.json` (the node stays) | 26 | 116 |
+| riding becomes pushing | 7,155 (17.9 km) | 12,469 (37.7 km) |
+| riding lost altogether | 1 | 1 (0.3 km) |
+| a direction lost | 33 | 31 |
+| a mapped way's piece dropped for a line the bake laid | 24,705 (61.6 km) | 103,635 (360.6 km) |
+| lit only on the dropped twin | 1,337 | 1,493 |
+| sealed only on the dropped twin | 373 | 237 |
+| the crossing's kind differs | 84 (37 keep the lesser) | 346 (181 keep the lesser) |
+| the bridge or tunnel bit differs | 3 | 1 |
+
+A kept link keeps its id, because an id is made from the link's own source and line. The only exception is a salted
+id whose clash partner is dropped. Each dropped twin's two nodes stay as the kept twin's ends, so no node and no mark
+is lost. `stations.json` is unchanged.
+
+The riding bit is what a plain drop would harm. On these pieces the kept twin is a crossing that riders walk across
+(bit 7, the push), and the dropped twin is ridden:
+
+| kept, dropped | Sydney | Melbourne |
+|---|---|---|
+| a junction crossing over a mapped shared path | 3,050 (7.8 km) | 8,947 (31.9 km) |
+| over a mapped cycleway crossing | 1,631 (7.1 km) | 531 (2.1 km) |
+| over a connector | 1,121 (1.4 km) | 1,929 (2.3 km) |
+| an implied crossing over a walked riding edge | 754 | 513 |
+| a corner over a walked riding edge | 207 | 178 |
+| other | 392 | 371 |
+
+M's riding graph keeps the cheaper twin, so today riders ride the shared path: 0.8 of its length. After a plain drop
+they would walk their bicycles across at 4.0 of its length, five times dearer, at 3,050 and 8,947 places where a shared
+path crosses a street. The direction lost is two one-way twins running opposite ways (30 and 26), or a one-way twin kept
+over a two-way one.
+
+For walkers nothing moves where the twins tie. M's rule already gives the walkers to the twin the drop would keep,
+because the kind order is the same. Where the costs differ by millimetres, the cheaper twin carries today; after the
+drop the kept twin carries at that small difference. M's `carried_by` would find no twins.
+
+The drop loses nothing but the second line if it carries the dropped twin's facts onto the kept one:
+
+- riding without the push, if either twin has it;
+- both directions, if either twin is two-way or the two run opposite ways;
+- the higher of `mapped`, lit and sealed;
+- the higher kind of crossing;
+- the mapped way's width.
+
+The cost of carrying the riding is small. On those metres riders cost 1.0, a crossing's preference, in place of a
+shared path's 0.8.
+
+The natural place is one pass at the end of `finish`, tile by tile, before `push_gaps`. `push_gaps` should then see
+the riding bit carried, not the twin it replaced. Mending each step at its source would leave steps 4 and 5. It would
+also need its own guard for each:
+
+- `CROSS_DIR` from every walking way across a street. This would make the piece across a side street a footpath and
+  lose the junction step's kind of crossing.
+- A connector only to an edge the way does not cross.
+- One join for two loose ends that choose each other.
+
+### What this changes for others
+
+- **`p` tiles:** nothing baked.
+- **M:** the twins are named and counted. A sixth bake with the pass would leave none, and `carried_by` would rest.
+- **R, L:** nothing.
+
+### Open question for the orchestrator
+
+5. **The twins:** drop the less particular twin at the end of `finish`, with its riding, direction, `mapped`, lit,
+   sealed, kind of crossing and width carried over, into the sixth bake? A plain drop would make riders push across
+   3,050 and 8,947 shared-path crossings. Questions 1 to 4 of the round before stay open.
+
+The scripts are in the scratchpad's `n12/`:
+
+- `run12.py` and `run.sh`: the run to `finish` with every twin's source;
+- `dup12.py` and `tot12.py`: city5's twins and totals;
+- `ana12b.py`: the drop by step, written to `drop-<city>.json`;
+- `dump12.py`: the links at a twin.
+
+Nothing is packed, pinned, pushed or merged.
