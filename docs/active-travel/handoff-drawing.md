@@ -1831,3 +1831,17 @@ before the tunnel opened. Of the Melbourne scenes, only the centre's view from 1
 by the camera's own projection of each station's entrance (scratch `proj17.json`): Swanston Street at State Library
 near the top and at Town Hall (City Square) to the lower right; that scene's words say so. The view from 220 m, the
 east edge and Fitzroy, Box Hill, St Kilda and Brighton show none of them. No picture changed.
+
+## The width line, and the list's two lines (9 December 2026, after the sheets went to Viveka at 3:41 pm)
+
+On the orchestrator's word, after merging the plan branch at da99de3 (4e406ce; nothing under `web/` changed):
+
+| commit | what |
+|---|---|
+| 12315cc | A link's width is the width it is drawn: "Mapped in OpenStreetMap, drawn 15.5 m wide, lit, 5% grade." and "From a tag on the street in OpenStreetMap, drawn 1.5 m wide." It is true whether the width was mapped or is the room a forecourt gives a path across it, which a tile cannot tell apart. On a link the map draws itself, "drawn" is said once: "Not mapped: drawn along the street by this map, 2.0 m wide." Four tests in `tests/people-panel-words.test.ts`, written red first. |
+
+- `npm run typecheck` passes. `npm test` gives 626 passed and 165 skipped; `CITY=melbourne npm test` gives 858 passed and 82 skipped (852 on the plan branch, plus the riders' cap's two tests and these four).
+- The page's source, `sheets-R/walking-bake17-src/scenes17.json` in the notes folder, ends its list "Known to be wrong, and being mended" with the orchestrator's two lines, as in the copy sent to Viveka: the forecourt's width line, and a footpath's word changing where its figure crosses a line (about one in ten that read Steady or Busy).
+- The page itself is not drawn again; nothing is rendered until Viveka answers the four questions.
+- Once 12315cc is merged, the first of those two lines describes the old wording. At the next render it should go, or say that the panel now reads "drawn".
+- 5a1d4ce, the riders' cap, is still waiting for the orchestrator's merge, together with 12315cc.
