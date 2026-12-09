@@ -1862,7 +1862,10 @@ def plaza_spines(net, box=None):
     g = WalkGraph(net); kd = cKDTree(g.XY)
     live = [k for k in range(len(g.A)) if k not in g.gone]
     A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int); Ln = np.maximum([g.LEN[k] for k in live], 0.01)
-    M = coo_matrix((np.concatenate([Ln, Ln]), (np.concatenate([A_, B_]), np.concatenate([B_, A_]))), shape=(g.nn, g.nn)).tocsr()
+    uu, vv, ww = np.concatenate([A_, B_]), np.concatenate([B_, A_]), np.concatenate([Ln, Ln])
+    o = np.lexsort((ww, vv, uu)); uu, vv, ww = uu[o], vv[o], ww[o]   # two links with the same ends: the shorter (coo sums them)
+    k1 = np.ones(len(uu), bool); k1[1:] = (uu[1:] != uu[:-1]) | (vv[1:] != vv[:-1])
+    M = coo_matrix((ww[k1], (uu[k1], vv[k1])), shape=(g.nn, g.nn)).tocsr()
     rep = dict(laid=[], out=collections.Counter()); new = []
     def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
     for ai, P in enumerate(plazas):
