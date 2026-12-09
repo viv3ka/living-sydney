@@ -26,7 +26,8 @@ inferred here):
 
 Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
 crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
-meet where their lines cross; one that meets none stops where the other street's footpaths run. A footpath, crossing or corner
+meet where their lines cross (never a street's two sides across its own mouth); one that meets none stops where the other
+street's footpaths run. A footpath, crossing or corner
 left with a loose end is joined to the nearest walking link within a few metres that it does not already meet.
 
 The State's bicycle network (Transport for NSW's, matched by place; Victoria's, which names OpenStreetMap's ways) renames a
@@ -75,6 +76,10 @@ MEDIAN_ANGLE = math.cos(math.radians(25))
 CLUSTER = 20.0                 # junctions joined by a street this short are one junction (a divided road's, or a staggered one)
 CORNER_REACH = 35.0            # the footpaths of two arms meet where their lines cross, within this far out
 CORNER_GAP = 12.0              # or, if they do not cross, are joined when their ends are this close
+CORNER_OWN = False             # nor a street's two sides across its own mouth, where no other arm has a footpath of the bake's
+                               # touching the junction: the corner lay along the middle of the other street's carriageway (Comber
+                               # Street and Rosebud Lane at Oxford Street, Paddington, whose footpaths are mapped), and the
+                               # two sides ran on to it untrimmed; each now stops where the other street's footpaths run
 CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
 CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
 LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
@@ -790,6 +795,7 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
             nxt = next((seq[(i + j) % len(seq)] for j in range(1, len(seq)) if have[seq[(i + j) % len(seq)]]), None)
             if nxt is None or nxt[1] != 'right': continue
             a, b = info[n], info[nxt[0]]
+            if a is b and not CORNER_OWN: continue   # its own two sides
             ia, ib = touching(a['ci'], a['left'], a['e']), touching(b['ci'], b['right'], b['e'])
             ca, cb = C[a['ci']], C[b['ci']]
             la = outward(FL[a['ci'], a['left']], ca.s, ca.L, a['e'], CORNER_REACH + 5)
