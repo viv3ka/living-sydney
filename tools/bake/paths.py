@@ -1525,7 +1525,7 @@ def loose_joins(net, ways, CW):
     wk = [k for _, k in wet]; wet = np.asarray([g for g, _ in wet], dtype=object); wt = STRtree(wet) if len(wet) else None
     wx = S.get('WATERX') or []; xt = STRtree(wx) if wx else None
     road = np.asarray([shapely.linestrings(ways[i]) for i, f in enumerate(CW) if not f['tn']], dtype=object)
-    rt = STRtree(road) if len(road) else None; rx = {}; by_road = by_end = 0
+    rt = STRtree(road) if len(road) else None; rx = {}; by_road = by_end = wet_refused = 0
 
     def road_over(h):   # where a carriageway crosses creek h, and (CREEK_END) the ends of its line within WATER_NEAR of one
         if h not in rx:
@@ -1571,12 +1571,14 @@ def loose_joins(net, ways, CW):
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
-            if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET): continue
+            if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET):
+                wet_refused += 1; continue
             if judge is not None and L.z[0] != 't':
                 no = judge(seg, L, net.lines[idx[g_]])
                 if no: net.rail_refused.append((tuple(p), tuple(tp), level(L), L, no)); continue
             new.append((i, e, idx[g_], tuple(tp)))
     net.stats['loose joins across a creek where a street crosses it'] = by_road
+    if wt is not None: net.stats['loose joins refused across water'] = wet_refused
     if CREEK_END: net.stats['loose joins across a creek whose line ends by a street'] = by_end
     if judge is not None:
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
