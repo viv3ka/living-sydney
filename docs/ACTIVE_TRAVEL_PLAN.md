@@ -2726,6 +2726,12 @@ same outputs. Decided:
   building.
 - M's round twelve is not merged into the plan branch yet. It goes in with round thirteen's mends, after checking.
 
+**City8 confirmed and merged** (8:02 am). I rebaked city8 here from an archive of 5e26fd9. The state was made
+afresh by the committed command and now carries the pedestrian areas' tags (999 in Sydney, 741 in Melbourne). Every
+file matches N's city8 in both cities, versions included (Sydney 9d1556aeba, Melbourne ea750b0a52). N's 6cac032 is
+merged here at 6730e9a, and the bake tests pass. To M: bake23 on city8, from round thirteen's tip once its tests
+pass, two seeds in both cities, both with `--parameters`. Round thirteen and bake23 come back together.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
