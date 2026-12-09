@@ -207,6 +207,10 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         N.log(f"{city}: kept the classes fitted on this bake ({W.kept_path(city, getattr(inp, 'root', None) or N.ROOT)})")
     added = place_own(weeks, classes, waiting, {m: rep['modes'][m]['week'] for m in weeks})
     N.log(f'{city}: {added} classes of their own for counted sites; {len(classes) - 1} classes in all')
+    from modellib import observed as Ob
+    for mode in modes:        # mend 3's measure (9 December 2026): each observed site as written; the rule is unchanged
+        seen_ = rep['modes'][mode]['week'].pop('_seen', None)
+        if seen_ is not None: rep['modes'][mode]['week']['observedSites'] = Ob.observed_measure(observed_rows(fits[mode][0], seen_, weeks[mode][1], classes))
     for mode in modes:
         T = fits[mode][0]; idx_all, out = weeks[mode]; before = befores.pop(mode)
         people = 2 ** (out[:, 0] / 14) - 1
@@ -983,7 +987,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float(people.sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
-               'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked,
+               'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked, '_seen': seen,
                'classesKept': ({'fittedOn': allk.get('fittedOn'), 'reason': allk.get('reason'), 'meanSquare': {'fitted': kept['meanSquare'], 'thisBake': round(msq, 6)}}
                                if kept is not None else {'refit': refit, 'meanSquare': {'fitted': round(msq, 6), 'thisBake': round(msq, 6)}})}
     if refit: summary['_kept'] = {'centroids': C, 'meanSquare': msq}
@@ -1039,6 +1043,19 @@ def _tally(acc, y, p):
     m = np.isfinite(y) & (y >= 20.0)
     acc[0] += int(m.sum()); acc[1] += int((np.abs(p[m] - y[m]) <= 0.25 * y[m]).sum())
     acc[2] += int((np.maximum(p[m] / y[m], y[m] / np.maximum(p[m], 1e-9)) <= 2.0).sum())
+
+
+def observed_rows(T, seen, out, classes):
+    """Each counted site of `seen` (site -> rows) whose links are all written observed, as the page reads it back
+    (observed.as_written): its links' volumes from their bytes, in their classes."""
+    from modellib import observed as O
+    rows = []
+    for k, rr in seen.items():
+        rr = np.asarray(rr)
+        if not ((out[rr, 3] & 3) == 3).all(): continue
+        rows.append(O.as_written(T.sites[k].name, T.sites[k].src, np.asarray(T.hours[k], float), 2 ** (out[rr, 0] / 14.0) - 1,
+                                 [classes[int(out[r, 1])] for r in rr]))
+    return rows
 
 
 def place_own(weeks, classes, waiting, summaries):

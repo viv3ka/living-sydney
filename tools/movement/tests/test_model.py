@@ -938,6 +938,41 @@ class TheGroupingMended(unittest.TestCase):
         self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.5))[0])         # 50 a Saturday hour against 10
         self.assertFalse(O.holds(yy, O.profile(yy, np.ones((3, 24))), Observed.C(flat, sat=0.5)))
 
+    def test_each_observed_site_is_measured_as_written(self):
+        """Mend 3's measure, no rule changed: each site written observed, its tested hours as the page reads them back on
+        each kind of day counted (tested, within 25%, beyond 40%, the worst hour's departure), and the sites that would be
+        written tied under each of two rules: every tested hour within 25%; nine in ten within 25% and none beyond 40%."""
+        from modellib import observed as O
+        flat = np.zeros(24); flat[8:18] = 0.1; c = Observed.C(flat, sat=0.5)
+        y = np.full((3, 24), np.nan); y[0, 8:18] = 100.0; y[1, 8:18] = 50.0
+        V = float(O.written(1000.0))                                                     # 102.3 an hour as written
+        r = O.as_written('a', 'src', y, [V], [c])
+        self.assertEqual(r['days']['weekday'][:3], [10, 10, 0]); self.assertAlmostEqual(r['days']['weekday'][3], V / 1000 - 1, places=4)
+        self.assertEqual(sorted(r['days']), ['saturday', 'weekday']); self.assertAlmostEqual(r['worst'], V / 1000 - 1, places=4)
+        y2 = y.copy(); y2[0, 9] = 60.0; y2[0, 10] = 80.0                                 # one hour 70% over, one 28%
+        r2 = O.as_written('b', 'src', y2, [V], [c])
+        self.assertEqual(r2['days']['weekday'][:3], [10, 8, 1]); self.assertAlmostEqual(r2['worst'], V / 600 - 1, places=4)
+        y3 = y.copy(); y3[0, 10] = 80.0                                                  # one hour 28% over
+        r3 = O.as_written('c', 'src', y3, [V], [c])
+        quiet = np.full((3, 24), np.nan); quiet[0, 8:18] = 10.0                          # no hour tested
+        r4 = O.as_written('d', 'src', quiet, [V / 10], [c])
+        self.assertIsNone(r4['worst'])
+        m = O.observed_measure([r, r2, r3, r4])
+        self.assertEqual(m['sites'], 4); self.assertEqual(m['withAnHourTested'], 3)
+        self.assertEqual(m['wouldBeTied'], {'everyHourWithin25': 2, 'nineInTenNoneBeyond40': 1})
+        np.testing.assert_allclose([m['worstHour'][k] for k in ('median', 'nineInTen', 'most')],
+                                   np.round([np.median([r['worst'], r2['worst'], r3['worst']]), np.percentile([r['worst'], r2['worst'], r3['worst']], 90), r2['worst']], 4))
+        self.assertEqual([x['name'] for x in m['list']], ['b', 'c', 'a', 'd'])          # the worst first
+        # in the bake: the sites whose links are all written observed, each read back from the week's bytes and classes
+        from types import SimpleNamespace as NS
+        import model as M
+        hours = np.stack([y, y2, y3]); sites = [NS(name=n_, src='src') for n_ in 'abc']
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.full(4, 1000.0)); out[:, 1] = 1; out[:, 3] = 3; out[2, 3] = 2
+        rows = M.observed_rows(NS(hours=hours, sites=sites), {0: np.array([0]), 1: np.array([1, 2]), 2: np.array([3])}, out, [None, c])
+        self.assertEqual([r['name'] for r in rows], ['a', 'c'])                         # b has a link written tied
+        self.assertEqual(rows[1], r3)
+        self.assertIn('observed_measure', TheBakesPieces.calls(self, M.run))
+
     def test_observe_hands_on_the_waiting_sites_among_every(self):
         """Mutant O10: a site that waits is among those whose counts find the groups."""
         from types import SimpleNamespace as NS

@@ -213,3 +213,35 @@ def own_classes(waiting, room, every=None):
         ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
         out.append((of[g] if ok else None, split(V, w['vol']), wd))
     return new, out
+
+
+# The measure the orchestrator asked for with mend 3 (9 December 2026), no rule changed: each site written observed as the
+# page reads it back, and how many would be written tied under each of two rules she will choose between.
+BEYOND = 0.4
+
+
+def as_written(name, src, y, Vw, cl):
+    """A site written observed: on each kind of day counted, the page's hours (its links at their volumes as written, Vw,
+    in their classes, cl) against the counted hours of MIN_HOUR or more: [tested, within WITHIN, beyond BEYOND, the worst
+    hour's departure |page - count| / count (None where none is tested)]; and the worst over the days."""
+    days = {}
+    for d in range(3):
+        if not np.isfinite(y[d]).any(): continue
+        p = sum(page_day(v, c, d) for v, c in zip(Vw, cl)); m = np.isfinite(y[d]) & (y[d] >= MIN_HOUR)
+        r = np.abs(p[m] - y[d][m]) / y[d][m]
+        days[DAYS[d]] = [int(m.sum()), int((r <= WITHIN).sum()), int((r > BEYOND).sum()), round(float(r.max()), 4) if m.any() else None]
+    w = [v[3] for v in days.values() if v[3] is not None]
+    return {'name': name, 'src': src, 'days': days, 'worst': max(w) if w else None}
+
+
+def observed_measure(rows):
+    """Over the sites written observed (as_written's rows): the worst tested hour of each (median, nine in ten, the most),
+    and how many would be written tied were the rule every tested hour within 25%, or nine in ten within 25% on each day
+    counted and none beyond 40%. The rows, the worst first."""
+    w = np.array([r['worst'] for r in rows if r['worst'] is not None], float)
+    every = sum(1 for r in rows if any(v[1] < v[0] for v in r['days'].values()))
+    nine = sum(1 for r in rows if any(v[1] < SHARE * v[0] - 1e-9 or v[2] > 0 for v in r['days'].values()))
+    return {'sites': len(rows), 'withAnHourTested': int(len(w)),
+            'worstHour': {'median': round(float(np.median(w)), 4), 'nineInTen': round(float(np.percentile(w, 90)), 4), 'most': round(float(w.max()), 4)} if len(w) else None,
+            'wouldBeTied': {'everyHourWithin25': every, 'nineInTenNoneBeyond40': nine},
+            'list': sorted(rows, key=lambda r: (r['worst'] is None, -(r['worst'] or 0.0)))}
