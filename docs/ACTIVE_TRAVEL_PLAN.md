@@ -2231,6 +2231,14 @@ findings again and both hold. Not merged; a short round first.
   up to 15 minutes in 8 of 39 spells. Back to Q with two tests for the edge of "no rows"; then it merges, and
   Viveka is told before it deploys.
 
+**The fifth bakes are the committed code's, and N is merged** (9 December 2026, 3:30 pm). From a git archive of
+ca5f5fc, the state made afresh by the committed `state` command and then `tiles`: in both cities every `p` tile
+and stations.json equal N's `city5` byte for byte (4,364 and 3,769 tiles), rule 1 alone equals N's scratch
+outputs, and city5 differs from city4 in nothing but the `p` tiles and meta.json. N's branch at 909fc3e is merged
+into the plan branch (acf95b0): the bake's 237 tests pass in both cities, the model's 180, typecheck clean,
+Sydney 620 and Melbourne 826. `city5` (Melbourne v 336fb7b6ef, Sydney v d47993cb3b, in N's worktree) is the
+network M's next bake runs on unless the loose joins' round makes a sixth.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
