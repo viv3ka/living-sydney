@@ -15,10 +15,23 @@ with the draw, `bake16-city4` and, on a second seed, `bake16-city4-seed2`; with 
 `bake17-city4-seed2`) and of N's fifth (`.geo/<city>/movement/city5-pristine`, Melbourne 336fb7b6ef, Sydney d47993cb3b;
 with round eight's code, `bake17-city5`; with round ten's mends, `bake18-city5` and `bake18-city5-seed2`; with the
 joins as they stand and the twins by kind, `bake20-city5` and `bake20-city5-seed2`; with round eleven's six items,
-`bake21-city5` and `bake21-city5-seed2`; `bake19-city5`, superseded). The results are round eleven's code (cb80b49) on
-N's fifth bakes; the earlier runs' are kept below for the record.
+`bake21-city5` and `bake21-city5-seed2`; `bake19-city5`, superseded) and of N's seventh
+(`.geo/<city>/movement/city7-pristine`, Melbourne 961d66dc70, Sydney e57c8acd7c; with round twelve's code,
+`bake22-city7` and `bake22-city7-seed2`). The results are round twelve's code (11ca25e) on N's seventh bakes; the
+earlier runs' are kept below for the record.
 
 ## In short
+
+Round twelve builds the orchestrator's five items on the review of round eleven and writes them on N's seventh network
+as `bake22-city7`, on two seeds in both cities, proved by the review's check, `validate.ts` and `diff -rq`. Count lines
+take any walking kind, with nine more kept sections from a blind reader's verdicts, so Melbourne's walking counts with
+no link are the reader's 18; the knot is read once for each place, at a log-normal's lower quartile; kept sections hold
+to their OpenStreetMap way; the last step never crosses water, and the trips of an origin that joins nothing are
+counted; and eleven of round eleven's twelve surviving mutants now fail (the twelfth cannot arise). Melbourne's fit takes 135 sites. Seed 1 writes 1.6 walks a person and
+moves the kept figure, by 0.020 beyond 1.5's tenth, where the rules on the fifth network give 1.557 and seed 2 gives
+1.534; whether 1.6 stands is the orchestrator's. Sydney's words stand. Sydney's seeds write 86 links' basis
+differently, tied on one and estimated on the other, by a count the model lays a fraction of a walk on in one seed and
+nothing in the other. Seven things are the orchestrator's (the section's last list).
 
 Round eleven writes the orchestrator's six items on the review of round ten as `bake21-city5`, on two seeds in both
 cities, proved by the review's check, `validate.ts` and `diff -rq`. The far step never crosses water (Goat Island's
@@ -202,6 +215,351 @@ reviewer's statement, below).
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
 
+## Round twelve
+
+The orchestrator's five items on the review of round eleven (10 December 2026), built in 886b7a8, e4e525b, 92c2d95,
+9e5428b, a2992e3, fe76bbf and 11ca25e. 225 tests pass at 11ca25e. Each change's tests failed on the code before it, and
+the mutants' tests on their mutants. On the orchestrator's word, 11ca25e was baked on N's seventh network (`city7`, N's
+2206715), two seeds in each city (`bake22-city7`, below). Nothing was tuned after the test; nothing was pushed.
+
+### 1. Count lines: any walking kind (886b7a8, 11ca25e)
+
+`--count-lines KINDS,METRES` (`counts.LINES`, `line_rule`) sets a count line against the links crossing it of the kinds
+its record names (`record`, the rule as it stands) or of any walking kind (`any`), with its line stretched by METRES at
+each end (1.5 as it stands). The rule as it stands is the default. A variant runs only to be measured: with
+`--parameters`, or into a week (stage `write` or `all`), it stops. The report names the rule it ran (`countLines`).
+
+On `city5-pristine`'s Melbourne (`d22/lines/four22.py`, `four22-melbourne.json`), of 118 lines:
+
+| Rule | Lines with no link | Lines that differ from the rule as it stands |
+|---|---|---|
+| `record`, 1.5 m (as it stands) | 32 | |
+| `any`, 1.5 m | 26 | 7 (six gain a link; 58091, Swanston Street's crossing, gains a path beside its crossing) |
+| `record`, 3 m | 26 | 8 (six gain links; 55575 and 56974, Grattan Street's and Batman Avenue's paths, gain a third and a second) |
+| `any`, 3 m | 18 | 17 |
+
+Under `any`, lines named for a path take a crossing alone (58616 and 59665 at 1.5 m, and 58621 and 59669 besides at
+3 m), and three named for a crossing take a footpath (58513, 58902, 60384).
+
+The blind reader judged the 32 with no link and three the rule moved (43891, 55575, 60976): 17 carried by a walking link
+of the tiles, 18 not (9 unmapped, 4 on pedestrian areas the tiles draw no link through, 3 an outdoor gym's edges, 2 on
+the Dixon Veloway, foot=no). Scored as a bake writes the links (`d23/score23.py`), the 41 against round ten's verdicts:
+
+| Rule | The 17: right | The 18: no link | The 41: right |
+|---|---|---|---|
+| `record`, 1.5 m (as it stands) | 3 | 18 | 40 |
+| `any`, 1.5 m | 9 | 18 | 40 |
+| `record`, 3 m | 4 | 15 | 39 (Batman Avenue's path takes a second link) |
+| `any`, 3 m | 12 | 15 | 39 |
+
+`any` at 1.5 m alone gives none of the 18 a link and breaks none of the 41. Of the 17 it still gets eight wrong (the
+steps at City Square, Arden Station, Grattan Street's crossing on the left, Collins Street, the Shrine's north stairs,
+Man With The Donkey, Gratton Street east, Grattan Street's path 61216), each given a kept section by item 3's rule
+(`d23/sec23.py`); with them all 35 are right and the 41 as they were. It also gave 58091, Swanston Street's crossing on
+the road, a second link beside its crossing: the reader judged it too, and the second link is a 2.2 m passage of the
+Town Hall station below (OpenStreetMap level -3), drawn at street height with no tunnel flag, a fault for N.
+
+The orchestrator confirmed the choice and checked it with a scorer of its own. 11ca25e makes `any` at 1.5 m the default
+and gives Melbourne's `count-sections.json` nine counts, judged "judged blind from the source and the aerial, 10 December
+2026": the eight, and 58091 at its crossing's middle (way 931222628). From an archive of 11ca25e (`d23/check23.py`): the
+36 all right; the 41, Melbourne 24 of 24 and Sydney 16 of 17 (Chalmers Street, as before); Melbourne's walking counts
+with no link are the reader's 18. The report lists City Square's steps (1.45 m) and 58091 (0.59 m) beside round eleven's
+four sections within 1.5 m of another link.
+
+### 2. The knot: each place once (e4e525b), a log-normal's quartile (fe76bbf)
+
+A place is a cell of 100 m of the trip ends' grid, where the people present are read; the fit's sites in one cell
+(count lines of one camera, Grattan Street's three and Leveson Street's three in Melbourne) are one value among the knots'
+values (e4e525b). Melbourne's 128 sites in the fit are 101 places, Sydney's 115 are 113.
+
+The orchestrator chose the knot on its meaning, the quieter end of the counted evidence (10 December 2026): the lower
+quartile of a log-normal fitted to the logarithms of the people present at the places, exp(mean - 0.6745 sd), the sd of
+a sample (fe76bbf). `centre_knots` keeps the places' plain quartile beside it (`placesQuartile`). Over the reviewer's
+2,000 resamplings of bake21's places (`knots11.py`'s draws; `d22/knot/least22.py`):
+
+| Knot | Melbourne | span | Sydney | span |
+|---|---|---|---|---|
+| the sites' plain quartile (round eleven) | 69,422 | 122% | 54,490 | 28% |
+| the places' plain quartile (e4e525b) | 133,496 | 87% | 53,455 | 32% |
+| the places' geometric mean (proposed, not chosen) | 175,992 | 31% | 143,628 | 35% |
+| the log-normal's quartile (fe76bbf) | 93,414 | 46% | 66,693 | 36% |
+| the least | 14,069 | 4.8% | 17,084 | 21% |
+
+The geometric mean passes the span but sets two thirds of Melbourne's places below the full scale, so it changes what
+the knot means. No lower quartile spans 40% in Melbourne, whose places are sparse at the low end; the log-normal's spans
+least while keeping the meaning, and the orchestrator's bound becomes half the knot's value. The least spans less than the
+quartile in both cities and stays.
+
+Fits on `bake21`'s seed-1 loads under each knot (`d22/knot/knots22.py`: e4e525b with the estimator switched, the joins
+at `doors-6`, so the loads are read from the cache and the centre's two parts alone are laid again; `--stage fit`,
+writing nowhere else). Melbourne's plain-quartile and geometric-mean runs were stopped on the orchestrator's word once
+the knot was chosen. The fit chose `centre` in each.
+
+| | Knot | Scale | Walks a person (written) | Cells at the full scale | Left out: within ×2 (×3) | rms log, median |
+|---|---|---|---|---|---|---|
+| Melbourne, `bake21` (the sites' plain quartile) | 69,422 | 2.7754 | 1.639 (1.6) | 657 | 82 (105) of 128 | 1.0347, 0.987 |
+| Melbourne, the log-normal's quartile | 93,414 | 2.8307 | 1.648 (1.6) | 549 | 82 (105) of 128 | 1.0361, 0.980 |
+| Sydney, `bake21` (the sites' plain quartile) | 54,490 | 1.0433 | 0.711 (0.7) | 1,714 | 80 (101) of 115 | 0.8933, 1.146 |
+| Sydney, the places' plain quartile | 53,455 | 1.0426 | 0.715 (0.7) | 1,774 | 80 (101) of 115 | 0.8933, 1.145 |
+| Sydney, the log-normal's quartile | 66,693 | 1.0498 | 0.698 (0.7) | 1,356 | 80 (101) of 115 | 0.8936, 1.150 |
+| Sydney, the places' geometric mean | 143,628 | 1.0835 | 0.665 (0.7) | 603 | 81 (101) of 115 | 0.8944, 1.157 |
+
+The knot moves the scale by 2.0% in Melbourne and by 0.6% in Sydney, and the left-out score by none of 128 and none of
+115; every site the fit was not shown scores as in `bake21` in both cities (Melbourne 90 (114) of 144, Sydney 83 (106)
+of 124). Neither sentence's figure moves.
+
+### 3. A kept section reads its way (92c2d95)
+
+A section takes only a walking link lying along its OpenStreetMap way, every vertex within 0.5 m of the way's line
+(`WAY_M`), on the way's level (a tunnel's section a tunnel's link, a bridge's a bridge's, the ground's the ground's), the
+one nearest its point within 2 m. `ways.section_ways` reads the ways from the bake's extract,
+`.geo/<city>/osm/layers.pkl`: its road layer holds every way by its id, the unnamed footways too, so no other source is
+needed. A way the extract lacks leaves the count no link, named "(not in the extract)".
+
+All 15 sections (Melbourne 7, Sydney 8) find the extract's way and keep the link they had (`d22/sec/kept22.py`). The
+report lists each section whose point lies within 1.5 m of another walking link (`keptSections.nearAnother`), and each
+whose way it cannot find (`wayNotFound`: none):
+
+| Count | Its way | The other link |
+|---|---|---|
+| Flinders Underpass - Walkway (Melbourne) | 10587423 | 1.06 m, off the way |
+| Flinders Underpass - Myki Barriers | 10587423 | 1.39 m, off the way |
+| Tin Alley-Swanston St (West) | 1194192425 | 0.78 m, off the way |
+| Druitt Street, Between Clarence Street and York Street (Sydney) | 1013938601 | 0.34 m, two pieces of the same way |
+
+Round eleven's words had each point at least 2 m inside its link's ends. Two are not: the underpass walkway's link is
+3.0 m long and Druitt Street's 0.7 m, and each point lies at its link's middle. The points are right; the words are
+corrected (round eleven's item e, below, and `count-sections.json`'s `what` in both cities).
+
+### 4. The last step never crosses water (9e5428b; the joins rule `doors-7`)
+
+A point the far step refused, with no piece within 150 m, fell to the last step, the nearest node of any piece within
+600 m, and crossed the same water. The last step is now held to the same share: a line half or more over water is not
+taken, and the nearest node alone is tried, as at the far step (a second try would send ten of Goat Island's twelve
+cells back across). A point it refuses joins nothing. `assign.run` counts the trips of each origin that joins nothing as
+`unjoined`, beside `lost`, and the report's components carry them.
+
+On `city5-pristine` (`d22/water/water22.py`, against the last step as before):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| Cells that now join nothing | 1,007 (weight 546) | 191 (274) |
+| their residents, jobs | 334, 63 | 84, 100 |
+| the share of the line refused that lay over water | 50% to 100%, the median 71% | 50% to 100%, the median 67% |
+| Stops whose join changes | none | none |
+| Cells beyond 600 m of any node, joining nothing before | 17,808 | 10,373 |
+
+The heaviest, at -33.85483, 151.20444 (weight 55), had crossed 181 m, 73% of it over water. In Melbourne, a cell at
+-37.84018, 144.90121 (78) had crossed 418 m, 54% over water. The trips of every cell that joins nothing, by this rule or
+beyond 600 m, are now counted under `unjoined`; before, an origin with no node was dropped unseen.
+
+### 5. The mutants (a2992e3)
+
+The review's twelve survivors of round eleven (`mutate11.py`), run again one at a time on this code with every test
+(`d22/mut/mut22.py`, `mut22.out`): eleven now fail on their mutant.
+
+| Mutant | The test that catches it |
+|---|---|
+| A7: a count line takes a tunnel's link | the count lines' switches (886b7a8) |
+| B3: a named side reaches 25 m | a footway on the side, parallel to the anchor 9.2 m off, is not taken |
+| K5: a section finds a link walking may not use | a cycleway's way finds no link |
+| K6: a kept-out count line stays out | a line crossing nothing, with a section, stands on it |
+| W3, W5, W6, W9: overlapping water counted twice; the graph given no water; the water out of the joins' key; exactly half not half | the water test asks each |
+| D6: the 150 m clause measured to the farthest door | a second door 261 m off leaves the cell at the first |
+| F6: the figure recorded as the bake's own, rounded | a bake of 1.57 against the kept 1.5 records 1.5 |
+| Ob2: a shared class not asked that none lie beyond 40% | an hour 45% off breaks the class's hold on the site |
+
+B4 (a named side anchoring on a crossing) cannot fail: a City of Sydney survey takes the default walking kinds, which
+hold no crossing, so the clause has nothing to exclude. The test pins that premise, and the clause stays. Three
+mutants of this round's code fail too: the last step across water, an origin joining nothing left uncounted, and the
+report leaving `unjoined` out.
+
+### `bake22-city7`: round twelve on N's seventh network
+
+Written from a git archive of 11ca25e with `--ends-at-doors` (`ends` in the report: `doors-7`, with the water's key),
+the kept classes, seed 1 with `--parameters` and seed 2 without, on `city7-pristine` in new folders (`bake22-city7`,
+`bake22-city7-seed2`); `city7-pristine` is N's `city7` copied with `cp -cR`, and the earlier bake folders are as they
+were (`v`: Melbourne d2646d16b1 and 11c3bab5a8, Sydney 9948a81eaa and 2c85fdd31f). All four writes pass the review's check (`check_write.py`: all checks pass) and `validate.ts` (a good movement
+file each; a good parameters file for each seed 1's `parameters.json`), and `diff -rq` finds 0 files differing between
+`city7-pristine` and N's `city7` in either city, before the chain and after it (`d24/c7/proof24.sh`, `post24.out`).
+
+N's `city7` has 3,943,933 links in Melbourne (`city5` 4,119,760) and 2,333,084 in Sydney (2,392,613). Against
+`bake21-city5` (seed 1), by the reports, with a fit of 11ca25e's rules on `bake21`'s seed-1 loads between them
+(`d24/c7/fitc5.sh`: a copy of 11ca25e with the joins held at `doors-6`, so the loads are read from the cache and the
+centre's parts alone are laid again; `--stage fit`, writing nowhere else). The middle column is the rules and the knot
+on the fifth network; from it to `bake22` is the seventh network with `doors-7`, which a fit on cached loads cannot part:
+
+| Melbourne | `bake21-city5` | the rules on `bake21`'s loads | `bake22-city7` |
+|---|---|---|---|
+| The centre's scale | 2.7754 | 2.6769 | 2.7559 |
+| Walks a person (written) | 1.639 (1.6) | 1.557 (1.5) | 1.603 (1.6) |
+| The knot (sites, places) | 69,422 (128) | 95,956 (135, 105) | 95,899 (135, 105) |
+| Cells at the full scale | 657 | 548 | 548 |
+| Walking, left out: within ×2 (×3) | 82 (105) of 128 | 88 (111) of 135 | 88 (110) of 135 |
+| median, rms log | 0.987, 1.0347 | 0.968, 1.1624 | 0.965, 1.1933 |
+| Every walking site the fit was not shown: within ×2 (×3) | 90 (114) of 144 | 96 (120) of 153 | 96 (119) of 153 |
+| Walking counts with no link | 32 | 18 | 18 |
+| The model's km to the survey's | ×2.072 | | ×2.048 |
+| Walking links written observed | 179 | | 194 |
+| Riding, left out: within ×2 (×3) of 56; rms log | 23 (31); 1.8761 | the same | 23 (31); 1.8683 |
+| Riding counts with no link | 22 | 22 | 23 |
+
+| Sydney | `bake21-city5` | the rules on `bake21`'s loads | `bake22-city7` |
+|---|---|---|---|
+| The centre's scale | 1.0433 | 1.0498 | 1.0676 |
+| Walks a person (written) | 0.711 (0.7) | 0.698 (0.7) | 0.710 (0.7) |
+| The knot (sites, places) | 54,490 (115) | 66,693 (115, 113) | 66,693 (115, 113) |
+| Cells at the full scale | 1,714 | 1,356 | 1,356 |
+| Walking, left out: within ×2 (×3) of 115 | 80 (101) | 80 (101) | 82 (102) |
+| median, rms log | 1.146, 0.8933 | 1.150, 0.8936 | 1.149, 0.8739 |
+| Every walking site the fit was not shown: within ×2 (×3) of 124 | 83 (106) | 83 (106) | 85 (107) |
+| Walking counts with no link | 1 | 1 | 1 |
+| The model's km to the survey's | ×1.582 | | ×1.586 |
+| Walking links written observed | 240 | | 240 |
+| Riding, left out: within ×2 (×3) of 110 | 67 (85) | the same | 67 (86) |
+
+**The sentences.** Melbourne's first seed writes 1.6, its own 1.603 lying beyond the kept 1.5's tenth by more than a
+third of a tenth, and by item 4's rule the `parameters.json` it wrote moves the kept figure to 1.6 (`lastBake` 1.603, on
+`11ae3c4f66`). Its words differ from `bake21`'s in one place: "2.1 times the kilometres" becomes "twice" (×2.048).
+Sydney's are word for word, 0.7 kept (`lastBake` 0.710, on `9754e163d5`). The branch's `parameters.json` keeps the
+kept 1.5 with `bake20`'s record until the orchestrator's word; the bake's whole file is in the notes folder
+(`model-M-parameters-bake22.json`).
+
+**What the rules and the knot moved** (the middle columns). In Sydney the count lines and sections change no site in
+the fit: the fit's 115 sites are `bake21`'s, every site's figure within 1% of it, and the knot alone moves the scale, by
+0.6%. In Melbourne the count lines of any walking kind and the nine sections give 14 of the 32 lines with no link a
+link, and the fit takes 135 sites in place of 128: nine enter it (the steps at City Square, Franklin Street's west
+crossing, Grattan Street's crossings on the left and the right, Gratton Street's west path, Elizabeth Street's path and
+crossing, the Southern Cross Bridge's path, Collins Street's path), and two leave it. Arden Station's split2 and
+Grattan Street's path 61216, with no link before, have sections on the links that split1 and 61215 take, and a count
+sharing its link with another, not one of its two halves, is kept out: all four are now out. On `bake22` the nine lie
+at ×0 (the steps, below), ×5.06, ×2.33 and ×0.76 (Grattan Street's crossings, right and left), ×0.57, ×1.93 and ×0.77
+(Elizabeth Street's path and crossing), ×1.45 and ×0.94 of their counts. With them the scale falls from 2.8307 (the knot
+alone, above) to 2.6769, and walks a person from 1.648 to 1.557, which would write 1.5. Every site's figure lies within
+×1.25 of `bake21`'s, the median ×0.980, the scale's fall alone.
+
+**What the seventh network moved** (the last columns): the scale rises by 3.0% in Melbourne and by 1.7% in Sydney, the
+knot by 0.1% at most, and Melbourne's figure crosses back to 1.6. Site by site against the rules' fit on the fifth network
+(`d24/sites24.py`): Melbourne's median ×1.014, 85.2% of 176 sites within ×1.1, 93.8% within ×1.25 and 98.9% within ×2;
+Sydney's ×1.005, 96.1% of 127 within ×1.1, 96.9% within ×1.25, all within ×2. The largest moves:
+
+| Site | Count | fifth network → seventh |
+|---|---|---|
+| Royal Parade, path, LHS (apart) | 1,277 | 245 → 49 |
+| Chinatown, Little Bourke Street (South) | 7,266 | 3,150 → 4,806 |
+| Flinders Lane, crossing | 9,647 | 10,466 → 7,032 |
+| I-Hub, King and La Trobe Streets | 4,513 | 3,428 → 2,338 |
+| Westwood Place | 729 | 3,564 → 4,737 |
+| Swanston Street, crossing, south | 5,634 | 12,406 → 14,957 |
+| Prince Alfred Park, along the main path (Sydney) | 4,608 | 7,644 → 4,944 |
+| Chalmers Street at Devonshire Street (Sydney) | 13,245 | 22,658 → 17,789 |
+| Victoria Street, Craigend to Surrey Streets (Sydney) | 8,562 | 9,427 → 7,464 |
+
+Two of Melbourne's sites change their test: the Flinders Street underpass's walkway enters the fit's set from the paths'
+record, and Yarra Promenade East leaves it for the record (more than half its links now paths walked for their own
+sake). Sydney's two doubtful counts of round eleven, Chalmers Street and Prince Alfred Park, come nearer their counts.
+Riding moves by a little: Melbourne's La Trobe Street East crossing finds no riding link within reach (the nearest 41.8
+m), and riding's people a weekday move by 0.2% in each city.
+
+**The 18 with no link.** Melbourne's walking counts with no link are the reader's 18 exactly, on both networks: 17 with
+no walking link across the line, one (Moonee Ponds Creek's east path) crossed only by links no route takes. Sydney's one
+is Naremburn's freeway path, as before.
+
+**The kept sections.** All 29 (Melbourne 21, Sydney 8) find their way on `city7`. Those whose point lies within 1.5 m of
+another walking link:
+
+| Count | Its way | The other links |
+|---|---|---|
+| Flinders Underpass - Walkway | 1418833591 | 1.06 m, off the way |
+| Flinders Underpass - Myki Barriers | 10587423 | 1.39 m, off the way |
+| Tin Alley-Swanston St (West) | 1194192425 | 0.78 m, off the way |
+| Swanston St, path, steps | 1427026308 | 1.45 m, off the way |
+| Swanston St, road, crossing (58091) | 931222628 | 0.59 m and 1.31 m, off the way |
+| Druitt Street, Clarence to York Streets (Sydney) | 1013938601 | 0.34 m and 0.35 m along the way, 0.35 m off it |
+
+**Lines the model lays nothing on.** Four of Melbourne's lines with a reader's link carry nothing at scale one, on both
+networks (`d24/probe24.py`): the Shrine's south steps (1,208 counted), whose six flights lie on pieces of 8 and 9 nodes
+apart from the main one, so no walk reaches them; the steps at City Square (1,901), a 14.8 m path on the main piece; Man
+With The Donkey's entrance (1,270), a 6.8 m mall link on it; and Arden Station's steps (1,080). Each is written
+observed, its count on its links, where the counts' hours hold. The first is a fault of the network, for N; the others
+lie on links no route takes, and two of them, in the fit, stay out of the scale by the fiftieth.
+
+**Unjoined.** The walks of the origins that join nothing, a weekday: Melbourne 286, Sydney 702 (school, errands,
+recreation, work, lunch, amenity and the visitors); their origins are those beyond 600 m of any node, dropped unseen
+before, and those the last step now refuses (on `city5` 191 cells in Melbourne and 1,007 in Sydney). Lost walks move by
+a few: Melbourne 4,155 → 4,152, Sydney 12,745 → 12,724. The walks about a centre count none: an origin that joins
+nothing reaches no destination in the balance, which sends it nothing, so its walks stand among the balance's "with
+nothing in reach" (Melbourne 1,089 a draw, Sydney 642), not under `unjoined`.
+
+**The two seeds** (`bake22-city7` and `bake22-city7-seed2`; `d24/cmp/cmp20.py`, `pkm24.py`, `d24/rep24.py`):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.7559, 2.6352 | 1.0676, 1.0611 |
+| Walks a person, the bake's own (written) | 1.603 (1.6), 1.534 (1.6) | 0.710 (0.7), 0.705 (0.7) |
+| The knot (sites, places) | 95,899 (135, 105), 95,210 (134, 104) | 66,693 (115, 113) on both |
+| The page's words | word for word (×2.048 and ×2.037, "twice") | word for word (×1.586 and ×1.591) |
+| Walking, left out: within ×2 (×3) | 88 (110) of 135, 86 (111) of 134 | 82 (102), 81 (102) of 115 |
+| Every walking site the fit was not shown | 96 (119) of 153, 94 (120) of 152 | 85 (107), 84 (107) of 124 |
+| Walking sites apart from the fit | 23, 24 | 3 on both |
+| Walking links written observed; tied | 194; 36,209, on both | 240 on both; 46,407 and 46,321 |
+| Walking people-km a weekday | 5,204,369, 5,175,512 | 6,871,044, 6,894,768 |
+| Estimated walking links of 1,000 or more: within ×1.1, ×1.25 | 77.8%, 96.1% | 80.4%, 97.2% |
+| Links of 1,000 or more in the same class: walking, riding | 86.8%, 95.5% | 84.9%, 97.9% |
+| Riding, left out: within ×2 (×3) | 23 (31), 21 (31) of 56 | 67 (86), 67 (85) of 110 |
+| Riding links written observed; tied | 68; 8,899, on both | 0; 29,807, on both |
+| Riding people-km a weekday | 1,176,750, 1,176,619 | 737,073, 737,070 |
+
+`bake21`'s seeds agreed as closely (Melbourne 77.6% and 96.3% of the estimated walking links of 1,000 or more, Sydney
+79.0% and 97.1%; the same class 87.1% and 84.6%). From `bake21` to `bake22` (seed 1) walking's people-km fall 1.2% in
+Melbourne (5,265,007) and rise 0.3% in Sydney (6,853,305), riding's move by under 0.1% in both.
+
+Melbourne's sentence turns on the seed again. Seed 1's own 1.603 lies 0.020 beyond the edge of 1.5's tenth (1.583) and
+moves the kept figure; seed 2's own 1.534 lies inside both 1.5's tenth and 1.6's, so it writes whichever is kept: 1.6
+in this chain, which ran it after seed 1 had moved the figure, and 1.5 against the branch's `parameters.json`. The
+seeds' scales differ by 4.6%.
+
+The Flinders Street underpass's walkway (15,785 counted; 823 and 697 laid) is in the fit on seed 1, which lists it near
+the half (0.521 of the walking on its way), and apart on seed 2, where the paths walked for their own sake take more
+than half its links. So seed 2's fit and knot hold a site and a place fewer. The report lists such counts as round
+eight's decision 2 asks; Hamer Hall's entrance (0.518, 0.528) stays in the fit on both.
+
+Sydney's seeds tie 86 walking links differently: 1.56 km of footways and paths in Darlinghurst and Surry Hills, 273 m to
+680 m from the Craigend Road count (582 counted; the model 0 a weekday at scale one on both seeds, out of the scale's
+fit by the fiftieth). Seed 1 laid a fraction of a walk on its link on some day, so the count had a ratio and its pull
+entered the share of every link within reach, though the pull, never past the count, moved none of them; with it 86
+links' share reached a half and they were written tied. Seed 2 laid nothing there, so the count carries itself on its
+own link (the week's `countOnly`) and pulls nothing, and those links are written estimated. Their figures are the same on
+both seeds (the median ratio 1.00, the median link 185 a weekday). `bake21`'s seeds wrote every link's basis alike in
+both cities, and Melbourne's seeds here do too.
+
+### Times
+
+The chain ran one bake at a time beside other sessions' work (a load average of 9 to 30 at the starts and ends), so
+none of these is a bake's cost: Melbourne 3,100 s and 3,379 s (seeds 1 and 2), Sydney 2,060 s and 1,376 s. The most
+memory the bake's processes held at once, measured as for `bake21`: 28, 30, 20 and 22 GB.
+
+### For the orchestrator
+
+1. **Melbourne's sentence.** Seed 1 writes "1.6 short walks a day" and moves the kept figure (`lastBake` 1.603 on
+   `11ae3c4f66`); seed 2's own 1.534 would keep either figure. The rules on `bake21`'s loads gave 1.557, which keeps 1.5;
+   the seventh network raises the scale 3.0% and carries the figure across. The branch's `parameters.json` keeps 1.5
+   with `bake20`'s record until the orchestrator's word; the bake's whole file is in the notes folder
+   (`model-M-parameters-bake22.json`).
+2. **A truth label that turns on the seed** (Sydney, above): a count the model lays a fraction of a walk on ties the
+   links round it, and one it lays nothing on ties none. Whether the share should count a pull that moves nothing, or a
+   count with no model under it, is the orchestrator's; nothing was changed.
+3. **Arden Station's split2 and Grattan Street's path 61216** have sections on links that split1 and 61215 take, so all
+   four are kept out as sharing a link. Their sections, or the rule, are the orchestrator's.
+4. **For N:** the Shrine's south steps lie on pieces of 8 and 9 nodes apart from the main one; the 2.2 m passage of the
+   Town Hall station below Swanston Street (level -3) is drawn at street height with no tunnel flag. The steps at City
+   Square, Man With The Donkey's entrance and Arden Station's steps lie on the main piece on links no route takes.
+5. **The walks about a centre's refused origins** stand in the balance's "with nothing in reach", not under `unjoined`
+   (Melbourne 1,089 a draw, Sydney 642). If the orchestrator wants them under `unjoined`, the report changes.
+6. **Riding at La Trobe Street East's crossing** finds no riding link within reach on `city7` (the nearest 41.8 m).
+7. **Memory:** Melbourne's bake now holds up to 30 GB at once and Sydney's 22 GB, against 13 GB and 10 GB for `bake21`
+   on `city5`. The step that holds it is not yet measured.
+
 ## Round eleven
 
 The orchestrator's six items on the review of round ten (9 December 2026), built in c02bf3e, 6324f6a, fc27b97, 610274d,
@@ -291,7 +649,8 @@ both judged right, and no angle to the source's way told its mends (69 and 46 de
 
 **e. Kept sections.** `shared/movement/<city>/count-sections.json` holds, for each of the 41 that a and b still get
 wrong, its right sections as the reader judged them: each an OpenStreetMap way and a point on it at least 2 m inside the
-link's ends, with the reader's reason and "judged from the source and the aerial, 9 December 2026". The model sets the
+link's ends, or at the middle of a link shorter than 4 m (the Flinders Street underpass's walkway, 3.0 m, and Druitt
+Street's footway at 1013938601, 0.7 m; corrected in round twelve), with the reader's reason and "judged from the source and the aerial, 9 December 2026". The model sets the
 count against the walking link nearest each point within 2 m, tunnels and spurs included; a section it cannot find
 leaves the count unmatched, the way named. A count with no section is kept out of the fit and the test.
 
