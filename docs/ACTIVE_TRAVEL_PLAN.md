@@ -2597,6 +2597,35 @@ The `least` knot's resampled spread is narrower than the quartile's in both citi
     the map lacks a way: Tarneit has no subway mapped between its platforms. One refused join at no station, in
     the light rail's corridor by Moore Park (4,303), suggests a crossing missing from the map.
 
+**N's six measures, decided** (3:56 am). N measured six rules on the cities, each behind a switch that is off
+(hand-over 70cf52a, with pictures). City7 stays the model's candidate. The eighth bake waits for the items still to be
+built and measured.
+
+- **The guard at Box Hill: on.** A side of a service way is judged also against the network the sides before it
+  left, joins included. That gives back city5's walks there to within 0.1 m, keeping the walked edge of the
+  townhouses' drive, their only way in. It cuts nothing, lengthens no walk measured by more than 30.5 m, and
+  shortens 840 pairs in Melbourne and 177 in Sydney by over 30 m.
+- **Kerb joins: the move is on, the refusal is not yet.** A join along the kerb that ends in a crossing's middle is
+  taken to the crossing's end. That cuts nothing and lengthens no walk by more than 20.5 m. Refusing the rest would
+  leave 380 mapped lines in Sydney and 803 in Melbourne stopping as dead ends in the road (Glebe Point Road's
+  footways among them). To N: carry such a line to the nearest walked line beside the road, and refuse the kerb
+  join only where that carry exists.
+- **Passages below the street: on, once the pieces it cuts are joined.** Laid as in a tunnel, the passages of an
+  underground station are no longer drawn with walkers on the street above (Town Hall, under Swanston Street). But
+  24 pieces of station passage, 1.7 km, would lose their only way up, joins of the bake's that the map does not
+  have. To N: join each such piece to its station's entrance on the street.
+- **The narrower corner rule: not yet.** Leaving out the corner only where every other arm is walked on mapped
+  footways still cuts 20 pieces in Melbourne (two over a kilometre). The loose-join step chooses its targets
+  before the pass, so ends a few centimetres from a new join stay loose. To N: a second pass over the ends left
+  loose.
+- **Pedestrian areas: not yet.** Straight lines between where the walked links meet an area run along its edges
+  (the Shrine's forecourt). To N: lines down each area's middle, joined to those points, leaving out any area at
+  another level than the ways meeting it.
+- **Flinders Street's paid side: deferred.** The map draws fare gates at 28 of Sydney's stations and two of
+  Melbourne's, and the extract keeps no barrier. Marking a paid side would change the tiles' contract (a spare
+  attribute byte has room) and the model's walks, for routes that save a few metres at most by the paid side. The
+  underpass walkway's count stays far above what the model carries there.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
