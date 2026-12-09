@@ -409,8 +409,11 @@ class Graph:
         point's own nearest node lies on), the k nearest of the pool where any of it lies within reach, else the pool's
         nearest within far, else (but with pool_only) as without. A far step whose straight line lies half or more over
         `water` (where the graph has it) is not taken, and the point joins as without the pool (round eleven: Goat Island's
-        cells had been sent across the harbour). Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is
-        the straight line)."""
+        cells had been sent across the harbour); nor is the last step, to the nearest node of any piece within far, and a
+        point it refuses joins nothing (round twelve: 915 of Sydney's cells crossed the water so, the heaviest 181 m, 73% of
+        it over water). The nearest node alone is tried at each step: a second try would send most of Goat Island's cells back
+        across. Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is the straight line, inf where
+        none)."""
         xy = np.asarray(xy, float).reshape(-1, 2)
         nodes, d = self.nearest(xy, k, reach, among)
         if among is not None:         # the pool within far before a piece of its own within reach (the joins' word, 9 December 2026)
@@ -427,6 +430,11 @@ class Graph:
         none = nodes[:, 0] < 0
         if none.any():
             n1, d1 = self.nearest(xy[none], 1, far)
+            got = n1[:, 0] >= 0
+            if self.water is not None and got.any():           # the last step never across water either (round twelve)
+                g = np.nonzero(got)[0]; n = n1[g, 0]
+                wet = g[self.water.wet(xy[none][g], np.column_stack([self.x[n], self.y[n]]))]
+                n1[wet, 0] = -1; d1[wet, 0] = np.inf
             nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
         return nodes, d
 
@@ -493,6 +501,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
     used = (O[:, np.unique(oc)] > 0).any(1)
     oi = np.nonzero(used & (O_att[0][:, 0] >= 0))[0]
+    unjoined = used & (O_att[0][:, 0] < 0)          # an origin that joins nothing: its trips are lost, counted apart
     kdraw = np.array(np.broadcast_to(np.asarray(draws, np.int64), (len(O_xy),)))
     if (kdraw[oi] < 1).any(): raise ValueError('every origin draws at least once')
     if matrix and (kdraw[oi] != 1).any(): raise ValueError('the decays between origins and destinations are read from one draw at a time')
@@ -538,7 +547,9 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
                 if label and (k + 1) % max(1, len(jobs) // 10) == 0: N.log(f'{label}: {k + 1}/{len(jobs)} blocks, {time.time() - t0:.0f} s')
     else:
         for job in jobs: _merge(loads, stats, _block(job))
-    N.log(f'{label or "loads"}: {len(oi):,} origins in {len(jobs)} blocks, {len(cols)} columns, {time.time() - t0:.0f} s')
+    stats['unjoined'] = np.asarray(O, np.float64)[unjoined][:, oc].sum(0) if unjoined.any() else np.zeros(len(cols))
+    N.log(f'{label or "loads"}: {len(oi):,} origins in {len(jobs)} blocks, {len(cols)} columns, {time.time() - t0:.0f} s'
+          + (f'; {int(unjoined.sum()):,} origins join nothing, their {stats["unjoined"].sum():,.0f} trips lost' if unjoined.any() else ''))
     if matrix:
         parts = stats['matrix']
         stats['matrix'] = tuple(np.concatenate([p[k] for p in parts]) if parts else np.zeros(0) for k in range(3))

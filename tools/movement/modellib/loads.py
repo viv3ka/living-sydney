@@ -448,6 +448,7 @@ def load(inp, comp, beta=None, force=False):
         if L2 is not None:
             L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
+    info['unjoined'] = np.asarray(st.get('unjoined', np.zeros(len(cols))), np.float64).round(1).tolist()      # origins that join nothing
     if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()
     if comp.part == 'fit':          # where the fitted scale holds in full: the people present, the walks sent and laid from them
         info['rate'] = rate_record(w, present, O[:, 0], st['laidO'][:, 0])
@@ -457,7 +458,7 @@ def load(inp, comp, beta=None, force=False):
     info['seconds'] = round(time.time() - t0, 1)
     np.save(path, L)
     with open(mpath, 'w') as f: json.dump(info, f, indent=1)
-    N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, {info['seconds']} s")
+    N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, joining nothing {sum(info['unjoined']):,.0f}, {info['seconds']} s")
     return np.load(path, mmap_mode='r'), info
 
 

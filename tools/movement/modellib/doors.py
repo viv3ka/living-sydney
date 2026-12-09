@@ -42,14 +42,14 @@ DOOR_ON_M = 1.5          # an entrance is a building's door where it lies this n
 DOOR_REACH_M = 30.0      # a door joins the main piece at its nearest node within this
 NOT_DOORS = ('emergency', 'service', 'garage', 'parking', 'no')    # entrance=* values that are not where people come out
 NOT_AMENITIES = ('parking_entrance',)                               # nor an entrance that is also one of these amenities
-RULE = 'doors-6'
+RULE = 'doors-7'
 READ = 'doors-3'         # what reading the extract rests on (read's cache)
 
 
 def describe():
     return (f'{RULE}: the main piece, or a place of its own (a piece of {A.PLACE_M / 1000:.0f} km or more, or one with a wharf beyond '
-            f'{A.PLACE_NEAR_M:.0f} m of the main piece) where the nearest node lies on it, within reach, else the nearest node within 600 m '
-            f'by a line less than half over the map\'s water; in a building of {BUILDING_M2:.0f} m2 or more, at '
+            f'{A.PLACE_NEAR_M:.0f} m of the main piece) where the nearest node lies on it, within reach, else the nearest node within 600 m, '
+            f'of the main piece or that place, else of any piece, by a line less than half over the map\'s water, else none; in a building of {BUILDING_M2:.0f} m2 or more, at '
             f'its doors (within {DOOR_ON_M} m of its outline, not {", ".join(NOT_DOORS)}, nor amenity={", ".join(NOT_AMENITIES)}) joined within '
             f'{DOOR_REACH_M:.0f} m where the nearest lies within reach (150 m) of the cell, else at the nearest nodes off its lanes; the stops at their marked nodes on the main piece or their place where any lie '
             f'within reach, else as a cell joins within 60 m')

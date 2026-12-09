@@ -3384,7 +3384,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
         self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
-        self.assertEqual(Dr.RULE, 'doors-6'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertEqual(Dr.RULE, 'doors-7'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
         self.assertIn('water', Dr.describe())
 
     @staticmethod
@@ -3464,6 +3464,30 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))
             self.assertEqual(int(n[0, 0]), stop); self.assertEqual(float(c[0, 0]) == 0.0, stop == 31)
         self.assertIsNone(A.Graph(self.shore(), 'walk', 'metric').water)
+
+    def test_the_last_step_never_crosses_water_and_a_point_it_refuses_joins_nothing(self):
+        """Round twelve: a point the far step refuses, with no piece within 150 m, fell to the last step, the nearest node of
+        any piece within 600 m, and crossed the same water (915 of Sydney's cells, the heaviest 181 m, 73% of it over water).
+        The last step is held to the same share; a point it refuses joins nothing, and its trips are counted lost apart
+        (`unjoined`). Here a point at north 500 lies 160 m above the fragment at north 340 and 500 m above the main piece: dry,
+        it joins the main piece; with the sea below the fragment, the fragment; with water between it and the fragment too,
+        nothing. The nearest node alone is tried at each step."""
+        from modellib import doors as Dr, water as Wt
+        import shapely
+        D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        sea = shapely.box(200.0, 10.0, 400.0, 320.0); bay = shapely.box(280.0, 350.0, 400.0, 480.0)
+        p = np.array([[300.0, 500.0]])
+        for water, want in ((None, 12), (Wt.Water([sea]), 31), (Wt.Water([sea, bay]), -1)):
+            G = A.Graph(self.shore(), 'walk', 'metric'); G.water = water
+            nodes, cost = Dr.join(G, p, D)
+            self.assertEqual(int(nodes[0, 0]), want); self.assertEqual(bool(np.isinf(cost[0, 0])), want < 0)
+            n2, _ = G.attach(p, among='reached'); self.assertEqual(int(n2[0, 0]), want)
+        self.assertIn('else of any piece', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-7')
+        # its trips: counted lost apart, and laid nowhere
+        G = A.Graph(self.shore(), 'walk', 'metric'); G.water = Wt.Water([sea, bay])
+        O_xy = np.array([[300.0, 500.0], [100.0, 10.0]]); O = np.array([[40.0], [60.0]]); D_xy = np.array([[200.0, 0.0]]); Dw = np.ones((1, 1))
+        L, st = A.run(G, O_xy, G.attach(O_xy, k=1, among='reached'), O, D_xy, G.attach(D_xy, k=1, among='reached'), Dw, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1)
+        self.assertAlmostEqual(float(st['unjoined'][0]), 40.0); self.assertAlmostEqual(float(st['trips'][0]), 60.0, places=3); self.assertAlmostEqual(float(st['lost'][0]), 0.0)
 
     def test_the_maps_water_is_the_bakes(self):
         """The water a far step may not cross is the map's, as the bake draws it: the sea (Overture's water of subtype ocean)
@@ -3551,7 +3575,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertAlmostEqual(float(cost[1, 0]), float(np.hypot(145.0, 20.0) + np.hypot(10.0, 10.0)))
         self.assertEqual(int(nodes[2, 0]), 16); self.assertAlmostEqual(float(cost[2, 0]), float(np.hypot(10.0, 30.0)))   # 380 m off: the front
         self.assertTrue(bool(((nodes[2] >= 0) & (nodes[2] <= 16) | (nodes[2] < 0)).all()))
-        self.assertIn('150', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-6')
+        self.assertIn('150', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-7')
 
     def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
         from modellib import doors as Dr
