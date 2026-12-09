@@ -3942,3 +3942,67 @@ class CountSections(unittest.TestCase):
                 for x in k['sections']:
                     self.assertIsInstance(x['way'], int)
                     self.assertTrue(b['west'] <= x['point'][0] <= b['east'] and b['south'] <= x['point'][1] <= b['north'], (cid, x))
+
+
+class TheReviewOfRoundTwelve(unittest.TestCase):
+    """The orchestrator's mends on the review of round twelve (10 December 2026)."""
+
+    def test_a_count_pulls_as_the_model_under_it_allows(self):
+        """Mend 1: a count with almost nothing of the model under it pulled the links round it as hard as any, its ratio held
+        at four (Craigend Road's 582 a weekday over 0.378 of a walk moved 3,348 links on one seed; the other seed laid none
+        there, and 86 links' basis turned on the seed). Its pull now fades in with the model under it: none below one walk a
+        weekday at scale one, all from two, in a straight line between; below one the count carries only itself."""
+        np.testing.assert_allclose(W.pull_weight([0.0, 0.378, 0.999, 1.0, 1.5, 1.76, 2.0, 40.0]), [0, 0, 0, 0, 0.5, 0.76, 1, 1])
+        self.assertEqual((W.PULL_FROM, W.PULL_FULL), (1.0, 2.0))
+        # week.correct: the pull scales a count's weight on the links round it, not on its own
+        net = line_net(41); G = A.Graph(net, 'walk', 'metric'); sites = [type('S', (), {'links': [(20, 1.0)]})()]
+        pre = np.full(40, 100.0); one = np.ones(1)
+        k, i, d, own = W.reach(net, G, sites, [0])
+        for p in (1.0, 0.5, 0.0):
+            f, share, who, counted = W.correction(net, G, sites, np.array([2.0]), one, one, pre, pull=np.array([p]))
+            self.assertAlmostEqual(f[20], 2.0); self.assertTrue(counted[20])                    # its own link carries it in full
+            a = np.minimum(p * np.exp(-d[~own] / W.FADE_M), W.FULL); w = a / (1 - a)
+            np.testing.assert_allclose(f[i[~own]], np.exp(w * np.log(2.0) / (1 + w)), rtol=1e-9)
+        f, *_ = W.correction(net, G, sites, np.array([2.0]), one, one, pre, pull=np.array([0.0]))
+        self.assertTrue((np.delete(f, 20) == 1.0).all())
+
+    def test_the_week_carries_a_count_under_one_walk_alone_and_fades_the_pull_above(self):
+        """make_week on a straight path of 80 links, each 100 a weekday at scale one, with three counts 1.75 km apart: A on a
+        link the model lays 0.4 a weekday, B on one it lays 1.5 among links of 2, C on one of 100. A carries only itself:
+        its link its count, the links round it the model's alone, and the report says why. B pulls the links next to it
+        half as hard as a count with two or more walks under it would; C in full."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        ld = np.full((L, 2, 1), 50.0, np.float32); ld[30:51] = 1.0; ld[5] = 0.2; ld[40] = 0.75
+        loads = {'walk.recreation': ld}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
+        def site(sid, link, weekday):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.full(24, weekday / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        def week(sites):
+            T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS); n = len(sites)
+            T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+            T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+            T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+            T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+            return M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                               NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
+        A_, B_, C_ = site('a', 5, 300.0), site('b', 40, 12.0), site('c', 75, 300.0)
+        out, idx_all, cls, summary = week([A_, B_, C_])[:4]
+        people = 2 ** (out[:, 0] / 14) - 1; vb = W.volume_byte
+        self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne']) for c in summary['countOnly']], [('a, path', M.ONLY_UNDER, 0.4)])
+        self.assertEqual(out[5, 0], vb(np.array([300.4]))[0])                                    # A's link: its count (and the model's 0.4)
+        self.assertTrue((out[np.r_[0:5, 6:30], 0] == vb(np.array([100.0]))[0]).all())             # round A: the model's alone
+        self.assertEqual(summary['pullFading']['counts'], [{'id': 'b', 'name': 'b, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'pull': 0.5}])
+        self.assertEqual(out[40, 0], vb(np.array([12.0]))[0])                                    # B's own link: its count
+        self.assertTrue((out[[39, 41], 0] == vb(np.array([4.0]))[0]).all())                       # next to B: 2 x 4^(1/2), half the pull
+        self.assertTrue((out[[74, 76], 0] == vb(np.array([300.0]))[0]).all())                     # next to C: raised in full (x3, to its count)
+        self.assertEqual(out[5, 3] & 3, 3); self.assertEqual(out[40, 3] & 3, 3)                    # both counts' links observed

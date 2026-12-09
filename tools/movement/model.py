@@ -229,7 +229,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         wk, kept = rep['modes'][mode]['week'], ~baked[mode]
         wk['clustered'] = wk['classes']; wk['classes'] = int(len(np.unique(np.r_[out[kept, 1], [0] * bool((~kept).any())])))
         wk['peopleWeekday'] = float(people[kept].sum())
-        for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
+        for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: {c_['why']} at {c_['name'][:60]} ({c_['modelAtScaleOne']:g}); its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
         alone = before[fits[mode][3]]; del before          # the kept form's people a weekday before any count corrects them
         rep['modes'][mode]['busiest'] = R.busiest(inp.net, idx_all, people, [s for s in T.sites], inp.stops, E.grid)
@@ -787,6 +787,17 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
     return out
 
 
+def site_day_one(T, comps, loads, infos, scales, profiles):
+    """The model under each site: its links' whole weekday at scale one (the sum form, every fitted scale one), weighed as
+    the site weighs its links, by which its pull fades in (week.pull_weight)."""
+    one = np.ones_like(np.asarray(scales, float)); out = np.zeros(len(T.sites))
+    for k, s in enumerate(T.sites):
+        if not s.links: continue
+        idx = np.array([i for i, w in s.links], np.int64); wt = np.array([w for i, w in s.links])
+        out[k] = float((W.hourly(idx, comps, loads, infos, one, profiles)[:, 0].sum((1, 2)) * wt).sum())
+    return out
+
+
 def site_counts(T):
     """Each site's count by kind of day (sites, 3), over the hours it counted that day (nan for a day it did not count; its
     daily means for a site that gives only those, the State's counters a weekday, a Saturday and a Sunday)."""
@@ -822,10 +833,11 @@ def site_links_weekday(T, comps, loads, infos, scales, logfit, form, profiles):
 WITHHELD_BANDS = (100, 250, 500, 1000, 1e12)      # metres to the nearest other count that corrects the week
 
 
-def withheld(T, city, pairs, nl, y3, pm3, st, weight, pre3, per_link, asof):
+def withheld(T, city, pairs, nl, y3, pm3, st, weight, pre3, per_link, asof, pull=None):
     """What a visitor is shown at a counted site if its own count is withheld: the week corrected by every other count, on
     a weekday over the hours the site counted, against its count; beside the model alone, by distance to the nearest other
-    count that corrects the week. Sites the model laid nothing on, bike sheds and thin sites are left aside. Returns that,
+    count that corrects the week. Sites the model laid nothing on, bike sheds and thin sites are left aside; `y3` gives no
+    count where it carries only itself, and `pull` each count's pull (week.pull_weight). Returns that,
     and for every site the people on an average weekday the page would show on its busiest link with its count withheld
     (the band the test puts it in; nan for a site with no link)."""
     k_, i_, d_, o_ = pairs
@@ -837,7 +849,7 @@ def withheld(T, city, pairs, nl, y3, pm3, st, weight, pre3, per_link, asof):
         if not len(vday): continue
         links = np.array([i for i, _ in s.links], np.int64)
         m = np.isin(i_, links) & (k_ != k)
-        f = W.correct_days((k_[m], i_[m], d_[m], o_[m]), nl, T.sites, y3, pm3, st, weight, pre3)[0][links, 0]
+        f = W.correct_days((k_[m], i_[m], d_[m], o_[m]), nl, T.sites, y3, pm3, st, weight, pre3, pull=pull)[0][links, 0]
         v_page[k] = float((vday * f).max())
         kn = T.known[k][0]
         if not kn.any() or F.thin(s) or F.held_out(s, city, xy[k]) == F.SHED: continue
@@ -914,6 +926,10 @@ def unmatched_counts(sites, mode, city, grid):
     return out
 
 
+ONLY_NOTHING = 'the model laid nothing over the hours it counted'
+ONLY_UNDER = f'under {W.PULL_FROM:g} a weekday of the model at scale one'
+
+
 def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None, refit=None):
     """Every link's four bytes for the mode, and the mode's classes. Returns (bytes (nlinks, 4) uint8 for the links the mode
     may use, mask of them, classes, summary). A link tied to a count or observed names the count's source; a walking link of
@@ -929,6 +945,11 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     asof = inputs_asof(city)
     st = np.array([F.strength(s, city, xy, asof) for s, xy in zip(T.sites, T.xy)])     # only counts the fit takes, by age
     weight = np.array([(1 - F.AGE_WEIGHT) ** F.age_years(s, asof) for s in T.sites])   # the fit's weight by age: ties on a link
+    # the model under each count at scale one: under week.PULL_FROM a count carries only itself (W.lay, below), and its pull
+    # on the links round it fades in up to week.PULL_FULL (the orchestrator's mend 1 on the review of round twelve)
+    one = site_day_one(T, cm, loads, infos, S, profiles); pull = W.pull_weight(one)
+    alone = one < W.PULL_FROM
+    y3 = np.where(alone[:, None], np.nan, y3)               # no ratio for a count that carries only itself
     G = inp.graph(mode)
     pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if st[k] > 0 and (np.isfinite(y3[k]) & (y3[k] > 0) & (pm3[k] > 0)).any()])
     site_src = np.array([sources.index_of(s.src) for s in T.sites] + [1])
@@ -945,12 +966,13 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         feats[a:a + CHUNK] = W.features(H); shape += H.sum(0, dtype=np.float64)
         del Hs, Hl
     pre3 = np.zeros((len(net.id), 3)); pre3[idx_all] = vol3
-    factor, wt, who, counted = W.correct_days(pairs, len(net.id), T.sites, y3, pm3, st, weight, pre3)   # each day by its counts
+    factor, wt, who, counted = W.correct_days(pairs, len(net.id), T.sites, y3, pm3, st, weight, pre3, pull=pull)   # each day by its counts
     held_back, v_page = withheld(T, city, pairs, len(net.id), y3, pm3, st, weight, pre3,
-                                 site_links_weekday(T, cm, loads, infos, S, LG, form, profiles), asof)
+                                 site_links_weekday(T, cm, loads, infos, S, LG, form, profiles), asof, pull=pull)
     vol = vol * factor[idx_all, 0]; feats = W.relevel(feats, vol3, factor[idx_all])     # each link's class on its corrected week
-    # a counted site whose links the model laid nothing on carries its count all the same, in the mode's shape (W.lay)
-    zero = [k for k in range(len(T.sites)) if st[k] > 0 and np.isfinite(y[k]) and y[k] > 0 and not pm[k] > 0]
+    # a counted site whose links the model laid nothing on, or under week.PULL_FROM at scale one, carries its count all the
+    # same, in the mode's shape (W.lay)
+    zero = [k for k in range(len(T.sites)) if st[k] > 0 and np.isfinite(y[k]) and y[k] > 0 and (not pm[k] > 0 or alone[k])]
     laid = {}
     for i, week in W.lay(T.sites, T.known, y, st, shape, zero).items():
         r = int(np.searchsorted(idx_all, i))
@@ -1028,7 +1050,11 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float(people.sum()),
-               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
+               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1), 'modelAtScaleOne': round(float(one[k]), 4),
+                              'why': ONLY_NOTHING if not pm[k] > 0 else ONLY_UNDER} for k in zero],
+               'pullFading': {'from': W.PULL_FROM, 'full': W.PULL_FULL,
+                              'counts': [{'id': T.sites[k].id, 'name': T.sites[k].name, 'src': T.sites[k].src, 'modelAtScaleOne': round(float(one[k]), 4),
+                                          'pull': round(float(pull[k]), 4)} for k in sorted(set(pairs[0].tolist())) if pull[k] < 1.0]},
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked, '_seen': seen,
                'classesKept': ({'fittedOn': allk.get('fittedOn'), 'reason': allk.get('reason'), 'meanSquare': {'fitted': kept['meanSquare'], 'thisBake': round(msq, 6)}}
                                if kept is not None else {'refit': refit, 'meanSquare': {'fitted': round(msq, 6), 'thisBake': round(msq, 6)}})}
