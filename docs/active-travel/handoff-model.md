@@ -22,6 +22,17 @@ earlier runs' are kept below for the record.
 
 ## In short
 
+Round thirteen builds the orchestrator's four items on the review of round twelve and measures them on `bake22`'s
+cached loads and on `city7`; `bake23` waits for `city8`. A count's pull fades in with the model under it: Craigend Road
+and Arden Station's steps now carry only themselves, and Sydney's walking seeds write every link's basis alike. One link
+of Sydney's riding still turns on the seed, by a faded pull at a share of a half; a candidate that ties a link by full
+pulls alone mends it with no volume changed, and is the orchestrator's to take. Grattan Street's 61216 and Arden's split2
+are second counts with no link, and 61215 and split1 take theirs. A kept section's missing way or a stray id stops the
+run, and the knots are guarded. From `bake23` the sentence's figure is the mean of the first two seeds', and
+`parameters.json` is `bake22`'s (Melbourne 1.6). La Trobe Street East's riding count says why it has no link. Of 88
+mutants, the review's and M's, only B4 survives, and it cannot arise. Four things are the orchestrator's (the section's
+last list).
+
 Round twelve builds the orchestrator's five items on the review of round eleven and writes them on N's seventh network
 as `bake22-city7`, on two seeds in both cities, proved by the review's check, `validate.ts` and `diff -rq`. Count lines
 take any walking kind, with nine more kept sections from a blind reader's verdicts, so Melbourne's walking counts with
@@ -217,6 +228,181 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round thirteen
+
+The orchestrator's four items on the review of round twelve (10 December 2026), built in 55c6461, 217f5a9, 705b022 and
+1f12a83, with La Trobe Street East's reason (8064aba), the tests of the mutants that survived (8411f1a, 6379b39) and the
+model under a count to four figures (6e6a15f). 236 tests pass at 6379b39. Each change's tests failed on the code before
+it, and each mutant's test on its mutant. The fade is measured on `bake22`'s cached loads; the withdrawn sections and La
+Trobe Street East's reason on `city7`. `bake23` waits for the orchestrator's word on `city8`. Nothing was tuned after the
+test; nothing was pushed.
+
+### 1. A count's pull fades in with the model under it (55c6461)
+
+The model under a count (`model.site_day_one`) is its links' whole weekday at scale one (every fitted scale one, the sum
+form), weighed as the count weighs its links: the quantity the review measured. `week.pull_weight` turns it into the
+count's pull: none under one walk a weekday (`PULL_FROM`), rising in a straight line to full at two (`PULL_FULL`). The
+pull multiplies the strength with which a count corrects the links round it; its own links it carries in full. A count
+under one walk carries only itself: it gives no ratio, and `W.lay` lays its count on its links, as where the model laid
+nothing. The report's `countOnly` gives why (`under 1 a weekday of the model at scale one`, or `the model laid nothing
+over the hours it counted`) and the model under it (`modelAtScaleOne`); `pullFading` lists every count whose pull is
+under one, with its model at scale one and its pull. The view with a count withheld takes the same pull. The model
+under a count is reported to four significant figures (6e6a15f): Arden Station's steps lay 0.00003 on `bake22`'s first
+seed and read 0. The test (a line of 81 links: counts over 0.4, 1.5 and 100 walks at scale one) failed on 11ca25e, where
+the links round the first were pulled.
+
+**Measured on `bake22`'s cached loads** (`d26/weekrun26.py`: the week stage of 55c6461 on `city7-pristine` with
+11ca25e's `loads.py`, so that every load is read from `bake22`'s cache and none is laid afresh; `d26/compare26.py`
+against the review's own week stages of 11ca25e on the same loads, `r12/week-<city>-seed<s>.pkl`). The stage took 177 s
+a seed in Sydney and 414 s and 398 s in Melbourne, beside other work.
+
+| City, mode | Seed | Basis changed against 11ca25e | Volume bytes changed | Tied (11ca25e) | Observed |
+|---|---|---|---|---|---|
+| Sydney, walking | 1 | 86, tied to estimated | 1,437 | 46,321 (46,407) | 240 |
+| Sydney, walking | 2 | 0 | 0 | 46,321 (46,321) | 240 |
+| Sydney, riding | 1 | 11, tied to estimated | 96 | 29,796 (29,807) | 0 |
+| Sydney, riding | 2 | 10, tied to estimated | 80 | 29,797 (29,807) | 0 |
+| Melbourne, walking | 1 | 381, tied to estimated | 2,021 | 35,828 (36,209) | 194 |
+| Melbourne, walking | 2 | 381, tied to estimated | 1,995 | 35,828 (36,209) | 194 |
+| Melbourne, riding | 1 and 2 | 0 | 0 | 8,899 (8,899) | 68 |
+
+A link's source changes only where its basis does, and no observed link changes.
+
+*Counts that carry only themselves.* Sydney's walking: Craigend Road's south side, under one on seed 1 (0.378) and
+nothing laid on seed 2, so the 86 links round it are estimated on both seeds, as on seed 2 before. Melbourne's walking:
+Arden Station's steps, under one on both seeds (0.00003 and 0.011; its count 2,861), so the 381 links round it are
+estimated; and, as before, four counts the model lays nothing under (Swanston Street's steps, Garden Courtyard, the
+Shrine's south path, Man With The Donkey's entrance). Riding: George and Margaret Streets' junction and the Falcon Street
+bridge in Sydney, Moreland Street and Edge's two lines in Melbourne, all with nothing laid, as before.
+
+*Counts in the fade band* (one to two walks at scale one on either seed): none of walking's in either city, none of
+Melbourne's riding, and Sydney's riding three that correct the week, the three the review found:
+
+| Count | At scale one, seeds 1 and 2 | Pull |
+|---|---|---|
+| Missenden Road and King Street (junction) | 1.022, 1.182 | 0.022, 0.182 |
+| Captain Cook Bridge cycleway | 1.764, 1.765 | 0.764, 0.765 |
+| M4 Cycleway, Holroyd | 1.998, 1.994 | 0.998, 0.994 |
+
+Two bike sheds lie in the band too, Ashfield (1.73) and Ingleburn (1.04 and 0.76), and correct nothing. The nearest
+others: Rozelle Bay's path at Jubilee Park (walking, 3.73 and 2.66), Ultimo Road and Thomas Street (riding, 3.12 and
+2.32), Boathouse Drive (walking, 3.85 and 4.07).
+
+*Between the seeds*: Sydney's walking now writes every link's basis alike (86 differed under 11ca25e), and Melbourne's
+walking and riding do, as before. **Sydney's riding does not: one link's basis turns on the seed under the fade**,
+where it turned on neither under 11ca25e. It is footway `-3_-3:164083700` (4.0 m, by Missenden Road, no rider laid on
+it on either seed), estimated on seed 1 and tied on seed 2 (`d26/flip26.py`, `d26/spy26.py`). Nine counts reach it;
+Missenden Road and John Hopkins Drive's junction, 211 m off, gives it a = 0.430, and seven more counts at full pull
+bring the share to just under a half. Missenden Road and King Street's junction, 233 m off and in the fade band,
+adds a = 0.0432 x exp(-233/250) x its pull: 0.0004 on seed 1 (pull 0.022), share 0.4997, estimated; 0.0031 on seed 2
+(pull 0.182), share 0.5004, tied. Under 11ca25e its full pull tied the link on both seeds. Any count in the band can do
+the same to a link whose share lies within its faded pull of a half, since the model under a count turns on the seed.
+That breaks the orchestrator's rule that no link's basis may differ between seeds; nothing was changed for it (below,
+"For the orchestrator", item 1).
+
+**A candidate, measured and not committed** (`d26/root16`, `d26/weekrun27.py`, `d26/compare27.py`): a link is tied
+by the counts whose pull is full alone, its share their w over one plus their w, while the factor takes every pull as
+built. That share is never more than every count's share, so no label is raised; and it turns on the seed only where a
+count crosses two walks, or one, between the seeds. On `bake22`'s loads it writes every link's basis alike between the
+seeds in both cities and modes. Against the fade as built it changes one link, the footway above on seed 2, from tied
+to estimated, and no volume byte anywhere (the factor is untouched); its stages took 187 to 417 s.
+
+### 2. Grattan Street's path 61216 and Arden's split2 withdrawn (217f5a9)
+
+`count-sections.json` gains `secondCounts`: a count named there is a second count of a stream that another count (its
+`of`) takes on the same link. `counts.seconds` keeps it out with no link and the reason `SECOND_WHY`, "a second count of
+the stream another count takes on this link", which the report's `unmatched` gives. 61216 is a second count of 61215,
+and split2 (57971) of split1 (57969); each entry records the review's reason and is judged "withdrawn by the orchestrator
+on the review of round twelve, 10 December 2026". The other seven of the nine kept sections of 10 December stand word for
+word.
+
+On `city7` (`d26/sec26.py`, every count matched as `run` matches them, at 55c6461 and at 1f12a83): four of Melbourne's
+436 counts change and none of Sydney's 322. 61215 takes `-1_1:1096437854` and split1 `-2_1:1490628118`, as before, and
+neither is kept out any longer; 61216 and split2 have no link, and `unmatched` gives each the new reason. Melbourne's
+counts with a link fall from 395 to 393 and its unmatched rise from 41 to 43.
+
+### 3. A missing way stops the run; the knots guarded; the review's survivors (705b022)
+
+- `counts.sections_or_stop`: `run` stops, before anything is written, where the extract (`.geo/<city>/osm/layers.pkl`)
+  is not on disk or lacks the way of a kept section, and names the sections and their ways.
+- `counts.load` stops where `count-sections.json` names a count matching none in `counts.json`: a kept section's id, a
+  second count's or the count it names.
+- `loads.centre_share` stops where the log-normal's quartile does not lie above the least, or the least above nought.
+- Tests for the review's thirteen survivors. S9, L10, L8 and L9 are caught through `model.main` with its arguments; L7
+  by a ring of footpaths with a spur; S4 and S14 on the ladder; S12 and S15 by the ways' cache; X5, X6 and X8 by the
+  unjoined trips by column, in `load`'s record and in the log. B4 cannot arise: a City of Sydney survey's candidates
+  come from `WALK_ON[None]`, which holds no crossing, so the clause it removes never acts.
+
+**The mutants rerun** (`d26/mut13/mutate13.py`: the review's `mutate12.py` and `mutate8.py` copied, run in M's scratch
+on an archive of the tip, with M's Python, which has the same NumPy and SciPy). F6's text moved with the two-seed
+record; it is written again at its new place (F6'). After the review's 57, M's own 31 of this round's code: the fade
+(P1 to P13), the second counts and the stops (Q1 to Q6), the two seeds (F7 to F13) and the walked crossings (R1 to R5).
+
+At 1f12a83, 74 of 83 were caught. Survivors: L7, whose test used a ring of paths, and a path is a connector the bake
+laid, which a count line passes over anyway (the ring is now of footpaths); F6', whose test's mean rounded to the kept
+figure (now 1.67, which keeps 1.6 and rounds to 1.7); B4; and six of M's: P5 (one whole walk exactly), P6 and P7 (the
+model under a count at the fitted scales, or unweighted), P10 and P11 (the withheld view without the pull), F13 (a pair
+of seeds read across networks). 8411f1a's tests catch all of them but B4. At 8411f1a, 84 of 88: R2, R3 and R5 of the
+walked crossings passed, and 6379b39's tests catch them. **At 6379b39, 87 of 88 are caught; B4 alone survives**, and cannot arise.
+
+### 4. The sentence's figure from two seeds (1f12a83)
+
+From `bake23`, `--parameters` runs on seeds 1 and 2 (`PARAMETER_SEEDS`). The first records its own figure
+(`sentenceFigure.<city>.seeds`), the decays, the knots and the choices, and moves no figure. The second stops at once
+unless the first is recorded on its network and city; it records its own and completes the two, and their mean (the
+figure found) judges the kept figure by the tenth and its third of a tenth, as before. `lastBake` holds the mean and the
+seeds it is the mean of. A first seed run again begins its seeds afresh. The report's `centreRate` gives the figure found
+(`found`) and what it was found from (`foundFrom`: "the mean of the first two seeds' own figures", or "this seed's own
+figure" before the second has run).
+
+So a bake runs in this order: seed 1 with `--parameters`, seed 2 with `--parameters`, then seed 1's write again without
+`--parameters`, so that the first seed's words take the figure judged on the mean (its first write judged its own
+figure alone). The test runs that order on a copy of `parameters.json`.
+
+The branch's `parameters.json` is `bake22`'s: its first seed's decays, knots and figures (Melbourne 1.6, `lastBake`
+1.603 on `11ae3c4f66`; Sydney 0.7, 0.71 on `9754e163d5`). The sentence figure's `src` says the mean of two applies from
+`bake23`, and that until `bake22` the first seed's own figure judged.
+
+### Not changed, as the orchestrator said
+
+- **La Trobe Street East's riding count** keeps no link. The report now says why (8064aba, `counts.walked_crossings`):
+  a riding count on a crossing left with no link, where the crossing nearest its point within reach is not ridden, has
+  the reason "the crossing it counts is walked, not ridden" in `unmatched`. No link is taken or given. On `city7`
+  (`d26/sec26.py`, at 1f12a83 and with the rule) seven of Melbourne's riding counts gain the reason, none of them with a
+  link before and all kept out of the fit as riders on a crossing: William Street's crossing, La Trobe Street's east and
+  west crossings, Swanston Street's road crossing, St Kilda Road's, Flinders Lane's, and the Southern Cross Bridge
+  count whose record says crossing (its nearest crossing 11.3 m off). La Trobe Street East's nearest is footway crossing
+  `-1_0:749535976`, 1.1 m from its point; the nearest riding link lies 41.8 m off, beyond the 40 m reach.
+  None of Sydney's riding counts stands on a crossing. The test failed on 1f12a83.
+- **A riding count allowed the walking links marked for riders walking their bicycles** (`d26/match26.py`: every
+  riding count matched on `city7` as it stands, and again with `on_routes` taking riding's through-routes over links
+  ridden or pushed): none gains a link in either city, and none changes or loses one (Melbourne 186 of 209 with a link,
+  Sydney 182 of 189, both ways). The seven crossings above are walked and not marked: of the 73 crossing links within
+  60 m of their points, 15 are marked for riders walking their bicycles, and all 15 are riding links already.
+- **Memory** is riding's loads, laid afresh because `city7`'s ids changed, as the orchestrator found; nothing was
+  changed for it.
+
+### For the orchestrator
+
+1. **One link's basis turns on the seed under the fade** (Sydney's riding, above). The candidate, tied by full pulls
+   alone, writes every link alike between seeds in both cities and modes on `bake22`'s loads, and differs from the fade
+   as built at that link alone. Whether to take it, keep the fade as built with the one link, or another rule is the
+   orchestrator's; `bake23` should wait on it as well as on `city8`.
+2. **Fourteen more of Melbourne's riding counts on a crossing** have a link, a ridden crossing, though the crossing
+   nearest their point (0.0 to 4.5 m off) is walked: La Trobe Street East's fault on `city5`. All fourteen are kept out of
+   the fit already (riders on a crossing, or counting across their link), so only the report's links show it. The
+   rule's first form gave them no link (Melbourne's unmatched 43 to 57); it was narrowed to a reason alone, since only La
+   Trobe Street East was asked for. They are Swanston Street's three (43891, 58146, 58148), Flinders Street (58149),
+   Albert Street's two (58102, 58104), Clarendon Street (58103; the record spells it Claredon), La Trobe Street (58254),
+   Grattan Street (58513), Exhibition Street (58525), Abbotsford Street's two (59441, 59442), Victoria Street (60380) and
+   Elizabeth Street (60384). Whether they lose their links is the orchestrator's.
+3. **The order of a bake's runs** from `bake23`: seed 1 with `--parameters`, seed 2 with `--parameters`, then seed 1's
+   write again, so that its words take the figure judged on the mean. The first seed's first write judges its own figure
+   and is replaced.
+4. **For C:** the Southern Cross Bridge riding count (`com-transport-activity-counts:49131:ride`, "Southern Cross Bridge,
+   path") has `on: crossing` in `counts.json`, so it is kept out as riders on a crossing and given the walked crossing's
+   reason; its name says a path.
 
 ## Round twelve
 
