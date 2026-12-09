@@ -3549,3 +3549,270 @@ The scripts are in the scratchpad's `n12/`:
 - `dump12.py`: the links at a twin.
 
 Nothing is packed, pinned, pushed or merged.
+
+## 9 December 2026: pieces off the main one, why each stays apart, and a mend (measured, nothing baked)
+
+M's table lists every walking piece off the main one on the fifth bakes: 743 in Sydney and 722 in Melbourne. The
+orchestrator asked, for every piece of 1 km or more within 25 m of the main piece, why the bake leaves it apart and
+what would join it. The answer for each piece is in the notes folder: `network-N-pieces-city5.md` and `.json`.
+
+### Which pieces
+
+I counted afresh from city5's tiles, measuring line to line. M's table measures node to node, so its distances run a
+little longer.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| walking network, km | 51,476.3 | 64,400.6 |
+| the main piece, km | 50,309.5 | 63,215.5 |
+| pieces | 3,930 | 4,480 |
+| pieces of 1 km or more | 167 | 129 |
+| … within 25 m of the main piece | 66 (248.1 km) | 54 (160.2 km) |
+
+### Why the bake leaves them apart
+
+| why | Sydney | Melbourne |
+|---|---:|---:|
+| a loose end lies 10 to 25 m from the main piece, beyond the joiner's 10 m | 35 (90.2 km) | 28 (74.9 km) |
+| no loose end within 10 m: the piece runs beside the main one | 13 (35.2 km) | 16 (47.9 km) |
+| a mapped way the bake does not walk joins them | 8 (26.5 km) | 5 (17.0 km) |
+| lines cross or touch with no node | 5 (88.3 km) | 2 (5.0 km) |
+| one over the other | 3 (4.6 km) | 2 (14.0 km) |
+| a loose end within 10 m refused by the joiner (a primary road between) | 1 (1.4 km) | — |
+| other | 1 (1.9 km) | 1 (1.4 km) |
+
+**Beyond the joiner's reach.** `loose_joins` joins a loose end to the nearest walking line within LOOSE (10 m). These
+pieces have their loose end 10 to 25 m away. Examples:
+
+- a park path 11.3 m across grass from a street's footpath (Sydney, 7.5 km);
+- a track ending at the Great Western Highway, 13 m from the footpath on its far side (Sydney, 13.3 km);
+- roundabouts, where the side road's footpath stops 12 to 24 m short of the other arms' (Melbourne, 7.8 km).
+
+**No loose end near.** The joiner joins only from loose ends. These pieces come close to the main one along a line,
+not at an end:
+
+- a street's edges 3 m from a parallel path (Melbourne, 11.3 km);
+- a street's edges tapering into a roundabout's middle, where they meet only one another (Sydney, 6.7 km).
+
+**A mapped way the bake does not walk.** The piece and the main one are joined in OSM by a way that `facts` leaves
+unwalked: a trunk road, a driveway or parking aisle, or a street tagged `access=private`.
+
+**Lines that cross with no node.** At a bridge's end, a street's edges on the deck and the next street's edges on the
+ground cross. `node_crossings` cuts lines only where they stand at one level, so they cross unnoded. Most of Sydney's
+88 km is this one defect: it cuts off the western shore of Pittwater (74.5 km) at the McCarrs Creek Road bridge, and
+Chullora (7.0 km) at a roundabout's bridge.
+
+**One over the other.** A path passes over or under a street, 2.6 to 6.4 m apart, and nothing joins them.
+
+### The four pieces the orchestrator named
+
+- **Chullora** (7.0 km, 1 m in M's table): the bridge-end defect above. The mend cuts both lines where they cross and
+  joins them (0.0 m).
+- **Fishermans Bend** (9.1 km, 1 m): the port's container yards plus the footpaths the bake lays beside a flyover
+  tagged `foot=no`. The yards' ways are mostly service roads with no access tag. Two thirds of the piece lies within 8 m of ways
+  closed to walkers, so the mend leaves it apart. If it were joined, the join would be at 0 m, on the ground, from a
+  footpath to a crossing.
+- **Denham Court** (9.7 km, 18 m): a service road's edges, 16.8 m south of the footpath at a roundabout. Among the
+  mapped ways that join them is a motorway's, which the bake does not walk. The mend joins them; the join crosses no
+  street.
+- **Macquarie Links** (17.3 km, 235 m): beyond 25 m, so not in this set. It is a gated estate. Within 900 m of it
+  lie 33 residential ways tagged `access=private`, with 15 footways and 13 service ways tagged private. Its piece is
+  the bake's own footpaths beside its private streets (see the finding below).
+
+### The mend: `join_apart` (flag JOIN_APART, off)
+
+`join_apart` runs at the end of `build`, after the beside step. It builds the walking graph afresh, because the beside
+step drops lines. For each piece off the main one, it looks for the shortest join from any point of the piece's lines
+to any point of the main piece's lines within APART_REACH (25 m). Any kind of line counts, not only a loose end, and
+not only `joiner`'s kinds.
+
+A join is refused if it would:
+
+- cross or touch a carriageway of class 5 or less. It may not even end on a street's middle line: a track or a
+  street's edges can end on a highway's middle, and `crosses` misses that. On the first run this let through five
+  joins across trunk roads, two of them across the Great Western Highway.
+- run JOIN_GRAZE (2.5 m) or more through a building;
+- cross a track, water or a barrier on the ground;
+- join two levels, unless the two lines stand within APART_STEP (0.5 m) of one height where it meets them. That
+  allows the bridge-end case and refuses a path under a road.
+
+Lines that touch (within SNAP) are cut where they meet. The join is laid as a path of source `a` (13), and both lines
+are split where it meets them.
+
+A piece is left apart if half its length or more lies within APART_CLOSED_NEAR (8 m) of ways closed to walkers
+(`access` no or private without `foot` yes, or `foot` no or private). That catches an estate behind its gate or a
+port's yards. The reach is 8 m, not 5 m, because the bake lays its footpaths 5 to 7 m from a street's middle. A
+piece under APART_MIN (1 km) is reported but not joined.
+
+### What it joins
+
+| pieces of 1 km or more within 25 m | Sydney | Melbourne |
+|---|---:|---:|
+| in all | 67 (250.7 km) | 55 (161.2 km) |
+| joined | **49 (187.7 km)** | **44 (123.3 km)** |
+| refused | 13 (50.4 km) | 9 (27.7 km) |
+| left apart as closed | 5 (12.7 km) | 2 (10.2 km) |
+| the joins, total metres | 587.8 | 510.9 |
+| … median and longest, m | 11.5, 24.4 | 11.2, 23.2 |
+| … where the lines touch, under 10 m, over 10 m | 3, 14, 32 | 2, 15, 27 |
+
+The mend counts 67 and 55 pieces, where my table above counts 66 and 54. It measures from every link's line, and its
+run comes from the n9 state rather than from city5's tiles, so the lengths differ by a few metres.
+
+The joins by the kinds they join (piece to main):
+
+- **Sydney:** street to footpath 16, street to street 5, footpath to footpath 4, path to path 4, other 20.
+- **Melbourne:** footpath to footpath 9, street to street 8, street to footpath 5, street to shared path 5, other 17.
+
+One join in Sydney meets two decks, 2.35 m apart at one height. Every other join is on the ground.
+
+**Refused.** These counts are by what every shorter join would cross, and a piece may count under more than one:
+
+- **Sydney:**
+  - a carriageway, 8 (class 1: 5, class 4: 1, class 5: 2);
+  - a fence, 3;
+  - a stream, 1;
+  - two levels, 1;
+  - a building, 1.
+- **Melbourne:**
+  - a carriageway, 3 (class 1: 2, class 4: 1);
+  - rail, 2;
+  - two levels, 2;
+  - a wall, 1;
+  - a building, 1.
+
+Seven of the refused pieces lie across a trunk road: five in Sydney (one of them the Blue Mountains track, 13.3 km)
+and two in Melbourne.
+
+**Closed:**
+
+- **Sydney:** a gated estate (6.1 km); a bridge tagged `access=no` (1.9 km); a road tagged `access=no` (1.9 km);
+  two car park decks (1.5 km); three closed unclassified streets at Mascot (1.3 km).
+- **Melbourne:** Fishermans Bend (9.1 km); private residential streets (1.1 km).
+
+**The networks after the mend**, counted again from the run's written tiles:
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| the main piece, km | 50,497.6 | 63,339.4 |
+| pieces | 3,883 | 4,437 |
+| pieces of 1 km or more within 25 m | 18 (63.2 km) | 14 (44.2 km) |
+
+The main piece grows by 188.1 and 123.9 km.
+
+**Pieces under 1 km.** There are 2,142 such pieces within 25 m in Sydney (214.0 km) and 2,920 in Melbourne
+(245.2 km). The mend as set joins none of them. With APART_MIN at 0, it would join 1,623 (171.9 km) and 2,351
+(205.0 km), with 15.5 and 18.1 km of joins. Nobody has looked at those.
+
+### Looked at on the aerial
+
+I drew every join and every refusal for pieces of 1 km or more, 70 m about each, on NSW's and Victoria's aerial
+photographs: `n13/joins-<city>/sheetNN.jpg`. Most joins span a verge, a car park or a strip of grass where a walker
+would go. The tightened tests changed the first run's verdicts in this way:
+
+- **Now refused:**
+  - five joins across trunk roads, which started on the road's middle: three in Sydney (two of them across the Great
+    Western Highway) and two in Melbourne;
+  - two joins from a class 4 street's middle: one out of a roundabout in Sydney (6.7 km), one in Melbourne (2.9 km).
+- **Now closed:**
+  - Sydney's gated estate, whose first join went across a hedge into its car park;
+  - Fishermans Bend.
+- **Lost:**
+  - one good join. A path ends on a residential street's middle at -33.725, 151.040 (Sydney, 1.3 km), and the
+    join to the footpath across that street is refused. Letting a join touch a class 5 street at its end would bring
+    it back.
+- **Still doubtful:**
+  - Central station (1.7 km, -33.8832, 151.2066): an 11.5 m join from the concourse's `access=customers`
+    footways, across the edge of the station's roof, to a path beside the platforms. The bake draws both on the
+    ground; the aerial cannot show at what height either stands.
+
+### Showgrounds Station
+
+The three entrance stubs (paths 1479471973 and 1479471974, 1479472063 and 1479472062) run north from the platforms to
+the Showgrounds' car park. The only ways that meet them are the car park's:
+
+- a driveway (1023300175);
+- eleven more driveways and parking aisles: 183389406, 265134483, 265134484, 265134486, 265134487, 265134489,
+  265134490, 265134491, 265134493, 265134494 and 709318455.
+
+`facts` drops every driveway and parking aisle, so nothing walked meets the stubs. The car park's ways reach footway
+265134495, which the main piece walks, 75 to 123 m from the stubs' ends. Footways 875062790 to 875062792, a piece of
+137 m, are cut off the same way. Track 93509967 is tagged `bicycle=no` and is a piece of its own. South of the line
+the ways are tagged private, and fences are mapped.
+
+Two things would join the stubs:
+
+- **Walk a car park's driveways and parking aisles** on their middle, as one line. Across each city this would join
+  at least 453 pieces (83.8 km) in Sydney and 502 (90.7 km) in Melbourne. Among them are 4 and 5 pieces that hold a
+  marked node.
+
+  That is a lower bound. I counted a join only where a node of the piece lies within 1.5 m of a car park's way. At
+  Showgrounds the aisles meet the main footway between its nodes, so it is not among those counted.
+- **Map the path** from the station's north exits across the car park to the footway.
+
+The mend above cannot do it: the stubs are 28 to 52 m long, and 75 to 123 m from the main piece.
+
+### A finding: footpaths beside streets closed to walkers
+
+The bake lays its own footpaths beside every street of classes 2 to 5 and walks them, whatever the street's `foot` or
+`access` tag. The street's edges follow those tags; the footpaths beside it do not.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| the bake's footpaths, km | 22,304.8 | 18,671.1 |
+| beside streets closed to walkers, km | 381.1 | 378.4 |
+| … `access=private` | 909 ways | 1,218 ways |
+| … `access=no` | 623 | 184 |
+| … `foot=no` | 771 | 942 |
+
+The largest groups:
+
+- **Sydney:** private residential streets (85.1 km), residential streets tagged `access=no` (79.3 km), private
+  unclassified streets (79.2 km), primary roads tagged `foot=no` (35.2 km).
+- **Melbourne:** private unclassified streets (139.9 km), private residential streets (109.8 km), primary roads
+  tagged `foot=no` (58.5 km).
+
+This finding explains the gated estates, Macquarie Links and part of Fishermans Bend: their pieces are made of such
+footpaths. Some of the main piece's lines are too, beside `foot=no` flyovers. Some of these streets have a real
+footpath that the tag does not mean to close, such as a bus-only road with `access=no` and `bus=yes`. A rule should
+lay the footpath where a `sidewalk` tag says there is one, and otherwise leave it out. I have not measured that.
+
+### What this changes for others
+
+- **`p` tiles:** nothing baked.
+- **M:** with the mend, the model would no longer need to step its cells across 49 pieces in Sydney (187.7 km) and
+  44 in Melbourne (123.3 km). The 18 and 14 left within 25 m are named in the notes folder's table, each with the
+  reason.
+
+### Open questions for the orchestrator
+
+6. **The mend:** lay `join_apart` (JOIN_APART) into the sixth bake, as measured: 49 and 44 pieces, 588 and 511 m of
+   joins? Two choices go with it:
+   - Should a join that touches a class 5 street at its end be laid, as the junction step's implied crossings are?
+     That brings back the path-end join above.
+   - Should pieces under 1 km be joined? That would be 1,623 and 2,351 more, not yet looked at.
+7. **Footpaths beside streets closed to walkers** (381 and 378 km): stop laying them, or lay them unwalked, unless a
+   `sidewalk` tag says there is one? This would leave gated estates and port yards apart, as they are. I would
+   measure it first.
+8. **Car parks:** walk driveways and parking aisles on their middle, so that Showgrounds Station and at least 453 and
+   502 other pieces join?
+
+Questions 1 to 5 of the rounds before stay open.
+
+The scripts are in the scratchpad's `n13/`:
+
+- `pieces13.py`: the pieces of 1 km or more and their gaps, line to line;
+- `why13.py`: why each piece is apart;
+- `look13.py`: the aerial sheets of the gaps;
+- `run13.py` and `run.sh`: the run with JOIN_APART;
+- `apart13.py`: the mend's report;
+- `lookj13.py`: the aerial sheets of the joins;
+- `cmp13.py`: what the tightened tests changed;
+- `merge13.py`: the table in the notes folder;
+- `closed13.py`: each piece's share beside closed ways;
+- `aisle13*.py`: the car parks' ways;
+- `show13.py` and `area13.py`: the sheets of Showgrounds and Fishermans Bend.
+
+The tests are in `tools/bake/tests/test_join_apart.py`.
+
+Nothing is packed, pinned, pushed or merged.
