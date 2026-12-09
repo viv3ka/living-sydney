@@ -100,15 +100,16 @@ LOOSE_RAIL = True              # a loose join across a railway's track on the gr
 LEVEL_BURIED = False           # measured, off: a way whose level tag is wholly under 0 (`below`) is laid as in a tunnel, as one
                                # tagged tunnel is: drawn with the tunnel flag, joined and noded only with lines underground.
                                # An indoor passage of an underground station tagged level -3 and no tunnel was laid on the ground
-LOOSE_KERB = False             # measured, off: a loose join on the ground that runs along a carriageway (classes up to 5) inside
-                               # it is refused: KERB_INSIDE of its length or more within the casing (half the width less KERB_IN
-                               # of its middle line), within KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and
-                               # KERB_AWAY metres or more from either end of the carriageway's way (so not at a junction). Glebe
-                               # Point Road's two footways ending at its kerb were joined along it; a join across the road is not.
-                               # A join from or to a street's walked edge is not tested: the edge lies inside the casing.
-                               # 'end': where such a join ends on a crossing, it goes to the crossing's nearer end instead, if
-                               # that is within LOOSE and the join to it is not itself one along the kerb; refused if not.
-                               # 'move': as 'end', but laid as before where no crossing's end serves (none refused)
+LOOSE_KERB = 'move'            # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
+                               # of its length or more within the casing (half the width less KERB_IN of its middle line), within
+                               # KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and KERB_AWAY metres or more from
+                               # either end of the carriageway's way (so not at a junction). Glebe Point Road's two footways ending
+                               # at its kerb were joined along it; a join across the road is not. A join from or to a street's
+                               # walked edge is not tested: the edge lies inside the casing. True: such a join is refused.
+                               # 'end': where it ends on a crossing, it goes to the crossing's nearer end instead, if that is within
+                               # LOOSE and the join to it is not itself one along the kerb; refused if not. 'move' (the bake's,
+                               # 10 December): as 'end', but laid as before where no crossing's end serves, so none is refused:
+                               # 'end' left 380 mapped lines in Sydney and 803 in Melbourne stopping in the road as dead ends
 KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN, KERB_AWAY = 0.9, 0.3, 30.0, 3.0, 15.0
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
 RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
@@ -3024,11 +3025,11 @@ BESIDE_SHARE = 0.75                   # a service way with a mapped path beside 
 BESIDE_DETOUR = 30.0                  # metres: the most a walk from a place the rule touches may lengthen (`unwalk_beside`), a
                                       # crossing to a path 11 m off at each end and some slack
 BESIDE_REACH = 250.0                  # metres: the walks from those places measured, to every node this near on the network as built
-BESIDE_PREV = False                   # measured, off: a side is also judged against the network as the sides before it left it, joins
+BESIDE_PREV = True                    # a side is also judged against the network as the sides before it left it, joins
                                       # made included, so a side whose lines carry a join made for another (`b`) keeps its walkers
                                       # where dropping it, and the join with it, lengthens a walk by more than BESIDE_DETOUR. At
                                       # Box Hill (-37.8129, 145.1404) a 2 m join made for one edge of a service way went with the
-                                      # other edge, and walks were 52 to 61 m longer than with it
+                                      # other edge, and walks were 52 to 61 m longer than with it (on in the bake, 10 December)
 BLD_NEAR = 25.0                       # metres: the buildings this near a service way are kept for the network (`service_buildings`)
 CUT_OFF_REACH = 18.0                  # metres: how far a loose end of a piece the car park rule cuts off is joined to the main piece
                                       # (`join_cut_off`): farther than LOOSE, as Haig Street's footpaths (Southbank) meet the

@@ -1,4 +1,4 @@
-"""`paths.loose_joins` with LOOSE_KERB (off in the bake, measured): a residential street east-west, 9 m wide, its footways
+"""`paths.loose_joins` with LOOSE_KERB ('move' in the bake since 10 December): a residential street east-west, 9 m wide, its footways
 mapped (sidewalk=separate), and two mapped footways from the north that end inside its carriageway, 1 m in from the kerb
 (Glebe Point Road's two). A's end is nearest B along the kerb, so its join runs along the street inside it and is refused; B's
 end is nearest A's end at 40 degrees to the street, across it, and is kept. Off, both are laid. With 'end', a footway C

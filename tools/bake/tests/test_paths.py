@@ -664,6 +664,31 @@ class RuleGraph(unittest.TestCase):
         s.assertTrue(all(L.a['walk'] for L in net.lines))
 
 
+    def test_a_side_that_takes_a_join_made_for_the_other_is_judged_with_the_join(s):
+        # Box Hill (-37.8129, 145.1404), made up: a drive's two edges run north from a tip 4 m above a footway (y 0) to a path
+        # across its head (y 40), and meet nothing else at the tip. Dropping the west edge (3) leaves the tip a dead end, joined
+        # to the footway 4 m off; the east edge (4) carries that join with it. Against the network as built (no join) its drop
+        # lengthens no walk; against the network the west edge's drop left, the walk from the footway below the tip to the
+        # drive's head is 40 m by the join and 100 m without. BESIDE_PREV keeps the east edge and the join; off, both go
+        def run(prev):
+            net = s.net((('r', 1, 3, 0), [(0, 4), (-2.5, 9), (-2.5, 35), (0, 40)], []),
+                        (('r', 1, 4, 0), [(0, 4), (2.5, 9), (2.5, 35), (0, 40)], []),
+                        (('w', 2, 0, 0), [(-30, 0), (30, 0)], []), (('w', 3, 0, 0), [(-30, 40), (0, 40), (30, 40)], [(0, 40)]),
+                        (('f', 4, 0, 0), [(-30, 0), (-30, 40)], []), (('f', 5, 0, 0), [(30, 0), (30, 40)], []))
+            g = paths.WalkGraph(net); CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+            old = paths.BESIDE_PREV; paths.BESIDE_PREV = prev
+            try: rep = paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 4.0), (0.0, 40.0)])])
+            finally: paths.BESIDE_PREV = old
+            return rep, net
+        rep, net = run(True)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3)]); s.assertEqual([k[:3] for k in rep['kept']], [(1, 4, 'a longer walk without it')])
+        s.assertEqual([(j[0], j[1], tuple(np.round(j[2], 1)), tuple(np.round(j[3], 1))) for j in rep['joins']], [(1, 3, (0.0, 4.0), (0.0, 0.0))])
+        s.assertEqual(len([L for L in net.lines if L.src[0] == 'b']), 1)
+        rep, net = run(False)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3), (1, 4)]); s.assertEqual(rep['kept'], [])
+        s.assertFalse([L for L in net.lines if L.src[0] == 'b'])
+
+
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class LooseAcrossWater(unittest.TestCase):
     """`loose_joins` beside a creek: a path ends 3 m short of a stream, and another runs 3 m beyond it. The loose end is
@@ -704,7 +729,7 @@ class LooseAcrossWater(unittest.TestCase):
             L = dict(road=[], waterway=[(LineString([(3, -50), (3, 50)]), kind, '', False)], fence=[], water=[], pier=[])
             paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
             ways = [np.array([(-20.0, street_y), (20.0, street_y)])] if street_y is not None else []
-            CW = [dict(c=5, tn=False, deck=False)] if street_y is not None else []
+            CW = [dict(c=5, w=9.0, tn=False, deck=False)] if street_y is not None else []
             net.stats = collections.Counter()
             return len(paths.loose_joins(net, ways, CW)), net.stats['loose joins across a creek where a street crosses it']
         s.assertEqual(joins('ff', None), (0, 0))
@@ -725,7 +750,7 @@ class LooseAcrossWater(unittest.TestCase):
             net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
             L = dict(road=[], waterway=[], fence=[(LineString([(3, -50), (3, 5)]), 'drain', False, False, '0')], water=[], pier=[])
             paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
-            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, tn=False, deck=False)]
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, w=9.0, tn=False, deck=False)]
             net.stats = collections.Counter(); was = paths.CREEK_END; paths.CREEK_END = on
             try: n = len(paths.loose_joins(net, ways, CW))
             finally: paths.CREEK_END = was
