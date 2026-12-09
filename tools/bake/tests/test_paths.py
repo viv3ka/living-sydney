@@ -621,6 +621,26 @@ class RuleGraph(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class BuildingBetween(unittest.TestCase):
+    """`footway_beside`'s building test, beside a drive in the open air 60 m long with a footway 6 m north of it: the footway
+    counts unless the line from the drive's edge to it runs JOIN_GRAZE or more through a building. A footway under the
+    overhang of a building beside it is beside the drive; one deeper in, in an arcade, is not."""
+    @staticmethod
+    def took(bld):
+        CW = [dict(c=6, walkedge={3: True, 4: True}, t={}, w=5.0, oid=7)]
+        segs = np.array([shapely.linestrings([(x, 6), (x + 8, 6)]) for x in range(-4, 64, 8)], dtype=object)
+        got, took = paths.footway_beside(CW, [np.array([(0.0, 0.0), (60.0, 0.0)])], (segs, np.tile([1.0, 0.0], (len(segs), 1))), None, bld)
+        return sorted(got), took['a building between']
+
+    def test_a_footway_under_an_overhang_is_beside_and_one_in_an_arcade_is_not(s):
+        s.assertEqual(s.took(None), ([7], []))
+        s.assertEqual(s.took([box(-5, 4, 65, 12)]), ([7], []))     # the footway 2 m inside the building's outline
+        s.assertEqual(s.took([box(-5, 3, 65, 12)]), ([], [7]))     # 3 m inside
+        s.assertEqual(s.took([box(-5, 3.5, 65, 5.5)]), ([7], []))  # a building 2 m deep between
+        s.assertEqual(s.took([box(-5, 3, 65, 5.8)]), ([], [7]))    # and 2.8 m deep
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class CarParkDrive(unittest.TestCase):
     """Service ways into and through multi-storey car parks (`car_park_ways`), off a made-up street at x 150: a passage under a
     building that leads up an open ramp onto a level of covered ways and parking aisles (Strathfield Plaza's, at y -160);

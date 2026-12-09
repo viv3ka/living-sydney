@@ -184,8 +184,9 @@ def footway_beside(CW, ways, mapped_segs, seg_tags=None, bld=None):
     BESIDE_STEP apart along it. People walk that path, not the edge: a service lane is narrow, and its one walked edge (a
     one-way lane has one) stands for both sides. A path does not count at a point where the way and the path both carry a
     level (or, failing that, both a layer) and they differ (seg_tags: each segment's (level, layer)), nor, beside a way in
-    the open air, where the line from the way's edge to the path crosses a building (bld: the bake's footprints; one that
-    only touches the line does not count). -> ({way id: under cover (a tunnel tag of any value, or covered=yes)}, for
+    the open air, where the line from the way's edge to the path runs JOIN_GRAZE or more through a building (bld: the bake's
+    footprints): the most a join may clip, so a path that near a building's edge is beside the way (a footway under an
+    overhang) and one deeper in (an arcade, a concourse) is not. -> ({way id: under cover (a tunnel tag of any value, or covered=yes)}, for
     `unwalk_beside`; and what the two tests took: {test: [way ids that would have had a path beside without it]})"""
     segs, sdir = mapped_segs
     if not len(segs): return {}, {}
@@ -227,8 +228,8 @@ def footway_beside(CW, ways, mapped_segs, seg_tags=None, bld=None):
             line = shapely.linestrings(np.stack([edge[pi[jj[good]]], co[first[good]]], 1))
             li, bi = STRtree(bld).query(line, predicate='intersects')
             if len(li):
-                real = ~shapely.touches(line[li], np.asarray(bld, dtype=object)[bi])
-                blocked = np.zeros(len(line), bool); blocked[li[real]] = True
+                deep = shapely.length(shapely.intersection(line[li], np.asarray(bld, dtype=object)[bi])) >= JOIN_GRAZE
+                blocked = np.zeros(len(line), bool); blocked[li[deep]] = True
                 bd_ok[jj[np.flatnonzero(good)[blocked]]] = False
 
     def ways_with(mask):
