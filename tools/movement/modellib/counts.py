@@ -126,6 +126,12 @@ def load(city, root=N.ROOT):
 LINE_STRETCH_M = 1.5
 CROSS_SIN = float(np.sin(np.radians(45.0)))
 LINE_WHY = 'its own line crosses no link it may count'
+# Two variants held behind switches (the orchestrator's round twelve, 10 December 2026), to be scored against the blind
+# reader's verdicts on the 32 count lines that cross no link and three that moved: a line may take a walking link of any
+# kind, not only of its record's `on` (14 of the 32 would take one so, or with the longer stretch); and the line may be
+# stretched 3 m at each end in place of 1.5 m. `match(lines=...)` takes them; the rule above stands until one is chosen.
+LINES = {'kinds': 'record', 'stretch': LINE_STRETCH_M}
+LINE_KINDS = ('record', 'any')
 # A kept section (the orchestrator's round eleven): where the reader of the 41 counts judged the rules wrong, the right
 # section is kept in shared/movement/<city>/count-sections.json, named by its OpenStreetMap way and a point on it, so that
 # it outlives a rebake's new ids. The network's links carry no way, so the point finds it: the walking link whose drawn
@@ -309,16 +315,26 @@ def _along(bear, d, ids, u0, cos0, reach=np.inf):
     return ok, int(k[np.lexsort((ids[k], d[k]))[0]])
 
 
-def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
+def line_rule(lines=None):
+    """The count lines' rule: LINES, with what `lines` changes ('kinds': 'record' or 'any'; 'stretch': metres)."""
+    r = dict(LINES, **(lines or {}))
+    if set(r) != set(LINES) or r['kinds'] not in LINE_KINDS or not float(r['stretch']) >= 0:
+        raise ValueError(f'a count line rule is kinds {LINE_KINDS} and a stretch in metres: {lines}')
+    return {'kinds': r['kinds'], 'stretch': float(r['stretch'])}
+
+
+def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None):
     """Give each site its links (indices into net) and how far its point lies from them. Sites with no link within reach keep
     none. Each runs along the way its source gives (`ways.way`: the street it names, the directions it counts, the streets
-    it lies between), the nearest link's only where the source says nothing; `s.way` says which."""
+    it lies between), the nearest link's only where the source says nothing; `s.way` says which. `lines` the count lines'
+    variant (`line_rule`)."""
     kd = cKDTree(net.mid.astype(np.float64)); kname = np.array(N.KINDS, object)
-    on_route = on_routes(net, graphs)
+    on_route = on_routes(net, graphs); rule = line_rule(lines)
     for s in sites:
         p = np.array(grid.fwd(s.lon, s.lat), float)
         cand = np.array(kd.query_ball_point(p, 300.0), int)
         if len(cand): cand = cand[on_route[s.mode][cand]]
+        routed = cand
         if s.mode == 'walk':
             kinds = WALK_ON.get(s.on, WALK_ON[None])
             if s.src == 'cos-walking-count-surveys': kinds = WALK_ON[None]
@@ -327,9 +343,11 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
         if len(cand): cand = cand[np.isin(kname[net.kind[cand]], kinds) & ~net.tunnel[cand]]
         if s.mode == 'walk' and getattr(s, 'line', None) is not None:
             # a count line the source draws: the links that cross it (above); none, and it is kept out, why named
-            pts = stretched([grid.fwd(lon, lat) for lon, lat in s.line])
+            pts = stretched([grid.fwd(lon, lat) for lon, lat in s.line], rule['stretch'])
+            if rule['kinds'] == 'any': cand, kinds = routed[~net.tunnel[routed]] if len(routed) else routed, tuple(N.KINDS)
             took = crosses_line(net, cand[~connector(net, cand)], pts) if len(cand) else []
-            s.way = 'the links that cross its own line, as the source draws it'
+            s.way = 'the links that cross its own line, as the source draws it' + (f", stretched {rule['stretch']:g} m" if rule['stretch'] != LINE_STRETCH_M else '') \
+                + ('; links of any walking kind' if rule['kinds'] == 'any' else '')
             if not took:
                 near = np.array(kd.query_ball_point(pts.mean(0), 300.0), int); near = near[net.walk[near]] if len(near) else near
                 s.none = none_crossed(net, cand, near, pts, s.on, kinds); s.kept = LINE_WHY; s.way += '; ' + s.none; continue

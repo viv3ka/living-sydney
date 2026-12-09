@@ -79,12 +79,19 @@ def main():
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
     ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
     ap.add_argument('--ends-at-doors', action='store_true', help="the joins rule (modellib/doors.py): a walk's ends join where people come out")
+    ap.add_argument('--count-lines', metavar='KINDS,METRES', help="the count lines' variant held for scoring (counts.LINES): 'record' or 'any' walking kind, and the stretch at each end, e.g. any,3")
     ap.add_argument('--refit-classes', metavar='REASON', help="fit the week's classes afresh on this bake and keep them (shared/movement/CITY/classes.json); the reason goes into the file")
     a = ap.parse_args()
-    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors, refit=a.refit_classes)
+    lines = None
+    if a.count_lines:
+        k, m = a.count_lines.split(','); lines = {'kinds': k, 'stretch': float(m)}
+    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors, refit=a.refit_classes, count_lines=lines)
 
 
-def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False, refit=None):
+def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False, refit=None, count_lines=None):
+    lines = Cn.line_rule(count_lines)
+    if lines != Cn.line_rule() and (parameters or stage in ('write', 'all')):
+        raise SystemExit("a variant of the count lines' rule is held for scoring: it writes nothing")
     if refit is not None and (not str(refit).strip() or box_only or set(modes) != {'walk', 'ride'} or stage not in ('week', 'write', 'all')):
         raise SystemExit('a refit of the kept classes says why, and runs both modes to the week on the whole city')
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
@@ -103,7 +110,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     # the sites first: the walks about a centre's scale reaches as far as the fit's sites do (decision 10), and its knots
     # are read from them before any load is laid
     sites, _ = Cn.load(city)
-    sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
+    sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines)
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)
@@ -123,7 +130,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
-           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {},
+           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'countLines': lines, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):

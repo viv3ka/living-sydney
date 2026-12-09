@@ -3713,6 +3713,30 @@ class CountSections(unittest.TestCase):
         self.assertEqual(far.none, 'no walking link crosses its line; the nearest lies 45.9 m from it')
         self.assertEqual([u['why'] for u in Cn.unmatched([shallow, kind, far])], [shallow.none, kind.none, far.none])
 
+    def test_the_count_lines_variants_are_held_behind_switches(self):
+        """Round twelve: two variants of the count lines' rule, held for scoring against the blind reader's verdicts. A line
+        on a crossing that crosses only footpaths takes them where any walking kind may be taken, and none under the rule; a
+        line stretched 3 m reaches the footpath at 2.6 that 1.5 m does not. A tunnel and the bake's connectors stay out under
+        either. The rule as it stands is the default, and a variant writes nothing."""
+        from modellib import counts as Cn
+        import model as Mdl
+        net = self.ladder(flags={0: N.TUNNEL})                                  # the mapped path at -2.4 a tunnel
+        self.assertEqual(Cn.line_rule(), {'kinds': 'record', 'stretch': 1.5}); self.assertEqual(Cn.LINE_KINDS, ('record', 'any'))
+        def took(on, lines=None, line=((0.0, -1.0), (0.0, 1.0))):
+            s = self.site('com-transport-activity-counts:1:walk', line=[list(q) for q in line], on=on, name='X, ' + on)
+            Cn.match(net, [s], self.G, graphs=None, lines=lines); return sorted(int(net.id[i]) for i, _ in s.links), s
+        self.assertEqual(took('crossing')[0], [])
+        links, s = took('crossing', {'kinds': 'any'})
+        self.assertEqual(links, [102, 103, 105]); self.assertTrue(s.way.endswith('; links of any walking kind'), s.way)
+        self.assertEqual(took('path')[0], [102, 103, 105])
+        links, s = took('path', {'stretch': 3.0})
+        self.assertEqual(links, [102, 103, 105, 106]); self.assertIn('stretched 3 m', s.way)
+        self.assertEqual(took('crossing', {'kinds': 'any', 'stretch': 3.0})[0], [102, 103, 105, 106])
+        for bad in ({'kinds': 'all'}, {'stretch': -1.0}, {'reach': 3.0}):
+            with self.assertRaises(ValueError): Cn.line_rule(bad)
+        for kw in ({'parameters': True}, {'stage': 'write'}, {'stage': 'all'}):
+            with self.assertRaises(SystemExit): Mdl.run('melbourne', count_lines={'stretch': 3.0}, **kw)
+
     def test_count_lines_are_read_for_walking_count_lines(self):
         from modellib import counts as Cn
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
