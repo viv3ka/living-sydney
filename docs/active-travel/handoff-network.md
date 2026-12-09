@@ -4314,3 +4314,163 @@ The scratch runs are in `/private/tmp/claude-501/s/061021500201/scratchpad/n14/`
 - `trace-<city>.txt`: which step lengthens each walk;
 - `mainmk14-<city>.txt` and `entries14-<city>.txt`: marked nodes and stations.json's entries on the main piece.
 
+
+## 10 December 2026: four things a reader found on the aerial tiles: twins, footpaths in the carriageway, foot=no, Naremburn
+
+A reader judging 41 counted places on the aerial tiles found four things in the network (its pictures in
+`/private/tmp/claude-501/s/812475153757/scratchpad/screen-line/`, read, not written). The first was mended already in city6.
+The second comes from two steps, found and measured here; the rule tried for one of them cuts pieces off, so it stays off
+and is named for the next round. The third is mended. The fourth is the way's own tag, and walkers are counted on it.
+Nothing is baked, packed, pinned, pushed or merged.
+
+| Commit | What |
+|---|---|
+| 1371d4e | a path its tags close to walkers stays closed where the State's bicycle network calls it shared (`foot_shut`, `state_kinds`) |
+| 3a09734 | no corner across a street's own mouth (`CORNER_OWN` off) |
+| 2206715 | `CORNER_OWN` back on, as city6 has it: off cut 36 pieces from Sydney's main walking piece |
+| (last) | this note |
+
+The tests: 291 in `tools/bake/tests`, all pass (`test_state_foot.py` and `test_corners.py` are new; the latter keeps both
+settings of `CORNER_OWN` and that the bake's is on).
+
+### 1. Connectors laid twice: the twins' pass takes them
+
+Each of the three places has the pair in city5 and one link in city6, on the same two nodes:
+
+| Place | city5 | city6 |
+|---|---|---|
+| Victoria Harbour's promenade (Melbourne count 49129) | `-2_-1:138176965` and `-2_-1:2079002433`, 3.4 m | `-2_-1:1412543638` |
+| the Arts Centre (58825) | `0_-1:981727964` and `0_-1:1810146258`, 1.9 m; `0_-1:1012047246` and `0_-1:157149636`, 2.1 m, beside them | `0_-1:36832134`; `0_-1:44137660` |
+| Glebe Point Road (Sydney survey 53) | `-3_-1:1851443643` and `-3_-1:240250451`, 9.2 m | `-3_-1:333632654` |
+
+All are loose joins (`l`) between two loose ends, each the other's nearest walking line, so each end laid one. The ids in
+city6 are the new ids of 09a7474.
+
+### 2. Footpaths in the carriageway: two steps
+
+**Oxford Street, Paddington (Sydney 74): corners across a side street's mouth (`lay_streets`).** At a junction the bake joins
+the footpath on one arm's left to the next arm's right, going round. Where no other arm has a footpath of the bake's touching
+the junction (Oxford Street's footways are mapped, so the bake lays none beside it), the next arm round is the street's own
+right side, and the corner is laid across its own mouth from one side's end to the other's. Those ends stand at the
+junction's centre, offset from the side street's middle line, so the corner lies along the middle of Oxford Street's
+carriageway: Comber Street's 0.4 to 0.5 m from the middle line of the carriageway it meets (way 784006828), Rosebud Lane's 0.3
+to 0.4 m from the other's (575673664), measured on the reader's extract. A side joined by a corner is not trimmed, so both of
+the side street's footpaths run on past the mapped footway to it, 7.8 m into the road; and the side street's implied crossing,
+1 m beyond the farther trim, stands in the carriageway too. The reader's three links are Comber Street's corner
+(`1_-2:219479186` in city6), its left footpath's run-on (`1_-2:1992294554`) and Rosebud Lane's corner (`1_-2:809375971`). The
+corner is the link nearest the count: 2.8 m from its point, in the road.
+
+Tried (3a09734): no such corner (`CORNER_OWN` off). Each side is then trimmed as a side that meets no corner is, to where the
+other street's footpaths run (half the widest other arm plus 0.85 m from the centre); its loose end is joined to what is near
+by `join_loose`, and the implied crossing moves out with the trim. On the made-up T of `test_corners.py` that does what it
+should. On the cities (n15, `own` beside `fix`: the committed code with it on and off):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| corners (`c` links), on | 43,619 links, 180.7 km | 107,842 links, 417.7 km |
+| corners, off | 32,940 links, 123.0 km | 44,411 links, 157.7 km |
+| the bake's footpaths (`f`), off less on | −63.5 km | −267.5 km |
+| loose joins, off less on | +7,566 links | +33,388 links |
+| pieces cut from the main walking piece, off | 36, 9.18 km | 86, 6.36 km |
+| marked nodes left with no walked link, off | 5 | 39 |
+| places with a walk over 30.5 m longer, off | 1,051 of 25,242 (6,206 pairs not reached within 300 m more) | 2,139 of 100,000 measured (14,680) |
+
+Sydney's largest cut piece is 6.6 km with a stop, at -33.68857, 151.23863; the next 480 m at -33.93328, 151.16420. Before, the
+second was met by the main road's walked edges (`r` links of ways 101110863 and 101110871) at nodes the corner made where it
+crossed them: where the other street is walked on its edge, not on a footway, the corner across the mouth is what reached that
+edge, and a trimmed side's end does not. So 2206715 puts `CORNER_OWN` back on, as city6 has it.
+
+For the next round, a narrower rule: leave the corner out only where each other arm's walkers are on mapped footways, its
+sides covered by a mapped path (`reason` 1 of the footpath test) or a median (2), or tagged `sidewalk=separate`; keep it where
+another arm is walked on its edge or not at all. The run-on and the implied crossing would move with it. I have not built or
+measured that rule.
+
+**Glebe Point Road (Sydney 53): a loose join along the kerb (`join_loose`).** Two mapped footways (830145457 and 830145461,
+tagged alike) end at the western edge of Glebe Point Road's carriageway, 9.2 m apart. Each end's nearest walking line is the
+other footway, and `join_loose` refuses a join only where it crosses a carriageway's middle line, so the join was laid from
+each end (twins, now one) along the carriageway, wholly inside its casing (`w/2 − 0.3 m` of its middle line).
+
+How often (n15, measured in the run, not changed): loose joins wholly inside a carriageway's casing (nine tenths of their
+length or more), 3 m or longer, within 30 degrees of its line and 15 m or more from either end of its way (away from
+junctions):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| loose joins along a carriageway, inside it | 1,161 (5.8 km) | 2,173 (11.1 km) |
+| from a mapped path's end to an implied crossing | 272 | 270 |
+| from a mapped path's end to a mapped path (Glebe Point Road's kind) | 90 | 154 |
+| from a footpath of the bake's to an implied crossing | 86 | 325 |
+
+Most end on a crossing's line in the middle of the road: a path that stops at the kerb, joined along the road to the nearest
+point of a crossing rather than to its end. A rule for the next round: refuse a loose join that lies along a carriageway
+inside its casing, or, where it ends on a crossing, take the crossing's end. Not built. A looser count (half the join's length
+inside a casing, any angle, anywhere) gives 62,186 in Sydney and 137,677 in Melbourne, mostly at junctions; I did not use it.
+
+### 3. Way 1297318357 (the Chalmers Street Cycleway at Devonshire Street): the State's network opened it
+
+The way is `highway=cycleway`, `foot=no`, and the bake drew it closed to walkers from its tags. `state_kinds` then matched it
+by place to a Transport for NSW line beside it, a `Shared Use Path` 4.7 m off and parallel (its own line at the signals is a
+`Bicycle Path`), and the rule there opened to walkers any path the State calls shared. So it became `shared` and walked
+(`-1_-2:1260139164` in city6). Transport for NSW's file is matched by place (within 6 m and parallel) and cannot say which of
+two paths side by side it means.
+
+Mended (1371d4e): `state_kinds` reads the way's tags, and a path its tags close to walkers (`foot_shut`: a foot tag in `NO`,
+or access no or private with no foot tag that lets them) stays a cycleway closed to them, counted in the log as kept. An
+untagged cycleway the State calls shared is still opened, as before. On the cities (`own` beside city6, which it matches link
+for link elsewhere: 41 tiles differ in Sydney, 12 in Melbourne):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| ways closed to walkers | 52, 5.7 km, all `foot=no` | 12, 1.2 km (`foot=no`; 2 `foot=use_sidepath`) |
+| pieces cut, marked nodes left unwalked | 0, 0 | 0, 0 |
+| places with a walk over 30.5 m longer | 8 (416 pairs) | 0 (the worst 19.8 m) |
+
+In Sydney 44 pairs are shorter after, by up to 17 m, from two places beside the worst below (the reader expects none when
+links only close): two links are walked in `own` that were not in city6, which I have not traced.
+
+The longest in Sydney: way 1458956913, 1,056 m, at -33.87786, 150.73898. Sydney's worst walk is 173.8 m longer at -33.91368,
+150.93396, beside way 1104859775 (120 m, `foot=no`, at -33.91288, 150.93478); the next, 35 m, at -33.81330, 151.19905 beside
+way 466880346 (`foot=no`, `bicycle=designated`). Each follows the tag; the aerial may say whether people walk there. The list
+is `closed15-<city>.txt`.
+
+### 4. The Naremburn freeway path: tagged closed, and walkers counted on it
+
+`-1_5:357363081` in city5 (`-1_5:486269382` in city6) is way 47189524: `highway=cycleway`, `bicycle=designated`, `foot=no`,
+`lit=yes`. It is closed to walkers by its own tag, not by a rule of ours, and no rule opens it: Transport for NSW's network calls
+it a `Bicycle Path`, not shared, so `state_kinds` left it closed before 1371d4e too.
+
+Walkers use it. Transport for NSW's counter there (`tfnsw-historic-cycle-counters:100006`, "Merremburn Avenue, Naremburn
+(freeway path)") counted, from August to December 2019, 74 walkers on a weekday, 33 on a Saturday and 44 on a Sunday (over 98, 20
+and 20 days), beside 319, 87 and 119 riders. The counter on the offramp path beside it (100005) counted 66, 29 and 52 walkers
+in 2019. The aerial is in the trees' shade and shows nobody.
+
+Whether to open it is yours: the tag says walkers may not go there; the counter says about 70 a weekday do. The reader's count
+line for 100006 crosses `-1_5:1429125118`, a shared path at the freeway path's end that is walked, so the counter's walkers
+have a link to be counted on either way.
+
+### Where the bake is
+
+Not rebaked this round. The sixth bakes are where round 14 left them, in this worktree: `web/public/melbourne/city6` (version
+78e10be367) and `web/public/sydney/city6` (version de9dc4fbcc), baked by 6312160. The committed code is now 2206715 (the
+note's commit after it changes no code): city6 with 1371d4e's closed paths, and nothing else, as `own` shows. To rebake:
+
+```
+cp -cR web/public/<city>/city6 web/public/<city>/city7
+CITY=<city> nice -n 15 .geo/venv/bin/python -I tools/bake/paths.py tiles <state.pkl> web/public/<city>/city7
+```
+
+as `/private/tmp/claude-501/s/061021500201/scratchpad/n14/bake6.sh` did for city6 (it refuses to write over a city that is
+there). The state is `/private/tmp/claude-501/s/061021500201/scratchpad/n14/state2-<city>.pkl` (made by `paths.py state`,
+with fords); a state made afresh by `paths.py state` serves as well. City6 took 44 minutes and 17 GB for Melbourne, 33 minutes
+and 12 GB for Sydney. `/private/tmp/claude-501/s/061021500201/scratchpad/n15/own-<city>/` holds the `p` tiles and
+stations.json that code writes from that state, without meta.json.
+
+### Where things are
+
+The runs of this round are in `/private/tmp/claude-501/s/061021500201/scratchpad/n15/`:
+
+- `own-<city>/` (`CORNER_OWN` on: the committed code) and `fix-<city>/` (off), each with its log `<run>-<city>.log` and report
+  `rep<run>-<city>.pkl`, whose `extra['in carriageway']` lists the loose joins in a carriageway;
+- `post15-<city>.txt`: city6 to own and own to fix, link for link, by the reader, the main piece and the marked nodes;
+- `closed15-<city>.txt`: the ways 1371d4e closes; `par15-own.txt`: the loose joins along a carriageway;
+- `look15.py` lists the links near a point; `cut15.py` what joined a cut piece before.
