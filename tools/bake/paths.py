@@ -104,6 +104,8 @@ LINK_KEPT = set()              # the links `link_guard` keeps as before (OSM ids
 CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `no` and `separate` of the nearest tagged piece
                                # of the same name and class within CARRY_REACH along it (`carried_sidewalks`). Measured, not baked
 CARRY_REACH = 60.0
+CARRY_NARROW = False           # with CARRY_SIDEWALK, carry only `separate`, and only to a side along which a mapped walking path
+                               # runs beside the untagged piece, as rule 1 finds one (`beside_sides`). Measured, not baked
 JOIN_APART = False             # join each walking piece off the main one, of APART_MIN metres or more, to the main piece by the
                                # shortest join within APART_REACH that `join_apart` allows. Measured, not baked
 APART_MIN = 1000.0
@@ -967,12 +969,50 @@ def carried_sidewalks(road):
         if best is None: continue
         t = road[best[1]][16][1]; v = {s: side_tags(t, s) for s in ('left', 'right')}
         if best[2]: v = {'left': v['right'], 'right': v['left']}
-        v = {s: x if x in ('no', 'separate') else None for s, x in v.items()}
-        if any(v.values()):
-            out[road[u][16][0]] = v; km['+'.join(f'{s} {x}' for s, x in v.items() if x)] += road[u][0].length / 1000
+        v = {s: x if x in (('separate',) if CARRY_NARROW else ('no', 'separate')) else None for s, x in v.items()}
+        if any(v.values()): out[road[u][16][0]] = (u, v)
+    if CARRY_NARROW:   # only where a mapped path runs beside
+        cand = [(u, sd) for u, v in out.values() for sd, x in v.items() if x]
+        ok = beside_sides(road, cand); n0 = len(cand)
+        out = {oid: (u, {sd: x if (u, sd) in ok else None for sd, x in v.items()}) for oid, (u, v) in out.items()}
+        out = {oid: uv for oid, uv in out.items() if any(uv[1].values())}
+        log('sides given separate with a mapped path beside them:', len(ok), 'of', n0)
+    for oid, (u, v) in out.items(): km['+'.join(f'{s} {x}' for s, x in v.items() if x)] += road[u][0].length / 1000
     log('untagged pieces of streets given the no or separate of the next tagged piece:', len(out), 'ways,',
         {k: round(x, 1) for k, x in km.most_common()}, 'km')
-    return out
+    return {oid: v for oid, (u, v) in out.items()}
+
+
+def beside_sides(road, cand):
+    """Of cand, [(index in road, 'left' or 'right')], those along which a mapped walking path (not a crossing or steps) runs
+    beside the way, as `footway_beside` finds one: from COVER_BAND[0] inside its edge to COVER_BAND[1] beyond, within
+    COVER_ANGLE of its direction, at BESIDE_SHARE or more of the points BESIDE_STEP apart along it. -> {(index, side)}"""
+    if not cand: return set()
+    RO = S['ROADS']; rid = {id(r[0]): k for k, r in enumerate(RO)}
+    segs, sdir = [], []
+    for r in road:
+        if r[1] < 7 or r[12] == 'steps' or r[16][1].get('footway') == 'crossing' or not access(r[12], r[16][1])[0]: continue
+        c = shapely.get_coordinates(r[0])
+        if len(c) < 2: continue
+        d = np.diff(c, axis=0); ln = np.maximum(np.hypot(*d.T), 1e-9)
+        segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); sdir.append(d / ln[:, None])
+    if not segs: return set()
+    segs, sdir = np.concatenate(segs), np.concatenate(sdir)
+    probes, own, n = [], [], []
+    for j, (u, sd) in enumerate(cand):
+        r = road[u]; c = shapely.get_coordinates(r[0]); s = cum(c)
+        ss = np.arange(BESIDE_STEP / 2, s[-1], BESIDE_STEP) if s[-1] > BESIDE_STEP else np.array([s[-1] / 2])
+        q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2)
+        p = at(c, s, ss); dv = c[q + 1] - c[q]; dv = dv / np.maximum(np.hypot(*dv.T), 1e-9)[:, None]; nm = np.column_stack([-dv[:, 1], dv[:, 0]])
+        k = rid.get(id(r[0])); h = (RO[k][3] if k is not None else width_of(r[1], r[2], r[12], r[7], r[8], r[9], r[15])) / 2
+        sg = 1 if sd == 'left' else -1
+        a = p + nm * sg * max(h + COVER_BAND[0], COVER_MID); b = p + nm * sg * (h + COVER_BAND[1])
+        probes.append(shapely.linestrings(np.stack([a, b], 1))); own.append(np.column_stack([np.full(len(ss), j), np.arange(len(ss)), dv])); n.append(len(ss))
+    probes = np.concatenate(probes); own = np.concatenate(own)
+    pi, si = STRtree(segs).query(probes, predicate='intersects')
+    ok = np.abs((own[pi, 2:4] * sdir[si]).sum(1)) > COVER_ANGLE
+    hit = collections.Counter(int(j) for j, _ in {(int(own[k, 0]), int(own[k, 1])) for k in pi[ok]})
+    return {cand[j] for j, m in hit.items() if m >= BESIDE_SHARE * n[j]}
 
 
 MALL_STEP = 2.0      # metres between the cross-sections of a pedestrian street's area

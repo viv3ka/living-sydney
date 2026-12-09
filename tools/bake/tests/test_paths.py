@@ -736,9 +736,9 @@ class IslandMends(unittest.TestCase):
             S['ROADS'].append((g, c, 0, 7.0, False, 0, False, 2, name, False))
         return S
 
-    def setUp(s): s.was = paths.LINK_FOOT, paths.CARRY_SIDEWALK; paths.LINK_FOOT = paths.CARRY_SIDEWALK = False
+    def setUp(s): s.was = paths.LINK_FOOT, paths.CARRY_SIDEWALK, paths.CARRY_NARROW; paths.LINK_FOOT = paths.CARRY_SIDEWALK = paths.CARRY_NARROW = False
 
-    def tearDown(s): paths.LINK_FOOT, paths.CARRY_SIDEWALK = s.was
+    def tearDown(s): paths.LINK_FOOT, paths.CARRY_SIDEWALK, paths.CARRY_NARROW = s.was
 
     def feet(s, S, oid):
         paths.S = S; net = paths.build(); s.net = net
@@ -805,6 +805,18 @@ class IslandMends(unittest.TestCase):
         fp, walked = s.feet(S, 22)
         s.assertEqual(fp, []); s.assertEqual(len({L.src[2] for L in walked}), 1)
         s.assertEqual(len({L.src[2] for L in s.feet(S, 24)[0]}), 2)
+
+    def test_the_narrow_mend_carries_separate_only_beside_a_mapped_path(s):
+        # as above, with a footway 2.5 m beyond 22's north kerb (its right, as it runs west) and nothing beside 23: of what
+        # the mend carries, only 22's `separate` is kept
+        t = {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}
+        S = s.state((21, [(-250, 250), (-200, 250)], 5, 'residential', False, 'G Street', t),
+                    (22, [(-150, 250), (-200, 250)], 5, 'residential', False, 'G Street', {}),
+                    (23, [(-150, 250), (-100, 250)], 5, 'residential', False, 'G Street', {}),
+                    (25, [(-150, 250), (-150, 200)], 5, 'residential', False, 'H Street', {}))
+        S['road'].append((LineString([(-200, 256), (-150, 256)]), 8, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '', {}, (26, {'footway': 'sidewalk'})))
+        paths.S = S; paths.CARRY_NARROW = True
+        s.assertEqual(paths.carried_sidewalks(S['road']), {22: {'left': None, 'right': 'separate'}})
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
