@@ -108,3 +108,29 @@ describe('a count is a sentence, and its source a citation after it', () => {
     expect(['2026-03', '2025-07', '2017-03', '2026-12-05', '2026', 'March 2025', ''].map(asofWords)).toEqual(['March 2026', 'July 2025', 'March 2017', 'December 2026', '2026', 'March 2025', '']);
   });
 });
+
+// The width a tile holds may be the one mapped or the room a forecourt or a square gives a path across it, worked out when
+// the map is built (the network's plaza rule), and a tile cannot say which: so the panel says the width it is drawn, which
+// is true either way (the orchestrating session's word of 9 December 2026). Where the line already says the link is drawn
+// by this map, "drawn" is said once.
+describe('a link\'s width is the width it is drawn', () => {
+  const link = (o: Partial<PLink>) => ({ ...base, kind: 'path', walk: false, ride: false, walkWeek: null, rideWeek: null, width: null, lit: false, bridge: false, tunnel: false, grade: 0, ...o }) as PLink;
+  const about = (o: Partial<PLink>) => describeLink(link(o), { walk: 0, ride: 0 }, movement, 'weekday', '12:30 pm').lines[0];
+
+  it('on a mapped path across a forecourt, with the rest of the line as before', () => {
+    expect(about({ mapped: 2, width: 15.5, lit: true, grade: 5 })).toBe('Mapped in OpenStreetMap, drawn 15.5 m wide, lit, 5% grade.');
+    expect(about({ mapped: 2, width: 20 })).toBe('Mapped in OpenStreetMap, drawn 20.0 m wide.');
+  });
+
+  it('on a path from a tag on the street', () => {
+    expect(about({ mapped: 1, width: 1.5, bridge: true })).toBe('From a tag on the street in OpenStreetMap, drawn 1.5 m wide, on a bridge.');
+  });
+
+  it('says "drawn" once where the map draws the link itself', () => {
+    expect(about({ mapped: 0, width: 2 })).toBe('Not mapped: drawn along the street by this map, 2.0 m wide.');
+  });
+
+  it('says nothing of a width the tile does not hold', () => {
+    expect(about({ mapped: 2, width: null, lit: true })).toBe('Mapped in OpenStreetMap, lit.');
+  });
+});
