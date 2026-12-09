@@ -421,6 +421,33 @@ describe('8. the lower findings', () => {
     await casey.poll(ctx);
     expect((store.get('quality') as Kept).feed!.at).toBe(Date.parse('2026-08-24T00:00:00Z'));
   });
+  // Casey's rows dated at the start of their hour: one of the hour under way is part-counted, and is none yet, as the count
+  // lines ask for none (the thirteenth review, 1)
+  const caseyAt = async (rows: any[], last: any[] = []) => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-08-24T01:20:00Z'));
+    vi.resetModules();
+    const adapters = (await import('../server/src/adapters/roads/melbourne-counts.ts')).default as any[];
+    const casey = adapters.find((x) => x.id === 'casey-pedestrian-hourly'), store = new Map<string, unknown>(), shown: Entity[][] = [];
+    const ctx = { json: async (u: string) => (decodeURIComponent(u).includes('avg(val_calibrated)') ? [] : decodeURIComponent(u).includes('max(date)') ? last : rows), setEntities: (l: Entity[]) => shown.push(l), log: () => {}, note: () => {},
+      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) };
+    await casey.poll(ctx);
+    return { k: store.get('quality') as Kept, shown: shown.at(-1)! };
+  };
+  it.runIf(MEL)("a. Casey: a row of the hour under way moves nothing and is not shown (casey-pedestrian-night.json, from the portal, at 1:20 am UTC)", async () => {
+    const rows = fx('casey-pedestrian-night.json'), r = rows.find((x: any) => x.dev_label === 'Active');
+    const { k, shown } = await caseyAt([...rows, { ...r, date: '2026-08-24T01:00:00+00:00', val_calibrated: 3 }]);
+    expect(k.feed!.at).toBe(Date.parse('2026-08-24T00:00:00Z'));
+    expect(k.newest).toBe(Date.parse('2026-08-24T01:00:00Z'));
+    const counted = shown.filter((e) => e.basis === 'observed');
+    expect(counted.length).toBeGreaterThan(0);
+    // each count shown is of an hour that has ended (an entity's time is its hour's end)
+    for (const e of counted) expect(e.t).toBeLessThanOrEqual(Date.parse('2026-08-24T01:00:00Z'));
+  });
+  it.runIf(MEL)("a. Casey: a server that has never seen a count takes when the newest came from the channels' newest Active rows of hours that have ended", async () => {
+    const rows = fx('casey-pedestrian-night.json').map((x: any) => ({ ...x, dev_label: 'Offline' })), [a, b] = [...new Set(rows.map((x: any) => x.dev_netid))];
+    const { k } = await caseyAt(rows, [{ dev_netid: a, last: '2026-08-24T01:00:00+00:00' }, { dev_netid: b, last: '2026-08-23T23:00:00+00:00' }]);
+    expect(k.newest).toBe(Date.parse('2026-08-24T00:00:00Z'));
+  });
   it.runIf(MEL)('a. pedestrian counters: a minute dated in the future moves nothing', async () => {
     const t = Date.parse('2026-07-11T10:40:00Z');
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(t);

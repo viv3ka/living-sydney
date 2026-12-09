@@ -6,7 +6,11 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence')}
+# what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
+# walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
+FENCE = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail', 'city_wall')
+DITCH = ('drain', 'ditch')
 # what a junction is drawn from (junctions.py): the signals, signs and crossings mapped on the roads' nodes, and a few of a
 # road's own tags, kept with it as its last item
 SIGN = ('traffic_signals', 'stop', 'give_way', 'crossing', 'mini_roundabout')
@@ -69,7 +73,10 @@ for o in fp:
             if sc is not None and len(sc) and inb(*sc[0]): sc = shapely.get_coordinates(to_local(sg)); L['stop'].append((sk, float(sc[:, 0].mean()), float(sc[:, 1].mean()), sc, 'w%d' % o.id, {k: t[k] for k in STOP_TAGS if k in t}))
         hw, rw, ww = t.get('highway'), t.get('railway'), t.get('waterway')
         ae, mm = t.get('aeroway'), t.get('man_made')
-        if not (hw or rw or ww or ae or mm == 'breakwater' or t.get('barrier') in ('city_wall', 'wall')): continue
+        bar = t.get('barrier')
+        drawn = hw or rw or ww or ae or mm == 'breakwater' or bar in ('city_wall', 'wall')   # what the layers before 'fence' keep
+        fence = not hw and not rw and (bar in FENCE or ww in DITCH)
+        if not (drawn or fence): continue
         if o.is_closed() and (t.get('area') == 'yes'): continue
         try: g = wkb.loads(fab.create_linestring(o), hex=True)
         except Exception: continue
@@ -77,6 +84,8 @@ for o in fp:
         if not (inb(*c[0]) or inb(*c[-1])): continue
         g = to_local(g)
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
+        if fence: L['fence'].append((g, bar if bar in FENCE else ww, br, tn, ly))
+        if not drawn: continue
         if hw in ROAD:
             L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes',''), {k: t[k] for k in ROAD_TAGS if k in t}, (o.id, {k: t[k] for k in PATH_TAGS if k in t})))
         elif rw in ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge'):

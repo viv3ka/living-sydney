@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { AFTER, COMING, emptyAnswer, FELL } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, EMPTY_FOR, emptyAnswer, failsBack, FELL, RETRY_AT_MOST, SHOWN_FOR } from '../server/src/adapters/roads/_quality.ts';
+import { when } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
-import { DAY, H, MIN, linesWorld, pedWorld } from './portals.ts';
+import { caseyWorld, DAY, H, MIN, linesWorld, pedWorld, type CaseyWorld } from './portals.ts';
 
 /**
  * The pedestrian adapter as the server runs it (the fifth review of 8 December, docs/active-travel/handoff-quality.md): the
@@ -43,14 +44,15 @@ class Db {
 
 interface Minute { at: number; list: Entity[]; state: string; error?: string; note?: string }
 type World = { json: (now: number) => (u: string) => Promise<any>; buffer?: (now: number) => (u: string) => Promise<Buffer> };
-const LINES_ID = 'com-transport-activity-counts';
+const LINES_ID = 'com-transport-activity-counts', CASEY_ID = 'casey-pedestrian-hourly';
 
 /**
- * Run the pedestrian adapter (or the count lines', `lines`) from `from` to `to` against `world`, a process started afresh on
- * the same database at each of `restarts`, none running through each of `down`; `each` sees the map every minute.
+ * Run the pedestrian adapter (or the count lines', `lines`, or Casey's, `casey`) from `from` to `to` against `world`, a process
+ * started afresh on the same database at each of `restarts`, none running through each of `down`; `each` sees the map every
+ * minute.
  */
-async function serve(world: World, from: number, to: number, each: (m: Minute) => void, o: { down?: [number, number][]; restarts?: number[]; lines?: boolean } = {}) {
-  const id = o.lines ? LINES_ID : ID;
+async function serve(world: World, from: number, to: number, each: (m: Minute) => void, o: { down?: [number, number][]; restarts?: number[]; lines?: boolean; casey?: boolean } = {}) {
+  const id = o.lines ? LINES_ID : o.casey ? CASEY_ID : ID;
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: from });
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -59,7 +61,7 @@ async function serve(world: World, from: number, to: number, each: (m: Minute) =
   const boot = async () => {
     vi.resetModules();
     const { Runner } = await import('../server/src/core/runtime.ts'), { Store } = await import('../server/src/core/store.ts');
-    const mod = o.lines ? await import('../server/src/adapters/roads/melbourne-counts.ts') : await import('../server/src/adapters/roads/melbourne-sensors.ts');
+    const mod = o.lines || o.casey ? await import('../server/src/adapters/roads/melbourne-counts.ts') : await import('../server/src/adapters/roads/melbourne-sensors.ts');
     const a = (mod.default as any[]).find((x) => x.id === id);
     store = new Store(); runner = new Runner(a, store, db as any, {});
     runner.ctx.json = async (u: string) => world.json(Date.now())(u);
@@ -398,4 +400,115 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     for (const w of ['once a newer hour has come', `every line shows its usual, saying, if the hour's counts had been shown, '${FELL}'`, `saying '${AFTER}'`]) expect(lines).toContain(w);
     expect(lines).not.toContain('nine tenths');
   }, 120_000);
+});
+
+/**
+ * Casey's portal publishing each hour `lag` after it began: as soon as it has ended (an hour), so that a poll on the hour reads
+ * the hour just ended and the list it sets stands no longer after that hour's end than `SHOWN_FOR` (on the day's log the newest
+ * hour came within a quarter of an hour of its end); or before it has ended, its rows part-counted. The usual shown (eight
+ * weeks) is answered empty, as `caseyWorld` answers it.
+ */
+function caseyAt(w: CaseyWorld, lag = H): World {
+  return { json: (now) => async (url) => {
+    const u = decodeURIComponent(url);
+    if (u.includes('avg(val_calibrated)')) return [];
+    if (u.includes('max(date)')) return w.ids.map((dev_netid) => ({ dev_netid, last: new Date(Math.floor((now - lag) / H) * H).toISOString() }));
+    const a = Date.parse(/date >= date'([^']+)'/.exec(u)![1]), out: any[] = [];
+    for (let h = Math.ceil(a / H) * H; h + lag <= now; h += H) out.push(...w.rows(h));
+    return out;
+  } };
+}
+
+describe.runIf(MEL)('a newest reading older than one already read, as the server runs it (the twelfth review, 1)', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const JULY = Date.parse('2026-07-21T07:00:00Z');
+
+  // Each feed's portal, from a minute after 2 pm and for four hours, answering an older newest reading: the count lines' API
+  // naming the hour from 5 pm on 21 July its newest, Casey's portal and the pedestrian table answering as they stood six and
+  // five hours before. The count lines and Casey's counters publish each hour as it ends and are polled on the hour, so that
+  // the list a visitor has was set the minute its newest hour ended, the least time it can stand: the polls fail on the older
+  // answer only while that list would stand until the next poll, and then the feed has nothing newer than the newest reading
+  // read, dated from it. Something of each feed is on the map every minute.
+  it('the bound: the list a count line or a Casey channel sets stands three hours, the runtime polls a failed fifteen-minute feed again 18 minutes later at most, and an older answer fails the poll while the newest hour read ended under 2 hours 42 minutes before', async () => {
+    expect(SHOWN_FOR).toBe(3 * H);
+    expect(failsBack(F + 2 * H + 42 * MIN - 1, F)).toBe(true);
+    expect(failsBack(F + 2 * H + 42 * MIN, F)).toBe(false);
+    // the runtime's waits after one failed poll after another, its jitter at the most it adds
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: F });
+    vi.spyOn(Math, 'random').mockReturnValue(1 - 1e-9);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { Runner } = await import('../server/src/core/runtime.ts'), { Store } = await import('../server/src/core/store.ts');
+    const waits: number[] = [], timeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) => { waits.push(ms ?? 0); return timeout(() => {}, 0); }) as any);
+    const r = new Runner({ id: CASEY_ID, intervalMs: 15 * MIN, poll: async () => { throw new Error('the portal failing'); } } as any, new Store(), null, {});
+    for (let i = 0; i < 12; i++) await r.tick();
+    r.stop();
+    expect(Math.max(...waits)).toBeLessThanOrEqual(RETRY_AT_MOST);
+    expect(Math.max(...waits)).toBeGreaterThan(RETRY_AT_MOST - MIN);
+  });
+
+  const X = F + MIN, spell = (t: number) => t >= X && t < X + 4 * H;
+  const lines = linesWorld(T - 3 * DAY, {}), casey = caseyAt(caseyWorld(T - 3 * DAY, {})), ped = pedWorld({});
+  // the table's newest minute, as the last answer before the spell gave it
+  let pedLast = 0;
+  const pedJson = (now: number) => async (u: string) => {
+    const r = await ped.json(spell(now) ? now - 5 * H : now)(u);
+    if (now < X && Array.isArray(r) && decodeURIComponent(u).includes('max(sensing_datetime)')) pedLast = Math.max(0, ...r.map((x: any) => Date.parse(x.last)).filter(Number.isFinite));
+    return r;
+  };
+  for (const [kind, world, last, label] of [
+    ['lines', { buffer: lines.buffer, json: (now: number) => async (u: string) => (spell(now) && decodeURIComponent(u).includes('order_by=datetime') ? { results: [{ datetime: new Date(JULY).toISOString() }] } : lines.json(now + 75 * MIN)(u)) }, () => F, "the count lines, the API naming the hour from 5 pm on 21 July its newest"],
+    ['casey', { json: (now: number) => casey.json(spell(now) ? now - 6 * H : now) }, () => F, "Casey's counters, the portal answering as it stood six hours before"],
+    ['ped', { json: pedJson }, () => pedLast, 'the pedestrian counters, the table answering as it stood five hours before'],
+  ] as [string, World, () => number, string][]) {
+    it(`${label}, from 2:01 pm for four hours: the polls fail for no longer than the list a visitor has stands, then the feed is missing since the newest reading read; something of the feed on the map every minute`, async () => {
+      const bare: string[] = [], wrong: string[] = [];
+      let first: number | undefined, taken: number | undefined;
+      await serve(world, T, X + 5 * H, (m) => {
+        if (!m.list.length) { bare.push(iso(m.at)); return; }
+        const notes = [m.note ?? '', ...m.list.map((e) => `${e.props.status ?? ''} ${(e.props.quality as any)?.why ?? ''}`)].join(' ');
+        if (/ July/.test(notes)) wrong.push(`${iso(m.at)}: July named`);
+        if (!spell(m.at)) return;
+        if (m.state !== 'ok') first ??= m.at;
+        else if (first != null && taken == null) taken = m.at;
+        if (taken != null && m.state === 'ok' && !(m.note ?? '').startsWith(`Missing since ${when(last(), m.at)}.`)) wrong.push(`${iso(m.at)}: ${m.note}`);
+      }, { lines: kind === 'lines', casey: kind === 'casey' });
+      expect(bare, 'minutes with nothing of the feed on the map').toEqual([]);
+      expect(wrong).toEqual([]);
+      expect(first, 'a poll failed on the older answer').toBeDefined();
+      expect(taken, 'the feed taken as missing within the spell').toBeDefined();
+      // the poll that first takes it, after the last that failed
+      if (kind === 'ped') expect(taken! - first!).toBeGreaterThanOrEqual(EMPTY_FOR);
+      else {
+        expect(taken! - last(), 'the newest hour read, when the feed is first taken as missing').toBeGreaterThanOrEqual(SHOWN_FOR - RETRY_AT_MOST);
+        expect(taken! - last()).toBeLessThanOrEqual(SHOWN_FOR);
+      }
+    }, 300_000);
+  }
+
+  // Casey's portal publishing each hour's rows twenty minutes into it, before it has ended, and from 2:31 pm for six hours
+  // answering as it stood six hours before (the thirteenth review, 1). The adapter takes no row of an hour that has not ended,
+  // as the count lines ask for none: the poll at 2:30 reads the hour from 1 pm, not the hour from 2 pm part-counted, and the
+  // list it sets stands three hours from 2:30, past the bound reckoned from 2 pm. With the hour from 2 pm taken, its end, 3 pm,
+  // bounded the failing polls, and the counters were off the map from 5:31 to 5:43 pm. Never seen: on the day's log Casey's
+  // newest hour had ended 15 to 60 minutes before every poll.
+  it("Casey's counters, the portal publishing each hour twenty minutes into it and from 2:31 pm for six hours answering as it stood six hours before: no count of an hour that has not ended, something of the feed on the map every minute, and missing since 2 pm", async () => {
+    const Y = F + 31 * MIN, inSpell = (t: number) => t >= Y && t < Y + 6 * H, early = caseyAt(caseyWorld(T - 3 * DAY, {}), 20 * MIN);
+    const bare: string[] = [], unended: string[] = [], wrong: string[] = [];
+    let first: number | undefined, taken: number | undefined;
+    await serve({ json: (now) => early.json(inSpell(now) ? now - 6 * H : now) }, T, Y + 7 * H, (m) => {
+      if (!m.list.length) { bare.push(iso(m.at)); return; }
+      for (const e of m.list) if (e.basis === 'observed' && e.t! > m.at) unended.push(`${iso(m.at)}: ${e.id} as of ${iso(e.t!)}`);
+      if (!inSpell(m.at)) return;
+      if (m.state !== 'ok') first ??= m.at;
+      else if (first != null && taken == null) taken = m.at;
+      if (taken != null && m.state === 'ok' && !(m.note ?? '').startsWith(`Missing since ${when(F, m.at)}.`)) wrong.push(`${iso(m.at)}: ${m.note}`);
+    }, { casey: true });
+    expect.soft(unended.slice(0, 3), 'counts of an hour that had not ended').toEqual([]);
+    expect.soft(bare, 'minutes with nothing of the feed on the map').toEqual([]);
+    expect(wrong).toEqual([]);
+    expect(first, 'a poll failed on the older answer').toBeDefined();
+    expect(taken! - F).toBeGreaterThanOrEqual(SHOWN_FOR - RETRY_AT_MOST);
+    expect(taken! - F).toBeLessThanOrEqual(SHOWN_FOR);
+  }, 300_000);
 });

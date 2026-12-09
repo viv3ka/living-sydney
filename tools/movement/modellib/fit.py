@@ -313,13 +313,44 @@ def scales(T, form, x=(1.0,)):
     return S
 
 
+# a count where the whole model at a scale of one lays under a fiftieth of what was counted, in a band it counted, is a
+# place the model's walkers do not reach (a path joined to nothing, a station missing from the stops, a count matched
+# beside the routes, a rule: docs/active-travel/handoff-model.md, "Round eight"); no scale mends that, and in logs its
+# miss pulls every scale toward it. It takes no part in the fit of the
+# scale and stays in the left-out score as the miss it is (the orchestrator's decision 1 on round eight, 9 December 2026).
+NEXT_TO_NOTHING = 50.0
+
+
+def far_under(T):
+    """The counts the whole model at a scale of one (every component, held and fitted) lays under 1/NEXT_TO_NOTHING of, in a
+    band they counted (a count of nought is no band counted)."""
+    ok = np.isfinite(T.y) & (T.y > 0)
+    return (ok & ((T.H + T.X.sum(2)) * NEXT_TO_NOTHING < np.where(ok, T.y, 0.0))).any(1)
+
+
+def in_scale(T, rows):
+    """The sites of `rows` (a mask) that the scale is fitted to: all but those far_under marks."""
+    return np.asarray(rows, bool) & ~far_under(T)
+
+
+def far_under_record(T, rows):
+    """Each site of `rows` far_under marks, for the report: its name and source, the band where the model lays least of its
+    count, the count and the whole model at one there, and the same over the weekday (Table.weekday)."""
+    tot = T.H + T.X.sum(2); y, p = T.weekday(tot, T.Hf + T.Xf.sum(2)); ok = np.isfinite(T.y) & (T.y > 0); out = []
+    for k in np.nonzero(np.asarray(rows, bool) & far_under(T))[0]:
+        b = int(np.argmin(np.where(ok[k], tot[k] / np.where(ok[k], T.y[k], 1.0), np.inf)))
+        out.append({'name': T.sites[k].name, 'src': T.sites[k].src, 'band': BAND_KEYS[b], 'count': round(float(T.y[k, b]), 1),
+                    'modelAtOne': round(float(tot[k, b]), 1), 'weekday': {'count': round(float(y[k])), 'modelAtOne': round(float(p[k]))}})
+    return out
+
+
 def fit_form(T, rows, form):
-    """A form's scales from the sites `rows` (indices): each band a site counted set against the model over the same hours,
-    the miss measured in logs, each site weighing alike whatever bands it counted (less by its age), the scales within
-    RATIO_LIMIT of one."""
+    """A form's scales from the sites `rows` (indices) but those far_under marks: each band a site counted set against the
+    model over the same hours, the miss measured in logs, each site weighing alike whatever bands it counted (less by its
+    age), the scales within RATIO_LIMIT of one."""
     sp = spec(T, form); groups = sorted({s for s in sp if not isinstance(s, str)})
     if not groups: return scales(T, form)
-    r = np.asarray(rows, np.int64); y = T.y[r]; ok = np.isfinite(y) & (y > 0); r, y, ok = r[ok.any(1)], y[ok.any(1)], ok[ok.any(1)]
+    r = np.asarray(rows, np.int64); r = r[~far_under(T)[r]]; y = T.y[r]; ok = np.isfinite(y) & (y > 0); r, y, ok = r[ok.any(1)], y[ok.any(1)], ok[ok.any(1)]
     if len(r) < 3: return scales(T, 'laid')
     one = np.array([s == 'laid' for s in sp], bool)
     base = T.H[r] + T.X[r][:, :, one].sum(2)
