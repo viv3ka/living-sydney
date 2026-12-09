@@ -2189,6 +2189,48 @@ findings again and both hold. Not merged; a short round first.
 - **Left, and the same on the live code:** a start with no store, or on a store in which the live code has
   already taken the bad answer, reads the July date until the API recovers.
 
+**Three hand-overs at once** (9 December 2026, 1:15 to 2:20 pm). M, N and Q each ended a round within the hour.
+
+- **M's round eight, reviewed and merged** (fbade5a, hand-over 6e17fb7; plan branch 6e09003). Both cities written
+  on the fourth bakes as `bake17-city4` (seed 1: Melbourne v 77185546d1, Sydney v 232776a50a) and its seed 2.
+  Checked here: the 180 tests on a git archive; the review's `check_write.py` on all four writes against
+  `bake4-pristine`, which is N's city4 with no file differing; on the merged tree typecheck clean, Sydney 620 and
+  Melbourne 826. The reviewer's round nine (`review-m3/r9`): merge yes, sheets from `bake17-city4` yes; its four
+  top findings run again here and hold. Melbourne's sentence reads "1.5 short walks" where the sheets say 1.6;
+  Sydney's is the same word for word; one sentence a city on all eight seeds. Two seeds as written: nine in ten
+  estimated walking links of 1,000 or more within ×1.104, 0.5% beyond ×1.5, the same links observed on both.
+  Before any walking tile is pinned, and now with M: the classes kept, the fiftieth on the weekday's total, the
+  room for classes made from counts reckoned on the groups that need one, a quiet day judged on its total, five
+  mutants of the grouping tested, the tie between twin links by key (the contract's amendment above). To decide
+  when M has measured it: when a counted link in a class shared with other sites is written observed (the
+  worst hour among them is 47% over its own count). Found by M and not in any round yet: Melbourne's five Metro
+  Tunnel stations are not among the model's stops, whose train figures are from before the tunnel opened.
+- **R is drawing the walking scenes again** from `bake17-city4`, each beside its bake13 shot where a visitor
+  would notice the change, for Viveka's fresh sheets.
+- **N's fifth bakes** (cedec11 the building test at 2.5 m; c606592 Haig Street's reach of 18 m; ca5f5fc no join
+  across a track, water or a barrier, with a `fence` layer in the extractor; write-up 3fddee7, 909fc3e): `city5`
+  beside city4 in N's worktree, Melbourne v 336fb7b6ef, Sydney v d47993cb3b, `p` tiles alone changed (662 of 4,364
+  and 960 of 3,769). My reader from every place prints what N's did, line for line: rule 1 alone, no new dead end
+  and no walk over 30.5 m longer in either city (3,869 and 7,032 places); city4 to city5, 24 and 30 paths that
+  now end at a car park and 59 and 113 places with a walk more than 30.5 m longer, all rule 2's; four pieces cut
+  off in Sydney and two in Melbourne, Haig Street's joined. The joiner refused 31 and 35 joins across a fence,
+  wall, water's edge or track. Looked at over the aerial tiles: Haig Street joined at its mouth, four refused
+  joins. A rebake from a git archive of ca5f5fc (state, then tiles) is running to compare byte for byte; the
+  branch merges on that.
+- **The bake's own loose joins** cross a track, water or a barrier 1,375 times of 359,667 in Sydney and 1,579 of
+  633,647 in Melbourne, N found. Twelve looked at: across a tram line they are platform stops in a street's
+  median, across a fence a house's path meeting the footpath; one runs platform to platform across the metro's
+  tracks in a cutting (-33.92279, 151.06795), which is false. Decided: trams, light rail in a street, fences,
+  walls and hedges stay; N sorts the heavy-rail ones (a mapped crossing, an end on a structure, the rest) and
+  measures what refusing the rest would cut off, before anything changes; every one across water is listed and
+  those with no bridge or culvert refused. N also makes a missing `fence` layer stop the bake.
+- **Q's round twelve, reviewed** (25ddc10; the reviewer's round thirteen, `review-q4/r13`): safe to merge and
+  safe for the live site. Q's bound for failing on an older answer, the list's three hours less the runner's
+  longest wait of 18 minutes, leaves nothing bare in 39 spells where the reviewer's own sketch did. One finding,
+  run again here: Casey's adapter admits a row of the hour under way, and in such a world its counters are bare
+  up to 15 minutes in 8 of 39 spells. Back to Q with two tests for the edge of "no rows"; then it merges, and
+  Viveka is told before it deploys.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -2445,6 +2487,18 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   moved Melbourne's scale by 5% between seeds. And the sentence says the model lays fewer or more where fewer are
   about only where the centre's scale is at or beyond ×1.25 or at or under ×0.8: the scale's standard error by
   leaving a site out is 13% to 14%, so nearer one than that it is not said.
+- Amended on 9 December 2026 after the review of the model's round eight: **the week's classes are fitted once
+  and kept.** The hours a link's figure is spread over are its class's, and the classes were made afresh by
+  k-means on every bake, so a bake with 51 links changed gave another class to 99% of links and another word at
+  the peak (quiet, steady, busy) to one steady or busy link in twenty. The classes are fitted on a named bake
+  (`bake17-city4`, seed 1) and kept in the repo, a file a city; every later bake gives each link the nearest kept
+  class; the report carries the fit's mean square beside the named bake's; a refit is run on purpose and its
+  reason recorded. Between two seeds about one steady or busy link in ten still reads another word, three
+  quarters of that from the threshold on volumes that agree within ×1.10: that is the page's, and no clustering
+  mends it. **The fiftieth is judged on the weekday's total** (on the band a site has most of where it has no
+  weekday), which gives one list a city on every seed. **A day with no counted hour of 20 or more is judged on
+  its total** before a link is written observed. And **two links joining one pair of nodes at one cost** are
+  ordered by the edge's key, not the links' order.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 
