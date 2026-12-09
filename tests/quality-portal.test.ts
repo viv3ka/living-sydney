@@ -1043,5 +1043,30 @@ describe.runIf(MEL)('a look again answering no rows (the twelfth review, 2)', ()
       expect(shown, 'polls with no count shown').toEqual([]);
       expect(held, 'polls holding the counts back, or with an hour marked as fallen').toEqual([]);
     }, 120_000);
+
+    // the edge of none (the thirteenth review, 2): the same look again answering one row, or one counter, is judged, and is the
+    // hour falling, taken at once as its look again is
+    it(`${label}, a counted feed at 30% of its usual: the look again holding one ${kind === 'lines' ? 'row' : 'counter'} is judged, and the hour marked as fallen`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, { health: thin }) : pedWorld({ health: thin });
+      const [hour, from] = kind === 'lines' ? [P - 2 * H, P + 75 * MIN] : [P - H, P + 96 * MIN];
+      const one = (r: any) => (Array.isArray(r) ? r.slice(0, 1) : Array.isArray(r?.results) ? { ...r, results: r.results.slice(0, 1) } : r);
+      const sizes = new Set<number>();
+      const world = { ...w, json: (now: number) => async (url: string) => {
+        const u = decodeURIComponent(url), m = /datetime = date'([^']+)'/.exec(u) ?? /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u);
+        const whole = m && (kind === 'lines' || Date.parse(m[2]) - Date.parse(m[1]) === H), r = await w.json(now)(url);
+        if (!(whole && Date.parse(m![1]) === hour && now >= from && now < from + 15 * MIN)) return r;
+        const o = one(r); sizes.add((Array.isArray(o) ? o : o.results).length);
+        return o;
+      } };
+      const fallen: string[] = [];
+      await drive(kind, world, schedule(T, P + 6 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        if (p.at < P + H) return;
+        expect(p.threw, `${iso(p.at)}: a failed poll`).toBeUndefined();
+        if ((p.stored as Kept).fell === hour) fallen.push(iso(p.at));
+      }, () => false);
+      expect([...sizes], 'the look again answered').toEqual([1]);
+      expect(fallen.length, 'polls with the hour looked at again marked as fallen').toBeGreaterThan(0);
+    }, 120_000);
   }
 });
