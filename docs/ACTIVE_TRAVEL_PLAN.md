@@ -2741,7 +2741,7 @@ pass, two seeds in both cities, both with `--parameters`. Round thirteen and bak
 - No source says how much patronage moved off Flinders Street, Melbourne Central and Parliament.
 Decided: no station is added on that. A split from one Sunday, with no way to take the riders off the old
 stations, would put walkers on Swanston Street twice. The five go in from the FY 2025–26 entries when they appear.
-Their 13 entrances are already marked on city8. Meanwhile, M measures the fit with the sites within 400 m of their
+Their 14 entrances (S first counted 13) are already marked on city8. Meanwhile, M measures the fit with the sites within 400 m of their
 entrances left out, so I can decide whether those stay out of the fit until the stations are in.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
