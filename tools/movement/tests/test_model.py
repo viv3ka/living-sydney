@@ -997,6 +997,11 @@ class TheGroupingMended(unittest.TestCase):
         cls = [(0, Observed.C(flat))]
         self.assertIsNone(O.try_classes(yy, [Observed.C(flat)], np.array([1.0]), cls))
         self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat))[0])
+        # a shared class is asked that none lie beyond 40% too (round twelve: a mutant passed): nine hours 10% off and one
+        # 45% off, and the class does not hold the site; with that hour 15% off, it does
+        y9 = np.full((3, 24), np.nan); y9[0, 7:17] = 100.0; y9[0, 7] = 200.0
+        self.assertFalse(O.holds(y9, np.zeros((3, 24)), Observed.C(flat)))
+        y9[0, 7] = 120.0; self.assertTrue(O.holds(y9, np.zeros((3, 24)), Observed.C(flat)))
 
     def test_each_observed_site_is_measured_as_written(self):
         """Mend 3's measure, no rule changed: each site written observed, its tested hours as the page reads them back on
@@ -2851,7 +2856,7 @@ class TheBakesPieces(unittest.TestCase):
         net = grid_net(n=6); net.bake = 'test'; L = len(net.id); seen = {}
         comps = [NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})]
         first = ({'walk.amenity': np.ones((L, 2, 1))}, {'walk.amenity': {'trips': 1.0}})
-        again = ({'walk.amenity': np.full((L, 2, 1), 2.0)}, {'walk.amenity': {'trips': 2.0}})
+        again = ({'walk.amenity': np.full((L, 2, 1), 2.0)}, {'walk.amenity': {'trips': 2.0, 'lost': [0.5], 'unjoined': [3.0]}})
         walked = np.zeros(L, bool); walked[:6] = True
 
         class Inputs:
@@ -2914,6 +2919,7 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(float(seen['fit']['walk.amenity'][0, 0, 0]), 2.0)                      # walked_and_knots' loads
         self.assertEqual([u['onPaths'] for u in sorted(rep['modes']['walk']['unseen'], key=lambda u: u['name'])], [0.25, 0.5, 0.75])
         self.assertEqual(rep['draws']['seed'], 3)
+        self.assertEqual({k: rep['components'][0]['load'][k] for k in ('trips', 'lost', 'unjoined')}, {'trips': 2.0, 'lost': [0.5], 'unjoined': [3.0]})   # the trips that join nothing too
         self.assertEqual([r['name'] for r in rep['modes']['walk']['nearTheHalf']], ['site 0'])         # decision 2, in the record
         self.assertLess(seen['councils'], 3)                                     # site 0 names no council (decision 1)
         got, seen = self.fake_run('week')
@@ -3012,6 +3018,10 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         f = json.load(open(pj))['model']['sentenceFigure']['melbourne']
         self.assertEqual((f['value'], f['lastBake']['figure'], f['standing']), (1.5, 1.469, 'computed'))
+        # the figure kept is the one written, not the bake's own rounded (round twelve: a mutant passed): 1.57 writes 1.5
+        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1570.0, 1000.0), root=tmp)
+        f = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((f['value'], f['lastBake']['figure'], rep['modes']['walk']['centreRate']['written']), (1.5, 1.57, 1.5))
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1300.0, 1000.0), root=tmp)
         f = json.load(open(pj))['model']['sentenceFigure']
         self.assertEqual((f['melbourne']['value'], f['melbourne']['lastBake']['figure'], f['sydney']['value']), (1.3, 1.3, 0.7))
@@ -3504,6 +3514,20 @@ class EndsWherePeopleComeOut(unittest.TestCase):
                 (shapely.box(0, 0, 30, 30), 'wastewater', 'c', '', ''), (shapely.box(50, 0, 70, 20), '', 'd', '', '')]
         self.assertEqual([round(float(g.area)) for g in Wt.inland(rows)], [400, 400])
         self.assertIn('water', Ld.Inputs.joins_rule.__doc__)
+        # round twelve's four mutants: water where two polygons overlap counts once; a line exactly half over water is
+        # refused; the walking graph is given the water with the joins rule on, and not without; the water is in the joins' key
+        two = Wt.Water([shapely.box(0.0, -5.0, 60.0, 5.0), shapely.box(40.0, -5.0, 100.0, 5.0)])
+        self.assertAlmostEqual(float(two.share(np.array([[-100.0, 0.0]]), np.array([[100.0, 0.0]]))[0]), 0.5)
+        half = Wt.Water([shapely.box(50.0, -5.0, 150.0, 5.0)])
+        self.assertEqual(half.wet(np.array([[0.0, 0.0], [0.0, 0.0]]), np.array([[100.0, 0.0], [99.0, 0.0]])).tolist(), [True, False])
+        from types import SimpleNamespace as NS
+        from modellib import doors as Dr
+        net = grid_net()
+        for doors_on, mode, has in ((True, 'walk', True), (False, 'walk', False)):
+            fake = NS(graphs={}, net=net, ends_at_doors=doors_on, water=lambda: half)
+            self.assertIs(Ld.Inputs.graph(fake, mode).water, half if has else None)
+        rule = lambda wk: Ld.Inputs.joins_rule(NS(doors=lambda: NS(key=lambda: 'D'), water=lambda: NS(key=lambda: wk)))
+        self.assertNotEqual(rule('W1'), rule('W2')); self.assertEqual(rule('W1'), f'{Dr.RULE} D W1')
 
     def test_a_stop_off_the_main_piece_and_the_places_joins_as_a_cell_does(self):
         """A stop on a place keeps its marked nodes there (Cockatoo Island Wharf); a stop whose marked nodes lie on a
@@ -3576,6 +3600,11 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(int(nodes[2, 0]), 16); self.assertAlmostEqual(float(cost[2, 0]), float(np.hypot(10.0, 30.0)))   # 380 m off: the front
         self.assertTrue(bool(((nodes[2] >= 0) & (nodes[2] <= 16) | (nodes[2] < 0)).all()))
         self.assertIn('150', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-7')
+        # the nearest usable door decides, not the farthest: a second door 261 m off leaves the cell at the first, 36 m off
+        # (round twelve: a mutant passed)
+        D2 = self.doors(['main', 'main'], [(10.0, 10.0), (300.0, 10.0)], poly=((0.0, 10.0), (400.0, 10.0), (400.0, 55.0), (0.0, 55.0)))
+        n2, c2 = Dr.join(G, p[:1], D2, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(n2[0, 0]), 0); self.assertAlmostEqual(float(c2[0, 0]), float(np.hypot(30.0, 20.0) + np.hypot(10.0, 10.0)))
 
     def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
         from modellib import doors as Dr
@@ -3783,14 +3812,22 @@ class CountSections(unittest.TestCase):
         """St James Road, North side: the kerbside path lies 33 degrees off the street as mapped, so no link on the north
         side ran along it, and the survey took the nearest link along the street, a scrap on an island across it. On a
         named side the link within 8 m on that side running most nearly along the street anchors it, steps nearer the point
-        and paths leaving the street aside; where that side has no walking link within 8 m the survey has none."""
+        and paths leaving the street aside; where that side has no walking link within 8 m the survey has none. A crossing
+        never anchors it, though it runs along the street 2 m off (C1 to C2): a survey takes no crossing as its link at all,
+        so the rule's exclusion of crossings guards a case that cannot arise. A footway on that side parallel to the
+        anchor 9.2 m off (A2 to B2) lies beyond its 8 m, where a whole street's reach is 25 m (round twelve: two mutants
+        passed)."""
         from modellib import counts as Cn, ways as Wy
         P = {'A': (-6.0, -0.9), 'B': (6.0, 6.9), 'S1': (-10.0, -9.0), 'S2': (10.0, -9.0), 'T1': (0.3, 4.2), 'T2': (0.3, 14.0), 'C': (-3.0, 12.0),
-             'F1': (-30.0, -20.0), 'F2': (30.0, -20.0), 'F3': (30.0, 30.0), 'F4': (-30.0, 30.0)}
+             'F1': (-30.0, -20.0), 'F2': (30.0, -20.0), 'F3': (30.0, 30.0), 'F4': (-30.0, 30.0),
+             'A2': (-6.0, 11.1), 'B2': (6.0, 18.9), 'C1': (-3.0, 6.0), 'C2': (3.0, 6.0), 'V': (3.0, 20.0)}
         names = list(P); xy = [P[k] for k in names]; ix = names.index
+        self.assertNotIn('crossing', Cn.WALK_ON[None])
         E = [('A', 'B', 'shared'), ('S1', 'S2', 'footpath'), ('T1', 'T2', 'steps'), ('T1', 'C', 'footpath'), ('C', 'F4', 'footpath'), ('T2', 'F4', 'footpath'),
              ('A', 'F1', 'footpath'), ('B', 'F3', 'footpath'), ('S1', 'F1', 'footpath'), ('S2', 'F2', 'footpath'),
-             ('F1', 'F2', 'footpath'), ('F2', 'F3', 'footpath'), ('F3', 'F4', 'footpath'), ('F4', 'F1', 'footpath')]
+             ('F1', 'F2', 'footpath'), ('F2', 'F3', 'footpath'), ('F3', 'F4', 'footpath'), ('F4', 'F1', 'footpath'),
+             ('A2', 'B2', 'footpath'), ('A2', 'F4', 'footpath'), ('B2', 'F3', 'footpath'),
+             ('C1', 'C2', 'crossing'), ('C1', 'C', 'footpath'), ('C2', 'V', 'footpath'), ('V', 'F3', 'footpath')]
         net = self.net(xy, [(ix(a), ix(b)) for a, b, _ in E], [k for *_, k in E])
         streets = Wy.Streets(['Main Street', 'West Street', 'East Street'], [[(-200.0, 0.0), (200.0, 0.0)], [(-150.0, -50.0), (-150.0, 50.0)], [(150.0, -50.0), (150.0, 50.0)]])
         def matched(name, y):
@@ -3820,7 +3857,14 @@ class CountSections(unittest.TestCase):
         missing = self.site('t:5', on=None, src='com-pedestrian-hourly', sections=K((99, (5.0, 0.0))))
         bridge = self.site('t:6', on=None, src='com-pedestrian-hourly', sections=K((11, (5.0, 0.0))))         # a bridge's way over a link on the ground
         none = self.site('t:3', on=None, src='com-pedestrian-hourly', sections={'sections': [], 'reason': 'a cycleway closed to walking', 'judged': 'j'})
-        Cn.match(net, [s, ground, lost, missing, bridge, none], self.G, graphs=None, ways=ways)
+        # a link walking may not use is never a section's (the connector at -2 made a cycleway's alone, its way at -1.8),
+        # and a count line its own line keeps out stands on its section (round twelve: two mutants passed)
+        net.d[1, 1] &= ~np.uint8(N.WALK); ways[13] = (row(-1.8), False, False)
+        ridden = self.site('t:7', on=None, src='com-pedestrian-hourly', sections=K((13, (5.0, -1.9))))
+        out = self.site('com-transport-activity-counts:8:walk', line=[[0.0, 50.0], [0.0, 52.0]], y=51.0, sections=K((7, (5.0, 0.0))))
+        Cn.match(net, [s, ground, lost, missing, bridge, none, ridden, out], self.G, graphs=None, ways=ways)
+        self.assertEqual(ridden.links, []); self.assertIn('way 13', ridden.way)
+        self.assertEqual([int(net.id[i]) for i, _ in out.links], [102]); self.assertIsNone(out.kept); self.assertIsNone(F.kept_out(out))
         self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [102, 105]); self.assertIsNone(F.kept_out(s))
         self.assertEqual(s.way, 'its kept sections (count-sections.json)')
         self.assertEqual([int(net.id[i]) for i, _ in ground.links], [106])
