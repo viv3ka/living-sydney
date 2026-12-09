@@ -2378,3 +2378,151 @@ Yours.
   `r11-lines-mend2.txt`, `r11-lines-merged.txt`), `rq/r11/lines-takeover.mts` (`write 03:00` at `d405cc4`, `read 03:00 04:30
   t-d405cc4` here; `r11-takeover-*.txt`), `rq/r11/spell.mts` (`r11-spell.txt`), `rq/r10/log-timeline.mts`
   (`r11-timeline-mend.txt`).
+
+## Round twelve: the list's life, a look again with no rows, the newest minute kept
+
+On the plan branch at `cb2752b`, merged in (`b63b67b`). One commit a mend, each with its tests: `6db987a` and `955c03c`
+(1), `fa55479` (2), `05afcfb` (3), `f037897` and `687c274` (4), `e7e8a42` (5); this section in the last. Nothing is added to
+the store, and nothing more is polled.
+
+### 1. A poll fails on an older answer only while what a visitor has stands
+
+Casey's counters failed such polls until the newest hour read was four hours old, an hour past the three hours their list
+stands. On Casey's answers from the day's log, the portal answering as it stood six hours before from 12:20 am for five
+hours, nothing of Casey's was on the map from 3:15 to 4:12 am.
+
+The bound is now the list's life. `SHOWN_FOR`, three hours, sets each count line's and Casey channel's `expires`; a poll
+given an older newest hour fails while what a visitor has would still stand at the next poll (`failsBack`), that is while
+the newest hour read ended under `SHOWN_FOR` less `RETRY_AT_MOST` before. `RETRY_AT_MOST`, 18 minutes, is the longest the
+runtime waits after a failed poll of a feed polled every fifteen minutes (fifteen minutes and a fifth, `core/runtime.ts`;
+a test drives the Runner through twelve failed polls and measures it). The list was set by a poll no earlier than the end
+of the newest hour read, for both portals publish an hour once it has ended, so the bound holds wherever the polls fall.
+After it the feed has nothing newer than that hour and is dated from it: 2 hours 42 minutes after the hour ended, for the
+count lines and Casey's counters alike.
+
+The reviewer's sketch, three hours, holds on the log, where Casey's hours came within a quarter of an hour of their end. A
+portal that publishes an hour as it ends, polled on the hour, sets the list the minute the hour ends; three hours later the
+next poll can come fourteen minutes after the list has gone. Through the Runner and the Store, a minute at a time, in such
+a world: on `5e5a00e` the count lines' map was bare for 13 minutes and Casey's for 73, with the sketch Casey's for 13, with
+the mend never. The count lines had three hours too and have the same bound now; on the log their hours came half an hour
+or more after they ended. The pedestrian counters fail for ten minutes (`EMPTY_FOR`) and their counters stand forty: the
+poll that takes the feed as gone quiet comes nineteen minutes after the last list, 22 at most with the runtime's jitter.
+Left as they are.
+
+### 2. A look again that answers no rows is not judged
+
+Your decision, made. At 3:29 am on 9 December the count lines' look again at the hour from 1 am answered no rows, between
+answers of 101 rows at 2:59 and at 3:44; taken as the hour falling, it held "the hour from 1 am held 9%" for two hours. On a
+counted feed running thin (30% of its usual, the reviewer's `empty-again.mts`) it hid every count for two hours under "The
+counts for this hour are too few to show, after an hour whose counts fell." Now `pollLines` does not judge a look again
+that answers no rows at all. What it gives up: an hour whose every row is withdrawn for good is no longer marked as fallen.
+
+- **The pedestrian counters** do the same with a sum over the hour that holds no counter (`empty-again-other.mts`, the
+  table answering the sum over the hour from 1 pm empty at its look again at 3:40 pm): the thin feed showed that sentence
+  for 120 minutes, and an impaired one (9%) said "the hour from 1 pm held 9%" for 160 minutes. Mended the same way. With
+  it, both show their counts or their hours as without the empty answer, once or for good.
+- **Casey's counters** look again at the hour from the same answer as the newest hour, and their channels are never judged
+  together: a look again holding nothing is set aside already (`fell` throws `Unsound` on a whole look that fell), and no
+  mark is left. With the portal answering only its newest hour from 3 to 4 pm, or for good, the counts were shown at
+  every minute. Left as they are.
+
+### 3. The pedestrian counters' newest minute kept only goes forward
+
+A table that steps back less than two hours is read as before, and put its older minute in the store: frozen from 2:30 pm
+as it stood at 1:11 pm, the feed read "Missing since 12:34 pm" where the newest minute read was 1:48 pm. One line in the
+poll: the newest minute kept is now the newest read. Once the frozen table is two hours behind, its minute is older than
+that one, the polls fail for ten minutes as on an empty answer (2:35, 2:37 and 2:41 pm), and the feed is missing since
+1:48 pm from 2:49 pm. The counts read at 2:30 stay on the map those ten minutes.
+
+### 4. Mutants
+
+The four that lived on `5e5a00e` now die: a step back of exactly one hour, once, fails the poll (the count lines; Casey's
+portal answering every hour but the newest it gave before); the pedestrian table as it stood 100 minutes before, once,
+fails it (the rule begins at two hours); and round eleven's four-hour spells run again with the server restarted on its
+store twenty minutes in, where the polls must still fail. The restart was first put an hour in, past the count lines'
+bound, and the mutant lived; moved (`687c274`). The pedestrians' ten minutes are counted in memory, as an empty answer's
+are, and run again after a restart.
+
+Sixteen mutants of this round's code (`rq/r12/mutants12q.py`), against the five quality test files: fourteen die. Two of
+the bound (a quarter of an hour short, and "under" read as "at most") lived until the bound was pinned (`955c03c`); both
+die now. The two that live are two of the three redundant conditions:
+
+- `&& !older` on the count lines' judging branch is gone: `older` is part of `behind`, and that branch needs it, for
+  between the bound and three hours an older answer is past failing and not yet behind.
+- The guard on the pedestrians' block that keeps the table's reach stays. Every older answer goes through `emptyAnswer`,
+  which reads the store afresh and so drops what the block would keep; the guard says where the answer is read that
+  nothing is taken from it.
+- Casey's `stale` stays reckoned from `last`, the newest hour read: past `older` it is the portal's newest, and it dates the
+  feed two lines below.
+
+### 5. Sentences a visitor can read
+
+In the Sources panel at a failed poll, where the runtime puts "stale:" before the words and the feed's note after them. The
+first as the log's 3:14 answer gives it, the others as the test worlds do; a day other than today, and a year other than
+this one, are named:
+
+- "stale: count lines: the API's newest hour is the hour from 5 pm on 21 July, older than the hour from 1 am read before.
+  Impaired since 2 pm on 18 November: the hour from 1 am held 9% of the usual count. Each line shows its usual for the hour
+  until the lines together count 40% of their usual three hours running."
+- "stale: Casey's counters: the portal's newest hour is the hour from 6 am, older than the hour from 12 pm read before"
+- "stale: pedestrian counts: the table's newest minute is 10:53 am, older than the 1:48 pm read before"
+
+"Read before" is true after a start with no store too, where the count lines' newest hour kept comes from the archive.
+
+Past the bound, in the Sources panel and on each counter:
+
+- "ok. Missing since 1 pm. Each line shows its usual for the hour until the counts come again." / "The City of
+  Melbourne's count lines have been missing since 1 pm."
+- "ok. Missing since 12 am. Each counter shows its usual for the hour until the counts come again." / "The City of Casey's
+  street counters have been missing since 12 am."
+- "ok. Missing since 1:48 pm. Each counter shows its usual for the hour until the counts come again." / "The City of
+  Melbourne's pedestrian counters have been missing since 1:48 pm."
+
+### Known, left as they are
+
+A start with no store while the bad answer is being given has no newest reading to compare, and a store in which the live
+code has already taken the bad answer holds it as its newest: both read the July date until the API recovers. Measured
+(`takeover.mts`): the live code's store taken over after it took the answer (3:20 am on the log; 2:40, 2:36 and 2:40 pm in
+the July and Casey worlds) reads "since 6 pm on 21 July", "since 5:06 pm on 21 July" and "since 7 am" until the portal
+answers again, as the live code does.
+
+### Tested
+
+With `CITY=melbourne`:
+
+- `tests/quality-service.test.ts`, "a newest reading older than one already read, as the server runs it": the bound, and
+  each feed through the Runner and the Store a minute at a time, each portal publishing an hour as it ends and polled on
+  the hour, something of the feed on the map every minute.
+- `tests/quality-portal.test.ts`: round eleven's spells at the new bound, and again with a restart; the step back of one
+  hour, and of 100 minutes; the frozen pedestrian table; the log's 3:29 answer, its look again not judged and no hour
+  marked fallen; "a look again answering no rows", the count lines and the pedestrian counters, each a counted feed at 30%.
+
+Red on `5e5a00e`: the count lines and Casey a minute at a time, the 3:29 answer, both thin feeds, the frozen table.
+
+### Checked
+
+- **The day's log, whole, through each feed** (the reviewer's `lines-replay12.mts`, `casey-replay.mts` and my
+  `log-timeline.mts`, on this code, `5e5a00e` and the live code `3080d29`, the same as `f3644c0` in `server/` and
+  `shared/`):
+  - The count lines: four polls failed (3:14, and retries at 3:16, 3:20 and 3:28), the first sentence above in the panel.
+    From 3:43 the log reads as the live code's, each hour fourteen minutes later for the retries ("the hour from 2 am held
+    13%" at 3:43, where the live code said it at 3:29). `5e5a00e` said "the hour from 1 am held 9%" to 5:43 and asked the
+    hour from 1 am again five times. Before 3:14 all three are line for line the same.
+  - Casey's counters: line for line the same on all three (97 polls, none failed, never a step back). As it stood six
+    hours before from 12:20 am for five hours: here eleven failed, nothing bare, "Missing since 12 am" from 2:43 am;
+    `5e5a00e` seventeen failed and 58 minutes bare; the live code "Missing since 6 pm on 8 December" from 12:29 am.
+  - The pedestrian counters: line for line the same on all three (289 polls, three failed on the night's empty table).
+- **The takeover** (`takeover.mts`): this code on stores the live code wrote, at nine stops. Before the bad answer it
+  fails in the words above and dates the feed from the newest reading read ("since 1:48 pm", "since 1 pm"); after it, as
+  under Known.
+- Typecheck clean; `npm test` 611 passed, `CITY=melbourne npm test` 843 passed.
+
+### Run here
+
+- `npx tsc --noEmit -p .`, `npm test`, `CITY=melbourne npm test`.
+- `CITY=melbourne npx vitest run tests/quality-service.test.ts -t "twelfth review"`, and `tests/quality-portal.test.ts -t
+  "twelfth review"`.
+- Under `/private/tmp/claude-501/s/439898888363/scratchpad/r7/`: `rq/r12/` (the reviewer's round-twelve scripts, copied,
+  and mine: `empty-again-other.mts`, `mutants12q.py`, `ped-note.mts`, `words-past.mts`); `r12-replays.sh` and
+  `r12-takeover.sh` write `r12-out/`; `r12-mutants.txt`; `r12-empty-again-*.txt`, `r12-ped-more-m3.txt`,
+  `r12-sentences-m5.txt`, `r12-words-past.txt`.
