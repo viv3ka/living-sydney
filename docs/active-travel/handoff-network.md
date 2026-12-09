@@ -4891,3 +4891,388 @@ All in `/private/tmp/claude-501/s/061021500201/scratchpad/n16/` (scratch, cleare
   `under-syd-cut-buried.jpg`, `under-mel-cut-own.jpg`, `under-mel-cut-buried.jpg`; f `boxhill-city5.jpg` (city5's links own lacks, red; ids changed with city6, so every link shows, the
   drive's edges thick), `boxhill-prev.jpg` (what `BESIDE_PREV` keeps, red)
 - f: `boxhill/trace.py` (the bake on a box around Box Hill, logging the guard; `PREV=1` for the switch)
+
+## 10 December 2026: round 17: your decisions on f and b applied, and four builds measured: kerb joins carried out of the road (with a guard), passages below the street joined to their entrances, a second pass of loose joins, lines down pedestrian areas
+
+`BESIDE_PREV` and `LOOSE_KERB = 'move'` are on, as you decided (f and b). The builds you asked for are behind switches, all
+off, each measured on the state city7 was baked from, against a run of the code with the two decisions on (base). Nothing
+is baked, packed, pinned, pushed or merged; city7 is as it was.
+
+| Commit | What |
+|---|---|
+| a300662 | `BESIDE_PREV = True` and `LOOSE_KERB = 'move'`, as you decided; the made-up Box Hill test |
+| 8079e73 | two switches, both off: `BURIED_UP` (e) and `LOOSE_TWICE` (a) |
+| b45ebd2 | `LOOSE_KERB = 'carry'`, to measure (b) |
+| 95339be | `PLAZA_SPINE`, off: lines down the middle of pedestrian areas (c) |
+| 2e11388 | `plaza_spines`: a line `Net.add` does not lay (under 5 cm) is not noded |
+| 3657f5b | `plaza_spines`: an area's number is its place among all the state's areas, in a box too |
+| 132e3b5 | `'carry'` keeps a join along the street whose two lines leave it on either side |
+| 28876b2 | `PLAZA_SPINE`: no stretch laid along a walking line already there |
+| 92f43b3 | `plaza_spines`: two links with the same ends weigh as the shorter, not their sum |
+| 2315177 | `LOOSE_TWICE`'s second pass counts lines as met only where they share a node |
+| 1b2d550 | `KERB_GUARD`, off: the carry's refused joins kept where the walk round is long |
+| (last) | this note |
+
+The tests: 323 in `tools/bake/tests`, all pass (`test_plaza.py` is new; `test_paths.py`, `test_kerb.py` and `test_level.py`
+gain the new switches' cases). The bake's settings: `BESIDE_PREV = True`, `LOOSE_KERB = 'move'`, `CORNER_OWN = True`, and off
+`LEVEL_BURIED`, `BURIED_UP`, `LOOSE_TWICE`, `PLAZA_SPINE`, `KERB_GUARD`. With them the bake differs from city7's code only by
+the two decisions.
+
+### The new baseline: `BESIDE_PREV` and `LOOSE_KERB = 'move'` on (a300662)
+
+Both are on in the code, as you decided. `n17/base-<city>` is a300662's code run on the state city7 was baked from; every
+measure below is against it. Against `n15/own-<city>` (city7's code), checked by the reader:
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| pieces cut from the main walking piece | 0 | 0 |
+| marked nodes left with no walked link | 0 | 0 |
+| walks measured longer by over 30.5 m | 0 of 339,383 pairs | 0 of 703,581 |
+| walks over 30 m shorter | 177 pairs | 840 pairs |
+| joins along a carriageway taken to a crossing's end | 735 | 1,187 |
+| joins along a carriageway kept, as no crossing's end serves | 394 | 827 |
+
+These are round 16's figures for the two rules: walks over 30 m shorter in the same 177 and 840 pairs. **f.**
+`test_paths.py` gains `test_a_side_that_takes_a_join_made_for_the_other_is_judged_with_the_join`, a made-up drive with a
+footway across its mouth and a path at its far end. One side's dropping makes a join that the other side then takes, so
+that side is kept for a longer walk without it. With `BESIDE_PREV` off, both sides are dropped and the test fails.
+
+### b. Carrying a line out of the road (`LOOSE_KERB = 'carry'`, b45ebd2 and 132e3b5, measured, off)
+
+`'carry'` is `'move'` with one more step. Where a loose join runs along a carriageway inside it and no crossing's end
+serves, the join is refused if the line is carried out of the road. A line is carried out if it meets a walked line outside
+the casing within `LOOSE` of its end already (`met`: Glebe Point Road's footways cross the footway beside it). It is also
+carried out if the nearest point outside the casing, within `LOOSE`, on a walked line that is not a street's edge (a
+crossing's end among them) can be joined to it (`join`). That join may run neither along the kerb nor across the
+carriageway. Where neither exists, the join is laid as before. `test_kerb.py` checks Glebe Point Road's two footways
+(A's join refused as A meets the north footway; B's, across the road, kept) and two lines drawn in the road (each joined to
+the footway beside it, none along the kerb).
+
+**The first run, and what it showed.** On the cities (`n17/carry-<city>` against base) it refused 320 joins in Sydney (230
+met, 90 joined beside) and 708 in Melbourne (499, 209), keeping 74 and 119 as before. It cut 2 pieces in Sydney (21 m) and
+1 in Melbourne (27 m), and left one stop with no walked link. Walks over 30.5 m longer: 2,759 pairs at 111 places in Sydney
+and 5,065 at 137 in Melbourne. One case was a flaw of the rule. At -33.87418, 151.25537, a mapped flight of steps and a path
+meet the street from either side and end in it 6 m apart. The kerb join between their ends was their only way across, and
+`'carry'` refused it because each line meets the footway on its own side: a walk there grew 204 m (`carry-syd-longer.jpg`).
+132e3b5 keeps such a join (counted): where the join's other line ends at it and is itself carried out of the road, and the
+two places they leave it lie on either side of the carriageway's middle line, the join is the way across. A made-up test
+(two footways from either side, ending just past the middle line) fails without it.
+
+The other cut was at -37.75079, 144.98804 (`carry-mel-cut.jpg`), footpaths at a stop in the middle of the road. The carry
+took a crossing's join away from them to a footway beside the road and refused another, so the stop's footpaths (27 m)
+were left off the main piece and the stop lost its walked link.
+
+**With 132e3b5** (`n17/carry2-<city>` against base):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| joins along the kerb refused, the line meeting a walked line beside it | 148 | 409 |
+| refused, the line joined to a walked line beside it | 86 | 199 |
+| kept as the way across (132e3b5) | 86 | 100 |
+| kept, as no crossing's end serves and no carry exists | 74 | 119 |
+| pieces cut from the main walking piece | 2, 21 m | 1, 27 m |
+| marked nodes left with no walked link | 0 | 1 |
+| walks over 30.5 m longer | 1,238 pairs at 38 places | 3,074 pairs at 64 places |
+
+The steps at -33.87418, 151.25537 keep their way across. Glebe Point Road's joins are refused as before
+(`carry-glebe.jpg`). Sydney's two cut pieces are 11 m at -33.81784, 150.80782 and 10 m at -34.04114, 151.10874; Melbourne's is the stop in the
+road at -37.75079, 144.98804 as before.
+
+What is left is one kind of place. A line runs from a footway into the road and stops there, and its join along the kerb to
+a line in the road was the way on across. The line meets its own footway or is joined to it, so the carry counts it as out
+of the road. The line it would join does not end where the join meets it, so the way-across test does not apply. The five
+worst in Sydney are all of this kind:
+
+- -33.72580, 150.72149 (`carry2-syd-a.jpg`): two mapped crossings at a side street's mouth, each ending in the road, were
+  joined to each other along it (red). The carry joins each to its own footway (green), and the way across the mouth is
+  gone: 148 m longer.
+- -33.77494, 151.00128 (`carry2-syd-b.jpg`): a mapped path from the west footway runs into the road and stops between its
+  lanes; its join along the road to the bake's footpath at the side street's mouth was the way on. Walks there are no
+  longer reached within 300 m more.
+- -34.05621, 150.72496 and -34.06302, 150.79843 (`carry2-syd-c.jpg`, `carry2-syd-d.jpg`): at two roundabouts, the bake's
+  crossing from the footway ends in the road short of the splitter island; its join along the kerb to the island's
+  footpath was the way on. 125 m and 128 m longer.
+- -34.01720, 151.02634 (`carry2-syd-e.jpg`): a mapped path from the east ends in the road; its join along the kerb to the
+  bake's corner across the junction was the way on. 132 m longer.
+
+**The guard (`KERB_GUARD`, 1b2d550, measured, off).** It catches such places by the walk, whatever their shape.
+`kerb_guard` takes each join the carry refused and, on the network built without it, walks from the line's end to the
+point the join would have met. Where that walk is longer than the join by more than `KERB_DETOUR` (30 m), or there is
+none, the join is kept as before, in a second build. A walk that went by one refused join is then at most 30 m longer. A
+made-up test (a footway whose kerb join reaches a path in the road that nothing else reaches) fails without it; on the
+made-up street Glebe Point Road's A stays refused, as B's join reaches the same point within 7 m.
+
+On the cities (`n17/guard-<city>`, with `'carry'`, against base):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| joins the carry refused that the guard keeps | 26 of 234 | 131 of 608 |
+| joins along the kerb still refused: the line meeting a walked line beside it; joined to one | 125; 83 | 304; 173 |
+| kept as the way across (132e3b5) | 86 | 100 |
+| pieces cut from the main walking piece | 0 | 0 |
+| marked nodes left with no walked link | 0 | 0 |
+| walks over 30.5 m longer | 0 of 92,125 pairs (the most 28.0 m) | 0 of 280,064 (the most 29.8 m) |
+| new dead ends (a place with two walked links before and one after) | 116, 0.6 km, none over 50 m | 293, 1.6 km, none over 50 m |
+
+The five Sydney places above are among the joins kept, and Melbourne's stop in the road is reached again. Glebe Point Road's two
+joins stay refused. The new dead ends are where a join along the kerb is refused: the line's end in the road, as at Glebe
+Point Road, now ends there. The guard's second build is the one `LINK_FOOT` already makes (it keeps 1 link in Sydney and 7
+in Melbourne), so the guard adds one walk graph and its walks, not a build.
+
+### e. Joining the passages `LEVEL_BURIED` cuts to their station's entrances (`BURIED_UP`, 8079e73, measured, off)
+
+`BURIED_UP` (with `LEVEL_BURIED`) runs after the bake's other joins. It takes each piece off the main walking piece that
+holds a way wholly below the street (`below`). It joins the piece's node nearest to an entrance (an `entrance` stop of the
+state whose node is on the main piece, within `BURIED_REACH`, 150 m) to that entrance's node. The join is one straight
+link, laid in a tunnel as a lift's shaft is (the tunnel flag, so no one is drawn on it). Its source is a stop's connector's
+(`('s', stop, 12)`). `test_level.py` checks it on the made-up passage under a street. On the cities (`n17/up-<city>`
+against base):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| pieces joined to an entrance | 18 (1.73 km of way below) | 33 (1.85 km) |
+| the joins | 594 m; median 23.7 m, 3 over 50 m, the longest 110.1 m | 1,125 m; median 28.8 m, 7 over 50 m, the longest 87.2 m |
+| pieces below with no entrance within 150 m | 4: 100 m and 7 m at -33.71411, 150.31028; 39 m at -33.90711, 151.18075; 8 m at -33.92976, 151.14035 | 2: 243 m at -37.80669, 144.94153; 116 m at -37.93075, 144.67038 |
+| links closed (the joins `LEVEL_BURIED` takes away) | 660, 5.74 km | 447, 4.52 km |
+| pieces cut from the main walking piece | 6, 0.17 km (round 16 without the joins: 10, 0.89 km) | 0 (round 16: 14, 0.80 km) |
+| marked nodes left with no walked link | 0 | 0 |
+| walks measured longer by over 30.5 m | 29,618 of 197,166 pairs (15.0%); over 100 m 11,974 | 26,694 of 124,611 (21.4%); over 100 m 8,619 |
+| of them not reached within 300 m more | 5,669 (round 16: 9,974) | 168 (round 16: 22,033) |
+
+Melbourne keeps every station passage, and its main walking piece grows by 2.1 km: the joins also reach pieces that were off
+the main piece before `LEVEL_BURIED`, among them the subway under Flinders Street Station's platforms. The two left unjoined
+(243 m and 116 m) were off it before as well. Of Sydney's six cut pieces, three hold a way below with no entrance within
+150 m: the pair at -33.71411, 150.31028 (101 m and 7 m) and 8 m at -33.92983, 151.14038. The other three hold no mapped way below the street, which is what `BURIED_UP` looks for. One is a street's walked edge,
+laid in the tunnel with its street, whose level tag is below ground (27 m, -33.86832, 151.19650). The other two are on the
+ground and were joined before only to a passage that is now laid in the tunnel: two short paths (17 m, -33.88412,
+151.20647) and a flight of steps (10 m, -33.79742, 151.18122). I traced the first two on boxes (`trace_up17.py`).
+
+The walks that lengthen are, as in round 16, those between the street and the passages under it. Before, the bake's joins
+went straight down; now the walk goes by the mapped stairs and escalators, or by the one join to an entrance. Sydney's walks
+not reached within 300 m more are mostly within large pieces that now reach the street at one place only. At
+-33.88367, 151.20663 against -33.88443, 151.20624, among a station's level −1 and −2 passages, the piece of 516 m has one
+join, of 32 m, at -33.88328, 151.20714 (`up-syd-cut.jpg`, where the long straight green lines are joins). Another
+example is a station's passages under a street at -33.797, 151.181 (`up-syd-unreached.jpg`). That piece is joined to the
+street by the map's own stairs, and its walks to the street now go by them. A join to every entrance within reach would
+shorten these; the rule makes one per piece, the nearest, as you asked.
+
+Some walks get shorter (31,263 pairs in Sydney, 13,741 in Melbourne). The join goes straight to an entrance where base's way
+up went round: 232 m shorter between nodes 5 m apart at -33.90617, 151.20253, and 225 m at -37.81215, 145.24873. These are
+walks within a station, between its passages and the street above them.
+
+Pictures: `up-townhall.jpg` (Town Hall station: the bake's joins from Swanston Street down to the concourse are gone, red;
+the concourse reaches the street by its mapped stairs, so it needs no join); `up-flinders.jpg` (south of Flinders Street at
+Swanston Street: the subway under the station's platforms, off the main piece in base as well (`check-flinders-base.jpg`),
+now joined to its entrances, green; one short piece of it stays off, magenta); `up-mel-cut.jpg` (round 16's largest Melbourne cut, at
+-37.80887, 144.96295, joined to the entrance at the corner); `up-syd-cut.jpg` (Sydney's largest, at -33.88476, 151.20625);
+`up-syd-unreached.jpg`.
+
+### a. The narrower corner rule with a second pass of `join_loose` (`LOOSE_TWICE`, 8079e73 and 2315177, measured, off)
+
+`LOOSE_TWICE` runs `loose_joins` again after the first pass's joins are laid, over the ends the first left loose, with
+those joins among the lines an end may join. Its counts are added to the first pass's; the refusals (across water, across a
+track) are counted again for the ends judged twice. `test_paths.py` checks it on a made-up end whose only line within
+`LOOSE` is a join the first pass lays.
+
+**First run: no piece mended.** With `CORNER_OWN = 'mapped'` (`n17/twice-<city>` against base) the second pass joined 1,464
+ends in Sydney and 3,204 in Melbourne, but every piece round 16 cut stayed cut: 5 in Sydney (0.11 km) and 20 in Melbourne
+(4.05 km, the same two over a kilometre). I traced, on a box, one of the ends round 16 named at Melbourne's largest
+(-37.89895, 145.34786, `twice-mel-cut1.jpg`). A crossing ends on a footpath 0.9 m short of the footpath's end, on the line
+but not cut into it. `loose_joins` counts two lines as met already where they lie within `SNAP` of each other, so the
+crossing's end and the footpath's end each counted the other as met. The first pass joined the crossing's end to a footway
+10 m off; the footpath's end, 0.13 m from that join, was met already in both passes and never joined.
+
+2315177 changes the second pass alone: there two lines count as met only where they share a node (an end, or a point either
+is cut at), and an end lying on a line that is not cut there has that line cut at it and joined. A made-up test (a footpath
+whose end lies 0.9 m past a crossing ending on it) fails without it.
+
+Measured, that footpath is now joined to the main piece, but it was never part of the 1.84 km piece. It belongs to street
+28084230, and was off the main piece in base as well, in a piece of 0.76 km. Round 16's account of the largest cut, three
+ends lying by loose joins, was wrong about this end; what does cut that piece is below.
+
+| | Sydney, first run | Sydney, 2315177 | Melbourne, first run | Melbourne, 2315177 |
+|---|---:|---:|---:|---:|
+| ends joined by the second pass | 1,464 | 5,543 | 3,204 | 10,484 |
+| pieces cut from the main walking piece | 5, 0.11 km | 3, 0.07 km | 20, 4.05 km | 12, 3.41 km |
+| marked nodes left with no walked link | 4, each moved 2.8 m or less to another node | 5, the same | 31, each moved 6.4 m or less | 35, each moved 6.4 m or less |
+| walks over 30.5 m longer | 989 pairs at 53 places | 550 pairs at 34 places | 14,203 pairs at 691 places | 11,855 pairs at 547 places |
+| of them not reached within 300 m more | 455 | 327 | 5,277 | 4,131 |
+
+The mend brings back 8 of Melbourne's 20 cut pieces, among them 463 m at -37.90731, 145.32443, and joins to the main piece
+the footpath above, which was off it in base. (2315177's message calls -37.89895, 145.34786 the largest piece; it is not.) The two largest are still cut, for another reason. At the largest's north end (-37.89948, 145.34704, `twice2-mel-cut1n.jpg`), the main road
+(24520079, secondary) is tagged `sidewalk=separate` on both sides, but only its north footway is mapped. `on_mapped` takes
+the south side as walked on a mapped footway and leaves out the corner round the junction, and that corner and the
+crossing from it were the side street's only way to the north footway. No end is loose there for a second pass to join. The
+second largest (1.18 km) is a cul-de-sac (35893731) whose one junction, at -37.89966, 145.33225, has its other arms tagged
+`separate` too; I have not traced which footway it would need. `on_mapped` could count a side tagged `separate` only where a mapped
+footway lies along it, as it already does for a side the bake gives a footpath (reason 1); that would likely keep both
+corners. I have not built or measured it.
+
+In Sydney the mended second pass mends the two pieces that had loose ends (-34.02748, 150.84920 and -33.85305, 150.88466:
+in each, a footpath and the crossing at its end). The three it leaves have no loose end a join can reach: a closed ring of
+footpath in the road at a junction (29 m, -33.76642, 151.04863, `twice-syd-cut.jpg`, crossed only by the corner the rule
+leaves out); a short street between two junction nodes, walked on both edges, whose two edges have the same ends and so
+make a ring (11 m, -33.81565, 151.15191); and two footpaths on an island whose ends find no line a join may reach (15 m,
+-33.75724, 150.94073).
+
+**Rosebud Lane: what reading `sidewalk=left` on a divided carriageway as "the right side is the median, not walked" would
+change.** Oxford Street at Rosebud Lane's mouth is a divided road. Its carriageway there (575673664, primary, one way,
+`sidewalk=left`; its twin across the median is 784006828) has a footway on its left and nothing on its right, which is the
+median. The bake reads a side tagged without a footway as walked on its edge (`walkedge`), so `on_mapped` takes that arm
+as walked on its edge, and `CORNER_OWN = 'mapped'` keeps the corner across Rosebud Lane's mouth. The edge it counts is not
+walked in either bake: the twin rule drops the median side (`('r', 575673664, 3)` lays no walked link).
+
+Read as "the median, not walked", with `CORNER_OWN = 'mapped'`, on a box 1 km across at -33.882906, 151.220563
+(`median17.py`, `box17.py ... median`): the corner across Rosebud Lane's mouth (`('c', 247778930, 7)`, 9 links) is left
+out, and nothing else in the box changes (`rosebud-median.jpg`, `rosebud-zoom.jpg`). Across the cities, the halves of
+divided carriageways whose median side the bake reads as walked on its edge number 2,398 in Sydney (186.8 km) and 4,154 in
+Melbourne (295.6 km). Most have their kerb side tagged `separate` (Sydney 1,136, 94.9 km; Melbourne 3,487, 238.4 km) or a
+footway (965, 69.8 km; 757, 61.1 km); both sides are `no` on 422 (29.0 km) and 380 (27.4 km). Under `'mapped'`, each of
+these at a junction's arm keeps the corner across a side street's mouth, as at Rosebud Lane. I have not measured the reading
+across the cities; it would be one more switch in `on_mapped`, and its measure would be like `'mapped'`'s.
+
+### c. Pedestrian areas: lines down their middles (`PLAZA_SPINE`, 95339be and four mends, measured, off)
+
+`plaza_spines` runs after `join_loose`. It takes each pedestrian area (`S['AREAS']` class `plaza`) of `PLAZA_MIN` (50 m²)
+or more and finds the points where walked lines meet it, as round 16's measure did (an end within `PLAZA_NEAR`, 1.5 m, the
+line leaving it, or where a line crosses its outline more than 3 m from an end; 150 at most). An area is left out:
+
+- on a bridge or deck (`bridge` other than `no`, `man_made=bridge`, `location=roof` or `rooftop`, `building=roof`), or in
+  a tunnel;
+- met by a line off the ground (a deck's or a tunnel's);
+- at another level than a way that meets it (their `level` tags share no value; a way with none is at 0);
+- met at fewer than two points;
+- where every two points that see each other across it are already within `PLAZA_GAIN` (30 m) of the straight line by
+  walking, so a middle would add nothing.
+
+Each other area's middle is its skeleton: the edges of the Voronoi diagram of its outline, segmented, that lie inside it
+(the area less the buildings standing in it that cover under half of it). Branches shorter than 1.5 times the half width
+where they fork (`SPUR_K`) are cut back as spurs, round after round; where every branch at a fork is a spur, the longest
+stays. Each point is joined straight to the nearest vertex of the middle it can see, and the branches no point needs are cut
+away. The middle is laid as walking lines of kind `mall` on the ground (source `('p', area, 13)`), the joins to the points as
+`('p', area, 14)`. A stretch of either within `PLAZA_ALONG` (0.5 m) of a walking line on the ground already there is not
+laid; an end that lands within that of one is put on it. Where a laid line crosses a walking line on the ground, both are
+cut there and meet.
+
+`test_plaza.py` checks it on a made-up 40 by 20 m area with a footway meeting each end: the middle is the long axis (20 m,
+no spurs), laid and joined to both points; left out at level 1 and on a bridge, laid at level 0; with a footway already
+down the middle, only the two pieces beyond its ends are laid, and the walk across is 40 m.
+
+The mends found while measuring: 2e11388 (a line under 5 cm is not added), 3657f5b (an area's number is its place among
+all the state's areas, so a box and the city agree), 28876b2 (no stretch laid along a walking line already there: the first
+run laid one over a mapped way, and the two, with the same ends, weighed as their sum in the measure's walk graph, so walks
+looked longer), 92f43b3 (the walk graph `plaza_spines` judges gains on takes the shorter of two links with the same ends; see the
+note on duplicate links below).
+
+**On the cities** (`n17/spine2-<city>` against base; the walks across areas by `across17.py`, as round 16's `across16.py`
+but taking the shorter of two links with the same ends, and the pieces joined counted once):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| areas given lines | 83 | 85 |
+| metres laid | 19,499 | 16,729 |
+| left out: on a bridge or deck; in a tunnel | 7; 6 | 19; 1 |
+| left out: met off the ground | 133 | 65 |
+| left out: at another level than a way that meets it | 44 | 13 |
+| left out: met at fewer than two points | 209 | 134 |
+| left out: walked across within 30 m of straight already | 411 | 321 |
+| left out: no middle found | 1 | 0 |
+| pairs of points that see each other across a laid area | 1,954 | 2,299 |
+| of them walking more than 30 m farther than straight: before, after | 405, 71 | 870, 162 |
+| with no walk (within 3 spans and 2 km): before, after | 14, 4 | 465, 89 |
+| pairs shorter; by median, 90th percentile, most | 923; 9.8, 331.4, 2,015.8 m | 781; 16.7, 206.0, 835.0 m |
+| pairs longer | 2, by 0.6 and 7.2 m (the measure's, below) | 60, by 0.5 to 0.8 m |
+| pieces joined to the main walking piece | 4, 1.73 km | 23, 1.97 km |
+| the reader's check: pieces cut, marks lost, walks over 30.5 m longer | 0, 0, 0 of 179,613 pairs | 0, 0 (two marks move 0.4 m or less to a node a laid line makes), 0 of 151,992 pairs |
+
+The pairs longer are the measure's error, not the network's. It places a point on a link by its share of the link's
+plan length, and where a laid line cuts a link on a slope, the pieces share its length along the ground otherwise: at
+-33.73258, 150.31207 a mapped path rises 44 m in 42 m of plan, and cut into three it puts one point 7.2 m farther along. Melbourne's 60 are of under a metre, at three areas. The reader's check, which measures between nodes, finds
+no walk in Sydney longer by more than 0.8 m. In Melbourne it finds walks to one node 7.8 m longer, at -37.81623, 145.19324.
+There `join_apart`, which runs after `plaza_spines`, laid a 6.6 m join from a crossing's end to a mapped path. With the
+area's middle laid, the walk round is short enough that the join is not laid, and the walk goes 11 m by the middle instead.
+
+Sydney's largest gain is round 16's strip at -33.61503, 150.74773: 553 m of middle down it, 2,015.8 m off the walk between
+two of its points. The largest piece joined is round 16's too (1.51 km at -33.93717, 151.16402, by two areas beside it).
+Four count sites stand in laid areas: George Street between Barlow Street and Hay Street (45) moves from 6.1 m off a link
+to 0.9 m, on the middle laid down George Street (`spine2-syd7.jpg`, area 7, 1.4 km laid); the other three (21, 41, 110)
+were within 3 m of a link before and stay so.
+
+**The Edge's terrace** (area 122, 1,498 m², at -37.82443, 144.94496; `spine2-edge.jpg`). The middle runs the terrace's
+length between the promenade and the building, 147.5 m with its joins, and is joined to 8 of the 10 points where walked
+links meet it. Of the 15 pairs of
+points that see each other across it, 4 walked more than 30 m farther than straight before and none does now; the most a
+walk shortens is 567.0 m. The counts 58031 and 58032 ("Edge, Marina, path, Left" and "Right") stood 3.6 and 3.3 m from a
+walked link before; the middle passes 0.9 and 0.7 m from them.
+
+**The Shrine of Remembrance's north forecourt** (area 37, 4,180 m², at -37.82959, 144.97302; `spine2-shrine.jpg`). The
+forecourt is a cross. Its middle runs down the long arm from the north steps to the south steps, 243 m with the joins to
+all 17 points where walked links meet it. It joins the five pieces of steps that stood off the main walking piece (155 m),
+and the 111 pairs of its points that had no walk within 2 km have one now. 59024 ("Shrine Of Remembrance, path, northwest,
+north") stood 7.3 m from a link before and stands 0.2 m from the middle. 59595 ("Countline 1") stood 37.0 m from any link
+and stands 14.8 m from the middle: it is in the cross's west arm, which no walked link meets, so no branch of the middle
+runs into it (a branch is kept only where a point needs it).
+
+Of the 11 count sites standing in Melbourne's laid areas, 5 were within 3 m of a walked link before and 10 are now; 59595 is
+the one that is not. The others that come nearer: 58798 (13.2 m to 1.1 m), 137 (7.6 m to 2.4 m), 58825 (1.6 m to 0.3 m),
+49129 (2.0 m to 0.1 m). Melbourne's largest gains are round 16's: the 289 m² area at -37.79608, 145.12433 (835.0 m, with
+18.7 m laid) and the campus mall at -37.84806, 145.11506 (621.0 m; of its pairs, 83 walked more than 30 m farther than
+straight before and 4 do now). The largest piece joined is 475 m, at -37.83068, 144.97298.
+
+What the lines are not: they are drawn where the area's shape puts them, not where people walk. In a wide square the middle
+may be one line where people spread across, and in a cross like the Shrine's it leaves the arms no point reaches. They are
+kind `mall`, walked, not ridden, laid on the ground as a mapped path is.
+
+### d. Flinders Street's paid side
+
+Deferred, as you decided; nothing built.
+
+### Links with the same two ends: round 16's area measure overstated its gains
+
+scipy builds a sparse matrix from (value, (row, column)) by summing the values that share a row and column. A walk graph
+built that way weighs two links with the same two ends as one link as long as both. Such links are common: 28,525 of
+Sydney's walked links in base (1.46%, 1,650 km) share both ends with another, and 34,144 of Melbourne's (1.02%). Most are
+of kind street: a street's two walked edges with the same ends (as at -33.81565, 151.15191). The bake's own walk graph (`WalkGraph.reach`), the reader's measure (`n9/beside_check2.py`) and the model's walks (`assign.py`, which
+builds its matrix from an index pointer, so each entry stays a link of its own: scipy's dijkstra then takes the shorter)
+are not affected. These were built that way:
+
+- round 16's `across16.py`: its walks round pedestrian areas were too long wherever they used such a pair, so the gains in
+  round 16's c are too large there. `across17.py` takes the shorter, and its figures in c above replace them;
+- `plaza_spines`'s own judgement of which areas gain (92f43b3);
+- the model's `push_gaps` (`tools/movement/modellib/assign.py:137`), which sums them, runs only on bakes made before bit 7
+  (riders walk their bicycles here) and so not on city7.
+
+The bake's `connected_components` calls sum them too, but only to find pieces, where a sum does no harm.
+
+### Where the bake is
+
+city7 in `web/public/<city>/city7` of this worktree, untouched (Sydney e57c8acd7c, Melbourne 961d66dc70). Nothing baked
+this round. The switches measured here, each off: `LOOSE_KERB = 'carry'` with `KERB_GUARD = True` (b), `LEVEL_BURIED` with
+`BURIED_UP` (e), `CORNER_OWN = 'mapped'` with `LOOSE_TWICE` (a; it still cuts 3.4 km in Melbourne), `PLAZA_SPINE` (c).
+
+### Where things are
+
+All in `/private/tmp/claude-501/s/061021500201/scratchpad/n17/` (scratch, cleared by a reboot):
+
+- the runs: `<run>-<city>/` (p tiles and stations.json), `<run>-<city>.log`, `rep<run>-<city>.pkl` (the run's report, its
+  sources by tile and id, the kerb joins refused, moved, kept, carried, kept as the way across and kept by the guard, the
+  area middles' report, the joins up from below), `post17-<run>-<city>.txt` (against base: the links by source, the reader's
+  check of pieces, marks and walks); runs `base` (the two decisions on), `up` (`LEVEL_BURIED` and `BURIED_UP`), `carry`
+  (b45ebd2), `carry2` (with 132e3b5), `guard` (`'carry'` and `KERB_GUARD`), `twice` (`CORNER_OWN = 'mapped'` and
+  `LOOSE_TWICE`, first), `twice2` (with 2315177), `spine` (first), `spine2` (with the mends); `run17.py`, `run.sh`,
+  `post17.sh`; the state is `../n14/state2-<city>.pkl`
+- b: `carrypick17.py CITY K SEED` (`RUN=` the run; the refusals by kind and source), `guardtry17.py` (the guard's made-up
+  street)
+- e: `trace_up17.py CITY LAT LON HALF` (on a box: whether the links by a place are on the main piece when `BURIED_UP` looks)
+- a: `trace_twice17.py` (both passes of `loose_joins` at a place, on a box), `pieceof17.py CITY RUN TILE:ID...` (the piece a
+  link is in), `median17.py`, `box17.py` (Rosebud Lane)
+- c: `plazatags17.py` (the areas' tags, `plazatags-<city>.pkl`), `across17.py CITY BASE RUN OUT REP` (the walks across
+  areas; `across-spine2-<city>.json/.log`), `pic_spine17b.py` (`DIR=`, `REPS=`; the area's middle and the counts)
+- any run: `near17.py CITY LAT LON R RUN...` (the walked links by a place; `ALL=1` for the unwalked too),
+  `offnear17.py CITY RUN LAT LON HALF` (those off the main piece), `pic17.py` (A's stretches B lacks red, B's A lacks green;
+  `carry` mode rings the kerb refusals), `dups17.py` (links with the same two ends)
+- the pictures, `pics/`: b `carry-glebe.jpg`, `carry-syd-join.jpg`, `carry-mel-join.jpg`, `carry-syd-longer.jpg`,
+  `carry-mel-cut.jpg`, `carry2-syd-a.jpg` to `carry2-syd-e.jpg`; e `up-townhall.jpg`, `up-flinders.jpg`,
+  `check-flinders-base.jpg`, `up-mel-cut.jpg`, `up-syd-cut.jpg`, `up-syd-unreached.jpg`; a `twice-mel-cut1.jpg`,
+  `twice2-mel-cut1n.jpg`, `twice-syd-cut.jpg`, `rosebud-median.jpg`, `rosebud-zoom.jpg`; c `spine2-edge.jpg`,
+  `spine2-shrine.jpg`, `spine2-syd7.jpg`
