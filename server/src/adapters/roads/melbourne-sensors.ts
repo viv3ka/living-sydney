@@ -314,7 +314,9 @@ export default defineAdapter([
         // an hour's sum with no counter in it, from a table whose newest minute is after the hour, is taken as the table
         // answering empty: the sum failing, or the hour's minutes lost
         if (h.size) {
-          k.newest = newest;
+          // the newest minute read only goes forward: one a few minutes back is read, and the feed, gone quiet after it, is
+          // dated from the newest it read
+          k.newest = Math.max(k.newest ?? 0, newest);
           // a look again that holds less than the one before is set aside (unless such looks at the hour, as the hour shown,
           // have stood ten minutes): nothing is judged from it, and it shows nothing. One whose sum holds no counter at all is
           // not judged, as the count lines' is not: the table failing to answer the hour, not the hour falling

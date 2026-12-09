@@ -932,6 +932,21 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     }, 120_000);
   }
 
+  it('the pedestrian table frozen from 2:30 pm as it stood at 1:11 pm, its newest minute 116 minutes old and so read as before (an answer may step back within two hours): the newest minute kept never goes back, and once the table is two hours behind the feed is missing since the newest minute read before it, 1:48 pm, not since its older one (the twelfth review, 3)', async () => {
+    const w = pedWorld({}), F0 = T + 6.5 * H, world = { ...w, json: (now: number) => w.json(now >= F0 ? F0 - 79 * MIN : now) };
+    let before: number | undefined, since: number | undefined, kept = 0;
+    await drive('ped', world, schedule(T, F0 + 3 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      const k = p.stored as Kept;
+      expect(k.newest ?? 0, `${iso(p.at)}: the newest minute kept`).toBeGreaterThanOrEqual(kept);
+      kept = k.newest ?? 0;
+      if (p.at < F0) { before = k.newest; return; }
+      if (!p.threw && p.feed?.state === 'missing') since ??= (p.feed.reason as any)?.since;
+    }, (t) => t >= F0);
+    expect(when(before!, F0)).toBe('1:48 pm');
+    expect(since != null ? when(since, F0) : undefined, 'the feed missing since').toBe('1:48 pm');
+  }, 120_000);
+
   it("the count lines' API as it answered at 2:59, 3:14 and 3:29 am on 9 December (the day's log): the poll at 3:14 fails and says the API named the hour from 5 pm on 21 July, no line nor the Sources panel names July, and the hour from 1 am stays the newest read; at 3:29 its look again, answered with no rows, is not judged, and the hour is not marked as fallen (the twelfth review, 2)", async () => {
     const log = fx('count-lines-log-0314.json').polls as { t: number; newest: string; hours: { from: string; rows: [string, number | null, number | null, number | null][] }[]; alive: [string, string][] }[];
     const at = (now: number) => { let r = log[0]; for (const x of log) if (x.t <= now + 30e3) r = x; return r; };
