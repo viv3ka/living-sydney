@@ -79,8 +79,9 @@ CORNER_MEDIAN = False          # measured, off: with CORNER_OWN 'mapped', `on_ma
                                # other carriageway running the other way within MEDIAN_REACH beyond its kerb: reason 2) as not
                                # walked, whatever its tags (Oxford Street's `sidewalk=left` at Rosebud Lane, the right its median)
 CORNER_GUARD = False           # measured, off: a corner across a street's own mouth that CORNER_OWN 'mapped' leaves out is laid
-                               # as before where, without it, its two ends are more than CORNER_DETOUR metres further apart by
-                               # walking than it is long, or not reached (`corner_guard`): the network is built a second time
+                               # as before where, without it, its two ends are off the main walking piece, or more than
+                               # CORNER_DETOUR metres further apart by walking than it is long (`corner_guard`): the network is
+                               # built a second time
 CORNER_DETOUR = 30.0
 CORNER_KEPT = set()            # the corners `corner_guard` keeps (the junction's middle and the arm's angle), for the second build
 MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
@@ -1887,12 +1888,18 @@ def kerb_guard(net):
 
 def corner_guard(net):
     """CORNER_GUARD: of the corners across a street's own mouth that CORNER_OWN 'mapped' left out (net.corner_out: their two
-    ends, the street's way, a key), those whose two ends the network without them leaves more than CORNER_DETOUR metres
-    further apart by walking than the corner is long, or does not join. Each end is taken to the nearest point of a walked
-    footpath of the street's (`f`) within CORNER_GAP, and the gap counted in the walk. -> ({key}, a report: for each kept,
-    ((latitude, longitude), the corner's length, the walk or None))"""
+    ends, the street's way, a key), those whose two ends the network without them leaves off the main walking piece, or more
+    than CORNER_DETOUR metres further apart by walking than the corner is long, or not joined. Each end is taken to the
+    nearest point of a walked footpath of the street's (`f`) within CORNER_GAP, and the gap counted in the walk. -> ({key}, a
+    report: for each kept, ((latitude, longitude), the corner's length, why))"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
     import geo as G_
     g = WalkGraph(net); W = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.src[0] == 'f']
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+    main = int(np.argmax(np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1)))
     GW = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in W]; tree = STRtree(GW)
     def node(p, oid):
         P = shapely.points(float(p[0]), float(p[1])); best = None
@@ -1902,18 +1909,20 @@ def corner_guard(net):
             if best is None or dd < best[0]: best = (dd, j)
         if best is None: return None
         j = best[1]; d = float(shapely.line_locate_point(GW[j], P)); q = shapely.get_coordinates(shapely.line_interpolate_point(GW[j], d))[0]
+        k0 = next((k for k in g.of_line.get(W[j], ()) if k not in g.gone and g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
         on = g.node_on(W[j], d, q)
-        return None if on is None else (on[0], best[0])
+        return None if on is None or k0 is None else (on[0], best[0], int(lab[g.A[k0]]))
     keep, rep = set(), []
     for pa, pb, oid, key in getattr(net, 'corner_out', ()):
         na, nb = node(pa, oid), node(pb, oid)
         if na is None or nb is None: continue
         ln = math.hypot(pa[0] - pb[0], pa[1] - pb[1]); cut = ln + CORNER_DETOUR - na[1] - nb[1]
-        w = g.reach(na[0], cut).get(nb[0]) if cut > 0 else None
-        if w is None:
+        why = 'off the main piece' if na[2] != main or nb[2] != main else None
+        if why is None and (cut <= 0 or g.reach(na[0], cut).get(nb[0]) is None): why = 'a longer walk'
+        if why:
             keep.add(key); lo, la = G_.inv(float(pa[0]), float(pa[1]))
-            rep.append(((round(float(la), 5), round(float(lo), 5)), round(ln, 1)))
-    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(getattr(net, 'corner_out', ())))
+            rep.append(((round(float(la), 5), round(float(lo), 5)), round(ln, 1), why))
+    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(getattr(net, 'corner_out', ())), collections.Counter(r[2] for r in rep))
     return keep, rep
 
 

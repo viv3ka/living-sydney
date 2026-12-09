@@ -21,18 +21,27 @@ AREA_ORDER = ['residential', 'park']
 MAIN_W = 12.0
 
 
-def made_up(main_tags=None):
+def made_up(main_tags=None, out=(), extra=(), twin=False):
+    """The T; out: the mapped ways left out (by id); extra: more ways, (id, points, class, highway, tags); twin: the main road
+    as a divided road, two one-way carriageways 14 m apart (the north one, 1, east, its south side the median; 7 west), the
+    side street meeting the north one, and the mapped footways beyond each carriageway's outer side."""
     road, ROADS = [], []
-    def way(oid, pts, c, hw, t=None, w=None):
+    def way(oid, pts, c, hw, t=None, w=None, ow=''):
+        if oid in out: return
         g = LineString(pts); t = dict(t or {})
-        road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
+        road.append((g, c, False, False, False, '0', '', '', ow, '', '', '', hw, '', '', {}, (oid, t)))
         ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
-    way(1, [(-200, 0), (0, 0), (200, 0)], 3, 'secondary', main_tags or {'sidewalk': 'separate'}, MAIN_W)
-    way(2, [(0, 0), (0, 100), (0, 200)], 5, 'residential')
-    way(3, [(-190, 9.0), (-9, 9.0)], 8, 'footway', {'footway': 'sidewalk'})
-    way(4, [(-9, 9.0), (9, 9.0)], 8, 'footway', {'footway': 'crossing', 'crossing': 'unmarked'})
-    way(5, [(9, 9.0), (190, 9.0)], 8, 'footway', {'footway': 'sidewalk'})
-    way(6, [(-190, -9.0), (190, -9.0)], 8, 'footway', {'footway': 'sidewalk'})
+    y = 7.0 if twin else 0.0
+    if twin:
+        way(1, [(-200, y), (0, y), (200, y)], 3, 'secondary', main_tags or {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}, MAIN_W, 'yes')
+        way(7, [(200, -y), (0, -y), (-200, -y)], 3, 'secondary', {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}, MAIN_W, 'yes')
+    else: way(1, [(-200, 0), (0, 0), (200, 0)], 3, 'secondary', main_tags or {'sidewalk': 'separate'}, MAIN_W)
+    way(2, [(0, y), (0, 24), (0, 100), (0, 200)], 5, 'residential')
+    way(3, [(-190, y + 9.0), (-9, y + 9.0)], 8, 'footway', {'footway': 'sidewalk'})
+    way(4, [(-9, y + 9.0), (9, y + 9.0)], 8, 'footway', {'footway': 'crossing', 'crossing': 'unmarked'})
+    way(5, [(9, y + 9.0), (190, y + 9.0)], 8, 'footway', {'footway': 'sidewalk'})
+    way(6, [(-190, -y - 9.0), (190, -y - 9.0)], 8, 'footway', {'footway': 'sidewalk'})
+    for oid, pts, c, hw, t in extra: way(oid, pts, c, hw, t)
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=AREA_ORDER,
@@ -112,3 +121,94 @@ class Mapped(unittest.TestCase):
 class Default(unittest.TestCase):
     def test_the_bake_lays_it_still(s):
         s.assertTrue(paths.CORNER_OWN)
+
+
+
+SWITCHES = ('CORNER_OWN', 'CORNER_SEP_FOOT', 'CORNER_MEDIAN', 'CORNER_GUARD')
+
+
+def run(sw, **kw):
+    """The network on made_up(**kw) with the corner switches given (the rest as the bake has them) -> (net, its links)."""
+    paths.S = made_up(**kw); was = {k: getattr(paths, k) for k in SWITCHES}
+    for k, v in sw.items(): setattr(paths, k, v)
+    try:
+        net = paths.build(); return net, [L for ls in paths.finish(net).values() for L in ls]
+    finally:
+        for k, v in was.items(): setattr(paths, k, v)
+
+
+MAPPED = dict(CORNER_OWN='mapped')
+NORTH_OUT = (3, 4, 5)   # the main road still tagged sidewalk=separate on its north side, with no footway mapped there
+CROSSING = [(8, [(-8, 24), (0, 24), (8, 24)], 8, 'footway', {'footway': 'crossing', 'crossing': 'unmarked'})]   # 24 m up
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class SepFoot(unittest.TestCase):
+    """CORNER_SEP_FOOT (measured, off): a side tagged sidewalk=separate counts as walked on a mapped footway only where one
+    lies along it near the junction. With none mapped on the main road's north side, 'mapped' alone leaves the corner out;
+    with the reading it is laid as the bake lays it."""
+    @classmethod
+    def setUpClass(c):
+        c.alone = run(MAPPED, out=NORTH_OUT)[1]; c.sep = run(dict(MAPPED, CORNER_SEP_FOOT=True), out=NORTH_OUT)[1]
+        c.bake = run({}, out=NORTH_OUT)[1]; c.mapped_sep = run(dict(MAPPED, CORNER_SEP_FOOT=True))[1]
+
+    def test_mapped_alone_leaves_it_out(s): s.assertEqual(corners(s.alone), [])
+
+    def test_with_the_reading_it_is_laid_as_the_bake_lays_it(s):
+        s.assertTrue(corners(s.bake))
+        s.assertEqual(sorted(L['ends'] for L in corners(s.sep)), sorted(L['ends'] for L in corners(s.bake)))
+
+    def test_left_out_still_where_the_footway_is_mapped(s): s.assertEqual(corners(s.mapped_sep), [])
+
+    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_SEP_FOOT)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Median(unittest.TestCase):
+    """CORNER_MEDIAN (measured, off): the side street meets the north carriageway of a divided road, whose median side is
+    tagged sidewalk:right=no (as Oxford Street's sidewalk=left at Rosebud Lane). 'mapped' alone keeps the corner, the median
+    side counting as walked on its edge; with the reading the median side is walked by no one and the corner is left out.
+    A road with no carriageway beyond that side keeps it."""
+    @classmethod
+    def setUpClass(c):
+        c.alone = run(MAPPED, twin=True)[1]; c.med = run(dict(MAPPED, CORNER_MEDIAN=True), twin=True)[1]
+        c.one = run(dict(MAPPED, CORNER_MEDIAN=True), main_tags={'sidewalk:left': 'separate', 'sidewalk:right': 'no'}, out=(6,))[1]
+
+    def test_mapped_alone_keeps_it(s): s.assertTrue(corners(s.alone))
+
+    def test_with_the_reading_it_is_left_out(s): s.assertEqual(corners(s.med), [])
+
+    def test_kept_where_no_carriageway_lies_beyond(s): s.assertTrue(corners(s.one))
+
+    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_MEDIAN)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Guard(unittest.TestCase):
+    """CORNER_GUARD (measured, off): a corner 'mapped' leaves out is laid as before where, without it, its two ends are more
+    than CORNER_DETOUR metres further apart by walking than it is long, or off the main walking piece. With no footway mapped on
+    the main road's north side and a mapped crossing of the side street 24 m up (so no implied one at its mouth), the walk
+    round is about 57 m for a corner of 11: kept. Without that crossing, the implied crossing at the mouth makes it short:
+    left out. With the south footway long enough to be the main piece, the side street's piece is off it: kept."""
+    @classmethod
+    def setUpClass(c):
+        G = dict(MAPPED, CORNER_GUARD=True)
+        c.far = run(G, out=NORTH_OUT + (6,), extra=CROSSING); c.near = run(G, out=NORTH_OUT + (6,))
+        c.bake_far = run({}, out=NORTH_OUT + (6,), extra=CROSSING)[1]
+        c.off = run(G, out=NORTH_OUT + (6,), extra=[(9, [(-290, -9.0), (290, -9.0)], 8, 'footway', {'footway': 'sidewalk'})])
+
+    def test_kept_where_the_walk_round_is_long(s):
+        net, Ls = s.far
+        s.assertEqual(sorted(L['ends'] for L in corners(Ls)), sorted(L['ends'] for L in corners(s.bake_far)))
+        s.assertEqual([r[2] for r in net.report['corner guard']], ['a longer walk'])
+        s.assertEqual(net.stats["of them laid in the second build, as kept"], 1)
+
+    def test_left_out_where_the_walk_round_is_short(s):
+        net, Ls = s.near
+        s.assertEqual(corners(Ls), []); s.assertEqual(net.report['corner guard'], [])
+
+    def test_kept_where_its_ends_are_off_the_main_piece(s):
+        net, Ls = s.off
+        s.assertTrue(corners(Ls)); s.assertEqual([r[2] for r in net.report['corner guard']], ['off the main piece'])
+
+    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_GUARD)

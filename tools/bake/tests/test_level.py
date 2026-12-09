@@ -15,13 +15,13 @@ except ImportError:
     paths = None
 
 
-def made_up(stop=()):
+def made_up(stop=(), street=None):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
         road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
         ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
-    way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential')
+    way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential', street)
     way(2, [(0, -40), (0, 40)], 8, 'footway', {'indoor': 'yes', 'level': '-3'})
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=list(stop), ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
@@ -110,6 +110,30 @@ class Up(unittest.TestCase):
         P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1); s.assertFalse(any(x[0] == 'f' for x in P[0]))
 
     def test_the_bake_has_it_on(s): s.assertTrue(paths.BURIED_UP)
+
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class BelowPaths(unittest.TestCase):
+    """BELOW_PATHS (measured, off): with the street tagged level=-1, LEVEL_BURIED lays it, and its footpaths, as in a tunnel;
+    with BELOW_PATHS only ways of class 8 and over are buried by their level, so the street is walked at the street as before
+    the level was read, and the passage (class 8, level=-3) is still laid below."""
+    @staticmethod
+    def run_(on):
+        paths.S = made_up(street={'level': '-1'}); was = paths.BELOW_PATHS; paths.BELOW_PATHS = on
+        try: return paths.build().lines
+        finally: paths.BELOW_PATHS = was
+
+    def test_off_the_street_is_buried(s):
+        F = [L for L in s.run_(False) if L.src[0] == 'f']
+        s.assertTrue(F); s.assertTrue(all(L.a['tunnel'] for L in F))
+
+    def test_on_the_street_is_walked_at_the_street_and_the_passage_below(s):
+        Ls = s.run_(True); F = [L for L in Ls if L.src[0] == 'f']; P = [L for L in Ls if L.src[0] == 'w' and L.src[1] == 2]
+        s.assertTrue(F); s.assertFalse(any(L.a['tunnel'] for L in F))
+        s.assertTrue(P); s.assertTrue(all(L.z[0] == 't' and L.a['tunnel'] for L in P))
+
+    def test_off_in_the_bake(s): s.assertFalse(paths.BELOW_PATHS)
 
 
 if __name__ == '__main__': unittest.main()
