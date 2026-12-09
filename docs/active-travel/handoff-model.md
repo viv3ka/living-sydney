@@ -31,7 +31,10 @@ counted; and eleven of round eleven's twelve surviving mutants now fail (the twe
 moves the kept figure, by 0.020 beyond 1.5's tenth, where the rules on the fifth network give 1.557 and seed 2 gives
 1.534; whether 1.6 stands is the orchestrator's. Sydney's words stand. Sydney's seeds write 86 links' basis
 differently, tied on one and estimated on the other, by a count the model lays a fraction of a walk on in one seed and
-nothing in the other. Seven things are the orchestrator's (the section's last list).
+nothing in the other. Seven things are the orchestrator's (the section's last list). On its word, the walks about a
+centre now count their origins that join nothing under `unjoined` (2d7ea5d), and three lines on the main piece that no
+route takes are measured: in each the ends send nobody that way, and Arden's shows the model has none of the Metro
+Tunnel's five stations.
 
 Round eleven writes the orchestrator's six items on the review of round ten as `bake21-city5`, on two seeds in both
 cities, proved by the review's check, `validate.ts` and `diff -rq`. The far step never crosses water (Goat Island's
@@ -559,6 +562,63 @@ memory the bake's processes held at once, measured as for `bake21`: 28, 30, 20 a
 6. **Riding at La Trobe Street East's crossing** finds no riding link within reach on `city7` (the nearest 41.8 m).
 7. **Memory:** Melbourne's bake now holds up to 30 GB at once and Sydney's 22 GB, against 13 GB and 10 GB for `bake21`
    on `city5`. The step that holds it is not yet measured.
+
+### After the orchestrator's word on round twelve (10 December 2026)
+
+The orchestrator kept item 4's rule (Melbourne's kept figure is 1.6 from `bake22`'s first seed), sent item 4 of the list
+to N, left items 2 and 3 to the review and item 7 to the reviewer, and decided item 5.
+
+**Item 5: the walks about a centre count an origin that joins nothing under `unjoined` (2d7ea5d).** The balance records
+the mass of the origins that join nothing apart (`unjoined`), and keeps among those "with nothing in reach"
+(`unreached`) only the origins that join the network and reach no destination. `lay_balanced` puts that mass, times the
+part's share, in each part's `unjoined`, as `assign.run` does for every other component, so the report's components
+carry it by kind: `walk.centre` and `walk.centre.one`, which sum to the whole. The balanced components' cache key gains a
+tag so that a cached centre records it; no load changes. The test (on the shore: 40 joining nothing, 25 out of reach,
+parts of a quarter and a half) failed on 11ca25e; 226 tests pass.
+
+**Three lines on the main piece that no route takes** (the orchestrator's question; measured on `city7-pristine` and
+`bake22-city7`'s seed-1 loads at scale one, `d25/steps25.py`, `loads25.py`, `follow25.py`, `cf25.py`, `where_end25.py`,
+`joins25.py`, `along25.py`, `osm25.py`, `osm25b.py`; nothing changed). None of the three is a cost on steps or a shorter link alongside. In each, the ends send
+nobody that way.
+
+| Count | Its link | The way round between its ends | Why no walk takes it |
+|---|---|---|---|
+| The steps at City Square (1,901) | footway 1427026308, 14.8 m, costed as level ground | 18.3 m of path, 1.19 and 1.29 times its cost | a landing between two groups of one cell's join nodes |
+| Arden Station's steps (1,080) | a path, 6.2 m | 68.2 m with 11.7 m of steps, 13.6 and 14.5 times its cost | it leads only to the station's forecourt, and the model has no Arden Station |
+| Man With The Donkey's entrance (1,270) | a pedestrian way, 6.8 m | none: a spur | it ends in the park, at the edge of a plaza the network does not cross |
+
+*City Square.* The counted footway runs from the foot of the steps (way 1427026304, 6.5 m) to the footway in from
+Swanston Street (1423478734); the two ways named "Entrance/Exit 1 - Collins Street" (Town Hall station's) meet at the
+steps' foot. The only trip end joined about the landing is the cell 32 m south of it (1,815 jobs, 90 residents), at six
+nodes each 24 m off, all south of the landing: two below its west end and four below its east end. Its walks end at the
+first of its nodes they reach: 11,937 a weekday come in along Swanston Street's footway to the west end's two, and 1,682
+come down the steps to the east end's four. A walk would cross the landing only on its way to a trip end beyond it. Were
+the landing's east end the only trip end there, 3,665 of the 5,371 nodes within 800 m would reach it along the counted
+footway. Were the station's two entrance nodes trip ends, none would: each end of the landing reaches them by another
+way. The 6.5 m steps carry 1,682 a weekday at scale one, against 1,901 counted.
+
+*Arden.* The counted path leads from the footpath on the station's east side into a pocket of 22 nodes within 73 m, the
+station's forecourt, which holds both of Arden Station's entrance nodes. The 4.2 m steps beyond it carry nothing, as do the links
+at both entrance nodes. Melbourne's stations are read from the train service passenger counts of June 2025, before the
+Metro Tunnel opened, so its 216 stations lack Arden, Parkville, State Library, Town Hall and Anzac: their names stand on
+tram and bus stops alone. No walk goes to or from those five stations. Were Arden's east entrance a trip end, 3,114 of
+the 3,773 nodes within 800 m would reach it along the counted path (63 by more than the draws' 15%), and 3,162 would be
+reached from it.
+
+*Man With The Donkey.* The counted link ends at a node joined to nothing else, with no other node within 10 m, in the
+park 2.9 m from a plaza, a pedestrian area the network draws no link across, as for four of the reader's 18. No building
+or entrance stands there. A route takes a dead end only to begin or end there, and no trip end joins it. Were its end a
+trip end, 3,243 of the 3,395 nodes within 800 m would reach it along the link.
+
+What the model would need, for some of those walks:
+
+- Arden: the Metro Tunnel's five stations among the stops, with their walks, from an open source of their patronage since
+  they opened. Joined at its entrances, Arden's walkers from the east and north would take the counted path. Their
+  absence touches the walking counts near Town Hall, State Library, Parkville, Anzac and Arden.
+- Man With The Donkey: the plaza drawn as walkable, so the spur goes on (N's network), or a trip end at its end.
+- City Square: a trip end beyond the landing, such as a walkway or a place in the square itself. Neither a cost nor the
+  station at its mapped entrance would load it. Whether the count belongs on the steps beside it, which carry 1,682
+  against 1,901, is the reader's question.
 
 ## Round eleven
 
