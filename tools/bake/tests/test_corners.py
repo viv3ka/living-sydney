@@ -183,49 +183,49 @@ class Median(unittest.TestCase):
     def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_MEDIAN)
 
 
+def walk_graph(lines):
+    """A walking graph of footpaths drawn as given (each a list of points), for `corner_guard`."""
+    net = paths.Net()
+    for c in lines: net.add(c, paths.attrs('footpath', True, False, 0), ('g',), ('w', 0, 0, 0))
+    return paths.WalkGraph(net)
+
+
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Guard(unittest.TestCase):
-    """CORNER_GUARD (measured, off): a corner 'mapped' leaves out is laid as before where, without it, its two ends are more
-    than CORNER_DETOUR metres further apart by walking than it is long, or off the main walking piece. With no footway mapped on
-    the main road's north side and a mapped crossing of the side street 24 m up (so no implied one at its mouth), the walk
-    round is about 57 m for a corner of 11: kept. Without that crossing, the implied crossing at the mouth makes it short:
-    left out. With the south footway long enough to be the main piece, the side street's piece is off it: kept."""
-    @classmethod
-    def setUpClass(c):
-        G = dict(MAPPED, CORNER_GUARD=True)
-        c.far = run(G, out=NORTH_OUT + (6,), extra=CROSSING); c.near = run(G, out=NORTH_OUT + (6,))
-        c.bake_far = run({}, out=NORTH_OUT + (6,), extra=CROSSING)[1]
-        c.off = run(G, out=NORTH_OUT + (6,), extra=[(9, [(-290, -9.0), (290, -9.0)], 8, 'footway', {'footway': 'sidewalk'})])
+    """CORNER_GUARD (measured, off): the network is built with every corner 'mapped' would leave out left out, and again with
+    them all laid; from each place the two differ near such a corner, a walk more than CORNER_DETOUR metres longer without them,
+    or cut off, keeps the corner nearest the place, laid in a third build. `corner_guard` on small graphs: a corner of 10 m
+    (two pieces, a stub of 20 m meeting it in the middle) across the mouth of a street whose sides are joined 50 m up, or 5 m
+    up. On the made-up T, its sides joined by the implied crossing at the mouth, the corner is left out."""
+    SIDES = [[(0, 0), (0, 50), (10, 50), (10, 0)]]
+    CORNER = [[(0, 0), (5, 0)], [(5, 0), (10, 0)]]
+    OUT = [((5.0, 0.0), 'k')]
+
+    def guard(s, sides, stub=False):
+        extra = [[(5, 0), (5, -20)]] if stub else []
+        return paths.corner_guard(walk_graph(sides + s.CORNER + extra), walk_graph(sides + extra), s.OUT)
 
     def test_kept_where_the_walk_round_is_long(s):
-        net, Ls = s.far
-        s.assertEqual(sorted(L['ends'] for L in corners(Ls)), sorted(L['ends'] for L in corners(s.bake_far)))
-        s.assertEqual([r[2] for r in net.report['corner guard']], ['a longer walk'])
-        s.assertEqual(net.stats["of them laid in the second build, as kept"], 1)
+        keep, rep = s.guard(s.SIDES)
+        s.assertEqual(keep, {'k'}); s.assertEqual([(r[1], r[2]) for r in rep], [(100.0, 'a longer walk')])
 
     def test_left_out_where_the_walk_round_is_short(s):
-        net, Ls = s.near
+        keep, rep = s.guard([[(0, 0), (0, 5), (10, 5), (10, 0)]])
+        s.assertEqual(keep, set()); s.assertEqual(rep, [])
+
+    def test_kept_where_something_ending_on_it_would_be_cut_off(s):
+        # as Beatrice Street's stub at -33.81565, 151.15191, which the first guard (judging the corner's two ends) cut off
+        keep, rep = s.guard([[(0, 0), (0, 5), (10, 5), (10, 0)]], stub=True)
+        s.assertEqual(keep, {'k'}); s.assertEqual([r[2] for r in rep], ['cut off'])
+
+    def test_not_measured_beyond_its_reach(s):
+        keep, rep = paths.corner_guard(walk_graph(s.SIDES + s.CORNER), walk_graph(s.SIDES), [((5.0, 0.0 + paths.CORNER_NEAR + 60), 'k')])
+        s.assertEqual(keep, set())
+
+    def test_left_out_on_the_made_up_t(s):
+        net, Ls = run(dict(MAPPED, CORNER_GUARD=True), out=NORTH_OUT + (6,))
         s.assertEqual(corners(Ls), []); s.assertEqual(net.report['corner guard'], [])
-
-    def test_kept_where_its_ends_are_off_the_main_piece(s):
-        net, Ls = s.off
-        s.assertTrue(corners(Ls)); s.assertEqual([r[2] for r in net.report['corner guard']], ['off the main piece'])
-
-    def test_a_footpath_cut_twice(s):
-        # a side street between two main roads, its corner at each mouth left out, each corner's ends moved 12 m into the street
-        # (as where a footpath runs on past a corner's end): the guard cuts each footpath at both, the second time on a piece
-        # its first cut made (which once failed: Melbourne, round 18)
-        top, orig = 60, paths.build_once
-        def moved(box=None):
-            net = orig(box); m = lambda q: (q[0], q[1] + (12 if q[1] < top / 2 else -12))
-            net.corner_out = [(m(pa), m(pb), oid, key) for pa, pb, oid, key in net.corner_out]; return net
-        paths.build_once = moved
-        try:
-            net, Ls = run(dict(MAPPED, CORNER_GUARD=True), out=(2,), extra=[
-                (11, [(0, 0), (0, top)], 5, 'residential', {}),
-                (12, [(-200, top), (0, top), (200, top)], 3, 'secondary', {'sidewalk': 'separate'})])
-        finally: paths.build_once = orig
-        s.assertEqual(net.stats["corners across a street's own mouth left out, as 'mapped' would"], 2)
-        s.assertEqual(net.report['corner guard'], []); s.assertEqual(corners(Ls), [])
+        s.assertEqual(net.stats["corners across a street's own mouth 'mapped' would leave out"], 1)
+        s.assertEqual(net.stats["of them left out in the last build"], 1)
 
     def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_GUARD)

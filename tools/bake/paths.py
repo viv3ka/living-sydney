@@ -79,9 +79,12 @@ CORNER_MEDIAN = False          # measured, off: with CORNER_OWN 'mapped', `on_ma
                                # other carriageway running the other way within MEDIAN_REACH beyond its kerb: reason 2) as not
                                # walked, whatever its tags (Oxford Street's `sidewalk=left` at Rosebud Lane, the right its median)
 CORNER_GUARD = False           # measured, off: a corner across a street's own mouth that CORNER_OWN 'mapped' leaves out is laid
-                               # as before where, without it, its two ends are off the main walking piece, or more than
-                               # CORNER_DETOUR metres further apart by walking than it is long (`corner_guard`): the network is
-                               # built a second time
+                               # as before where leaving it out cuts something off or lengthens a walk by more than CORNER_DETOUR
+                               # metres (`corner_guard`: the network built with them all left out, and again with them all
+                               # laid, compared as the reader's check does near each); then built a third time
+CORNER_PROBE = False           # set by `build` for CORNER_GUARD's second build: the corners 'mapped' would leave out laid, marked
+CORNER_NEAR = 40.0             # the guard measures from the places the two builds differ within this far of a corner left out
+CORNER_WALK = 120.0            # to every node within this walk, before
 CORNER_DETOUR = 30.0
 CORNER_KEPT = set()            # the corners `corner_guard` keeps (the junction's middle and the arm's angle), for the second build
 MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
@@ -850,7 +853,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
     """Turn each chain's sides into lines: footpaths trimmed to meet at the junctions' corners, riding links that taper into
     the junctions' nodes, and the crossings (the junction step's, and one implied at each arm of every junction)."""
     FI, RI, FL, RL = {}, {}, {}, {}
-    net.corner_out = []; net.corner_kept_n = 0   # CORNER_GUARD's: the corners left out, and those laid as the guard kept them
+    net.corner_cand = []; net.corner_out = []; net.corner_kept_n = 0   # CORNER_GUARD's: the corners laid and marked (line, key)
+    # in its build with them; those left out ((middle), key) in the others; those laid as the guard kept them
     for ci, ch in enumerate(C):
         for sg in (1, -1):
             FI[ci, sg] = [] if ch.junk else [[a, z, v, None, None] for a, z, v in intervals(ch, 'f', sg)]
@@ -938,13 +942,12 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
             lb = outward(FL[b['ci'], b['right']], cb.s, cb.L, b['e'], CORNER_REACH + 5)
             la, lb = clean(la), clean(lb)
             if la is None or lb is None: continue
-            if own_out:   # CORNER_GUARD: left out unless the guard kept it; its two ends kept for the guard to walk between
+            key = None
+            if own_out:   # CORNER_GUARD: laid and marked in its first build; in the second, left out unless the guard kept it
                 key = (vk(*ctr), round(a['ang'], 3))
-                if key not in CORNER_KEPT:
-                    if float(np.hypot(*(la[0] - lb[0]))) < CORNER_GAP:
-                        net.corner_out.append((tuple(la[0]), tuple(lb[0]), CW[ca.wi[0 if a['e'] == 0 else -1]]['oid'], key))
-                    continue
-                net.corner_kept_n += 1
+                if not CORNER_PROBE:
+                    if key not in CORNER_KEPT: net.corner_out.append((tuple((la[0] + lb[0]) / 2), key)); continue
+                    net.corner_kept_n += 1; key = None
             try: hit = shapely.intersection(shapely.linestrings(la), shapely.linestrings(lb)) if a is not b else None
             except shapely.errors.GEOSException: hit = None
             pts = shapely.get_coordinates(hit) if hit is not None and not hit.is_empty else np.zeros((0, 2))
@@ -963,12 +966,12 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
                     done = True
             if not done:
                 pa, pb = la[0], lb[0]; g = float(np.hypot(*(pa - pb)))
-                if g < 0.5:
+                if g < 0.5 and key is None:
                     m = tuple((pa + pb) / 2)
                     for arm, iv in ((a, ia), (b, ib)):
                         if arm['e'] == 0: iv[3] = m
                         else: iv[4] = m
-                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib)); a['joined'].add(a['left']); b['joined'].add(b['right'])
+                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib, key)); a['joined'].add(a['left']); b['joined'].add(b['right'])
         # a footpath that meets no other at the junction stops where the street it meets has its own footpaths
         for arm in info:
             others = [CW[C[o['ci']].wi[0 if o['e'] == 0 else -1]]['w'] / 2 for o in info if o is not arm]
@@ -1395,22 +1398,31 @@ def build(box=None):
     With LINK_FOOT, the links `link_guard` finds would cut something off with footpaths beside them are walked as before: the
     network is built a second time with those links kept (LINK_KEPT). With KERB_GUARD, the joins along the kerb that
     `kerb_guard` finds the carry should not have refused are kept in that second build too (KERB_KEPT), and with CORNER_GUARD
-    the corners `corner_guard` finds CORNER_OWN 'mapped' should not have left out (CORNER_KEPT)."""
+    the corners `corner_guard` finds CORNER_OWN 'mapped' should not leave out (CORNER_KEPT): its first build lays them all, as
+    first build leaves them all out; a second lays them all, as CORNER_OWN on (CORNER_PROBE), with the links and joins the other
+    guards keep; the guard compares the two, and the third build leaves out the rest."""
+    global CORNER_PROBE
     LINK_KEPT.clear(); KERB_KEPT.clear(); CORNER_KEPT.clear()
-    net = build_once(box)
     guard = KERB_GUARD and LOOSE_KERB == 'carry'; cguard = CORNER_GUARD and CORNER_OWN == 'mapped'
+    net = build_once(box)
     if not LINK_FOOT and not guard and not cguard: return net
     kept, rep = link_guard(net) if LINK_FOOT else (set(), None)
     kk, krep = kerb_guard(net) if guard else (set(), None)
-    ck, crep = corner_guard(net) if cguard else (set(), None)
-    out = len(net.corner_out)
-    if kept or kk or ck:
+    ck, crep, cand = set(), None, 0
+    if cguard:
+        go, out = WalkGraph(net), net.corner_out; cand = len(out); net = None
+        LINK_KEPT.update(kept); KERB_KEPT.update(kk); CORNER_PROBE = True
+        try: gi = WalkGraph(build_once(box))
+        finally: CORNER_PROBE = False
+        ck, crep = corner_guard(gi, go, out); gi = go = None
+    if kept or kk or ck or cguard:
         net = None; LINK_KEPT.update(kept); KERB_KEPT.update(kk); CORNER_KEPT.update(ck); net = build_once(box)
     if LINK_FOOT: net.report['links kept walked'] = rep; net.stats['links kept walked as before'] = len(kept)
     if guard: net.report['kerb guard'] = krep; net.stats['loose joins along a carriageway the guard keeps'] = len(kk)
     if cguard:
-        net.report['corner guard'] = crep; net.stats["corners across a street's own mouth left out, as 'mapped' would"] = out
-        net.stats["of them kept by the guard"] = len(ck); net.stats["of them laid in the second build, as kept"] = net.corner_kept_n
+        net.report['corner guard'] = crep; net.stats["corners across a street's own mouth 'mapped' would leave out"] = cand
+        net.stats["of them kept by the guard"] = len(ck); net.stats["of them laid in the last build, as kept"] = net.corner_kept_n
+        net.stats["of them left out in the last build"] = len(net.corner_out)
     return net
 
 
@@ -1485,15 +1497,16 @@ def build_once(box=None):
             p1 = kerb_point(C, FL, FI, CW, a1['ci'], a1['right'], a1['sc']); p2 = kerb_point(C, FL, FI, CW, an['ci'], an['left'], an['sc'])
             net.add([p1, p2], attrs('crossing', True, False, 0, crossing='unmarked', lit=f['lit'], width=3.0), ('g',), ('x', f['oid'], 6, wpos(w1, C[a1['ci']], a1['sc'])))
         else:
-            _, a, ia, b, ib = cn; ca, cb = C[a['ci']], C[b['ci']]
+            _, a, ia, b, ib, key = cn; ca, cb = C[a['ci']], C[b['ci']]
             ends = []
             for arm, iv, sd in ((a, ia, a['left']), (b, ib, b['right'])):
                 ch = C[arm['ci']]
                 if arm['e'] == 0: ends.append(np.asarray(iv[3]) if iv[3] is not None else at(FL[arm['ci'], sd], ch.s, iv[0])[0])
                 else: ends.append(np.asarray(iv[4]) if iv[4] is not None else at(FL[arm['ci'], sd], ch.s, iv[1])[0])
             f = CW[ca.wi[0 if a['e'] == 0 else -1]]
-            net.add(ends, attrs('footpath', True, False, 0, width=ia[2][2], lit=f['lit'], beside={'class': f['c'], 'side': ia[2][4]}),
-                    ('g',), ('c', f['oid'], 7, vk(*ends[0])))
+            li = net.add(ends, attrs('footpath', True, False, 0, width=ia[2][2], lit=f['lit'], beside={'class': f['c'], 'side': ia[2][4]}),
+                         ('g',), ('c', f['oid'], 7, vk(*ends[0])))
+            if key is not None and li is not None: net.corner_cand.append((li, key))
     # mapped paths
     sign = {vk(x, y): tg for x, y, hw, tg in S['sign'] if hw in ('crossing', 'traffic_signals')}
     MLI = {}
@@ -1886,48 +1899,44 @@ def kerb_guard(net):
     return keep, rep
 
 
-def corner_guard(net):
-    """CORNER_GUARD: of the corners across a street's own mouth that CORNER_OWN 'mapped' left out (net.corner_out: their two
-    ends, the street's way, a key), those whose two ends the network without them leaves off the main walking piece, or more
-    than CORNER_DETOUR metres further apart by walking than the corner is long, or not joined. Each end is taken to the
-    nearest point of a walked footpath of the street's (`f`) within CORNER_GAP, and the gap counted in the walk. -> ({key}, a
-    report: for each kept, ((latitude, longitude), the corner's length, why))"""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
+def corner_guard(gi, go, out):
+    """CORNER_GUARD: which of the corners across a street's own mouth that CORNER_OWN 'mapped' leaves out to keep, from the
+    walking graphs of the network built with them all laid (gi) and with them all left out (go; out: each corner's middle and
+    key), compared as the reader's check compares two cities: the places a link of gi's is gone from go (its ends, matched by
+    where they lie, to the tiles' 1/16 m) within CORNER_NEAR of a corner left out, and from each, the walk to every node within
+    CORNER_WALK in gi against the walk in go. Where one is more than CORNER_DETOUR metres longer, or no longer reached, the
+    corner nearest the place is kept. -> ({key}, a report: for each kept, ((latitude, longitude) of the place, metres longer or
+    None where cut off, why))"""
+    from scipy.spatial import cKDTree
     import geo as G_
-    g = WalkGraph(net); W = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.src[0] == 'f']
-    live = [k for k in range(len(g.A)) if k not in g.gone]
-    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
-    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
-    main = int(np.argmax(np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1)))
-    GW = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in W]; tree = STRtree(GW)
-    xl = {}   # the piece of each node `node_on` makes (a line cut twice, at each end of a street, is cut on a piece it made)
-    def piece(u): return int(lab[u]) if u < g.nn else xl[u]
-    def node(p, oid):
-        P = shapely.points(float(p[0]), float(p[1])); best = None
-        for j in tree.query(P, predicate='dwithin', distance=CORNER_GAP).tolist():
-            if net.lines[W[j]].src[1] != oid: continue
-            dd = float(shapely.distance(GW[j], P))
-            if best is None or dd < best[0]: best = (dd, j)
-        if best is None: return None
-        j = best[1]; d = float(shapely.line_locate_point(GW[j], P)); q = shapely.get_coordinates(shapely.line_interpolate_point(GW[j], d))[0]
-        k0 = next((k for k in g.of_line.get(W[j], ()) if k not in g.gone and g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
-        if k0 is None: return None
-        l0 = piece(g.A[k0]); on = g.node_on(W[j], d, q)
-        if on is None: return None
-        if on[0] >= g.nn: xl[on[0]] = l0
-        return on[0], best[0], l0
+    if not out: return set(), []
+    ki_ = [(int(a), int(b)) for a, b in np.round(gi.XY * 16).astype(np.int64).tolist()]
+    ko_ = [(int(a), int(b)) for a, b in np.round(go.XY * 16).astype(np.int64).tolist()]
+    ki = {q: u for u, q in enumerate(ki_)}; ko = {q: u for u, q in enumerate(ko_)}
+    def edges(g, K): return {(min(K[g.A[k]], K[g.B[k]]), max(K[g.A[k]], K[g.B[k]]), round(g.LEN[k], 1))
+                             for k in range(len(g.A)) if k not in g.gone and g.A[k] < g.nn and g.B[k] < g.nn}
+    gone = edges(gi, ki_) - edges(go, ko_)
+    ct = cKDTree(np.array([m for m, _ in out], float))
+    places = sorted({q for a, b, _ in gone for q in (a, b) if q in ko and q in ki})
+    if places:
+        d, j = ct.query(np.array(places, float) / 16)
+        places = [(q, int(jj)) for q, dd, jj in zip(places, d.tolist(), j.tolist()) if dd <= CORNER_NEAR]
     keep, rep = set(), []
-    for pa, pb, oid, key in getattr(net, 'corner_out', ()):
-        na, nb = node(pa, oid), node(pb, oid)
-        if na is None or nb is None: continue
-        ln = math.hypot(pa[0] - pb[0], pa[1] - pb[1]); cut = ln + CORNER_DETOUR - na[1] - nb[1]
-        why = 'off the main piece' if na[2] != main or nb[2] != main else None
-        if why is None and (cut <= 0 or g.reach(na[0], cut).get(nb[0]) is None): why = 'a longer walk'
-        if why:
-            keep.add(key); lo, la = G_.inv(float(pa[0]), float(pa[1]))
-            rep.append(((round(float(la), 5), round(float(lo), 5)), round(ln, 1), why))
-    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(getattr(net, 'corner_out', ())), collections.Counter(r[2] for r in rep))
+    for q, j in places:
+        key = out[j][1]
+        if key in keep: continue
+        din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR); worst = None
+        for v, dv in din.items():
+            w = ko.get(ki_[v])
+            if w is None: continue
+            more = dout.get(w, math.inf) - dv
+            if more > CORNER_DETOUR and (worst is None or more > worst): worst = more
+        if worst is not None:
+            keep.add(key); lo, la = G_.inv(q[0] / 16, q[1] / 16)
+            rep.append(((round(float(la), 5), round(float(lo), 5)), None if worst == math.inf else round(worst, 1),
+                        'cut off' if worst == math.inf else 'a longer walk'))
+    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(out), 'from', len(places), 'places',
+        collections.Counter(r[2] for r in rep))
     return keep, rep
 
 
