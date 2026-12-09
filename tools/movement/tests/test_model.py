@@ -1581,7 +1581,8 @@ class Parameters(unittest.TestCase):
             for city, v in P['model'].get('shopVisits', {}).items():      # computed by city, as the decays are
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
-                if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+                if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.5, 'sydney': 0.7})     # kept through a record
         finally:
             shutil.rmtree(d)
 
@@ -2813,13 +2814,13 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
-    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), **kw):
+    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, **kw):
         """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
         the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
         walked. Returns (what run returned or raised, what the fakes saw)."""
         import importlib, tempfile
         from types import SimpleNamespace as NS
-        from modellib import trips as Tr, report as R
+        from modellib import trips as Tr, report as R, params as Pm
         M = importlib.import_module('model')
         net = grid_net(n=6); net.bake = 'test'; L = len(net.id); seen = {}
         comps = [NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})]
@@ -2831,12 +2832,13 @@ class TheBakesPieces(unittest.TestCase):
             def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None, ends_at_doors=False):
                 seen['seed'] = seed; seen['ends_at_doors'] = self.ends_at_doors = ends_at_doors
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
-                self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
+                self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), root, None
                 self.joins_rule = lambda: 'doors-fake'
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
             inp.on_the_way = (np.nonzero(walked)[0], np.array([550.0, 100.0, 900.0, 0.0, 0.0, 0.0]), np.full(6, 1000.0))
+            if centre: return again[0], again[1] | {'walk.centre': {'rate': {'laid': centre[0], 'present': centre[1], 'sent': centre[1], 'cells': 3}}}
             return again
 
         T = TheDecisionsOfRoundEight.table(self, n=3)
@@ -2845,7 +2847,7 @@ class TheBakesPieces(unittest.TestCase):
 
         def fit_mode(city, mode, comps_, loads, infos, inp, sites, E, verbose=True):
             seen['fit'] = loads
-            return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {}}}, 'chosen': 'laid', 'underAFiftieth': []}
+            return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {'walk.centre': 1.0} if centre else {}}}, 'chosen': 'laid', 'underAFiftieth': []}
 
         y = np.array([100.0, 200.0, 300.0])
         week = lambda *a, **k: (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
@@ -2865,7 +2867,8 @@ class TheBakesPieces(unittest.TestCase):
                  (R, 'svg_map', lambda *a, **k: None), (M, 'Sources', lambda city: NS(paths=lambda city, apart: 5, list=[])), (M, 'scooter_shares', lambda: {}),
                  (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
                  (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped),
-                 (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec))]
+                 (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec)),
+                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {})]
         saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
         try:
             for o, n, f in fakes: setattr(o, n, f)
@@ -2949,6 +2952,45 @@ class TheBakesPieces(unittest.TestCase):
         self.assertTrue(all(k_ is None for _, k_ in cls2))
         self.assertLessEqual(set(out2[:, 1].tolist()), set(range(1, len(kept) + 1)))                     # each link a kept class
         self.assertEqual(summary2['classesKept']['reason'], 'a test'); self.assertEqual(summary2['classesKept']['meanSquare']['fitted'], 0.25)
+
+    def test_the_sentence_keeps_its_figure(self):
+        """The orchestrator's round eleven: parameters.json keeps each sentence's figure (Melbourne 1.5 walks a person,
+        Sydney seven for every ten); a bake writes it unless its own lies beyond the kept figure's rounding cell (a tenth) by
+        more than a third of the cell; only a bake of the first seed run with --parameters moves it; the report and
+        parameters.json give both. Melbourne's seed 2 laid 1.448 and wrote "1.4"; now it writes "1.5"."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        self.assertEqual((M.FIGURE_CELL, M.FIGURE_SLACK), (0.1, 1 / 3))
+        cases = [(1.448, 1.5, (1.5, False)), (1.469, 1.5, (1.5, False)), (1.42, 1.5, (1.5, False)), (1.41, 1.5, (1.4, True)), (1.59, 1.5, (1.6, True)),
+                 (1.58, 1.5, (1.5, False)), (0.692, 0.7, (0.7, False)), (0.62, 0.7, (0.7, False)), (0.61, 0.7, (0.6, True)), (1.448, None, (1.4, True))]
+        for own, kept, want in cases: self.assertEqual(M.kept_figure(own, kept), want, (own, kept))
+        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.5, 0.7, None))
+        # the words a visitor reads, and their check, take the written figure
+        fc = [{'code': '24600', 'name': 'Melbourne', 'sites': 30}, {'code': '20660', 'name': 'Darebin', 'sites': 2}]
+        m = {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.4}}, 'laid': {'leftOut': {'medianRatio': 0.6}}}},
+             'fitCouncils': fc, 'km': {'ratio': 2.0}, 'centreRate': {'walksAPerson': 1.448, 'kept': 1.5, 'written': 1.5, 'beyondKept': False}}
+        h = M.centre_words(m, 'melbourne')
+        self.assertIn('lays 1.5 short walks', h); self.assertEqual(M.check_how(m, h), [])
+        self.assertTrue(M.check_how(m, h.replace('lays 1.5 short', 'lays 1.4 short')))
+        # run: the kept figure written, moved only by a first seed's bake with --parameters, which records its own beside it
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        before = open(pj, encoding='utf-8').read()
+        for seed, laid, par, written, beyond in ((2, 1448.0, False, 1.5, False), (1, 1300.0, False, 1.3, True), (1, 1469.0, False, 1.5, False)):
+            rep, seen = self.fake_run('fit', seed=seed, parameters=par, centre=(laid, 1000.0), root=tmp)
+            cr = rep['modes']['walk']['centreRate']
+            self.assertEqual((cr['walksAPerson'], cr['kept'], cr['written'], cr['beyondKept']), (laid / 1000.0, 1.5, written, beyond))
+        self.assertEqual(open(pj, encoding='utf-8').read(), before)                               # none of those moves it
+        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1469.0, 1000.0), root=tmp)
+        self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
+        f = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((f['value'], f['lastBake']['figure'], f['standing']), (1.5, 1.469, 'computed'))
+        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1300.0, 1000.0), root=tmp)
+        f = json.load(open(pj))['model']['sentenceFigure']
+        self.assertEqual((f['melbourne']['value'], f['melbourne']['lastBake']['figure'], f['sydney']['value']), (1.3, 1.3, 0.7))
+        self.assertEqual(rep['modes']['walk']['centreRate']['kept'], 1.5)                         # the figure kept before this bake
+        P = json.load(open(pj)); P0 = json.loads(before); P.pop('model'); P0.pop('model'); self.assertEqual(P, P0)
 
     def test_make_week_names_the_paths_source_and_records_them(self):
         """make_week on 60 links with no count: the links of the paths walked for their own sake name the paths' source (the

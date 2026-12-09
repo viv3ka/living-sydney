@@ -143,11 +143,39 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=Fa
             m.setdefault('centreKnots', {})[city] = {'value': {'least': K['least'], 'quartile': K['quartile']}, 'unit': 'people present within 800 m a weekday',
                                                      'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K["sites"]} walking sites in {city.capitalize()}\'s fit, at the least of them and at their lower quartile (their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
                                                      'standing': 'computed'}
-    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | ({'shopVisits': m['shopVisits']} if 'shopVisits' in m else {})
-         | ({'centreKnots': m['centreKnots']} if 'centreKnots' in m else {}) | choices(ends_at_doors))
+    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | {k: m[k] for k in ('shopVisits', 'centreKnots', 'sentenceFigure') if k in m}
+         | choices(ends_at_doors))
+    _write(path, text, P, m)
+    return dec
+
+
+def _write(path, text, P, m):
+    """parameters.json with its model section `m`, every line before it as it was."""
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
     out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
     if P2 != P or P2m != m: raise ValueError('parameters.json would change outside its model section')
     with open(path, 'w', encoding='utf-8') as f: f.write(out)
-    return dec
+
+
+def kept_figure(city, root=N.ROOT):
+    """The figure the walking sentence keeps for the walks about a centre a person present (model.sentenceFigure), None
+    where the city has none."""
+    return ((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city, {}).get('value')
+
+
+def record_figure(city, figure, own, bake, root=N.ROOT):
+    """Keep `figure` as the city's sentence figure in parameters.json, the bake's own (`own`, and `bake`: its network,
+    city and seed) beside it, leaving every other line as it was (the orchestrator's round eleven, 9 December 2026)."""
+    path = os.path.join(root, 'shared', 'movement', 'parameters.json')
+    with open(path, encoding='utf-8') as f: text = f.read()
+    P = json.loads(text); m = dict(P.get('model', {}))
+    figs = dict(m.get('sentenceFigure') or {})
+    figs[city] = {'value': round(float(figure), 1), 'unit': 'walks a day about a centre a person present, as the walking sentence writes them',
+                  'src': 'computed by workstream M (tools/movement/model.py --parameters): the figure the walking sentence writes, kept until a bake of the first '
+                         'seed run with --parameters finds its own beyond the kept figure\'s tenth by more than a third of a tenth (the orchestrator\'s round '
+                         'eleven, 9 December 2026); lastBake is the latest such bake\'s figure',
+                  'standing': 'computed', 'lastBake': {'figure': round(float(own), 3)} | dict(bake)}
+    first = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots')
+    m = {k: m[k] for k in first if k in m} | {'sentenceFigure': dict(sorted(figs.items()))} | {k: v for k, v in m.items() if k not in first + ('sentenceFigure',)}
+    _write(path, text, P, m)

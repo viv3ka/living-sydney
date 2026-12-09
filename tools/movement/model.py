@@ -115,7 +115,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                                         lambda P: F.centre_knots(sites, E.grid, city, P, inp.present_within(), inp.ends))
     if parameters and not box_only:
         from modellib import params as Pm
-        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None, ends_at_doors=getattr(inp, 'ends_at_doors', False))}')
+        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, root=getattr(inp, "root", None) or N.ROOT, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None, ends_at_doors=getattr(inp, 'ends_at_doors', False))}')
     if stage == 'loads': return
     tag = ('box-' if box_only else '') + inp.net.version + seed_tag(seed)
     wd = N.work_dir(city)
@@ -150,7 +150,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
         if mode == 'walk': rep['modes'][mode]['nearTheHalf'] = near_the_half(T, inp, fitset, T.apart)
         rate = centre_rate(forms, infos.get('walk.centre') or {})
-        if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = rate
+        if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = sentence_figure(city, rate, inp, parameters and not box_only)
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
         print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
@@ -400,6 +400,37 @@ def rate_words(x):
     return f"{number_words(r)} short walk{'' if r == 1 else 's'} a day about a centre for every {PRESENT_ONE}"
 
 
+# the sentence's figure is kept (the orchestrator's round eleven, 9 December 2026): Melbourne's bake20 laid 1.469 walks a
+# person on seed 1 and 1.448 on seed 2, and the words read 1.5 on one and 1.4 on the other. parameters.json keeps each
+# city's figure; a bake writes it unless its own lies beyond the kept figure's rounding cell (FIGURE_CELL) by more than
+# FIGURE_SLACK of the cell, and only a bake of the first seed run with --parameters moves it
+FIGURE_CELL = 0.1         # the sentence gives the walks a person to a tenth (rate_words)
+FIGURE_SLACK = 1 / 3
+
+
+def kept_figure(own, kept):
+    """The figure the sentence writes, from the bake's own walks a person present (`own`) and the kept figure (`kept`,
+    None where there is none): (written, beyond). Beyond where its own lies outside the kept figure's rounding cell by more
+    than FIGURE_SLACK of the cell, and then the words take its own figure, to a tenth."""
+    if kept is not None and abs(float(own) - float(kept)) <= FIGURE_CELL / 2 + FIGURE_CELL * FIGURE_SLACK + 1e-9: return float(kept), False
+    return round(float(own), 1), True
+
+
+def sentence_figure(city, rate, inp, move):
+    """The walks about a centre's rate (centre_rate) with the figure the sentence writes beside the bake's own: the kept
+    figure before this bake (`kept`, parameters.json), the figure written (`written`, kept_figure) and whether the bake's
+    own lay beyond it (`beyondKept`). With `move` (a bake of the first seed run with --parameters) the written figure is
+    kept from now on, and the bake's own recorded beside it."""
+    from modellib import params as Pm
+    root = getattr(inp, 'root', None) or N.ROOT
+    kept = Pm.kept_figure(city, root); written, beyond = kept_figure(rate['walksAPerson'], kept)
+    out = rate | {'kept': kept, 'written': written, 'beyondKept': beyond}
+    if move:
+        Pm.record_figure(city, written, rate['walksAPerson'], {'network': inp.net.version, 'city': inp.net.bake, 'seed': int(getattr(inp, 'seed', Ld.SEED))}, root)
+        N.log(f"{city}: the sentence's figure kept {written} (this bake's own {rate['walksAPerson']}, the figure kept before {kept})")
+    return out
+
+
 # the sentence says the walks about a centre lay fewer (or more) where fewer are about only where the centre's scale is clear
 # of one by more than the fit can tell: at or beyond x1.25, or at or under x0.8. The scale's standard error by leaving a site
 # out is 13% to 14% in both cities (13.5% in Melbourne, 13.2% in Sydney on seed 1 with the counts under a fiftieth out of
@@ -418,7 +449,7 @@ def centre_words(m, city):
     leaves the centre out or the report lacks a figure."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
-    x = (m.get('centreRate') or {}).get('walksAPerson'); k = (m.get('km') or {}).get('ratio')
+    cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = (m.get('km') or {}).get('ratio')
     if not s or not where or x is None: return None
     laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
     more = 'more' if laid is None or laid < 1 else 'fewer'
@@ -461,9 +492,9 @@ def check_how(m, h):
     (centreRate.walksAPerson, to a tenth) and walking's kilometres over the survey's (km.ratio, to a tenth). Returns the
     faults: a figure the report does not bear, or a number the check cannot name."""
     named, rest = _figures(h or '')
-    fc = m.get('fitCouncils') or []
+    fc = m.get('fitCouncils') or []; cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson'))
     want = {'councils': len(fc) - 1 if fc else None,
-            'walksAPerson': round(float((m.get('centreRate') or {}).get('walksAPerson')), 1) if (m.get('centreRate') or {}).get('walksAPerson') is not None else None,
+            'walksAPerson': round(float(x), 1) if x is not None else None,
             'kmRatio': round(float((m.get('km') or {}).get('ratio')), 1) if (m.get('km') or {}).get('ratio') is not None else None}
     out = [f'{k}: the words say {v}, the report {want.get(k)}' for k, v in named.items() if want.get(k) is None or abs(float(v) - float(want[k])) > 1e-9]
     return out + [f'a number the check cannot name: {w}' for w in rest]
