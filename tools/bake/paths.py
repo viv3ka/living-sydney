@@ -1958,6 +1958,7 @@ def finish(net, inside=None):
         if r: chk['links that rise to meet a deck' if r == 'deck' else 'links that rise or fall to meet a line at another height'] += 1; continue
         if dev > 0.3: chk['links more than 0.3 m from what they are drawn on'] += 1; worst.append((round(dev, 2), a['src']))
         chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
+    if TWINS: net.report['twins'] = drop_twins(tiles); net.stats.update({f'twins: {k}': v for k, v in net.report['twins'].items()})
     # an id is unique within its tile
     clash = 0
     for t, ls in tiles.items():
@@ -1970,6 +1971,66 @@ def finish(net, inside=None):
     log('links', nl, 'in', len(tiles), 'tiles; ids changed for a clash', clash, '; ground check', dict(chk), sorted(worst)[-5:])
     net.stats.update(links=nl, clashes=clash, **chk)
     return tiles
+
+
+TWINS = True        # one piece drawn twice is one link: the less particular twin dropped, its facts carried (`drop_twins`)
+TWIN_NEAR = 0.05    # metres: two walking links on the same two nodes whose lines lie this near in plan (Hausdorff) are twins
+KIND_ORDER = ('crossing', 'footpath', 'mall', 'steps', 'path', 'track', 'shared', 'cycleway', 'lane', 'street')   # M's, most particular first
+CROSSING_ORDER = (None, 'unmarked', 'marked', 'signalised')
+
+
+def drop_twins(tiles):
+    """In {tile: [link]}, before the ids are made unique and before `push_gaps`: of each set of walking links on the same two
+    nodes whose lines lie within TWIN_NEAR of one another, the one of the most particular kind (KIND_ORDER), then the least
+    id, is kept and the others dropped, their facts carried onto it: riding (with its week and its direction) where the kept
+    link has none; both directions where either is two-way or the two run opposite ways; the higher of mapped, lit and
+    sealed; the higher kind of crossing; a mapped way's width. -> a report, counted by what was carried"""
+    rep = collections.Counter()
+    def rank(a): return (KIND_ORDER.index(a['kind']) if a['kind'] in KIND_ORDER else len(KIND_ORDER), a['id'])
+    for t, ls in list(tiles.items()):
+        by = collections.defaultdict(list)
+        for k, a in enumerate(ls):
+            if a['walk'] and a['ends'][0] != a['ends'][1]: by[(min(a['ends']), max(a['ends']))].append(k)
+        drop = set()
+        for ks in by.values():
+            if len(ks) < 2: continue
+            G = [shapely.linestrings(np.asarray(ls[k]['line'])[:, [0, 2]]) for k in ks]; up = list(range(len(ks)))
+            def find(x):
+                while up[x] != x: x = up[x]
+                return x
+            for i in range(len(ks)):
+                for j in range(i + 1, len(ks)):
+                    if shapely.hausdorff_distance(G[i], G[j]) <= TWIN_NEAR: up[find(j)] = find(i)
+            sets = collections.defaultdict(list)
+            for i in range(len(ks)): sets[find(i)].append(ks[i])
+            for cl in sets.values():
+                if len(cl) < 2: continue
+                K = ls[min(cl, key=lambda k: rank(ls[k]))]
+                for k in cl:
+                    if ls[k] is not K: carry_twin(K, ls[k], rep); drop.add(k)
+        if drop: tiles[t] = [a for k, a in enumerate(ls) if k not in drop]
+        rep['links dropped'] += len(drop)
+    log('twins: one piece drawn twice, the lesser dropped', dict(rep))
+    return dict(rep)
+
+
+def carry_twin(K, D, rep):
+    """Carries onto K, the twin kept, what D, the twin dropped, has and K has not (`drop_twins`)."""
+    if D['ride'] and not K['ride']:
+        K.update(ride=True, oneway=D['oneway'], rideWeek=D['rideWeek']); rep['riding carried'] += 1
+        if D['oneway'] and list(D['ends']) != list(K['ends']):   # ridden one way: the kept link is turned to run that way
+            K['line'] = np.asarray(K['line'])[::-1].copy(); K['ends'] = list(K['ends'])[::-1]
+            if K.get('nodes') is not None: K['nodes'] = list(K['nodes'])[::-1]
+            rep['turned to run the way it is ridden'] += 1
+    elif D['ride'] and K['oneway'] and (not D['oneway'] or list(D['ends']) != list(K['ends'])):
+        K['oneway'] = False; rep['both directions carried'] += 1
+    for f in ('lit', 'sealed'):
+        if D.get(f) and not K.get(f): K[f] = True; rep[f'{f} carried'] += 1
+    if D['mapped'] > K['mapped']: K['mapped'] = D['mapped']; rep['mapped carried'] += 1
+    if K['kind'] == 'crossing' and CROSSING_ORDER.index(D.get('crossing')) > CROSSING_ORDER.index(K.get('crossing')):
+        K['crossing'] = D['crossing']; rep['kind of crossing carried'] += 1
+    if D['src'][0] == 'w' and K['src'][0] != 'w' and D.get('width') is not None and D.get('width') != K.get('width'):
+        K['width'] = D['width']; rep["mapped way's width carried"] += 1
 
 
 def piece_id(src, line):
