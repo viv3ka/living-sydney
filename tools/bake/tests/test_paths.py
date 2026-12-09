@@ -711,6 +711,31 @@ class BuildingBetween(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class LinkIds(unittest.TestCase):
+    def test_a_piece_drawn_the_same_keeps_its_id_and_a_changed_piece_gets_a_new_one(self):
+        def links(cut):
+            paths.S = made_up(); net = paths.build()
+            if cut:   # a join landing on A Street's mapped south footpath cuts it, as join_loose cuts the line it joins
+                i = next(i for i, L in enumerate(net.lines) if L.src[:2] == ('w', 4)); net.split(i, (-120.0, -6.0))
+            out = {}
+            for (tx, ty), ls in paths.finish(net).items():
+                for L in ls:
+                    pl = np.round(np.array(L['line'])[:, [0, 2]] * 16).astype(int)
+                    out[(tx, ty, L['id'])] = (L['src'], tuple(pl[0]), tuple(pl[-1]), len(pl))
+            return out
+        before, after = links(False), links(True)
+        same = [k for k in after if k in before]
+        self.assertTrue(same)
+        for k in same: self.assertEqual(before[k], after[k], 'an id that names another piece')
+        drawn = {v: k for k, v in before.items()}
+        self.assertTrue(all(after[k] == before[k] for k in after if after[k] in drawn and drawn[after[k]] == k))
+        moved = [k for k, v in after.items() if v not in drawn]
+        self.assertEqual(sorted(v[0][:2] for k, v in after.items() if k in moved), [('w', 4), ('w', 4)])
+        self.assertTrue(all(k not in before for k in moved))
+        self.assertEqual(len(after), len(before) + 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class CarParkDrive(unittest.TestCase):
     """Service ways into and through multi-storey car parks (`car_park_ways`), off a made-up street at x 150: a passage under a
     building that leads up an open ramp onto a level of covered ways and parking aisles (Strathfield Plaza's, at y -160);

@@ -1584,6 +1584,15 @@ def finish(net, inside=None):
     return tiles
 
 
+def piece_id(src, line):
+    """A link's id: its source with where it is drawn, its two ends and its length in plan, on the tiles' 1/16 m grid. A piece
+    drawn the same in two bakes keeps its id; a piece that changes (a join cuts its line, its line is laid otherwise) gets
+    a new one, and no id moves to another piece, as it did while the id was the piece's index along its line."""
+    pl = line[:, [0, 2]]
+    return h31(*src, *(int(v) for v in np.round(pl[0] * 16)), *(int(v) for v in np.round(pl[-1] * 16)),
+               int(round(float(np.hypot.reduce(np.diff(pl, axis=0), axis=1).sum()) * 16)))
+
+
 def _links(idx):
     """Links for pieces idx: [((tx, ty), link, its largest distance from what it is drawn on)]."""
     P, E, root, NZ, NP, land, inside, NK = FIN; out = []
@@ -1623,7 +1632,7 @@ def _links(idx):
                 if d2 < dev and ptile.tile_of(l2) == (tx, ty): line, dev = l2, d2
         k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
         a = dict(L.a); kd = a['kind']; room_at(a, line)
-        a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
+        a.update(id=piece_id(L.src, line), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
                  nodes=[NK.get(root[2 * j]), NK.get(root[2 * j + 1])],
                  walkWeek=week('walk', kd, land[j], a['walk']), rideWeek=week('ride', kd, land[j], a['ride']))
         out.append(((tx, ty), a, dev))
