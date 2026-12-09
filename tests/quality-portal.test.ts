@@ -946,12 +946,12 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     ['casey', 6 * H, SHOWN_FOR - RETRY_AT_MOST, "Casey's counters, the portal answering as it stood six hours before, for four hours: each poll fails while the counters a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)"],
     ['ped', 5 * H, 0, 'the pedestrian counters, the table answering as it stood five hours before, for four hours: the polls fail for ten minutes, as on an empty answer (the counters a visitor has last forty minutes)'],
   ] as [Kind, number, number, string][]) for (const restart of [false, true]) {
-    it(`${label}${restart ? ', the server restarted on its store an hour into it' : ''}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again${restart ? ' (the twelfth review, 4)' : ''}`, async () => {
+    it(`${label}${restart ? ', the server restarted on its store twenty minutes into it' : ''}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again${restart ? ' (the twelfth review, 4)' : ''}`, async () => {
       const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
       const X = T + 6 * H, spell = (t: number) => t >= X && t < X + 4 * H;
       let before: number | undefined, last: Poll | undefined;
       const failed: string[] = [], quiet: string[] = [], wrong: string[] = [];
-      await drive(kind, older(kind, w, spell, back), schedule(T, T + 14 * H, EVERY[kind], {}), restart ? [X + H + MIN] : [], (p) => {
+      await drive(kind, older(kind, w, spell, back), schedule(T, T + 14 * H, EVERY[kind], {}), restart ? [X + 20 * MIN] : [], (p) => {
         readsBack(p);
         expect(noJuly(p), `${iso(p.at)}: words naming July`).toEqual([]);
         const k = p.stored as Kept, since = (p.feed?.reason as any)?.since;
@@ -964,7 +964,7 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
       }, spell);
       const polls = schedule(X, X + 4 * H - 1, EVERY[kind], {});
       // the pedestrians' ten minutes are counted in memory (`emptyAnswer`): a process started in the spell counts them afresh
-      const again = restart ? polls.find((t) => t >= X + H + MIN)! : Infinity;
+      const again = restart ? polls.find((t) => t >= X + 20 * MIN)! : Infinity;
       const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR || (t >= again && t - again < EMPTY_FOR) : t - before! < bound);
       expect(failed, 'the polls that failed').toEqual(polls.filter(fails).map(iso));
       expect(quiet.length, 'polls with the feed taken as having nothing newer').toBeGreaterThan(0);
