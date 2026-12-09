@@ -2929,3 +2929,431 @@ The scripts are in the scratchpad, read only and run under `nice`. They are all 
 orchestrator's reader with the filter), `reach_filter.py`, `survey.py`, `island.py`, `gen_doc.py` and `runpair.sh`.
 The segments of each refusal are `segW-<city>.pkl`, `segWC-`, `segWE-` and `segWD-`. Nothing is packed, pinned, pushed
 or merged.
+
+## 9 December 2026: the track joins on the aerial, the creek rule, both island mends measured, and ids that stay with their piece (nothing baked)
+
+The orchestrator read round 10 and asked for five things:
+
+1. Across heavy rail, take out of C's "rest" the joins on a road's bridge and those over a track in a tunnel, a cutting or
+   on a layer below; refuse the level-only joins below ground with the rest (E); keep any join whose refusal would cut a
+   station's, stop's or wharf's marked node off the main piece. Then look at thirty of what is still refused in each
+   city, drawn at random, and the ten busiest, on the aerial tiles. If nine in ten cannot be crossed, the refusal goes
+   into the bake; if fewer, say what separates them.
+2. Across water: piers, quays and breakwaters count like bridges, and the distance stays 10 m. A join between the
+   bake's own street footpaths may cross a drain or creek where a carriageway crosses that water within 10 m.
+3. Measure both island mends across each city before either is built into a bake.
+4. Find why 2,366 links in Sydney and 5,538 in Melbourne kept their key while it named another piece, and make an id
+   name the same piece from one bake to the next or be new. Say which rule took Cranbourne Station's bus way off the
+   walking network on the fifth bakes, and whether it should have.
+5. The sixth bakes wait for the orchestrator's word.
+
+The commits:
+
+- 09a7474: a link's id is made from the piece itself (4);
+- 4d512aa: the bake's own street lines may cross a creek that a street crosses (2), and the two island mends, each
+  behind a flag that is off (`LINK_FOOT`, `CARRY_SIDEWALK`) (3).
+
+There are 244 tests and all pass. Six runs of the bake were made from the fifth bakes' states, one with no mend
+(`base`) and one with each mend (`m1`, `m2`) in each city. They ran into the scratchpad at nice 10. Nothing was
+baked into a city folder, packed, pinned, pushed or merged. In Sydney each run took about 14 min and peaked at 11.2 GB.
+In Melbourne each took about 21 min.
+
+### An id that stays with its piece (09a7474)
+
+A link's id was a hash of its source, and the source counted the piece's place along its line. A join that cut a line
+added a piece before the rest, so every later piece's count went up by one. The key then passed to the next piece
+along. The id is now `piece_id(src, line)`: a CRC-32 of the source, both ends in plan on the 1/16 m grid, and the
+length in sixteenths. An id therefore names one piece, cut in one place, or a new piece. Every id changes once,
+between city5 and a sixth bake. A clash within a tile is salted as before: 14 in Sydney and 26 in Melbourne.
+
+The runs test it on real tiles. A mend adds or removes pieces across the city, as joins do. Each mend's tiles were set
+against the base's, by tile and id:
+
+| ids in both runs | Sydney m1 | Sydney m2 | Melbourne m1 | Melbourne m2 |
+|---|---|---|---|---|
+| in both | 2,392,037 | 2,349,410 | 4,118,964 | 4,071,627 |
+| ends at other points | 0 | 13 | 0 | 2 |
+| how far that end moved | | 0.06 m (12), 0.25 m (1) | | 0.06 m, 0.19 m |
+| at the same points with other node keys | 0 | 0 | 0 | 0 |
+| length differs | 0 | 0 | 0 | 0 |
+
+The fifteen are the same piece: the same source, cut at the same place, with the same length. Each has one end
+attached to a node a grid step or four away, because a footpath that ran past that end was taken out. No id names
+another piece.
+
+### Cranbourne Station's bus way: rule 1, rightly
+
+Picture: `/private/tmp/claude-501/s/061021500201/scratchpad/n11/cranbourne.png`, 60 m across. The bus way is orange,
+the zebra's footway cyan, other paths blue, and buildings outlined in white.
+
+Way 1296971783 is a 21.5 m piece of the bus loop beside the station: `service`, `oneway=yes`, `motor_vehicle=no`.
+Rule 1 tests a service way every 2 m. At each point it looks for a mapped path running beside it, from 3 m inside the
+kerb to 9 m beyond. At 7 of the 11 points the footway 742042656 runs along the loop's outer kerb; at the other 4 it is
+the cycleway 313055417. That makes 100% against the 75% the rule asks. The walk check then found walks at most 21.0 m
+longer without the loop's edge, within the 30 m allowed. So the edge stopped being walked.
+
+The footway 998102814 that round 9's table named runs across the loop at the zebra, not beside it. It is joined to the
+loop's nodes by the 1.0 m and 0.9 m joins, so the crossing stands. That table said "not a candidate: a building
+between". It was made before cedec11 narrowed the building test to a line from the way's edge to the path that runs
+2.5 m or more inside a building. The station's canopies stand 5.7 to 7.7 m off, and no probe line runs through them.
+The edge 28_-32:725638322 and the three short edges beside it are pieces of the same loop. People cross a bus loop;
+they do not walk along it. The rule did what it should.
+
+### Joins across heavy rail (1)
+
+**What the tests take out of C's "rest"** (185 joins in Sydney, 164 in Melbourne):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| kept: on a road's bridge (the crossing point within a bridge carriageway's width) | 0 | 4 (Macaulay ×2; the stop at −37.84932, 145.01249 ×2) |
+| kept: the track in a cutting | 2 | 5 (Oberon Avenue; Moorabbin; Bayswater ×2; Chelsea) |
+| kept: the track on a layer below the ends | 3 (one also in a cutting) | 1 (Chelsea, also in a cutting) |
+| kept in all | 4 | 9 |
+| still refused: the rest | 181 | 155 |
+| still refused: level-only below the ground (E) | 53 | 38 |
+| still refused in all | 234 | 193 |
+
+The cutting and lower-layer tests apply to "the rest" only, the joins on the ground. On the level-only joins below the
+ground they kept platforms in trenches: 30 of the 38 in Melbourne, along the Frankston line. Those are refused with
+the rest, as asked.
+
+**Stations.** None of the 234 or 193 still refused would cut a station's, stop's or wharf's marked node off the main
+piece. Bayswater and the stop at −37.84932, 145.01249 are among the joins the tests keep. Over C as a whole, before
+the tests, the station rule puts back 3 joins for those 2 marked nodes in Melbourne.
+
+**The walkers on them.** These figures are M's model on the fifth bakes (`bake17-city5`), and they correct round 10
+(below). The still-refused joins carry 248,522 walker-crossings a weekday in Sydney and 181,541 in Melbourne. The
+busiest are at Blacktown (17,215) and Hornsby (15,592 and 11,584) in Sydney, and at Footscray (18,088) and South
+Yarra (13,439) in Melbourne. All of these are false joins.
+
+**What the pictures show.** One picture per place shows the aerial tile 36 m across, plain beside drawn. The join is
+red, the tracks yellow, and the end ways thick cyan. Mapped paths are blue on the ground, magenta on a bridge, and
+green in a tunnel or below ground. A place is the refused joins whose middles lie within 4 m of one another. The ten
+busiest (B) and thirty at random (R, seed 11) are drawn from the still refused. The joins the tests keep are drawn as
+well (K). Sydney's tiles are NSW's at zoom 21. Melbourne's are Vicmap's at zoom 20, and some predate the level crossing
+removals (Ringwood East, Union).
+
+| cannot be crossed, of those looked at | Sydney | Melbourne |
+|---|---|---|
+| the ten busiest | 9 | 9 |
+| thirty at random | 24 (5 can, 1 unclear) | 25 (3 can, 2 rail yards) |
+| together | 33 of 40 | 34 of 40 (36 if the yards count, where the public cannot go) |
+
+That is fewer than nine in ten at random in both cities. By the orchestrator's rule, the refusal does not go into the
+bake as specified. Here is what separates the crossable ones:
+
+- **A concourse over the tracks whose paths carry no bridge or level tag**: Penrith (twice), Allawah and Pendle Hill
+  in the random set. Parramatta Light Rail's precinct (B8) is the same case. Every one has the join's middle inside a
+  building outline. Measured over the whole set, that test takes 12 joins in Sydney (13,320 walkers a weekday) and 2
+  in Melbourne (2,117). On the sample it took 5 crossable places and no uncrossable one.
+- **A street's own level crossing**: Melbourne R3, where Puffing Billy's line crosses a road, joins the street's crossing
+  to its own footpath, 1.4 m. The test "both ends are the bake's own street lines (`f`, `x`, `j`, `c`)" takes 5 joins in
+  Melbourne (345 walkers) and none in Sydney. On the sample it took only R3.
+- **A road deck the bridge test misses by a metre or two**: Melbourne R14 (a crossing and a tram stop on the deck) and
+  K1 (Oberon Avenue, kept only by "a cutting"; 0.6 m outside the carriageway). Widening the test by a footpath's width
+  would take both.
+- **A subway the map lacks**: Tarneit (Melbourne B3 and R22). Entrances stand in line on both sides of the tracks with
+  no bridge between them. I found no source that says how Tarneit's platforms connect; the sources found describe
+  West Tarneit, a different station, which has an underpass. This is for the map to mend.
+- **Light rail at grade** (Sydney R24, between a stop's two platforms, with a marked crossing at the stop's end).
+  "Light rail" alone does not separate them: of the five light-rail places looked at, two can be crossed, two cannot,
+  and one is unclear.
+- **Yards**: two walkways across tracks in Melbourne's workshops and stabling yards (R15, R28), with no walkers. The
+  15 joins in Melbourne's yards, sidings and spurs carry none either. They are harmless to refuse.
+
+With the building test and the street's-own test, the sample left reads:
+
+- Sydney: 33 of 35 cannot be crossed (94%). R24 can, and R4 is unclear.
+- Melbourne: 34 of 39 cannot be crossed (87%), or 36 of 39 (92%) if the yards count. Tarneit twice and R14 can be
+  crossed. With the bridge test widened, 36 of 38 (95%).
+
+**What the structure tests keep is mostly false.** Of the 11 places the round-11 tests keep, 8 cannot be crossed:
+
+- Platforms stand in the same cutting or trench as the tracks: Harris Park and Rooty Hill (twice) in Sydney; Moorabbin,
+  Bayswater (twice) and Chelsea in Melbourne. The track carries `cutting=yes` or `layer=-1` along a whole way that
+  includes its station.
+- Macaulay's platforms lie under CityLink, so the crossing point is "within a bridge carriageway" seen from above.
+
+The three that can be crossed are:
+
+- Westmead's concourse, which the building test takes too;
+- Oberon Avenue's road over the cutting, which the widened bridge test takes;
+- the tram stops on the bridge at −37.84932, 145.01249.
+
+So I would drop the cutting and lower-layer tests. The bridge test could ask that neither end is `covered=yes`, which
+keeps the deck and refuses Macaulay. Each of those is a change I have not made; see the open questions.
+
+The places, with each picture's path:
+
+**Sydney** (pictures: `/private/tmp/claude-501/s/061021500201/scratchpad/n11/look-sydney/<place>.png`)
+
+| place | at | joins, m | walkers a weekday | refused as, or kept by | verdict |
+|---|---|---|---|---|---|
+| B1 | -33.76884, 150.90770 | 1, 7.1 | 17,215 | the rest | cannot: street to platform across a track (Blacktown) |
+| B2 | -33.70320, 151.09817 | 1, 7.2 | 15,592 | level below | cannot: bus bay to platform (Hornsby) |
+| B3 | -33.70324, 151.09836 | 2, 6.9 | 11,584 | level below | cannot: platform to platform (Hornsby) |
+| B4 | -33.95222, 151.13700 | 1, 6.0 | 7,795 | the rest | cannot: street to platform across the rails (Rockdale) |
+| B5 | -33.86393, 151.04482 | 1, 8.5 | 6,086 | the rest | cannot: across the tracks and a siding (Lidcombe) |
+| B6 | -33.81723, 151.00466 | 2, 5.9 | 6,086 | the rest | cannot: platform to platform; a subway 7 m off (Parramatta) |
+| B7 | -33.86378, 151.04491 | 2, 6.5 | 5,512 | the rest | cannot: platform to platform (Lidcombe) |
+| B8 | -33.81552, 151.00514 | 1, 8.1 | 4,521 | the rest | CAN: light rail stop in a paved precinct, inside a building outline |
+| B9 | -33.87164, 151.09477 | 1, 6.1 | 4,303 | the rest | cannot: platform to platform |
+| B10 | -33.89378, 151.22187 | 1, 9.1 | 4,303 | the rest | cannot, probably: light rail platform to the track |
+| R1 | -33.80115, 150.95631 | 1, 8.7 | 0 | the rest | cannot |
+| R2 | -33.90725, 151.18081 | 2, 7.2 | 0 | level below | cannot: under the footbridge |
+| R3 | -33.70231, 151.09861 | 2, 7.2 | 0 | level below | cannot |
+| R4 | -33.87090, 151.19246 | 1, 9.7 | 0 | level below | unclear: light rail, steps to a stop |
+| R5 | -33.75014, 150.69648 | 2, 8.0 | 0 | the rest | CAN: Penrith's concourse spans the tracks |
+| R6 | -33.83618, 151.01689 | 1, 4.7 | 537 | the rest | cannot |
+| R7 | -33.67911, 150.86033 | 1, 7.6 | 593 | the rest | cannot: to a stop on the track |
+| R8 | -33.75017, 150.69665 | 1, 7.6 | 0 | the rest | CAN: Penrith's concourse |
+| R9 | -33.81735, 151.00529 | 2, 6.7 | 0 | the rest | cannot |
+| R10 | -33.90741, 151.18086 | 1, 5.6 | 0 | level below | cannot, probably |
+| R11 | -33.71212, 150.33083 | 1, 8.1 | 1,764 | level below | cannot |
+| R12 | -33.91389, 151.15340 | 2, 7.2 | 0 | level below | cannot |
+| R13 | -33.97095, 151.08098 | 1, 5.5 | 66 | the rest | cannot: footpath to platform across a track |
+| R14 | -33.96968, 151.11454 | 2, 5.5 | 1,075 | the rest | CAN, probably: on Allawah's concourse |
+| R15 | -33.74616, 150.90025 | 1, 5.5 | 1,854 | the rest | cannot: platform to street, under a footbridge |
+| R16 | -33.87177, 151.09466 | 2, 6.9 | 2,895 | the rest | cannot |
+| R17 | -33.84948, 151.03276 | 1, 8.6 | 0 | level below | cannot: street to platform |
+| R18 | -33.91093, 151.14043 | 1, 8.7 | 0 | level below | cannot: platform to bank |
+| R19 | -33.91485, 151.16636 | 1, 8.7 | 839 | the rest | cannot: across two tracks (Sydenham) |
+| R20 | -33.89498, 150.93877 | 1, 8.2 | 3,359 | the rest | cannot: to a stop on the track (Cabramatta) |
+| R21 | -33.83077, 151.08706 | 1, 9.0 | 2,496 | the rest | cannot: platform to platform (Rhodes) |
+| R22 | -33.83073, 151.08686 | 1, 6.9 | 2,496 | the rest | cannot: street to platform (Rhodes) |
+| R23 | -33.87191, 151.09455 | 2, 6.0 | 2,895 | the rest | cannot: platform to platform (Strathfield) |
+| R24 | -33.79458, 151.04102 | 2, 9.9 | 0 | the rest | CAN: light rail at grade between a stop's platforms; a marked crossing at the stop's end |
+| R25 | -33.96984, 151.11428 | 1, 9.7 | 0 | the rest | cannot: kerb to platform (Allawah) |
+| R26 | -33.80109, 150.95596 | 2, 6.9 | 1,187 | the rest | CAN: on Pendle Hill's concourse |
+| R27 | -33.97258, 150.89295 | 1, 7.4 | 73 | the rest | cannot: platform to platform (Glenfield) |
+| R28 | -33.90502, 151.13907 | 1, 5.6 | 0 | level below | cannot: light rail in a cutting, platform to the track |
+| R29 | -33.79966, 151.08697 | 2, 7.2 | 0 | level below | cannot: platform to platform (Denistone) |
+| R30 | -33.89220, 151.19807 | 2, 6.9 | 311 | level below | cannot: platform to platform (Redfern) |
+| K1 | -33.82348, 151.00743 | 1, 7.5 | – | a cutting | cannot: platform to platform in the cutting (Harris Park) |
+| K2 | -33.80845, 150.98785 | 1, 7.1 | – | a cutting+a layer below | CAN: on Westmead's concourse |
+| K3 | -33.77156, 150.84492 | 1, 7.0 | – | a layer below | cannot: platform to platform (Rooty Hill) |
+| K4 | -33.77167, 150.84454 | 1, 7.1 | – | a layer below | cannot: platform to platform (Rooty Hill) |
+
+**Melbourne** (pictures: `/private/tmp/claude-501/s/061021500201/scratchpad/n11/look-melbourne/<place>.png`)
+
+| place | at | joins, m | walkers a weekday | refused as, or kept by | verdict |
+|---|---|---|---|---|---|
+| B1 | -37.80147, 144.90199 | 2, 8.8 | 18,088 | the rest | cannot: platform to platform (Footscray) |
+| B2 | -37.83858, 144.99243 | 1, 6.9 | 13,439 | the rest | cannot: platform to platform (South Yarra) |
+| B3 | -37.83230, 144.69568 | 2, 7.6 | 11,584 | the rest | CAN, probably: a subway the map lacks (Tarneit: entrances in line either side, no bridge) |
+| B4 | -37.83857, 144.99228 | 2, 6.6 | 9,985 | the rest | cannot: platform to platform (South Yarra) |
+| B5 | -37.70084, 144.77373 | 1, 6.5 | 6,086 | the rest | cannot: verge into the station across a track; the footbridge 3 m off (Watergardens) |
+| B6 | -37.76887, 145.04541 | 2, 7.2 | 5,246 | the rest | cannot: platform to a stop on the track |
+| B7 | -37.91118, 145.10242 | 1, 7.3 | 4,521 | the rest | cannot: verge to platform across a track (Huntingdale) |
+| B8 | -37.91106, 145.10260 | 1, 9.3 | 4,521 | the rest | cannot: platform to a path across two tracks (Huntingdale) |
+| B9 | -37.90484, 145.00266 | 1, 9.0 | 2,755 | the rest | cannot: a stop on the track to the far platform |
+| B10 | -37.84951, 144.98987 | 1, 6.9 | 2,496 | the rest | cannot: platform to platform |
+| R1 | -37.86400, 144.89449 | 2, 6.4 | 70 | the rest | cannot: platform to the tracks |
+| R2 | -37.81203, 145.24902 | 2, 7.8 | 0 | level below | cannot: platforms in a trench (the picture predates the lowering) |
+| R3 | -37.91481, 145.37001 | 1, 1.4 | 2 | the rest | CAN: a road's level crossing, the street's crossing to its own footpath |
+| R4 | -37.98319, 145.06611 | 2, 7.0 | 0 | the rest | cannot: platform to platform in a trench |
+| R5 | -38.06557, 145.12012 | 2, 8.2 | 0 | level below | cannot: platform to platform in a trench |
+| R6 | -37.71463, 144.96052 | 2, 6.6 | 66 | the rest | cannot: platform to a stop on the track |
+| R7 | -37.72607, 145.06909 | 1, 8.4 | 0 | the rest | cannot: across a track to a stop on the other |
+| R8 | -37.85603, 145.01917 | 2, 7.0 | 19 | the rest | cannot: platform to platform |
+| R9 | -37.82757, 145.00759 | 2, 5.9 | 0 | the rest | cannot: platform to platform (Burnley) |
+| R10 | -37.91715, 145.03710 | 2, 7.0 | 688 | level below | cannot: platforms in a cutting (Moorabbin) |
+| R11 | -38.05351, 145.11674 | 1, 7.3 | 688 | level below | cannot: platforms in a trench |
+| R12 | -37.82191, 145.10202 | 2, 7.9 | 0 | level below | cannot: platforms in a trench (the picture shows the works) |
+| R13 | -37.84418, 145.07552 | 1, 8.9 | 63 | the rest | cannot: street footpath to platform across the track |
+| R14 | -37.82125, 145.02419 | 2, 3.9 | 0 | the rest | CAN: on a road bridge, just outside the carriageway's width |
+| R15 | -37.85027, 144.88512 | 1, 4.0 | 0 | the rest | yard: a paved workshop yard, rails set in it |
+| R16 | -37.92656, 144.98925 | 2, 7.5 | 0 | the rest | cannot: platform to platform |
+| R17 | -37.81881, 145.21411 | 1, 7.4 | 1,023 | level below | cannot: platforms in a trench |
+| R18 | -37.82297, 145.10047 | 2, 7.5 | 0 | level below | cannot: platforms in a trench (works) |
+| R19 | -37.71791, 144.92148 | 1, 6.4 | 361 | the rest | cannot: platform to platform |
+| R20 | -38.03660, 145.10763 | 2, 8.2 | 882 | level below | cannot: platforms in a trench |
+| R21 | -37.68031, 145.01431 | 2, 8.4 | 1,130 | the rest | cannot: platform to platform |
+| R22 | -37.83206, 144.69391 | 2, 7.6 | 8 | the rest | CAN, probably: Tarneit's subway, which the map lacks |
+| R23 | -37.84932, 145.04171 | 2, 6.0 | 0 | the rest | cannot: platform to a stop on the far track |
+| R24 | -37.86891, 145.06291 | 1, 7.6 | 0 | the rest | cannot: platform to platform |
+| R25 | -37.87595, 144.99524 | 1, 7.2 | 1,764 | the rest | cannot: platform to platform beside the footbridge |
+| R26 | -37.82656, 145.05845 | 2, 6.2 | 0 | level below | cannot: platforms in a cutting (Camberwell) |
+| R27 | -38.03634, 145.10748 | 1, 8.0 | 104 | level below | cannot: platforms in a trench |
+| R28 | -37.84775, 144.87968 | 1, 4.5 | 0 | the rest | yard: walkways in a stabling yard |
+| R29 | -37.80750, 144.94209 | 1, 6.9 | 0 | level below | cannot: platform to platform (North Melbourne) |
+| R30 | -38.02732, 145.10217 | 2, 7.2 | 0 | the rest | cannot: platform to platform |
+| K1 | -37.82479, 145.05393 | 1, 5.2 | – | a cutting | CAN: on the road over the cutting |
+| K2 | -37.93443, 145.03678 | 1, 7.7 | – | a cutting | cannot: platforms in a cutting (Moorabbin) |
+| K3 | -37.84177, 145.26800 | 1, 9.0 | – | a cutting | cannot: car park to platform (Bayswater) |
+| K4 | -37.84142, 145.26767 | 1, 8.3 | – | a cutting | cannot: footpath to platform (Bayswater) |
+| K5 | -37.79497, 144.93605 | 1, 5.0 | – | on a road bridge | cannot: platform to platform under CityLink (Macaulay) |
+| K6 | -37.84935, 145.01249 | 1, 6.2 | – | on a road bridge | CAN: tram stops in a junction on the road bridge |
+| K7 | -38.05325, 145.11668 | 1, 8.5 | – | a cutting+a layer below | cannot: platform to a stop on the track, in a trench (Chelsea) |
+
+`sep-<city>.json` holds the tests counted over the whole set and set against these verdicts.
+
+### Across water (2)
+
+Piers, quays and breakwaters already counted like bridges (ce0fbe8), and the distance stays 10 m. The new rule is in
+4d512aa: where both ends of a join are the bake's own street lines (`f`, `c`, `x`, `j`) and the water is a stream,
+drain or ditch, the join may cross where a carriageway (not in a tunnel) crosses that water within 10 m. The bake
+counts these as `loose joins across a creek where a street crosses it`: 1 in Sydney and 0 in Melbourne.
+
+The rule does not take back all eight that round 10 thought wrong to refuse:
+
+- The three that join a path to a street's footpath (Minnamurra Drive, Denman Parade, Cassia Street) are outside the
+  rule, since one end is a mapped path. They stay refused.
+- Of the five whose two ends are the bake's own, one comes back: Mitchell Street and Waters Road (−33.81875, 151.19665).
+- The other four cross a water line that no carriageway crosses anywhere in the map: Merlin and Hugh Terraces, both
+  sides of The Crescent, and Findon Road's ditch. The line stops short of the street, as a creek does where it goes
+  into a culvert, or runs beside the street. If the orchestrator wants them, the rule could also accept water whose
+  mapped line ends within 10 m of a carriageway, or a join between the two sides of one street.
+
+The 22 steps that run into the harbour stay refused.
+
+### The two island mends, measured (3)
+
+Mend 1 (`LINK_FOOT`) lays footpaths beside a link with no sidewalk tag that a street opens onto: a non-link way of
+classes 2 to 7 shares one of its inner vertices. Mend 2 (`CARRY_SIDEWALK`) walks from an untagged piece of a named
+street, through pieces of the same name and class within 60 m, to the nearest piece with sidewalk tags. It carries
+that piece's `no` and `separate` across, turned to the untagged piece's direction (a `yes` changes nothing, as an
+untagged piece gets footpaths anyway).
+
+| | Sydney m1 | Sydney m2 | Melbourne m1 | Melbourne m2 |
+|---|---|---|---|---|
+| ways the mend acts on (the bake's log) | 56 links, 6.4 km | 2,798 pieces, 311 km | 87 links, 7.4 km | 3,761 pieces, 315 km |
+| ways that gain a footpath; that lose all theirs | 42; 0 | 4; 1,487 | 80; 0 | 6; 1,615 |
+| footpath km more; less | 4.6; 0.2 | 8.3; 192.8 | 9.0; 0.4 | 5.5; 146.2 |
+| ways whose edge is walked now; no longer | 0; 2 | 973; 1 | 0; 4 | 823; 1 |
+| the base's pieces off the main one joined to it | 6, 7.98 km | 39, 117.0 km | 4, 1.12 km | 37, 13.6 km |
+| the base's pieces off the main one gone | 0 | 23, 1.07 km | 0 | 46, 1.55 km |
+| pieces off the main one that were not before | 1, 0.09 km | 40, 5.9 km | 7, 0.28 km | 49, 5.9 km |
+| marked stations, stops and wharves left with no walked link | 0 | 150 | 1 | 97 |
+| new dead ends | 1, 0.0 km | 317, 11.0 km | 4, 0.0 km | 300, 7.8 km |
+| node pairs whose walk is over 30.5 m longer | 49 of 47,390 (0.10%) | 23,452 of 421,141 (5.6%) | 402 of 117,847 (0.34%) | 35,571 of 589,460 (6.0%) |
+| not reached within 300 m more | 0 | 3,353 | 190 | 5,508 |
+| pairs whose walk is over 15 m shorter | 1,858 | 3,534 | 2,422 | 3,999 |
+
+The last five rows are the orchestrator's reader, from the base's tiles to the mend's. A "piece off the main one" is
+counted by my own reading of the tiles, which treats walking links as both ways.
+
+**Craigend Street and Bourke Street's end.** Each of M's two pieces was found in each run, node by node (within 0.6 m):
+
+- Craigend Street (Sydney, 40 nodes, 346 m off the main piece in the base): mend 1 joins it. 34 of its nodes are on
+  the main piece; the other 6 are gone where the footpaths beside the link were laid. Mend 2 leaves it off.
+- Bourke Street's end, by the Southern Cross Bridge's path (Melbourne, 21 nodes, 107 m off): mend 1 leaves it off.
+  Mend 2 removes it: none of its 21 nodes is left, because the bake's footpaths on that untagged piece of a street
+  tagged `separate` are no longer laid.
+
+**Mend 1** joins Craigend Street and five other pieces in Sydney. The largest is 6.7 km, 91 nodes. Its cost is small,
+with one exception:
+
+- In Sydney the worst walk is 50 m longer, at −33.94944, 151.10260. Walks grow over 30 m longer from 3 places.
+- In Melbourne, at the airport (−37.67527, 144.85198), 4 places can no longer reach nodes they reached within 50 m:
+  190 pairs. A link there was walked on its edge. With footpaths beside it, the edge is not walked, and the new
+  footpaths are not joined to the rest. That is also where most of Melbourne's 7 new small islands are.
+- Other places are 59 m and 56 m longer, at −37.81680, 144.85081 and −38.15249, 145.13248.
+
+**Mend 2 as built does more harm than good.** It removes Bourke Street's island, and it joins large pieces of mapped
+path in Sydney, to the riding edges it now walks. But it takes the bake's footpaths off 1,487 and 1,615 ways where the
+separately mapped sidewalk does not continue along the untagged piece. It also leaves 150 and 97 marked stops with no
+walked link, and lengthens one walk in seventeen by over 30 m. A narrower mend 2 would carry only `separate`, and only
+where a mapped path does run beside the untagged piece. That is a rule-1-like test I have not built.
+
+**Ten places at random for each mend**, drawn from the ways each mend changes (mend 1: the ways that gain a footpath;
+mend 2: the ways that lose all theirs). Each gives the place, the way, its name, its class, the footpath metres before
+and after, and whether any piece other than the main one lies within 15 m of the way, before and after. These are
+listed in `isl-sydney.json` and `isl-melbourne.json`:
+
+- Sydney, mend 1:
+  - −33.84935, 150.87688, Cowpasture Road's link (spelled "Cowpastrue" in the map), 0 → 76 m;
+  - −34.02768, 150.84165, a secondary link, 0 → 24 m;
+  - −33.91573, 150.90965, a primary link, 0 → 109 m;
+  - −33.93289, 151.18601, a tertiary link, 0 → 58 m, beside a 50 m piece off the main one, before and after;
+  - −33.86990, 151.21803, Sir John Young Crescent, 0 → 118 m, beside pieces of 119 m and 314 m off the main one,
+    before and after;
+  - −33.96327, 151.24639, Anzac Parade's link, 0 → 130 m;
+  - −33.86447, 151.09371, the Concord Road off-ramp, 0 → 48 m;
+  - −33.85063, 150.89605, a tertiary link, 0 → 25 m;
+  - −33.86393, 151.20471, a tertiary link, 0 → 44 m;
+  - −33.74343, 151.04728, a secondary link, 0 → 24 m.
+- Sydney, mend 2:
+  - −33.92495, 151.22764, Gardeners Road, 7 → 0 m;
+  - −33.69677, 150.88739, Boundary Road, 22 → 0 m;
+  - −33.76170, 151.24993, Darmour Avenue, 148 → 0 m;
+  - −33.76957, 151.29033, Adams Street, 2 → 0 m;
+  - −33.82881, 151.22164, Belgrave Street, 115 → 0 m;
+  - −33.95855, 151.03900, Weenamana Place, 116 → 0 m;
+  - −33.81471, 151.15367, Centennial Avenue, 29 → 0 m;
+  - −33.93290, 151.11004, Bexley Road, 4 → 0 m;
+  - −33.82636, 151.20548, Ernest Street, 19 → 0 m;
+  - −33.81951, 151.02196, James Ruse Drive, 25 → 0 m.
+- Melbourne, mend 1:
+  - −37.89722, 144.72800, Boardwalk Boulevard, 0 → 5 m;
+  - −37.83202, 144.67369, a secondary link, 0 → 171 m, which leaves pieces of 48 m and 11 m off the main one;
+  - −37.80164, 144.91453, a primary link, 0 → 50 m;
+  - −37.81824, 144.68115, a tertiary link, 0 → 53 m;
+  - −37.79898, 144.89253, Barkly Street, 0 → 2 m;
+  - −37.94940, 145.04593, the Nepean Highway's link, 0 → 37 m;
+  - −37.99086, 145.19824, a secondary link, 0 → 109 m;
+  - −37.71738, 144.69993, a tertiary link, 0 → 31 m;
+  - −38.12081, 145.34573, a tertiary link, 0 → 45 m, which leaves a 4 m piece off the main one;
+  - −37.71970, 144.71875, a tertiary link, 0 → 68 m.
+- Melbourne, mend 2:
+  - −37.81260, 144.94327, Dudley Street, 19 → 0 m;
+  - −37.72691, 145.05091, Kingsbury Drive, 21 → 0 m;
+  - −37.81342, 144.97384, Collins Street, 12 → 0 m;
+  - −37.80146, 144.87918, Sunshine Road, 3 → 0 m;
+  - −37.80547, 144.94409, Miller Street, 8 → 0 m;
+  - −38.10309, 145.37741, Smiths Lane, 10 → 0 m;
+  - −37.88696, 144.60905, Greens Road, 20 → 0 m;
+  - −37.85448, 145.05244, Burke Road, 7 → 0 m;
+  - −37.80412, 144.89891, Buckley Street, 16 → 0 m;
+  - −37.77934, 145.02614, Ravenscourt Place, 3 → 0 m.
+
+The reader's full output is in `read-m1-<city>.txt` and `read-m2-<city>.txt`, with the dead ends and the worst walks
+listed place by place.
+
+### A correction to round 10
+
+Round 10's "model's walkers" figures came from city5's own `w` column. Those are the bake's representative defaults,
+not M's model. The affected figures are:
+
+- the people-km on the water joins refused;
+- "the two busiest links closed carry 1,521 walkers a weekday each";
+- the people-km and links at 1,000 or more in the C, E and D tables;
+- "the busiest links C closes carry 1,521 walkers".
+
+This round's figures come from M's model on the fifth bakes (`bake17-city5/p`, the same geometry as city5).
+
+### What this changes for others
+
+- **`p` tiles:** nothing baked. A bake from 4d512aa with both flags off differs from one from ce0fbe8 in two ways.
+  Every link's id is new (once). One loose join comes back in Sydney (Mitchell Street and Waters Road) and none in
+  Melbourne. A sixth bake must be compared to city5 by place, not by id. The reader's match by tile and id will find
+  almost nothing in common.
+- **M:** ids now stay with their piece, so a key from one bake names the same piece in the next or is absent. Craigend
+  Street joins the main piece only with mend 1; Bourke Street's end leaves only with mend 2.
+- **R, L:** nothing new.
+- **The state:** unchanged since ce0fbe8; a state made before it still stops the build.
+
+### Open questions for the orchestrator
+
+1. **Across a track:** refuse the rest and E, but first take out:
+   - joins whose middle lies inside a building outline (concourses);
+   - joins whose two ends are the bake's own street lines (a street's level crossing);
+   - joins within a bridge carriageway's width plus 3 m, with neither end `covered=yes`;
+
+   and drop the cutting and lower-layer tests? That leaves 94% of Sydney's sample uncrossable, and 92 to 95% of
+   Melbourne's. It needs the building outlines in the state (they are there, `BLD`). Tarneit's subway is for the map.
+2. **Across water:** let a creek line that ends within 10 m of a carriageway count as crossed by it (four joins)?
+3. **The islands:** build mend 1 into the sixth bake, with the airport's case as a known cost? Mend 2 as built should
+   not go in. A narrower one would carry only `separate`, and only where a mapped path runs beside the untagged piece.
+   I could build and measure it next.
+4. **The sixth bakes:** `p` only, as `city6`, from a state made afresh, Melbourne first, when the orchestrator says so.
+   With which flags?
+
+The scripts are in the scratchpad's `n11/`, read only and run under `nice`:
+
+- `run11.py` and `run.sh`: the runs, with the flags from the environment;
+- `osmx.py` (in `n10/`): now with cutting and embankment;
+- `rail11.py`, `busy11.py`, `sheets11.py`, `look11.py`, `sep11.py` and `table11.py`: the rail joins;
+- `isl11.py`, `idcheck11.py` and `cranb11.py`: the mends, the ids and Cranbourne.
+
+Nothing is packed, pinned, pushed or merged.
