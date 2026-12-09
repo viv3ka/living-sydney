@@ -2658,6 +2658,39 @@ a switch, and measured each against the code with the two decisions above on (ha
   Then the reader's check against city7, with walks lengthened between a passage and the street above it counted
   apart from all others. I rebake it here from an archive before it goes to the model.
 
+**M's round twelve and N's city8, received** (7:06 am).
+- M ran 11ca25e on city7, two seeds in both cities (bake22-city7, hand-over d1be6fb). I checked it:
+  - the reviewer's write check passes all four writes, and the reports agree with the tiles;
+  - 225 tests pass from an archive;
+  - the network M wrote into is N's city7, with no file differing;
+  - on city7, Melbourne's 18 walking counts with no link are exactly the blind reader's 18, and Sydney's one is
+    Naremburn;
+  - walks from origins that join nothing are 286 a weekday in Melbourne and 702 in Sydney.
+- **Melbourne's figure is 1.6 by the kept rule.** The first seed's own figure is 1.603. That lies beyond 1.5's tenth by
+  more than a third of a tenth, so the kept figure moves. The second seed's 1.534 would have kept either figure.
+  The rules alone, fitted on the fifth network's loads, give 1.557; the seventh network raises the centre's scale by
+  3%. I follow the rule as written: the kept figure is 1.6, and the run on city8 can move it back only by the same
+  rule. Sydney's stays 0.7. Viveka's question on the wording now reads "1.6".
+- To the reviewer as round twelve. My questions:
+  - why Sydney's seeds label 86 links tied on one seed and estimated on the other, by whether a fraction of a walk
+    falls at the Craigend Road count;
+  - whether Arden's two halves and Grattan Street's 61215 and 61216, now on one link each, should be summed rather
+    than all kept out;
+  - why Melbourne's model run now holds 30 GB against 13.
+- To M: walks about a centre whose origin joins nothing are to be counted under `unjoined`. Also, say why no route
+  takes the steps at City Square, Man With The Donkey's entrance or Arden's steps, which count 1,000 to 1,900 a
+  day.
+- **City8** (N's 6cac032, from 5e26fd9; Sydney 9d1556aeba, Melbourne ea750b0a52) differs from city7 in 730 of
+  Sydney's 4,364 walking tiles and 1,049 of Melbourne's 3,769. The reader's check against city7:
+  - in Sydney, six small passage pieces are cut (0.17 km); in Melbourne none;
+  - no stop or station loses its walked link (three marks move 0.4 to 2.7 m);
+  - every walk over 30.5 m longer is between a passage and the street, or on a street tagged below the ground;
+  - stations.json changes one node at Marrickville and one at Showgrounds.
+- A finding: the passage rule also lays below ground the walked edges of streets tagged wholly below it. That is
+  0.37 km in Sydney, lengthening 915 pairs, among them a road under construction at a roundabout in the north-west.
+  To N: measure a narrower rule, paths only, beside the corner rule's three readings.
+- I am rebaking city8 here from an archive of 5e26fd9, the state made afresh. 324 bake tests pass from it.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
