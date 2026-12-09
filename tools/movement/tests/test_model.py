@@ -3150,14 +3150,51 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertIn(int(G.attach(p, k=2, reach=150.0)[0][0, 0]), (24, 25))          # the piece no walk can leave is nearest
         nodes, cost = G.attach(p, k=2, reach=150.0, among='main')
         self.assertTrue(bool(G.main()[nodes[0]].all())); self.assertEqual(int(nodes[0, 0]), 20); self.assertAlmostEqual(float(cost[0, 0]), 28.0)   # the lane's, 28 m
-        far = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=600.0, among='main')    # the main piece beyond reach: as before
-        self.assertIn(int(far[0][0, 0]), (24, 25))
+        far = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=600.0, among='main')    # the main piece beyond reach, within far:
+        self.assertEqual((int(far[0][0, 0]), int((far[0][0] >= 0).sum())), (20, 1))           # its nearest node, before any piece of its own
+        self.assertAlmostEqual(float(far[1][0, 0]), 28.0)
+        own = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=20.0, among='main')     # the main piece beyond far too: as before
+        self.assertIn(int(own[0][0, 0]), (24, 25))
         # a town the main piece does not reach keeps its own: a piece of four nodes 2 km off
         xy = [(25.0 * i, 0.0) for i in range(17)] + [(2000.0 + 25.0 * i, 0.0) for i in range(4)]
         town = net_of(xy, [(i, i + 1) for i in range(16)] + [(17 + i, 18 + i) for i in range(3)])
         Gt = A.Graph(town, 'walk', 'metric'); self.assertFalse(bool(Gt.main()[17:].any()))
         got = Gt.attach(np.array([[2030.0, 20.0]]), k=6, reach=150.0, among='main')[0][0]
         self.assertEqual(sorted(int(n) for n in got if n >= 0), [17, 18, 19, 20])
+
+    def test_the_main_piece_within_the_far_reach_comes_before_a_piece_of_its_own(self):
+        """The orchestrator's word on the joins (9 December 2026): where the main piece lies beyond reach (150 m) and within
+        the far reach (600 m), a cell joins its nearest node there before any piece of its own within reach."""
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(100.0, 400.0), (125.0, 400.0)]
+        net = net_of(xy, [(i, i + 1) for i in range(16)] + [(17, 18)]); G = A.Graph(net, 'walk', 'metric')
+        p = np.array([[110.0, 380.0]])
+        self.assertEqual(sorted(int(n) for n in G.attach(p, k=6, reach=150.0, far=600.0)[0][0] if n >= 0), [17, 18])     # without the pool
+        nodes, cost = G.attach(p, k=6, reach=150.0, far=600.0, among='main')
+        self.assertEqual(int(nodes[0, 0]), 4); self.assertTrue(bool((nodes[0, 1:] < 0).all())); self.assertAlmostEqual(float(cost[0, 0]), float(np.hypot(10.0, 380.0)))
+        self.assertEqual(sorted(int(n) for n in G.attach(p, k=6, reach=150.0, far=300.0, among='main')[0][0] if n >= 0), [17, 18])
+
+    def test_a_stop_joins_its_marked_nodes_on_the_main_piece_where_any_lie_within_reach(self):
+        """A stop's marked nodes on the main piece where any lie within reach, else all of them as before: a stop whose
+        marked nodes all lie off the main piece keeps its walks (Showgrounds Station and 95 stops lost them with the rule as
+        first built)."""
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        G = A.Graph(self.street(), 'walk', 'metric'); marked = np.array([6, 24, 25])
+        p = np.array([[172.0, 28.0], [175.0, 30.0]])
+        both = G.attach_marked(p[:1], marked, 40.0, k=4)[0][0]
+        self.assertEqual([int(n) for n in both if n >= 0], [24, 25, 6])                             # the island's nearest
+        on = G.attach_marked(p[:1], marked, 40.0, k=4, among='main')[0][0]
+        self.assertEqual([int(n) for n in on if n >= 0], [6])
+        off = G.attach_marked(p, np.array([24, 25]), 40.0, k=4, among='main')[0]
+        self.assertEqual(sorted(int(n) for n in off[0] if n >= 0) + sorted(int(n) for n in off[1] if n >= 0), [24, 25])   # all off: kept
+        seen = []
+        Gf = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(kw.get('among')) or 'ok')
+        for flag in (False, True):
+            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
+            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+        self.assertEqual(seen, [None, None, 'main', 'main'])
+        from modellib import doors as Dr
+        self.assertEqual(Dr.RULE, 'doors-3'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe())
 
     def test_a_large_buildings_ends_come_out_at_its_doors(self):
         from modellib import doors as Dr
@@ -3246,7 +3283,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertIn('ends_at_doors', inspect.signature(Pm.record).parameters)
         # the stops' fall-back joins the main piece only with the rule on
         seen = []
-        G = NS(attach_marked=lambda xy, marked, reach, k, fallback: seen.append(fallback) or 'ok')
+        G = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(fallback) or 'ok')
         for flag in (False, True):
             inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)

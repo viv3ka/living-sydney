@@ -336,11 +336,15 @@ class Graph:
     def attach(self, xy, k=6, reach=150.0, far=600.0, among=None):
         """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
         distance in the order of their keys (nearest). With a pool (pool: 'main'), the k nearest of the pool where any of it
-        lies within reach, else as without. Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is the
-        straight line)."""
+        lies within reach, else the pool's nearest within far, else as without. Returns (nodes (n, k) with -1 where none,
+        costs (n, k) in metres, which is the straight line)."""
         xy = np.asarray(xy, float).reshape(-1, 2)
         nodes, d = self.nearest(xy, k, reach, among)
-        if among is not None:
+        if among is not None:         # the pool within far before a piece of its own within reach (the joins' word, 9 December 2026)
+            none = np.nonzero(nodes[:, 0] < 0)[0]
+            if len(none):
+                n1, d1 = self.nearest(xy[none], 1, far, among); got = n1[:, 0] >= 0
+                nodes[none[got], 0] = n1[got, 0]; d[none[got], 0] = d1[got, 0]
             none = nodes[:, 0] < 0
             if none.any(): nodes[none], d[none] = self.nearest(xy[none], k, reach)
         none = nodes[:, 0] < 0
@@ -349,15 +353,20 @@ class Graph:
             nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
         return nodes, d
 
-    def attach_marked(self, xy, marked, reach, k=12, fallback=None):
+    def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None):
         """The nodes each stop joins the network at: the network's own nodes for it (marked: node indices the bake marks as a
         station entrance, a stop or a wharf), each given to the nearest of the points within reach, at no cost, so a trip
-        leaves by whichever is nearest its destination; a point that gets none joins as attach() would have it (fallback)."""
+        leaves by whichever is nearest its destination; with a pool (among: 'main'), a stop with any of its marked nodes in
+        the pool joins those alone; a point that gets none joins as attach() would have it (fallback)."""
         nodes = np.full((len(xy), k), -1, np.int64); cost = np.full((len(xy), k), np.inf)
         if len(marked) and len(xy):
             mk = marked[np.isin(marked, self.nodes)]
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
+            if among is not None and len(mk):
+                inp_ = np.zeros(self.n, bool); inp_[self.pool(among)[0]] = True; inp_ = inp_[mk]
+                has = np.zeros(len(xy), bool); has[j[inp_]] = True
+                keep = inp_ | ~has[j]; mk, j, d = mk[keep], j[keep], d[keep]
             o = np.lexsort((self.node_keys()[mk], d, j)); mk, j = mk[o], j[o]         # at one distance, by their keys (JOINS)
             rank = np.arange(len(j)) - np.searchsorted(j, j)
             keep = rank < k; nodes[j[keep], rank[keep]] = mk[keep]; cost[j[keep], rank[keep]] = 0.0

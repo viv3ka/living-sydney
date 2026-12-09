@@ -13,7 +13,12 @@ Airport's terminal cell joined only the forecourt's footpaths, a piece cut off f
 - where a large building has no such door, the nodes that stand in for its doors are the nearest of the main piece that are
   not on a service way's edges alone (a lane, a drive or an alley behind it: assign.Graph.lane_only), else the nearest of
   the main piece;
-- every other point joins the main piece's nearest nodes, as before.
+- every other point joins the main piece's nearest nodes, as before;
+- where the main piece lies beyond reach and within the far reach (600 m), a point joins its nearest node there before any
+  piece of its own (the orchestrator's word, 9 December 2026: 0.35% of Sydney's trip ends' weight and 0.49% of Melbourne's
+  joined only a piece the main one lay 150 m or more from);
+- a stop joins its marked nodes (assign.Graph.attach_marked) on the main piece where any lie within reach, else all of them
+  as before: with the main piece alone, Showgrounds Station and 95 stops whose marked nodes lie off it lost their walks.
 
 Riding joins as before: a rider leaves a bicycle at a rack, not a door.
 """
@@ -27,12 +32,14 @@ BUILDING_M2 = 2500.0     # a large building: its footprint a quarter of a 100 m 
 DOOR_ON_M = 1.5          # an entrance is a building's door where it lies this near the building's outline
 DOOR_REACH_M = 30.0      # a door joins the main piece at its nearest node within this
 NOT_DOORS = ('emergency', 'service', 'garage', 'parking')    # entrance=* values that are not where people come out
-RULE = 'doors-2'
+RULE = 'doors-3'
+READ = 'doors-2'         # what reading the extract rests on (read's cache), unchanged by the rule's later steps
 
 
 def describe():
-    return (f'{RULE}: the main piece within reach; in a building of {BUILDING_M2:.0f} m2 or more, at its doors (within {DOOR_ON_M} m of '
-            f'its outline, not {", ".join(NOT_DOORS)}) joined within {DOOR_REACH_M:.0f} m, else at the nearest nodes off its lanes')
+    return (f'{RULE}: the main piece within reach, else its nearest node within 600 m; in a building of {BUILDING_M2:.0f} m2 or more, at '
+            f'its doors (within {DOOR_ON_M} m of its outline, not {", ".join(NOT_DOORS)}) joined within {DOOR_REACH_M:.0f} m, else at '
+            f'the nearest nodes off its lanes; the stops at their marked nodes on the main piece where any lie within reach')
 
 
 class Doors:
@@ -98,7 +105,7 @@ def read(city, root=N.ROOT):
     and the rule."""
     pbf = os.path.join(root, '.geo', city, 'osm', 'city.osm.pbf')
     if not os.path.exists(pbf): raise SystemExit(f'no {pbf}: the doors are read from the city\'s extract')
-    key = N.digest(os.path.getsize(pbf), int(os.path.getmtime(pbf)), RULE, BUILDING_M2, DOOR_ON_M, NOT_DOORS)
+    key = N.digest(os.path.getsize(pbf), int(os.path.getmtime(pbf)), READ, BUILDING_M2, DOOR_ON_M, NOT_DOORS)
     cache = os.path.join(N.work_dir(city, root), f'doors-{key}.pkl')
     if os.path.exists(cache):
         with open(cache, 'rb') as f: b, xy, on = pickle.load(f)
