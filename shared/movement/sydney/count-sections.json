@@ -1,5 +1,5 @@
 {
- "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model sets the count against the walking link whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. A count with no section is one no walking link carries, and stays out of the fit.",
+ "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model reads the way from the bake's extract and sets the count against the walking link lying along it, on its level, whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. Each point lies at least 2 m inside its link's ends, or at the middle of a link shorter than 4 m. A count with no section is one no walking link carries, and stays out of the fit.",
  "by": "workstream M, from the reader's verdicts on the 41 counts looked at blind on 9 December 2026",
  "counts": {
   "cos-walking-count-surveys:21": {

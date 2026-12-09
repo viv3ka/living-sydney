@@ -3777,28 +3777,55 @@ class CountSections(unittest.TestCase):
         self.assertEqual(links, []); self.assertTrue(way.endswith('no walking link on its side within 8 m'), way)
 
     def test_a_kept_section_sets_a_count_against_its_judged_link(self):
-        """A count the rules get wrong is set against its kept sections: for each, the walking link whose drawn line passes
-        nearest its point within 2 m, a tunnel's too (the Elizabeth Street subway's counts); a point with no link that near
-        leaves the count no link, the way named; a count whose sections are none is kept out, no walking link carrying it."""
+        """A count the rules get wrong is set against its kept sections: for each, of the walking links lying along its
+        OpenStreetMap way on the way's level, the one whose drawn line passes nearest its point within 2 m, a tunnel's too
+        (the Flinders Street underpass's counts); a point with no such link that near, or a way the bake's extract lacks,
+        leaves the count no link, the way named; a count whose sections are none is kept out, no walking link carrying it.
+        Round twelve: the point alone had found the link, and the way was never read. The report lists each section whose
+        point lies within 1.5 m of another walking link, and each whose way the extract lacks."""
         from modellib import counts as Cn
         net = self.ladder(flags={5: N.TUNNEL})                                   # the footpath at 2.4 a tunnel
-        self.assertEqual(Cn.KEPT_M, 2.0)
-        K = lambda *pts: {'sections': [{'way': 7, 'point': list(q)} for q in pts], 'reason': 'r', 'judged': 'judged from the source and the aerial, 9 December 2026'}
-        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]], sections=K((5.0, 0.4), (-12.0, 2.3)))
-        lost = self.site('t:2', on=None, src='com-pedestrian-hourly', sections=K((5.0, 9.0)))
+        self.assertEqual((Cn.KEPT_M, Cn.WAY_M, Cn.NEAR_ANOTHER_M), (2.0, 0.5, 1.5))
+        row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        ways = {7: (row(0.0), False, False), 8: (row(2.4), False, True), 10: (row(2.4), False, False), 11: (row(0.0), True, False)}
+        K = lambda *wp: {'sections': [{'way': w, 'point': list(q)} for w, q in wp], 'reason': 'r', 'judged': 'judged from the source and the aerial, 9 December 2026'}
+        # the point at north 0.9 lies nearer the footpath at 1.5 (0.6 m) than its way's at 0 (0.9 m): the way decides
+        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]], sections=K((7, (5.0, 0.9)), (8, (-12.0, 2.3))))
+        ground = self.site('t:4', on=None, src='com-pedestrian-hourly', sections=K((10, (-12.0, 2.45))))     # the tunnel's link lies along it, off its level
+        lost = self.site('t:2', on=None, src='com-pedestrian-hourly', sections=K((7, (5.0, 9.0))))
+        missing = self.site('t:5', on=None, src='com-pedestrian-hourly', sections=K((99, (5.0, 0.0))))
+        bridge = self.site('t:6', on=None, src='com-pedestrian-hourly', sections=K((11, (5.0, 0.0))))         # a bridge's way over a link on the ground
         none = self.site('t:3', on=None, src='com-pedestrian-hourly', sections={'sections': [], 'reason': 'a cycleway closed to walking', 'judged': 'j'})
-        Cn.match(net, [s, lost, none], self.G, graphs=None)
+        Cn.match(net, [s, ground, lost, missing, bridge, none], self.G, graphs=None, ways=ways)
         self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [102, 105]); self.assertIsNone(F.kept_out(s))
         self.assertEqual(s.way, 'its kept sections (count-sections.json)')
+        self.assertEqual([int(net.id[i]) for i, _ in ground.links], [106])
         self.assertEqual(lost.links, []); self.assertIn('OpenStreetMap way 7', lost.way)
+        self.assertEqual(missing.links, []); self.assertIn('99 (not in the extract)', missing.way)
+        self.assertEqual(bridge.links, [])
         self.assertEqual((none.links, F.kept_out(none), none.way), ([], Cn.KEPT_WHY, 'kept: a cycleway closed to walking'))
         self.assertEqual(Cn.unmatched([none])[0]['why'], Cn.KEPT_WHY)
+        look = Cn.kept_look([s, ground, lost, missing, bridge, none])
+        self.assertEqual(look['sections'], 6); self.assertEqual([(r['id'], r['way']) for r in look['wayNotFound']], [('t:5', 99)])
+        self.assertEqual([(r['id'], r['way'], [(o['link'], o['metres'], o['alongTheWay']) for o in r['others']]) for r in look['nearAnother']],
+                         [('com-transport-activity-counts:1:walk', 7, [('0_0:104', 0.6, False), ('0_0:105', 1.5, False)]),
+                          ('com-transport-activity-counts:1:walk', 8, [('0_0:106', 0.3, False), ('0_0:103', 0.8, False)]),
+                          ('t:4', 10, [('0_0:105', 0.05, False), ('0_0:103', 0.95, False)]), ('t:6', 11, [('0_0:102', 0.0, False), ('0_0:104', 1.5, False)])])
         # read from the city's file; every kept count is one counts.json holds, its sections a way and a point in the city
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
         json.dump({'sources': [{'id': 'com-pedestrian-hourly'}], 'sites': [{'id': 'p:1', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}, {'id': 'p:2', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}]},
                   open(os.path.join(tmp, 'shared', 'movement', 'x', 'counts.json'), 'w'))
-        json.dump({'counts': {'p:2': K((1.0, 2.0))}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-sections.json'), 'w'))
-        self.assertEqual([s.sections for s in Cn.load('x', tmp)[0]], [None, K((1.0, 2.0))])
+        json.dump({'counts': {'p:2': K((7, (1.0, 2.0)))}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-sections.json'), 'w'))
+        self.assertEqual([s.sections for s in Cn.load('x', tmp)[0]], [None, K((7, (1.0, 2.0)))])
+        # the ways from the bake's extract, every way it holds named or not, by its id
+        import pickle, shapely
+        from modellib import ways as Wy
+        self.assertEqual(Wy.section_ways('x', [7], tmp), {})                    # no extract on disk
+        os.makedirs(os.path.join(tmp, '.geo', 'x', 'osm'))
+        road = lambda w, br, tn, name='': (shapely.LineString([(0, 0), (10, 0)]), 7, False, br, tn, '0', name, '', '', '', '', '', 'footway', '', '', {}, (w, {}))
+        pickle.dump({'road': [road(7, False, False), road(8, True, False, 'Bridge Walk'), road(9, False, True)]}, open(os.path.join(tmp, '.geo', 'x', 'osm', 'layers.pkl'), 'wb'))
+        got = Wy.section_ways('x', [7, 9, 99], tmp)
+        self.assertEqual({w: (v[0].tolist(), v[1], v[2]) for w, v in got.items()}, {7: ([[0.0, 0.0], [10.0, 0.0]], False, False), 9: ([[0.0, 0.0], [10.0, 0.0]], False, True)})
         for city in ('melbourne', 'sydney'):
             KS = json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'count-sections.json')))['counts']
             ids = {s['id'] for s in json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'counts.json')))['sites']}

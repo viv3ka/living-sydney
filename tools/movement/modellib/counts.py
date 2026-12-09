@@ -46,7 +46,8 @@ pair (`carriers`): before, it was set against whatever link of its kind lay next
 
 Where a reader judged the rules wrong for a count (the 41 looked at blind on 9 December 2026), its right sections are kept
 in count-sections.json, each by its OpenStreetMap way and a point on it, and set in place of what the rules give
-(`kept_sections`); a count no walking link carries is kept out.
+(`kept_sections`): the walking link along that way, on its level, nearest the point; a count no walking link carries is
+kept out.
 
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
@@ -134,9 +135,16 @@ LINES = {'kinds': 'record', 'stretch': LINE_STRETCH_M}
 LINE_KINDS = ('record', 'any')
 # A kept section (the orchestrator's round eleven): where the reader of the 41 counts judged the rules wrong, the right
 # section is kept in shared/movement/<city>/count-sections.json, named by its OpenStreetMap way and a point on it, so that
-# it outlives a rebake's new ids. The network's links carry no way, so the point finds it: the walking link whose drawn
-# line passes nearest it, within KEPT_M. A count whose sections are none is one no walking link carries, kept out.
+# it outlives a rebake's new ids. The network's links carry no way, so the way is read from the bake's extract
+# (`ways.section_ways`), and a section takes only a walking link lying along it, every vertex within WAY_M of the way's
+# line, on its level (a tunnel's or a bridge's way a tunnel's or a bridge's link, a way on the ground a link on the ground):
+# of those, the one whose drawn line passes nearest the point, within KEPT_M (round twelve, 10 December 2026: the point
+# alone found the link, and four of the fifteen points lay within 2 m of another link). A count whose sections are none is
+# one no walking link carries, kept out. The report lists every section whose point lies within NEAR_ANOTHER_M of another
+# walking link, and every section whose way the extract lacks.
 KEPT_M = 2.0
+WAY_M = 0.5
+NEAR_ANOTHER_M = 1.5
 KEPT_WHY = 'no walking link carries what it counts'
 
 
@@ -323,11 +331,11 @@ def line_rule(lines=None):
     return {'kinds': r['kinds'], 'stretch': float(r['stretch'])}
 
 
-def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None):
+def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None, ways=None):
     """Give each site its links (indices into net) and how far its point lies from them. Sites with no link within reach keep
     none. Each runs along the way its source gives (`ways.way`: the street it names, the directions it counts, the streets
     it lies between), the nearest link's only where the source says nothing; `s.way` says which. `lines` the count lines'
-    variant (`line_rule`)."""
+    variant (`line_rule`); `ways` the kept sections' ways (`ways.section_ways`)."""
     kd = cKDTree(net.mid.astype(np.float64)); kname = np.array(N.KINDS, object)
     on_route = on_routes(net, graphs); rule = line_rule(lines)
     for s in sites:
@@ -409,31 +417,57 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None):
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
-    kept_sections(net, sites, grid, kd)
+    kept_sections(net, sites, grid, kd, ways)
     return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
 
 
-def kept_sections(net, sites, grid, kd=None):
+def kept_sections(net, sites, grid, kd=None, ways=None):
     """Each site with kept sections (count-sections.json) set against them in place of what the rules gave: for each
-    section the walking link whose drawn line passes nearest its point, within KEPT_M, a tunnel's or a spur's alike
-    (the sections are judged); none found, and the site has no link, the section named in its `way`. A site whose
-    sections are none is kept out (KEPT_WHY)."""
-    kd = kd if kd is not None else cKDTree(net.mid.astype(np.float64))
+    section, of the walking links lying along its OpenStreetMap way (`ways`: {way: (line, bridge, tunnel)}) on its level,
+    the one whose drawn line passes nearest its point, within KEPT_M, a tunnel's or a spur's alike (the sections are
+    judged); none found, or the way not in the extract, and the site has no link, the section named in its `way`. A site
+    whose sections are none is kept out (KEPT_WHY). Each section's look (`s.kept_look`): the link taken, and every other
+    walking link within NEAR_ANOTHER_M of its point."""
+    import shapely
+    kd = kd if kd is not None else cKDTree(net.mid.astype(np.float64)); ways = ways or {}
+    bridge = (net.d[:, 1] & N.BRIDGE) > 0
     for s in sites:
         K = getattr(s, 'sections', None)
         if K is None: continue
-        s.kept = None; s.none = None; s.links = []
+        s.kept = None; s.none = None; s.links = []; s.kept_look = []
         if not K['sections']: s.kept = KEPT_WHY; s.way = f"kept: {K['reason']}"; continue
         got, lost = [], []
         for x in K['sections']:
-            q = np.array(grid.fwd(*x['point']), float)
+            q = np.array(grid.fwd(*x['point']), float); look = {'way': int(x['way']), 'link': None}; s.kept_look.append(look)
             near = np.array(kd.query_ball_point(q, 300.0), int); near = near[net.walk[near]] if len(near) else near
-            if not len(near): lost.append(x['way']); continue
-            dd, _ = _seg_dist(net, near, q); k = int(np.lexsort((net.id[near], dd))[0])
-            (got.append(int(near[k])) if dd[k] <= KEPT_M else lost.append(x['way']))
-        if lost: s.way = f"its kept sections; none within {KEPT_M:.0f} m of the point on OpenStreetMap way {', '.join(map(str, lost))}"; continue
+            dd = _seg_dist(net, near, q)[0] if len(near) else np.zeros(0)
+            w = ways.get(int(x['way']))
+            if w is None: look['found'] = False; lost.append(f"{x['way']} (not in the extract)"); continue
+            line, on_bridge, in_tunnel = w; look['found'] = True; wl = shapely.LineString(line)
+            along = np.array([bool(net.tunnel[i]) == in_tunnel and bool(bridge[i]) == on_bridge
+                              and shapely.distance(wl, shapely.points(net.line(i).astype(np.float64))).max() <= WAY_M for i in near], bool)
+            ok = along & (dd <= KEPT_M); taken = -1
+            if ok.any():
+                k = np.nonzero(ok)[0]; taken = int(near[k[np.lexsort((net.id[near[k]], dd[k]))[0]]]); got.append(taken)
+                look.update(link=net.ref(taken), metres=round(float(dd[near == taken][0]), 2))
+            else: lost.append(str(x['way']))
+            look['others'] = [{'link': net.ref(int(near[m])), 'metres': round(float(dd[m]), 2), 'alongTheWay': bool(along[m])}
+                              for m in np.argsort(dd, kind='stable') if dd[m] <= NEAR_ANOTHER_M and int(near[m]) != taken]
+        if lost: s.way = f"its kept sections; none within {KEPT_M:.0f} m of the point along OpenStreetMap way {', '.join(lost)}"; continue
         s.links = [(i, 1.0) for i in sorted(set(got))]; s.way = 'its kept section' + ('s' if len(s.links) > 1 else '') + ' (count-sections.json)'
         p = np.array(grid.fwd(s.lon, s.lat), float); s.dist = float(_seg_dist(net, [i for i, _ in s.links], p)[0].min())
+
+
+def kept_look(sites):
+    """For the report: every kept section whose point lies within NEAR_ANOTHER_M of another walking link, and every one whose
+    way the bake's extract lacks."""
+    out = {'sections': 0, 'within': NEAR_ANOTHER_M, 'nearAnother': [], 'wayNotFound': []}
+    for s in sites:
+        for look in getattr(s, 'kept_look', None) or []:
+            out['sections'] += 1; row = {'id': s.id, 'name': s.name} | look
+            if not look.get('found', True): out['wayNotFound'].append(row)
+            elif look.get('others'): out['nearAnother'].append(row)
+    return out
 
 
 def carriers(sites, graphs=None):

@@ -110,7 +110,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     # the sites first: the walks about a centre's scale reaches as far as the fit's sites do (decision 10), and its knots
     # are read from them before any load is laid
     sites, _ = Cn.load(city)
-    sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines)
+    ways = Wy.section_ways(city, [x['way'] for s in sites if s.sections for x in s.sections['sections']], getattr(inp, 'root', None) or N.ROOT)
+    sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines, ways=ways)
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)
@@ -154,10 +155,13 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'underAFiftieth': len(forms['underAFiftieth']), 'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
-                              'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
+                              'unmatched': Cn.unmatched([s for s in sites if s.mode == mode]), 'keptSections': Cn.kept_look([s for s in sites if s.mode == mode])}
         if mode == 'walk': rep['modes'][mode]['nearTheHalf'] = near_the_half(T, inp, fitset, T.apart)
         rate = centre_rate(forms, infos.get('walk.centre') or {})
         if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = sentence_figure(city, rate, inp, parameters and not box_only)
+        ks = rep['modes'][mode]['keptSections']
+        for k in ks['wayNotFound']: print(f"{mode}: a kept section's way is not in the bake's extract: {k['name'][:50]} (way {k['way']})")
+        for k in ks['nearAnother']: print(f"{mode}: a kept section's point lies within {ks['within']} m of another walking link: {k['name'][:50]} (way {k['way']}: " + ', '.join(f"{o['link']} {o['metres']} m{' along the way' if o['alongTheWay'] else ''}" for o in k['others']) + ')')
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; " + (u['why'] if u.get('why') else f"nearest {u['metres']} m") + ')')
         print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
