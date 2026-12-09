@@ -3816,3 +3816,501 @@ The scripts are in the scratchpad's `n13/`:
 The tests are in `tools/bake/tests/test_join_apart.py`.
 
 Nothing is packed, pinned, pushed or merged.
+
+## 9 December 2026: the sixth bakes (city6), each rule measured, and what the refusals cost
+
+The orchestrator gave the word for the sixth bakes with the rules of round 13 decided (its questions 1 to 8). Both are
+baked beside the fifth, `p` tiles only, from a state made afresh, Melbourne first:
+`web/public/melbourne/city6` (version 78e10be367) and `web/public/sydney/city6` (version de9dc4fbcc). Nothing is packed, pinned,
+pushed or merged.
+
+In the bake: the ids of 09a7474, the creek rule, the refusal of loose joins across a railway's track, the water rule, mend 1
+with its guard, the twins' pass, and `join_apart` for pieces of 1 km or more and for any piece that holds a station's, stop's
+or wharf's node. Off: `CARRY_SIDEWALK` (both mends 2), pieces under 1 km, the closed-ground footpaths of item 7 and the car
+parks of item 8.
+
+| Commit | What |
+|---|---|
+| be21341 | a loose join across a railway's track refused unless it is a crossing; one a station's node needs laid back (`LOOSE_RAIL`, `rail_judge`, `rail_stations`) |
+| 2a05c0f | a creek whose line ends within 10 m of a carriageway counts as crossed by it (`CREEK_END`); the water rule behind `LOOSE_WATER` |
+| 799d253 | mend 1: footpaths for a link a street meets between its ends, unless they would cut something off (`LINK_FOOT`, its guard in `build`) |
+| eee7ec9 | the narrower mend 2 behind `CARRY_NARROW` (only `separate`, only beside a mapped path), off |
+| 99e61c3 | the twins' pass: the less particular of two walking links on one piece dropped, its facts carried (`TWINS`, `drop_twins`) |
+| e6c6f47 | `join_apart` on for pieces of 1 km or more; a join may end on a class 5 street's middle where a path ends there |
+| cf84e3d | the loose joins the water rule refuses, counted for the log |
+| 7593e56 | a walk-only twin riders would walk across (`push_gaps`) counts as two-way, so both directions are kept |
+| c74120a, 2e6273f | `KEEP_CUT` built and reverted: the orchestrator chose to list the seven pieces rather than widen the station rule |
+| 1c24862 | a mapped ford (a `ford` tag on a node or way within 10 m) counts as a crossing for the water rule; the extract keeps fords |
+| 695be7a | `APART_STATIONS`: a piece of any length holding a station's, stop's or wharf's node (marked, or listed in stations.json) is joined |
+| 5594123 | the closed-ground rule left out for such a piece (State Library station's steps beside cycleways tagged `foot=no`) |
+| 5b5cbe7, 6312160 | rule 1's dead-end guard counts the nodes the links left lead to (twins are one way on), and links as built, as before |
+| (last) | this note |
+
+The tests: 281 in `tools/bake/tests`, all pass.
+
+### base6 is city5
+
+`base6` is the sixth bake's code with every rule added since ca5f5fc switched off (`LOOSE_WATER`, the creek rules, `LOOSE_RAIL`,
+`LINK_FOOT`, `TWINS`, `JOIN_APART`). Compared tile by tile, by ends, length and every attribute but the id, it is city5 link for
+link in both cities: no tile differs; 4,119,760 links in Melbourne and 2,392,613 in Sydney. Its stations.json is city5's.
+
+### The state
+
+Made afresh from the extract (`paths.py state`), with two layers the fifth did not have: station entrances and platforms
+(already in round 10) and fords (1c24862). The state with fords differs from the one without only in the water crossings.
+
+### The three checks
+
+**Rule 1 alone, from every place.** The orchestrator's reader from a run with rule 1 off to one with it on, all else as in
+the bake but the car park rule (off in both, as its pieces are known):
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| sides of service ways dropped (a mapped path beside) | 2,951 | 1,475 |
+| sides kept: a dead end without it | 462 | 351 |
+| sides kept: a longer walk without it | 534 | 315 |
+| sides kept: a station, stop or wharf on it | 7 | 6 |
+| links closed to walking | 11,480 (240.2 km) | 5,876 (140.4 km) |
+| places measured from (every one) | 8,997 | 5,054 |
+| pairs of places measured | 2,056,992 | 903,827 |
+| pieces cut from the main one | 0 | 0 |
+| new dead ends | 1 (7 m, below) | 0 |
+| walks more than 30.5 m longer | 0 | 0 |
+| the worst pair from each place: nine in ten within | 20.2 m | 19.8 m |
+| marked nodes with no walked link after | 0 | 0 (the reader counts one, a stop moved 1 cm by a cut, walked by four links after) |
+
+The first run of the round left new dead ends by the reader's count: 88 in Melbourne and 17 in Sydney, each about a metre
+long. Each was a node where a path and the drive's edge ran as two lines on one piece (twins). The guard counted two links
+there and saw no dead end; the twins' pass then made them one. Every one was a dead end in city5 already, by its twin, but the
+reader rightly counts it. 6312160 counts the links left by the nodes they lead to; with that, the reader finds none in Sydney and one in Melbourne: a 7 m path stub in a turning bay at the end of a service
+way (-38.13346, 145.32578), drawn twice and a dead end in city5 too. With rule 1 off, the loose-join step joins its end
+6.4 m to the drive's edge; with it on, the edge is not walked and nothing else lies within reach. Nothing is cut there and no
+walk is longer, so I judged the check met and went on to the bake; if you read it otherwise, city6 stands beside city5 and
+a `p`-only bake takes half an hour. (5b5cbe7 alone also counted the links as built by their nodes, and so skipped a node
+whose two links, a drive's two edges, lead to one node, which the guard as before joined to a path near: 13 tips in Sydney,
+0.6 km, eleven of them joined in city5. 6312160 counts the links as built, as before.)
+
+**Marked nodes.** City5 to city6: no marked station, stop or wharf is left with no walked link, in either city.
+Check14 counts 19,922 marked nodes in Melbourne and 23,947 in Sydney, none without a walking link before or after. The reader counts one node in each city as marked before and with no walked link after. Each is a node that moved, not one lost: in Melbourne a stop's node at -37.78149, 144.77329, 0.19 m off under a new key; in Sydney the node Revesby Station lists for its Marco Avenue lift, now its neighbour 0.65 m off
+(stations.json, below).
+
+**Pieces cut off the main one.** City5 to city6, the pieces off the main one that held nodes on it: in Melbourne one, Bayswater's 53.8 m (9 nodes); in Sydney six: the bush track's 342.8 m, Katoomba's 18.5 m, St Peters' 13.0 m and 12.0 m, and Erskineville's 10.2 m and 4.5 m. These are the
+seven the orchestrator chose to list rather than widen the station rule (below).
+
+### City6 beside city5, and the reader from base6 to city6
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| version (meta.json `v`), city5 to city6 | 336fb7b6ef to 78e10be367 | d47993cb3b to de9dc4fbcc |
+| the bake, `p` only at nice 15 | 43 min 56 s, 17.6 GB at most | 33 min 4 s, 10.4 GB at most |
+| `p` tiles, every one differing from city5's | 3,769 | 4,364 |
+| meta.json | differs in `v` alone | differs in `v` alone |
+| every other file | city5's byte for byte | city5's byte for byte, but stations.json |
+
+**Sydney's stations.json** differs from city5's in one node. For Revesby Station's Marco Avenue lift it lists node
+134090097 where city5 listed 705111162, 0.65 m away (-33.95233, 151.01534). The rail refusal took off a 7.7 m loose join
+across the track at 705111162. Left with two links, that node was merged into its line, and the nearest station node to
+the entrance is now its neighbour. Revesby keeps its four nodes. Melbourne's stations.json is city5's.
+
+**The orchestrator's reader, base6 to city6** (`n9/beside_check2.py`, from every place a closed link met the rest, to
+every node within 250 m):
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| links walked, base6 to city6 | 3,515,087 to 3,339,055 | 2,017,281 to 1,957,655 |
+| km walked | 64,400.6 to 63,922.0 | 51,476.3 to 51,340.3 |
+| closed to walking, by tile and id | 1,506 links, 44.5 km | 1,149 links, 35.7 km |
+| gone by id, a walked link on the same two ends after (twins) | 176,865 | 60,104 |
+| the main piece, km | 63,215.5 to 62,867.4 | 50,309.5 to 50,373.4 |
+| pieces cut from it | 1, 0.054 km (Bayswater) | 6, 0.401 km (the six above) |
+| places measured from | 1,415 | 1,179 |
+| pairs of places | 298,330 | 177,272 |
+| new dead ends | 197, 2.9 km, median 10 m | 270, 2.9 km, median 6 m |
+| pairs more than 30.5 m longer | 13,140 (4.40%) | 16,897 (9.53%) |
+| of them, not reached within 300 m more | 242 | 2,319 |
+| pairs more than 15 m shorter | 3,598 | 2,369 |
+| the worst pair from each place: nine in ten within | 91.0 m | 85.2 m |
+| places whose worst pair is more than 30.5 m longer | 293 (187 of them new dead ends) | 352 (233) |
+| leaving out new dead ends at both ends: nine in ten within | 21.5 m | 33.2 m |
+
+Which rule makes each of those places' worst walk longer: the walk from the place to its worst node, in each of the step
+runs in turn (`n14/trace14.py`), charged to the step that lengthens it most:
+
+| the step | Melbourne | Sydney |
+|---|---:|---:|
+| the water rule | 8 | 33 |
+| the rail refusal | 264 | 316 |
+| mend 1 | 16 | 3 |
+| the twins' pass | 0 | 0 |
+| `join_apart` | 0 | 0 |
+| full2 to the bake: rule 1's guard as changed (5b5cbe7, 6312160) | 5 | 0 |
+
+The water rule's worst are the bush track's creek (-33.96226, 150.96810) and an 8.6 m join across a creek at
+-37.71208, 144.92932, both now unreached, and a creek at -33.72085, 151.09750, where a 14 m walk becomes 591 m. The rail
+refusal's are the seven pieces and the stations above.
+
+**The guard's five.** Five places in Melbourne, within 80 m of one another by -37.8129, 145.1404, have walks 52 to 61 m
+longer than in city5 (77 m to 130 m, 109 m to 170 m). City5's rule 1 kept one edge of each of three short service ways
+walked there, joined to a path's end by a 2 m link. The bake's drops them all, and the 2 m link with them. With rule 1 off the same walks are 130 m
+and 162 m, so rule 1 alone lengthens them by 0 to 8.5 m, which is why the check of rule 1 alone passed. I have not mended
+it: it is the only place the changed guard lengthens a walk by more than 30.5 m, and the guard is the orchestrator's to
+judge.
+
+**Riding, base6 to city6** (`n14/ride14.py`). Of 1,260,253 ridden node pairs in Melbourne and 816,723 in Sydney, 241
+(5.96 km) and 180 (4.05 km) are not ridden after:
+
+- Riders rode 55 and 49 of them. Each is still ridden between its ends within 1.5 times its length and 5 m; a join cut it.
+- Riders pushed their bikes across the other 186 and 131 (0.94 and 0.69 km, a few metres each). 76 and 53 are ridden that
+  way after. The other 110 and 78 lose the push.
+
+By the step that first takes the link from riders:
+
+| the push lost by | Melbourne | Sydney |
+|---|---:|---:|
+| the water rule | 0 | 8 |
+| the rail refusal | 13 | 14 |
+| mend 1 | 36 | 14 |
+| full2 to the bake (rule 1's guard) | 56 | 38 |
+| not traced (a link of the same length is ridden or pushed there still) | 5 | 4 |
+
+Rule 1's are its connectors: unmapped links of a metre or a few from a path's end to the drive's edge, dropped with the
+edge. City5's rule 1 dropped 4,760 connectors in Melbourne and the bake drops 4,891. Mend 1's are at its links. At
+-37.81680, 144.85022 the footpaths at a 9 m crossing's ends were ridden in base6 and only walked after mend 1, so riders no
+longer push across the crossing between them. Nine pairs in each city lose a direction. I traced every one listed (eight
+in Melbourne, five in Sydney): each is ridden both ways between the same two nodes in city6, at the length it had in
+base6; a join cut its edge in two.
+
+### Each rule's count, scratch beside the bake
+
+Each rule's own count from the bake's log, beside the same count in the scratch runs:
+
+- **The step runs** add the rules one at a time, in the bake's order: water (c1), rail (c2), mend 1 (c3), twins (c4).
+  Each count below comes from the step that adds its rule. Sydney's water step predates the fords (1c24862).
+- **full2** adds `join_apart`.
+- **What full2 lacks**: all of these runs predate rule 1's guard as changed (5b5cbe7, 6312160) and the closed-ground
+  exemption (5594123). Those two account for every difference between full2 and the bake.
+
+| Count | Melbourne: step | full2 | bake | Sydney: step | full2 | bake |
+|---|---:|---:|---:|---:|---:|---:|
+| water: loose joins refused | 8 | 8 | 8 | 47 | 44 | 44 |
+| water: across a creek a street crosses | 0 | 0 | 0 | 1 | 1 | 1 |
+| water: across a creek whose line ends by a street | 0 | 0 | 0 | 2 | 2 | 2 |
+| track: refused, on the ground | 150 | 150 | 150 | 172 | 172 | 172 |
+| track: refused, below ground | 38 | 38 | 38 | 53 | 53 | 53 |
+| track: laid back for a station | 1 | 1 | 1 | 0 | 0 | 0 |
+| mend 1: ways, km | 87, 7.4 | 87, 7.4 | 87, 7.4 | 56, 6.4 | 56, 6.4 | 56, 6.4 |
+| mend 1: links its guard keeps walked | 7 | 7 | 7 | 1 | 1 | 1 |
+| twins: links dropped | 176,849 | 176,849 | 176,809 | 60,080 | 60,081 | 60,068 |
+| twins: riding carried | 11,421 | 11,421 | 11,418 | 6,489 | 6,489 | 6,488 |
+| twins: both directions, the kept twin walked across | 830 | 830 | 829 | 1,076 | 1,076 | 1,075 |
+| twins: both directions, otherwise | 43 | 43 | 43 | 36 | 36 | 36 |
+| twins: lit, mapped, sealed carried | 1,494, 103,627, 215 | the same | 1,494, 103,617, 215 | 1,339, 24,706, 350 | the same | 1,339, 24,705, 350 |
+| twins: kind of crossing, width carried | 181, 102,524 | the same | 181, 102,515 | 37, 23,343 | the same | 37, 23,343 |
+| `join_apart`: pieces off the main one within 25 m | | 2,975 | 2,974 | | 2,210 | 2,210 |
+| `join_apart`: laid | | 65 | 67 (44 of 1 km or more, 23 for a station, stop or wharf) | | 60 | 61 (50 and 11) |
+| `join_apart`: refused, closed, under 1 km and left | | 383, 129, 2,398 | 383, 127, 2,397 | | 386, 138, 1,626 | 386, 137, 1,626 |
+| rule 1: sides dropped | 2,902 | 2,902 | 2,951 | 1,456 to 1,458 | 1,458 | 1,475 |
+| rule 1: sides kept, a dead end, a longer walk, a station | 453, 591, 7 | the same | 461, 534, 7 | 335, 342 to 344, 3 | 335, 342, 3 | 346, 314, 3 |
+| stations: entrances with a marked node | 248 | 248 | 248 | 334 | 334 | 334 |
+
+The guard drops 49 more sides in Melbourne and 17 more in Sydney. The twins' pass drops 40 and 13 fewer links. I take
+these to be edges the guard now leaves unwalked, but have not traced them. `join_apart` lays two more pieces in Melbourne and one more in Sydney, which the closed-ground
+rule left apart before 5594123. Rule 1's counts in the bake differ from the runs of rule 1 alone above, which had the car
+park rule off.
+
+### What the refusals cost: seven pieces, and what the map would need
+
+Each is a stub the map leaves unjoined, holding no station's node, whose only link to the rest was a join across the rails
+(or, the last, a creek).
+
+| Piece | Where | Length | What the map would need |
+|---|---|---:|---|
+| Bayswater, the island platform's north end and the footways to the concourse (ways 1485871748 to 1485871753) | -37.84126, 145.26764 | 53.8 m | the island platform joined to its south footway; the refused join ran 8.3 m to cycleway 741612603 |
+| Katoomba, the subway's stub | -33.71216, 150.31198 | 18.5 m | the subway joined to the platforms' steps (it is mapped below ground, its stair is not) |
+| St Peters, two stubs below ground | -33.90711, 151.18075 and -33.90728, 151.18082 | 13.0 m and 12.0 m | the underpass's footways joined to the platform stairs |
+| Erskineville, the island platform | -33.90118, 151.18516 and -33.90116, 151.18504 | 10.2 m and 4.5 m | the platform joined to the footbridge (ways 1206043083 to 1206043089 appear unwalked) |
+| A bush track across a creek | -33.96226, 150.96810 | 342.8 m | paths 1339445599 and 1339445603 stop 7.4 m apart on either bank; no ford, bridge or culvert is mapped within 300 m |
+
+The bush track has no ford, so it stays cut, as the orchestrator said. With fords counted, Sydney lays three joins the water
+rule refused before (47 refused without fords, 44 with), Melbourne none (8 and 8).
+
+Not a piece cut, but the map's to mend too: Tarneit Station has no subway mapped between its platforms
+(-37.83230, 144.69568 and -37.83206, 144.69391); the refused joins there carried 11,584 walkers a weekday in the model.
+
+### The busiest false rail joins
+
+M's bake17 on city5: the model's walkers a weekday on each loose join the sixth bake refuses across a track, by station.
+All refused joins carry 177,466 in Melbourne (187 joins) and 235,380 in Sydney (225). Two joins side by side often
+lie on one link of the model, so the figures of one station are not to be added.
+
+| Melbourne | refused | busiest, a weekday | where |
+|---|---:|---:|---|
+| Footscray | 2 | 18,088 | -37.80143, 144.90197 |
+| South Yarra | 5 | 13,439 | -37.83858, 144.99239 |
+| Tarneit | 4 | 11,584 | -37.83233, 144.69567 |
+| Watergardens | 2 | 6,086 | -37.70082, 144.77376 |
+| Ivanhoe | 2 | 5,246 | -37.76886, 145.04537 |
+| Huntingdale | 2 | 4,521 | -37.91115, 145.10245 |
+| North Brighton | 1 | 2,755 | -37.90485, 145.00261 |
+| Prahran | 1 | 2,496 | -37.84951, 144.98990 |
+| West Richmond | 1 | 2,047 | -37.81495, 144.99147 |
+| Hawthorn | 2 | 1,948 | -37.82193, 145.02304 |
+
+| Sydney | refused | busiest, a weekday | where |
+|---|---:|---:|---|
+| Blacktown | 4 | 17,215 | -33.76881, 150.90771 |
+| Hornsby | 9 | 15,592 | -33.70321, 151.09821 (below ground) |
+| Rockdale | 3 | 7,795 | -33.95221, 151.13697 |
+| Parramatta | 10 | 6,086 | -33.81721, 151.00468 |
+| Lidcombe | 8 | 6,086 | -33.86389, 151.04484 |
+| Strathfield | 11 | 4,303 | -33.87166, 151.09475 |
+| Mount Druitt | 1 | 3,709 | -33.76947, 150.82010 |
+| Revesby | 4 | 3,530 | -33.95240, 151.01532 |
+| Cabramatta | 2 | 3,359 | -33.89500, 150.93881 |
+| Redfern | 12 | 3,042 | -33.89194, 151.19888 (below ground) |
+
+One Sydney join as busy as Strathfield's is at no station: the light rail's own corridor by Moore Park, -33.89378,
+151.22182 (4,303). If people cross the corridor there, a crossing is missing from the map.
+
+### Pieces that hold a station's, stop's or wharf's node
+
+At the orchestrator's word, `join_apart` also joins a piece of any length off the main one that holds a marked node, or a
+node `place_stations` would list for an entry of stations.json, where the main piece lies within 25 m, under the same refusals
+(no carriageway, track, water, barrier, building or level crossed). The closed-ground rule does not apply to them (5594123):
+State Library station's entrance steps on Swanston Street stand within 8 m of cycleways tagged `foot=no`, and the rule took
+them for an estate behind its gate.
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| pieces off the main one, within 25 m of it, holding such a node | 34 | 23 |
+| joined, of 1 km or more (joined in any case) | 2 | 3 |
+| joined for the node, under 1 km | 23 | 11 |
+| of those, by a node stations.json lists and no mark | 0 | 2 (Central's entrance; Martin Place, 87 m) |
+| of those, left apart by the closed-ground rule before 5594123 | 2 | 1 (a stop in a car park, -33.90758, 150.86710, 43.7 m) |
+| refused | 9 | 9 |
+
+The bake's own count agrees: 23 and 11 joined "for a station, stop or wharf". At the level of stations.json's entries, city6
+has a node on the main piece for every station, stop group and wharf but three: in Melbourne Showgrounds (below) and Box
+Hill (its piece of 155 m beneath the shopping centre, refused across the building), in Sydney Cockatoo Island Wharf, on its
+island. From base6 the bake brings one entry onto the main piece, the tram stop RMIT University/Swanston St (stop 7).
+
+Refused, with the reason (what the shortest join would cross):
+
+| Melbourne | length | reason |
+|---|---:|---|
+| -37.77800, 144.77416 | 2,869.9 m | a class 4 carriageway |
+| -38.15962, 145.10417 | 556.7 m | a class 1 carriageway |
+| -38.13238, 145.29579 | 396.7 m | a class 1 carriageway |
+| Box Hill, -37.81912, 145.12148 | 157.3 m | a building: the shopping centre above the station |
+| -37.80366, 144.88313 | 142.0 m | class 5 and class 1 carriageways |
+| -37.77549, 144.81499 | 78.2 m | a class 1 carriageway |
+| -37.90778, 145.07095 | 43.2 m | a class 1 carriageway |
+| -37.77584, 144.81728 | 32.1 m | a class 5 carriageway |
+| Bayswater, -37.84174, 145.26804 | 13.5 m | the rails and a retaining wall, a building; the station rule lays its rail join back |
+
+| Sydney | length | reason |
+|---|---:|---|
+| -33.92848, 150.96887 | 1,161.1 m | a class 1 carriageway |
+| -33.91704, 151.03881 (listed) | 510.3 m | a building: a car park's deck |
+| -33.99667, 151.11675 | 396.6 m | a class 1 carriageway |
+| -33.70644, 150.52640 | 210.6 m | a class 1 carriageway |
+| -33.79475, 150.70591 | 97.2 m | a class 4 carriageway, a fence |
+| -33.76409, 151.20590 | 55.8 m | a class 1 carriageway |
+| -33.96748, 151.10247 | 41.3 m | a building |
+| Katoomba, -33.71176, 150.31121 | 22.1 m | the rails, a class 5 carriageway, a building |
+| Banksia, -33.94534, 151.14041 | 11.0 m | the rails: a stub on the island platform, off the main piece in city5 too |
+
+**Central.** The entrance at -33.88350, 151.20694 stands on a piece of 42.8 m (five nodes), listed in stations.json. It is
+joined by 24.6 m of steps to a footway at level 0 in the station's tunnel (way 1116723998), so the model need no longer send
+its walks out by the Devonshire Street end.
+
+**Showgrounds.** Its three stubs (28, 35 and 52 m, nodes at -37.78327, 144.91427; -37.78324, 144.91456; -37.78341,
+144.91493) lie 75 to 123 m off the main piece, beyond the 25 m reach, and stay apart until the car parks are decided.
+
+Drawn on the aerial tiles: `/private/tmp/claude-501/s/061021500201/scratchpad/n14/sheets-stations-melbourne/` and `sheets-stations-sydney/`, with `rows.json`; the
+walked links before the join cyan on the main piece and magenta off it, the join red, a refused join a red ring. The ones
+laid look sound: a crossing's end to the footpath, a station's steps to the concourse, a platform's path to the stair.
+
+### The twins' pass
+
+One pass at the end of `finish`, before `push_gaps`: of two walking links drawn on one piece, the less particular is dropped
+and its facts carried onto the one kept. Carried: riding (without the push if either has it); both directions; and since
+7593e56, a walk-only twin riders would walk across as two-way, as `push_gaps` opens such a gap both ways; the higher of
+mapped, lit and sealed; the higher kind of crossing; the mapped way's width.
+
+Melbourne drops 176,809 links and Sydney 60,068. The reader counts 176,865 and 60,104 links gone by id with a walked
+link on the same two ends after: the twins, and the links joins cut. Carried onto the twin kept, in Melbourne and Sydney:
+
+- riding: 11,418 and 6,488;
+- both directions with it, the dropped twin walked across: 829 and 1,075;
+- both directions otherwise: 43 and 36;
+- lit: 1,494 and 1,339;
+- mapped: 103,617 and 24,705;
+- sealed: 215 and 350;
+- the kind of crossing: 181 and 37;
+- the mapped way's width: 102,515 and 23,343.
+
+By the trace above, the pass makes no walk more than 30.5 m longer.
+
+On the step run, against the run before it, no ridden pair is lost, nor any direction of one. From base6 to city6, see the riding check above.
+
+### Mend 1: footpaths for a link a street meets between its ends
+
+87 ways in Melbourne (7.4 km) and 56 in Sydney (6.4 km): the same in the step run, full2 and the bake. Its guard keeps 7
+links walked in Melbourne and 1 in Sydney, where the footpaths alone would cut something off.
+
+By the trace above, mend 1 makes the worst walk more than 30.5 m longer from 16 places in Melbourne and 3 in Sydney:
+
+- Melbourne: at most 59 m, at -37.81680, 144.85081;
+- Sydney: at most 50 m, at -33.94957, 151.10231.
+
+It also takes 36 pushes from riders in Melbourne and 14 in Sydney (the riding check above).
+
+### Item 6: forty pieces under 1 km at random
+
+The pieces under 1 km that `join_apart` finds a join for and leaves out of this bake: 2,398 in Melbourne and 1,626 in
+Sydney. Forty at random in each (seed 14), drawn on the aerial tiles, sorted by what the join crosses: the sheets are in
+`/private/tmp/claude-501/s/061021500201/scratchpad/n14/sheets-short-<city>/`, the rows in `short-<city>.json`. I called a join *sound* where it closes a gap of a few
+metres at a crossing, a kerb or a mapped path's end, or a gap the photograph shows paved; *plausible* where it crosses open
+ground people step across (a verge, a car park, a lawn's edge); *doubtful* where it crosses what people do not walk (a roof,
+a fenced court or garden, a golf course) or runs along a carriageway from a scrap of footpath in the middle of a junction.
+
+| What the join crosses | Melbourne | sound | plausible | doubtful | Sydney | sound | plausible | doubtful |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| nothing mapped | 26 | 20 | 3 | 3 | 26 | 15 | 5 | 6 |
+| a footway | 11 | 6 | 4 | 1 | 4 | 1 | 2 | 1 |
+| a cycleway | 2 | 1 | 0 | 1 | 3 | 1 | 2 | 0 |
+| a footway and a parking aisle | 1 | 0 | 1 | 0 | | | | |
+| a footway and a path | | | | | 1 | 0 | 1 | 0 |
+| a parking aisle | | | | | 4 | 0 | 4 | 0 |
+| a car park's area | | | | | 2 | 0 | 0 | 1 (and one with no aerial) |
+| **all** | **40** | **27** | **8** | **5** | **40** | **17** | **14** | **8** |
+
+Sound or plausible: 35 of 40 in Melbourne, 31 of 40 in Sydney. Neither reaches nine in ten, so they stay out. The doubtful
+ones, by kind: across a golf course or a lawn into bush (Melbourne S1, S15; Sydney S2, S19); across a roof (Sydney S8,
+S24); across a fenced court, garden or estate (Melbourne S3, S19; Sydney S17, S20); along a carriageway from a scrap of
+footpath a metre or two long in the middle of a junction (Melbourne S40; Sydney S25, S36). The last kind is a fault of the
+pieces, not the join: a footpath of 1 or 2 m drawn in a junction's middle that should not be there at all.
+
+### Item 7: footpaths beside streets closed to walkers, measured apart
+
+Each run is city6 with one choice added:
+
+- `foot=no`: no footpath of its own for a street tagged so;
+- `access=no`: the same, but keeping a street open to buses (`bus` or `psv`);
+- `access=private`: the same for private streets.
+
+Each run is compared with city6 by check14, the reader, and the count of marked nodes and stations.json's entries on the
+main piece (`n14/mainmk14.py`, `n14/entries14.py`). None is in the bake.
+
+| | Melbourne `foot=no` | `access=no` | `private` | Sydney `foot=no` | `access=no` | `private` |
+|---|---:|---:|---:|---:|---:|---:|
+| streets given no footpath of their own | 1,287, 131.2 km | 134, 21.9 km | 721, 142.6 km | 1,037, 99.3 km | 370, 77.7 km | 534, 105.4 km |
+| links closed to walking | 9,420, 204.8 km | 2,167, 75.6 km | 11,290, 395.5 km | 6,337, 140.6 km | 7,139, 222.9 km | 8,373, 304.7 km |
+| the main piece, km (city6: 62,867.4; 50,373.4) | 62,743.4 | 62,824.5 | 62,586.1 | 50,279.1 | 50,230.0 | 50,144.5 |
+| pieces cut from it | 37, 18.6 km | 7, 6.6 km | 64, 19.1 km | 35, 11.3 km | 30, 14.4 km | 66, 56.8 km |
+| marked nodes on it (city6: 19,844; 23,895) | 19,838 | 19,844 | 19,844 | 23,891 | 23,895 | 23,895 |
+| stations.json's entries with a node on it | unchanged | unchanged | unchanged | unchanged | unchanged | unchanged |
+| counting sites on it (city6: 356; 203) | 356 | 356 | 358 | 203 | 203 | 203 |
+| new dead ends | 220, 9.1 km | 34, 3.0 km | 208, 15.8 km | 114, 4.8 km | 104, 13.1 km | 160, 24.6 km |
+| places measured from | 2,663 | 619 | 1,875 | 1,880 | 1,301 | 1,448 |
+| pairs more than 30.5 m longer | 39,853 of 345,492 | 6,379 of 81,856 | 24,515 of 181,136 | 20,428 of 260,355 | 10,838 of 119,327 | 8,713 of 103,177 |
+| places whose worst walk is more than 30.5 m longer | 1,643 | 201 | 874 | 790 | 530 | 474 |
+
+Melbourne's `foot=no` cuts off a piece of 1,856 m holding a node marked station (-37.90581, 145.21301, which no entry of
+stations.json lists) and one of 4,152 m holding a stop's node (-37.73327, 144.90721). Every entry of stations.json keeps a
+node on the main piece. Melbourne's `private` moves two
+counting sites, "Moonee Pondscreek, path, south" and "east" (-37.809, 144.936): their nearest link was on a piece off the
+main one, 4.9 m and 1.4 m away, and is now one on it, 8.3 m and 13.8 m away. Sydney's `private` cuts off pieces of up to 8.6 km
+in the Blue Mountains (-33.65816, 150.36427; 7.7 km at -33.62165, 150.41003). No choice moves any other counting site.
+
+### Item 8: car parks (measured, not built into the bake)
+
+A run with city6's code that walks open-air parking aisles, and driveways inside a mapped car park, on their middle,
+compared with city6. The reader runs from the car parks to city6, so a walk "longer after" is one the car parks shorten.
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| parking aisles walked | 21,728, 1,552.2 km | 12,183, 902.7 km |
+| driveways inside a car park walked | 872, 55.2 km | 842, 50.9 km |
+| left out: closed to walkers | 11,788 | 8,518 |
+| left out: driveways outside a car park | 23,369 | 24,036 |
+| left out: in a multi-storey car park | 645 | 567 |
+| left out: under cover or off the ground | 466 | 745 |
+| km walked, city6 to the car parks | 63,922.0 to 65,593.3 (+1,671.3) | 51,340.3 to 52,324.6 (+984.3) |
+| the main piece, km | 62,867.4 to 64,517.0 (+1,649.6) | 50,373.4 to 51,332.3 (+958.9) |
+| pieces they join to the main one | 543, 79.5 km, 2,342 nodes | 524, 79.0 km, 2,260 nodes |
+| marked nodes on the main piece | 19,844 to 19,854 | 23,895 to 23,905 |
+| stations.json's entries with a node on it | 1,325 to 1,325 | 363 to 363 |
+| counting sites on it | 356 to 356 | 203 to 203 |
+| places measured from | 39,751 | 21,551 |
+| pairs the car parks make more than 30.5 m shorter | 491,175 of 6,658,776 | 247,784 of 2,647,077 |
+| of them, more than 100 m shorter | 283,554 | 160,981 |
+| of them, not reached within 300 m more without | 132,906 | 94,151 |
+| places whose worst walk they shorten by more than 30.5 m | 21,024 | 11,117 |
+| pairs they make more than 30 m longer | 7,328 | 3,786 |
+
+No entry of stations.json gains its first node on the main piece. Marked nodes do move onto it:
+
+- Melbourne: 13 come onto it and 3 leave it (two of the 3 the same stop's node, moved 2 m). Among the 13 are two of
+  Flemington Racecourse's and three of Dandenong's.
+- Sydney: 13 come onto it (three stations', eight stops', two wharves') and 3 leave it.
+
+**Showgrounds Station.** The car parks do not bring it onto the main piece. Its 28 m stub joins a piece of 1,498 m, the
+showground's car parks (-37.78448, 144.90896 to -37.78275, 144.91437). That piece's nearest node of the main piece is
+42.3 m away (-37.78383, 144.90985 to -37.78349, 144.90963), beyond `join_apart`'s 25 m. The 35 m and 52 m stubs stay as
+they are.
+
+**The longer walks.** I have not traced the walks the car parks make longer. The loose joins are laid afresh with the
+aisles there, and some may go to an aisle in place of what they joined before.
+
+**Thirty at random in each city, on the aerial tiles** (`n14/sheets-aisles-<city>/`, rows in `n14/aisles-<city>.json`):
+
+| | sound | plausible | doubtful | no aerial |
+|---|---:|---:|---:|---:|
+| Melbourne | 27 | 1 | 2 | 0 |
+| Sydney | 20 | 5 | 2 | 3 |
+
+- Melbourne, doubtful: A1, a car park on a roof that the multi-storey test missed; A21, a roundabout's loop tagged as an
+  aisle. Plausible: A26, a lane between houses.
+- Sydney, doubtful: A17, a driveway across a car park on a roof, as Melbourne's A1; A30, an aisle on bare ground, a new
+  estate the photograph predates. Plausible: A4 and A14, under trees; A10, an entry across a verge; A21, a yard between
+  buildings; A29, a car dealer's lot. No aerial: A11, A13 and A27.
+
+### The narrow mend 2 (measured, off)
+
+`CARRY_NARROW`: a street's side is given `separate` only where a mapped path runs beside it, and an untagged piece of a
+street takes the tag of the next tagged piece.
+
+- Melbourne: 2,498 of 4,531 sides tested are given `separate`, and 1,875 untagged pieces are tagged (left separate 77.0 km,
+  both 69.6 km, right separate 19.7 km).
+- Sydney: 1,583 of 2,651 sides, and 1,171 pieces (54.6, 50.6 and 20.6 km).
+
+The reader, city6 to the run:
+
+| | Melbourne | Sydney |
+|---|---:|---:|
+| links closed to walking | 15,425, 176.8 km | 13,890, 160.2 km |
+| the main piece, km | 62,867.4 to 62,838.7 | 50,373.4 to 50,351.9 |
+| pieces cut from it | 6, 0.62 km | 0 |
+| marked nodes on it | 19,844 to 19,843 | 23,895 to 23,895 |
+| stations.json's entries with a node on it, counting sites on it | unchanged | unchanged |
+| new dead ends | 64, 0.9 km | 67, 0.8 km |
+| places measured from | 6,387 | 5,469 |
+| pairs more than 30.5 m longer | 129,708 of 1,471,372 (8.8%) | 43,083 of 933,176 (4.6%) |
+| of them, not reached within 300 m more | 23,017 | 2,381 |
+| places whose worst walk is more than 30.5 m longer | 2,767 | 1,835 |
+| the worst pair from each place: nine in ten within | 315.8 m | 178.2 m |
+
+It stays off. Its reader's figures are far beyond rule 1's, where nine in ten places stay within 20 m.
+
+### Where things are
+
+The scratch runs are in `/private/tmp/claude-501/s/061021500201/scratchpad/n14/`:
+
+- each run's tiles in `<run>-<city>/`, its log in `<run>-<city>.log` and its report in `rep<run>-<city>.pkl`;
+- `post6-<city>.txt`: city5 to city6, and the reader and riding base6 to city6;
+- `items14-<city>.txt`: items 7 and 8 and the narrow mend;
+- `trace-<city>.txt`: which step lengthens each walk;
+- `mainmk14-<city>.txt` and `entries14-<city>.txt`: marked nodes and stations.json's entries on the main piece.
+
