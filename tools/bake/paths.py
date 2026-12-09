@@ -396,6 +396,7 @@ def state(B):
     osm_extract kept its 'fence' layer would leave `no_walk` without barriers or ditches, so they stop it here."""
     if 'fence' not in B.L: raise SystemExit('the layers have no fences, walls or ditches: delete osm/layers.pkl to extract them again')
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
+    if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
@@ -426,8 +427,8 @@ WET = ('stream', 'river', 'canal', 'drain', 'ditch', 'water')   # what `no_walk`
 def water_crossings(L):
     """Where a road or path crosses water, from the bake's layers (L): its bridges that cross a waterway's line or a water
     area, the culverts under it (a waterway's line in a tunnel, a drain or ditch among them, that a road or path crosses),
-    and the piers, quays and breakwaters, which carry a path over water as a bridge does. A loose join across water is laid
-    only near one (`loose_joins`). -> [geometry]"""
+    and the piers, quays and breakwaters, which carry a path over water as a bridge does, and the fords (a node or way tagged
+    `ford`), where people walk across. A loose join across water is laid only near one (`loose_joins`). -> [geometry]"""
     road = [r[0] for r in L.get('road', ())]
     wet = [g for g, *_ in L.get('waterway', ())] + [g for g, k, *_ in L.get('fence', ()) if k in WET] + [g for g, *_ in L.get('water', ())]
     out = []
@@ -436,7 +437,7 @@ def water_crossings(L):
         if br: out += [br[i] for i in np.unique(STRtree(wet).query(br, predicate='intersects')[0])]
     cul = [g for g, _, _, tn in L.get('waterway', ()) if tn] + [g for g, k, _, tn, _ in L.get('fence', ()) if k in WET and tn]
     if cul and road: out += [cul[i] for i in np.unique(STRtree(road).query(cul, predicate='intersects')[0])]
-    return out + [g for g, *_ in L.get('pier', ())]
+    return out + [g for g, *_ in L.get('pier', ())] + [g for g, *_ in L.get('ford', ())]
 
 
 def plaza_buildings(B):

@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 try:
     import numpy as np
     import shapely
-    from shapely.geometry import LineString, box
+    from shapely.geometry import LineString, Point, box
     import scipy  # noqa: F401
     import paths, ptile
     from conform import split_line
@@ -658,11 +658,12 @@ class LooseAcrossWater(unittest.TestCase):
     """`loose_joins` beside a creek: a path ends 3 m short of a stream, and another runs 3 m beyond it. The loose end is
     joined across only where a bridge or culvert carries a road or path over the water, or a pier stands, within WATER_NEAR
     of where the join crosses it."""
-    def joins(s, road=(), culvert=(), pier=()):
+    def joins(s, road=(), culvert=(), pier=(), ford=()):
         net = paths.Net()
         net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0))
         net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 2, 0, 0))
-        L = dict(road=list(road), waterway=[(LineString([(3, -50), (3, 50)]), 'stream', '', False)] + list(culvert), fence=[], water=[], pier=list(pier))
+        L = dict(road=list(road), waterway=[(LineString([(3, -50), (3, 50)]), 'stream', '', False)] + list(culvert), fence=[], water=[], pier=list(pier),
+                 ford=list(ford))
         paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
         return [(net.lines[i].src[1], net.lines[t].src[1]) for i, e, t, tp in paths.loose_joins(net, [], [])]
 
@@ -675,6 +676,12 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(s.joins(road=[footway], culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [(1, 2)])
         s.assertEqual(s.joins(culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [])   # a culvert under nothing
         s.assertEqual(s.joins(pier=[(box(-2, 2, 8, 6), 'pier', '')]), [(1, 2)])
+
+    def test_a_mapped_ford_lets_a_join_across(s):
+        # a node tagged ford 6 m from where the join crosses the stream (or 14 m), or a way tagged ford across it 8 m off
+        s.assertEqual(s.joins(ford=[(Point(3, 6), 'yes')]), [(1, 2)])
+        s.assertEqual(s.joins(ford=[(Point(3, 14), 'yes')]), [])
+        s.assertEqual(s.joins(ford=[(LineString([(-5, 8), (12, 8)]), 'stepping_stones')]), [(1, 2)])
 
     def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
         # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or
@@ -825,6 +832,11 @@ class OldLayers(unittest.TestCase):
         class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': []}
         with s.assertRaises(SystemExit) as e: paths.state(B)
         s.assertIn('delete osm/layers.pkl to extract them again', str(e.exception))
+
+    def test_layers_with_no_fords_stop_the_state(s):
+        class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': [], 'fence': [], 'station': []}
+        with s.assertRaises(SystemExit) as e: paths.state(B)
+        s.assertIn('no fords', str(e.exception))
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
