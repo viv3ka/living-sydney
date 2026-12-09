@@ -2266,6 +2266,42 @@ network M's next bake runs on unless the loose joins' round makes a sixth.
   footpath in ten that reads Steady or Busy reads another word on other draws. R's 5a1d4ce (riders within 1.5 m
   of a wide link's line) waits to merge with that rewording.
 
+**The model's round nine and the network's loose joins, read and decided** (9 December 2026, 4:05 pm).
+
+- **`bake17-city5`** (M's 332d2f1: round eight's code on N's fifth bakes; Melbourne v e0476e3c55, Sydney v
+  ab3178ff55) is taken as the fifth network's check, not a candidate: the scales within 0.3% of bake17-city4's,
+  the sentences word for word, every count on its street, and at N's busiest places the walkers of a dropped
+  edge back on the path beside it (Harkeith Street 5,792 to 0 on its edges, 839 to 6,395 beside). Read here from
+  M's hand-over, not run again.
+- **The doors rule is to be baked** (M's 6309481, held behind a flag until the four mends are baked). A trip end
+  joins the main walking piece; a cell in a building of 2,500 m² or more joins at its mapped doors, or where
+  none are mapped off its service lanes. Aird Street's lane goes from 36,000 a weekday to nothing and the path to
+  the centre's doors carries 19,900; the left-out score moves two sites each way (Melbourne 82 to 84 of 128,
+  Sydney 81 to 79 of 115, the two on the line). With it: a stop's marked nodes joined on the main piece
+  (Showgrounds Station and 95 stops would else lose their walks), and cells 150 to 600 m from the main piece
+  joined to it. Order: `bake18-city5` with the four mends, then `bake19-city5` with the doors, both to the
+  reviewer together.
+- **The screen line for counts is held.** M proposes that a count be set against every walking link crossing a
+  short line through its point, in place of the nearest parallel line; it would mend Boyd Park and St James
+  Road and change the links of 38 counts. A rule that moves 38 counts' links is not chosen by what it does to
+  the fit: M lists the 38 without volumes, and the reviewer says from the aerial tiles and the sources' words
+  which links each count is of.
+- **N's loose joins across heavy rail: not refused wholesale.** Of the 185 and 164 with no mapped crossing and
+  no end on a structure, the two that would be cut off were looked at here: a tram stop in a junction on a road
+  bridge over the railway (real), and Bayswater's island platform joined across the track (false as drawn, and
+  the station's only join). So: a join on a road's bridge, or over a track in a tunnel or cutting, is not across
+  it; a platform's join below ground is refused with the rest; a join that is a station's or stop's only way to
+  the main piece stays and is listed; and N looks at thirty at random and the ten busiest in each city before
+  the refusal goes into a bake. Across water: 50 and 8 joins refused (22 of Sydney's are steps into the
+  harbour); piers count as bridges; a road crossing the water within 10 m is a bridge, mapped or not.
+- **The two islands M found** are the bake's footpaths: Craigend Street is a `primary_link`, which gets no
+  footpath beside it, and Bourke Street's end is a ring of footpaths on untagged pieces. N measures two mends
+  across both cities before either is built. Also to N from M: 2,366 and 5,538 links keep their id while it
+  names another piece on the fifth bakes (an id must name the same piece or be new), and Cranbourne Station's
+  bus way loses its walking against N's own table.
+- **A missing `fence` layer now stops the bake** (N's 7693e00), with a second guard on a state without the
+  bridges over water. The sixth bakes wait for my word.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
