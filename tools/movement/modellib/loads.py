@@ -248,9 +248,9 @@ class Inputs:
     def centre_share(self, xy, part):
         """The share of each point's walks about a centre laid at the fitted scale (part 'fit') or at one ('one'), by the
         orchestrator's decision 10 of 8 December 2026: all at the fitted scale where the people present within 800 m are at
-        or above the lower quartile of the fit's sites' (`centre_knots`, set by model.run from the sites before any load), all
-        at one where they are at or below the least of them, and between the two in a straight line against the logarithm of
-        the people present."""
+        or above the lower quartile of the fit's places' (`centre_knots`, a log-normal's, set by model.run from the sites
+        before any load), all at one where they are at or below the least of them, and between the two in a straight line
+        against the logarithm of the people present."""
         K = getattr(self, 'centre_knots', None)
         if not K: raise SystemExit('the walks about a centre are laid in two parts by the knots read from the fit\'s sites: model.run sets them')
         lo, hi = float(K['least']), float(K['quartile'])
@@ -470,7 +470,7 @@ def rate_record(w, present, sent, laid):
     full = np.asarray(w) >= 1.0
     return {'cells': int(full.sum()), 'present': round(float(np.asarray(present)[full].sum()), 1), 'sent': round(float(np.asarray(sent)[full].sum()), 1),
             'laid': round(float(np.asarray(laid)[full].sum()), 1),
-            'what': 'the cells whose people present within 800 m are at or above the lower quartile of the fit sites\' (the fitted scale in full): '
+            'what': 'the cells whose people present within 800 m are at or above the knots\' lower quartile (the fitted scale in full): '
                     'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
 
 

@@ -1820,7 +1820,7 @@ class WalksAboutACentre(unittest.TestCase):
 
     def test_the_scale_reaches_as_far_as_the_sites(self):
         """The orchestrator's decision 10 of 8 December 2026: the fitted scale where the people present within 800 m are at
-        or above the lower quartile of the fit's sites', one at or below the least of them, in a straight line against the
+        or above the lower quartile of the fit's places', one at or below the least of them, in a straight line against the
         logarithm between; the knots read from the fit's sites alone; the part at one goes with the centre's forms."""
         from types import SimpleNamespace as NS
         ends = NS(n0=0.0, x0=0.0, cell=100.0, h=1, w=6)
@@ -1842,8 +1842,13 @@ class WalksAboutACentre(unittest.TestCase):
         try: K = F.centre_knots(sites, grid, 'melbourne', paths, rho, ends)
         finally: F.thin = old
         # Casey's never shown, the path's apart; three sites in the cell at 400 to 500 m one place (round twelve: counted
-        # three times, the quartile would be 550)
-        self.assertEqual((K['sites'], K['places'], K['least'], K['quartile'], K['most']), (7, 5, 50.0, 100.0, 20000.0))
+        # three times, the places' quartile would be 550). The quartile is a log-normal's, fitted to the places' logarithms
+        # (the orchestrator's round twelve: the places' plain quartile spans 87% of its value over Melbourne's resamplings,
+        # this one 46%): exp(mean - 0.6745 sd), the sd of a sample; the plain quartile is kept beside it for the record
+        self.assertEqual((K['sites'], K['places'], K['least'], K['quartile'], K['placesQuartile'], K['most']), (7, 5, 50.0, 165.0, 100.0, 20000.0))
+        L = np.log([50.0, 100.0, 1000.0, 10000.0, 20000.0]); self.assertAlmostEqual(F.KNOT_Z, 0.6744897501960817)
+        self.assertAlmostEqual(K['quartile'], float(np.exp(L.mean() - F.KNOT_Z * L.std(ddof=1))), places=1)
+        self.assertEqual(K['estimator'], 'log-normal')
         # the forms: the part at one is off without the centre and at one with it, and the counts never scale it
         T = NS(fitted=[NS(kind='stops', key='walk.rail'), NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre', part='fit'),
                        NS(kind='cells', key='walk.centre.one', part='one')])

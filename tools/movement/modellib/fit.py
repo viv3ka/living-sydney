@@ -252,11 +252,20 @@ def centre_one(T):
     return np.array([getattr(c, 'part', None) == 'one' for c in T.fitted], bool)
 
 
+KNOT_Z = 0.6744897501960817      # the standard normal's upper quartile
+
+
 def centre_knots(sites, grid, city, paths, present, ends):
     """The knots of the walks about a centre's scale (the orchestrator's decision 10 of 8 December 2026), read from the
     walking fit's sites and nothing else: the people present within 800 m (loads.Inputs.present_within) at the least of
     them and at their lower quartile. The scale is the fitted one at or above the quartile, one at or below the least, and
     runs in a straight line against the logarithm of the people present between them (Inputs.centre_share).
+
+    The quartile is a log-normal's, fitted to the logarithms of the people present at the places: exp(mean - KNOT_Z sd),
+    the sd of a sample (the orchestrator's round twelve, 10 December 2026). It keeps the knot's meaning, the quieter end
+    of the counted evidence, and spans least of the lower quartiles tried over the reviewer's 2,000 resamplings of the
+    places (Melbourne 46% of its value, Sydney 36%; the places' plain quartile 87% and 32%): Melbourne's places are sparse
+    at the low end. The plain quartile is kept beside it (`placesQuartile`).
 
     Each place counts once (the orchestrator's round twelve, 10 December 2026): a place is a cell of the trip ends' grid,
     where the people present are read, and the fit's sites in one cell (count lines of one camera, Grattan Street's three
@@ -270,7 +279,9 @@ def centre_knots(sites, grid, city, paths, present, ends):
     cells = np.unique(np.column_stack([row[ok], col[ok]]), axis=0).reshape(-1, 2)
     rho = present[cells[:, 0], cells[:, 1]]
     if len(rho) < 3: raise SystemExit('too few places among the walking sites in the fit to read the knots of the walks about a centre from')
-    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(ok.sum()), 'places': int(len(rho)),
+    L = np.log(np.maximum(np.asarray(rho, np.float64), 1e-9))
+    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.exp(L.mean() - KNOT_Z * L.std(ddof=1))), 1), 'estimator': 'log-normal',
+            'placesQuartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(ok.sum()), 'places': int(len(rho)),
             'median': round(float(np.median(rho)), 1), 'most': round(float(rho.max()), 1)}
 
 

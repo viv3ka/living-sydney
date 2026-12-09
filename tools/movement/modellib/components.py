@@ -236,8 +236,8 @@ def components(city, root=N.ROOT):
     out.append(Comp('walk.centre.one', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
                     balanced=True, indoor=True, part='one',
                     why="the walks about a centre laid at one walk a person present, the stated assumption, where fewer people are present "
-                        "within 800 m than at the counted streets (decision 10): all of a cell's walks at or below the least of the fit's sites, "
-                        "none at or above their lower quartile, between the two in a straight line against the logarithm of the people present "
+                        "within 800 m than at the counted streets (decision 10): all of a cell's walks at or below the least of the fit's places, "
+                        "none at or above their lower quartile (a log-normal's), between the two in a straight line against the logarithm of the people present "
                         "(Inputs.centre_share)"))
     out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
                     weather='recreation', daylight=0.5, res=100, origin='visitors',
