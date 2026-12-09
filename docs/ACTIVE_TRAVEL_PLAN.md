@@ -2341,6 +2341,14 @@ fragment and its ferry's walkers go ashore; Showgrounds Station's three stubs ar
 Island, 54 m off by the punt, one cell of weight 2, joined to the bank. The large pieces a metre or a few from
 the main one (Chullora, Fishermans Bend at 1 m) go to N to find why the bake leaves them unjoined.
 
+**And when a point joins a place** (6:12 pm). Built as a pool of the main piece and the places, the rule sent four
+cells on a fragment at Garden Island to Fort Denison across the water, the island being nearer than the
+mainland's streets; M stopped before the rebake, as asked. Decided as M proposed: a cell or a stop joins a place
+only where its own nearest node lies on that place, and every other point joins the main piece alone, by the near
+reach, then the far step, else as before. Every place keeps its own cells (Cockatoo Island 28, Scotland Island
+67, the Bellarine 4,671); thirteen cells on Portarlington's unjoined footpaths stay on their fragments, no worse
+than before the doors.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
