@@ -86,4 +86,17 @@ class End(unittest.TestCase):
         s.assertEqual(s.net.stats["loose joins along a carriageway taken to a crossing's end"], 1)
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Move(unittest.TestCase):
+    def test_moved_to_the_crossings_end(s):
+        Ls, net = joins('move', True)
+        L, = [L for L in Ls if ends(L)[0] == (-4.0, 3.5)]
+        s.assertEqual(ends(L), [(-4.0, 3.5), (0.0, 6.5)])
+
+    def test_none_refused(s):
+        Ls, net = joins('move')
+        s.assertEqual(sorted(ends(L)[0] for L in Ls), [(-4.0, 3.5), (-1.0, 1.0)])
+        s.assertEqual(net.kerb_refused, []); s.assertEqual(len(net.kerb_kept), 1)
+
+
 if __name__ == '__main__': unittest.main()

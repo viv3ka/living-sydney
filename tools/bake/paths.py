@@ -107,7 +107,8 @@ LOOSE_KERB = False             # measured, off: a loose join on the ground that 
                                # Point Road's two footways ending at its kerb were joined along it; a join across the road is not.
                                # A join from or to a street's walked edge is not tested: the edge lies inside the casing.
                                # 'end': where such a join ends on a crossing, it goes to the crossing's nearer end instead, if
-                               # that is within LOOSE and the join to it is not itself one along the kerb; refused if not
+                               # that is within LOOSE and the join to it is not itself one along the kerb; refused if not.
+                               # 'move': as 'end', but laid as before where no crossing's end serves (none refused)
 KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN, KERB_AWAY = 0.9, 0.3, 30.0, 3.0, 15.0
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
 RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
@@ -1602,7 +1603,7 @@ def loose_joins(net, ways, CW):
                 return True
         by_road += streeted; by_end += ended and not streeted
         return False
-    kerb = kerb_judge(CW, ways) if LOOSE_KERB else None; net.kerb_refused = []; net.kerb_moved = []
+    kerb = kerb_judge(CW, ways) if LOOSE_KERB else None; net.kerb_refused = []; net.kerb_moved = []; net.kerb_kept = []
     judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
     for j, i in enumerate(idx):
@@ -1625,15 +1626,18 @@ def loose_joins(net, ways, CW):
             if kerb is not None and L.z[0] == 'g' and level(net.lines[idx[g_]]) == 'g' and \
                     'r' not in (L.src[0], net.lines[idx[g_]].src[0]) and kerb(seg):
                 T_ = net.lines[idx[g_]]; q = None
-                if LOOSE_KERB == 'end' and T_.a['kind'] == 'crossing':
+                if LOOSE_KERB in ('end', 'move') and T_.a['kind'] == 'crossing':
                     q = min((T_.c[0][:2], T_.c[-1][:2]), key=lambda c_: math.hypot(c_[0] - p[0], c_[1] - p[1]))
                     s2 = shapely.linestrings([p, q])
                     if math.hypot(q[0] - p[0], q[1] - p[1]) > LOOSE or kerb(s2) or \
                             (L.a['kind'] != 'crossing' and ct is not None and len(ct.query(s2, predicate='crosses'))): q = None
-                if q is None:
+                if q is None and LOOSE_KERB == 'move':
+                    net.kerb_kept.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0]))
+                elif q is None:
                     net.kerb_refused.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0])); continue
-                net.kerb_moved.append((tuple(p), tuple(tp), (float(q[0]), float(q[1])), L.a['kind'], L.src[0], T_.src[0]))
-                tp = np.asarray(q, float); seg = shapely.linestrings([p, tp])
+                else:
+                    net.kerb_moved.append((tuple(p), tuple(tp), (float(q[0]), float(q[1])), L.a['kind'], L.src[0], T_.src[0]))
+                    tp = np.asarray(q, float); seg = shapely.linestrings([p, tp])
             if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET):
                 wet_refused += 1; continue
             if judge is not None and L.z[0] != 't':
@@ -1643,7 +1647,8 @@ def loose_joins(net, ways, CW):
     net.stats['loose joins across a creek where a street crosses it'] = by_road
     if wt is not None: net.stats['loose joins refused across water'] = wet_refused
     if kerb is not None: net.stats['loose joins refused along a carriageway inside it'] = len(net.kerb_refused)
-    if kerb is not None and LOOSE_KERB == 'end': net.stats["loose joins along a carriageway taken to a crossing's end"] = len(net.kerb_moved)
+    if kerb is not None and LOOSE_KERB in ('end', 'move'): net.stats["loose joins along a carriageway taken to a crossing's end"] = len(net.kerb_moved)
+    if kerb is not None and LOOSE_KERB == 'move': net.stats['loose joins along a carriageway kept, as no crossing end serves'] = len(net.kerb_kept)
     if CREEK_END: net.stats['loose joins across a creek whose line ends by a street'] = by_end
     if judge is not None:
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
