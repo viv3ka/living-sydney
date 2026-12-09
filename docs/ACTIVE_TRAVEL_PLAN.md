@@ -2626,6 +2626,38 @@ built and measured.
   attribute byte has room) and the model's walks, for routes that save a few metres at most by the paid side. The
   underpass walkway's count stays far above what the model carries there.
 
+**The network's round seventeen, and the eighth bake begun** (6:13 am). N built the four things asked for, each behind
+a switch, and measured each against the code with the two decisions above on (hand-over f6e369a, 323 tests).
+
+- **Kerb joins carried out of the road: on.** Where a line stops in the road, its join along the kerb is refused
+  if the line already meets a walked line beside the road or can be joined to one. Two lines ending in the road
+  from either side keep their join as the way across. A guard keeps any refused join whose walk round would be
+  over 30 m longer. With the guard, nothing is cut, no mark is lost and no walk is over 30.5 m longer. Glebe Point
+  Road's joins are refused. There are 116 new dead ends in Sydney and 293 in Melbourne, none over 50 m: the map's
+  lines stopping in the road.
+- **Passages below the street: on, with a join to an entrance.** Each passage piece the rule cuts off is joined
+  from its nearest node to the nearest station entrance within 150 m. The join is one straight link in the
+  tunnel, like a lift's shaft. Melbourne keeps every passage and gains the subway under Flinders Street's platforms,
+  which was off the network before. Sydney is left with six pieces cut, 0.17 km, and no mark lost. Walks between
+  the street and the passages under it lengthen, as they should: the joins they took went straight up through the
+  ground. Central's passages reach the street at one place, because the map has no stairs from them; a join to
+  every entrance within reach could join a passage to an entrance it does not lead to.
+- **Lines down pedestrian areas: on.** Each area that no walked line crosses gets lines down its middle, joined to
+  where walked lines meet it. That applies to 83 areas in Sydney and 85 in Melbourne. Areas on a deck, in a tunnel,
+  or at another level are left out. Nothing is cut and no walk lengthens. The Edge's two counts are within a metre
+  of the line, and 59024 at the Shrine within 0.2 m. Countline 1 in the Shrine's west arm stays 14.8 m off, as no
+  walked line meets that arm.
+- **The narrower corner rule: still off.** A second pass of loose joins brings back 8 of Melbourne's 20 cut pieces.
+  The two largest stay cut, because a main road is tagged `sidewalk=separate` on a side with no footway mapped.
+  To N, next round: count such a side as mapped only where a footway lies along it; read a divided road's median
+  side as not walked (Rosebud Lane); and guard a corner whose loss cuts a piece or lengthens a walk by over 30 m.
+- **A finding.** A walk graph built by summing entries weighs two links with the same two ends as their sum; such
+  pairs are 1 to 1.5% of walked links. Round 16's area gains were overstated by it and are replaced. Neither the
+  bake's walks nor the model's are affected. The model's `push_gaps` sums them but runs only on bakes before city7.
+- **To N: bake city8**, with the guard at Box Hill, the kerb move and carry, buried passages and lines down areas.
+  Then the reader's check against city7, with walks lengthened between a passage and the street above it counted
+  apart from all others. I rebake it here from an archive before it goes to the model.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
