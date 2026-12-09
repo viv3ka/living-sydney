@@ -4209,6 +4209,16 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         self.assertIn('link 0_0:200, 1.0 m', S[0].way)
         for s in S[1:]: self.assertIsNone(getattr(s, 'none', None))
         self.assertTrue(S[4].links)                                                                 # a count on the road is not one on a crossing
+        # a ring of riding streets 200 m a side, with two crossings no route takes, each a spur of 12 m: one ridden (300, at
+        # the south side's middle), one walked (301, at the west side's middle). Riders by the ridden one: no reason; walkers
+        # by the walked one: no reason, the reason is riding's; riders 48 m from the walked one, beyond reach: no reason
+        xy = [(0.0, 0.0), (200.0, 0.0), (200.0, 200.0), (0.0, 200.0), (100.0, 0.0), (100.0, 12.0), (0.0, 100.0), (12.0, 100.0)]
+        net = net_of(xy, [(0, 4), (4, 1), (1, 2), (2, 3), (3, 6), (6, 0), (4, 5), (6, 7)], ['street'] * 6 + ['crossing'] * 2)
+        net.d[:7, 1] |= N.RIDE; net.id[:] = np.r_[np.arange(100, 106), 300, 301]
+        S = [site(100.0), site(10.0, 'walk'), site(60.0)]
+        for q, y in zip(S, (10.0, 100.0, 100.0)): q.lat = y
+        Cn.match(net, S, type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual([(q.links, getattr(q, 'none', None)) for q in S], [([], None)] * 3)
 
     def test_the_trips_that_join_nothing_are_counted_by_column_and_recorded(self):
         """The review's survivors in the unjoined trips: summed by each column's own origins (X5), recorded by loads.load
