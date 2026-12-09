@@ -2526,6 +2526,15 @@ exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on thi
   verdicts. Choose the one with the most of the 17 right that gives none of the 18 a link and breaks none of the
   41; what it still gets wrong becomes a kept section; I confirm before it is committed.
 - **For N later:** a mapped pedestrian area should be walked across between where its ways meet it.
+- **The knot, decided** (1:09 am, before any figure of walks a person was measured). M counts each place once, a
+  place being a 100 m cell (Melbourne's 128 fit sites are 101 places, Sydney's 115 are 113), and measured six
+  estimators by the reviewer's resampling. No estimator of a lower quartile spans 40% of its value in Melbourne,
+  whose places are sparse at the quiet end. The geometric mean spans 31% and 35% but is not a knot. The knot
+  stands for the quieter end of the counted evidence, and the geometric mean would put two thirds of Melbourne's
+  places and over half of Sydney's below the full scale. The knot is the log-normal quartile of places: the
+  exponential of the mean less 0.6745 standard deviations of the logarithm of the people present (Melbourne 93,414,
+  nine in ten of its resampled values spanning 46% of it; Sydney 66,693, 36%). The bound becomes half the knot's
+  value.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
