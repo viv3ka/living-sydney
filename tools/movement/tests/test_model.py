@@ -36,6 +36,40 @@ def grid_net(n=21, step=50.0):
                       vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy, ntype=np.zeros(n * n, np.uint8), version='test', box=None))
 
 
+class TwinsTiedByKey(unittest.TestCase):
+    """The orchestrator's mend 4 on the review of round eight (9 December 2026): of two links that join one pair of nodes at
+    exactly one cost, the graph kept the first by the links' order, before any draw, so which twin carried the walking
+    turned on the network's numbering. The tie is ordered by the edge's key (edge_keys), as the joins' are."""
+
+    def net(self, links):
+        """A network of four nodes in a row 50 m apart and the links given as (a, b, id), every one 50 m of footpath."""
+        nx = np.array([0.0, 50.0, 100.0, 150.0]); ny = np.zeros(4)
+        a = np.array([l[0] for l in links]); b = np.array([l[1] for l in links]); L = len(links)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+        return N.Net(dict(a=a, b=b, length=np.full(L, 50.0, np.float32), d=d, nkey=np.arange(4), nx=nx, ny=ny,
+                          id=np.array([l[2] for l in links]), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L),
+                          mid=np.column_stack([(nx[a] + nx[b]) / 2, ny[a]]), vs=np.arange(0, 2 * L + 1, 2),
+                          vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(2 * L), ntype=np.zeros(4, np.uint8), version='test', box=None))
+
+    def test_of_two_twins_the_graph_keeps_the_one_of_least_key_whatever_the_order(self):
+        twins = [(1, 2, 7), (1, 2, 40)]; rest = [(0, 1, 3), (2, 3, 5)]
+        k = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.zeros(2, np.int8))
+        back = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.ones(2, np.int8))
+        want, want_back = [7, 40][int(np.argmin(k))], [7, 40][int(np.argmin(back))]
+        got = []
+        for order in (rest[:1] + twins + rest[1:], rest[:1] + twins[::-1] + rest[1:], twins[::-1] + rest, rest + twins):
+            net = self.net(order); G = A.Graph(net, 'walk', 'metric')
+            e = {(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}
+            got.append((e[(1, 2)], e[(2, 1)]))
+            self.assertEqual(len(G.src), 6)
+        self.assertEqual(got, [(want, want_back)] * 4)
+        # a twin dearer by any amount is never kept
+        net = self.net(rest[:1] + twins + rest[1:]); net.length[[1, 2]] = [50.0, 50.0]
+        cheap = 7 if want == 40 else 40; net.length[[1, 2][[7, 40].index(want)]] = np.float32(50.0) + np.float32(1e-3)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual({(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}[(1, 2)], cheap)
+
+
 class TreeSums(unittest.TestCase):
     def test_c_and_numpy_agree(self):
         rng = np.random.default_rng(1); n = 2000

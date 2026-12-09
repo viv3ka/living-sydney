@@ -241,8 +241,10 @@ def ride_costs(net):
 
 
 class Graph:
-    """Directed edges of one mode over the network's nodes, parallel edges merged to the cheapest. Edge e runs src[e] to dst[e]
-    along link[e], in its own direction (dir 0) or against it (1)."""
+    """Directed edges of one mode over the network's nodes, parallel edges merged to the cheapest, and of those at exactly one
+    cost to the one of least key (edge_keys; the orchestrator's mend 4, 9 December 2026: the first by the links' order was
+    kept, so which twin carried the walking turned on the network's numbering). Edge e runs src[e] to dst[e] along link[e],
+    in its own direction (dir 0) or against it (1)."""
 
     def __init__(self, net, mode, how='tobler'):
         if mode == 'walk':
@@ -256,10 +258,10 @@ class Graph:
         cost = np.concatenate([fw[i], bw[j]]) + EPS; link = np.concatenate([i, j]); d = np.concatenate([np.zeros(len(i), np.int8), np.ones(len(j), np.int8)])
         keep = src != dst
         src, dst, cost, link, d = src[keep], dst[keep], cost[keep], link[keep], d[keep]
-        o = np.lexsort((cost, dst, src)); src, dst, cost, link, d = src[o], dst[o], cost[o], link[o], d[o]
+        ek = edge_keys(net.tx[link], net.ty[link], net.id[link], d)                                      # what each edge's draws are keyed to
+        o = np.lexsort((ek, cost, dst, src)); src, dst, cost, link, d, ek = src[o], dst[o], cost[o], link[o], d[o], ek[o]
         first = np.ones(len(src), bool); first[1:] = (src[1:] != src[:-1]) | (dst[1:] != dst[:-1])
-        self.src, self.dst, self.cost, self.link, self.dir = src[first], dst[first], cost[first], link[first].astype(np.int64), d[first]
-        self.ekey = edge_keys(net.tx[self.link], net.ty[self.link], net.id[self.link], self.dir)      # what each edge's draws are keyed to
+        self.src, self.dst, self.cost, self.link, self.dir, self.ekey = src[first], dst[first], cost[first], link[first].astype(np.int64), d[first], ek[first]
         self.mode, self.how, self.n = mode, how, len(net.nkey)
         used = np.zeros(self.n, bool); used[self.src] = True; used[self.dst] = True
         self.nodes = np.nonzero(used)[0]
