@@ -11,10 +11,28 @@ and walking's last mends, `bake10-city`, with the round on the words, `bake11-ci
 `bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), with the review
 of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`) and of N's fourth
 (`.geo/<city>/movement/bake4-pristine`, Melbourne 49911fc6f6, Sydney 234698183a; with the same code, `bake15-city4`;
-with the draw, `bake16-city4` and, on a second seed, `bake16-city4-seed2`). The results are the draw's, with 21d9ced's
-code; the earlier runs' are kept below for the record.
+with the draw, `bake16-city4` and, on a second seed, `bake16-city4-seed2`; with round eight, `bake17-city4` and
+`bake17-city4-seed2`). The results are round eight's, with fbade5a's code; the earlier runs' are kept below for the
+record.
 
 ## In short
+
+Round eight is built (fbade5a) and both cities are written again in `bake17-city4` (seed 1), the candidate for R's fresh
+sheets, and `bake17-city4-seed2`, proved by the review's check and `validate.ts`. A count the whole model at scale one
+lays under a fiftieth of, in a band it counted, takes no part in the scale and stays in the left-out score as its miss:
+Boyd Park, the Southern Cross Bridge's path and Arden Station's steps in Melbourne on every seed; St James Road and
+Craigend Road in Sydney on every seed, and the Harbour Bridge's south end on four seeds of eight, its Sunday at the
+fiftieth's edge. Why the model lays next to nothing at each is set down for the joins: two pieces of footway joined to
+nothing, the Metro Tunnel's stations missing from the stops, two counts matched beside the path the routes take, and a
+rule. The report lists the counts whose share on the way lies within ten points of the half; the clause on fewer where
+fewer are about is written only ×1.25 or more from one. Over eight seeds each city writes one sentence: Melbourne 1.5
+walks a person with the clause (its scale 2.598 to 2.693), Sydney seven for every ten without it. Whether a link is
+counted no longer turns on the draw, and joins at one distance follow the place, which moves at most 0.04% of a
+component's links by more than a thousandth. The second seed writes the same sentences, holds the same counted links and
+meets the target (nine in ten estimated walking links of 1,000 or more within ×1.104 in both cities). A whole bake took
+×1.27 bake15's in Melbourne and ×1.09 in Sydney. The week's classes, made afresh on every bake, move the page's word at
+the peak on 5% of busy links between bakes whose volumes agree: one of six things for the orchestrator (Round eight's
+last list). The rest of this section is the earlier rounds', whose figures stand where this round does not replace them.
 
 The draw is built (21d9ced). Each origin draws its own routes, every edge's factor keyed to the seed, the draw, the
 component's draw group, the origin's place and the edge, so a change to the network moves only the routes that pass near
@@ -23,12 +41,13 @@ about a centre 8 (each draw balanced on its own), the rest and riding one, each 
 each other. Both cities are written again from N's fourth bakes in `bake16-city4` (seed 1) and `bake16-city4-seed2`
 (seed 2), proved by the review's check and `validate.ts`. The target is met in both: among estimated walking links of
 1,000 or more a weekday, nine in ten lie within ×1.10 of the other seed as written (×1.2 asked), and 0.62% in Melbourne
-and 0.48% in Sydney beyond ×1.5 (2% asked), where one draw each put one in ten beyond. Walking's loads take about ×1.4
-what they did. What still moves is mostly the fit's scale (Melbourne's centre 2.83 on one seed and 2.66 on the other),
-which turns Melbourne's sentence between 1.6 and 1.5 walks a person and Sydney's clause on fewer where fewer are about,
-and one count, Hyde Park's at Park and Elizabeth Streets, apart on one seed and in the fit on the other. Three things
-are the orchestrator's (the section's last list); the figures of seeds three to eight are to come. The rest of this
-section is the earlier rounds', whose figures stand where this round does not replace them.
+and 0.48% in Sydney beyond ×1.5 (2% asked), where one draw each put one in ten beyond. Walking's loads take ×1.5 to ×1.7
+what they did, by the review's measure (round eight times a whole bake). What still moves is mostly the fit's scale
+(Melbourne's centre 2.83 on one seed and 2.66 on the other), which turns Melbourne's sentence between 1.6 and 1.5 walks
+a person and Sydney's clause on fewer where fewer are about, and one count, Hyde Park's at Park and Elizabeth Streets,
+apart on one seed and in the fit on the other. Three things are the orchestrator's (the section's last list); the
+figures of eight seeds are in Round eight's addendum. The rest of this section is the earlier rounds', whose figures stand where
+this round does not replace them.
 
 N's fourth bakes are written with a797fd7's code and the counts matched again to their network, in `bake15-city4`
 (Melbourne `v` 33ee9e34fb, Sydney a4f237c8c3), proved by `write.prove`, the review's check and `validate.ts`; no code
@@ -45,14 +64,14 @@ section is the earlier rounds', whose figures stand where this round does not re
 
 The review of 5bce7be's four follow-ups are built (a797fd7). A link is on the way somewhere only where half or more of
 its walking, and a hundred people a weekday or more, are on their way to a stop or a place visitors go; a trail's way
-may bring it onto the shore within 100 m and never puts out a link that passes by itself; the paths' sentence reads
-"The counts on these paths are kept apart from the model's fit, as a test."; the bake's use of the walked set is tested
-piece by piece. Both cities are written again in `bake14-city` (Melbourne `v` 6550772083, Sydney a0877410ca), proved by
+may bring it onto the shore within 100 m and never puts out a link that passes by itself; the paths' sentence reads "The
+counts on these paths are kept apart from the model's fit, as a test."; the bake's use of the walked set is tested piece
+by piece. Both cities are written again in `bake14-city` (Melbourne `v` 6550772083, Sydney a0877410ca), proved by
 `write.prove`, the review's check and `validate.ts`. On the way somewhere falls to 47.7 km in Melbourne and 78.2 km in
 Sydney, the forecourts still on it; the Bay Trail at Brighton is walked whole, the Hobsons Bay Coastal Trail gets its
-981 m back, and the Bay Trail at Sandringham loses 264 m that lie beyond 100 m of the shore. The fit and the counts apart
-are as in bake13. Two things are the orchestrator's (the section's last list). The rest of this section is the earlier
-rounds', whose figures stand where this round does not replace them.
+981 m back, and the Bay Trail at Sandringham loses 264 m that lie beyond 100 m of the shore. The fit and the counts
+apart are as in bake13. Two things are the orchestrator's (the section's last list). The rest of this section is the
+earlier rounds', whose figures stand where this round does not replace them.
 
 The review of aee8348's six additions are built (425c4ed). Sand is the shore only where it touches the water; a
 trail's way is on the foreshore whole or not at all; a path on which half or more of the walking is on its way to a
@@ -74,9 +93,9 @@ again in `bake13a-city` (Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997), proved by
 about a centre alone at 1.03, 78 of 112 sites within ×2 left out with their neighbours; Melbourne writes the centre at
 2.72, 77 of 121. Riding is written as laid in both cities, its fits having stood at their bound. The paths lose 153 km
 in Melbourne and 109 km in Sydney, and the four named foreshores keep most of theirs but not all, the cause measured
-link by link. Highpoint is indoors again under its roofs, Chadstone and Eastland stay indoors, and Rouse Hill's Main Street and
-QV's laneways are walked outdoors. Four things are the orchestrator's (the section's last list). The rest of this section is the earlier
-rounds', whose figures stand where this round does not replace them.
+link by link. Highpoint is indoors again under its roofs, Chadstone and Eastland stay indoors, and Rouse Hill's Main
+Street and QV's laneways are walked outdoors. Four things are the orchestrator's (the section's last list). The rest of
+this section is the earlier rounds', whose figures stand where this round does not replace them.
 
 The review of e749ea1 is done (e7717ad, 38696a9). A visit is laid once; a link is tied where the counts' share of its
 correction is half or more; the paths take trails within 100 m of the shore and a street's footpath only on a drive
@@ -87,10 +106,10 @@ mutations each turn a test red; a shopping centre is one place only under one ro
 Bennelong Point at the Circular Quay East count from 62,324 to 40,513, against 36,212 counted; the NGV's footpath falls
 from 32,767 to 6,719. Melbourne writes the walks about a centre at 2.76, 77 of 119 sites within ×2 left out with their
 neighbours; Sydney now writes the walks between shops beside them, at their limit of four, 77 of 108. Walking's sentence
-now gives the walks the model lays a person, 1.6 in Melbourne and seven for every ten in Sydney, where last round it gave
-the scale. Five decisions are the orchestrator's (the section's last list), among them three of Sydney's street counts
-at Circular Quay that the wider shore puts on the paths. The rest of this section is the earlier rounds', whose figures
-stand where this round does not replace them.
+now gives the walks the model lays a person, 1.6 in Melbourne and seven for every ten in Sydney, where last round it
+gave the scale. Five decisions are the orchestrator's (the section's last list), among them three of Sydney's street
+counts at Circular Quay that the wider shore puts on the paths. The rest of this section is the earlier rounds', whose
+figures stand where this round does not replace them.
 
 The round on the words is done (793bf46): `how` is the sentence a visitor reads and nothing else, the record's terms are
 `fit.<mode>.terms`, riding carries no `how` until its round, small numbers are words, and the paths' sentence says how
@@ -109,13 +128,13 @@ Nothing was tuned after the test.
 
 In Melbourne the walks about a centre's kilometres halve, from 156% of VISTA's walking to 80%, and walking stands at
 ×2.03 the survey's (last round ×2.78); its councils within 20% of the survey's kilometres rise from 1 of 31 to 4,
-Greater Dandenong from ×5.09 to ×2.90, Hume from ×3.48 to ×2.00. The estimated links outside the City of Melbourne called
-busy at their peak fall from 2,061 to 784 (the reviewer's 367 at a scale of one), and the 30 busiest suburban links of
-last round's week from a median 14,122 a weekday to 8,617. Sydney, its scale near one, moves little: ×1.60 the survey's,
-14 councils of 33 within 20%, 2,210 busy links outside the City of Sydney (2,287). Casey's five counts, never shown, go
-from a median ×1.56 the count to ×0.69, two within ×2 as before; the State's far counters are unchanged. The streets'
-record, left out with their neighbours: Melbourne 82 of 123 within ×2 (67%), Sydney 78 of 111 (70%), each past the
-flat guess (53, 44), the line on distance (70, 55) and the whole model at one level (68, 73); the sites are not last
+Greater Dandenong from ×5.09 to ×2.90, Hume from ×3.48 to ×2.00. The estimated links outside the City of Melbourne
+called busy at their peak fall from 2,061 to 784 (the reviewer's 367 at a scale of one), and the 30 busiest suburban
+links of last round's week from a median 14,122 a weekday to 8,617. Sydney, its scale near one, moves little: ×1.60 the
+survey's, 14 councils of 33 within 20%, 2,210 busy links outside the City of Sydney (2,287). Casey's five counts, never
+shown, go from a median ×1.56 the count to ×0.69, two within ×2 as before; the State's far counters are unchanged. The
+streets' record, left out with their neighbours: Melbourne 82 of 123 within ×2 (67%), Sydney 78 of 111 (70%), each past
+the flat guess (53, 44), the line on distance (70, 55) and the whole model at one level (68, 73); the sites are not last
 round's, the paths' record by the link (mend 3) having moved 11 of Melbourne's and one of Sydney's apart. In logs the
 line on distance still misses by less in both, and in Melbourne the flat guess too. The paths tested apart stay not
 sound (6 of 27, 3 of 7). The counts cannot tell the walks about a centre from more walking near shops: the centre's
@@ -132,6 +151,272 @@ reviewer's statement, below).
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
 
+## Round eight
+
+The orchestrator's decisions of 9 December 2026 on 7349ac8: three decisions and four mends. Built in fbade5a; both
+cities written again from `bake4-pristine` in `bake17-city4` (seed 1) and `bake17-city4-seed2`, proved by the review's
+`check_write.py`, `validate.ts` and `diff -rq`. The eight seeds' walking is read again from 21d9ced's cached loads with decisions 1 and 3
+and mend 5 in place (the week stage, walking alone, nothing written into the model's folder; the joins' order of mend 6
+is not in those loads). Nothing was tuned after the test; nothing was pushed.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| `bake17-city4`: `v` (network) | 77185546d1 (10c33978d3) | 232776a50a (48b7472bff) |
+| `bake17-city4-seed2`: `v` | de4f144fa8 | 0e6f3529e5 |
+
+### Decision 1: a count the model lays next to nothing at takes no part in the scale
+
+A count where the whole model at a scale of one (every component, held and fitted) lays under a fiftieth of what was
+counted, in a band it counted, takes no part in the fit of the scale (`fit.NEXT_TO_NOTHING`, `far_under`, `fit_form`) or
+in the councils the sentence names (`in_scale`). It stays in the left-out score as the miss it is. The report names
+each in `modes.walk.forms.underAFiftieth`, with the band where the model lays least of its count, the count and the
+model at one there, and the same over the weekday; `modes.walk.sites.underAFiftieth` counts them, and the bake's log
+prints them.
+
+My list is the reviewer's in Melbourne on all eight seeds: Boyd Park, the Southern Cross Bridge's path and Arden
+Station's path steps. In Sydney it is St James Road and Craigend Road on every seed, and the Harbour Bridge's south end
+on seeds 1, 2, 4 and 5: its Sunday is 6,165 counted against 120 to 123 at one, at the fiftieth's edge of 123.3, so the
+draw puts it in or out. By the weekday's total in place of a band the list is the same in Melbourne on every seed, and
+in Sydney St James Road and Craigend Road alone: the bridge's south end is ×8 under over the weekday (6,236 against
+757).
+
+Why the model lays next to nothing at each, from the cached loads of seed 1 (`bake16-city4`), the walking graph's
+strongly joined parts and the stops (scratch `d18/six*.py`):
+
+| Count | Counted a weekday | The model at one | Why it lays next to nothing there |
+|---|---|---|---|
+| Boyd Park, COM Pole 2837 (Melbourne) | 2,112 | 1 | A count matched beside the routes. Its source counts "north and south" and no way at its point runs so, so it takes its nearest link, a 103 m footpath; the park's paths 10 to 12 m off carry 1,100 to 2,100 a weekday at one (most of it walking for recreation and errands). 13,407 residents and 12,638 jobs lie within 400 m; every link there is joined. |
+| Southern Cross Bridge, path (Melbourne) | 17,033 | 0 | A count matched beside the routes, beside a piece joined to nothing. Its source calls it a crossing, so it takes the nearest crossing, 23 m off, which carries none; the bridge's path 4 m from its point carries 4,314 at one. 29 of the 53 walking links within 60 m are an island of 21 nodes and 58 edges with no edge in or out. |
+| Arden Station, path, steps (Melbourne) | 1,080 | 0 | No trip ends: the station is not among the model's stops. The stations' passenger counts are the department's of 2024-25, before the Metro Tunnel; none of its five stations (Arden, Parkville, State Library, Town Hall, Anzac) is a stop, so nobody arrives or leaves by train there. The station's paths carry nought to two at one; the footpaths beyond, 90 to 160. |
+| St James Road, north side (Sydney) | 6,045 | 0 | A count matched beside the routes. It runs along the street it names, its north side: an 8 m footpath that carries none, while a shared path 4 m from its point carries 5,598 at one (most of it the visitors' walks). |
+| Craigend Road, south side (Sydney) | 582 | 0 | A path joined to nothing. 52 of the 55 walking links within 60 m are an island of 40 nodes and 102 edges with no edge in or out; the street its source names is not found (the street there is Craigend Street), and no joined link runs between the two it lies between, so it takes its nearest joined link, a 245 m footpath no route uses. 8,137 residents live within 400 m. |
+| The Harbour Bridge, south end (Sydney) | 6,236 | 757 | A rule, and few trip ends. Its band is Sunday: 6,165 counted against 120 to 123 at one, at the fiftieth's edge (123.3), so it is out of the scale on some seeds and in on others. The model lays the walk to work over the bridge (736 of 781 at one) and next to nothing for its own sake: the path is not among the rules' paths walked for their own sake, and within 400 m are 85 residents and 1,785 jobs. On the weekday's total it is ×8 under, not ×50. |
+
+For the joins: two islands joined to nothing (21 nodes at the Southern Cross Bridge, 40 at Craigend Street), the Metro
+Tunnel's five stations missing from Melbourne's stops, and two counts matched to a footpath beside the routes where a
+mapped path a few metres off carries the walkers (Boyd Park, St James Road; the "one footway mapped twice" of decision
+c). The Harbour Bridge's path is the rules' to decide.
+
+### Decision 2: the share rule kept, the counts near the half listed
+
+The rule stands. The report lists, in `modes.walk.nearTheHalf`, every count in the fit or apart with more than half its
+links on the rules' paths whose share of the walking on its way lies within ten points of the half
+(`model.NEAR_THE_HALF`), nearest first: its name, source, share, people on their way and whether it is in the fit or
+apart on that seed. A count apart is listed as well as one in the fit, since the draw moves a count either way; the
+sites never shown are not.
+
+| Count | Listed on seeds | Its place | Its share on the way |
+|---|---|---|---|
+| St Kilda Road at Alexandra Gardens (Melbourne) | all eight | in the fit on 1, 2, 3, 5 and 6; apart on 4, 7 and 8 | 0.486 to 0.518 |
+| Birrarung Marr, Pole 1109 | all eight | in the fit | 0.586 to 0.594 |
+| Towards the City near Federation Square Bridge, Pole 1120 | 3 to 7 | in the fit | 0.594 to 0.600 |
+| Pumping Station No. 2, Macaulay Road | all eight | apart | 0.429 to 0.434 |
+| Docklands, path | all but 6 | apart | 0.405 to 0.426 |
+| Birrarung Marr East at Batman Avenue's bridge | 3, 5 and 6 | apart | 0.403 to 0.415 |
+| Hyde Park at Park and Elizabeth Streets (Sydney) | 1, 2, 3, 4, 6 and 8 | in the fit on 1 and 8; apart on 2, 3, 4 and 6 | 0.422 to 0.549 |
+
+Two of them change place with the seed, the two the orchestrator named: St Kilda Road at Alexandra Gardens (in the fit
+on five seeds, apart on three) and Hyde Park at Park and Elizabeth Streets (in the fit on seeds 1, 5 and 8, apart on the
+other five; on 5 and 7 its share lay further than ten points from the half, so it is not listed there). The others keep
+their place on every seed.
+
+### Decision 3: fewer where fewer are about, only clear of one
+
+"It lays fewer where fewer are about" is written only where the centre's scale is at or beyond ×1.25, or at or under
+×0.8 (`model.CLEAR_OF_ONE`, its reason beside it). Measured again with decision 1 in place, the scale's standard error
+by leaving a site out is 13.5% in Melbourne and 13.2% in Sydney on seed 1 (the reviewer read 14.3% and 13.2% with every
+count of the fit in it). It is never written in Sydney and always in Melbourne, on all eight seeds. A test reads the
+sentence on either side of each bound.
+
+### Mend 4: the mutants' effects tested
+
+The reviewer's 51 mutants run against the new tests: all caught. The seven that survived are caught by new tests:
+
+| Mutant | Caught by |
+|---|---|
+| C4, Inputs keeps the first seed; C6, a second seed's files take the first's names; C8, Sydney carried over from Melbourne's first seed | `test_the_seed_names_and_carries` |
+| C5, run does not hand the seed to Inputs; C7, `--parameters` for any seed | `test_run_hands_on_what_its_pieces_make` |
+| K15, the origin's place to the nearest 100 m | `test_a_draw_is_keyed_to_the_origins_place_in_whole_metres` |
+| K17, the trips laid from an origin kept by `+=` | `test_the_trips_laid_from_an_origin_sum_all_its_draws` |
+
+K17 is not equivalent: a batch's rows are draws of origins, so one origin's draws can share a batch, and `+=` keeps one
+of them where `np.add.at` sums them all; the comment says so, and the test lays eight draws. The five that kept each
+call and dropped its effect are caught where the effect is tested: D17b (the knots' loads thrown away), D18b (the paths'
+figures zeroed) and D16b (the stop swallowed) by `test_run_hands_on_what_its_pieces_make`, which runs `model.run` on
+fakes of its pieces and reads what each hands on; D3b (no paths' source) and D10b (the paths' record dropped) by
+`test_make_week_names_the_paths_source_and_records_them`. C3's text moved (the draws' record now holds the joins), so it
+was run again on the new line: caught.
+
+This round's own changes, undone or bent one at a time: 23 of 24 caught. The one left is equivalent: a band counted as
+nought can never be under a fiftieth of nought.
+
+### Mend 5: whether a link is counted no longer turns on the draw
+
+The cause: 255 classes leave room for 183 after walking's 48 and riding's 24 from the clustering, and in Melbourne 196
+sites waited for a class of their own. k-means over the waiting sites alone shared classes among them, and which sites
+wait turns on the draw (steps 1 and 2 judge a site against the clustering's classes, which are the model's). So the
+sites that shared a class, and which of them their class failed, moved with the seed.
+
+The mend: the sites that share a class are found from every counted site's counts, waiting or not, by single linkage
+closest first; two join only where the class made from them holds every member within `observed.JOIN_WITHIN` before
+rounding (25% less twice the byte's half step, so the byte cannot take one past 25% as written), and only then, if there
+is still too little room, the closest regardless. A class is made for each group with a waiting member, from all its
+members' counts. Melbourne's seeds 1 and 2 with the new code: walking observed on 188 of 188 counted links on both,
+riding 68 of 68, no link differing; 174 classes added, 246 in all, none tied. Before, 183 and 177 observed, 5 and 8
+tied. In `bake17-city4` and its second seed, Melbourne's walking is observed on the same 188 counted links and tied on
+the same 37,979, riding on 68 and 9,892; Sydney's walking on 247 and 48,586, its riding tied on 31,782, on both seeds.
+
+### Mend 6: ties of no length broken by the place
+
+The cause: every edge carries `assign.EPS` (0.01 m), so no two routes inside a destination's list tie. The tie is
+earlier: where two nodes stand in one place, which of them the KD-tree hands back (as a point's one nearest beyond
+reach, or at the cut of its k nearest) turned on the network's numbering. The mend: `Graph.nearest` asks the tree for
+k + 8 (twice as many again while the k-th's distance runs to the last it gave) and orders those at one distance by
+their node's key, the least of the keys of the edges leaving it (else entering it), which stays with the place;
+`attach` and the marked stops' joins use it. A test numbers one network two ways and joins the same place.
+
+It is cheap to run: one pass over the edges for the keys and a sort of k + 8 a point. But `assign.JOINS` is in every
+cache key that rests on the draws, so every load and decay is laid again once: `bake17-city4` is the first bake on it
+and laid them all. Joining every one of Sydney's 588,000 cells takes 1.0 to 1.1 s where the tree's own order took
+0.6 s; 31 of them (0.005%) join otherwise, each at the same distances. The relay is what the fifth network's bake would
+cost anyway, since every load is keyed to the network.
+
+### Mend 7: the hand-over's slips
+
+Mended in the draw's section above: seed 2's versions (Melbourne cfccff1d36, Sydney 63248998f5); of the links on the
+way in one seed alone, a third sit at the floor of 100, not at the half (36 of Melbourne's 120, 75 of Sydney's 216);
+the blocks' bits are one origin's, a component's sum differing in its last bits; the cost, below.
+
+### What a whole bake costs, timed alone
+
+Seed 1 was baked one city at a time, each from a fresh clone, every load and decay laid again (mend 6's key moves
+them all). It was not quite alone: another session's network jobs shared the machine, about six of its twenty cores on
+average through Melbourne's bake and two through Sydney's (sampled every 30 s; the bake itself takes ten). Against
+`bake15-city4`, baked the same way the night before, its load unrecorded:
+
+| | Melbourne: bake15 | bake17 | | Sydney: bake15 | bake17 | |
+|---|---|---|---|---|---|---|
+| The whole bake | 2,054 s | 2,614 s | ×1.27 | 1,149 s | 1,250 s | ×1.09 |
+| Walking's loads (the loads' records, a component laid twice counted twice) | 962 s | 1,515 s | ×1.57 | 496 s | 690 s | ×1.39 |
+| Riding's loads | 275 s | 310 s | ×1.13 | 147 s | 152 s | ×1.03 |
+| Peak memory of the bake's processes | 33 GB | 31 GB | | 21 GB | 20 GB | |
+
+Both inside the bound of twice. Walking's loads take ×1.57 in Melbourne, within the review's ×1.5 to ×1.7, and ×1.39
+in Sydney, below it; a whole bake costs less in proportion, its calibration, fit and writing costing what they did.
+
+### `bake17-city4`
+
+The candidate R draws the fresh sheets from. Proved as before: the review's `check_write.py` passes both cities ("ALL
+CHECKS PASS": every file of `bake4-pristine` the same but `movement.json`, the tiles' bytes against the report), and
+`validate.ts` reads both `movement.json` files and `parameters.json` as good; `bake4-pristine` is still N's `city4` by
+`diff -rq` (no difference in either city). `parameters.json` is written from it and gains `fitNextToNothing`; the rest
+is as `bake16-city4` wrote it (the centre's knots from Sydney's 115 fitted sites).
+
+Its sentences, beside the sheets' (`bake13-city`):
+
+| | `bake13-city` (the sheets) | `bake17-city4` |
+|---|---|---|
+| Melbourne, walking (`fit.walk.how`) | The model is fitted to walking counted on streets in the City of Melbourne. Where as many people are about as on most of those streets, the counts find more people on foot than Victoria's household travel survey records, and the model lays 1.6 short walks a day about a centre for every job there, every visit to a shop or place to eat and every arrival by public transport; it lays fewer where fewer are about, and where fewer are about than on any street it was fitted to, the rate is an assumption. Over the whole city the model walks twice the kilometres the survey records. | The model is fitted to walking counted on streets in the City of Melbourne. Where as many people are about as on most of those streets, the counts find more people on foot than Victoria's household travel survey records, and the model lays 1.5 short walks a day about a centre for every job there, every visit to a shop or place to eat and every arrival by public transport; it lays fewer where fewer are about, and where fewer are about than on any street it was fitted to, the rate is an assumption. Over the whole city the model walks twice the kilometres the survey records. |
+| Sydney, walking | The model is fitted to walking counted on streets in the City of Sydney and two other councils. Where as many people are about as on most of those streets, the counts find more people on foot than the New South Wales Household Travel Survey records, and the model lays seven short walks a day about a centre for every ten jobs, visits to shops and places to eat, and arrivals by public transport there; where fewer are about than on any street it was fitted to, the rate is an assumption. Over the whole city the model walks 1.6 times the kilometres the survey records. | the same, word for word |
+| Both cities, the paths (`sources[model:walks-for-their-own-sake].fit.how`) | The counts on paths through parks and along the shore are kept apart from the model's fit, as a test. | The counts on these paths are kept apart from the model's fit, as a test. |
+
+Melbourne's walking differs in one figure, 1.5 walks a person for bake13's 1.6; the paths' sentence is the one decided
+on the review of 5bce7be (first written in `bake14-city`). Riding writes the model as laid in both, with no sentence.
+
+Against `bake16-city4` (seed 1, the same network), the loads at scale one as laid, component by component: at most 0.04%
+of a component's links differ by more than 0.1% (most in the centre's second part, `walk.centre.one`: 479 of 1,112,247
+in Melbourne, 289 of 787,824 in Sydney), and every component's sum is the same within 0.001%. Those are mend 6's ties.
+The weeks as written: Sydney's estimated walking links are bake16's to the byte (51 links of 2,020,827 differ in their
+volume); Melbourne's move one step of the byte where the centre's walks reach (nine in ten estimated links of 1,000 or
+more within ×1.05, none beyond ×1.5), the scale having gone from 2.830 to 2.693 with Boyd Park out of it. The walked set
+is bake16's in both cities, link for link. Melbourne's walking observed on 188 counted links, where bake16 had 183 and
+five tied (mend 5); Sydney's on 247, as before.
+
+Its report gives seed 1's reading in the eight seeds' table below (made from 21d9ced's loads, before mend 6) to the
+last digit: Melbourne's scale 2.6926, 1.542 walks a person, 82 of 128 left out within ×2, the kilometres ×2.035;
+Sydney's 1.0664, 0.721, 81 of 115, ×1.601. Mend 6's joins move none of them. Under a fiftieth: Melbourne's three, and in
+Sydney St James Road, Craigend Road and the Harbour Bridge's south end (its Sunday 123.1 at one, the edge 123.3). Near
+the half: four in Melbourne (St Kilda Road at Alexandra Gardens, 0.518, and Birrarung Marr, 0.592, in the fit; the
+Pumping Station, 0.432, and Docklands' path, 0.405, apart), and in Sydney Hyde Park at Park and Elizabeth Streets
+(0.549, in the fit). The councils the sentence names rest on 125 sites in Melbourne and 112 in Sydney (the City 107,
+Inner West four, Woollahra one), the fit's 128 and 115 less the counts under a fiftieth.
+
+### Eight seeds
+
+The addendum the draw's section promised. The walking of eight seeds read again from 21d9ced's cached loads, with
+decisions 1 and 3 and mend 5 (scratch `d18/fit8`, the week stage, walking alone; no log lays a block, so every load was
+read from the cache):
+
+| Seed | Melbourne: the centre's scale (21d9ced's) | Walks a person | Left out within ×2 | Sydney: the centre's scale | Walks a person | Left out within ×2 |
+|---|---|---|---|---|---|---|
+| 1 | 2.693 (2.830) | 1.54 | 82 of 128 | 1.066 | 0.72 | 81 of 115 |
+| 2 | 2.664 (2.664) | 1.53 | 82 of 128 | 1.035 | 0.70 | 81 of 114 |
+| 3 | 2.686 (2.686) | 1.54 | 82 of 128 | 1.046 | 0.71 | 81 of 114 |
+| 4 | 2.674 (2.806) | 1.53 | 80 of 127 | 1.042 | 0.71 | 81 of 114 |
+| 5 | 2.684 (2.761) | 1.54 | 82 of 128 | 1.057 | 0.71 | 80 of 115 |
+| 6 | 2.598 (2.598) | 1.49 | 82 of 128 | 1.043 | 0.71 | 79 of 114 |
+| 7 | 2.682 (2.682) | 1.54 | 80 of 127 | 1.030 | 0.70 | 81 of 114 |
+| 8 | 2.684 (2.684) | 1.54 | 80 of 127 | 1.061 | 0.72 | 81 of 115 |
+
+Melbourne's scale runs from 2.598 to 2.693 (sd 1.1%), where it ran from 2.598 to 2.830 (2.9%): decision 1 moves seeds 1,
+4 and 5, those on which Boyd Park's footpath carries a little of the centre's walks. Sydney's is the same to the digit
+on every seed, from 1.030 to 1.066 (1.2%): its three counts under a fiftieth carry none of the centre's walks, so their
+misses do not turn on the scale. The left-out scores are as they were but Melbourne's seed 1, 82 of 128 within ×2 where
+it was 80; a count under a fiftieth stays in them as its miss.
+
+One sentence a city, whatever the seed, as the orchestrator expected. Melbourne, all eight: "...and the model lays 1.5
+short walks a day about a centre for every job there, every visit to a shop or place to eat and every arrival by public
+transport; it lays fewer where fewer are about, and where fewer are about than on any street it was fitted to, the rate
+is an assumption." (21d9ced's wrote 1.6 on seeds 1, 4 and 5.) Sydney, all eight: "...and the model lays seven short
+walks a day about a centre for every ten jobs, visits to shops and places to eat, and arrivals by public transport
+there; where fewer are about than on any street it was fitted to, the rate is an assumption." (21d9ced's wrote the
+clause on seeds 1, 5 and 8.) Walking's kilometres over the survey's: ×2.027 to ×2.035 in Melbourne, ×1.595 to ×1.601 in
+Sydney.
+
+### A finding: the week's classes are made afresh on every bake
+
+The hours a link's figure is spread over are its class's, one of 48 for walking and 24 for riding made by k-means
+(`week.classes`). The clustering runs on a sample of 300,000 links drawn with weights normalised over every link, so a
+change to any link's volume moves which links are drawn, and k-means settles on other classes. Against `bake16-city4`,
+where Sydney's walking volumes are the same to the byte on all but 51 links, the class byte differs on 99% of the
+steady or busy estimated links and their shapes are close but not the same: the hour at the weekday's peak moves beyond
+×1.2 on 3.2% of them (nine in ten within ×1.12), and the page's word at the peak (quiet, steady, busy) on 5.1%;
+Melbourne's on 2.2% and 5.0%. A second seed moves the word on 10.5% (Sydney) and 11.3% (Melbourne): about half of that
+is the clustering's alone. The fifth bake's delta will carry it too. A sample keyed to the link, as the draw keys a
+route, and the clustering begun from those keys, would hold the classes where the volumes hold; it is not in this
+round ("nothing else changes").
+
+### For the orchestrator
+
+1. **The Harbour Bridge's south end sits at the fiftieth.** Its Sunday is 6,165 counted against 120 to 123 at one, so
+   decision 1 takes it out of the scale on seeds 1, 2, 4 and 5 and leaves it in on the rest. That moves no figure, since
+   its path carries none of the centre's walks: only the report's list differs. By the weekday's total the list holds on
+   every seed in both cities (it leaves the bridge in). Which to keep is yours.
+2. **For the joins.** Of the six, two sit by pieces of footway joined to nothing (21 nodes at the Southern Cross Bridge,
+   40 at Craigend Street, each with no edge in or out), two are matched to a footpath a few metres from the mapped path
+   the routes take (Boyd Park, St James Road: one footway mapped twice, decision c), and the Harbour Bridge's path is
+   the rules'. The scratch script `d18/six4.py` finds such islands by the walking graph's strongly joined parts.
+3. **Melbourne's stops miss the Metro Tunnel.** Its five stations are not among the model's stops, whose trains are the
+   department's passenger counts of 2024-25, from before the tunnel opened; the City's counter at Arden Station's steps
+   finds 1,080 a weekday where the model lays nought. Bringing them in is a change to `stops.py`'s sources, not this
+   round's.
+4. **The week's classes move with any change** (above). Sydney's peak hour moves beyond ×1.2 on 3.2% of the steady
+   or busy estimated links between two bakes whose volumes agree to the byte, the page's word on 5.1%: half of what a
+   second seed moves. It reaches R's sheets and the fifth bake's delta; the mend is a round of its own.
+5. **The second seed.** Mend 6 moves every load, so the second seed was baked whole as `bake17-city4-seed2` (Melbourne
+   `v` de4f144fa8, Sydney 0e6f3529e5), proved the same way. It writes seed 1's sentences in both cities, word for word.
+   Against seed 1, among estimated walking links of 1,000 or more, nine in ten lie within ×1.104 in both cities (×1.2
+   asked) and 0.53% in Melbourne and 0.48% in Sydney beyond ×1.5 (2% asked); riding's estimated links of 300 or more lie
+   within ×1.3 on 99.5% and 99.8%. The page's word at the peak differs between the seeds on 12.5% of Melbourne's steady
+   or busy estimated walking links and 11.3% of Sydney's (bake16's seeds: 11.3% and 10.5%), quiet on one and busy on the
+   other on two links in Sydney. Its report reads as the eight seeds' table has seed 2: Melbourne 2.6638, 1.526 walks a
+   person, 82 of 128 within ×2; Sydney 1.0347, 0.703, 81 of 114, Hyde Park at Park and Elizabeth Streets apart (share
+   0.464) and the Harbour Bridge's south end under a fiftieth.
+6. **The cost.** A whole bake took ×1.27 bake15's in Melbourne and ×1.09 in Sydney, walking's loads ×1.57 and ×1.39,
+   inside the bound of twice; another session's jobs held about six cores through Melbourne's and two through Sydney's.
+
+Not in this round: the joins, and the fifth network, which waits on N's amended rules.
+
 ## The draw
 
 The orchestrator's decision on the review of b24c1c4 (9 December 2026): a link's figure becomes the mean of several
@@ -145,7 +430,7 @@ nothing was pushed.
 | | Melbourne | Sydney |
 |---|---|---|
 | Seed 1, `bake16-city4`: `v` (network) | 4b3a17ecbc (10c33978d3) | 73b4604f11 (48b7472bff) |
-| Seed 2, `bake16-city4-seed2`: `v` | 63248998f5 | cfccff1d36 |
+| Seed 2, `bake16-city4-seed2`: `v` | cfccff1d36 | 63248998f5 |
 
 ### The key
 
@@ -154,8 +439,9 @@ and direction (`assign.draw_key`, `edge_keys`, `perturb`; splitmix64's finaliser
 name by BLAKE2b, the place in whole metres east and north). Every origin draws its own routes: a batch of 16 is 16
 draws, each searched on its own costs written into the block's graph in place. A block's rank, its count of origins and
 the order of the blocks no longer enter: an origin's loads are the same to the bit alone in its block or with others, in
-blocks of 100 m, 1.5 km or 5 km, and with one process or three; a link taken away near one origin leaves another's loads
-the same to the bit, walking and riding. The walks about a centre's two parts and their balance share the group
+blocks of 100 m, 1.5 km or 5 km, and with one process or three; a component's sum over its origins differs in its last
+bits between those, being summed in another order. A link taken away near one origin leaves another's loads the same to
+the bit, walking and riding. The walks about a centre's two parts and their balance share the group
 `walk.centre`; every other component has its own, and the walk on from the paths its own beside the walk to them. The
 compiled helper and numpy draw the same bits (`-ffp-contract=off`; the library is named by a hash of its source).
 
@@ -231,8 +517,9 @@ city at once, with a timing and a reading beside Sydney's): the components drawn
 Melbourne and ×2.2 in Sydney. The old and the new code, run in turn under the same load, lay the walks at lunch in 30.1
 s and 31.1 s against 31.0 s and 32.1 s, and the walks to school in 156 s and 163 s against 181 s and 175 s: one origin a
 draw costs a component drawn once 3% to 12%. Walking's loads over the components drawn once were 1.14 in Melbourne's
-bake15 and are 1.44 now; 1.18 in Sydney's and 1.40 to 1.45 now. So the draws add about a quarter, the key up to a tenth,
-and walking's loads take about ×1.4 what they took: inside the bound of twice. The centre's eight balances are most of
+bake15 and are 1.44 now; 1.18 in Sydney's and 1.40 to 1.45 now. So the draws add about a quarter and the key up to a
+tenth. The review, laying the components in turn on a quiet machine, measured walking's loads at ×1.5 to ×1.7 what they
+took, not the ×1.4 first written here; round eight times a whole bake against the bound of twice. The centre's eight balances are most of
 it (Melbourne's centre 195 s and its second part 151 s in this lane, against 25 s and 26 s).
 
 ### Two seeds, as written
@@ -307,34 +594,36 @@ alone and 55 (1.8 km) in seed 2's. Sydney's holds 2,554 and 2,556; 2,447 (76.5 k
 alone and 109 (3.5 km) in seed 2's. Those in one seed alone sit at the rule's half: Melbourne's busiest, the shared path
 at -37.81873, 144.96819 by Flinders Street station, has 4,258 of 8,462 on their way on seed 1 and 3,993 of 8,192 on seed
 2. Sydney's are in Hyde Park at Park Street (-33.87265, 151.21090) and on a mall at -33.86118, 151.21042, between two
-fifths and three fifths on their way.
+fifths and three fifths on their way. A third sit at the floor of 100 instead: on 36 of Melbourne's 120 and 75 of
+Sydney's 216, half or more of the walking is on its way on both seeds, and the walkers on their way cross 100.
 
 One count moves with them. Hyde Park's count at Park and Elizabeth Streets is apart in bake15 and on seed 2, its link
 walked for its own sake; on seed 1 that link is on the way somewhere, so the count joins the fit (115 sites, not 114)
 and moves the knots' quartile from 53,973 to 54,490 present within 800 m. The rule decides a count's place by a share
 that two seeds put either side of a half.
 
-### Eight seeds (to come)
+### Eight seeds
 
-Seeds three to eight are walking now in `bake16-seeds` (the week stage, walking alone), Melbourne's first. Still to come
-in an addendum: the centre's fitted scale and the walks a person over eight seeds, the sentences each seed writes, how
-many of Sydney's write the clause on fewer where fewer are about, and the named links by seed. On the two whole bakes:
+Seeds three to eight walked in `bake16-seeds` (the week stage, walking alone). With this section's code the centre's
+scale ran from 2.598 to 2.830 in Melbourne, 1.6 walks a person on seeds 1, 4 and 5 and 1.5 on the rest, and from 1.030
+to 1.066 in Sydney, the clause on fewer where fewer are about written on seeds 1, 5 and 8; round eight's addendum gives
+the eight seeds again with its decisions in place. The named links, written, a weekday:
 
-| Named link, written, a weekday | Seed 1 | Seed 2 |
-|---|---|---|
-| Parliament station's steps (Melbourne `0_0:1066764206`) | 5,246 tied | 3,359 tied |
-| The path beside them (`0_0:17433149`) | 3,709 tied | 3,359 tied |
-| Gertrude Street's footpath, Napier to Young (`1_0:1042208253`) | 6,086 | 6,719 |
-| Gertrude Street's footpath at Napier Street (`1_0:602232953`) | 6,719 | 7,419 |
-| The crossing of Napier Street (`1_0:1938343510`) | 7,060 | 9,044 |
-| Orrs Walk's path (`-2_-2:1288772615`) | 14,838 | 13,439 |
-| Orrs Walk's mall (`-2_-2:224379847`) | 13,439 | 12,172 |
-| The Corso's crossing of East Esplanade at Manly wharf (Sydney `6_7:443659317`) | 16,383 | 16,383 |
-| The crossing at the Corso's foot (`6_7:675796663`) | 8,191 | 7,419 |
-| Church Street's footpath at Centenary Square (`-20_6:1197172633`) | 7,795 | 7,419 |
+| Named link | Seed 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Parliament station's steps (Melbourne `0_0:1066764206`) | 5,246 tied | 3,359 tied | 3,897 tied | 3,709 tied | 2,151 tied | 4,303 tied | 2,496 tied | 3,709 tied |
+| The path beside them (`0_0:17433149`) | 3,709 tied | 3,359 tied | 4,751 tied | 3,530 tied | 5,792 tied | 3,897 tied | 3,897 tied | 4,992 tied |
+| Gertrude Street's footpath, Napier to Young (`1_0:1042208253`) | 6,086 | 6,719 | 5,246 | 6,719 | 6,086 | 5,246 | 6,086 | 5,792 |
+| Gertrude Street's footpath at Napier Street (`1_0:602232953`) | 6,719 | 7,419 | 7,060 | 6,719 | 8,191 | 6,395 | 6,086 | 6,395 |
+| The crossing of Napier Street (`1_0:1938343510`) | 7,060 | 9,044 | 7,795 | 8,607 | 7,795 | 7,419 | 7,060 | 7,795 |
+| Orrs Walk's path (`-2_-2:1288772615`) | 14,838 | 13,439 | 13,439 | 14,122 | 13,439 | 14,122 | 13,439 | 14,122 |
+| Orrs Walk's mall (`-2_-2:224379847`) | 13,439 | 12,172 | 12,172 | 12,172 | 12,172 | 12,790 | 11,584 | 12,790 |
+| The Corso's crossing of East Esplanade at Manly wharf (Sydney `6_7:443659317`) | 16,383 | 16,383 | 16,383 | 16,383 | 16,383 | 16,383 | 16,383 | 16,383 |
+| The crossing at the Corso's foot (`6_7:675796663`) | 8,191 | 7,419 | 8,607 | 8,607 | 7,795 | 8,191 | 8,191 | 8,191 |
+| Church Street's footpath at Centenary Square (`-20_6:1197172633`) | 7,795 | 7,419 | 7,795 | 7,419 | 7,419 | 7,795 | 8,191 | 7,795 |
 
 All are estimated but Parliament's two. In bake15 the steps had none and the path beside them 9,503: the walkers now
-divide between them.
+divide between them, by a share that moves with the seed; the two together hold 6,393 to 8,955.
 
 The sentences the two seeds write differ in two places. Melbourne's lays 1.6 short walks a day about a centre for every
 job, visit and arrival on seed 1 and 1.5 on seed 2. Sydney's adds "it lays fewer where fewer are about" on seed 1, whose
