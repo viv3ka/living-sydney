@@ -2512,6 +2512,20 @@ exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on thi
   the station's paid concourse as an open path and the routes prefer it. A station's paid side, behind its fare
   gates, should be walked by rail walks alone. Naremburn's offramp path is a spur where the map closes the freeway
   cycleway to walkers.
+- **The 35 count lines judged blind** (1:03 am). 29 are screen lines across a walked way, three lie along one, three
+  are sides of boxes drawn round an area. The tiles carry 17. They fail to carry 18:
+  - nine are not mapped in OpenStreetMap (the Anzac Station median, a worn track over Drummond Street's island,
+    the Capital City Trail's walkers beside a cycleway tagged to send them to a sidepath that is not mapped);
+  - four lie on mapped pedestrian areas the tiles draw no link through (the Edge's terrace, the Shrine's
+    forecourt);
+  - three are the edges of an outdoor gym;
+  - two are on the Dixon Veloway, tagged closed to walkers.
+  Four lines named for a path are crossings. Looked at here: the Shrine's "path, south" is the foot of its north
+  stairs, which the map draws as six flights side by side; Swanston Street's steps line sits in City Square 1.7 m
+  short of the square's path. To M: score the four combinations of the count lines' switches against these
+  verdicts. Choose the one with the most of the 17 right that gives none of the 18 a link and breaks none of the
+  41; what it still gets wrong becomes a kept section; I confirm before it is committed.
+- **For N later:** a mapped pedestrian area should be walked across between where its ways meet it.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
