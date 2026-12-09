@@ -1836,8 +1836,7 @@ def plaza_spines(net, box=None):
     from scipy.sparse.csgraph import dijkstra
     from scipy.spatial import cKDTree
     import geo as G_
-    plazas = [g for g, c in S['AREAS'] if c == 'plaza']
-    if box is not None: plazas = [g for g in plazas if box.intersects(g)]
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']   # an area's index is its place among all the state's, in a box too
     TG = S.get('PLAZA_TAGS') or []; tt = STRtree([t[0] for t in TG]) if TG else None
     BLD = S.get('PLAZA_BLD') or []; bt = STRtree(BLD) if len(BLD) else None
     LVL = {r[16][0]: levels_of(r[16][1].get('level')) for r in S['road'] if r[16][1].get('level') is not None}
@@ -1850,7 +1849,7 @@ def plaza_spines(net, box=None):
     rep = dict(laid=[], out=collections.Counter()); new = []
     def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
     for ai, P in enumerate(plazas):
-        if P.area < PLAZA_MIN: continue
+        if P.area < PLAZA_MIN or (box is not None and not box.intersects(P)): continue
         tags = {}
         if tt is not None:
             hit = tt.query(P.representative_point(), predicate='intersects').tolist()
