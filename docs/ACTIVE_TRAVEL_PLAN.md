@@ -2151,6 +2151,12 @@ the write-up at 7f597e1; measured in scratch, nothing baked.
 - **The fifth bakes have the word**, if the guard still holds after those changes: `p` tiles and stations.json
   only, into copies of the fourth bakes as `city5`, from a state made afresh by the committed `state` command.
   N's branch merges into the plan branch when that is checked.
+- **N's outputs are the committed code's** (12:41 pm). The network step run four times from a git archive of
+  f1e6573 on the fourth bakes' kept state, the car parks' outlines and the buildings near service ways made
+  afresh by the committed functions, then the stations placed by the committed `stations` command: rule 1 alone
+  and both rules, in both cities, equal N's scratch outputs byte for byte (4,364 and 3,769 tiles and
+  stations.json). So f1e6573 writes the tiles 835f015 did, as N says. (My first comparison showed 166 and 196
+  files differing: the stations' marks alone, because my scratch copy lacked the stations' table.)
 
 **The mend of the stepped-back newest hour, reviewed** (9 December 2026, 12:20 pm). Q's 5e5a00e (on the plan
 branch merged at f3644c0): a newest reading older than one already read is the portal failing; nothing is taken
