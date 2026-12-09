@@ -590,6 +590,39 @@ class RuleGraph(unittest.TestCase):
         s.assertEqual(joined([box(-12, -3, 1.3, 1)]), (2, 8.0))
         s.assertEqual(joined([box(-12, -3, 1.3, 1), box(3, -3, 6, 3)]), (3, 9.0))
 
+    def test_a_join_never_crosses_a_track_water_or_a_barrier(s):
+        # the node is left with one link; a path runs 5 m north of it and another 8 m east. What lies between, from the bake's
+        # layers (`no_walk`), sends the join east or leaves it none; a railway on a bridge or a stream in a culvert is no bar
+        def joined(**layers):
+            net = s.net((('w', 1, 0, 0), [(-10, 0), (0, 0)], []), (('w', 2, 0, 0), [(-5, 5), (5, 5)], []),
+                        (('w', 3, 0, 0), [(8, -10), (8, 10)], []))
+            g = paths.WalkGraph(net); u = s.node(g, (0, 0))
+            join = paths.joiner(net, g, [], [], None, paths.no_walk(layers))[0]
+            j = join(u, g.at(u)[0], paths.LOOSE)
+            return (None if j is None else net.lines[j[0]].src[1]), [r[2:] for r in join.refused]
+        north = LineString([(-10, 2.5), (6, 2.5)]); both = LineString([(-10, 2.5), (4, 2.5), (4, -10)])
+        s.assertEqual(joined(), (2, []))
+        s.assertEqual(joined(fence=[(north, 'fence', False, False, '0')]), (3, [(('fence',), True)]))
+        s.assertEqual(joined(fence=[(both, 'hedge', False, False, '0')]), (None, [(('hedge',), False)]))
+        s.assertEqual(joined(rail=[(north, 'tram', False, False, '0', '', '', '')]), (3, [(('tram',), True)]))
+        s.assertEqual(joined(rail=[(north, 'rail', True, False, '1', '', '', '')]), (2, []))
+        s.assertEqual(joined(waterway=[(north, 'stream', '', True)]), (2, []))
+        s.assertEqual(joined(water=[(box(-10, 2, 6, 3), '', '', '', '')]), (3, [(('water',), True)]))
+
+    def test_a_side_whose_only_join_crosses_a_fence_keeps_its_walkers(s):
+        # a drive's edge from x 0 to 100 with a footway 6 m north, and a fence between them at its east end, where the drive
+        # goes on: the node there would be a dead end, and its join is refused, so the side keeps its walkers
+        def run(nowalk):
+            net = s.net((('r', 1, 3, 0), [(0, 0), (100, 0)], []), (('x', 2, 0, 0), [(0, 0), (0, -20)], []),
+                        (('r', 4, 3, 0), [(100, 0), (150, 0)], []), (('w', 5, 0, 0), [(-10, 6), (110, 6)], []),
+                        (('x', 6, 0, 0), [(150, 0), (150, -20)], []))
+            g = paths.WalkGraph(net); CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+            return paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 0.0), (100.0, 0.0)])], None, nowalk)
+        s.assertEqual([d[:2] for d in run(None)['dropped']], [(1, 3)])
+        rep = run(paths.no_walk({'fence': [(LineString([(90, 3), (115, 3)]), 'fence', False, False, '0')]}))
+        s.assertEqual([k[:3] for k in rep['kept']], [(1, 3, 'a dead end without it')])
+        s.assertEqual([r[:2] + r[4:] for r in rep['refused']], [(1, 3, ('fence',), False)])
+
     def test_a_side_kept_after_two_joins_cut_one_footway_leaves_the_footway_whole(s):
         # a drive's edge from x 0 to 100, crossings at 30 and 60 and another drive at 100: the crossings are joined to the
         # footway 6 m off, the second join cutting a piece the first made, and the end at 100 finds no path, so the side

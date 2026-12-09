@@ -361,7 +361,20 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)))
+                PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
+                NOWALK=no_walk(B.L))
+
+
+def no_walk(L):
+    """What a walker cannot step across, from the bake's layers (L): railway and tram tracks on the ground (not on a bridge
+    or in a tunnel); the waterways' lines out of a tunnel or culvert (osm_extract's 'waterway', and the drains and ditches of
+    its 'fence' layer) and the water areas' edges; the barriers drawn as ways ('fence': fences, walls, retaining walls,
+    hedges, guard rails). A join may not cross one (`joiner`). -> [(line, kind)]"""
+    out = [(g, k) for g, k, br, tn, *_ in L.get('rail', ()) if not br and not tn]
+    out += [(g, k) for g, k, _, tn in L.get('waterway', ()) if not tn]
+    out += [(shapely.boundary(g), 'water') for g, *_ in L.get('water', ())]
+    out += [(g, k) for g, k, br, tn, _ in L.get('fence', ()) if not tn]
+    return out
 
 
 def plaza_buildings(B):
@@ -1185,8 +1198,8 @@ def build(box=None):
     join_loose(net, ways, CW)
     state_kinds(net)
     g = WalkGraph(net)
-    net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'))
-    net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'))
+    net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
+    net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -1674,14 +1687,17 @@ JOIN_TO = ('w', 'f', 'j', 'x', 'c')   # the lines a join may end on: mapped path
 JOIN_GRAZE = 2.5   # metres of a join that may lie inside a building: a corner it clips, the overhang over a passage's mouth
 
 
-def joiner(net, g, CW, ways, bld):
+def joiner(net, g, CW, ways, bld, nowalk=None):
     """A finder of joins, as `join_loose` joins a loose end: from a node of g to a walking line a walker would take there
     (JOIN_TO), at the level of the line the node is left on: the nearest within reach of it, or, beside a way (way: its
     middle line and half width), the nearest the footpath test's probe across the way at the node's place finds, from
     COVER_BAND[0] inside its edge to COVER_BAND[1] beyond it, on either side; never one the node is on already, nor one at the
     far end of the piece it is left on (the same dead end), nor across a street's carriageway (classes up to 5, as
-    `join_loose` will not) or through a building (JOIN_GRAZE). -> join(u, k: the piece u is left on,
-    reach, way, only: which lines may be met) -> (line, distance along it, point, metres) or None"""
+    `join_loose` will not), through a building (JOIN_GRAZE), or, on the ground, across what a walker cannot step across
+    (nowalk: `no_walk`'s tracks, water and barriers). -> join(u, k: the piece u is left on,
+    reach, way, only: which lines may be met) -> (line, distance along it, point, metres) or None. join.refused lists the
+    joins refused for crossing one of nowalk that would have been laid without it: (from, to, the kinds crossed, whether
+    another join was laid instead)"""
     TI = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.src[0] in JOIN_TO]
     TG = np.array([shapely.linestrings(net.lines[i].c) for i in TI], dtype=object)
     TT = STRtree(TG) if len(TG) else None
@@ -1689,6 +1705,10 @@ def joiner(net, g, CW, ways, bld):
     ct = STRtree(cw) if cw else None
     BA = np.asarray(bld, dtype=object) if bld is not None and len(bld) else None
     bt = STRtree(BA) if BA is not None else None
+    NG = np.asarray([x[0] for x in nowalk], dtype=object) if nowalk else None
+    nt = STRtree(NG) if NG is not None else None
+    if NG is not None: shapely.prepare(NG)
+    refused = []
 
     def lv(k): return g.LV[k] if k in g.LV else level(net.lines[g.LINE[k]])
 
@@ -1708,7 +1728,7 @@ def joiner(net, g, CW, ways, bld):
                     for hp in shapely.get_coordinates(shapely.intersection(TG[gi], pr)):
                         cands.append((float(np.hypot(*(hp - up))), gi, hp))
         on = {g.LINE[k_] for k_ in g.at(u)}   # the lines u is on already, though their ends there be a few cm off it
-        far = np.asarray(g.xy(g.B[k] if g.A[k] == u else g.A[k]), float)
+        far = np.asarray(g.xy(g.B[k] if g.A[k] == u else g.A[k]), float); res = no = None
         for dist_, gi, hp in sorted(cands, key=lambda c: (round(c[0], 4), c[1])):
             i = TI[gi]
             if i in on or level(net.lines[i]) != lvu or float(shapely.distance(TG[gi], P)) < 1e-6 or (only is not None and not only(i)): continue
@@ -1721,12 +1741,19 @@ def joiner(net, g, CW, ways, bld):
                 bi = bt.query(seg, predicate='intersects')
                 if len(bi) and (shapely.length(shapely.intersection(seg, BA[bi])) >= JOIN_GRAZE).any(): continue
             if not any(k_ not in g.gone and g.LO[k_] - 1e-6 <= d <= g.HI[k_] + 1e-6 for k_ in g.of_line.get(i, ())): continue
-            return i, d, fp, float(np.hypot(*(fp - up)))
-        return None
+            if nt is not None and lvu == 'g':   # a track, water or a barrier between
+                x = [h for h in nt.query(seg, predicate='intersects').tolist() if shapely.crosses(NG[h], seg)]
+                if x:
+                    if no is None: no = (tuple(up), tuple(fp), tuple(sorted({nowalk[h][1] for h in x})))
+                    continue
+            res = i, d, fp, float(np.hypot(*(fp - up))); break
+        if no is not None: refused.append(no + (res is not None,))
+        return res
+    join.refused = refused
     return join, lv
 
 
-def unwalk_beside(net, g, beside, CW, ways, bld=None):
+def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
     """Takes the walking off the edges of the service ways `footway_beside` found (beside: {way id: under cover}), on the
     network as built (net, and g, its WalkGraph): one side at a time, in order of way id and then side, its riding lines
     together with the lines made to reach them (the connectors from a mapped path, src 'k', the joins of loose ends, 'l',
@@ -1746,14 +1773,15 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None):
     their links' ids, but for the lines a join meets, cut there.
     -> a report: each side dropped (way, side, under cover, riding lines, metres, connectors, the most a walk lengthens,
     joins) and kept (way, side, why, riding lines, metres, how much longer the walk: None where beyond the search), the
-    joins made (way, side, from, to, metres, what they meet), and how many sides the second pass gave back."""
-    rep = {'sides tested': 0, 'dropped': [], 'kept': [], 'joins': [], 'given back': {}}
+    joins made (way, side, from, to, metres, what they meet), the joins refused for crossing a track, water or a barrier
+    (`joiner`'s refused, with the way and side), and how many sides the second pass gave back."""
+    rep = {'sides tested': 0, 'dropped': [], 'kept': [], 'joins': [], 'given back': {}, 'refused': []}
     sides = collections.defaultdict(list)
     for i, L in enumerate(net.lines):
         if L.src[0] == 'r' and L.src[1] in beside and L.a['walk']: sides[(L.src[1], L.src[2])].append(i)
     rep['sides tested'] = len(sides)
     if not sides: log('edges of service ways with a mapped path beside them: none'); return rep
-    join, lv = joiner(net, g, CW, ways, bld)
+    join, lv = joiner(net, g, CW, ways, bld, nowalk)
     WAY = {f['oid']: (shapely.linestrings(ways[i]), f['w'] / 2) for i, f in enumerate(CW) if f['oid'] in beside}
 
     def src(k): return net.lines[g.LINE[k]].src if g.LINE[k] >= 0 else g.SRC.get(k, ('b',))
@@ -1788,7 +1816,8 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None):
             for u in nodes:
                 left = g.at(u)
                 if u >= g.nn or g.deg0[u] < 2 or len(left) != 1: continue
-                j = join(u, left[0], LOOSE, WAY[oid])
+                nr = len(join.refused); j = join(u, left[0], LOOSE, WAY[oid])
+                rep['refused'] += [(oid, side) + r for r in join.refused[nr:]]
                 if j is None: why = 'a dead end without it'; break
                 i, d, fp, ln = j; n, ks, was = g.node_on(i, d, fp)
                 kj = g.add(u, n, ln); g.LV[kj] = lv(left[0]); g.SRC[kj] = ('b', oid, 11)
@@ -1868,17 +1897,19 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None):
                'connectors dropped or no longer walked': sum(d[5] for d in dr), 'joins': len(rep['joins']),
                'longer walk without the edge, m (median, 90%, most)': (dets[len(dets) // 2], dets[int(len(dets) * 0.9)], dets[-1]) if dets else None,
                'sides kept': dict(collections.Counter(k[2] for k in rep['kept'])), 'rounds': rep['rounds'],
+               'joins refused for a track, water or a barrier between (another laid instead)': (len(rep['refused']), sum(r[-1] for r in rep['refused'])),
                'ways with one side dropped and the other kept for a longer walk': len({d[0] for d in dr} & {k[0] for k in kept_long})}
     log('edges of service ways with a mapped path beside them:', summary); rep['summary'] = summary
     return rep
 
 
-def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
+def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None, nowalk=None):
     """A piece of the walking network off the main one that holds no edge of a service way (a car park's own drives, open or
     closed, cps[1] among them) and lies within LOOSE of the edge of a way the car park rule closed (cps[0]): footpaths beside
-    a street that goes on into a car park, say, cut off with it. Its loose ends are joined to the nearest walking line of the main piece within reach (CUT_OFF_REACH), as
-    `join_loose` joins one (`joiner`). -> a report: each such piece (a point of it, metres, and each loose end with how far
-    the main piece is from it, out to 25 m, and whether it was joined)"""
+    a street that goes on into a car park, say, cut off with it. Its loose ends are joined to the nearest walking line of the
+    main piece within reach (CUT_OFF_REACH), as `join_loose` joins one (`joiner`, which lays no join across a track, water or
+    a barrier). -> a report: each such piece (a point of it, metres, and each loose end with how far the main piece is from
+    it, out to 25 m, and whether it was joined), and the joins refused for a track, water or a barrier (`joiner`'s refused)"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     reach = CUT_OFF_REACH if reach is None else reach
@@ -1900,7 +1931,7 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
     P = shapely.points(np.array([g.xy(u) for x in sorted(nodes) for u in nodes[x]]))
     own = np.array([x for x in sorted(nodes) for _ in nodes[x]])
     near = set(own[np.unique(et.query(P, predicate='dwithin', distance=LOOSE)[0])].tolist()) if len(P) else set()
-    join, lv = joiner(net, g, CW, ways, bld)
+    join, lv = joiner(net, g, CW, ways, bld, nowalk)
     def on_main(i): return any(k not in g.gone and lab[g.A[k] if g.A[k] < len(lab) else g.B[k]] == main for k in g.of_line.get(i, ()))
     for x in sorted(near):
         if any(g.LINE[k] >= 0 and net.lines[g.LINE[k]].src[0] == 'r' and net.lines[g.LINE[k]].src[1] in svc for k in off[x]): continue
@@ -1918,7 +1949,9 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
                 if n >= g.nn: net.split(i, p)
                 net.add([g.xy(u), p], attrs('path', True, False, 0), z, ('m', vk(*g.xy(u)), 12, 0))
             loose.append((tuple(np.round(g.xy(u), 2)), round(far[3], 1) if far is not None else None, j is not None))
-        rep.append(dict(at=tuple(np.round(g.xy(nodes[x][0]), 2)), m=round(float(sum(g.LEN[k] for k in off[x])), 1), loose=loose))
+        rep.append(dict(at=tuple(np.round(g.xy(nodes[x][0]), 2)), m=round(float(sum(g.LEN[k] for k in off[x])), 1), loose=loose,
+                        refused=list(join.refused)))
+        join.refused.clear()
     log('pieces the car park rule cuts off that are not its own ways:', len(rep), '; loose ends joined:', sum(e[2] for r in rep for e in r['loose']))
     return rep
 
