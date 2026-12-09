@@ -4006,3 +4006,38 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         self.assertTrue((out[[39, 41], 0] == vb(np.array([4.0]))[0]).all())                       # next to B: 2 x 4^(1/2), half the pull
         self.assertTrue((out[[74, 76], 0] == vb(np.array([300.0]))[0]).all())                     # next to C: raised in full (x3, to its count)
         self.assertEqual(out[5, 3] & 3, 3); self.assertEqual(out[40, 3] & 3, 3)                    # both counts' links observed
+
+    def test_a_second_count_stays_out_and_the_count_it_names_takes_the_link(self):
+        """Mend 2: round twelve gave Grattan Street's 61216 and Arden's split2 sections on links 61215 and split1 took by their
+        own lines, and the sharing rule kept all four out (bake22 wrote Grattan Street's footpath 4,095 tied where bake21
+        wrote 11,025 observed). A count named a second count (count-sections.json's `secondCounts`) stays out with no link,
+        its reason in the report, and the count it names keeps its links."""
+        from modellib import counts as Cn
+        cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line'); row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        sec = {'sections': [{'way': 7, 'point': [5.0, 0.0]}], 'reason': 'r', 'judged': 'j'}
+        def pair(second):
+            net = cs.ladder()
+            first = cs.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]])
+            other = cs.site('com-transport-activity-counts:2:walk', on=None, name='Y, path', sections=sec)
+            other.second = {'of': first.id, 'reason': 'one stream, two cameras', 'judged': 'j'} if second else None
+            sites = Cn.match(net, [first, other], cs.G, graphs=None, ways={7: (row(0.0), False, False)})
+            return net, Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)
+        net, (first, other) = pair(False)
+        self.assertEqual((F.kept_out(first), F.kept_out(other)), (Cn.SHARED_WHY, Cn.SHARED_WHY))            # as in bake22: both out
+        net, (first, other) = pair(True)
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in first.links), [100, 102, 103, 105]); self.assertIsNone(F.kept_out(first))
+        self.assertEqual((other.links, F.kept_out(other), other.way), ([], Cn.SECOND_WHY, 'kept out: a second count of com-transport-activity-counts:1:walk'))
+        self.assertEqual(Cn.SECOND_WHY, 'a second count of the stream another count takes on this link')
+        self.assertEqual([(u['id'], u['why'], u['metres']) for u in Cn.unmatched([first, other])], [('com-transport-activity-counts:2:walk', Cn.SECOND_WHY, None)])
+        # Melbourne's file: the two withdrawn, each naming the count that takes its link; the other seven of the nine stand
+        K = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'count-sections.json')))
+        ids = {s['id'] for s in json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'counts.json')))['sites']}
+        c = 'com-transport-activity-counts:{}:walk'.format
+        self.assertEqual({k: v['of'] for k, v in K['secondCounts'].items()}, {c(61216): c(61215), c(57971): c(57969)})
+        self.assertFalse(set(K['secondCounts']) & set(K['counts'])); self.assertEqual(len(K['counts']), 13)
+        self.assertEqual(sum(v['judged'].endswith('10 December 2026') and v['judged'].startswith('judged blind') for v in K['counts'].values()), 7)
+        for k, v in K['secondCounts'].items():
+            self.assertIn(k, ids); self.assertIn(v['of'], ids); self.assertTrue(v['reason'])
+            self.assertEqual(v['judged'], 'withdrawn by the orchestrator on the review of round twelve, 10 December 2026')
+        sites = Cn.load('melbourne')[0]
+        self.assertEqual({s.id for s in sites if s.second}, set(K['secondCounts']))

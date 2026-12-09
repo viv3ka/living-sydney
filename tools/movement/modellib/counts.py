@@ -49,7 +49,8 @@ pair (`carriers`): before, it was set against whatever link of its kind lay next
 Where a reader judged the rules wrong for a count (the 41 looked at blind on 9 December 2026), its right sections are kept
 in count-sections.json, each by its OpenStreetMap way and a point on it, and set in place of what the rules give
 (`kept_sections`): the walking link along that way, on its level, nearest the point; a count no walking link carries is
-kept out.
+kept out. A count the file names a second count of a stream another count takes on its link is kept out with no link
+(`seconds`).
 
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
@@ -86,6 +87,7 @@ class Site:
         self.links = []; self.dist = np.inf; self.way = None
         self.line = None              # a count line's own geometry, [(lon, lat), ...], where the source draws it (count-lines.json)
         self.sections = None          # its kept sections, where a reader judged the rules wrong (count-sections.json)
+        self.second = None            # where it is a second count of a stream another count takes (count-sections.json)
 
     def band(self, b):
         """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
@@ -115,9 +117,11 @@ def load(city, root=N.ROOT):
             if s.src == L['source']['id'] and s.mode == 'walk' and s.id.split(':')[1] in L['lines']: s.line = L['lines'][s.id.split(':')[1]]
     kept = os.path.join(root, 'shared', 'movement', city, 'count-sections.json')
     if os.path.exists(kept):
-        with open(kept, encoding='utf-8') as f: K = json.load(f)['counts']
+        with open(kept, encoding='utf-8') as f: KK = json.load(f)
+        K, K2 = KK['counts'], KK.get('secondCounts') or {}
         for s in sites:
             if s.id in K: s.sections = K[s.id]
+            if s.id in K2: s.second = K2[s.id]
     return sites, d['sources']
 
 
@@ -148,6 +152,13 @@ KEPT_M = 2.0
 WAY_M = 0.5
 NEAR_ANOTHER_M = 1.5
 KEPT_WHY = 'no walking link carries what it counts'
+# A second count (the orchestrator's mend 2 on the review of round twelve, 10 December 2026): two of round twelve's
+# sections put a count on a link another count already took, and the sharing rule (`shared`) then kept both out, so that
+# bake22 wrote Grattan Street's footpath 4,095 a weekday tied where bake21 wrote 11,025 observed, and Arden's east branch
+# 70 tied where bake21 wrote 1,075 observed. Grattan Street's 61216 is one stream with 61215, counted by a second camera;
+# Arden's split2 is the other branch of the path whose east branch split1's line crosses. Each is named in the file's
+# `secondCounts` with the count that takes the link (`of`), and stays out with no link.
+SECOND_WHY = 'a second count of the stream another count takes on this link'
 
 
 def connector(net, links):
@@ -420,7 +431,17 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None, w
         else:
             s.links = [(int(cand[j]), 1.0)]
     kept_sections(net, sites, grid, kd, ways)
+    seconds(sites)
     return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
+
+
+def seconds(sites):
+    """Each count the file names a second count (count-sections.json's `secondCounts`) kept out with no link
+    (SECOND_WHY), so that the count it names (`of`) takes the link alone."""
+    for s in sites:
+        x = getattr(s, 'second', None)
+        if x is None: continue
+        s.links = []; s.kept = SECOND_WHY; s.none = None; s.dist = np.inf; s.way = f"kept out: a second count of {x['of']}"
 
 
 def kept_sections(net, sites, grid, kd=None, ways=None):

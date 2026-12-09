@@ -1,5 +1,5 @@
 {
- "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model reads the way from the bake's extract and sets the count against the walking link lying along it, on its level, whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. Each point lies at least 2 m inside its link's ends, or at the middle of a link shorter than 4 m. A count with no section is one no walking link carries, and stays out of the fit.",
+ "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model reads the way from the bake's extract and sets the count against the walking link lying along it, on its level, whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. Each point lies at least 2 m inside its link's ends, or at the middle of a link shorter than 4 m. A count with no section is one no walking link carries, and stays out of the fit. A count in secondCounts is a second count of a stream that another count (its `of`) takes on the same link: it stays out with no link, so that the other takes the link alone.",
  "by": "workstream M, from the readers' verdicts looked at blind: on the 41 counts, 9 December 2026; on 36 of Melbourne's count lines, 10 December 2026",
  "counts": {
   "com-pedestrian-hourly:140": {
@@ -81,17 +81,6 @@
     }
    ],
    "reason": "Beyond the RHS line in City Square: best read as across the path from the square's Swanston Street entrance to the steps up to Collins Street (the line is 1.7 m short of it); it sits as near Collins Street's south footpath, the alternative. The aerial shows the building site, not the square as built.",
-   "judged": "judged blind from the source and the aerial, 10 December 2026"
-  },
-  "com-transport-activity-counts:57971:walk": {
-   "name": "Arden Station, path, split2",
-   "sections": [
-    {
-     "way": 1352504099,
-     "point": [144.941556, -37.8013198]
-    }
-   ],
-   "reason": "One of two short lines side by side south of the station entrance, where the path splits; OpenStreetMap has two branches there, the level path and a ramp, and this, the eastern, is best read as the ramp, though the line lies 4.4 m east of it (and 3.9 m west of Laurens Street's footpath). If the line is placed true, the way it crosses is not mapped. The aerial shows the building site.",
    "judged": "judged blind from the source and the aerial, 10 December 2026"
   },
   "com-transport-activity-counts:58091:walk": {
@@ -179,17 +168,20 @@
    ],
    "reason": "Named a path, the line lies in the roadway 2 m east of the crossing over Grattan Street on Swanston Street's east side: a crossing link.",
    "judged": "judged blind from the source and the aerial, 10 December 2026"
-  },
+  }
+ },
+ "secondCounts": {
   "com-transport-activity-counts:61216:walk": {
    "name": "Grattan St, path",
-   "sections": [
-    {
-     "way": 1582520576,
-     "point": [144.9600442, -37.7998701]
-    }
-   ],
-   "reason": "A north-south line across Grattan Street's north footpath, placed over a garden bed 2 m south of the mapped footpath; the footpath the bake laid along the cycle track, 1.6 m to its south, is the same footway drawn again.",
-   "judged": "judged blind from the source and the aerial, 10 December 2026"
+   "of": "com-transport-activity-counts:61215:walk",
+   "reason": "One stream counted by two cameras (sensors 10719 and 10720, one source name): over the weekday's 24 hours 61216 is 1.10 times 61215 plus 0.74 times the entrance line (61217), the worst hour 34 off of 987, and that fit gives Saturday 3,845 for 3,860 counted and Sunday 3,492 for 3,508; its hours over a hundred are 1.08 to 1.38 times 61215's. 61215 takes Grattan Street's north footpath.",
+   "judged": "withdrawn by the orchestrator on the review of round twelve, 10 December 2026"
+  },
+  "com-transport-activity-counts:57971:walk": {
+   "name": "Arden Station, path, split2",
+   "of": "com-transport-activity-counts:57969:walk",
+   "reason": "The path's two branches south of the station entrance each have a line; split1 and split2 sum to the south entrance's count hour by hour (1,116 against 1,105 a weekday). split1's line as drawn crosses the east branch, where split2's section, moved 4.4 m west, put it too. split1 takes the east branch.",
+   "judged": "withdrawn by the orchestrator on the review of round twelve, 10 December 2026"
   }
  }
 }
