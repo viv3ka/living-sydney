@@ -2316,6 +2316,10 @@ no city sent. Not pushed: GitHub stays at a72977d.
 - **To watch tonight:** about 3:14 am, when the count lines' dataset was being rebuilt last night. If the API
   names an old hour again, the Sources panel should read "count lines: the API's newest hour is the hour from
   … , older than the hour from … read before" for those minutes and no line should say "silent since" July.
+- **After it, R's two page changes merged** into the plan branch (9db152d; not deployed, and asleep until a city
+  has walking tiles): 5a1d4ce, riders off the road keep within 1.5 m of a wide link's line, and 12315cc, a link's
+  panel says the width it is drawn ("Mapped in OpenStreetMap, drawn 15.5 m wide."). Typecheck clean, Sydney 626
+  and Melbourne 858.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
