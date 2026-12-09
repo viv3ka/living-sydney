@@ -1956,6 +1956,7 @@ def plaza_spines(net, box=None):
                                 worst=(round(far[1], 1), round(far[2], 1) if np.isfinite(far[2]) else None),
                                 lines=[shapely.get_coordinates(shapely.linestrings(V[ch])).tolist() for ch in chains]))
     # the lines laid noded with the walking lines on the ground they cross (a mapped footway across the area, one another)
+    new = [i for i in new if i is not None]   # Net.add lays nothing shorter than 5 cm
     NG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in new]; nod = 0
     if new:
         on = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.z[0] == 'g']
