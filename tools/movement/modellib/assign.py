@@ -38,6 +38,7 @@ from scipy.spatial import cKDTree
 from . import network as N
 
 NOISE = 0.15          # the detour: routes up to 15% longer than the shortest (Sevtsuk, Basu and Chancey 2021)
+SERVICE = 6           # the bake's class of a service way (osm_extract.ROAD: motorway 0 to service 6): a lane, a drive, an alley
 EPS = 0.01            # metres added to every edge, so that no edge costs nothing and children sort after parents
 BINS = np.arange(0, 6001, 50.0)   # metres: the histogram of trip lengths kept for each column
 
@@ -263,6 +264,10 @@ class Graph:
         used = np.zeros(self.n, bool); used[self.src] = True; used[self.dst] = True
         self.nodes = np.nonzero(used)[0]
         self.x, self.y = net.nx, net.ny
+        lane = use & np.isin(net.kind, [N.K['street'], N.K['lane']]) & (net.beside == SERVICE)
+        at, on = np.zeros(self.n, np.int64), np.zeros(self.n, np.int64)
+        for e in (net.a, net.b): np.add.at(at, e[use], 1); np.add.at(on, e[lane], 1)
+        self.lane_only = (at > 0) & (on == at)          # a node every link of which is a service way's edge: a lane, a drive, an alley
         L = net.length[self.link].astype(np.float64) + EPS
         self.fastest = float(np.min(self.cost / L))     # the least cost a metre: how far a search can reach in the plane
         self.nlinks = len(net.id)
@@ -281,34 +286,62 @@ class Graph:
             self._nk = np.where(out < mx, out, np.where(inn < mx, inn ^ np.uint64(0x9E3779B97F4A7C15), mx))
         return self._nk
 
-    def nearest(self, xy, k, ub):
+    def main(self):
+        """Whether each node lies in the graph's main piece: the largest set of nodes each of which a trip can reach from every
+        other (strongly joined). A trip end joined to a node off it can neither leave nor be reached from most of the city."""
+        if '_main' not in self.__dict__:
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            _, lab = connected_components(coo_matrix((np.ones(len(self.src)), (self.src, self.dst)), shape=(self.n, self.n)), directed=True, connection='strong')
+            m = np.zeros(self.n, bool)
+            if len(self.nodes): m = lab == np.bincount(lab[self.nodes]).argmax()
+            self._main = m
+        return self._main
+
+    def pool(self, among=None):
+        """The nodes a point may join and their tree: every node of the graph (None); those of its main piece ('main'); those
+        of its main piece not on a service way's edges alone ('front', where people come out of a building's front)."""
+        if among is None: return self.nodes, self.tree()
+        if among not in ('main', 'front'): raise ValueError(f'no pool {among!r}')
+        key = f'_pool_{among}'
+        if key not in self.__dict__:
+            ok = self.main()[self.nodes] & (~self.lane_only[self.nodes] if among == 'front' else True)
+            nd = self.nodes[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
+        return self.__dict__[key]
+
+    def nearest(self, xy, k, ub, among=None):
         """Each point's k nearest nodes within ub, nearest first, those at one distance in the order of their keys
         (node_keys; JOINS): the tree is asked for more than k, and for more again where the k-th's distance runs to the last
-        it gave. Returns (nodes (n, k), -1 where none; distances, inf where none)."""
-        nk = self.node_keys(); m = len(self.nodes); mx = np.iinfo(np.uint64).max
+        it gave; among a pool of the nodes (pool). Returns (nodes (n, k), -1 where none; distances, inf where none)."""
+        nk = self.node_keys(); pn, tree = self.pool(among); m = len(pn); mx = np.iinfo(np.uint64).max
         nodes = np.full((len(xy), k), -1, np.int64); dist = np.full((len(xy), k), np.inf)
         rows = np.arange(len(xy)); K = min(k + 8, m)
         while len(rows) and K > 0:
-            d, i = self.tree().query(xy[rows], k=K, distance_upper_bound=ub)
+            d, i = tree.query(xy[rows], k=K, distance_upper_bound=ub)
             d, i = np.asarray(d).reshape(len(rows), K), np.asarray(i).reshape(len(rows), K)
             kk = min(k, K)
             more = (K < m) & np.isfinite(d[:, -1]) & (d[:, -1] == d[:, kk - 1])
             ok = ~more; d, i = d[ok], i[ok]
-            nd = np.where(np.isfinite(d), self.nodes[np.minimum(i, m - 1)], -1)
+            nd = np.where(np.isfinite(d), pn[np.minimum(i, m - 1)], -1)
             key = np.where(nd >= 0, nk[np.maximum(nd, 0)], mx)
             o = np.lexsort((key, d))[:, :kk]
             nodes[rows[ok], :kk] = np.take_along_axis(nd, o, 1); dist[rows[ok], :kk] = np.take_along_axis(d, o, 1)
             rows = rows[more]; K = min(2 * K, m)
         return nodes, dist
 
-    def attach(self, xy, k=6, reach=150.0, far=600.0):
+    def attach(self, xy, k=6, reach=150.0, far=600.0, among=None):
         """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
-        distance in the order of their keys (nearest). Returns (nodes (n, k) with -1 where none, costs (n, k) in metres,
-        which is the straight line)."""
-        nodes, d = self.nearest(np.asarray(xy, float).reshape(-1, 2), k, reach)
+        distance in the order of their keys (nearest). With a pool (pool: 'main'), the k nearest of the pool where any of it
+        lies within reach, else as without. Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is the
+        straight line)."""
+        xy = np.asarray(xy, float).reshape(-1, 2)
+        nodes, d = self.nearest(xy, k, reach, among)
+        if among is not None:
+            none = nodes[:, 0] < 0
+            if none.any(): nodes[none], d[none] = self.nearest(xy[none], k, reach)
         none = nodes[:, 0] < 0
         if none.any():
-            n1, d1 = self.nearest(np.asarray(xy, float).reshape(-1, 2)[none], 1, far)
+            n1, d1 = self.nearest(xy[none], 1, far)
             nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
         return nodes, d
 

@@ -2206,7 +2206,8 @@ def small_city(root, seed=1, k=None, procs=1):
     inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=grid_net(n=21, step=50.0), graphs={}, ends=ends,
                         stops=NS(xy=np.array([[450.0, 450.0]]), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
                         outer=np.ones((h, w), bool), codes=np.array(['1']), cidx=np.zeros((h, w), int), cnames=np.array(['Small']),
-                        _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed)
+                        _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed,
+                        _doors=__import__('modellib.doors', fromlist=['Doors']).Doors([], np.zeros((0, 2)), []))
     if k is not None: inp.k = k
     P = inp.present_within(); inp.centre_knots = {'least': float(np.percentile(P, 10)), 'quartile': float(np.percentile(P, 60)), 'sites': 1}
     return inp
@@ -2344,7 +2345,7 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         whole = copy.copy(fit); whole.part = None
         Lw, Iw = self.Ld.load(inp, whole)
         np.testing.assert_allclose(np.asarray(Lf) + np.asarray(Lo), np.asarray(Lw), rtol=1e-4, atol=1e-2)
-        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2})
+        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2, 'ends': inp.joins_rule()})
         self.assertEqual(len(If['balance']['byDraw']), 2); self.assertEqual(Io['balance']['byDraw'], If['balance']['byDraw'])     # one balance a draw, both parts
         # the rate's walks are those laid, not those sent: some are made inside the centre
         r = If['rate']; self.assertGreater(r['cells'], 0); self.assertLess(r['laid'], r['sent'] - 1.0)
@@ -2585,6 +2586,7 @@ class TheBakesPieces(unittest.TestCase):
                 seen['seed'] = seed
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
                 self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
+                self.joins_rule = lambda: 'doors-fake'
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
@@ -2836,3 +2838,127 @@ class TheDecisionsOfRoundEight(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def net_of(xy, ends, kinds='footpath', beside=None):
+    """A Net of links between the given nodes: ends [(u, v)], each link's kind (one name, or one a link) and the class of the
+    carriageway it is beside (None, a class, or one a link: 6 a service way)."""
+    xy = np.asarray(xy, float); a = np.array([u for u, v in ends]); b = np.array([v for u, v in ends]); L = len(a)
+    kinds = [kinds] * L if isinstance(kinds, str) else list(kinds); bes = list(beside) if isinstance(beside, (list, tuple)) else [beside] * L
+    d = np.zeros((L, 8), np.uint8); d[:, 0] = [N.K[k] for k in kinds]; d[:, 1] = N.WALK | N.SEALED; d[:, 3] = [0 if c is None else c + 1 for c in bes]
+    nx, ny = xy[:, 0].copy(), xy[:, 1].copy(); length = np.hypot(nx[a] - nx[b], ny[a] - ny[b]).astype(np.float32)
+    vx = np.column_stack([nx[a], nx[b]]).ravel(); vy = np.column_stack([ny[a], ny[b]]).ravel()
+    return N.Net(dict(a=a, b=b, length=length, d=d, nkey=np.arange(len(xy)), nx=nx, ny=ny, id=np.arange(L) + 100, tx=np.zeros(L, int), ty=np.zeros(L, int),
+                      idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy,
+                      ntype=np.zeros(len(xy), np.uint8), version='test', box=None))
+
+
+class EndsWherePeopleComeOut(unittest.TestCase):
+    """The orchestrator's round on joins (9 December 2026): a cell's trip ends joined where people come out, not at the
+    nodes nearest its middle. Westfield Parramatta's cell (10,106 jobs) joined a piece of five nodes no walk can leave and
+    the end of Aird Street, a lane behind the centre that 36,178 walked a weekday; Melbourne Airport's terminal cell joined
+    only its forecourt's cut-off footpaths. A trip end now joins the walking network's main piece where it lies within reach; a cell whose middle
+    lies in a large building joins at the building's mapped doors, and where it has none at the nearest nodes that are not
+    on a service way's edges alone (a lane, a drive or an alley behind it)."""
+
+    @staticmethod
+    def street():
+        """A footpath along north 0 from east 0 to 400, a node every 25 m (nodes 0 to 16); a lane (walked on a service way's
+        edges) along north 60 from east 100 to 250 (nodes 17 to 23), joined to the footpath by a path down east 100 (17 to 4);
+        and a piece of two nodes at north 30, east 170 and 180 (24, 25), joined to each other alone."""
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(100.0 + 25.0 * i, 60.0) for i in range(7)] + [(170.0, 30.0), (180.0, 30.0)]
+        ends = [(i, i + 1) for i in range(16)] + [(17 + i, 18 + i) for i in range(6)] + [(17, 4), (24, 25)]
+        kinds = ['footpath'] * 16 + ['street'] * 6 + ['path', 'path']; beside = [None] * 16 + [6] * 6 + [None, None]
+        return net_of(xy, ends, kinds, beside)
+
+    @staticmethod
+    def doors(door_vals, door_xy, poly=((100.0, 10.0), (250.0, 10.0), (250.0, 55.0), (100.0, 55.0))):
+        from modellib import doors as Dr
+        import shapely
+        return Dr.Doors.of([shapely.Polygon(poly)], np.asarray(door_xy, float).reshape(-1, 2), list(door_vals))
+
+    def test_a_trip_end_joins_the_main_piece_alone(self):
+        G = A.Graph(self.street(), 'walk', 'metric')
+        self.assertTrue(bool(G.main()[:24].all())); self.assertFalse(bool(G.main()[24:].any()))
+        p = np.array([[175.0, 32.0]])
+        self.assertIn(int(G.attach(p, k=2, reach=150.0)[0][0, 0]), (24, 25))          # the piece no walk can leave is nearest
+        nodes, cost = G.attach(p, k=2, reach=150.0, among='main')
+        self.assertTrue(bool(G.main()[nodes[0]].all())); self.assertEqual(int(nodes[0, 0]), 20); self.assertAlmostEqual(float(cost[0, 0]), 28.0)   # the lane's, 28 m
+        far = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=600.0, among='main')    # the main piece beyond reach: as before
+        self.assertIn(int(far[0][0, 0]), (24, 25))
+        # a town the main piece does not reach keeps its own: a piece of four nodes 2 km off
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(2000.0 + 25.0 * i, 0.0) for i in range(4)]
+        town = net_of(xy, [(i, i + 1) for i in range(16)] + [(17 + i, 18 + i) for i in range(3)])
+        Gt = A.Graph(town, 'walk', 'metric'); self.assertFalse(bool(Gt.main()[17:].any()))
+        got = Gt.attach(np.array([[2030.0, 20.0]]), k=6, reach=150.0, among='main')[0][0]
+        self.assertEqual(sorted(int(n) for n in got if n >= 0), [17, 18, 19, 20])
+
+    def test_a_large_buildings_ends_come_out_at_its_doors(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        D = self.doors(['main', 'emergency'], [(175.0, 10.0), (175.0, 55.0)])
+        nodes, cost = Dr.join(G, p, D, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(nodes[0, 0]), 7); self.assertAlmostEqual(float(cost[0, 0]), 40.0 + 10.0)        # through the door to the footpath
+        self.assertTrue(bool((nodes[0, 1:] < 0).all()))                                                     # the emergency door is not one
+        near = G.attach(p, k=6, reach=150.0, among='main')[0][0]
+        self.assertTrue(any(17 <= n <= 23 for n in near))                                                    # the lane behind was nearest
+
+    def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        for D in (self.doors(['emergency'], [(175.0, 55.0)]), self.doors([], np.zeros((0, 2)))):
+            nodes, cost = Dr.join(G, p, D, k=3, reach=150.0, far=600.0)
+            self.assertTrue(bool(((nodes[0] >= 0) & (nodes[0] <= 16)).all()), nodes)                      # the footpath's, none of the lane's
+            self.assertAlmostEqual(float(cost[0, 0]), 50.0)
+        # a building with no node but its lane's within reach: the lane's
+        lane_only = net_of([(0.0, 0.0), (100.0, 0.0)], [(0, 1)], 'street', 6); G2 = A.Graph(lane_only, 'walk', 'metric')
+        D2 = self.doors([], np.zeros((0, 2)), poly=((-50.0, 10.0), (150.0, 10.0), (150.0, 60.0), (-50.0, 60.0)))
+        self.assertEqual(int(Dr.join(G2, np.array([[40.0, 30.0]]), D2, k=2, reach=150.0, far=600.0)[0][0, 0]), 0)
+
+    def test_outside_a_large_building_a_point_joins_as_before(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); D = self.doors(['main'], [(175.0, 10.0)])
+        p = np.array([[330.0, 40.0], [175.0, 50.0]])
+        small = self.doors(['main'], [(175.0, 10.0)], poly=((160.0, 40.0), (190.0, 40.0), (190.0, 55.0), (160.0, 55.0)))   # 450 m2: not large
+        for got, want in ((Dr.join(G, p[:1], D, k=6, reach=150.0, far=600.0), G.attach(p[:1], k=6, reach=150.0, far=600.0, among='main')),
+                          (Dr.join(G, p[1:], small, k=6, reach=150.0, far=600.0), G.attach(p[1:], k=6, reach=150.0, far=600.0, among='main'))):
+            self.assertTrue(np.array_equal(got[0], want[0])); self.assertTrue(np.array_equal(got[1], want[1]))
+
+    def test_the_doors_are_read_from_the_extract(self):
+        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a door on a small building
+        and an entrance metres off the outline are not a large building's doors."""
+        from modellib import doors as Dr
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
+        k = 1e-4                                                     # degrees: about 11 m here, in a frame of 100,000 m a degree
+        big = [(1, 0, 0), (2, 6 * k, 0), (3, 6 * k, 6 * k), (4, 0, 6 * k)]
+        small = [(11, 10 * k, 0), (12, 11 * k, 0), (13, 11 * k, 1 * k), (14, 10 * k, 1 * k)]
+        lines = [f'n{i} v1 x{x:.7f} y{y:.7f}' for i, x, y in big + small]
+        lines += [f'n21 v1 Tentrance=main x{3 * k:.7f} y0.0000000', f'n22 v1 Tentrance=emergency x{6 * k:.7f} y{3 * k:.7f}',
+                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000']
+        lines += ['w1 v1 Tbuilding=retail,name=Big Nn1,n21,n2,n22,n3,n4,n1', 'w2 v1 Tbuilding=yes Nn11,n24,n12,n13,n14,n11']
+        src = os.path.join(d, 'x.opl')
+        with open(src, 'w') as f: f.write('\n'.join(sorted(lines, key=lambda s: ({'n': 0, 'w': 1}[s[0]], int(s[1:].split()[0])))) + '\n')
+        fwd = lambda lon, lat: (np.asarray(lon) * 1e5, np.asarray(lat) * 1e5)
+        D = Dr.read_extract(src, fwd)
+        self.assertEqual(len(D.buildings), 1); self.assertAlmostEqual(float(D.buildings[0].area), 3600.0, delta=1.0)
+        self.assertEqual(D.xy.round(1).tolist(), [[30.0, 0.0]])
+
+    def test_only_walking_joins_at_doors_and_its_record_says_so(self):
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        net = self.street(); net.d[:, 1] |= N.RIDE
+        inp = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test')
+        p = np.array([[175.0, 50.0]])
+        Gw, Gr = A.Graph(net, 'walk', 'metric'), A.Graph(net, 'ride')
+        self.assertEqual(int(Ld.join_ends(inp, Gw, p, 100)[0][0, 0]), 7)
+        r = Ld.join_ends(inp, Gr, p, 100); want = Gr.attach(p, **Ld.ATTACH[100])
+        self.assertTrue(np.array_equal(r[0], want[0]) and np.array_equal(r[1], want[1]))
+        self.assertEqual(Ld.draws(inp, NS(key='walk.errands', mode='walk'))['ends'], 'doors-test')
+        self.assertNotIn('ends', Ld.draws(inp, NS(key='ride.errands', mode='ride')))
+
+    def test_the_rule_is_recorded_beside_the_models_other_choices(self):
+        from modellib import params as Pm, doors as Dr
+        c = Pm.choices()['walkEndsAtDoors']
+        self.assertEqual(c['fallback'], [Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M]); self.assertIn('BUILDING_M2', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1)

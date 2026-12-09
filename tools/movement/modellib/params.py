@@ -6,7 +6,7 @@ rerun it after a rebake.
 import json, os
 
 from . import network as N
-from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr
 
 STOPS = ('rail', 'tram', 'bus')
 
@@ -59,6 +59,8 @@ def choices():
                                   f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
         'fitNextToNothing': assumed(F.NEXT_TO_NOTHING, 'a count where the whole model at a scale of one lays under a fiftieth of what was counted, in a band it counted, is a place the model\'s walkers do not reach (a path joined to the rest of the network at neither end, a station missing from the stops, a count matched beside the routes): it takes part in the left-out score as the miss it is and not in the fit of the scale, which it would pull toward it (the orchestrator\'s decision 1 on round eight, 9 December 2026); the fiftieth is a decision',
                                     f'{M}/fit.py (NEXT_TO_NOTHING, far_under)', unit='ratio'),
+        'walkEndsAtDoors': assumed([Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M], 'a walk\'s trip ends join the walking network\'s main piece, the largest set of nodes a walk can reach from every other, where it lies within reach, and a piece apart only where it does not (a town the main piece does not reach); a cell whose middle lies in a building of this footprint or more joins at the building\'s doors, the entrances mapped within this distance of its outline (an emergency exit, a service door, a garage or a car park\'s entrance excepted), each at the nearest node of the main piece within this reach; where a large building\'s doors are unmapped, the nearest nodes off its lanes, drives and alleys stand in for them (the orchestrator\'s round on joins, 9 December 2026: Westfield Parramatta\'s cell joined a lane behind the centre and a piece of path cut off from the rest); the sizes are assumed',
+                                   f'{M}/doors.py (BUILDING_M2, DOOR_ON_M, DOOR_REACH_M, NOT_DOORS, join)', unit='m2; m; m'),
         'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs; no scale at its bound', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; a form any of whose scales, fitted on the sites in the fit, stands at its bound (a quarter or four times its laid level, fitScaleWithin) is not written, since the counts wanted more than it allows and the component is not found by them, and the other forms are compared without it (the orchestrator\'s decision on the round at aee8348, 8 December 2026, for both modes and both cities); the rule is assumed',
                                     f'{M}/fit.py (choose, at_bound)'),
         'leisurePaths': assumed({'shoreM': Le.SHORE_M, 'shorePathM': Le.SHORE_PATH_M, 'nameM': Le.NAME_M, 'waterM2': Le.WATER_M2, 'driveM': Le.DRIVE_M,
