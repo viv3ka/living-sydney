@@ -1831,12 +1831,14 @@ class WalksAboutACentre(unittest.TestCase):
         site = lambda x, src='cos-walking-count-surveys', mode='walk', i=0: NS(lon=x, lat=50.0, mode=mode, src=src, id='x', links=[(i, 1.0)], days=[5, 1, 1],
                                                                               hours=None, daily=None, weekday=lambda: 1.0)
         sites = [site(50.0), site(150.0), site(250.0), site(350.0), site(450.0), site(550.0, src='casey-pedestrian-hourly'), site(250.0, mode='ride'),
-                 site(50.0, i=1)]
+                 site(50.0, i=1), site(420.0), site(480.0)]
         paths = np.array([False, True])
         old = F.thin; F.thin = lambda s: False
         try: K = F.centre_knots(sites, grid, 'melbourne', paths, rho, ends)
         finally: F.thin = old
-        self.assertEqual((K['sites'], K['least'], K['quartile'], K['most']), (5, 50.0, 100.0, 20000.0))     # Casey's never shown, the path's apart
+        # Casey's never shown, the path's apart; three sites in the cell at 400 to 500 m one place (round twelve: counted
+        # three times, the quartile would be 550)
+        self.assertEqual((K['sites'], K['places'], K['least'], K['quartile'], K['most']), (7, 5, 50.0, 100.0, 20000.0))
         # the forms: the part at one is off without the centre and at one with it, and the counts never scale it
         T = NS(fitted=[NS(kind='stops', key='walk.rail'), NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre', part='fit'),
                        NS(kind='cells', key='walk.centre.one', part='one')])

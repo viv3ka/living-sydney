@@ -115,7 +115,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)
         N.log(f"{city}: the walks about a centre at the fitted scale where {inp.centre_knots['quartile']:,.0f} or more people are present within 800 m "
-              f"(the lower quartile of the {inp.centre_knots['sites']} fit sites'), at one where {inp.centre_knots['least']:,.0f} or fewer (the least)")
+              f"(the lower quartile of the {inp.centre_knots.get('places')} places of the {inp.centre_knots['sites']} fit sites'), at one where {inp.centre_knots['least']:,.0f} or fewer (the least)")
     loads, infos = run_loads(inp, comps, calib)
     if 'walk' in modes:
         loads, infos = walked_and_knots(inp, comps, calib, loads, infos,

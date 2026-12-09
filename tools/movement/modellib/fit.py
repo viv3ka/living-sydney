@@ -256,16 +256,21 @@ def centre_knots(sites, grid, city, paths, present, ends):
     """The knots of the walks about a centre's scale (the orchestrator's decision 10 of 8 December 2026), read from the
     walking fit's sites and nothing else: the people present within 800 m (loads.Inputs.present_within) at the least of
     them and at their lower quartile. The scale is the fitted one at or above the quartile, one at or below the least, and
-    runs in a straight line against the logarithm of the people present between them (Inputs.centre_share)."""
+    runs in a straight line against the logarithm of the people present between them (Inputs.centre_share).
+
+    Each place counts once (the orchestrator's round twelve, 10 December 2026): a place is a cell of the trip ends' grid,
+    where the people present are read, and the fit's sites in one cell (count lines of one camera, Grattan Street's three
+    and Leveson Street's three in Melbourne's) are one value among the knots' values, not one for each site."""
     W = [s for s in sites if s.mode == 'walk' and s.links]
     xy = np.array([grid.fwd(s.lon, s.lat) for s in W]).reshape(-1, 2)
     fitset = sets(W, xy, city, paths, 'walk')[3]
     r = xy[fitset]
     row = np.floor((r[:, 1] - ends.n0) / ends.cell).astype(int); col = np.floor((r[:, 0] - ends.x0) / ends.cell).astype(int)
     ok = (row >= 0) & (row < ends.h) & (col >= 0) & (col < ends.w)
-    rho = present[row[ok], col[ok]]
-    if len(rho) < 3: raise SystemExit('too few walking sites in the fit to read the knots of the walks about a centre from')
-    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(len(rho)),
+    cells = np.unique(np.column_stack([row[ok], col[ok]]), axis=0).reshape(-1, 2)
+    rho = present[cells[:, 0], cells[:, 1]]
+    if len(rho) < 3: raise SystemExit('too few places among the walking sites in the fit to read the knots of the walks about a centre from')
+    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(ok.sum()), 'places': int(len(rho)),
             'median': round(float(np.median(rho)), 1), 'most': round(float(rho.max()), 1)}
 
 
