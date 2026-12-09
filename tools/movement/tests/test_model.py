@@ -2661,7 +2661,7 @@ class TheBakesPieces(unittest.TestCase):
         T.hours = np.zeros((0, 3, 24)); T.known = np.zeros((0, 3, 24), bool); T.y = np.zeros((0, B)); T.H = np.zeros((0, B)); T.X = np.zeros((0, B, 0))
         T.Hf, T.Xf, T.xy, T.daily_count, T.age = T.H, T.X, np.zeros((0, 2)), np.zeros(0), np.zeros(0)
         out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [],
-                                                 NS(index_of=lambda s: 2), 0, paths_src=5)[:4]
+                                                 NS(index_of=lambda s: 2), 0, paths_src=5, refit='the test: 60 links, classes of their own')[:4]
         src = out[:, 3] >> 2
         self.assertEqual(set(src[walked[idx_all]].tolist()), {5}); self.assertEqual(set(src[~walked[idx_all]].tolist()), {1})
         self.assertEqual((summary['paths']['links'], summary['paths']['naming'], summary['paths']['source']), (10, 10, 5))
@@ -2704,6 +2704,50 @@ class TheBakesPieces(unittest.TestCase):
         model = importlib.import_module('model')
         self.assertLessEqual({'walked_and_knots', 'sites_on_paths', 'figures_or_stop'}, self.calls(model.run))
         self.assertLessEqual({'week_sources', 'paths_record'}, self.calls(model.make_week))
+
+
+class TheClassesKept(unittest.TestCase):
+    """The orchestrator's mend 1 on the review of round eight (9 December 2026): the week's classes were made afresh on
+    every bake (k-means on a sample weighted by volume), so a link's class, and the page's word at its peak, moved with
+    changes far from it (5% of busy links between two bakes whose volumes agree but for 51 links). The classes are fitted
+    once, on a named bake, and kept in the repo, a file a city; every bake gives each link the nearest kept class, whose
+    hours and levels are the named bake's; the report sets the bake's mean square from its classes beside the named
+    bake's; a refit is a command run on purpose."""
+
+    def feats(self, n=6000, seed=4):
+        rng = np.random.default_rng(seed); C = rng.uniform(0, 1, (10, 74))
+        F_ = (C[rng.integers(0, 10, n)] + 0.08 * rng.standard_normal((n, 74))).astype(np.float32)
+        return F_, rng.lognormal(3, 1.5, n)
+
+    def test_a_bake_gives_each_link_the_nearest_kept_class(self):
+        F_, vol = self.feats()
+        C, lab = W.classes(F_, vol, 8)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        rec = {'fittedOn': {'network': 'n', 'seed': 1}, 'reason': 'a test', 'walk': {'centroids': C, 'meanSquare': W.mean_square(F_, vol, C, lab), 'classes': [{'key': 'walk.x.01'}] * len(C)}}
+        W.save_kept('sydney', rec, root=tmp)
+        kept = W.load_kept('sydney', root=tmp)
+        np.testing.assert_array_equal(np.asarray(kept['walk']['centroids'], float), C)            # every bit of every centroid
+        np.testing.assert_array_equal(W.nearest(F_, np.asarray(kept['walk']['centroids'], float))[0], lab)
+        self.assertEqual(kept['reason'], 'a test'); self.assertIsNone(W.load_kept('melbourne', root=tmp))
+        with self.assertRaises(SystemExit): W.kept_or_stop('melbourne', root=tmp)
+        # a twin whose volumes are the same but a few links a step of the byte up: the clustering as built moves classes,
+        # the kept classes move none
+        twin = vol.copy(); twin[:5] *= 2 ** (1 / 14)
+        self.assertFalse(np.array_equal(W.classes(F_, twin, 8)[1], lab))
+        np.testing.assert_array_equal(W.nearest(F_, C)[0], lab)
+        # the mean square: each link's squared distance from its class, weighted as the clustering's sample weighs it
+        d2 = ((F_.astype(np.float64) - C[lab]) ** 2).sum(1); w = np.sqrt(np.maximum(vol, 0))
+        self.assertAlmostEqual(W.mean_square(F_, vol, C, lab), float((w * d2).sum() / w.sum()), places=9)
+        np.testing.assert_allclose(W.nearest(F_, C)[1], d2, rtol=1e-6, atol=1e-6)
+
+    def test_the_week_reads_the_kept_classes_and_a_refit_writes_them(self):
+        import importlib, inspect
+        M = importlib.import_module('model')
+        calls = TheBakesPieces.calls(self, M.make_week)
+        self.assertLessEqual({'kept_or_stop', 'nearest', 'mean_square'}, calls)
+        self.assertIn('save_kept', TheBakesPieces.calls(self, M.run))
+        self.assertIsNone(inspect.signature(M.run).parameters['refit'].default)
+        self.assertIn('--refit-classes', inspect.getsource(M.main))
 
 
 class TheDecisionsOfRoundEight(unittest.TestCase):

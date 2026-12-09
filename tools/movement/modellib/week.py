@@ -22,8 +22,11 @@ cycleway, where the routes keep to the shared path beside it, counted 24 times t
 four times to 2,496 a day past a count of 144). A site whose links the model laid nothing on carries its count all the
 same, in the shape of the mode's week (`lay`).
 
-Classes. Each link's weekday, Saturday and Sunday shares and its weekend levels are clustered (k-means on a sample weighted
-by volume); a class is its members' volume-weighted mean. Its tidal value in an hour is how the share heading along a link
+Classes. Each link's weekday, Saturday and Sunday shares and its weekend levels were clustered once, on a named bake
+(k-means on a sample weighted by volume; `--refit-classes`), a class its members' volume-weighted mean, and the classes are
+kept in the repo (KEPT, a file a city): every bake gives each link the nearest kept class, whose week is the named bake's,
+and reports how far its links lie from their classes beside how far the named bake's did (`mean_square`). Made afresh on
+every bake, a link's class moved with changes far from it (the orchestrator's mend 1 of 9 December 2026). Its tidal value in an hour is how the share heading along a link
 in that hour follows the share in the morning peak, over its members (the slope of one on the other), so that the page's
 0.5 + (tide - 0.5) x tidal[hour] gives the hour's split.
 """
@@ -269,7 +272,8 @@ def lay(sites, known, y, strength, shape, ks):
 
 
 def classes(F, vol, k, seed=7, sample=300000):
-    """k-means on links' features F (n, f), weighted by volume through the sample. Returns (centroids, label of each)."""
+    """k-means on links' features F (n, f), weighted by volume through the sample. Returns (centroids, label of each).
+    Run only to fit the kept classes afresh (`--refit-classes`); every other bake gives each link the nearest kept class."""
     rng = np.random.default_rng(seed)
     pool = np.nonzero(vol > 0)[0]
     if len(pool) == 0: return np.zeros((1, F.shape[1])), np.zeros(len(F), np.int64)
@@ -277,11 +281,62 @@ def classes(F, vol, k, seed=7, sample=300000):
     pick = rng.choice(pool, min(sample, len(pool)), replace=True, p=p)
     k = min(k, len(np.unique(F[pick], axis=0)))
     C, _ = kmeans2(F[pick].astype(np.float64), k, iter=40, minit='++', seed=seed)
-    lab = np.zeros(len(F), np.int64); cc = (C ** 2).sum(1)
+    return C, nearest(F, C)[0]
+
+
+def nearest(F, C):
+    """Each link's nearest class among the centroids C, and its squared distance from it: (label, d2)."""
+    lab = np.zeros(len(F), np.int64); d2 = np.zeros(len(F)); cc = (C ** 2).sum(1)
     for a in range(0, len(F), 50000):
         f = F[a:a + 50000].astype(np.float64)
-        lab[a:a + 50000] = (cc[None] - 2 * f @ C.T).argmin(1)      # |f - c|^2 less |f|^2, which every class shares
-    return C, lab
+        D = cc[None] - 2 * f @ C.T                      # |f - c|^2 less |f|^2, which every class shares
+        lab[a:a + 50000] = D.argmin(1); d2[a:a + 50000] = np.maximum(D.min(1) + (f ** 2).sum(1), 0.0)
+    return lab, d2
+
+
+def mean_square(F, vol, C, lab):
+    """How far the links' features lie from their classes': the mean of each link's squared distance from its class's
+    centroid, weighted as the clustering's sample weighs a link (the root of its volume)."""
+    w = np.sqrt(np.maximum(np.asarray(vol, float), 0.0)); C = np.asarray(C, float); s = 0.0
+    for a in range(0, len(F), 50000):
+        f = F[a:a + 50000].astype(np.float64); s += float((w[a:a + 50000] * ((f - C[lab[a:a + 50000]]) ** 2).sum(1)).sum())
+    return s / float(w.sum()) if w.sum() > 0 else 0.0
+
+
+# The kept classes (the orchestrator's mend 1 on the review of round eight, 9 December 2026): fitted once on a named bake
+# and kept in the repo, a file a city; their centroids, and each class as that bake wrote it (its hours, levels and the rest).
+KEPT = 'classes.json'
+
+
+def kept_path(city, root=N.ROOT):
+    import os
+    return os.path.join(root, 'shared', 'movement', city, KEPT)
+
+
+def save_kept(city, rec, root=N.ROOT):
+    """Write the kept classes: {'fittedOn', 'reason', mode: {'centroids', 'meanSquare', 'classes'}}. A centroid's floats
+    are written in full, so that a bake reads back every bit."""
+    import json
+    out = {k: v for k, v in rec.items() if not isinstance(v, dict) or 'centroids' not in v}
+    for m, v in rec.items():
+        if isinstance(v, dict) and 'centroids' in v:
+            out[m] = {'meanSquare': float(v['meanSquare']), 'centroids': np.asarray(v['centroids'], float).tolist(), 'classes': v['classes']}
+    import os
+    os.makedirs(os.path.dirname(kept_path(city, root)), exist_ok=True)
+    with open(kept_path(city, root), 'w', encoding='utf-8') as f: json.dump(out, f, separators=(',', ':'))
+
+
+def load_kept(city, root=N.ROOT):
+    import json, os
+    p = kept_path(city, root)
+    if not os.path.exists(p): return None
+    with open(p, encoding='utf-8') as f: return json.load(f)
+
+
+def kept_or_stop(city, root=N.ROOT):
+    k = load_kept(city, root)
+    if k is None: raise SystemExit(f'{city}: no kept classes ({kept_path(city, root)}): fit them on purpose with --refit-classes REASON')
+    return k
 
 
 def features(H):

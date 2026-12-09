@@ -79,11 +79,14 @@ def main():
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
     ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
     ap.add_argument('--ends-at-doors', action='store_true', help="the joins rule (modellib/doors.py): a walk's ends join where people come out")
+    ap.add_argument('--refit-classes', metavar='REASON', help="fit the week's classes afresh on this bake and keep them (shared/movement/CITY/classes.json); the reason goes into the file")
     a = ap.parse_args()
-    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors)
+    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors, refit=a.refit_classes)
 
 
-def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False):
+def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False, refit=None):
+    if refit is not None and (not str(refit).strip() or box_only or set(modes) != {'walk', 'ride'} or stage not in ('week', 'write', 'all')):
+        raise SystemExit('a refit of the kept classes says why, and runs both modes to the week on the whole city')
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
     if parameters and seed != Ld.SEED:
@@ -180,21 +183,28 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
-    sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}
+    sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}; refitted = {}
     paths_src = sources.paths(city, rep['modes']['walk'].get('apart')) if 'walk' in fits else None
     shares = scooter_shares()
     for mode in modes:
         T, S, LG, form, fitset, why, thin, unseen, pu, lo, um = fits[mode]
         out, idx_all, cls, summary, vol, lab, before, waiting[mode] = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1,
-                                                                              paths_src if mode == 'walk' else None)
+                                                                              paths_src if mode == 'walk' else None, refit=refit)
+        first = len(classes)
         for c, kinds in cls:
-            if mode == 'ride': c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)
+            if mode == 'ride' and kinds is not None: c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)     # a kept class has its own
             classes.append(c)
+        if refit: refitted[mode] = summary.pop('_kept') | {'classes': classes[first:]}
         weeks[mode] = (idx_all, out)
         rep['modes'][mode]['week'] = summary; befores[mode] = before; baked[mode] = summary.pop('_baked')
         # the test again, each site in the band of what the page will show on its busiest link with its count withheld
         rows, _, _, every = test_table(T, lo, form, fitset, why, thin, S, LG, um, v_page=summary.pop('_vPage'))
         rep['modes'][mode]['test'], rep['modes'][mode]['testAll'] = rows, every; rep['modes'][mode]['bandsBy'] = 'page'
+    if refit:           # the classes kept from now on (week.KEPT): every later bake gives each link the nearest of them
+        W.save_kept(city, {'fittedOn': {'network': inp.net.version, 'city': inp.net.bake, 'seed': inp.seed,
+                                        'written': os.path.basename(os.path.normpath(city_dir)) if city_dir else None},
+                           'reason': str(refit)} | refitted, root=getattr(inp, 'root', None) or N.ROOT)
+        N.log(f"{city}: kept the classes fitted on this bake ({W.kept_path(city, getattr(inp, 'root', None) or N.ROOT)})")
     added = place_own(weeks, classes, waiting, {m: rep['modes'][m]['week'] for m in weeks})
     N.log(f'{city}: {added} classes of their own for counted sites; {len(classes) - 1} classes in all')
     for mode in modes:
@@ -857,7 +867,7 @@ def unmatched_counts(sites, mode, city, grid):
     return out
 
 
-def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None):
+def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None, refit=None):
     """Every link's four bytes for the mode, and the mode's classes. Returns (bytes (nlinks, 4) uint8 for the links the mode
     may use, mask of them, classes, summary). A link tied to a count or observed names the count's source; a walking link of
     the paths walked for their own sake names `paths_src` (Sources.paths); every other link names the model."""
@@ -911,8 +921,13 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     keep_h = {int(r) for rr in seen.values() for r in rr}; Hc = {}
     if laid:
         rr = np.array(sorted(laid)); X = np.stack([laid[r] for r in rr]); vol[rr] = X[:, 0].sum((1, 2)); feats[rr] = W.features(X)
-    K = 48 if mode == 'walk' else 24
-    C, lab = W.classes(feats, vol, K)
+    if refit:           # the kept classes fitted afresh, on purpose (--refit-classes REASON): k-means as before the mend
+        C, lab = W.classes(feats, vol, 48 if mode == 'walk' else 24); kept, allk = None, None
+    else:               # every other bake: each link the nearest kept class (week.KEPT), its week the named bake's
+        allk = W.kept_or_stop(city, getattr(inp, 'root', None) or N.ROOT); kept = allk[mode]; C = np.asarray(kept['centroids'], float)
+        if C.shape[1] != feats.shape[1]: raise SystemExit(f'{city}: the kept {mode} classes have {C.shape[1]} features, the week {feats.shape[1]}')
+        lab = W.nearest(feats, C)[0]
+    msq = W.mean_square(feats, vol, C, lab)
     K = len(C); del feats
     # pass 2: bytes and the classes' sums
     out = np.zeros((n, 4), np.uint8)
@@ -958,13 +973,19 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         if mode == 'walk':
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
+    if kept is not None:      # the named bake's classes as it wrote them: their hours, levels and the rest
+        classes = [(dict(c), None) for c in kept['classes']]
+        if len(classes) != K: raise SystemExit(f'{city}: {len(classes)} kept {mode} classes for {K} centroids')
     waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
     baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float(people.sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
-               'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked}
+               'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked,
+               'classesKept': ({'fittedOn': allk.get('fittedOn'), 'reason': allk.get('reason'), 'meanSquare': {'fitted': kept['meanSquare'], 'thisBake': round(msq, 6)}}
+                               if kept is not None else {'refit': refit, 'meanSquare': {'fitted': round(msq, 6), 'thisBake': round(msq, 6)}})}
+    if refit: summary['_kept'] = {'centroids': C, 'meanSquare': msq}
     # the links a tenth would have tied (the rule before the orchestrator's decision on the review of e749ea1), beside it
     summary['tiedAtATenth'] = summary['tied'] + int((((out[:, 3] & 3) == 1) & (np.asarray(wt)[idx_all] >= 0.1)).sum())
     if mode == 'walk':
