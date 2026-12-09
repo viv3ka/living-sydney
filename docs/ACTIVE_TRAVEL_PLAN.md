@@ -2330,6 +2330,17 @@ M tells the two apart by the piece's length of walking links, chosen at a break 
 and not by the fit, and shows me the table before the rebake. Cockatoo Island must keep its wharf's 1,790 a day
 on the island; RMIT's tram stop on Swanston Street must join the main piece.
 
+**A place of its own, decided** (9 December 2026, 6:03 pm). M tabulated every walking piece off the main one on
+the fifth bakes (743 in Sydney, 722 in Melbourne; `model-M-pieces-city5.md` in the notes folder). No length
+separates Cockatoo Island (8.2 km of links) from unjoined estates (Chullora 7.0 km, Denham Court 9.7 km), but a
+wharf does. Decided: a place of its own is a piece of 25 km or more (the break in both cities: 18.7 to 32.1 km
+and 20.6 to 392.5 km), or one that holds a wharf and lies beyond the near reach of the main piece. Every other
+piece is a fragment, and its cells and stops join the main piece or the place they lie by. Cockatoo and Scotland
+Islands, Pittwater's western shore and the Bellarine keep their own; a jetty 34 m from the main piece is a
+fragment and its ferry's walkers go ashore; Showgrounds Station's three stubs are fragments. The cost: Herring
+Island, 54 m off by the punt, one cell of weight 2, joined to the bank. The large pieces a metre or a few from
+the main one (Chullora, Fishermans Bend at 1 m) go to N to find why the bake leaves them unjoined.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
