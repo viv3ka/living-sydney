@@ -4244,3 +4244,47 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
             Ld.A.run = spy; info = Ld.load(inp, amen, force=True)[1]
         finally: Ld.A.run = real
         self.assertEqual(info['unjoined'], [7.0] * len(info['trips']))
+
+
+class RoundFourteen(unittest.TestCase):
+    """The orchestrator's five mends on the review of round thirteen (10 December 2026)."""
+
+    @staticmethod
+    def passage():
+        """A footpath along north 0, a node every 25 m from east 0 to 200 (nodes 0 to 8), and a passage in a tunnel 30 m north
+        of it from east 75 to 150 (nodes 9 to 12, its three links in a tunnel), whose west end steps up to the footpath at east
+        75 (steps from 9 to 3, not in a tunnel)."""
+        xy = [(25.0 * i, 0.0) for i in range(9)] + [(75.0 + 25.0 * i, 30.0) for i in range(4)]
+        ends = [(i, i + 1) for i in range(8)] + [(9, 10), (10, 11), (11, 12), (9, 3)]
+        net = net_of(xy, ends, ['footpath'] * 8 + ['path'] * 3 + ['steps'])
+        net.d[8:11, 1] |= N.TUNNEL
+        return net
+
+    def test_a_trip_end_joins_no_node_every_link_of_which_is_in_a_tunnel(self):
+        """Mend 1: on city8 the cell at Flinders Street's Swanston Street corner joined nodes on the platform stairs and the
+        level -1 passage, and City Square's the foot of Town Hall's escalators, and their walks left by the joins the bake laid
+        below the street (the review of round thirteen, finding 1). A cell, a stop, a door or any trip end now takes the
+        nearest nodes that have a link out of a tunnel; the passage still carries the walks that pass through it."""
+        from modellib import doors as Dr
+        net = self.passage(); G = A.Graph(net, 'walk', 'metric'); below = {10, 11, 12}
+        self.assertLessEqual({8, 9, 10}, set(G.link.tolist()))                                     # the passage is walked
+        p = np.array([[130.0, 32.0]])                                                              # a cell over the passage
+        for among in (None, 'main', 'reached', 'front'):
+            nodes, cost = G.attach(p, k=6, reach=150.0, among=among)
+            got = [int(n) for n in nodes[0] if n >= 0]
+            self.assertEqual(got, [5, 6, 4, 9, 7, 3], among); self.assertFalse(below & set(got), among)        # the street's and the steps' foot
+            self.assertAlmostEqual(float(cost[0, 0]), float(np.hypot(5.0, 32.0)), 4)
+        self.assertEqual(sorted(np.nonzero(~G.street)[0].tolist()), [10, 11, 12])                  # nodes with no link out of one
+        far = G.attach(p, k=6, reach=1.0, far=600.0)                                               # the far step too
+        self.assertEqual(int(far[0][0, 0]), 5)
+        st = G.attach_marked(p, np.array([11, 6]), 40.0, k=4, fallback=dict(k=4, reach=60.0))      # a stop's marked node below
+        self.assertEqual([int(n) for n in st[0][0] if n >= 0], [6])
+        st = G.attach_marked(p, np.array([11]), 40.0, k=4, fallback=dict(k=4, reach=60.0))         # its only one: as a cell joins
+        self.assertEqual([int(n) for n in st[0][0] if n >= 0], [5, 6, 4, 9])
+        D = EndsWherePeopleComeOut.doors([1.0], [(130.0, 28.0)], poly=((110.0, 20.0), (150.0, 20.0), (150.0, 45.0), (110.0, 45.0)))
+        nodes, cost = Dr.join(G, p, D)                                                            # a door over the passage
+        self.assertFalse(below & {int(n) for n in nodes[0] if n >= 0}); self.assertEqual(int(nodes[0, 0]), 5)
+        self.assertIn('out of a tunnel', A.JOINS)                                                  # in every load's cache key
+        # a street is no tunnel: with nothing in a tunnel, the cell takes the passage's nodes as before
+        net.d[:, 1] &= ~np.uint8(N.TUNNEL); G2 = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(int(G2.attach(p, k=6, reach=150.0)[0][0, 0]), 11)

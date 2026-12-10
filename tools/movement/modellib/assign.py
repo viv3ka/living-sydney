@@ -112,8 +112,9 @@ def scatter(edge, S, L):
 SCHEME = 'keyed: an origin\'s draws by the seed, the draw, the group, its place and the edge'   # in every load's and decay's cache key
 # how a point joins the network (Graph.attach), in every load's and decay's cache key with the scheme (loads.draws): two
 # nodes in one place are at one distance from any point, and the node tree chose between them by the network's numbering,
-# so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced)
-JOINS = "a point's nearest nodes, those at one distance in the order of their nodes' keys"
+# so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced); and from
+# round fourteen only nodes with a link out of a tunnel (Graph.street)
+JOINS = "a point's nearest nodes with a link out of a tunnel, those at one distance in the order of their nodes' keys"
 GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1, _M2 = np.uint64(0xBF58476D1CE4E5B9), np.uint64(0x94D049BB133111EB)
 
@@ -263,7 +264,8 @@ class Graph:
     toss, and streets' edges carried where a footpath repeats them. Edge e runs src[e] to dst[e] along link[e], in its own
     direction (dir 0) or against it (1). `carried_by[i]` is the twin that carries the walkers (or riders) of link i where
     the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries.
-    `water` (water.Water), where set, is the water a far step may not cross (attach)."""
+    `water` (water.Water), where set, is the water a far step may not cross (attach). `street` marks the nodes with a link
+    of the mode out of a tunnel, the only ones a trip end joins (`ends`; round fourteen, mend 1)."""
 
     water = None
 
@@ -294,6 +296,13 @@ class Graph:
         self.mode, self.how, self.n = mode, how, len(net.nkey)
         used = np.zeros(self.n, bool); used[self.src] = True; used[self.dst] = True
         self.nodes = np.nonzero(used)[0]
+        # the orchestrator's round fourteen, mend 1: a cell, a stop, a door or any trip end joins no node every link of which
+        # is in a tunnel. On city8 the cell at Flinders Street's Swanston Street corner joined the platform stairs and the level
+        # -1 passage, and City Square's the foot of Town Hall's escalators, and their walks left by joins laid below the street.
+        # The passages still carry the walks that pass through them.
+        self.street = np.zeros(self.n, bool); out = use & ~net.tunnel
+        for e in (net.a, net.b): self.street[e[out]] = True
+        self.ends = self.nodes[self.street[self.nodes]]
         self.x, self.y = net.nx, net.ny
         lane = use & np.isin(net.kind, [N.K['street'], N.K['lane']]) & (net.beside == SERVICE)
         at, on = np.zeros(self.n, np.int64), np.zeros(self.n, np.int64)
@@ -304,7 +313,8 @@ class Graph:
         self.nlinks = len(net.id)
 
     def tree(self):
-        if not hasattr(self, '_tree'): self._tree = cKDTree(np.column_stack([self.x[self.nodes], self.y[self.nodes]]))
+        """The tree of the nodes a trip end may join (ends)."""
+        if not hasattr(self, '_tree'): self._tree = cKDTree(np.column_stack([self.x[self.ends], self.y[self.ends]]))
         return self._tree
 
     def node_keys(self):
@@ -360,17 +370,18 @@ class Graph:
         out[on] = self.pieces()[n[on]]; return out
 
     def pool(self, among=None, place=-1):
-        """The nodes a point may join and their tree: every node of the graph (None); those of its main piece ('main'); those
-        of its main piece and, where place is a piece's label, of that place of its own ('reached'); those of the latter not
-        on a service way's edges alone ('front', where people come out of a building's front)."""
-        if among is None: return self.nodes, self.tree()
+        """The nodes a point may join and their tree, each with a link out of a tunnel (ends): every such node of the graph
+        (None); those of its main piece ('main'); those of its main piece and, where place is a piece's label, of that place of
+        its own ('reached'); those of the latter not on a service way's edges alone ('front', where people come out of a
+        building's front)."""
+        if among is None: return self.ends, self.tree()
         if among not in ('main', 'reached', 'front'): raise ValueError(f'no pool {among!r}')
         if among == 'main': place = -1
         key = f'_pool_{among}_{place}'
         if key not in self.__dict__:
             on = self.main() if place < 0 else self.main() | (self.places() & (self.pieces() == place))
-            ok = on[self.nodes] & (~self.lane_only[self.nodes] if among == 'front' else True)
-            nd = self.nodes[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
+            ok = on[self.ends] & (~self.lane_only[self.ends] if among == 'front' else True)
+            nd = self.ends[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
         return self.__dict__[key]
 
     def nearest(self, xy, k, ub, among=None):
@@ -447,7 +458,7 @@ class Graph:
         marked nodes; a point that gets none joins as attach() would have it (fallback)."""
         nodes = np.full((len(xy), k), -1, np.int64); cost = np.full((len(xy), k), np.inf)
         if len(marked) and len(xy):
-            mk = marked[np.isin(marked, self.nodes)]
+            mk = marked[np.isin(marked, self.ends)]                   # a marked node every link of which is in a tunnel joins nothing
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
             ashore = np.zeros(0, np.int64)
