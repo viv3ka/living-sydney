@@ -3160,8 +3160,8 @@ hand-over 6d63a6a: Sydney db77a01c7a, Melbourne 5c488cf714).
   stray node was dropped. In Melbourne four moved. No listed node is left cut off.
 - Central's Platforms 24 & 25, under the Chalmers Street light rail stop, are a train platform and are marked.
 
-I reran the bake's 384 tests and the page's 24 from an archive of 6d08238; they pass. City12 is rebaking here from that
-archive.
+I reran the bake's 384 tests and the page's 24 from an archive of 6d08238; they pass. City12 rebaked here from that
+archive matches N's byte for byte in both cities, and is merged.
 
 M built item 5 (4f48959, tests fe9bdd0, hand-over 83d9190). The walking graph leaves out every link with the bit, for
 every walk. Its main piece and places apart are found without those links, so trip ends join no node only marked links
