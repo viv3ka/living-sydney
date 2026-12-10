@@ -5178,7 +5178,7 @@ class RoundSixteen(unittest.TestCase):
         files = {f'{city}/movement/grid.json': '{"cell": 100}', f'{city}/movement/jobs.npy': 'a', f'{city}/movement/od_walk_500m.npz': 'b',
                  f'{city}/movement/journeys_walk_sa2.csv': 'c', f'{city}/movement/stops.npz': 'd', f'{city}/osm/layers.pkl': 'e',
                  f'{city}/osm/city.osm.pbf': 'f', f'{city}/overture/water.parquet': 'g', 'dl/ends/LGA_2021_AUST_GDA2020_SHP.zip': 'h',
-                 'dl/ends/vista/person_vista_2024_2025.csv': 'i', f'{city}/movement/model/loads/walk.x-1.npy': 'j', f'{city}/movement/fullness-kept.json': 'k'}
+                 'dl/ends/vista/trips_vista_2024_2025.csv': 'i', f'{city}/movement/model/loads/walk.x-1.npy': 'j', f'{city}/movement/fullness-kept.json': 'k'}
         for rel, body in files.items():
             os.makedirs(os.path.dirname(os.path.join(g, rel)), exist_ok=True)
             with open(os.path.join(g, rel), 'w') as f: f.write(body)
@@ -5302,3 +5302,42 @@ class RoundSixteen(unittest.TestCase):
         self.assertEqual(got, {'a': ('P', None), 'b': ('R', None), 'c': ('P', 'a')})
         S[2].lon = 440.0                                      # now 45 m from P's line and 25 m from R's
         self.assertEqual({r['id']: (r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)}['c'], ('R', 'b'))
+
+
+class RoundSeventeen(unittest.TestCase):
+    """The orchestrator's round seventeen (10 December 2026): three small mends on the review of round sixteen."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    def geo_root(self, cities=('melbourne',)):
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        for c in cities: g, files = RoundSixteen.geo_tree(root, c)
+        os.makedirs(os.path.join(root, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        return root, g
+
+    def test_vistas_trips_alone_are_keyed_and_for_melbourne_alone(self):
+        """Mend 1 (finding 2c): VISTA's folder was keyed whole, so a .DS_Store the Finder writes, a note or urls.txt refused a
+        rerun. The key reads the files legs.py reads, each wave's trips_vista_YYYY_YYYY.csv, and only for Melbourne, whose run
+        reads them; a folder is never keyed whole (survivor Q10 cannot arise)."""
+        import importlib
+        from modellib import legs as Lg
+        M = importlib.import_module('model')
+        root, g = self.geo_root(('melbourne', 'sydney')); v = os.path.join(g, 'dl', 'ends', 'vista')
+        def put(name, body):
+            with open(os.path.join(v, name), 'w') as f: f.write(body)
+        for name, body in (('trips_vista_2023_2024.csv', 'w23'), ('trips_vista_2012_2020_lga_v1.csv', 'old'), ('urls.txt', 'u')): put(name, body)
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        for name, body in (('.DS_Store', 'x'), ('notes.md', 'a note'), ('urls.txt', 'u2'), ('trips_vista_2012_2020_lga_v1.csv', 'old2'),
+                           ('person_vista_2024_2025.csv', 'p'), ('household_vista_2024_2025.csv', 'h')):
+            put(name, body); self.assertEqual(M.geo_version('melbourne', root), mel, name); self.assertEqual(M.geo_version('sydney', root), syd, name)
+        for name, body in (('trips_vista_2023_2024.csv', 'w23 again'), ('trips_vista_2025_2026.csv', 'w25')):
+            put(name, body); now = M.geo_version('melbourne', root)
+            self.assertNotEqual(now, mel, name); self.assertEqual(M.geo_version('sydney', root), syd, name); mel = now
+        self.assertEqual([os.path.basename(p) for p in Lg.vista_files(v)], ['trips_vista_2023_2024.csv', 'trips_vista_2024_2025.csv', 'trips_vista_2025_2026.csv'])
+        self.assertEqual(Lg.VISTA_CITIES, ('melbourne',))
+        self.assertIsNone(M.file_digest(v))

@@ -597,22 +597,18 @@ def inputs_version(city, root=None):
 
 
 # The files of .geo a run reads beside the network and the trip ends' folder (round sixteen, item 3): under .geo/CITY the
-# bake's OpenStreetMap layers, the city's extract and Overture's water; under .geo/dl the councils' outlines and VISTA's records
+# bake's OpenStreetMap layers, the city's extract and Overture's water; under .geo/dl the councils' outlines, and for the
+# cities whose runs read them (legs.VISTA_CITIES) VISTA's recent waves of trips, the files legs.vista_files lists
 GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
-DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip', 'ends/vista')
+DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip',)
 ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)
 _DIGESTS = {}           # a file's content digest, kept for this process by its path, size and times
 
 
 def file_digest(path):
-    """A file's content, as a sha256 digest (None where it is not there); a folder, each file under it by its path within."""
+    """A file's content, as a sha256 digest (None where it is not there, or is a folder: a folder is never read whole, a
+    .DS_Store or a note in it being nothing the run reads; round seventeen, mend 1)."""
     import hashlib
-    if os.path.isdir(path):
-        h = hashlib.sha256()
-        for d, _, fs in sorted(os.walk(path)):
-            for f in sorted(fs):
-                q = os.path.join(d, f); h.update(os.path.relpath(q, path).replace(os.sep, '/').encode()); h.update(b'\0'); h.update((file_digest(q) or '').encode()); h.update(b'\0')
-        return h.hexdigest()
     if not os.path.isfile(path): return None
     st = os.stat(path); tag = (path, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
     if tag not in _DIGESTS:
@@ -626,13 +622,15 @@ def file_digest(path):
 def geo_version(city, root=None):
     """The files of .geo a run reads beside the network (round sixteen, item 3), each by its content: the trip ends' arrays
     and S's stops (grid.json and every .npy, .npz and .csv in .geo/CITY/movement, which Ends and Stops read; their
-    manifests hold no hashes), the bake's OpenStreetMap layers, the extract and Overture's water (GEO_FILES), and the
-    councils' outlines and VISTA's records (DL_FILES). A file not there counts as such; the caches the run writes (in
-    model/) and the files it does not read are not read. A digest."""
+    manifests hold no hashes), the bake's OpenStreetMap layers, the extract and Overture's water (GEO_FILES), the
+    councils' outlines (DL_FILES), and VISTA's waves of trips where the city's run reads them (round seventeen, mend 1: the
+    folder's other files, a .DS_Store or a note, are nothing the run reads). A file not there counts as such; the caches
+    the run writes (in model/) and the files it does not read are not read. A digest."""
     import hashlib
     root = root or N.ROOT; g = os.path.join(root, '.geo'); mv = os.path.join(g, city, 'movement'); h = hashlib.sha256()
     ends = sorted(f for f in os.listdir(mv) if f == 'grid.json' or f.endswith(ENDS_FILES)) if os.path.isdir(mv) else []
-    for rel in [f'{city}/movement/{f}' for f in ends] + [f'{city}/{f}' for f in GEO_FILES] + [f'dl/{f}' for f in DL_FILES]:
+    vista = [f'dl/ends/vista/{os.path.basename(p)}' for p in Lg.vista_files(os.path.join(g, 'dl', 'ends', 'vista'))] if city in Lg.VISTA_CITIES else []
+    for rel in [f'{city}/movement/{f}' for f in ends] + [f'{city}/{f}' for f in GEO_FILES] + [f'dl/{f}' for f in DL_FILES] + vista:
         h.update(rel.encode()); h.update(b'\0'); h.update((file_digest(os.path.join(g, rel)) or 'none').encode()); h.update(b'\0')
     return 'sha256:' + h.hexdigest()[:12]
 
