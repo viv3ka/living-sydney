@@ -6483,3 +6483,201 @@ In `/private/tmp/claude-501/s/061021500201/scratchpad/n22/` (scratch, cleared by
 - `covst22.py`: the ways at the street under cover that no flag marks;
 - `bp22.py` and `bp-<city>.pkl`: the passages at the street;
 - `way22.py` and `pics/`: the ways on the aerial.
+
+## 10 December 2026, round 23: buildings' passages at the street lose the tunnel flag; byte 2's bit 6, covered at the street; measured, not baked
+
+Your decision on round 22's proposal is committed (354e14c) and measured on the state, tile by tile against city10. It is
+not baked: city11 waits for bake24 and your word. The tunnel flag now means only "below the street". A building's passage at
+the street (`tunnel=building_passage` with no level tag, or one wholly 0 or over, whatever its layer) no longer carries it.
+Byte 2's bit 6 says "covered at the street". It goes on every link without the flag of a way under cover by its tags: such a
+passage, or a way tagged `covered` or `indoor`. Nothing reads the bit yet. R's code and M's are unchanged.
+
+- **The flag is cleared** on 672 links (14.81 km) in Sydney and 252 (5.74 km) in Melbourne. No link gains it.
+  - Passages at the street: 608 links (13.74 km) and 212 (5.28 km).
+    - Their own links: 483 and 112. These are the 470 and 112 you quoted, counted another way (see the notes).
+    - The network's lines along the passages' service ways: 125 and 100.
+  - Round 22's covered ways out of buildings (`COVER_INSIDE`): 61 and 39.
+  - Joins whose two ends are no longer both below the street: 3 and 1.
+- **The bit** is on 4,859 links (84.24 km) in Sydney and 3,389 (61.52 km) in Melbourne.
+  - It goes on every cleared link except the joins.
+  - It also goes on 4,190 links (69.44 km) and 3,138 (55.79 km) that had no flag in city10.
+  - No link has both the bit and the flag.
+- **Nodes where a trip end may join:** 255 more in Sydney and 68 more in Melbourne. 244 and 52 of them are passage nodes
+  that only flagged links met in city10. No such node is left.
+- **Counted sites:** no site's nearest link changes. Round 22 found three sites within 15 m of a passage, and they are still
+  the only ones within 15 m of a cleared link. Each has a nearer link at the street.
+
+Nothing is pushed, merged, packed or pinned, and nothing is committed into `web/public`.
+
+| Commit | What |
+|---|---|
+| 354e14c | `PASSAGE_STREET` and `COVERED_BIT`, on: `street_passage`, `under_roof`, `covered_street`; `below_street`'s first step (0) clears the flag on passages at the street; a kept twin takes the bit from a dropped one; `ptile.py` packs and reads the bit and refuses it with the tunnel bit; ARCHITECTURE.md's table and paragraph; tests |
+| (last) | this note |
+
+### What the bake does
+
+- **(0), in `below_street`, before its three rules.** The links of a building's passage at the street lose the flag their
+  tag gave them. The passage is then a way at the street to the rules that follow, as an unflagged way is. In city10 a passage
+  on a negative layer with no level tag was below the street, and a join between two of its nodes took the flag. Such joins
+  now take none.
+- **`covered_street`, after `below_street` and before twins are dropped.** The bit goes on every link without the flag
+  whose way is under cover by its tags. Those are a way's own links, and the bake's own lines along a covered street: its
+  footpaths, lanes, crossings and corners, which carry the street's tags as they do for the flag. A link with the flag never
+  takes the bit. Where two twins are one, the kept one takes the bit from the dropped one, unless it has the flag.
+- **The tile.** `ptile.pack` sets byte 2's bit 6 for `covered` and refuses a link with both `covered` and `tunnel`.
+  `ptile.unpack` gives `covered: True` only where the bit is set, so the fixture and every link without it read as
+  before. Bit 7 of byte 2 stays 0.
+- **The contract.** ARCHITECTURE.md's table now says that byte 1's bit 6 means below the street, and never a building's
+  passage at the street since 10 December 2026. It gives byte 2's bit 6, dated, and a paragraph says what it marks and that
+  nothing reads it yet. docs/ACTIVE_TRAVEL_PLAN.md is yours, and your branch has a later copy of it (963cdd4), so I left it.
+  A line for its amendments, if you want one:
+
+  > *Covered at the street* (10 December 2026). Bit 6 of a link's byte 2, which the contract left as 0, says the link
+  > is at the street under a building or a roof: a building's passage at the street (`tunnel=building_passage` with no
+  > level tag or one of 0 or over), or a way tagged `covered` or `indoor` that is not below the street. Such a passage no
+  > longer carries the tunnel bit, which now means only that a link is below the street. A reader that ignores bit 6 sees
+  > a link at the street. Nothing reads it yet; its first use goes to Viveka first.
+
+- **What is not changed.** `shared/movement/ptile.ts` is R's code and is not changed. Its comment repeating the byte layout
+  does not name bit 6; that line can wait for the first use of the bit. The escalators flagged since city8 are left as
+  before.
+
+### Tests
+
+373 bake tests pass (`python -m unittest discover -s tests` in tools/bake); 6 are new or changed:
+
+- `BelowStreet.test_flags`: the passage at the street is cleared, and so is a passage on layer -1 with no level tag. A
+  passage tagged level -1 keeps the flag. The node count is 7 before and 0 after.
+- `test_passages_at_the_street_with_passage_street_off`: city10's flags.
+- `test_covered_at_the_street`: the bit on made-up links. It goes on the passages, the covered way at level 0 and the
+  covered way out of a building, and not on the covered way inside a building, the indoor way or the passage at level -1,
+  all three below.
+- `CoveredInTheTile`, **reading the bit and the cleared flag from a written tile**: a building's passage and a covered path
+  south of a made-up street, through `build`, `finish`, `ptile.pack` and `ptile.unpack`. Their links read back `covered` and
+  not `tunnel`; no other link carries the bit; byte 2's bit 7 is 0 everywhere.
+- `PTile.test_covered_at_the_street`: the packer's round trip. The bit is read back where set and only there; the byte's other
+  fields and byte 1 are as for the same link without it; `covered` with `tunnel` is refused.
+
+The page's movement tests pass: 24 pass and 1 is skipped (`npx vitest run tests/movement.test.ts`). The new one is **a reader that ignores
+the bit**: the page's own decoder (`readPTile`) reads the fixture tile with bit 6 set in byte 2 of every link without the
+tunnel bit, and gives exactly the links the bake wrote, each one at the street.
+
+### The measure (`n23/v23.py`, `n23/tab23.py`)
+
+Each tile that any part of a passage at the street, or of another covered or indoor way, touches was built and finished in a
+box of the tile and 200 m about it, under 354e14c with all three of city11's rules on (`COVER_INSIDE`, `PASSAGE_STREET`,
+`COVERED_BIT`). Its links were compared with city10's same tile by id. Sydney has 575 tiles, 149 of them touching a passage; Melbourne has 581, 113 of them touching one. Two workers a city took
+about 2¼ hours for Sydney and 3 hours 10 minutes for Melbourne (20:10 to 22:24 and 23:18). They ran under `nice`, at 20
+since your message.
+
+Matching by id:
+
+- Sydney: 788,045 of 788,990 links have city10's id; Melbourne: 1,108,204 of 1,109,185. Every matched link has the same
+  ends.
+- The unmatched links are 945 (106.8 km) in Sydney and 981 (104.3 km) in Melbourne. City10 also has links not in the
+  measure: 884 (98.0 km) and 984 (102.4 km).
+- They are spread over about 215 tiles in each city, mostly the bake's footpaths and riding lines beside streets. I have
+  not traced why their ids differ.
+- None of them is a passage, has the bit, or has the flag, before or after. So every change is counted.
+- The node table below counts matched links alone, so its two columns differ only by the flags.
+
+**Links whose flag changes.** All go from flagged to unflagged. "Walked" counts links people walk on; the rest are
+ridden only.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| a building's passage at the street, its own links | 483, 9.91 km: path 383, steps 57, shared 17, footpath 13, mall 13 | 112, 2.43 km: path 90, steps 9, footpath 7, mall 5, shared 1 |
+| a building's passage at the street, the network's lines along a passage's service way | 125, 3.83 km: street 123 (40 ridden only), footpath 2 | 100, 2.85 km: street 92 (25 ridden only), footpath 8 |
+| a covered way out of a building (`COVER_INSIDE`, round 22) | 61, 1.06 km: street 24 (12 ridden only), path 13, footpath 8, cycleway 5, shared 4, crossing 4, steps 2, track 1 | 39, 0.45 km: path 23, street 6 (4 ridden only), mall 4, crossing 3, footpath 2, steps 1 |
+| a join whose two ends are no longer both below | 3, 0.01 km (path) | 1, 0.01 km (path) |
+| any other cause | 0 | 0 |
+| all | **672, 14.81 km**; walked 615, 13.24 km | **252, 5.74 km**; walked 223, 4.52 km |
+
+**Links with the bit, covered at the street.** A way's own links are separated from the bake's lines along a covered
+street: its footpaths, riding lines, lanes, crossings and corners.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| a passage, its own links | 483, 9.91 km | 112, 2.43 km |
+| a passage, the bake's lines | 125, 3.83 km | 100, 2.85 km |
+| `covered`, its own links | 1,684, 28.22 km: path 1,152, footpath 207, steps 124, shared 114, crossing 46 | 1,730, 28.36 km: path 1,275, footpath 250, shared 89, steps 66, mall 25 |
+| `covered`, the bake's lines | 907, 20.03 km: street 683, footpath 152, crossing 53, lane 19 | 633, 13.47 km: street 419, footpath 122, crossing 82 |
+| `indoor`, its own links | 1,624, 21.87 km: path 1,340, steps 262 | 742, 13.14 km: path 508, steps 211, mall 23 |
+| `indoor`, the bake's lines | 11, 0.32 km | 45, 1.16 km |
+| taken by a kept twin from a dropped one | 25, 0.05 km (crossings 25) | 27, 0.11 km |
+| all | **4,859, 84.24 km** | **3,389, 61.52 km** |
+| of them, flagged in city10 (cleared above) | 669, 14.80 km | 251, 5.73 km |
+| of them, unflagged in city10 | 4,190, 69.44 km | 3,138, 55.79 km |
+| walked; ridden | 4,443, 74.59 km; 1,009, 24.82 km | 3,137, 51.63 km; 664, 18.24 km |
+| with the flag as well (must be none) | 0 | 0 |
+
+**Walking nodes.** The count covers the measured tiles and their edges, matched links only (`n23/tab23m.py`).
+
+| | Sydney, city10 | Sydney, after | Melbourne, city10 | Melbourne, after |
+|---|---:|---:|---:|---:|
+| a passage link meets | 869 | 869 | 324 | 324 |
+| only passage links meet (of them, the end of a single link) | 208 (65) | 208 (65) | 47 (22) | 47 (22) |
+| a passage link meets, and only flagged links | 244 | **0** | 52 | **0** |
+| a trip end may join (a walking link without the flag meets it) | 1,224,854 | 1,225,109 (+255) | 1,995,296 | 1,995,364 (+68) |
+| a trip end may join, and a passage link meets | 625 | 869 (+244) | 272 | 324 (+52) |
+| a flagged link meets only unflagged links the bake laid | 183 | 144 | 63 | 45 |
+| all | 1,227,625 | 1,227,625 | 1,996,180 | 1,996,180 |
+
+### Notes
+
+- **Round 22's count, and the passages' service ways.** The two rounds count a passage's links differently.
+  - Round 22 counted by place: mapped links with the flag whose middle lay within 0.5 m of a passage. That gave 470 and
+    112.
+  - This round counts by the way a link comes from. Its own links number 483 and 112; Sydney's 13 extra are ones round
+    22's test of place missed.
+  - Round 22 said the passages' service ways have no links. They have none of their own. But the network lays its riding
+    line along them, and in a few places a footpath beside: 125 links in Sydney and 100 in Melbourne.
+  - Some of these are walked and some ridden only. They had the flag in city10, and they lose it now with the rest.
+- **Passages on upper floors.** `street_passage` takes a level tag wholly 0 or over, as round 22 proposed. Your message
+  said "level 0 or none".
+  - The difference is passages tagged level 1 or over: 23 links (0.41 km) in Sydney and 7 (0.73 km) in Melbourne.
+  - They lie above the street, not below it, so they lose the flag and take the bit.
+  - If you meant level 0 or none strictly, `street_passage` needs one more test. I have not added it.
+- **Upper floors carry the bit.** The bake lays every covered or indoor way at the ground, as it did before. So the bit,
+  "covered at the street", also goes on ways the map puts on an upper floor. On the state (`n23/lv23.py`):
+
+  | Ways on level 1 or over | Sydney | Melbourne |
+  |---|---:|---:|
+  | indoor | 10.68 km | 3.92 km |
+  | covered | 1.99 km | 1.38 km |
+  | passages | 0.39 km | 0.72 km |
+
+  The tile holds no level, so the first reader of the bit may want one.
+- **The links' length and the ways'.** The bit's links run 84.24 km in Sydney and 61.52 km in Melbourne. The ways under
+  cover by their tags run 99.9 and 74.7 km on the state (`lv23.py`). The bake lays no link on some of these ways, and it
+  lays its own lines along a covered street. I have not broken the difference down.
+  - Your 75.9 and 62.8 km were round 22's figures for ways at the street that no flag marks.
+  - The links that had no flag and now carry the bit run 69.44 and 55.79 km.
+- **Counted sites** (`n23/cnt23.py`, as `bp22.py` did for passages). The three sites within 15 m of a cleared link are
+  round 22's:
+  - City of Sydney surveys 29 (Argyle Street) and 38 (George Street);
+  - Melbourne's counter 66 (QV2 Apartments, 300 Swanston Street).
+
+  For each, the nearest link of its mode without the flag after city11's rules is not a cleared one. M's `match` takes no
+  flagged link, so city11 may let it take these, but no counted site is matched to one.
+- **What city11 changes on the page and in the model.**
+  - R's page will draw walkers and ribbons on the cleared links, as on any link at the street. Their panel will no longer
+    say "in a tunnel".
+  - No new words reach a visitor.
+  - M's `write.py` rewrites only the `w` and `r` sections and proves the other bytes unchanged, so the bit survives the
+    model's weeks.
+  - M's trip ends may join the nodes above.
+- **Not changed.** The escalators flagged since city8, R's code and M's code. City9 and city10 are as they were, and
+  nothing is baked.
+
+### Where things are
+
+Scratch, in `/private/tmp/claude-501/s/061021500201/scratchpad/n23/`:
+
+- `v23.py`: the measure, one tile at a time, two workers a city.
+- `v-<city>-0.pkl`, `v-<city>-1.pkl`: its rows, with logs `v-<city>-0.txt` and `v-<city>-1.txt`.
+- `tab23.py` and `tab23m.py`: the tables. The second counts nodes on matched links only.
+- `chk23.py`: the unmatched links, and the passages cleared by their level tag.
+- `cnt23.py`: the counted sites.
+- `lv23.py`: the bit's ways on the state, by level.
+- `count23.py`: the tile counts.
