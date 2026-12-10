@@ -490,7 +490,7 @@ def sentence_figure(city, rate, inp, move):
     pair = [float(seeds[str(q)]['figure']) for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
     two = len(pair) == len(PARAMETER_SEEDS)
     found = float(np.mean(pair)) if two else float(own)
-    judged = bool(move and two and seed == PARAMETER_SEEDS[1])
+    judged = bool(move and two)          # only the second seed's run can complete the pair: the first begins it afresh
     figure, beyond = kept_figure(found, kept)
     written = figure if judged else (float(kept) if kept is not None else None)
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",

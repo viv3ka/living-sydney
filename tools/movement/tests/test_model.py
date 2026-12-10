@@ -4392,15 +4392,19 @@ class RoundFourteen(unittest.TestCase):
         # the pair's counts must be this run's: another count list, or a count not listed by either, finds no pair
         run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
         self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1', 's:9'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:1', 's:0', 's:2'], tmp))
         self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'ride', ['s:0', 's:1', 's:2'], tmp))
         np.testing.assert_allclose(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1', 's:2'], tmp), pair)
 
-    def test_the_week_takes_its_pulls_from_the_pair(self):
-        """make_week given the pair's model under each count (`under`) takes each count's pull and whether it carries only
-        itself from it, not from the seed's own loads; the report gives both."""
+    def line_week(self, specs, under=None):
+        """make_week on a straight path of 80 links, each 100 a weekday at scale one but for links 30 to 50 (2) and two
+        others: link 5 lays 0.4 and link 40 1.5. `specs`: [(id, link, its count over the hours counted, the hours counted
+        from midnight)]. Returns (bytes, summary, the pulls correct_days was handed)."""
         import importlib
         from types import SimpleNamespace as NS
         from modellib import counts as Cn
+        from unittest import mock
         M = importlib.import_module('model')
         net = line_net(81); L = len(net.id)
         comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
@@ -4408,13 +4412,13 @@ class RoundFourteen(unittest.TestCase):
         loads = {'walk.recreation': ld}; infos = {'walk.recreation': {'columns': ['day']}}
         walked = np.zeros(L, bool)
         inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
-        def site(sid, link, weekday):
+        def site(sid, link, count, hours):
             s = Cn.Site.__new__(Cn.Site)
             s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
                               asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
-                              wd=np.full(24, weekday / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+                              wd=np.where(np.arange(24) < hours, count / hours, np.nan), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
             return s
-        sites = [site('a', 5, 300.0), site('b', 40, 12.0), site('c', 75, 300.0)]; B = len(F.BAND_KEYS); n = len(sites)
+        sites = [site(*x) for x in specs]; B = len(F.BAND_KEYS); n = len(sites)
         T = F.Table.__new__(F.Table)
         T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
         T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
@@ -4422,10 +4426,18 @@ class RoundFourteen(unittest.TestCase):
         T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
         pulls, cd = [], W.correct_days
         def spy(*a, **k): pulls.append(k.get('pull')); return cd(*a, **k)
-        from unittest import mock
-        with mock.patch.object(W, 'correct_days', spy):     # the seeds' mean: a 1.5, b 0.4 (its own loads 0.4 and 1.5)
+        with mock.patch.object(W, 'correct_days', spy):
             out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
-                                                     NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own', under=np.array([1.5, 0.4, 100.0]))[:4]
+                                                     NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own', under=under)[:4]
+        return out, summary, pulls
+
+    def test_the_week_takes_its_pulls_from_the_pair(self):
+        """make_week given the pair's model under each count (`under`) takes each count's pull and whether it carries only
+        itself from it, not from the seed's own loads; the report gives both."""
+        import importlib
+        M = importlib.import_module('model')
+        out, summary, pulls = self.line_week([('a', 5, 300.0, 24), ('b', 40, 12.0, 24), ('c', 75, 300.0, 24)], under=np.array([1.5, 0.4, 100.0]))
+        self.assertGreater(len(pulls), 1)                    # the seeds' mean: a 1.5, b 0.4 (its own loads 0.4 and 1.5)
         for p in pulls: np.testing.assert_allclose(p, [0.5, 0.0, 1.0])
         self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne'], c['thisSeed']) for c in summary['countOnly']], [('b, path', M.ONLY_UNDER, 0.4, 1.5)])
         self.assertEqual(summary['pullFading']['counts'], [{'id': 'a', 'name': 'a, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'thisSeed': 0.4, 'pull': 0.5}])
@@ -4434,3 +4446,120 @@ class RoundFourteen(unittest.TestCase):
         self.assertEqual(out[40, 0], vb(np.array([12.0]))[0]); self.assertEqual(out[40, 3] & 3, 3)  # b's link: its count, observed
         self.assertTrue((out[[39, 41], 0] == vb(np.array([2.0]))[0]).all())                       # round b: the model's alone
         self.assertEqual(out[5, 0], vb(np.array([300.0]))[0])                                    # a's own link: its count
+
+    def test_the_pull_reads_the_whole_weekday_at_scale_one_not_the_hours_counted(self):
+        """Mend 4, the review's P20 and P21: a count's pull, and whether it carries only itself, read from its links' whole
+        weekday at scale one, not from the model over the hours it counted. b counted twelve hours of a link the model lays
+        1.5 a weekday (0.75 in those hours): half its pull, and it does not carry only itself."""
+        import importlib
+        M = importlib.import_module('model')
+        out, summary, pulls = self.line_week([('a', 5, 300.0, 24), ('b', 40, 6.0, 12), ('c', 75, 300.0, 24)])
+        for p in pulls: np.testing.assert_allclose(p, [0.0, 0.5, 1.0])
+        self.assertEqual([c['name'] for c in summary['countOnly']], ['a, path'])
+        self.assertEqual(summary['pullFading']['modelUnder'], M.UNDER_OWN)
+        self.assertEqual([(c['id'], c['modelAtScaleOne'], c['pull']) for c in summary['pullFading']['counts']], [('b', 1.5, 0.5)])
+
+    def test_a_day_lent_by_another_days_counts_takes_the_pull(self):
+        """Mend 4, the review's P7: a weekday count lends its correction to the weekend days it did not count, and what it
+        lends takes its pull as its weekday does: the weekend's factor is the weekday's, and a count that pulls nothing
+        lends nothing to the links round it."""
+        net = line_net(41); G = A.Graph(net, 'walk', 'metric'); sites = [type('S', (), {'links': [(20, 1.0)]})()]
+        pairs = W.reach(net, G, sites, [0]); one = np.ones(1)
+        y3, pm3, pre3 = np.array([[200.0, np.nan, np.nan]]), np.full((1, 3), 100.0), np.full((40, 3), 100.0)
+        for p in (1.0, 0.5, 0.0):
+            f = W.correct_days(pairs, 40, sites, y3, pm3, one, one, pre3, pull=np.array([p]))[0]
+            for d in (1, 2): np.testing.assert_allclose(f[:, d], f[:, 0], rtol=1e-12)
+            self.assertAlmostEqual(f[20, 1], 2.0)
+            if p == 0.0: self.assertTrue((np.delete(f, 20, axis=0) == 1.0).all())
+            else: self.assertGreater(f[19, 1], 1.0)
+
+    def test_the_model_under_a_count_is_its_weekday(self):
+        """Mend 4, the review's P13: the model under a count is its links' weekday, not a weekend day's: a component whose
+        Saturday is twice its weekday and Sunday half gives the weekday's figures."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        hw = np.stack([np.full(24, 1 / 24), np.full(24, 2 / 24), np.full(24, 0.5 / 24)])
+        comps = [NS(key='walk.errands', mode='walk', kind='cells', fixed=False, tidal='both', hour_weights=lambda: hw)]
+        ld = np.zeros((8, 2, 1), np.float32); ld[3] = 10.0; ld[5] = 30.0
+        T = NS(sites=[NS(links=[(3, 0.5), (5, 0.5)]), NS(links=[(3, 1.0)])])
+        got = M.site_day_one(T, comps, {'walk.errands': ld}, {'walk.errands': {'columns': ['day']}}, np.full((len(F.BAND_KEYS), 1), 3.0), {})
+        np.testing.assert_allclose(got, [40.0, 20.0], rtol=1e-6)
+
+    def test_the_nearest_crossing_is_a_walked_crossing_out_of_a_tunnel(self):
+        """Mend 4, the review's R5 and R7: a riding count on a crossing left with no link says its crossing is walked by the
+        nearest crossing out of a tunnel, not a crossing in a tunnel nearer it (R5) nor a link of another kind (R7)."""
+        from modellib import counts as Cn
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        def site():
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='t:0:ride', src='com-transport-activity-counts', mode='ride', name='A St, crossing', lon=0.0, lat=0.0, on='crossing',
+                              period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, wd=np.ones(24), sa=np.ones(24), su=np.ones(24))
+            return s
+        # a walked crossing in a tunnel 1 m off (link 100), a walked crossing out of it 20 m off (101)
+        net = net_of([(-6.0, 1.0), (6.0, 1.0), (-6.0, 20.0), (6.0, 20.0)], [(0, 1), (2, 3)], ['crossing', 'crossing'])
+        net.d[0, 1] |= N.TUNNEL
+        S = [site()]; Cn.match(net, S, grid, graphs=None)
+        self.assertEqual((S[0].links, S[0].none), ([], Cn.WALKED_WHY)); self.assertIn('link 0_0:101, 20.0 m', S[0].way)
+        # a footpath 1 m off (100) and a ridden crossing 60 m off (101), beyond reach: no reason
+        net = net_of([(-50.0, 1.0), (50.0, 1.0), (-6.0, 60.0), (6.0, 60.0)], [(0, 1), (2, 3)], ['footpath', 'crossing'])
+        net.d[1, 1] |= N.RIDE
+        S = [site()]; Cn.match(net, S, grid, graphs=None)
+        self.assertEqual((S[0].links, getattr(S[0], 'none', None)), ([], None))
+
+    def test_a_balanced_components_loads_are_keyed_by_the_count_of_unjoined_walks(self):
+        """Mend 4, the review's X4: a balanced component's loads laid before round twelve counted the origins joining nothing
+        are not read: its cache key carries the mark of that count, and an unbalanced component's does not."""
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import loads as Ld
+        class Keyed(Exception): pass
+        def key_of(balanced):
+            seen = []
+            def digest(*a): seen.append(a); raise Keyed
+            comp = NS(key='walk.centre', mode='walk', kind='cells', balanced=balanced, indoor=False, part=None, beta=1.0, describe=lambda: {'key': 'walk.centre'})
+            with mock.patch.object(Ld, 'inputs_key', lambda inp, mode: 'inputs'), mock.patch.object(Ld, 'draws', lambda inp, c: 'draws'), \
+                 mock.patch.object(Ld, 'mass_key', lambda inp, c: 'mass'), mock.patch.object(Ld, 'uses_paths', lambda c: False), mock.patch.object(Ld.N, 'digest', digest):
+                with self.assertRaises(Keyed): Ld.load(NS(stamp=lambda: 'stamp'), comp)
+            return seen[0]
+        self.assertEqual(key_of(True)[-1], 'unjoined1'); self.assertNotIn('unjoined1', key_of(False))
+        self.assertEqual(key_of(True)[:-1], key_of(False))
+
+    def test_a_kept_section_with_no_link_within_two_metres_stops_the_run(self):
+        """Mend 4, the review's first gap: a kept section whose way the extract holds but with no walking link along it
+        within 2 m of its point left its count with no link, and the run went on. It stops before anything is laid, naming
+        the section."""
+        import importlib
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, '.geo', 'melbourne', 'osm')); open(os.path.join(tmp, '.geo', 'melbourne', 'osm', 'layers.pkl'), 'wb').close()
+        line = np.array([[0.0, 0.0], [250.0, 0.0]])
+        def go(tunnel):
+            site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
+                           sections={'sections': [{'way': 7, 'point': [125.0, 0.0]}], 'reason': 'r', 'judged': 'j'})
+            def match(seen, net):
+                def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                    Cn.kept_sections(net_, sites, grid, ways=ways); seen['links'] = [s.links for s in sites]
+                    return sites
+                return f
+            more = [(M.Cn, 'load', lambda city: ([site], None)), (M.Cn, '@match', match), (M.Wy, 'section_ways', lambda city, ids, root=None: {7: (line, False, tunnel)})]
+            return bp.fake_run('fit', root=tmp, more=more)
+        got, seen = go(False)
+        self.assertIsInstance(got, dict, got); self.assertEqual(len(seen['links'][0]), 1)
+        got, seen = go(True)                                  # the way in a tunnel, the links along it not: none within 2 m
+        self.assertEqual(seen['links'], [[]]); self.assertNotIn('fit', seen)
+        self.assertIsInstance(got, SystemExit)
+        self.assertIn('no walking link along its way within 2 m of its point: Z, path (com-pedestrian-hourly:9, way 7)', str(got))
+
+    def test_the_fades_two_sizes_are_in_parameters_json(self):
+        """Mend 4, the review's second gap: the fade's two sizes stand in parameters.json beside the correction's others."""
+        from modellib import params as Pm
+        c = Pm.choices()['correctionPull']
+        self.assertEqual((c['fallback'], c['unit'], c['standing'], c['src']),
+                         ({'from': W.PULL_FROM, 'full': W.PULL_FULL}, 'walks (or rides) a weekday at scale one', 'assumed', "the orchestrator's choice, 10 December 2026"))
+        self.assertIn('PULL_FROM', c['note'])
+        keys = list(Pm.choices())
+        self.assertEqual(keys.index('correctionPull'), keys.index('correctionLimit') + 1)
+        with open(self.pj, encoding='utf-8') as f: self.assertEqual(json.load(f)['model']['correctionPull'], c)

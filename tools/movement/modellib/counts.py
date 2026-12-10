@@ -508,7 +508,8 @@ def kept_sections(net, sites, grid, kd=None, ways=None):
 def sections_or_stop(city, sites, root=N.ROOT):
     """Stop the run, before anything is laid or written, where a kept section cannot be set (the orchestrator's mend 3 on
     the review of round twelve): the bake's layers (`.geo/<city>/osm/layers.pkl`), which hold the sections' ways, not on
-    disk, or a section's way not among them. A run went on writing with those counts dropped. Names the sections."""
+    disk, or a section's way not among them, or found with no walking link along it within KEPT_M of its point (mend 4 of
+    round fourteen). A run went on writing with those counts dropped. Names the sections."""
     named = [s for s in sites if getattr(s, 'sections', None) and s.sections['sections']]
     if not named: return
     path = os.path.join(root, '.geo', city, 'osm', 'layers.pkl')
@@ -517,6 +518,9 @@ def sections_or_stop(city, sites, root=N.ROOT):
                          + '; '.join(f"{s.name} ({s.id}, way {', '.join(str(x['way']) for x in s.sections['sections'])})" for s in named))
     lost = [(s, look['way']) for s in named for look in (getattr(s, 'kept_look', None) or []) if not look.get('found', True)]
     if lost: raise SystemExit(f"{city}: the bake's extract lacks the ways of kept sections: " + '; '.join(f'{s.name} ({s.id}, way {w})' for s, w in lost))
+    far = [(s, look['way']) for s in named for look in (getattr(s, 'kept_look', None) or []) if look.get('found', True) and look.get('link') is None]
+    if far: raise SystemExit(f"{city}: kept sections with no walking link along its way within {KEPT_M:g} m of its point: "
+                             + '; '.join(f'{s.name} ({s.id}, way {w})' for s, w in far))
 
 
 def kept_look(sites):
