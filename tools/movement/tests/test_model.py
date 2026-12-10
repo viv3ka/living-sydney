@@ -4,7 +4,7 @@ bytes, and the write step's promise that only `w` and `r` change.
 
     /Users/viveka/living-sydney/.geo/venv/bin/python -m unittest discover -s tools/movement/tests -p 'test_model.py'
 """
-import gzip, json, os, re, shutil, sys, tempfile, unittest
+import gzip, json, os, re, shutil, sys, tempfile, unittest, unittest.mock
 import numpy as np
 try:
     import scipy  # noqa: F401
@@ -1693,15 +1693,14 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertLess(how['rounds'], self.Ld.BALANCE['tries'])
 
     def test_the_weights_of_a_centre(self):
-        """People present (jobs, the people a stop sets down, a shop's visits) send; places to go draw, a place to eat by its
-        seats where the registry counts them, a place visitors go by its visitors a day."""
+        """People present (jobs, the people set down who go there, a shop's visits) send; places to go draw, a place to eat by
+        its seats where the registry counts them, a place visitors go by its visitors a day."""
         from types import SimpleNamespace as NS
         h, w = 2, 3
         arr = {'jobs': np.array([[100.0, 0, 0], [0, 0, 0]]), 'shops': np.array([[0, 2.0, 0], [0, 0, 0]]), 'food': np.array([[0, 1.0, 0], [0, 0, 4.0]]),
                'food_seats': np.array([[0, 30.0, 0], [0, 0, 0]]), 'bar_patrons': np.zeros((h, w)), 'residents': np.full((h, w), 10.0)}
         ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w)
-        stops = NS(xy=np.array([[250.0, 150.0]]), day=lambda what: np.array([40.0]))
-        fake = NS(ends=ends, stops=stops, shop_visits=lambda: (5.0, 'five'), visitor_mass=lambda: np.zeros((h, w)))
+        fake = NS(ends=ends, set_down=lambda: np.array([[0, 0, 0], [0, 0, 40.0]]), shop_visits=lambda: (5.0, 'five'), visitor_mass=lambda: np.zeros((h, w)))
         fake.eat_places = lambda: self.Ld.Inputs.eat_places(fake)
         m = self.Ld.Inputs.centre_mass(fake)
         np.testing.assert_allclose(m, [[100.0, 15.0, 0], [0, 0, 40.0 + 20.0]])
@@ -2472,8 +2471,8 @@ class TheFollowUpsOn5bce7be(unittest.TestCase):
 
 def small_city(root, seed=1, k=None, procs=1):
     """A small city for loads.load (Inputs without its files): a 1 km square grid of footpaths, ten by ten cells of 100 m
-    with jobs, shops and places to eat, one stop, one shopping centre under a roof, and the knots of the walks about a
-    centre set so that some cells hold the fitted scale in full."""
+    with jobs, shops and places to eat, one stop and its walks at a decay of 4, one shopping centre under a roof, and the
+    knots of the walks about a centre set so that some cells hold the fitted scale in full."""
     from types import SimpleNamespace as NS
     from modellib import loads as Ld
     for c in ('sydney', 'melbourne'):
@@ -2494,6 +2493,8 @@ def small_city(root, seed=1, k=None, procs=1):
                         _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed,
                         _doors=__import__('modellib.doors', fromlist=['Doors']).Doors([], np.zeros((0, 2)), []))
     if k is not None: inp.k = k
+    from modellib import components as Cm
+    inp.stop_walks = {'bus': ({c.key: c for c in Cm.components('sydney')}['walk.bus'], 4.0)}        # model.run's, from the decays (round sixteen)
     P = inp.present_within(); inp.centre_knots = {'least': float(np.percentile(P, 10)), 'quartile': float(np.percentile(P, 60)), 'sites': 1}
     return inp
 
@@ -2658,9 +2659,12 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         self.assertTrue(np.array_equal(np.asarray(self.Ld.load(inp, fit)[0]), np.asarray(L1)))      # the first seed's, read again
         d = N.work_dir('sydney', self.root)
         self.assertEqual(len([f for f in os.listdir(os.path.join(d, 'loads')) if f.startswith('walk.centre-') and f.endswith('.npy')]), 5)
-        # the decays' cache too
-        for i in (inp, inp2, inp3): model.calibrations(i, [fit], self.root)
-        self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.centre-')]), 3)
+        # the decays' cache too (of a component whose decay is found: the walks about a centre's is not, round sixteen)
+        bus = self.comps['walk.bus']
+        with unittest.mock.patch.object(model, 'calibrate', lambda i, c, P, root, T=None: {c.key: 4.0}), unittest.mock.patch.object(model.Lg, 'targets', lambda i, P, root: {'bus': (400.0, 'b')}):
+            for i in (small_city(self.root, k={'walk.bus': 2}), small_city(self.root, seed=2, k={'walk.bus': 2}), small_city(self.root, k={'walk.bus': 3})):
+                model.calibrations(i, [bus], self.root)
+        self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.bus-')]), 3)
 
     def test_a_decay_is_found_on_its_own_seeds_draws(self):
         """The walks at lunch, their decay searched for the survey's length: every laying of the search on the seed's draws,
@@ -4671,33 +4675,6 @@ class RoundFifteen(unittest.TestCase):
                             _shop_visits=(5.0, 'five'), ends_at_doors=False)
         return inp
 
-    def test_a_stops_people_set_down_start_at_the_stops_own_joins(self):
-        """Mend 1 (the review of round fourteen, finding 1): centre_mass adds each stop's alightings to its cell, so
-        Flinders Street's 63,679 riders a weekday began their walks about a centre at the corner cell's nearest nodes, one
-        the buried end of the 32 m join up from the platforms (72,147 on it at bake23's scale). A stop's people set down now
-        begin at the stop's own joins, a station's marks, as the walks to and from its trains do; the cell's jobs and visits
-        begin at the cell's. The people present in a cell, the knots and the destinations are as before."""
-        from modellib import loads as Ld
-        from modellib import components as Cm
-        comp = [c for c in Cm.components("melbourne") if c.key == "walk.centre"][0]
-        inp = self.station_inputs([15])                     # the station's entrance at east 275, in the next cell
-        G = inp.graph('walk')
-        O_xy, O, (nodes, cost) = Ld.centre_origins(inp, comp, G)
-        np.testing.assert_allclose(O_xy, [[150.0, 0.0], [160.0, 10.0]]); np.testing.assert_allclose(O[:, 0], [100.0, 500.0])
-        cell = Ld.join_ends(inp, G, O_xy[:1], comp.res)
-        np.testing.assert_array_equal(nodes[0, :cell[0].shape[1]], cell[0][0])                     # the cell's jobs at the cell's joins
-        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [15]); self.assertEqual(float(cost[1, 0]), 0.0)   # the station's at its mark
-        self.assertNotIn(15, nodes[0].tolist())
-        np.testing.assert_array_equal(nodes[1], Ld.stop_joins(inp, 'rail', O_xy[1:])[0][0].tolist() + [-1] * (nodes.shape[1] - 12))
-        # the people present are those of the cell, its stop's with them, as before
-        np.testing.assert_allclose(inp.centre_mass(), [[0.0, 600.0, 0.0]]); np.testing.assert_allclose(inp.centre_cells(), [[0.0, 100.0, 0.0]])
-        # a stop outside the cells of the run begins nothing
-        inp.inner = np.array([[True, False, True]]); O_xy, O, _ = Ld.centre_origins(inp, comp, G)
-        self.assertEqual(O.shape[0], 0)
-        # a tram or bus stop begins at its own join within 40 m
-        inp = self.station_inputs([7], cls='tram'); O_xy, O, (nodes, cost) = Ld.centre_origins(inp, comp, inp.graph('walk'))
-        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [7])
-
     def test_the_rate_counts_a_cell_and_its_stops_once(self):
         """Mend 1: a cell's jobs and its stop's people set down are two origins of one cell, which the rate's record counts once,
         as rate_faults reads it from the grids."""
@@ -4707,21 +4684,6 @@ class RoundFifteen(unittest.TestCase):
         self.assertEqual(cells.tolist(), [1, 1, 2, 0])
         r = Ld.rate_record(np.array([1.0, 1.0, 1.0, 0.5]), np.array([100.0, 500.0, 40.0, 7.0]), np.array([90.0, 400.0, 30.0, 5.0]), np.array([80.0, 300.0, 20.0, 4.0]), cells=cells)
         self.assertEqual((r['cells'], r['present'], r['sent'], r['laid']), (2, 640.0, 520.0, 400.0))
-
-    def test_the_walks_about_a_centre_are_laid_from_the_cells_and_the_stops(self):
-        """Mend 1, in load: the walks about a centre's origins are the cells' and the stop's, its people set down among them,
-        and the rate's cells agree with the grids' (rate_faults)."""
-        import importlib
-        from modellib import loads as Ld
-        M = importlib.import_module('model')
-        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
-        from modellib import components as Cm
-        inp = small_city(root, k={'walk.centre': 1}); comps = {c.key: c for c in Cm.components('sydney')}
-        L, info = Ld.load(inp, comps['walk.centre'])
-        cells = int((np.where(inp.inner, inp.centre_cells(), 0) > 0).sum())
-        self.assertEqual(info['origins'], cells + 1)
-        self.assertAlmostEqual(info['mass'][0], float(np.where(inp.inner, inp.centre_mass(), 0).sum()), 3)
-        self.assertEqual(M.rate_faults(info['rate'], inp), [])
 
     def test_a_stations_marks_keep_their_joins_at_any_level(self):
         """Mend 2 (the review of round fourteen, finding 1): a station's marks are S's entrances placed from the map, and one
@@ -4739,9 +4701,6 @@ class RoundFifteen(unittest.TestCase):
         rail = self.station_inputs([11]); self.assertEqual(Ld.stop_joins(rail, 'rail', np.array([[160.0, 10.0]]))[0][0].tolist()[:2], [11, -1])
         tram = self.station_inputs([11], cls='tram'); got = Ld.stop_joins(tram, 'tram', np.array([[160.0, 10.0]]))[0][0]
         self.assertNotIn(11, got.tolist()); self.assertEqual(got.tolist(), tram.graph('walk').attach(np.array([[160.0, 10.0]]), k=4, reach=60.0)[0][0].tolist())
-        comp = [c for c in Cm.components('melbourne') if c.key == 'walk.centre'][0]
-        _, _, (nodes, _) = Ld.centre_origins(rail, comp, rail.graph('walk'))                       # the walks about a centre too
-        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [11])
         self.assertIn('at any level', A.JOINS); self.assertIn('out of a tunnel', A.JOINS)          # in every load's cache key
 
     def test_a_sensor_is_held_out_whole(self):
@@ -4993,8 +4952,9 @@ class RoundFifteen(unittest.TestCase):
         self.assertEqual(Pm.stations_missing('melbourne', tmp)[1], 250)
 
     def test_the_walks_about_a_centre_from_the_stops_are_laid_afresh(self):
-        """Mend 1's cache key (this round's survivor S4): the walks about a centre laid before their stops' people began at
-        the stops are not read: the key of a component whose origins are the centre's carries the mark, another's does not."""
+        """Mend 1's cache key (this round's survivor S4): the walks about a centre laid under another rule for the people the
+        stops set down are not read: the key of a component whose origins are the centre's carries the rule (round sixteen's:
+        where their walks from the stop end), another's does not."""
         from types import SimpleNamespace as NS
         from unittest import mock
         from modellib import loads as Ld
@@ -5007,7 +4967,7 @@ class RoundFifteen(unittest.TestCase):
                  mock.patch.object(Ld, 'mass_key', lambda inp, c: 'mass'), mock.patch.object(Ld, 'uses_paths', lambda c: False), mock.patch.object(Ld.N, 'digest', digest):
                 with self.assertRaises(Keyed): Ld.load(NS(stamp=lambda: 'stamp'), comp)
             return seen[0]
-        self.assertEqual(key_of('centre')[-1], 'stopsAtTheirJoins'); self.assertNotIn('stopsAtTheirJoins', key_of('cells'))
+        self.assertEqual(key_of('centre')[-1], Ld.SET_DOWN); self.assertNotIn(Ld.SET_DOWN, key_of('cells'))
         self.assertEqual(key_of('centre')[:-1], key_of('cells'))
 
     def test_a_sensor_counted_at_two_places_is_two_sites(self):
@@ -5038,3 +4998,133 @@ class RoundFifteen(unittest.TestCase):
         S = [site('t1', 395.0, 'T'), site('t2', 440.0, 'T')]
         two = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'R', 'reason': 'r', 'entrances': [[0.0, 860.0]]}]
         self.assertEqual([(r['id'], r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)], [('t1', 'P', None), ('t2', 'P', 't1')])
+
+
+class RoundSixteen(unittest.TestCase):
+    """The orchestrator's round sixteen (10 December 2026)."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    @staticmethod
+    def stop_city(root, k=None, inner=None):
+        """A grid of footpaths 400 m square (nodes every 50 m) in a frame of ten by ten cells of 100 m, jobs and residents in
+        its cells, and four stops: two bus stops and a tram stop on the grid, and a bus stop at (950, 950), 778 m from the
+        nearest node, beyond the 600 m a point steps to its nearest, which joins nothing."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        for c in ('sydney', 'melbourne'):
+            os.makedirs(os.path.join(root, 'shared', 'movement', c), exist_ok=True)
+            with open(os.path.join(root, 'shared', 'movement', c, 'totals.json'), 'w') as f: f.write('{"areas": []}')
+        h = w = 10; rng = np.random.default_rng(16)
+        jobs = np.zeros((h, w)); jobs[:4, :4] = rng.integers(10, 300, (4, 4)); res = np.zeros((h, w)); res[:4, :4] = rng.integers(0, 200, (4, 4)); res[9, 9] = 30.0
+        arr = {'jobs': jobs, 'residents': res, 'shops': np.zeros((h, w)), 'food': np.zeros((h, w))}
+        ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w, stamp=lambda: ['stops'])
+        inp = Ld.Inputs.__new__(Ld.Inputs)
+        xs = (np.arange(w) + 0.5) * 100.0; X, Y = np.meshgrid(xs, xs)
+        net = grid_net(n=9, step=50.0)
+        stops = NS(xy=np.array([[160.0, 140.0], [260.0, 330.0], [40.0, 260.0], [950.0, 950.0]]), cls=np.array(['bus', 'bus', 'tram', 'bus']),
+                   day=lambda what: np.array([500.0, 300.0, 200.0, 70.0]) if what == 'alight' else np.ones(4))
+        inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=1, net=net, graphs={}, ends=ends, stops=stops, X=X, Y=Y,
+                            inner=np.ones((h, w), bool) if inner is None else inner, outer=np.ones((h, w), bool), seed=1, k=k or {'walk.bus': 2, 'walk.tram': 1},
+                            ends_at_doors=False, _shop_visits=(5.0, 'five'))
+        return inp
+
+    def walks(self, inp):
+        from modellib import components as Cm
+        comps = {c.key: c for c in Cm.components('sydney')}
+        return {'bus': (comps['walk.bus'], 4.0), 'tram': (comps['walk.tram'], 3.0)}
+
+    def test_a_stops_people_are_present_where_their_walks_from_the_stop_end(self):
+        """Item 1: under round fifteen's mend 1 the people a stop sets down left by its doors twice, on their walk from the train
+        and again on their walks about a centre (Flinders Street: 70% more at its doors). A person set down is present where
+        they go: a stop's people are placed in the cells where its walks from the stop end, in the shares those walks are laid
+        in (each draw's, a k-th of them on each), and begin their walks about a centre there. A stop whose walks join nothing
+        keeps its people in its own cell."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root)
+        with self.assertRaises(SystemExit) as e: inp.set_down()
+        self.assertIn('stop_walks', str(e.exception))
+        inp.stop_walks = self.walks(inp)
+        got = inp.set_down()
+        self.assertAlmostEqual(float(got.sum()), 1070.0, 6)                       # every person set down is present somewhere
+        self.assertAlmostEqual(float(got[9, 9]), 70.0, 9)                         # the stop joining nothing keeps its own
+        G = inp.graph('walk')
+        wants = []
+        for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
+            comp, beta = inp.stop_walks[cls]
+            D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
+            _, st = A.run(G, xy, Ld._stop_attach(inp, comp, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+                          seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
+            r = (D_xy[:, 1] // 100).astype(int); c = (D_xy[:, 0] // 100).astype(int)
+            wants.append(np.zeros((10, 10))); np.add.at(wants[-1], (r, c), st['arrive'][0])     # where run lays each stop's walks from the stop
+        far = np.zeros((10, 10)); far[9, 9] = 70.0
+        np.testing.assert_allclose(got, sum(wants) + far, rtol=2e-6, atol=1e-6)
+        self.assertGreater(int((got[:4, :4] > 0).sum()), 8)                       # spread over the cells, not at the stops
+        self.assertEqual(inp.set_down_rec, {'bus': {'stops': 3, 'setDown': 870.0, 'atTheStop': 70.0}, 'tram': {'stops': 1, 'setDown': 200.0, 'atTheStop': 0.0}})
+        # the people present: a cell's jobs, the people set down who go there, and its visits
+        np.testing.assert_allclose(inp.centre_mass(), inp.ends.a('jobs') + got)
+        # a stop outside the cells of the run keeps its people in its own cell
+        inner = np.ones((10, 10), bool); inner[1, 1] = False
+        out = self.stop_city(root, inner=inner); out.stop_walks = self.walks(out)
+        mine = np.zeros((10, 10)); mine[1, 1] = 500.0
+        np.testing.assert_allclose(out.set_down(), wants[1] + wants[2] + far + mine, rtol=2e-6, atol=1e-6)
+        self.assertEqual(out.set_down_rec['bus'], {'stops': 2, 'setDown': 370.0, 'atTheStop': 70.0})
+
+    def test_the_stops_shares_are_cached_by_what_they_rest_on(self):
+        """Item 1: a stop's shares are read from the cache when nothing they rest on moved, and found afresh for another decay."""
+        from unittest import mock
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root); inp.stop_walks = self.walks(inp); first = inp.set_down()
+        again = self.stop_city(root); again.stop_walks = self.walks(again)
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): np.testing.assert_array_equal(again.set_down(), first)
+        other = self.stop_city(root); w = self.walks(other); other.stop_walks = w | {'bus': (w['bus'][0], 2.0)}
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): other.set_down()
+
+    def test_the_walks_about_a_centre_begin_at_the_cells(self):
+        """Item 1, in load: the walks about a centre's origins are the cells, the people set down among their people present;
+        the rate's cells and people present agree with the grids' (rate_faults); the cache key carries the rule."""
+        import importlib
+        from modellib import loads as Ld, components as Cm
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root, k={'walk.bus': 2, 'walk.tram': 1, 'walk.centre': 1}); inp.stop_walks = self.walks(inp)
+        inp.ends.a('food')[:4, :4] = 1.0
+        inp._eat = (inp.ends.a('food'), 'one each'); inp._malls = (np.full((10, 10), -1), []); inp.codes, inp.cidx = np.array(['1']), np.zeros((10, 10), int)
+        P = inp.present_within(); inp.centre_knots = {'least': float(P.min()) / 2, 'quartile': float(P.min()), 'sites': 1}     # every cell at the fitted scale
+        comp = {c.key: c for c in Cm.components('sydney')}['walk.centre']
+        L, info = Ld.load(inp, comp)
+        m = np.where(inp.inner, inp.centre_mass(), 0)
+        self.assertEqual(info['origins'], int((m > 0).sum())); self.assertAlmostEqual(info['mass'][0], float(m.sum()), 3)
+        self.assertEqual(M.rate_faults(info['rate'], inp), [])
+        self.assertFalse(hasattr(Ld, 'centre_origins'))
+        self.assertTrue(Ld.SET_DOWN)
+
+    def test_the_decays_are_found_before_the_people_set_down_are_placed(self):
+        """Item 1: the people set down are placed by the stops' decays, so calibrations reads no component's mass that it does
+        not calibrate (the walks about a centre's people present would need the decays it is finding), and run hands the
+        stops' components and decays to the inputs before the knots and the loads."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        comps = {c.key: c for c in __import__('modellib.components', fromlist=['x']).components('melbourne')}
+        self.assertTrue(M.calibrated(comps['walk.bus'])); self.assertTrue(M.calibrated(comps['walk.lunch']))
+        self.assertFalse(M.calibrated(comps['walk.centre'])); self.assertFalse(M.calibrated(comps['walk.amenity']))
+        def boom(*a, **k): raise AssertionError('read the mass of a component it does not calibrate')
+        inp = NS(origin_mass=boom, centre_mass=boom)
+        with unittest.mock.patch.object(M.Ld, 'mass_key', boom), unittest.mock.patch.object(M.Cm, 'parameters', lambda root=None: {}):
+            self.assertEqual(M.calibrations(inp, [comps['walk.centre'], comps['walk.centre.one'], comps['walk.amenity']]), {})
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        bus = NS(key='walk.bus', mode='walk', kind='stops', cls='bus', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.bus'})
+        amen = NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})
+        seen16 = {}
+        def run_loads(inp, c, cal):
+            seen16['walks'] = getattr(inp, 'stop_walks', None); raise SystemExit('stop')
+        bp.fake_run('loads', more=[(M.Cm, 'components', lambda city: [bus, amen]), (M, 'calibrations', lambda inp, c: {'walk.bus': 3.5}), (M, 'run_loads', run_loads)])
+        self.assertEqual(seen16['walks'], {'bus': (bus, 3.5)})

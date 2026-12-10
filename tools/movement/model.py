@@ -43,6 +43,7 @@ def calibrations(inp, comps, root=N.ROOT):
     T = Lg.targets(inp, P, root) if any(c.kind == 'stops' for c in comps) else {}
     out = {}
     for c in comps:
+        if not calibrated(c): continue       # its key would read its mass: the walks about a centre's rests on the stops' decays
         held = T.get(c.cls) if c.kind == 'stops' else None
         key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), Ld.mass_key(inp, c), Ld.draws(inp, c)] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
         path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(*key) + '.json')
@@ -55,6 +56,12 @@ def calibrations(inp, comps, root=N.ROOT):
     return out
 
 
+def calibrated(c):
+    """Whether a component's decay is found (calibrate): the walks to and from stops, and the trips the surveys measure from
+    the cells (but walking for its own sake)."""
+    return c.kind == 'stops' or (c.kind == 'cells' and c.origin in ('survey', 'from_work') and not c.stroll)
+
+
 def calibrate(inp, c, P, root, T=None):
     """One component's decay: {key: beta, key.how: what it was held to and the tries}, or {} if it is not calibrated. A stops
     component's walks are held to the mean walk of its kind in the city's survey (legs.targets)."""
@@ -62,7 +69,7 @@ def calibrate(inp, c, P, root, T=None):
         target, basis = (T or Lg.targets(inp, P, root))[c.cls]
         b, tries = Ld.calibrate_stops(inp, c, target, 'mean')
         return {c.key: b, c.key + '.how': {'target': target, 'what': 'mean', 'tries': tries, 'basis': basis}}
-    if c.kind == 'cells' and c.origin in ('survey', 'from_work') and not c.stroll:      # the trips the surveys measure: their mean length is the survey's
+    if calibrated(c):      # the trips the surveys measure: their mean length is the survey's
         # (walking for its own sake goes to the nearest paths and takes the rest of the length on from them: loads.stroll)
         target, basis = Cm.trip_length(inp.city, c, root)
         if target is None: return {}
@@ -119,6 +126,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
+    if 'walk' in modes:     # the people the stops set down are present where their walks from the stop end (round sixteen, item 1)
+        inp.stop_walks = {c.cls: (c, calib[c.key]) for c in comps if c.kind == 'stops' and c.mode == 'walk'}
     # the sites first: the walks about a centre's scale reaches as far as the fit's sites do (decision 10), and its knots
     # are read from them before any load is laid
     sites, _ = Cn.load(city)
@@ -149,7 +158,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'unjoined', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
-           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
+           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'setDown': getattr(inp, 'set_down_rec', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):

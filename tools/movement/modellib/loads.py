@@ -201,29 +201,22 @@ class Inputs:
         return self._eat
 
     def centre_mass(self):
-        """People present a weekday in each cell, each the origin of one walk about a centre at scale one: its jobs (Census),
-        the people its stops set down (S's alightings, every kind of stop), and the visits its shops and places to eat take.
-        Those its stops set down begin their walks at the stop (centre_origins)."""
-        S = self.stops; m = self.ends.a('jobs').copy()
-        r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
-        ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w)
-        np.add.at(m, (r[ok], c[ok]), S.day('alight')[ok])
-        return m + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
+        """People present a weekday in each cell, each the origin of one walk about a centre at scale one, which begins at the
+        cell's joins: its jobs (Census), the people the stops set down whose walks from the stop end there (set_down), and the
+        visits its shops and places to eat take."""
+        return self.ends.a('jobs') + self.set_down() + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
 
-    def centre_cells(self):
-        """The people present a weekday in each cell who begin their walks about a centre at the cell's own joins: its jobs
-        and the visits its shops and places to eat take (centre_mass without the people its stops set down, who begin at
-        their stop's: centre_stops)."""
-        return self.ends.a('jobs') + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
-
-    def centre_stops(self):
-        """The stops whose people set down a weekday are origins of the walks about a centre (centre_mass counts them in the
-        cell): (their indices into the stops, their alightings), each inside the grid, in a cell of the run and with any."""
-        S = self.stops; a = np.asarray(S.day('alight'), np.float64)
-        r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
-        ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w) & (a > 0)
-        ok[ok] = np.asarray(self.inner, bool)[r[ok], c[ok]]
-        i = np.nonzero(ok)[0]; return i, a[i]
+    def set_down(self):
+        """The people the stops set down a weekday (S's alightings), each present in the cell where the walk from the stop
+        ends (the orchestrator's round sixteen, item 1, 10 December 2026): a stop's in the shares its walks from the stop are
+        laid in, by its class's component and decay (`stop_walks`, {class: (component, decay)}, which model.run sets from the
+        calibrations: walks_from_stops). Under round fifteen's mend 1 they began their walks about a centre at the stop's
+        joins, and Flinders Street's left by its doors twice, on the walk from the train and again (70% more at its doors)."""
+        walks = getattr(self, 'stop_walks', None)
+        if walks is None: raise SystemExit("the people the stops set down are present where their walks from the stop end, by the stops' decays: model.run sets them (Inputs.stop_walks)")
+        tag = tuple(sorted((k, c.key, float(b)) for k, (c, b) in walks.items()))
+        if getattr(self, '_set_down', (None,))[0] != tag: self._set_down = (tag, walks_from_stops(self))
+        return self._set_down[1]
 
     def centre_draw(self):
         """Each cell's size as a place to go, in visits a weekday: its shops and places to eat at the visits a place takes (a
@@ -369,25 +362,68 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
     return b, tries
 
 
-def centre_origins(inp, comp, G):
-    """The walks about a centre's origins (the orchestrator's round fifteen, mend 1, 10 December 2026): each cell's jobs and
-    the visits its shops and places to eat take, at the cell and joined as a cell joins (join_ends); and each stop's people
-    set down, at the stop and joined at its own joins (a station's marks, a tram or bus stop's: _stop_attach), as the walks
-    to and from its trains, trams and buses are. Joined at their cell, Flinders Street's 63,679 a weekday began at the
-    corner cell's nearest nodes, one the buried end of the 32 m join up from the platforms, which carried 72,147 at bake23's
-    scale. Their destinations are the component's own. Returns (xy, masses (n, 1), joins (nodes, costs)): the cells first,
-    then the stops by class."""
-    O_xy, O = _aggregate(np.where(inp.inner, inp.centre_cells(), 0), inp.X, inp.Y, comp.res)
-    att = join_ends(inp, G, O_xy, comp.res)
-    S = inp.stops; si, sm = inp.centre_stops()
-    parts = [(O_xy, O, att)]
-    for cls in sorted(set(np.asarray(S.cls)[si].tolist())):
-        j = si[np.asarray(S.cls)[si] == cls]
-        parts.append((S.xy[j], sm[np.asarray(S.cls)[si] == cls], stop_joins(inp, cls, S.xy[j])))
-    k = max(p[2][0].shape[1] for p in parts)
-    pad = lambda a, fill: np.pad(a, ((0, 0), (0, k - a.shape[1])), constant_values=fill)
-    return (np.concatenate([p[0].reshape(-1, 2) for p in parts]), np.concatenate([p[1] for p in parts])[:, None],
-            (np.concatenate([pad(p[2][0], -1) for p in parts]), np.concatenate([pad(p[2][1], np.inf) for p in parts])))
+# A person set down is present where they go (the orchestrator's round sixteen, item 1, 10 December 2026): the people the
+# stops set down are placed in the cells where their walks from the stop end, and begin their walks about a centre there;
+# in every cache key of the walks about a centre (mass_key holds the placing itself)
+SET_DOWN = 'set down where their walks from the stop end'
+
+
+def walks_from_stops(inp):
+    """The people the stops set down a weekday, in the cells where their walks from the stop end (Inputs.set_down): (h, w).
+    A stop inside a cell of the run that sets anyone down shares its people among the cells its class's walks from the
+    stop end in (stop_shares); a stop whose walks join nothing or reach no destination, and a stop outside the cells of the
+    run, keeps them in its own cell, where centre_mass counted them until round fifteen. Each class's stops, people set
+    down and people kept at the stop are recorded (`inp.set_down_rec`, the report's setDown)."""
+    S = inp.stops; e = inp.ends; a = np.asarray(S.day('alight'), np.float64); cls = np.asarray(S.cls)
+    r = np.floor((S.xy[:, 1] - e.n0) / e.cell).astype(int); c = np.floor((S.xy[:, 0] - e.x0) / e.cell).astype(int)
+    ok = (r >= 0) & (r < e.h) & (c >= 0) & (c < e.w) & (a > 0)
+    run_ = np.zeros(len(a), bool); run_[ok] = np.asarray(inp.inner, bool)[r[ok], c[ok]]
+    out = np.zeros(e.h * e.w); kept = np.where(ok & ~run_, a, 0.0); rec = {}
+    for k in sorted(set(cls[run_].tolist())):
+        if k not in inp.stop_walks: raise SystemExit(f"the people the {k} stops set down are present where their walks from the stop end: model.run names no walks of the class")
+        comp, beta = inp.stop_walks[k]; i = np.nonzero(run_ & (cls == k))[0]
+        placed, stay = stop_shares(inp, comp, beta, i, a[i])
+        out += placed; kept[i] += stay
+        rec[k] = {'stops': int(len(i)), 'setDown': round(float(a[i].sum()), 1), 'atTheStop': round(float(stay.sum()), 1)}
+    np.add.at(out, r[ok] * e.w + c[ok], kept[ok])
+    inp.set_down_rec = rec
+    return out.reshape(e.h, e.w)
+
+
+def stop_shares(inp, comp, beta, idx, a):
+    """Where the walks from the stops `idx` (setting down `a` a weekday) end, as a stops component lays them: (the people
+    placed in each 100 m cell (h * w,), each stop's people kept at the stop, whose walks join nothing or reach no
+    destination). On each of the component's draws a k-th of a stop's people go to each destination in reach in proportion
+    to its weight times exp(-beta d) on that draw's costs (assign.run's `matrix`, which reads them as run spreads the
+    walks). Cached beside the loads, keyed as a load is."""
+    G = inp.graph(comp.mode); dr = draws(inp, comp); k = int(dr['k']); S = inp.stops; e = inp.ends
+    a = np.asarray(a, np.float64)
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, dr, np.asarray(idx, np.int64), np.round(a, 6), SET_DOWN, 's1')
+    d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f'{comp.key}.setdown-{key}.npz')
+    if os.path.exists(path):
+        z = np.load(path); return z['placed'], z['kept']
+    t0 = time.time()
+    D_xy, D, D_att = destinations(inp, comp, G)
+    O_xy = S.xy[idx]; O_att = _stop_attach(inp, comp, O_xy); O = a[:, None]
+    cell = np.floor((D_xy[:, 1] - e.n0) / e.cell).astype(np.int64) * e.w + np.floor((D_xy[:, 0] - e.x0) / e.cell).astype(np.int64)
+    Dw = np.asarray(D[:, 0], np.float32).astype(np.float64)          # the weights as run reads them
+    placed = np.zeros(e.h * e.w); kept = np.zeros(len(a))
+    old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
+    try:
+        for j in range(k):
+            _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs,
+                          label=f'{comp.key}, set down (draw {j + 1} of {k})', seed=dr['seed'], group=draw_group(comp), matrix=True, draws=1, draw0=j)
+            o, dj, f = st['matrix']; o = np.asarray(o, np.int64); dj = np.asarray(dj, np.int64); w = Dw[dj] * f
+            tot = np.bincount(o, weights=w, minlength=len(a))
+            placed += np.bincount(cell[dj], weights=a[o] * w / tot[o], minlength=e.h * e.w) / k
+            kept += np.where(tot > 0, 0.0, a) / k
+    finally:
+        G.fastest = old
+    np.savez(path, placed=placed, kept=kept)
+    N.log(f'{comp.key}: the people {len(a):,} stops set down ({a.sum():,.0f} a weekday) placed where their walks from the stop end, '
+          f'{kept.sum():,.0f} kept at the stop, {k} draws, {time.time() - t0:.0f} s')
+    return placed, kept
 
 
 def _stop_attach(inp, comp, xy):
@@ -432,7 +468,7 @@ def load(inp, comp, beta=None, force=False):
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
                    *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []),
-                   *(['stopsAtTheirJoins'] if getattr(comp, 'origin', None) == 'centre' else []),      # round fifteen, mend 1
+                   *([SET_DOWN] if getattr(comp, 'origin', None) == 'centre' else []),      # round sixteen, item 1 (round fifteen's mend 1 before)
                    *(['unjoined1'] if comp.balanced else []))      # the record counts the origins joining nothing (round twelve)
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
@@ -458,11 +494,9 @@ def load(inp, comp, beta=None, force=False):
         info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
         block = 1500
     else:
-        if comp.origin == 'centre': O_xy, O, O_att = centre_origins(inp, comp, G)
-        else:
-            m = inp.origin_mass(comp)
-            O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
-            O_att = join_ends(inp, G, O_xy, comp.res)
+        m = inp.origin_mass(comp)
+        O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
+        O_att = join_ends(inp, G, O_xy, comp.res)
         cols = [dict(o=0, d=0, beta=beta, reach=comp.reach)]
         if comp.kind == 'pairs':
             pz, pinfo = _pairs(inp, comp, O_xy, D_xy); pairs = [pz]; cols[0]['pair'] = 0; info['pairs'] = pinfo
@@ -521,8 +555,8 @@ def cell_of(ends, xy):
 def rate_record(w, present, sent, laid, cells=None):
     """The walks about a centre where the fitted scale holds in full (w, each origin's share at the fitted scale, one): the
     cells, the people present there, the walks the balance sends from them and the walks laid from them on the network (not
-    those made inside a shopping centre), at scale one. A cell's origins are its own and its stops' (`cells`, each origin's
-    cell; centre_origins), and it counts once. model.rate_faults reads the cells and the people present a second way."""
+    those made inside a shopping centre), at scale one. A cell counts once, whatever its origins (`cells`, each origin's cell:
+    round fifteen's stops were origins of their own). model.rate_faults reads the cells and the people present a second way."""
     full = np.asarray(w) >= 1.0
     return {'cells': int(len(np.unique(np.asarray(cells)[full])) if cells is not None else full.sum()), 'present': round(float(np.asarray(present)[full].sum()), 1), 'sent': round(float(np.asarray(sent)[full].sum()), 1),
             'laid': round(float(np.asarray(laid)[full].sum()), 1),
