@@ -2898,6 +2898,15 @@ City10's flags are what is left to do. One of the corner cell's joins is on a co
 reaches the main piece. N is to measure, for each gated station, which links join its paid side to the rest of the
 network, toward item d.
 
+**Round fifteen received** (6:10 pm). M built the six mends (6205609 to 0437907, hand-over d161563, 268 tests).
+- With a stop's riders starting at the stop, the 32 m join at Flinders Street falls from 72,147 walks a weekday to 964
+  at bake23's scale, and the link through the fare gate from 33,781 to 3,000 at scale one.
+- A station's marks keep their joins. Against bake23's code, only tram and bus stops change their joins: Melbourne's
+  RMIT tram stop and two others, and 29 of Sydney's.
+- Decided: a sensor's lines are held out together only within 100 m of a held line. Sensor 10720 counted 1.5 km away
+  in the same month, which is another site.
+- Round fifteen is with the reviewer. N is baking city10.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
