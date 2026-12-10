@@ -2925,6 +2925,28 @@ network, toward item d.
   - a shortest walk crosses a closed paid side at West Ryde (50 m shorter), Southern Cross and Flinders Street.
   The reviewer counts such walks on bake24.
 
+**Round fifteen reviewed** (6:55 pm). The reviewer's findings are in review-m3/r15. I reran the order of runs and the doors
+at Flinders Street, and got the same results.
+- **The mends hold.**
+  - At the fault, the 32 m join falls to 379 walks a weekday at scale one. None of Flinders Street's 14 joins is inside
+    the paid side.
+  - The key stands on every change that cannot move a result, and moves on every input it lists.
+  - Round fourteen's two ways round the order of runs are shut.
+- **A stop's people now leave by its doors twice.** They leave once on their walk from the train, and again for their
+  walks about a centre: 70% more at Flinders Street's doors. Counts there say it overshoots: Flinders Lane at Degraves
+  Street, 6,111 counted, now 26,131 in the model. Decided: a stop's people present are placed where their walks from
+  the stop end, in the same shares, and start their walks about a centre there. Measured against round fifteen on
+  bake23's knots before bake24.
+- **People present counts a commuter twice,** as an alighting and as a job. It is the model's long-standing definition,
+  and the figure keeps it. M is to measure what share of people set down in the centre go to work, and what the figure
+  would read if they counted once, so that "a person" in the sentence is understood.
+- **The key still misses some inputs.** It misses the joins rule's flag (a pair was judged across a change in it), files
+  in .geo, and the environment. It is also read late in a run. Decided: the joins rule goes into the key and is on by
+  default; the key is read first; every file the run reads is keyed by its content, with the versions of Python,
+  NumPy, SciPy and the compiler.
+- The sensors' rule holds 14 walking sites, not 13. Six mutants survive, to be caught by tests.
+- Round sixteen is with M. Bake24 runs on city10 after it.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
