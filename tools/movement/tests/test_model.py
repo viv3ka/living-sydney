@@ -5341,3 +5341,24 @@ class RoundSeventeen(unittest.TestCase):
         self.assertEqual([os.path.basename(p) for p in Lg.vista_files(v)], ['trips_vista_2023_2024.csv', 'trips_vista_2024_2025.csv', 'trips_vista_2025_2026.csv'])
         self.assertEqual(Lg.VISTA_CITIES, ('melbourne',))
         self.assertIsNone(M.file_digest(v))
+
+    def test_each_city_keys_what_it_reads_whichever_city_it_belongs_to(self):
+        """Mend 2 (finding 2b): Sydney's riding classes take their share on scooters from Melbourne's counts.json
+        (scooter_shares), which Sydney's key did not read: tripling Melbourne's scooters moved Sydney's share from 0.039 to
+        0.117 and left its key standing. Each city's key reads the files its run reads, whichever city they belong to, and
+        no other city's."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = RoundFifteen.scratch_tree(); self.addCleanup(shutil.rmtree, tmp)
+        syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+        p = os.path.join(tmp, 'shared', 'movement', 'melbourne', 'counts.json'); d = json.load(open(p)); share = M.scooter_shares(tmp)['all']
+        for s in d['sites']:
+            if s.get('scooters'): s['scooters']['weekday'] = [None if x is None else 3 * x for x in s['scooters'].get('weekday') or []]
+        json.dump(d, open(p, 'w')); self.assertGreater(M.scooter_shares(tmp)['all'], 2 * share)
+        self.assertNotEqual(M.inputs_version('sydney', tmp), syd); self.assertNotEqual(M.inputs_version('melbourne', tmp), mel)
+        syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+        for city, f, moves in (('melbourne', 'count-lines.json', 'melbourne'), ('melbourne', 'visitors.json', 'melbourne'), ('sydney', 'counts.json', 'sydney')):
+            q = os.path.join(tmp, 'shared', 'movement', city, f); d = json.load(open(q)); d['x'] = 1; json.dump(d, open(q, 'w'))
+            self.assertEqual(M.inputs_version('melbourne', tmp) != mel, moves == 'melbourne', (city, f))
+            self.assertEqual(M.inputs_version('sydney', tmp) != syd, moves == 'sydney', (city, f))
+            syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)

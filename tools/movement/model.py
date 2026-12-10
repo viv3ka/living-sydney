@@ -486,6 +486,15 @@ CODE_ROOTS = ('movement', 'bake')       # under tools/: the model's modules, and
 C_SOURCES = ('modellib/_accum.c',)      # the draws and sums assign.py compiles and loads
 WORDS = ('why', 'src', 'unit', 'note')  # the words of a parameters.json line
 PAIR_FILES = ('counts.json', 'count-sections.json', 'count-lines.json', W.KEPT, 'totals.json', 'visitors.json', 'ends.manifest.json', 'ends.stops.manifest.json')
+# The files of shared/movement every city's run reads, whichever city they belong to (round seventeen, mend 2): Melbourne's
+# totals.json (VISTA's rhythms and purposes, components.vista) and counts.json (the count lines' share of riders on
+# scooters, scooter_shares, which every city's riding classes take)
+EVERY_CITY_READS = (('melbourne', 'totals.json'), ('melbourne', 'counts.json'))
+
+
+def pair_files(city):
+    """The files of shared/movement a city's run reads, as (city they belong to, name): its own PAIR_FILES and EVERY_CITY_READS."""
+    return sorted({(city, f) for f in PAIR_FILES} | set(EVERY_CITY_READS))
 
 
 def code_files(here=HERE):
@@ -576,8 +585,8 @@ def code_version(here=HERE):
 
 def inputs_version(city, root=None):
     """The inputs the pair is read on beside the network (round fifteen, mend 3): the city's frame (shared/cities/CITY.json's
-    centre and bounds, from which the cells are laid), the city's files in shared/movement the run reads (PAIR_FILES, and
-    Melbourne's totals, whose survey Sydney borrows), each by its content (None where it is not there), and parameters.json's
+    centre and bounds, from which the cells are laid), the files in shared/movement the run reads, whichever city they belong
+    to (pair_files: its own and Melbourne's totals and counts), each by its content (None where it is not there), and parameters.json's
     settings (params.settings), not the records the pair writes. A digest."""
     import hashlib
     from modellib import params as Pm
@@ -591,7 +600,7 @@ def inputs_version(city, root=None):
         with open(f, encoding='utf-8') as fh: return json.load(fh)
     c = read('cities', city + '.json') or {}
     put('frame', {'center': c.get('center'), 'bounds': c.get('bounds')})
-    for cc, f in sorted({(city, f) for f in PAIR_FILES} | {('melbourne', 'totals.json')}): put(f'{cc}/{f}', read('movement', cc, f))
+    for cc, f in pair_files(city): put(f'{cc}/{f}', read('movement', cc, f))
     put('parameters.json', Pm.settings(root))
     return 'sha256:' + h.hexdigest()[:12]
 
