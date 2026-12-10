@@ -237,6 +237,13 @@ class AreaDoors(unittest.TestCase):
         s.assertEqual(s.rows[0]['nodes'], [1])
         s.assertEqual(rep["stations' own stop areas' entrances S lacks"]["stop areas' entrances S lacks: on a corridor alone, not added"], 1)
 
+    def test_not_a_door_with_entrance_alone_and_no_role(s):   # Macarthur's lifts: entrance=yes, no railway tag, no role
+        s.areas[0] = s.areas[0][:6] + ({100, 104},)
+        own = paths.area_owners(s.areas, s.entries)
+        with quiet(): rep = paths.area_doors(s.entries, s.rows, s.at, s.keys, s.xy, s.areas, own, ways=s.ways)
+        s.assertEqual(s.rows[0]['nodes'], [1])
+        s.assertEqual(rep["stations' own stop areas' entrances S lacks"]["stop areas' entrances S lacks: a door with entrance=* alone and no entrance's role, not added"], 1)
+
     def test_never_a_node_a_paid_side_cuts_off(s):
         own = paths.area_owners(s.areas, s.entries)
         with quiet(): paths.area_doors(s.entries, s.rows, s.at, s.keys, s.xy, s.areas, own, ways=s.ways, avoid=np.array([False, True]))

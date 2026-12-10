@@ -85,9 +85,10 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    within 150 m is dropped where the station keeps another; a stop's or wharf's never lies there. A station's doors are the
    entrances of its own stop area in the map (`public_transport=stop_area`, its own where one of the area's names agrees
    with the station's): an entrance of the list that the map's stop areas give only to another station (or to one being
-   built) is left out, and the station takes no node standing on one. Its own stop area's entrances that the list lacks
-   are doors too, each at its own node where that is on the walking network, else where its way meets the network (not
-   one a corridor alone reaches, from inside a building). An entrance the map tags as under construction, disused or
+   built) is left out, and the station takes no node standing on one. Its own stop area's station entrances (tagged
+   `railway=subway_entrance` or `train_station_entrance`, or in an entrance's role; not a lift's door with `entrance=*`
+   alone) that the list lacks are doors too, each at its own node where that is on the walking network, else where its
+   way meets the network (not one a corridor alone reaches, from inside a building). An entrance the map tags as under construction, disused or
    proposed (`construction:railway=subway_entrance`, `railway=proposed` with `proposed=subway_entrance`, ...) is no door,
    whoever's list it is on. A node stays on two stations' lists only where the
    map gives it to both; where it gives it to neither, on the list of the station whose platforms lie nearest. A train
