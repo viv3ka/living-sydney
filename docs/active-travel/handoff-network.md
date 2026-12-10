@@ -7879,3 +7879,345 @@ The scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n25/`.
   tile pixels, and `n25/inj2-<station>.js` draws them over the State's aerial tiles in a browser tab.
 - **The tests:** `.geo/venv/bin/python -m unittest discover -s tools/bake/tests` runs 384 tests, 10 of them new in
   `test_paid.py` and 1 new in `test_ptile.py`.
+
+## 11 December 2026, round 27: city13 baked: stations' doors from the map's stop areas, each train station's platforms in stations.json, cut-off doors joined along aisles
+
+Asked (the orchestrator, from the review of the model's bake25 on city12):
+
+1. Mend Gadigal's doors by a rule: a station's doors are the entrances of its own stop area, and a door is on two
+   stations' lists only where the map gives it to both. Rerun the screen in both cities, and list every entry that
+   changes.
+2. Write each train station's platforms, as the paid mark uses them, into stations.json as lines, and name the field and
+   its form.
+3. Find why the doors at Box Hill, Dandenong, Flemington Racecourse, Hurstville and Banksia are cut off; join them where
+   the map has the way, and say what is missing where it does not.
+4. Look, don't mend: say whether a listed door stands at the street end of the way from Wynyard's MetCentre entrances,
+   Southern Cross's Bourke Street Footbridge entrances, Melbourne Central's Swanston Street entrance and Parramatta's
+   Westfield Mall exit.
+
+Then bake city13 (city12 with 1 to 3) and compare it with city12 by id on every tile.
+
+The code is 35bdacb. city13 was baked from it in both cities, from the same state as city12 (`n14/state2-<city>.pkl`),
+under nice, beside M's measure:
+
+| city | city12 | city13 | time | peak memory |
+|---|---|---|---|---|
+| Sydney | db77a01c7a | d7dee65e03 | 37 min 2 s | 11.6 GB |
+| Melbourne | 5c488cf714 | 26c93b1079 | 53 min 49 s | 18.7 GB |
+
+city13 is in `web/public/<city>/city13`, which is not committed. Nothing was packed, pinned, pushed or merged. The scratch
+is in `/private/tmp/claude-501/s/061021500201/scratchpad/n27/`.
+
+### In short
+
+- **Gadigal's doors (item 1):**
+  - Gadigal keeps the 2 entrances of its own stop area and loses 7. Five of those are the map's Town Hall entrances and
+    two are Museum's.
+  - The same rule takes one door each from four more stations: Wynyard, Martin Place, Olympic Park and Westmead.
+  - Melbourne loses none.
+  - **Every entry that changes is listed below: 5 in Sydney (these five) and 1 in Melbourne (Flemington Racecourse,
+    whose door moves to the item 3 join).**
+  - After the mend, no node is on two stations' lists in either city.
+  - The screen finds no door nearer another station's platforms than its own, except two of Museum's own entrances in
+    Sydney. They lie nearer Gadigal's long platforms (38.5 and 51.7 m) than Museum's (113.9 and 81.7 m). The map gives
+    both to Museum's stop area, so they stay on Museum's list.
+- **Platforms (item 2):**
+  - **The field is `"platforms"`: a list of lines, each `[[east, north], ...]` in the bake's metres.** This is the
+    frame of the p tiles and of M's `net.nx` and `net.ny`; it is not lon/lat.
+  - Every train station has it: 200 in Sydney and 215 in Melbourne. Light rail, stops and wharves have none.
+  - stations.json grows from 22 KB to 181 KB in Sydney, and from 69 KB to 211 KB in Melbourne.
+  - **M's `platform_shape` (loads.py) currently reads `[lon, lat]` and projects it.** With the bake's metres it must
+    take the points as they are.
+- **The doors on fragments (item 3):**
+  - **Two are joined, along ways the map has but the bake did not walk:**
+    - Dandenong's footbridge approach, along the Park & Ride's parking aisle (42.7 m);
+    - Flemington Racecourse's Platform 2 footway, along a driveway through a gate and a bus aisle (36.6 m).
+  - The same rule also joined a two-link piece at Tempe, along 64.6 m of a parking aisle. The piece holds the node the
+    bake makes for the map's station point, "Tempe" (n1886255325), which is marked `station`. It is not one of Tempe's
+    listed doors, and Tempe's list is unchanged.
+  - **Three stay cut off:**
+    - Box Hill and Hurstville are the corridors gap: their pieces reach the street only by `highway=corridor`.
+    - Banksia lacks about 20 m of way on the map.
+  - Station doors off the main piece go from 5 to 1 in Melbourne (Box Hill's) and stay at 3 in Sydney (Banksia's 1 and
+    Hurstville's 2).
+- **The four looked at (item 4):**
+  - Southern Cross: yes. Both entrances stand on the footbridge. Its west end has a listed door, 97 m from the nearer
+    entrance; from its east end, another listed door is 103 m on, down steps.
+  - Parramatta: yes, but the exit's own way is a corridor, which the bake does not walk. The listed door stands where
+    the concourse it opens off meets the street, up an escalator.
+  - Wynyard: no. Each MetCentre entrance's footway reaches a sidewalk where no door is listed.
+  - Melbourne Central: no, for the same reason.
+- **city13 against city12, beyond the doors, the joins and stations.json, nothing moved:**
+  - Sydney: 4,363 of 4,364 p tiles are the same byte for byte. The other holds the one new link at Tempe.
+  - Melbourne: 3,767 of 3,769 are the same. The other two hold the two joins and the links they cut: 2 links of city12
+    are gone, and 6 are new (the two runs, and the four pieces of the two cut links, under new ids).
+  - In both cities, no matched link changes any field, its node marks included.
+
+### What the code does (35bdacb)
+
+Three switches, all on: `STOP_AREAS`, `PLATFORM_LINES` and `STATION_AISLE`.
+
+- **`STOP_AREAS`: a station's doors are its own stop area's entrances.**
+  - `stop_areas` reads the map's stop areas (`public_transport=stop_area` relations) that hold entrances: member nodes
+    tagged `railway=subway_entrance` or `train_station_entrance`, or `entrance=*`. It also reads each area's names (its
+    own and its stations') and its modes (light rail or tram, metro, train).
+  - `area_owners` gives each area its station from S's list: a station within 800 m of the area's entrances whose name
+    one of the area's names agrees with. Names are compared after `station_name` strips the words for the mode and the
+    station, anything after a comma, and anything in brackets. They agree if they are the same, if one begins the other
+    at a word, or if difflib's ratio is 0.85 or more. The best agreement wins, then the nearest. An area of light rail or
+    trams alone has no owner, and neither has an area whose names match no listed station.
+  - `place_stations` then does two things:
+    - It leaves out an entrance of a station's list that lies within 1 m of an entrance the map's stop areas hold, where
+      none of those areas is the station's own.
+    - It never gives a station a node that stands within 3.5 m of such an entrance.
+  - `shared_doors` keeps a node on two or more stations' (or wharves') lists only for the stations the map gives it to.
+    Where the map gives it to none of them, it stays only with the station whose platforms lie nearest (else its point).
+    A list never loses its last node.
+- **`PLATFORM_LINES`: the `platforms` field** (above).
+  - `paid_mark` now records, for each platform, how it ended and its seeds' lines (`PLATFORM_WAYS`).
+  - `paid_sides` also returns each platform's points as drawn, and the named stations with whether each is light
+    rail's.
+  - `relation_platforms` reads the platforms the map draws as multipolygon relations, which `paid_sides` does not read:
+    41 parts in Sydney (among them Central's numbered platforms from 4 up, and Town Hall's, Chatswood's and Epping's) and 11
+    in Melbourne. Without them, 14 Sydney stations would have had no platforms, Town Hall, Chatswood and Circular Quay
+    among them.
+  - `platform_lines` gives each platform to the station whose name agrees with the platform's name, within 1 km. A train
+    platform named for a light rail stop goes to the train station named nearest it, if that station lies within 250 m.
+- **`STATION_AISLE`: doors on fragments joined along aisles and driveways.**
+  - `aisle_up` runs last in the build. It takes each piece off the main walking piece that holds a station's door. A
+    door here is a node marked `station`, or the node `place_stations` would take for an entrance of a station in S's
+    list.
+  - It looks for the shortest run of the map's parking aisles and driveways from a point touching that piece to a point
+    touching the main piece. A point touches a walking line on the ground within 1.5 m of it. The aisles and driveways
+    must be on the ground and not private, and the run may be 300 m at most.
+  - The run is laid as one walking line: kind `street`, mapped (2), not ridden.
+- **Tests:** `test_stop_areas.py` (17 tests) checks:
+  - the names;
+  - each area's owner;
+  - an entrance left out, and a node passed over;
+  - the four outcomes of a shared node;
+  - open and closed platforms, light rail's, one named for a light rail stop, and a relation;
+  - a door joined along an aisle and a driveway, and none joined where only a private or covered way would do.
+
+  All 401 of the bake's tests pass.
+- **ARCHITECTURE.md:** the stations.json paragraph has the door rule, the field and the join.
+
+### Item 1: the doors, entry by entry
+
+In both bakes, `n27/cmp27.py` compared each entry's nodes in city13's stations.json with city12's.
+
+| city | entry | station | nodes gone | nodes come | why |
+|---|---|---|---|---|---|
+| Sydney | 200066 | Gadigal | 101538504, 143659014, 248705504, 1351351893, 1422754431, 1880379078, 1948588398 | none | five stand on the map's Town Hall entrances and two on Museum's; Gadigal keeps 386528833 and 550566397, its own stop area's |
+| Sydney | 200080 | Wynyard | 2025892212 | none | S's entrance "Hunter Street-Wynyard Tunnel" belongs to the map's stop area "Hunter Street", a metro station S does not list |
+| Sydney | 200030 | Martin Place | 1470076646 | none | S's entrance "Hunter Street-Martin Place Tunnel", the same |
+| Sydney | 212710 | Olympic Park | 34233842 | none | an entrance of the map's stop area "Sydney Olympic Park Metro", a station S does not list |
+| Sydney | 214510 | Westmead | 288148728 | none | an entrance of the map's stop area "Westmead Light Rail" |
+| Melbourne | vic:rail:RCE | Flemington Racecourse | 48374407 | 1586447579 | item 3's join cuts the platform's footway 11 m from its end, and the new node is nearer S's entrance |
+
+Before the bake I ran the rule on city12's p tiles as the `stations` command reads them, and it showed more changed
+entries in both cities (9 more in Sydney, 7 in Melbourne). Those came from reading city12's tiles, where every node city12
+listed is already marked. In the bake itself only the six above change.
+
+**The stop areas:**
+- **Sydney:** 65 of the map's stop areas hold entrances, and 56 are a listed station's own.
+  - The other 9 are Airport Business Park, Airport Terminal, Cowan, Hunter Street, Lilyfield, Pyrmont Bay Light Rail,
+    Sydney Olympic Park Metro, The Star and Westmead Light Rail.
+  - Each is light rail's alone, or a station S does not list.
+- **Melbourne:** 12 stop areas hold entrances, and 7 are a station's own.
+  - The other 5 are Anzac, Arden, Parkville, State Library and Town Hall, the Metro Tunnel's stations, which S does not
+    list.
+  - No Melbourne entrance is left out.
+- **The reviewer's question 4:** names that differ only in spelling or in words like "railway station" still agree.
+  Melbourne's Parliament area ("Parliment") and Caulfield's and Gardiner's are their stations' own.
+- **The names left out:** S's Gadigal list holds 7 entrances with no name or only a number. The left-out list in the bake's
+  log gives each one's stop areas.
+
+**The screen on city13** (`n27/cmp27.py`):
+- **Doors nearer another station's platforms than their own:**
+  - Each listed node is measured to its own station's `platforms` lines and to those of every other station within
+    1.5 km. A station's point stands in where it has no lines, and stations whose points lie within 60 m of one another
+    are left out.
+  - A key naming two nodes is read as the node nearest the station, as M reads it. Without that, one of Lapstone's
+    keys, which also names a node near St Leonards, showed as 51 km from Lapstone's platforms.
+  - **Sydney: 2,** both Museum's: 143659014, 113.9 m from Museum's platforms and 38.5 m from Gadigal's; and 1422754431,
+    81.7 m and 51.7 m. Both stand on entrances of Museum's own stop area, and Gadigal's platform outlines run some
+    170 m.
+  - **Melbourne: none.**
+- **Nodes on two or more stations' or wharves' lists:** none in either city. In city12 Sydney had 6, all Gadigal's with
+  Town Hall or Museum, and the map gave each to the other station.
+
+### Item 2: the field for M, `platforms`
+
+Each train station's row in the bake's `stations.json` gains a key, `"platforms"`:
+
+```json
+{"id": "200060", "nodes": [123, 456], "platforms": [[[e, n], [e, n], ...], [[e, n], ...]]}
+```
+
+- **What it holds:** a list of lines; each line is a list of points `[east, north]`.
+- **The coordinates:** the bake's metres, the frame the p tiles use: east is the tiles' east (`line[i][0]`), north is minus
+  their south (`-line[i][2]`). These are the same coordinates as `walk_nodes`' xy and M's `net.nx`, `net.ny`. Points are
+  rounded to a tenth of a metre, and a line repeats no point twice running.
+- **Which platforms:** the ones the paid mark reads for that station.
+  - A platform the mark leaves open gives its own walked ways, one line per seed link.
+  - Any other platform gives the map's drawing of it: its outline, closed (first point = last), or its line where the
+    map draws it as a line. This covers platforms closed by gates, platforms with no walked way on them, and platforms
+    of a station no walk reached.
+  - Platforms the map draws as multipolygon relations, which the mark does not read, are given as drawn too.
+- **Who has it:** only train stations. Light rail platforms belong to no station, and stops and wharves have none.
+- **For the price:** take the nearest point of any of the station's lines (shapely `MultiLineString(platforms).distance`).
+  A closed outline measures to its edge, so a door inside the outline measures to the edge, not 0.
+- **Readers:** the page (`people.ts`) reads only `id` and `nodes`, so the key changes nothing there. M's `loads.py` (at
+  6b37070 in M's worktree) already reads the field by this name, but takes its points as `[lon, lat]`: see "For the
+  orchestrator".
+
+### Item 3: the doors on fragments
+
+For each door, `n27/box27.py` rebuilt the network for a box around it, as `paths.py tiles` builds it, and listed the
+door's piece and every link of another piece within 40 m. Then `n27/share27.py` and `n27/aisle27.py` read the map's ways
+at the piece's ends.
+
+| station | doors cut off (city12) | why | done |
+|---|---|---|---|
+| Dandenong | 3 of 6 | On the map, the footbridge's south approach reaches the street only by the Park & Ride's parking aisle. | joined along 42.7 m of the aisle |
+| Flemington Racecourse | 1 of 2 | On the map, Platform 2's footway reaches the network only by a driveway (through a gate) and a bus aisle. | joined along 36.6 m of them |
+| Box Hill | 1 of 1 | The corridors gap: the way to the street runs through corridors inside the shopping centre. | nothing; the corridors are missing |
+| Hurstville | 2 of 6 | The corridors gap: the doors stand on the concourse's corridors. | nothing; the corridors are missing |
+| Banksia | 1 of 4 | The map lacks about 20 m of way between a footway stub and the sidewalk. | nothing; the map lacks the way |
+
+- **Dandenong** (3 of 6 doors cut off): joined.
+  - The footbridge's south approach is the footways w32806552, w32806589, w1415084442, w32806570 and w1489314203 to
+    w1489314207, and the steps w32806564.
+  - On the map, it reaches the street only by the Park & Ride's parking aisle (w32806447, `service=parking_aisle`). The
+    footways' nodes n9402033723, n9402029591 and n369679317 lie on that aisle, whose ends meet the service ways
+    w32806463 and w1019380721.
+  - The bake walks no parking aisle, so the approach was a piece of its own.
+  - `aisle_up` lays 42.7 m of w32806447, from the approach to the service way.
+- **Flemington Racecourse** (1 of 2 doors cut off): joined.
+  - Platform 2's footway (w1505435463) runs from the platform's outline to the forecourt.
+  - On the map it reaches the network only by driveway w1090140258 (`service=driveway`, no access tag). That driveway
+    passes a gate (n9985459198, `barrier=gate`, no access tag) on the outline of a private car park, and then meets bus
+    aisle w1421307129 (`service=parking_aisle`, `psv=yes`). The aisle meets walked footways.
+  - The forecourt itself (the pedestrian area w1090140350) touches nothing walked but footway w1090140352 and the
+    platform's footway, so it got no line down its middle.
+  - `aisle_up` lays 36.6 m: along the driveway, through the gate, and along the aisle to the footway it meets.
+  - The bake walks mapped ways through gates (a gate with no access tag says nothing against walking), so this follows
+    the bake's usual reading. Flemington Racecourse is an event-day station, and I have not checked whether that gate
+    stands open on race days. Your call whether that matters.
+- **Box Hill** (its only door, 1 of 1): not joined. The corridors gap.
+  - The door is the map's entrance n8317160002, 43 m from the station's point.
+  - Its piece (escalators and steps) reaches Market Street only through `highway=corridor` ways inside the shopping
+    centre (the first is w894767008). The bake has no corridors.
+  - **Missing: the corridors.** The map has them; the bake leaves the class out.
+- **Hurstville** (2 of 6 doors cut off): not joined. The corridors gap.
+  - The two doors stand on the map's entrances n9750738215 and n9750738140, which are indoor at level 1, on the
+    concourse's corridors.
+  - Their piece is two connectors and two indoor flights of steps, marked paid.
+  - **Missing: the corridors.**
+- **Banksia** (1 of 4 doors cut off): not joined. The map lacks the way.
+  - Footway w743621918 is a 4 m stub. It runs from the station building's outline to a free end; the map's entrance
+    n6620600094 is joined to it.
+  - The piece's nearest point is 19.6 m from the main piece (the sidewalk w743621904). That is past the 18 m across
+    which the bake joins a cut-off piece.
+  - **Missing: about 20 m of footway between the stub's end and the sidewalk.**
+- **One more, at Tempe:** the same rule joined a two-link piece off the main piece by Tempe Station. The piece holds the
+  node the bake makes for the map's station point, "Tempe" (n1886255325), marked `station`. It is joined along 64.6 m of
+  parking aisle w182451761 (`bicycle=yes`). Tempe's four listed doors were on the main piece before and are unchanged.
+
+### Item 4: the four stations' unlisted entrances (looked, not mended)
+
+`n27/look27.py` walked the map's ways (any highway way, both directions) from each of the map's entrance nodes to its
+station's listed doors in city12.
+
+- **Wynyard, the three MetCentre entrances** (n11524338693, n11524323766, n11524323764):
+  - Each stands at the end of its own two-node footway (w1240388846, w1240388844, w1240388843). The other end of each
+    is on a sidewalk (w1113583123 or w1113583125).
+  - **No listed door stands at the street end of those ways.**
+  - The nearest listed doors are 115, 108 and 147 m along the sidewalks and crossings.
+- **Southern Cross, the two Bourke Street Footbridge entrances** (n2442297413, n2442297416): **yes.**
+  - Both stand on the footbridge itself (w1487848650, a path on a boardwalk at level 1).
+  - The west end of that same way (n2442297398) carries a listed door (node 1087145958), 97 m from n2442297413.
+  - Its east end runs on along w1487848649 and down steps to another listed door (node 1063410082), 103 m from
+    n2442297416.
+- **Melbourne Central, the Swanston Street entrance** (n13313520958):
+  - It stands at the end of its own footway, "Entrance/Exit 1 - Swanston Street" (w1453780430). The other end is on a
+    sidewalk (w700004281).
+  - **No listed door stands at that street end.** The nearest is 93 m along the sidewalks and a crossing (node 397407134).
+- **Parramatta, Exit 3: Westfield Mall** (n9198884806): **yes, but through a corridor.**
+  - The exit lies on corridor w996212683 (indoor, level -1), which meets the West Concourse (w665699501) at n9198884799.
+  - The concourse's other end meets an escalator (w914294150, steps with conveying=yes) up to n6231217350, where a listed
+    door stands (node 1471160029), 95 m along.
+  - So a listed door stands at the street end of the concourse the exit opens off, but the exit's own way is a corridor,
+    which the bake does not walk.
+
+### city13 against city12, link by link
+
+`n27/cmp27.py` read every p tile of both bakes by id, and both stations.json files.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| p tiles | 4,364 | 3,769 |
+| the same byte for byte | 4,363 | 3,767 |
+| links | 2,328,137 → 2,328,138 | 3,880,846 → 3,880,850 |
+| links only in city12 | 0 | 2 (91 m): the two footway links item 3's joins cut |
+| links only in city13 | 1 (65 m): Tempe's run, along parking aisle w182451761 | 6 (170 m): the two runs (42.7 and 36.6 m) and the four pieces of the cut links |
+| matched links with any field changed (node marks included) | 0 | 0 |
+| stations.json entries whose nodes change | 5 | 1 |
+| stations with `platforms` | 200 of 200 | 215 of 215 |
+| platform lines (points) | 1,215 (8,430) | 669 (7,980) |
+| stations.json, bytes | 21,957 → 181,184 | 68,746 → 210,610 |
+| station doors off the main piece | 3 at 2 stations → 3 at 2 (Banksia 1, Hurstville 2) | 5 at 3 stations → 1 (Box Hill's) |
+
+- **The new links:**
+  - Each run is one walking link: kind `street`, mapped (2), not ridden, not paid, no node marks of its own except where
+    it meets a station's node.
+  - Flemington's run starts at the node where it cuts the platform's footway, and that node now carries the station's
+    mark, since Flemington's entry lists it.
+  - Dandenong's door nodes are unchanged; the station's mark stays on the end of the link the run cuts.
+- **Nothing else moved.** No link changes kind, walking, riding, `paid`, its covered bit or its node marks.
+  - The doors that left lists (Gadigal's seven, and one each at Wynyard, Martin Place, Olympic Park and Westmead) keep
+    their marks. The network marks the map's entrances itself, and Gadigal's seven are on Town Hall's and Museum's lists.
+- **Melbourne's two cut links take new ids, as any new cut renumbers a line's pieces.** That is 2 links; anything keyed
+  by link id (M's caches, counters matched to links) must match them again.
+
+### For the orchestrator
+
+- **city13 is ready:** Sydney d7dee65e03 and Melbourne 26c93b1079, in `web/public/<city>/city13`. It is not packed,
+  pinned or pushed.
+- **For M, the field:** `"platforms"`, a list of lines of `[east, north]` in the bake's metres (`net.nx`, `net.ny`), to
+  0.1 m.
+  - M's loads.py at 6b37070 names the field `PLATFORMS_FIELD = 'platforms'` but reads each point as `[lon, lat]` and
+    projects it in `platform_shape`. **With city13 it must take the points as they are.**
+  - An outline is closed (first point = last), and `platform_shape` makes a polygon of a closed list of four or more
+    points. A door inside a platform's outline then prices at 0 m, which is M's call.
+- **Your calls:**
+  - **The Hunter Street tunnels:** Wynyard and Martin Place each lose the tunnel entrance S lists toward Hunter Street,
+    because the map gives it to the Hunter Street stop area alone. If those tunnels are walkable today, the map's stop
+    areas are what says otherwise; the rule itself is as you set it.
+  - **Museum's two doors** stand nearer Gadigal's platforms than Museum's. The map gives them to Museum, so the rule
+    keeps them there. If M prices doors from platforms, Museum's riders leaving by them walk 81.7 and 113.9 m to their
+    own platforms.
+  - **Flemington Racecourse's join** goes through a gate (no access tag) on the outline of a private car park, as the
+    bake reads any mapped way. Whether that gate is open on race days I have not checked.
+  - **The corridors gap** still leaves Box Hill's only door, and two of Hurstville's six, cut off. Banksia's needs
+    about 20 m of way the map lacks.
+- **Follow-ups seen, not done:** none beyond the corridors, which stay recorded as a known gap.
+
+### Reproduce
+
+The scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n27/`.
+
+- **The bake:** `n27/bake13.sh CITY 35bdacb` copies `web/public/<city>/city12` to `city13` (`cp -cR`) and runs
+  `nice paths.py tiles n14/state2-<city>.pkl web/public/<city>/city13`. It logs to `n27/bake13-<city>.log`, with the time
+  taken and the peak memory.
+- **The comparison and the screen:** `.geo/venv/bin/python -I n27/cmp27.py tools/bake web/public/<city>/city12
+  web/public/<city>/city13 <city>`. Its output is in `n27/cmp27-<city>.out` and `n27/cmp-<city>.pkl`.
+- **Before the bake:**
+  - `n27/dry27.py TOOLS CITY_DIR CITY` ran the door rules on city12's tiles (`dry27-<city>.out`, `dry27b-sydney.out`).
+  - `n27/box27.py STATE lat,lon,label` rebuilt the network around a door (`box27*-<city>.out`).
+  - `n27/aisle27.py` and `n27/share27.py` read the map's ways at a piece's ends.
+  - `n27/look27.py TOOLS CITY_DIR CITY STATION node...` walked item 4's entrances (`look-<station>.out`).
+  - `n27/near27.py` lists the links by a point in a baked city.
+- **The tests:** `.geo/venv/bin/python -m unittest discover -s tools/bake/tests` runs 401 tests, 17 of them new in
+  `test_stop_areas.py`. All pass at 35bdacb.
