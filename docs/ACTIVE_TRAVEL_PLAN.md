@@ -2954,6 +2954,19 @@ at Flinders Street, and got the same results.
 Bake24 runs on city10 with round sixteen's code, unless round sixteen's measure finds the fit worse. N's branch is
 merged up to city10's hand-over (452a26e) at 4317572, and the bake's 362 tests pass. City11 follows bake24.
 
+**Round sixteen to the reviewer; city11's rules** (7:55 pm).
+- M's round sixteen (8d25daa, 10fb124, 9c4337a) is with the reviewer. M is measuring the placing of a stop's people
+  before bake24.
+- **City11, written but not baked.**
+  - A covered way takes the tunnel flag only where half or more of it lies inside buildings' outlines (d691a12). In
+    the state, 47 of Sydney's covered ways and 50 of Melbourne's move to the street.
+  - Passages through buildings at the street carry the flag from their tag: 470 links in Sydney, 112 in Melbourne. R's
+    drawing hides their walkers, and their panel says "in a tunnel". Decided on N's proposal: they lose the flag, and a
+    spare bit of the tiles means "covered at the street". It goes on them and on every covered or indoor way at the
+    street.
+  - Nothing reads the bit yet, so no new words reach a visitor. The passages' walkers are drawn as at the street. A use
+    of the bit goes to Viveka first.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
