@@ -5936,7 +5936,7 @@ class RoundNineteenPrice(unittest.TestCase):
         root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
         stop = lambda lon, lat, **k: ((lon, lat), {'railway': 'stop', 'name': 'Town Hall'} | k)
         nodes = {1: stop(0.0025, 0.002, train='yes'), 2: stop(0.0025, 0.0025, subway='yes'), 3: stop(0.003, 0.003, light_rail='yes', train='yes'),
-                 4: stop(0.001, 0.001, train='yes'), 5: ((0.0015, 0.0015), {'public_transport': 'platform', 'train': 'yes'}),
+                 4: stop(0.001, 0.001, train='yes'), 5: ((0.0015, 0.0015), {'public_transport': 'platform', 'train': 'yes', 'name': 'Town Hall'}),
                  6: stop(0.0062, 0.002, train='yes'), 7: stop(0.0022, 0.0022, train='yes'), 8: stop(0.009, 0.0095, train='yes'), 9: stop(0.0015, 0.002, train='yes', ref='2000403'),
                  10: ((0.002, 0.0015), {'railway': 'stop', 'subway': 'yes'})}           # bare, as the map draws Metro West's stations, being built
         rels = {11: ([('n', 1, 'stop'), ('n', 2, 'stop'), ('n', 3, 'stop'), ('n', 4, 'platform'), ('n', 5, 'stop'), ('n', 10, 'stop')], {'public_transport': 'stop_area'}),
@@ -5955,8 +5955,9 @@ class RoundNineteenPrice(unittest.TestCase):
     def test_a_door_costs_the_walk_from_its_platforms(self):
         """Each door the bake lists for a station costs the straight line from its platforms' middle to the door times the
         detour ratio (1.15, parameters.json's reach.betweenness.detour); a station whose platforms the source lacks is
-        priced from its point and named; a join of the 400 m rule, and a bus stop's, stays free. The source missing stops
-        the run where a station has doors."""
+        priced from its point and named; a join of the 400 m rule, and a bus stop's, stays free, and a join the pool gives
+        beside the doors (a station whose doors all lie off it joins it as a cell does) keeps its own cost. The platforms
+        are read once a run. The source missing stops the run where a station has doors."""
         from types import SimpleNamespace as NS
         from modellib import loads as Ld
         P = json.load(open(self.pj)); self.assertEqual(Ld.DOOR_DETOUR, P['reach']['betweenness']['detour']['value'])
@@ -5970,6 +5971,17 @@ class RoundNineteenPrice(unittest.TestCase):
         self.assertTrue(np.all(c[2][n[2] >= 0] == 0.0))           # C by the 400 m rule
         self.assertEqual(Ld.from_point(inp, range(6)), ['Big', 'W']); self.assertEqual(Ld.from_point(inp, [0, 2]), [])
         self.assertTrue(np.all(Ld._stop_attach(inp, NS(cls='bus'), [5])[1][0][:1] == 0.0))
+        pool = RoundNineteen.doors_city(self); G = pool.graph('walk'); real = G.attach_marked
+        def beside(xy, marked, reach, **k):
+            nodes, cost = real(xy, marked, reach, **k)
+            if np.isinf(reach): nodes[0, -1], cost[0, -1] = 5, 37.0          # a join of the pool's, beside A's doors
+            return nodes, cost
+        with unittest.mock.patch.object(G, 'attach_marked', beside): n2, c2 = Ld._stop_attach(pool, NS(cls='rail'), [0])
+        self.assertEqual(float(c2[0][n2[0] == 5][0]), 37.0); self.assertAlmostEqual(float(c2[0][n2[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+        with unittest.mock.patch.object(Ld.Pf, 'platforms', wraps=Ld.Pf.platforms) as P:
+            once = RoundNineteen.doors_city(self); Ld._stop_attach(once, NS(cls='rail'), [0, 1, 2, 3, 4]); Ld.joins_key(once, NS(cls='rail', kind='stops'))
+            Ld.from_point(once, range(6)); Ld._stop_attach(once, NS(cls='rail'), [0])
+        self.assertEqual(P.call_count, 1)
         bare = RoundNineteen.doors_city(self, timetable=False)
         with self.assertRaises(SystemExit) as e: Ld._stop_attach(bare, NS(cls='rail'), [0])
         self.assertIn('ptv-gtfs.zip', str(e.exception))
