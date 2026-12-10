@@ -5415,3 +5415,122 @@ All in `/private/tmp/claude-501/s/061021500201/scratchpad/n18/` (scratch, cleare
   `syd8-street-below2.jpg`, `mel8-deadend.jpg`, `mel8-showgrounds.jpg`, `mel8-stop.jpg`. Each shows city8's walked links in cyan,
   pieces off the main one in magenta, links with the tunnel flag in grey, what city7 had and city8 lacks in red, what city8
   adds in green, and the state's station entrances as yellow rings.
+
+## 10 December 2026: round 18: the corner rule's three parts, a second pass of loose joins, a narrower `below`, and the model's three questions (measured, nothing baked)
+
+Every measure is behind a switch that is off; the bake is city8's code. Each was run on the state city7 and city8 were baked
+from (`n14/state2-<city>.pkl`) and checked against city8 by the reader's check (every place, 250 m). Nothing is baked,
+packed, pinned, pushed or merged; city8 is held as it is.
+
+| Commit | What |
+|---|---|
+| aa4c4dc | four switches, all off: `CORNER_SEP_FOOT`, `CORNER_MEDIAN`, `CORNER_GUARD` (the corner rule's three parts) and `BELOW_PATHS` (a narrower `below`) |
+| b6bdd5c | the corner guard also keeps a corner whose loss leaves its ends off the main piece; tests for the four switches |
+| 0119436 | the corner guard finds the piece of a node its own earlier cut made (it failed on Melbourne) |
+| 5d2ed85 | the corner guard redone: it compares the network built with the corners 'mapped' leaves out against the one without them |
+| d001671 | the corner guard follows a changed piece to its far end, and judges a cut by the main piece |
+| 4243d58 | the corner guard reaches 250 m, as far as the reader's check, and names a walk not reached apart from a cut |
+| (last) | this note |
+
+The tests: 343 in `tools/bake/tests`, all pass. With every switch off the code gives city8 byte for byte: Sydney's run of
+aa4c4dc with them off (`n19/base-sydney`) matches city8 in every `p` tile and in `stations.json`.
+
+### 4. The model's three questions, on city8
+
+- **The Shrine's south steps (count 59026) are on the main walking piece.** On city7 its twelve flights stood on three pieces
+  apart (12, 10 and 76 links). On city8 `PLAZA_SPINE`'s lines down the paved area join them all to the main piece.
+- **The Town Hall passage under Swanston Street (way 1453811198) is laid in the tunnel.** The link keeps its id and has the
+  tunnel flag, and it is on the main piece. The bake draws every tunnel link at the ground's height (`paths.py`, heights from
+  the ground for `g` and `t` alike), so it is still drawn at 8.3 m.
+- **La Trobe Street East's riding crossing (count 45474).** The counted crossing (way 712186984) is walked, not ridden, on
+  city5, city7 and city8. City5's match was another crossing 39.5 m away, across Singers Lane's mouth, kept in the model's
+  2-core only by a loop of two links: a footpath drawn twice. `drop_twins` (on since city6) made them one link, rightly; the
+  2-core then prunes it. Matching this count needs the model's rule, not the network's.
+
+### 3. A narrower `below` (`BELOW_PATHS`)
+
+Only ways of class 8 and over are laid below the street; streets tagged wholly below ground are walked at the street as in
+city7. In Sydney it gives back all 915 pairs city8 made longer on or through a street laid below, the 27 m service way at
+-33.86832, 151.19650 (no longer cut off), and the roundabout at -33.63030, 150.90500 (its 294 pairs, the worst 95 m). It costs
+Wynyard Lane (way 1095408754, `level=-0.5`, `covered=yes`): walked at the street, it no longer meets the station's George
+Street passage (way 686115432, `level=-2`) at the node they share: 293 pairs over 30.5 m longer than city8, the worst 67.2 m.
+One rule would keep it: a street wholly below ground stays laid below where it shares a node with a way laid below. Not
+written.
+
+### 2. A second pass of loose joins (`LOOSE_TWICE`)
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| ends the second pass joins | 5,472 | 10,276 |
+| of them noded where they lie (no length) | 1,797 | 2,894 |
+| joins laid | 3,675 (13.40 km) | 7,382 (27.66 km) |
+| along a carriageway | 407 | 905 |
+| across a carriageway | 112 | 462 |
+| of these two, at a junction (1 m and over) | 396 of 422 | 1,134 of 1,216 |
+| along the kerb, by the bake's own test | 6 | 41 |
+
+Most of the second pass's joins do what it is for: a footpath's end joined a metre or two to a crossing or path beside it.
+About one in six or seven runs along or across a carriageway, nearly all at junctions. The carriageway refusal lets the
+across ones through because it exempts crossings (305 of Melbourne's 462) and tests each way alone: a join through the node
+where two ways of one road meet touches each at its end and crosses neither (99). To go on, the refusal would need to test a
+road's ways together and to cover crossings' far ends. `n19/classify19.py` sorts the joins; samples are in `n19/pics/`.
+
+### 1. The corner rule as decided
+
+Each run has `CORNER_OWN = 'mapped'`; "all four" adds `CORNER_SEP_FOOT`, `CORNER_MEDIAN` and `CORNER_GUARD`, the rule as
+decided. Against city8: pieces cut from the main one, and walks more than 30.5 m longer (pairs, counted both ways).
+
+| run | Sydney: pieces cut (km) | walks over 30.5 m longer | Melbourne: pieces cut (km) | walks over 30.5 m longer |
+|---|---:|---:|---:|---:|
+| 'mapped' alone | 5 (0.108) | 1,046 | 20 (4.054) | 17,789 |
+| + `CORNER_SEP_FOOT` | 4 (0.086) | 586 | 16 (0.580) | 17,486 |
+| + `CORNER_MEDIAN` | 13 (0.342) | 2,209 | 22 (4.109) | 18,394 |
+| + the first guard (b6bdd5c, 0119436) | 2 (0.051) | 403 | 5 (0.094) | 13,285 |
+| all four, the first guard | 7 (0.207) | 1,149 | not run | |
+| + the guard redone (5d2ed85) | 0 | 0 | 5 (3.833) | 133 |
+| all four (5d2ed85) | 0 | 0 | 2 (0.362) | 127 |
+| + the guard (d001671) | 0 | 0 | 0 | 6 |
+| all four (d001671) | 0 | 0 | 0 | 0 |
+| + the guard (4243d58) | **0** | **0** | **0** | **0** |
+| all four (4243d58) | **0** | **0** | **0** | **0** |
+
+- **The separate side needing a mapped footway** helps a little: fewer corners are left out where a side tagged `separate`
+  has no footway mapped along it.
+- **The median reading** makes things worse alone, as it should by its own rule: it counts a divided road's median side as
+  not walked, so more junctions count as walked on mapped footways and more corners are left out (3,190 in Sydney with all
+  four, 2,976 without it and the separate side's reading).
+- **In every reading, 4 stops in Sydney and 30 to 32 in Melbourne lose the walked link at the node city8 had them
+  on.** They are attached elsewhere: the count of marked nodes on a walked link is unchanged.
+- **The corners kept.** With d001671 the guard keeps 21 of 2,976 corners in Sydney alone and 31 of 3,190 with all four; 133
+  of 21,282 in Melbourne alone and 135 of 21,444 with all four. With 4243d58 it keeps more: 25 of 2,976 in Sydney alone and
+  42 of 3,190 with all four; 222 of 21,282 in Melbourne alone and 222 of 21,444 with all four. Of Melbourne's 222 with all
+  four, 56 are kept for something cut off, 104 for a walk not reached within 30 m more, and 62 for a longer walk. The rest
+  are left out: 2,951 and 3,148 in Sydney, 21,060 and 21,222 in Melbourne.
+- **The aim.** With 4243d58 the aim is met by the guard alone and by all four, in both cities: no piece cut, and no walk
+  more than 30.5 m longer than city8 within the check's 250 m. The worst pair from each place has a median of 1.2 m in Sydney
+  and 2.2 m in Melbourne, as before. To bake the rule as decided: `CORNER_OWN = 'mapped'` with `CORNER_SEP_FOOT`,
+  `CORNER_MEDIAN` and `CORNER_GUARD` on. The guard costs one more build of the network: about 9 minutes in Sydney and 14 in
+  Melbourne in these runs, four at a time.
+
+### The corner guard, redone
+
+The first guard (b6bdd5c) judged a corner by its own two ends, in the build without it. It missed what hangs off a corner: a
+street stub ending on its line (Beatrice Street, -33.81565, 151.15191, cut off), and loose joins that reached its end, lost
+when the side street's footpath is cut back from the main road (-33.76642, 151.04863, cut off; -33.95128, 150.95987, 94.5 m
+longer). The guard now (5d2ed85, d001671, 4243d58) builds the network three times: with every corner 'mapped' leaves out
+left out; with them all laid (`CORNER_PROBE`) and the links and joins the other guards keep; and at last with the ones it
+keeps. (A join the kerb guard keeps near a corner differs between the first two builds too, and can keep a corner it need
+not: the safe side.) It compares the first two as the reader's check compares two cities. A link of the second build's that
+is gone from the first, with either end within `CORNER_NEAR` (40 m) of a corner left out, gives its places: its ends found
+in both builds. The nearest corner is theirs. A place on the main walking piece with the corners and off it without keeps
+its corner ('cut off'), however far it lies; so does one from which a walk to a node within `CORNER_WALK` (250 m, as far as
+the reader's check reaches) is more than `CORNER_DETOUR` (30 m) longer ('a longer walk'), or not reached within that more
+('not reached within CORNER_DETOUR more', or 'cut off' where that node is off the main piece). Like the reader's check it
+does not count new dead ends: the side street's footpath cut back ends at a point that was no node before.
+
+Two mends came from the cities. With 5d2ed85, Melbourne lost 5 pieces (3.8 km) on rural roads east of -37.90, 145.32: the
+footpath a corner's loss cuts back runs 120–300 m there, so the end of it found in both builds lay beyond 40 m of the corner
+and beyond 120 m of any place near it. d001671 takes a changed link by either end and judges a cut by the main piece. With
+it the guard alone in Melbourne left three pairs of dead ends cut apart (-37.92219, 145.02334; -37.92207, 145.02201;
+-37.89765, 145.34978), 152–182 m apart by city8's walk, beyond the guard's 120 m; 4243d58 reaches 250 m. Each mend has a test
+the code before it fails.
