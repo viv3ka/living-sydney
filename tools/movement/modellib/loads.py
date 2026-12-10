@@ -448,12 +448,35 @@ def stop_joins(inp, cls, xy, idx=None):
     if not own: return res
     nodes, cost = res; K = max([nodes.shape[1]] + [len(n) for _, n in own])
     nodes = np.pad(nodes, ((0, 0), (0, K - nodes.shape[1])), constant_values=-1); cost = np.pad(cost, ((0, 0), (0, K - cost.shape[1])), constant_values=np.inf)
-    frm = door_from(inp)
+    frm = door_from(inp); frag = getattr(inp, '_fragments', None)
+    if frag is None: frag = inp._fragments = {}
     for r, n in own:
         nn, cc = (a[0] for a in G.attach_marked(xy[r:r + 1], n, np.inf, k=K, fallback=fb, any_level=True, **kw))
         door = (nn >= 0) & np.isin(nn, n)
         nodes[r], cost[r] = nn, np.where(door, door_price(net, np.maximum(nn, 0), frm.get(int(idx[r]), ('point', xy[r]))[1]), cc)
+        frag[int(idx[r])] = (np.sort(n[~np.isin(n, nn)]), not door.any())      # the doors passed over off the pool, and whether it fell back
     return nodes, cost
+
+
+def fragments(inp, idx):
+    """Each rail stop among `idx` with doors (station_doors): (the doors the joins passed over, lying off the main piece and
+    the place the stop's own nearest node lies on, whether the stop fell back to the nearest nodes of those, having no door
+    left), as stop_joins found them: {stop index: (nodes, fellBack)}."""
+    d = station_doors(inp); idx = [int(i) for i in np.asarray(idx, np.int64) if int(i) in d]
+    todo = [i for i in idx if i not in (getattr(inp, '_fragments', None) or {})]
+    if todo: stop_joins(inp, 'rail', inp.stops.xy[todo], np.array(todo, np.int64))
+    return {i: inp._fragments[i] for i in idx}
+
+
+def doors_on_fragments(inp, idx):
+    """The rail stops among `idx` with a listed door passed over for lying off the main piece and their own place (round
+    twenty, item 4: the orchestrator's decision on the review of bake25, 11 December 2026; Box Hill's one door lay on a
+    fragment and its walks began at three ordinary nodes beside it): {stop id: {name, listed (its doors outside the gates),
+    lost (how many were passed over), doors (their node keys), fellBack (whether it joined the nearest nodes, as a cell
+    does, having no door left)}}."""
+    S = inp.stops; d = station_doors(inp); key = np.asarray(inp.net.nkey)
+    return {str(S.id[i]): {'name': str(S.name[i]), 'listed': int(len(d[i])), 'lost': int(len(n)), 'doors': sorted(int(key[x]) for x in n), 'fellBack': bool(fell)}
+            for i, (n, fell) in fragments(inp, idx).items() if len(n)}
 
 
 DOORS = 'priced2'   # a station's riders leave by its doors (round nineteen, item 1), each priced from the nearest platform (round twenty, item 1)
@@ -623,16 +646,18 @@ def joins_key(inp, comp):
 def door_split(inp, idx, firsts, columns):
     """Each rail station's walks a weekday and their split among the nodes they begin at (round nineteen, item 2: the
     orchestrator asked the report to give it, the split moving with a few metres): {stop id: {name, walks, from (platforms:
-    the nearest point of those the bake lists; middle: their middle; point; or rule: the 400 m rule's joins), doors: [[node
-    key, metres from what it is priced from (the stop's point for the rule's joins), share], ...] most first}}. `idx` the laid stops' indices into inp.stops, in the order they were laid; `firsts` assign.run's
+    the nearest point of those the bake lists; middle: their middle; point; rule: the 400 m rule's joins; or nodes: the
+    nearest nodes, every door lying on a fragment, doors_on_fragments), doors: [[node key, metres from what it is priced
+    from (the stop's point for the rule's joins and the nearest nodes), share], ...] most first}}. `idx` the laid stops' indices into inp.stops, in the order they were laid; `firsts` assign.run's
     (origin, node, trips by column); `columns` the load's, a weekday's being those of the day's bands."""
     S = inp.stops; d = station_doors(inp); fr = door_from(inp); key = np.asarray(inp.net.nkey); net = inp.net
+    fell = {i for i, (_, f) in fragments(inp, idx).items() if f}
     wk = np.array([1.0 if c.split('.')[0] in BANDS else 0.0 for c in columns])
     o, node, val = firsts; w = np.asarray(val, np.float64) @ wk; out = {}
     for q in np.unique(o):
         i = int(idx[q]); f = (o == q) & (w > 0); tot = float(w[f].sum())
         if tot <= 0: continue
-        how, at = fr.get(i, ('point' if i in d else 'rule', S.xy[i])); ns = node[f]; ws = w[f]; od = np.lexsort((key[ns], -ws)); dm = door_metres(net, ns, at)
+        how, at = ('nodes', S.xy[i]) if i in fell else fr.get(i, ('point' if i in d else 'rule', S.xy[i])); ns = node[f]; ws = w[f]; od = np.lexsort((key[ns], -ws)); dm = door_metres(net, ns, at)
         out[str(S.id[i])] = {'name': str(S.name[i]), 'walks': round(tot, 1), 'from': how,
                              'doors': [[int(key[ns[j]]), round(float(dm[j]), 1), round(float(ws[j] / tot), 4)] for j in od]}
     return out
@@ -694,6 +719,9 @@ def load(inp, comp, beta=None, force=False):
             if info['doorsLeftOut']: N.log(f"{comp.key}: doors left out, inside the gates or cut off by them: " + '; '.join(f"{v['name']} {', '.join(f'{k} {w}' for k, w in v['doors'])}" for v in info['doorsLeftOut'].values()))
             info['fromPoint'] = from_point(inp, np.nonzero(sel)[0])          # item 2: their doors priced from the stop's point
             if info['fromPoint']: N.log(f"{comp.key}: doors priced from the stop's point, the source listing no platforms for them: {', '.join(info['fromPoint'])}")
+            info['doorsOnFragments'] = doors_on_fragments(inp, np.nonzero(sel)[0])     # round twenty, item 4: doors passed over off the main piece
+            if info['doorsOnFragments']: N.log(f"{comp.key}: doors on fragments, passed over: " + '; '.join(
+                f"{v['name']} {v['lost']} of {v['listed']}{', fell back to the nearest nodes' if v['fellBack'] else ''}" for v in info['doorsOnFragments'].values()))
             info['fromMiddle'] = from_middle(inp, np.nonzero(sel)[0])        # round twenty, item 1: the bake listing no platforms for them
             if info['fromMiddle']: N.log(f"{comp.key}: doors priced from the platforms' middle, the bake listing no platforms for them: {len(info['fromMiddle'])} stations")
         info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]

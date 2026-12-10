@@ -6439,3 +6439,65 @@ class RoundTwentyClause(unittest.TestCase):
         p = os.path.join(root, 'shared', 'movement', 'parameters.json'); P = json.load(open(p)); P['model']['sentenceFigure']['sydney']['seeds']['1'].pop('centreScale')
         json.dump(P, open(p, 'w'), indent=1)
         old = fig(1, 0.819, 1.2471, False); self.assertEqual((old['clauseScale'], old['clauseFrom']), (1.2471, "this seed's own scale"))
+
+
+class RoundTwentyFragments(unittest.TestCase):
+    """The orchestrator's decision on the review of bake25 (11 December 2026), item 4: with the joins rule on, a listed door
+    off the main piece and the places apart is passed over, and a station left with none joins the nearest ordinary nodes, as
+    a cell does. Box Hill's one door lay on a fragment, its walks began at three ordinary nodes beside it, its split was
+    labelled "from platforms" and the report named Caroline Springs alone. Each such station is now named, with the doors it
+    lost and whether it fell back to the nearest nodes, and its split is labelled for what it is; the fall-back is kept."""
+
+    BLOCK = {0, 1, 21, 22}
+
+    def city(self, joins=True):
+        """RoundNineteen's doors_city with the 2 x 2 block at its corner (nodes 0, 1, 21 and 22) cut off as a fragment: A's door
+        0 lies on it, and node 1, Gone's one door."""
+        ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'grp', 'nodes': [81]}, {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))},
+               {'id': 'vic:rail:GON', 'nodes': [1]}]
+        inp = RoundNineteen.doors_city(self, entries=ent); net = inp.net
+        cut = np.isin(net.a, list(self.BLOCK)) != np.isin(net.b, list(self.BLOCK)); net.d[cut, 1] &= np.uint8(0xFF ^ N.WALK)
+        G = A.Graph(net, 'walk', 'metric'); inp.graph = lambda mode: G; inp.ends_at_doors = joins
+        return inp
+
+    def test_a_station_whose_doors_lie_on_a_fragment_is_named(self):
+        """A loses door 0 and joins its other two at their prices; Gone loses its one door and joins the nearest nodes within
+        60 m of its point at their distance. Both are named, with the doors lost and whether they fell back; a station whose
+        doors all join is not. With the joins rule off, nothing is passed over and nothing named."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.city(); net = inp.net
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
+        self.assertEqual(sorted(int(x) for x in n[0] if x >= 0), [216, 262])
+        g = n[4][n[4] >= 0]; self.assertTrue(len(g) > 0); self.assertNotIn(1, g.tolist())
+        np.testing.assert_allclose(c[4][n[4] >= 0], np.hypot(net.nx[g] - 900.0, net.ny[g] - 600.0) + 0.0, atol=1e-6)
+        self.assertTrue(np.all(np.hypot(net.nx[g] - 900.0, net.ny[g] - 600.0) <= 60.0))
+        want = {'vic:rail:AAA': {'name': 'A', 'listed': 3, 'lost': 1, 'doors': [0], 'fellBack': False},
+                'vic:rail:GON': {'name': 'Gone', 'listed': 1, 'lost': 1, 'doors': [1], 'fellBack': True}}
+        self.assertEqual(Ld.doors_on_fragments(inp, [0, 1, 2, 3, 4]), want)
+        self.assertEqual(Ld.doors_on_fragments(self.city(), [4, 3]), {'vic:rail:GON': want['vic:rail:GON']})        # read without a join made first
+        self.assertEqual(Ld.without_doors(inp, [0, 1, 2, 3, 4]), ['C'])
+        off = self.city(joins=False); n2, _ = Ld._stop_attach(off, NS(cls='rail'), [0, 4])
+        self.assertEqual(sorted(int(x) for x in n2[0] if x >= 0), [0, 216, 262]); self.assertEqual(Ld.doors_on_fragments(off, [0, 1, 2, 3, 4]), {})
+
+    def test_the_split_says_a_station_fell_back(self):
+        """The split of a station that fell back says so (`nodes`), each node's metres from the stop's point; the load names
+        the stations (doorsOnFragments, among the report's keys), and a station that lost some doors keeps its price's
+        label."""
+        import importlib
+        from modellib import loads as Ld
+        M = importlib.import_module('model'); self.assertIn('doorsOnFragments', M.LOAD_KEYS)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        for doors, lost, fell, how in (([80], 1, True, 'nodes'), ([30, 80], 1, False, 'middle'), ([30], 0, False, 'middle')):
+            inp, rc = RoundNineteen.rail_city(self, tempfile.mkdtemp(dir=root), doors); net = inp.net
+            blk = [70, 71, 79, 80]; cut = np.isin(net.a, blk) != np.isin(net.b, blk); net.d[cut, 1] &= np.uint8(0xFF ^ N.WALK)
+            inp.graph('walk'); inp.ends_at_doors = True; inp.joins_rule = lambda: 'doors-test'          # the joins rule on, a building far off
+            inp.doors = lambda: EndsWherePeopleComeOut.doors(['main'], [(5000.0, 5000.0)], poly=((4990.0, 4990.0), (5010.0, 4990.0), (5010.0, 5010.0), (4990.0, 5010.0)))
+            L, info = Ld.load(inp, rc, beta=2.0); r = info['doors']['vic:rail:RRR']
+            self.assertEqual(r['from'], how, doors)
+            got = info['doorsOnFragments']
+            if lost: self.assertEqual(got, {'vic:rail:RRR': {'name': 'R', 'listed': len(doors), 'lost': 1, 'doors': [80], 'fellBack': fell}}, doors)
+            else: self.assertEqual(got, {}, doors)
+            if fell:
+                self.assertNotIn(80, [d[0] for d in r['doors']])
+                self.assertEqual({d[0]: d[1] for d in r['doors']}, {d[0]: round(float(np.hypot(net.nx[d[0]] - 200.0, net.ny[d[0]] - 200.0)), 1) for d in r['doors']})

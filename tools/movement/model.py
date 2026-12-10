@@ -620,7 +620,7 @@ def inputs_version(city, root=None):
 GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
 # what of a component's load the report gives: a rail component's stations joined by the 400 m rule, those priced from their
 # point and each station's split among its doors (round nineteen, items 1 and 2) among them
-LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'doorsLeftOut', 'fromPoint', 'fromMiddle', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
+LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'doorsLeftOut', 'fromPoint', 'fromMiddle', 'doorsOnFragments', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
              'indoorCell', 'rate')
 DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip',)
 ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)
