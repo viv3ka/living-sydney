@@ -5953,21 +5953,22 @@ class RoundNineteenPrice(unittest.TestCase):
         self.assertEqual(Pf.platforms('sydney', root, self.stops(['x'], [[2000.0, 2000.0]]), {}, fwd_test), {})
 
     def test_a_door_costs_the_walk_from_its_platforms(self):
-        """Each door the bake lists for a station costs the straight line from its platforms' middle to the door times the
-        detour ratio (1.15, parameters.json's reach.betweenness.detour); a station whose platforms the source lacks is
+        """Each door the bake lists for a station costs the straight line from its platforms' middle to the door times a
+        street's average metre (1.075, half way along parameters.json's reach.betweenness.detour, since round twenty; 1.15,
+        the whole detour ratio, before), where the bake lists no platforms for it; a station whose platforms the source lacks is
         priced from its point and named; a join of the 400 m rule, and a bus stop's, stays free, and a join the pool gives
         beside the doors (a station whose doors all lie off it joins it as a cell does) keeps its own cost. The platforms
         are read once a run. The source missing stops the run where a station has doors."""
         from types import SimpleNamespace as NS
         from modellib import loads as Ld
-        P = json.load(open(self.pj)); self.assertEqual(Ld.DOOR_DETOUR, P['reach']['betweenness']['detour']['value'])
+        P = json.load(open(self.pj)); self.assertAlmostEqual(Ld.DOOR_FACTOR, (1.0 + P['reach']['betweenness']['detour']['value']) / 2.0, 12)
         inp = RoundNineteen.doors_city(self); net = inp.net
         n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
         at = {0: (550.0, 500.0), 1: (900.0, 100.0), 3: (700.0, 1000.0), 4: (900.0, 600.0)}          # A from its platforms; W and Big from their points
         for r, m in at.items():
             k = n[r] >= 0
-            np.testing.assert_allclose(c[r, k], 1.15 * np.hypot(net.nx[n[r, k]] - m[0], net.ny[n[r, k]] - m[1]), rtol=1e-12, err_msg=str(r))
-        self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+            np.testing.assert_allclose(c[r, k], 1.075 * np.hypot(net.nx[n[r, k]] - m[0], net.ny[n[r, k]] - m[1]), rtol=1e-12, err_msg=str(r))
+        self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.075 * np.hypot(50.0, 100.0), 9)
         self.assertTrue(np.all(c[2][n[2] >= 0] == 0.0))           # C by the 400 m rule
         self.assertEqual(Ld.from_point(inp, range(6)), ['Big', 'W']); self.assertEqual(Ld.from_point(inp, [0, 2]), [])
         self.assertTrue(np.all(Ld._stop_attach(inp, NS(cls='bus'), [5])[1][0][:1] == 0.0))
@@ -5977,7 +5978,7 @@ class RoundNineteenPrice(unittest.TestCase):
             if np.isinf(reach): nodes[0, -1], cost[0, -1] = 5, 37.0          # a join of the pool's, beside A's doors
             return nodes, cost
         with unittest.mock.patch.object(G, 'attach_marked', beside): n2, c2 = Ld._stop_attach(pool, NS(cls='rail'), [0])
-        self.assertEqual(float(c2[0][n2[0] == 5][0]), 37.0); self.assertAlmostEqual(float(c2[0][n2[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+        self.assertEqual(float(c2[0][n2[0] == 5][0]), 37.0); self.assertAlmostEqual(float(c2[0][n2[0] == 262][0]), 1.075 * np.hypot(50.0, 100.0), 9)
         with unittest.mock.patch.object(Ld.Pf, 'platforms', wraps=Ld.Pf.platforms) as P:
             once = RoundNineteen.doors_city(self); Ld._stop_attach(once, NS(cls='rail'), [0, 1, 2, 3, 4]); Ld.joins_key(once, NS(cls='rail', kind='stops'))
             Ld.from_point(once, range(6)); Ld._stop_attach(once, NS(cls='rail'), [0])
@@ -5995,7 +5996,7 @@ class RoundNineteenPrice(unittest.TestCase):
         rail = NS(cls='rail', kind='stops')
         a = RoundNineteen.doors_city(self); k0 = Ld.joins_key(a, rail)
         self.assertEqual(Ld.joins_key(RoundNineteen.doors_city(self), rail), k0)
-        self.assertIn(Ld.DOOR_DETOUR, k0)
+        self.assertIn(Ld.DOOR_FACTOR, k0)
         moved = RoundNineteen.doors_city(self); z = os.path.join(moved.root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip')
         ptv_zip(z, {'2': [{'stop_id': '901', 'stop_lat': 0.0045, 'stop_lon': 0.0056, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '1'},
                           {'stop_id': '902', 'stop_lat': 0.0055, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '2'}]})
@@ -6035,7 +6036,7 @@ class RoundNineteenPrice(unittest.TestCase):
         root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
         two, rc = RoundNineteen.rail_city(self, root, [30, 80])
         L, info = Ld.load(two, rc, beta=2.0)
-        r = info['doors']['vic:rail:RRR']; self.assertEqual((r['name'], r['from']), ('R', 'platforms')); self.assertEqual(info['fromPoint'], [])
+        r = info['doors']['vic:rail:RRR']; self.assertEqual((r['name'], r['from']), ('R', 'middle')); self.assertEqual(info['fromPoint'], [])
         wk = [k for k, c in enumerate(info['columns']) if c.split('.')[0] in ('night', 'am', 'mid', 'pm', 'eve')]
         self.assertAlmostEqual(r['walks'], sum(info['trips'][k] for k in wk), delta=0.2)
         keys = [d[0] for d in r['doors']]; self.assertEqual(sorted(keys), sorted(int(two.net.nkey[x]) for x in (30, 80)))
@@ -6052,7 +6053,7 @@ class RoundNineteenPrice(unittest.TestCase):
         the platforms and their licences, the detour ratio in its fallback; a file carrying it keeps the contract."""
         from modellib import params as Pm, loads as Ld
         c = Pm.choices()['doorPrice']
-        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertEqual(c['fallback']['detour'], Ld.DOOR_DETOUR)
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertEqual(c['fallback']['factor'], Ld.DOOR_FACTOR)
         for w in ('ptv-gtfs', 'CC BY 4.0', 'OpenStreetMap', 'ODbL 1.0', "orchestrator's decision"): self.assertIn(w, c['src'])
         for w in ('Flinders St (South)', '11,514', 'split'): self.assertIn(w, c['why'])
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); P = json.load(open(self.pj)); P['model']['doorPrice'] = c
@@ -6241,4 +6242,132 @@ class PaidSides(unittest.TestCase):
         for w in ('doorsLeftOut', 'every walk', 'cut off'): self.assertIn(w, c['why'])
         pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
         P = json.load(open(pj)); P['model']['paidSides'] = c; p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
+        self.assertEqual(Pm.contract_breaches(p), [])
+
+
+def seg_metres(p, platforms):
+    """The straight line from p to the nearest point of the platforms, each a list of (x, y): a closed list an outline (a
+    point inside it at nought), two or more points a line, one a point."""
+    best = np.inf; p = np.asarray(p, float)
+    for pl in platforms:
+        q = np.asarray(pl, float)
+        if len(q) == 1: best = min(best, float(np.hypot(*(p - q[0])))); continue
+        for a, b in zip(q[:-1], q[1:]):
+            t = np.clip(np.dot(p - a, b - a) / max(np.dot(b - a, b - a), 1e-12), 0.0, 1.0); best = min(best, float(np.hypot(*(p - a - t * (b - a)))))
+    return best
+
+
+class RoundTwentyPrice(unittest.TestCase):
+    """The orchestrator's decision on the review of bake25 (11 December 2026, plan 2157286), item 1: a door costs the straight
+    line from the nearest point of its station's platforms times a street's average metre (1 + NOISE / 2 = 1.075), riders
+    taking the carriage nearest their way out; the platforms are those the bake writes into its stations.json for each train
+    station (N's city13); a station without them is priced from its platforms' middle as before, at the same 1.075, and one
+    without that from its point. C2's 1.15 from a single middle had left Parliament's far door with none of 49,414 walks and
+    made Melbourne Central's La Trobe Street doors, above the middle, nearly free."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)
+
+    LINE = [[0.0045, 0.005], [0.0065, 0.005]]                                                           # (450, 500) to (650, 500)
+    RING = [[0.005, 0.0038], [0.006, 0.0038], [0.006, 0.0042], [0.005, 0.0042], [0.005, 0.0038]]           # 500 to 600 east, 380 to 420 north
+
+    def city(self, a=None, big=None, **kw):
+        """RoundNineteen's doors_city, A's and Big's entries carrying the platforms given (lists of [lon, lat])."""
+        from modellib import loads as Ld
+        ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
+               {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
+        if a is not None: ent[0][Ld.PLATFORMS_FIELD] = a
+        if big is not None: ent[3][Ld.PLATFORMS_FIELD] = big
+        return RoundNineteen.doors_city(self, entries=ent, **kw)
+
+    def test_a_door_costs_the_walk_from_the_nearest_platform(self):
+        """A's doors cost 1.075 times the straight line to the nearest point of its platforms, a line and an outline (door
+        0's nearest is the outline's corner, 216's and 262's the line); Big's, from its one platform, a point. A station
+        without platforms in the bake's list is priced from its platforms' middle at 1.075, and W from its point; a join of
+        the 400 m rule stays free. The factor is a street's average metre, half way along the detour ratio."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        P = json.load(open(self.pj)); det = P['reach']['betweenness']['detour']['value']
+        self.assertAlmostEqual(Ld.DOOR_FACTOR, (1.0 + det) / 2.0, 12); self.assertAlmostEqual(Ld.DOOR_FACTOR, 1.0 + A.NOISE / 2.0, 12)
+        self.assertEqual(Ld.PLATFORMS_FIELD, 'platforms')
+        inp = self.city(a=[self.LINE, self.RING], big=[[[0.007, 0.0095]]]); net = inp.net
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
+        line, ring = [(450.0, 500.0), (650.0, 500.0)], [(500, 380), (600, 380), (600, 420), (500, 420), (500, 380)]
+        for x in (0, 216, 262):
+            self.assertAlmostEqual(float(c[0][n[0] == x][0]), 1.075 * seg_metres((net.nx[x], net.ny[x]), [line, ring]), 9, x)
+        self.assertAlmostEqual(float(c[0][n[0] == 0][0]), 1.075 * np.hypot(500.0, 380.0), 9)
+        self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.075 * 100.0, 9)
+        k = n[3] >= 0; np.testing.assert_allclose(c[3, k], 1.075 * np.hypot(net.nx[n[3, k]] - 700.0, net.ny[n[3, k]] - 950.0), rtol=1e-12)
+        k = n[1] >= 0; np.testing.assert_allclose(c[1, k], 1.075 * np.hypot(net.nx[n[1, k]] - 900.0, net.ny[n[1, k]] - 100.0), rtol=1e-12)
+        self.assertTrue(np.all(c[2][n[2] >= 0] == 0.0))
+        mid = self.city(); n2, c2 = Ld._stop_attach(mid, NS(cls='rail'), [0])
+        self.assertAlmostEqual(float(c2[0][n2[0] == 262][0]), 1.075 * np.hypot(50.0, 100.0), 9)          # from the timetable's middle (550, 500)
+        self.assertEqual(Ld.from_point(inp, range(6)), ['W']); self.assertEqual(Ld.from_middle(inp, range(6)), [])
+        self.assertEqual(Ld.from_point(mid, range(6)), ['Big', 'W']); self.assertEqual(Ld.from_middle(mid, range(6)), ['A'])
+
+    def test_the_timetable_is_read_only_for_a_station_without_platforms(self):
+        """Where every station with doors has its platforms in the bake's list, the middles' source is never read, and its
+        missing stops nothing; where one lacks them, it is read once a run and its missing stops the run. An empty list is
+        no platforms."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0], 'platforms': [self.LINE]}, {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441)), 'platforms': [[[0.007, 0.0095]]]}]
+        with unittest.mock.patch.object(Ld.Pf, 'platforms', side_effect=AssertionError('read')):
+            inp = RoundNineteen.doors_city(self, entries=ent, timetable=False)
+            Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); Ld.joins_key(inp, NS(cls='rail', kind='stops')); Ld.from_point(inp, range(6)); Ld.from_middle(inp, range(6))
+        empty = RoundNineteen.doors_city(self, entries=[dict(ent[0], platforms=[])] + ent[1:], timetable=False)
+        with self.assertRaises(SystemExit) as e: Ld._stop_attach(empty, NS(cls='rail'), [0])
+        self.assertIn('ptv-gtfs.zip', str(e.exception))
+        with unittest.mock.patch.object(Ld.Pf, 'platforms', wraps=Ld.Pf.platforms) as P:
+            once = RoundNineteen.doors_city(self, entries=[dict(ent[0], platforms=[])] + ent[1:])
+            Ld._stop_attach(once, NS(cls='rail'), [0, 3]); Ld.joins_key(once, NS(cls='rail', kind='stops')); Ld.from_middle(once, range(6))
+        self.assertEqual(P.call_count, 1); self.assertEqual(Ld.from_middle(once, range(6)), ['A'])
+
+    def test_the_price_is_keyed(self):
+        """The joins' key, on which the loads, the people set down and the decay rest, names the rule and the factor and moves
+        with a platform moved a metre or added, and stands when they stand."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        rail = NS(cls='rail', kind='stops')
+        k0 = Ld.joins_key(self.city(a=[self.LINE]), rail)
+        self.assertEqual(Ld.joins_key(self.city(a=[self.LINE]), rail), k0)
+        self.assertIn(Ld.DOOR_FACTOR, k0); self.assertEqual(Ld.DOORS, 'priced2'); self.assertIn('priced2', k0)
+        moved = [[0.0045, 0.00501], [0.0065, 0.00501]]
+        self.assertNotEqual(Ld.joins_key(self.city(a=[moved]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.city(a=[self.LINE], big=[[[0.007, 0.0095]]]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.city(), rail), k0)
+
+    def test_the_split_says_what_its_doors_are_priced_from(self):
+        """The report's split of a station's walks among its doors gives each door's metres from what it is priced from and
+        names it: the nearest point of the platforms (`platforms`), their middle (`middle`), the stop's point or the 400 m
+        rule; the load names the stations priced from the middle (fromMiddle, among the report's keys)."""
+        import importlib
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        self.assertIn('fromMiddle', M.LOAD_KEYS)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        two, rc = RoundNineteen.rail_city(self, root, [30, 80]); p = os.path.join(two.net_path, 'stations.json')
+        ent = json.load(open(p)); ent[1]['platforms'] = [[[0.002, 0.002], [0.003, 0.002]]]; json.dump(ent, open(p, 'w'))
+        L, info = Ld.load(two, rc, beta=2.0)
+        r = info['doors']['vic:rail:RRR']; self.assertEqual(r['from'], 'platforms'); self.assertEqual((info['fromMiddle'], info['fromPoint']), ([], []))
+        want = {int(two.net.nkey[x]): round(seg_metres((two.net.nx[x], two.net.ny[x]), [[(200.0, 200.0), (300.0, 200.0)]]), 1) for x in (30, 80)}
+        self.assertEqual({d[0]: d[1] for d in r['doors']}, want)
+        mid, _ = RoundNineteen.rail_city(self, tempfile.mkdtemp(dir=root), [30, 80])
+        L, info = Ld.load(mid, rc, beta=2.0); self.assertEqual((info['doors']['vic:rail:RRR']['from'], info['fromMiddle']), ('middle', ['R']))
+
+    def test_the_choice_names_the_rule_and_its_sources(self):
+        """parameters.json records the price: the factor, from the nearest platform, else the middle, else the point; the
+        orchestrator's decision and the bake's stations.json among its sources, the two sources of the middles kept; a file
+        carrying it keeps the contract."""
+        from modellib import params as Pm, loads as Ld
+        c = Pm.choices()['doorPrice']
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertEqual(c['fallback']['factor'], Ld.DOOR_FACTOR)
+        self.assertIn('nearest', c['fallback']['from']); self.assertIn('middle', c['fallback']['else'])
+        for w in ('stations.json', 'ptv-gtfs', 'CC BY 4.0', 'ODbL 1.0', "orchestrator's decision on the review of bake25"): self.assertIn(w, c['src'])
+        for w in ('nearest point', '1.075', 'Parliament', 'La Trobe'): self.assertIn(w, c['why'])
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); P = json.load(open(self.pj)); P['model']['doorPrice'] = c
+        p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
         self.assertEqual(Pm.contract_breaches(p), [])
