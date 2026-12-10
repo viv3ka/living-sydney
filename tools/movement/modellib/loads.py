@@ -452,7 +452,7 @@ def stop_joins(inp, cls, xy, idx=None):
     return nodes, cost
 
 
-DOORS = 'own1'      # a station's riders leave by its own doors (round nineteen, item 1)
+DOORS = 'own2'      # a station's riders leave by its own doors (round nineteen, item 1); a key two nodes share, the nearer
 
 
 def station_doors(inp):
@@ -460,8 +460,10 @@ def station_doors(inp):
     orchestrator's decision on the review of bake24, 11 December 2026; the 400 m rule had sent a third of Flinders Street's
     riders out of Town Hall Station's Swanston Street entrance): {stop index: walking nodes}. A stop's entry is the one of
     its id, else the one whose feeds list it (S's shared/movement/CITY/stations.json: Sydney's wharves are the timetable's
-    stops, each wharf one entry). A stop without an entry, or whose entry's nodes the walking network lacks, is left out: it
-    joins by the 400 m rule and is named in the report (without_doors)."""
+    stops, each wharf one entry). The network's node keys are 32 bits and a few name two nodes (1,688 of Melbourne's on
+    city10, a median 28 km apart; Ginifer Station's entry lists one whose other node is 62.5 km off): a key naming several
+    nodes is the one nearest the stop. A stop without an entry, or whose entry's nodes the walking network lacks, is left
+    out: it joins by the 400 m rule and is named in the report (without_doors)."""
     got = getattr(inp, '_station_doors', None)
     if got is not None: return got
     out = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
@@ -483,7 +485,8 @@ def station_doors(inp):
                 e = baked[cand[0]] if len(cand) == 1 else None
             if not e: continue
             e = np.array(sorted(set(e)), np.int64); lo, hi = np.searchsorted(keys, e, 'left'), np.searchsorted(keys, e, 'right')
-            n = np.unique(np.concatenate([order[a:b] for a, b in zip(lo, hi)])).astype(np.int64); n = n[np.isin(n, walk)]
+            n = np.array([r[np.argmin(np.hypot(inp.net.nx[r] - S.xy[i, 0], inp.net.ny[r] - S.xy[i, 1]))] for r in (order[a:b] for a, b in zip(lo, hi)) if len(r)], np.int64)
+            n = np.unique(n); n = n[np.isin(n, walk)]
             if len(n): out[int(i)] = n
     inp._station_doors = out
     return out

@@ -5708,20 +5708,23 @@ class RoundNineteen(unittest.TestCase):
             self.assertIn('melbourne/counts.json', names); self.assertEqual(len(set(names)), len(names))
         self.assertIn('sydney/counts.json', names)
 
-    def doors_city(self, entries=None, feeds=None, net_path=True):
+    def doors_city(self, entries=None, feeds=None, net_path=True, sfile=None):
         """A 1 km grid (21 x 21 nodes, 50 m apart, a node's key its number) with five rail stops and a bus stop. A (500, 500)
         has three doors, one 707 m off at (0, 0); Town Hall's door, of an entry no stop has, lies 212 m from A at (650, 350).
         W is a wharf's timetable stop, its entry (a wharf group's) found by S's feeds; C has no entry; Big has 13 doors; Gone's
-        entry lists a key the network lacks. Marks: every door, a node beside C and one at Gone, the bus stop's."""
+        entry lists a key the network lacks and a node off the walking network (20, its links a road's). Marks: every door, a
+        node beside C and one at Gone, the bus stop's. The network's keys are 32 bits and collide: node 5, 559 m from A, carries the
+        key of A's door 262 (Melbourne's city10 has 1,688 such keys, Ginifer Station's among them, a door 62.5 km off)."""
         from types import SimpleNamespace as NS
         net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)
         net.ntype[[216, 262, 0, 160, 359, 270] + list(range(428, 441))] = 1; net.ntype[81] = 3; net.ntype[110] = 2
+        net.d[(net.a == 20) | (net.b == 20), 1] &= np.uint8(0xFF ^ N.WALK); net.nkey = np.array(net.nkey); net.nkey[5] = 262
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bake = os.path.join(tmp, 'city'); os.makedirs(bake)
         os.makedirs(os.path.join(tmp, 'shared', 'movement', 'melbourne'))
         entries = entries if entries is not None else [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
-                                                         {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999]}]
+                                                         {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
         json.dump(entries, open(os.path.join(bake, 'stations.json'), 'w'))
-        json.dump({'stations': [{'id': 'grp', 'feeds': feeds if feeds is not None else [{'ids': ['2000212', '2000215']}]}]}, open(os.path.join(tmp, 'shared', 'movement', 'melbourne', 'stations.json'), 'w'))
+        json.dump({'stations': sfile or [{'id': 'grp', 'feeds': feeds if feeds is not None else [{'ids': ['2000212', '2000215']}]}]}, open(os.path.join(tmp, 'shared', 'movement', 'melbourne', 'stations.json'), 'w'))
         S = NS(id=np.array(['vic:rail:AAA', '2000212', 'vic:rail:CCC', 'vic:rail:BIG', 'vic:rail:GON', 'b1']), name=np.array(['A', 'W', 'C', 'Big', 'Gone', 'b']),
                cls=np.array(['rail'] * 5 + ['bus']), xy=np.array([[500.0, 500.0], [900.0, 100.0], [100.0, 900.0], [700.0, 1000.0], [900.0, 600.0], [250.0, 250.0]]))
         G = A.Graph(net, 'walk', 'metric')
@@ -5740,14 +5743,19 @@ class RoundNineteen(unittest.TestCase):
         n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); got = [sorted(int(x) for x in r if x >= 0) for r in n]
         self.assertEqual(got, [[0, 216, 262], [81], [359], list(range(428, 441)), [270]])
         self.assertEqual(n.shape[1], 13); self.assertTrue(np.all(c[n >= 0] == 0.0)); self.assertTrue(np.all(np.isinf(c[n < 0])))
+        self.assertNotIn(5, Ld.station_doors(inp)[0].tolist())          # a key two nodes share: the one nearest the stop
         self.assertEqual(Ld.without_doors(inp, range(6)), ['C', 'Gone'])
         self.assertEqual([int(x) for x in Ld._stop_attach(inp, NS(cls='bus'), [5])[0][0] if x >= 0], [110])
         old = self.doors_city(net_path=False)                    # the bake listing no doors: every station by the 400 m rule
         self.assertEqual(sorted(int(x) for x in Ld._stop_attach(old, NS(cls='rail'), [0])[0][0] if x >= 0), [160, 216, 262])
         self.assertEqual(Ld.without_doors(old, range(6)), ['A', 'Big', 'C', 'Gone', 'W'])
         one = self.doors_city(); self.assertEqual(sorted(int(x) for x in Ld._stop_attach(one, NS(cls='rail'), [0])[0][0] if x >= 0), [0, 216, 262])     # alone, as among others
-        amb = self.doors_city(entries=[{'id': 'grp', 'nodes': [81]}, {'id': 'grp2', 'nodes': [80]}], feeds=[{'ids': ['2000212']}])
-        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(amb, NS(cls='rail'), [1])[0][0] if x >= 0), [81])
+        two = [{'id': 'grp', 'nodes': [420]}, {'id': 'grp2', 'nodes': [421]}]          # two wharf groups, far from W
+        one = self.doors_city(entries=two, sfile=[{'id': 'grp', 'feeds': [{'ids': ['2000212']}]}, {'id': 'grp2', 'feeds': [{'ids': ['2000215']}]}])
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(one, NS(cls='rail'), [1])[0][0] if x >= 0), [420])
+        amb = self.doors_city(entries=two, sfile=[{'id': 'grp', 'feeds': [{'ids': ['2000212']}]}, {'id': 'grp2', 'feeds': [{'ids': ['2000212']}]}])
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(amb, NS(cls='rail'), [1])[0][0] if x >= 0), [81, 160])      # two entries claim it: the rule
+        self.assertIn('W', Ld.without_doors(amb, range(6)))
 
     def test_the_doors_are_keyed(self):
         """Item 1: a stops component's loads, the people its stops set down and its decay rest on the doors: joins_key moves
@@ -5760,7 +5768,7 @@ class RoundNineteen(unittest.TestCase):
         rail, bus = NS(cls='rail', kind='stops'), NS(cls='bus', kind='stops')
         k0 = Ld.joins_key(self.doors_city(), rail); self.assertEqual(Ld.joins_key(self.doors_city(), bus), [])
         base = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
-                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999]}]
+                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
         self.assertEqual(Ld.joins_key(self.doors_city(entries=base), rail), k0)
         self.assertEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [161]} if e['id'] == 'vic:rail:TTT' else {}) for e in base]), rail), k0)
         self.assertNotEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [216, 262]} if e['id'] == 'vic:rail:AAA' else {}) for e in base]), rail), k0)
@@ -5821,4 +5829,11 @@ class RoundNineteen(unittest.TestCase):
         with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): Ld.load(again, rc, beta=2.0)
         with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): Ld.load(self.rail_city(root, [30, 80])[0], rc, beta=2.0)
         self.assertEqual(Ld.load(rule, rc, beta=2.0)[1]['withoutDoors'], ['R'])
+        # the decay is found on the walks from the station's own door (calibrate_stops)
+        class Stop(Exception): pass
+        seen = []
+        def run(G, O_xy, O_att, *a, **k): seen.append([sorted(int(x) for x in r if x >= 0) for r in O_att[0]]); raise Stop
+        for inp in (self.rail_city(root, [80])[0], rule):
+            with mock.patch.object(Ld.A, 'run', run), self.assertRaises(Stop): Ld.calibrate_stops(inp, rc, 700.0, 'mean')
+        self.assertEqual(seen, [[[80]], [[30, 80]]])
         self.assertGreater(out80, 1000.0)      # every walk to and from its trains, 150 a band on seven bands
