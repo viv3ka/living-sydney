@@ -4583,16 +4583,16 @@ class RoundFourteen(unittest.TestCase):
             return s
         stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 1000.0], [0.0, 900.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[-1800.0, 5000.0]]}]
         S = [site('a', 1300.0, 0.0), site('b', 1500.0, 0.0, line=[[1390.0, 0.0], [1420.0, 0.0]]), site('c', 1401.0, 0.0), site('d', 1100.0, 0.0, 'ride'),
-             site('e', 5000.0, -1801.0, src='com-transport-activity-counts'), site('f', 9000.0, 0.0)]
+             site('e', 5000.0, -1801.0, src='com-transport-activity-counts'), site('f', 9000.0, 0.0), site('g', 1400.0, 0.0)]      # g: 400 m, within
         got = F.near_missing(S, stations, grid, 400.0)
         self.assertEqual([(r['id'], r['mode'], r['station'], r['metres']) for r in got],
-                         [('a', 'walk', 'P', 300.0), ('b', 'walk', 'P', 390.0), ('d', 'ride', 'P', 100.0), ('e', 'walk', 'Q', 1.0)])
+                         [('a', 'walk', 'P', 300.0), ('b', 'walk', 'P', 390.0), ('d', 'ride', 'P', 100.0), ('e', 'walk', 'Q', 1.0), ('g', 'walk', 'P', 400.0)])
         xy = np.array([[s.lon, s.lat] for s in S])
         self.assertEqual(F.MISSING_WHY, 'near a station the model lacks')
         self.assertEqual([F.held_out(s, 'melbourne', p) for s, p in zip(S, xy)],
-                         [F.MISSING_WHY, F.MISSING_WHY, None, F.MISSING_WHY, "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting", None])
+                         [F.MISSING_WHY, F.MISSING_WHY, None, F.MISSING_WHY, "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting", None, F.MISSING_WHY])
         why, few, apart, fit = F.sets(S, xy, 'melbourne', np.zeros(1, bool), 'walk')
-        self.assertEqual(fit.tolist(), [False, False, True, False, False, True])                       # out of the fit, and so of the knots
+        self.assertEqual(fit.tolist(), [False, False, True, False, False, True, False])                # out of the fit, and so of the knots
         self.assertTrue(all(F.strength(s, 'melbourne', p, '2026-12') > 0 for s, p in zip(S, xy)))      # every count still corrects the week
         self.assertEqual(F.near_missing(S, [], grid, None), [])
 
