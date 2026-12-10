@@ -26,6 +26,14 @@ and the earlier runs' results are kept below for the record.
 
 ## In short
 
+C2 is built in 98b1cdd, unbaked: each door a station's riders leave by costs the straight line from its platforms'
+middle times the detour ratio. The platforms come from PTV's timetable in Melbourne and from the map's named stop
+positions in Sydney, where Metro West's stations, being built and drawn bare, are left out; a stop without them, six
+V/Line stations and Sydney's wharves, is priced from its point. On `bake24`'s inputs the six stations' splits are the
+measure's C2 to the fourth decimal, and the report now gives every station's split among its doors. The decay is found
+afresh in the bake, whose root needs Melbourne's timetable. 310 tests pass, and 42 of 43 mutants fail a test, the other
+changing nothing.
+
 Round nineteen builds three of the orchestrator's decisions on the review of `bake24`, unbaked, and measures the
 fourth. A train station or a wharf joins the walking network at the doors the bake's `stations.json` lists for it, each
 free; on `city10` that is every rail stop but Caroline Springs, and Flinders Street's riders no longer leave by Town
@@ -316,6 +324,87 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round nineteen, C2: a door costs the walk from the platforms
+
+The orchestrator's decision on round nineteen's measure (11 December 2026): build C2, record the two misses, give each
+station's split in the report. Built in 98b1cdd, with 1671b34 for the mutants that survived; nothing is baked. 310
+tests pass at 1671b34, and 98b1cdd's eight new tests fail on 2843683 (`d35/red19-c2.out`), round nineteen's nine
+passing there with the fixtures they now share. Nothing was pushed.
+
+### The price
+
+Each door the bake lists for a station costs the straight line from its platforms' middle to the door times the detour
+ratio, 1.15 (`loads.door_price`, `DOOR_DETOUR`, held to `reach.betweenness.detour` by a test), in metres of level walking
+as any join is. A station whose platforms the source lacks is priced from its point and named in the load's record
+(`fromPoint`, logged as the load is laid). The joins of the 400 m rule, for a station the bake lists without doors, stay
+free, as a tram's or a bus's do. The price is in `joins_key` with the doors (the tag `priced1`, the ratio and each
+station's middle to a tenth of a metre), so the loads, the people a station sets down and the decay are laid and found
+afresh in the bake.
+
+The platforms (`modellib/platforms.py`):
+
+- Melbourne: Transport Victoria's GTFS schedule, `.geo/melbourne/misc/ptv-gtfs.zip` (CC BY 4.0). The regional and
+  metropolitan trains' feeds (folders 1 and 2): each stop of location type 0 with a platform code, a replacement bus's
+  left out, one row an id; a station's are those whose id or parent station its feeds in S's `stations.json` list. 527
+  platforms; 209 of the 215 stations with doors have them. The other six, Ardeer, Cobblebank, Deer Park, Rockbank,
+  Tarneit and Wyndham Vale, are served by V/Line alone, whose rows carry no platform code, and are priced from their
+  point.
+- Sydney: the map's stop positions, `.geo/sydney/osm/city.osm.pbf` (ODbL 1.0), which the run reads already. Each node
+  tagged `railway=stop` for a train or a metro that a stop area lists in the role `stop`, named or with a ref; a stop
+  area's stops belong to the station nearest their mean within 400 m, a wharf never. 211 stop areas; 200 of the 253
+  rail stops have platforms, and the other 53, every one a wharf (39 names), are priced from their point.
+- The name or ref: the map draws Sydney Metro West's stations, being built, with stop positions bare of both. On the
+  extract they are the only ones so among the 579 within reach of a station: Hunter Street's two, whose stop area lies
+  217 m from Wynyard and moved its middle 72 m, and North Strathfield's metro.
+- Each source's platforms are cached in the model folder by the file's size, its time to the nanosecond and the rule's
+  tag; a missing file stops the run where a station has doors (`no …/ptv-gtfs.zip: a station's platforms are read
+  from it`). The pair's key reads Melbourne's timetable by its content (`geo_version`); Sydney's extract it read before.
+
+`parameters.json` records the choice as `model.doorPrice`: null, assumed, its fallback the ratio and what it is measured
+from, its source the orchestrator's decision with both sources and their licences, and in `why` the two misses, kept
+and not tuned: Flinders St (South) near 50 of 11,514 a weekday whatever a door costs, and the split moving with a few
+metres. A file carrying it passes `validate.ts`.
+
+### The split in the report
+
+`assign.run(firsts=True)` keeps each origin's trips by the node its join leads to (the nodes whose parent in the search
+is the origin; their sums are the trips that leave by them). The walks to and from trains ask for it, and the load
+records each station's walks a weekday and their split (`doors`): `{stop id: {name, walks, from, doors: [[node key,
+metres from the middle, share], ...]}}`, most first, `from` being `platforms`, `point` or `rule`. The report's
+components carry it with `fromPoint` and `withoutDoors` (`model.LOAD_KEYS`), every rail stop laid: 216 in Melbourne,
+253 in Sydney.
+
+### Checked on `bake24`'s inputs
+
+The worktree's code at 98b1cdd on `bake24`'s root (M's scratch `d35/root`: `d33`'s, with the timetable cloned in) lays
+the walks to and from trains at `bake24`'s decays (`d35/py/check19.py`, `check19-*.out`). The six stations' middles are
+the measure's to the centimetre, and every door's share at Flinders Street, Southern Cross, Melbourne Central, Town
+Hall, Central and Wynyard is the measure's C2 to the fourth decimal. The measure priced the other stations from their
+points, and the built code prices them from their platforms. With every station priced so, a weekday's mean walk to
+and from trains at `bake24`'s decays is 771 m in Melbourne and 780 m in Sydney; the bake finds each decay afresh, to the
+surveys' 695 m and 712 m. Melbourne's lay took 24 s and Sydney's 23 s, beside other runs; each source is read in a
+second.
+
+### Mutants
+
+`d35/mutate19c.py` applies each of 43 mutants alone to a clone of the worktree's tools and shared at 98b1cdd and runs
+the whole suite, four clones at a time: nineteen of the platforms' reading, fifteen of the price, the split and their
+record, four of the lay's firsts, three of the key and the report, and two of the choice. 39 failed a test
+(`d35/mutate19c.out`). Three of the four that passed fail one at 1671b34 (`mutate19cs.out`): a platform read as a stop
+(the test's had no name, which the name-or-ref rule dropped first; it is named now), a join the pool gives beside a
+station's doors priced as a door, and the platforms read again on every call. The fourth, round nineteen's tag kept
+for the joins, changes nothing: the key's form changed with the price, so a cache of item 1's can never meet it.
+
+### For the orchestrator, after C2
+
+1. **The bake root needs Melbourne's timetable.** `.geo/melbourne/misc/ptv-gtfs.zip` is in S's and N's worktrees, not
+   in M's; `bake25`'s root takes a clone of it (`cp -c`). Without it the run stops and says so.
+2. **Stops priced from their point**: Melbourne's six V/Line stations, whose timetable rows carry no platform code, and
+   Sydney's wharves, which the map's train and metro stops never reach.
+3. **The name-or-ref rule** keeps Metro West's stations out by how the map draws them today. Once they open and the map
+   names them, their stop areas go to the nearest of S's stations, as any stop area does.
+4. **Holding** for N's mark of the paid sides (item 5) and `bake25`.
 
 ## Round nineteen
 
