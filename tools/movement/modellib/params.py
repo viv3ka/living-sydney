@@ -316,9 +316,71 @@ def settings(root=N.ROOT):
     return {k: v for k, v in P.items() if k != 'model'} | {'model': {k: m[k] for k in HAND_KEPT if k in m}}
 
 
+def use(p):
+    """A value of parameters.json as the contract's `use` gives it: its value, or its fallback where the value is null."""
+    return p.get('value') if p.get('value') is not None else p.get('fallback')
+
+
 def stations_missing(city, root=N.ROOT):
     """The stations the model lacks in a city, from parameters.json's model.stationsMissing (kept by hand, the
-    orchestrator's word after round fourteen): ([{station, reason, entrances: [[lat, lon]]}], reach in metres), or
-    ([], None) where the city names none."""
+    orchestrator's word after round fourteen; a choice, null with its fallback {stations, reach}, since round eighteen):
+    ([{station, reason, entrances: [[lat, lon]]}], reach in metres), or ([], None) where the city names none."""
     e = (((Cm.parameters(root).get('model') or {}).get('stationsMissing') or {}).get(city)) or {}
-    return list(e.get('value') or []), e.get('reach') if e.get('value') else None
+    v = use(e) or {}; st = list(v.get('stations') or [])
+    return st, (v.get('reach') if st else None)
+
+
+# The contract's rules for parameters.json (shared/movement/parameters.ts, checkParameters), read in Python line for line so
+# that a run can refuse to write a file the page's parameters() and validate.ts refuse (round eighteen, item 1); a test
+# holds the two alike on the branch's file and on copies broken in each rule.
+SECTIONS = ('speed', 'reach', 'onFoot', 'arrival', 'week', 'rhythms', 'weather')
+STANDINGS = ('F', 'A', 'S', 'M', 'X', 'computed', 'assumed', 'pending')
+_UNSET = object()          # a key the object lacks: TypeScript's undefined, which is not null
+
+
+def _falsy(v):
+    """JavaScript's falsy: undefined, null, false, 0, NaN and the empty string (an empty list or object is truthy)."""
+    return v is _UNSET or v is None or v is False or v == '' or (isinstance(v, (int, float)) and not isinstance(v, bool) and (v == 0 or v != v))
+
+
+def _js(v):
+    """A value as a JavaScript template literal writes it."""
+    return 'undefined' if v is _UNSET else 'null' if v is None else 'true' if v is True else 'false' if v is False else \
+        str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+
+
+def _leaves(p, at=''):
+    """parameters.ts's leaves(): every value with src and standing, with its path, `speed.walk.mean` or `weather.3`."""
+    if isinstance(p, dict) and 'src' in p and 'standing' in p: yield at, p
+    elif isinstance(p, list):
+        for i, x in enumerate(p): yield from _leaves(x, f'{at}.{i}')
+    elif isinstance(p, dict):
+        for k, x in p.items():
+            if k not in ('standings', 'about', 'asof'): yield from _leaves(x, f'{at}.{k}' if at else k)
+
+
+def breaches(P):
+    """What is wrong with a parameters file by the contract's rules, one line each, in checkParameters' words and order;
+    empty when it keeps them."""
+    if not isinstance(P, (dict, list)): return ['not an object']
+    g = (lambda k: P.get(k, _UNSET)) if isinstance(P, dict) else (lambda k: _UNSET)
+    bad = [f'{k}: missing' for k in SECTIONS if _falsy(g(k))]
+    for at, p in _leaves(P):
+        src, st, v, fb = p.get('src', _UNSET), p.get('standing', _UNSET), p.get('value', _UNSET), p.get('fallback', _UNSET)
+        if not isinstance(src, str) or not src.strip(): bad.append(f'{at}: no src')
+        if st not in STANDINGS: bad.append(f'{at}: standing {_js(st)}')
+        if st == 'pending':
+            if v is not None or _falsy(p.get('why', _UNSET)) or _falsy(p.get('fitBy', _UNSET)) or fb is not _UNSET: bad.append(f'{at}: a pending value is null, with why and fitBy and no fallback')
+        elif v is None and (_falsy(p.get('why', _UNSET)) or fb is _UNSET): bad.append(f'{at}: null without why and fallback')
+        if v is not None and st in ('M', 'X', 'assumed'): bad.append(f'{at}: a value whose standing is {_js(st)} must be null')
+        if v is not None and fb is not _UNSET: bad.append(f'{at}: a value with a fallback')
+    rh = g('rhythms')
+    for name, day in (rh.items() if isinstance(rh, dict) else []):
+        for d, p in (day.items() if isinstance(day, dict) else []):
+            v = p.get('value') if p.get('value') is not None else p.get('fallback')
+            if not isinstance(v, list) or len(v) != 24 or abs(sum(v) - 1) > 0.002: bad.append(f'rhythms.{name}.{d}: not 24 shares summing to one')
+    we = g('weather')
+    for i, m in enumerate(we if isinstance(we, list) else []):
+        rows = m.get('rows')
+        if m.get('mode') not in ('walk', 'ride') or not (isinstance(rows, (list, str)) and len(rows)) or _falsy(m.get('when', _UNSET)): bad.append(f'weather.{i}: mode, rows and when')
+    return bad

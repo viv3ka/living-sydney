@@ -4829,7 +4829,7 @@ class RoundFifteen(unittest.TestCase):
                  ('movement/melbourne/classes.json', lambda d: d.__setitem__('reason', 'x')), ('movement/melbourne/totals.json', lambda d: d.__setitem__('x', 1)),
                  ('movement/melbourne/visitors.json', lambda d: d.__setitem__('x', 1)), ('movement/melbourne/ends.manifest.json', lambda d: d.__setitem__('x', 1)),
                  ('movement/parameters.json', lambda d: d['reach'].__setitem__('x', 1)),
-                 ('movement/parameters.json', lambda d: d['model']['stationsMissing']['melbourne'].__setitem__('reach', 300)),
+                 ('movement/parameters.json', lambda d: d['model']['stationsMissing']['melbourne']['fallback'].__setitem__('reach', 300)),
                  ('cities/melbourne.json', lambda d: d['center'].__setitem__('lat', d['center']['lat'] + 1e-4))]
         for rel, how in moved: self.assertNotEqual(change(rel, how), base, rel)
         for k in ('stopDecay', 'sentenceFigure', 'routeNoise'):                       # the pair's and the code's records
@@ -4945,7 +4945,7 @@ class RoundFifteen(unittest.TestCase):
         """The review's survivor N8: the reach is parameters.json's, not 400 whatever it says."""
         from modellib import params as Pm
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
-        P = json.load(open(self.pj)); P['model']['stationsMissing']['melbourne']['reach'] = 250
+        P = json.load(open(self.pj)); P['model']['stationsMissing']['melbourne']['fallback']['reach'] = 250
         with open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w') as f: json.dump(P, f)
         self.assertEqual(Pm.stations_missing('melbourne', tmp)[1], 250)
 
@@ -5444,3 +5444,90 @@ class RoundSeventeen(unittest.TestCase):
             moved = {c: M.geo_version(c, root) != k for c, k in (('melbourne', mel), ('sydney', syd))}
             self.assertEqual(moved, {'melbourne': city == 'melbourne', 'sydney': city == 'sydney'}, (city, 'one more'))
             os.remove(q)
+
+
+class RoundEighteen(unittest.TestCase):
+    """The orchestrator's round eighteen (10 December 2026), on bake24: parameters.json keeps the contract, a run fails
+    rather than write a file that breaks it, and a scale within 10% of its bound stands at it."""
+
+    def setUp(self):            # a test of a run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    def test_the_branchs_parameters_keep_the_contract(self):
+        """Item 1: since 352158e model.stationsMissing.melbourne stood as a value whose standing is assumed, which the contract
+        (shared/movement/parameters.ts, checkParameters) refuses, and with it validate.ts and the page's parameters(). The
+        branch's file keeps every rule; the stations the model lacks are a choice, null, with why and the fallback the run
+        uses, worded by the site's rules as the other choices are."""
+        import re
+        from modellib import params as Pm
+        P = json.load(open(self.pj))
+        self.assertEqual(Pm.breaches(P), [])
+        e = P['model']['stationsMissing']['melbourne']
+        self.assertIsNone(e['value']); self.assertEqual(e['standing'], 'assumed')
+        self.assertEqual(sorted(e['fallback']), ['reach', 'stations']); self.assertEqual(e['fallback']['reach'], 400)
+        self.assertEqual([s['station'] for s in e['fallback']['stations']], ['Parkville', 'Arden', 'Anzac'])
+        for w in ('CC BY 4.0', 'ODbL 1.0', '19852950', '19855968', '19855916', 'location type 2', 'held out of the fit and the knots'): self.assertIn(w, e['why'])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'], re.I), e['why'])
+        self.assertLessEqual(len(re.findall(r'\bassum', e['why'], re.I)), 1)
+
+    def test_the_contracts_rules_read_alike_in_python_and_in_typescript(self):
+        """params.breaches is checkParameters read in Python, line for line: on the branch's file and on a copy broken in each
+        of the contract's rules it finds what validate.ts finds, in the same words and order."""
+        import shutil as sh, subprocess
+        from modellib import params as Pm
+        if not sh.which('npx'): self.skipTest('npx is not on the path')
+        P = json.load(open(self.pj)); leaf = ('speed', 'walk', 'mean')
+        def at(d, path):
+            for k in path: d = d[k]
+            return d
+        def old(d): d['model']['stationsMissing']['melbourne'] = {'value': [{'station': 'P', 'reason': 'r', 'entrances': [[-37.8, 144.9]]}], 'reach': 400, 'src': 's', 'standing': 'assumed'}
+        cases = {'as it is': lambda d: None, 'old': old,
+                 'no src': lambda d: at(d, leaf).__setitem__('src', '  '), 'src null': lambda d: at(d, leaf).__setitem__('src', None),
+                 'standing': lambda d: at(d, leaf).__setitem__('standing', 'Q'), 'standing null': lambda d: at(d, leaf).__setitem__('standing', None),
+                 'pending': lambda d: at(d, leaf).update({'standing': 'pending', 'why': 'w', 'fitBy': 'M'}),
+                 'pending, fallback': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w', 'fitBy': 'M', 'fallback': None}),
+                 'null, why': lambda d: at(d, leaf).update({'value': None, 'fallback': 1.3}),
+                 'null, fallback': lambda d: at(d, leaf).update({'value': None, 'why': 'w'}),
+                 'null, why empty': lambda d: at(d, leaf).update({'value': None, 'why': '', 'fallback': [1]}),
+                 'M': lambda d: at(d, leaf).__setitem__('standing', 'M'), 'X': lambda d: at(d, leaf).__setitem__('standing', 'X'),
+                 'assumed, no value': lambda d: (at(d, leaf).pop('value'), at(d, leaf).__setitem__('standing', 'assumed')), 'F, no value': lambda d: at(d, leaf).pop('value'),
+                 'value and fallback': lambda d: at(d, leaf).__setitem__('fallback', 1.3),
+                 'rhythm': lambda d: d['rhythms']['commuter']['weekday'].__setitem__('value', [1 / 23] * 23),
+                 'rhythm sum': lambda d: d['rhythms']['retail']['weekend'].__setitem__('value', [0.05] * 24),
+                 'weather': lambda d: d['weather'][0].__setitem__('mode', 'drive'), 'weather rows': lambda d: d['weather'][1].__setitem__('rows', []),
+                 'weather when': lambda d: d['weather'][2].pop('when'),
+                 'section': lambda d: d.pop('arrival'), 'section empty': lambda d: d.__setitem__('week', {}),
+                 'in a list': lambda d: d['weather'].append({'mode': 'walk', 'rows': ['commute'], 'when': 'rain', 'value': 2, 'src': 's', 'standing': 'assumed'}),
+                 'standings kept apart': lambda d: d['standings'].__setitem__('Z', {'value': 1, 'src': '', 'standing': 'Q'})}
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); files = {}
+        for i, (name, how) in enumerate(cases.items()):
+            d = json.loads(json.dumps(P)); how(d); files[name] = (os.path.join(tmp, f'parameters-{i}.json'), d)
+            with open(files[name][0], 'w') as f: json.dump(d, f)
+        r = subprocess.run(['npx', 'tsx', os.path.join(ROOT, 'tools', 'movement', 'validate.ts'), '--kind', 'parameters'] + [p for p, _ in files.values()],
+                           capture_output=True, text=True, cwd=ROOT, timeout=300)
+        got = {p: [] for p, _ in files.values()}
+        for line in r.stdout.splitlines():
+            p, _, msg = line.partition(': ')
+            if msg != 'a good parameters file': got[p].append(msg)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        for name, (p, d) in files.items(): self.assertEqual(Pm.breaches(d), got[p], name)
+        self.assertEqual(sorted(n for n, (p, _) in files.items() if not got[p]), ['F, no value', 'as it is', 'section empty', 'standings kept apart'])     # an empty object is truthy
+
+    def test_the_stations_missing_are_read_as_the_contract_uses_a_value(self):
+        """params.stations_missing reads the value where there is one and the fallback where the value is null, as the
+        contract's `use` does: {stations, reach}; a city with neither, or with no station, holds none out."""
+        from modellib import params as Pm
+        P = json.load(open(self.pj)); tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        x, y = {'station': 'X', 'reason': 'r', 'entrances': [[-37.8, 144.9]]}, {'station': 'Y', 'reason': 's', 'entrances': [[-37.81, 144.95]]}
+        def put(entry):
+            P['model']['stationsMissing'] = {'melbourne': entry}
+            with open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w') as f: json.dump(P, f)
+            return Pm.stations_missing('melbourne', tmp), Pm.stations_missing('sydney', tmp)
+        base = {'unit': 'u', 'src': 's', 'why': 'w'}
+        self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [x], 'reach': 250}}), (([x], 250), ([], None)))
+        self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S'}), (([y], 300), ([], None)))
+        self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [], 'reach': 250}}), (([], None), ([], None)))
