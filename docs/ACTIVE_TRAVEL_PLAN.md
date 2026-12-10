@@ -2967,6 +2967,27 @@ merged up to city10's hand-over (452a26e) at 4317572, and the bake's 362 tests p
   - Nothing reads the bit yet, so no new words reach a visitor. The passages' walkers are drawn as at the street. A use
     of the bit goes to Viveka first.
 
+**Round sixteen reviewed; bake24 running** (8:21 pm). The reviewer's findings are in review-m3/r16, and nothing in them
+holds bake24. I reran the placing's shares in Melbourne and got the same result.
+- **A stop's people are placed exactly where its walks from the stop end,** to a few parts in a hundred million, and
+  none is placed twice or lost.
+  - At Flinders Street's doors, the walks about a centre fall by three quarters. The station's riders now spread over
+    861 cells, a mean 626 m away.
+  - The overshoot at the doors' counts is gone: Flinders Lane at Degraves Street now reads 15,154 against 6,111
+    counted, after 26,131.
+  - The fit's score is level with bake23's at its knots. Over every site it is a little worse: 40 sites are over five
+    times their count, against 35.
+- **The key** is read first and holds the joins rule, every file of .geo the run reads, and the environment. A traced
+  run opened no file outside it. Round seventeen's small mends:
+  - key only the VISTA files read, so a .DS_Store does not refuse a rerun;
+  - Sydney's key adds Melbourne's counts, which it reads for scooters;
+  - seven more mutants, to be caught by tests.
+- **Commuters counted twice.** In VISTA, 47.8% of the people set down in the City of Melbourne on a weekday go to work,
+  so 16.6% of the people present are commuters counted twice. Counted once, the rate would read 1.76, not 1.46. "A
+  person" in the sentence is anyone present: a job, a person set down, or a shop's visit. That goes to Viveka with
+  the sentence sheet and bake24's figure.
+- Bake24 began at 8:17 pm from an archive of 9c4337a, on city10.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
