@@ -3036,6 +3036,15 @@ tests from an archive of 354e14c: 373 bake tests and the page's 24 movement test
   reviewer's findings on bake24 are in. N began baking city11 at the end of bake24. The reviewer has round seventeen and
   bake24 (review-m3/r17), with the doors, the paid sides' through walks (item d) and the margin to judge.
 
+**Round eighteen of the model, checked** (11 December 2026, 12:17 am). M made both mends (e7a2529, 81c65ad, 0b47c98, tests
+fab7de1, hand-over 5d651f8). `model.stationsMissing.melbourne` is now null with its stations and reach as the fallback. A
+run checks parameters.json by the contract's rules, copied into Python as `params.breaches`, before it starts and before
+it writes, and stops on a breach. A city's first figure waits as a pending value until its second seed judges it. A scale
+within a tenth of its bound stands at it. M listed every fitted scale on bake24 first: the margin changes only
+Melbourne's riding, which stands as laid. I reran the 294 tests from an archive of 5d651f8 and they pass; validate.ts
+finds its parameters.json good. The reviewer has it after bake24 (review-m3/r18), first to find any input on which the
+Python copy and checkParameters disagree.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
