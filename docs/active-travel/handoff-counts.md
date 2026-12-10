@@ -323,6 +323,22 @@ on some days only), all failing before. Two samples, `counts.weekdays.valid.json
 appended by `make_samples.py`; the other samples are unchanged. Typecheck is clean; `npm test` passes 382 for Sydney and
 457 for Melbourne.
 
+## 10 December 2026: the Southern Cross Bridge line is on a path
+
+`com-transport-activity-counts:49131` (ride and walk) was written `on: crossing`. The City's own record says path: its
+`countlinename` is `S11_SouthernCrossBridge_path_bn003` (sensor 943, the sensor's only line), read again on
+10 December from the live dataset and from the archive's months. Over the live dataset's twelve months the line has
+3,277,001 pedestrians, 19,665 cyclists, 1,638 e-scooters and 1,737 motorbikes, with no car, van, bus, truck, taxi or
+minibus. `line_kind` in `counts_melbourne.py` took the "Cross" of Southern Cross for a crossing. It now drops
+"Southern Cross" before reading the name. Of the archive's 224 lines, this one alone changes. The rebuilt table equals
+the old one except for `on` on those two counts.
+
+The live adapter's own `lineKind` (`server/src/adapters/roads/melbourne-counts.ts`) had the same rule. At the
+orchestrating session's word it is mended in the same way, and the two now agree on all 224 lines. On the line's panel
+the row "On: crossing" becomes "On: path". When the line is counted, its status becomes "Counted by computer vision
+across a line on a path, …" in place of "… on a crossing, …". Shown as its usual, as while the feed is at a twelfth,
+its status names no kind and does not change.
+
 ## What the feed can say
 
 The data supports a sentence for one counter and one hour, against its own usual: "6 people walked past the west end of

@@ -34,9 +34,10 @@ const ARCHIVE = 'https://archive-au2.peclet.com.au/ods-melbourne/data/transport-
 const COM = '© City of Melbourne, CC BY 4.0';
 
 export type LineKind = 'crossing' | 'cycle lane' | 'road' | 'path' | 'other';
-/** What a count line is drawn across, from the name the City gave it (tools/movement/counts_melbourne.py reads it the same way). */
+/** What a count line is drawn across, from the name the City gave it (tools/movement/counts_melbourne.py reads it the same way).
+ *  Southern Cross is a place: 'S11_SouthernCrossBridge_path_bn003' is a path on the bridge, not a crossing. */
 export function lineKind(name: string): LineKind {
-  const s = name.toLowerCase();
+  const s = name.toLowerCase().replace(/southern ?cross/g, '');
   if (/cross|corss/.test(s)) return 'crossing';
   if (/cycle|bike|bicycle/.test(s)) return 'cycle lane';
   if (/road/.test(s)) return 'road';
