@@ -25,11 +25,18 @@ record.
 
 ## In short
 
+Round seventeen builds the orchestrator's three small mends on the review of round sixteen while `bake24` runs. The key
+reads VISTA's waves of trips, the files the run reads, and only for Melbourne, so a `.DS_Store` in VISTA's folder no
+longer refuses a rerun; each city's key reads the files its run reads, whichever city they belong to, Melbourne's
+`counts.json` (the scooters' share) now among Sydney's; and the review's survivors each fail a test, Q10 no longer able to
+arise. Round sixteen's table of sites is corrected as the review corrects the formula it took: over every site 35 sites
+pass five times their count under round fifteen and 39 under round sixteen.
+
 Round sixteen builds the orchestrator's five items on the review of round fifteen. A person set down is present where
 their walk from the stop ends: a stop's people are placed in the cells its walks from the stop reach, in the shares those
 walks are laid in, and their walks about a centre start there. On `city8` at `bake23`'s scale the walks about a centre at
 Flinders Street's 14 doors fall from 112,374 a weekday to 38,578 (the trains' walks there 126,845), and by the fit's own
-rule the model beats round fifteen's at the fit's sites, though three more of them pass five times their count. Of the
+rule the model beats round fifteen's at the fit's sites, though two more of them pass five times their count. Of the
 people VISTA sets down in the City of Melbourne on a weekday 47.8% are going to work, so 16.6% of the people present are
 commuters counted twice; counted once, the rate would read 1.76 rather than 1.46. The pair's key is read first and holds
 the joins rule (on by default), the files of `.geo` the run reads by their content, and Python's, NumPy's, SciPy's and the
@@ -280,6 +287,52 @@ reviewer's statement, below).
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
 
+## Round seventeen
+
+The orchestrator's three small mends on the review of round sixteen (10 December 2026), built in 59882bd, 3302cde and
+e30c716 while `bake24` runs from its archive of 9c4337a, which they do not touch. 287 tests pass at e30c716. The
+mends' tests failed on 9c4337a (`d29/red17.out`). Nothing was pushed.
+
+### 1. VISTA's waves of trips are keyed, for Melbourne alone (59882bd)
+
+The key read VISTA's folder whole, so a `.DS_Store` the Finder writes, a note or `urls.txt` refused a rerun. `legs.vista_files`
+lists the files `vista_access` reads, each recent wave's `trips_vista_YYYY_YYYY.csv`, and the key reads those, by their
+content, for the cities whose runs read them (`legs.VISTA_CITIES`: Melbourne, whose stops' walks take their targets from
+them; Sydney's take theirs from its survey's mean leg). The councils' outlines stay in both cities' keys. A folder is no
+longer digested whole. The test fills VISTA's folder: a `.DS_Store`, a note, `urls.txt`, the 2012-2020 file and the
+persons' and households' files leave both keys; a wave's trips changed, or a new wave, moves Melbourne's and leaves
+Sydney's.
+
+### 2. Each city keys what it reads, whichever city it belongs to (3302cde)
+
+Sydney's riding classes take their share on scooters from Melbourne's `counts.json` (`scooter_shares`), which Sydney's
+key did not read. `pair_files(city)` gives a city's own `PAIR_FILES` and `EVERY_CITY_READS`, the files of
+`shared/movement` every city's run reads: Melbourne's `totals.json` (VISTA's rhythms and purposes) and `counts.json`. The
+test triples Melbourne's scooters (the share more than doubles) and both keys move; Melbourne's `count-lines.json` or
+`visitors.json` moves Melbourne's alone, Sydney's `counts.json` Sydney's alone. Sydney's report reads Melbourne's latest
+fit for its carried-over score, which the key leaves out: it is a result of Melbourne's run, written between Sydney's
+seeds in the bakes' order, and it moves the report's score alone. `CC` naming the same compiler another way still moves
+the key, as the orchestrator leaves it.
+
+### 3. Tests for the survivors (e30c716)
+
+| Survivor | Test |
+|---|---|
+| S13: the placing's cache takes no notice of the people set down | a stop setting down twice the people is placed afresh, the difference the stop's own placing |
+| S14: the placing is kept whatever the decays become | on the same inputs another decay places the people as inputs read anew would |
+| S17: a destination's cell numbered with the grid's height for its width | on a frame twelve cells wide and ten high each stop's people lie where `assign.run` lays its walks |
+| S20: the placing's walks without the margin load cuts the network by | each draw runs at `MARGIN_SPEED`'s least cost a metre, the graph given back as it was |
+| Q9: a file read by its size | one byte changed in place, the size the same, moves the key (the trip ends, the stops, the layers, a wave) |
+| Q10: a folder read without its files' names | cannot arise: a folder is no longer digested (mend 1); the test of mend 1 holds `file_digest` of a folder to nothing |
+| Q16: .geo's key lists Melbourne's trip ends for every city | each city's key moves with its own trip ends, a file changed or one more, and stands when the other's change |
+
+`d29/mutate17.py` applies each mutant alone to a clone of the worktree and runs the whole suite: the six survivors that
+can arise and nine of mends 1 and 2 (VISTA keyed for every city, or for none, every csv of the folder, the folder keyed
+whole, Sydney reading VISTA; every city's key without Melbourne's counts or totals, with both cities' files, with
+Melbourne's of every name), 15 in all. Each fails a test (`d29/mutate17-first.out`, `mutate17q.out`). Q16 passed the first draft of its test, whose two cities' trip
+ends had the same names, the mutant listing Melbourne's folder and reading the city's own files; the test now adds a
+file to one city alone.
+
 ## Round sixteen
 
 The orchestrator's five items on the review of round fifteen (10 December 2026), built in 8d25daa, 10fb124 and 9c4337a,
@@ -312,32 +365,31 @@ On `city8`, with `bake23`'s decays (bus 4.0, rail 2.181, tram 4.362), knots and 
 545 s and 152 s and the walks about a centre 1,064 s and 1,819 s, 3,910 s in all, on a machine at a load of 23 to 40 (not
 alone): placing adds about 17 minutes to each Melbourne seed's run.
 
-The review's table of sites (`d28/compare16.py`, its `sites15.py`'s formula: the whole model of `bake23`'s week stage,
-the walks about a centre's part exchanged for each code's at `bake23`'s scale):
+The review's table of sites (`d28/compare16d.py`: the whole model of `bake23`'s week stage, the walks about a centre's
+fitted part exchanged for each code's at `bake23`'s scale and its part at scale one as it is; the ×5 test floors the
+model at one walk a weekday). Corrected in round seventeen: as handed over, the table took `sites15.py`'s formula, which
+scales both parts by the fitted scale, and read 6205609's fit 111, 0.953 and 1.017, and 8d25daa's 110, 11, 1.006 and,
+over every site, 139, 40 and 1.726; the review of round sixteen found the formula's fault and gives the table below.
 
 | | within ×2 | within ×3 | over ×5 | median model/count | rms log |
 |---|---|---|---|---|---|
 | the fit's 136 sites, `bake23` (7bf1f07) | 88 | 110 | 8 | 0.920 | 1.014 |
-| the fit's, 6205609 (0437907) | 84 | 111 | 8 | 0.953 | 1.017 |
-| the fit's, 8d25daa | 87 | 110 | 11 | 0.921 | 1.006 |
+| the fit's, 6205609 (0437907) | 84 | 110 | 8 | 0.960 | 1.020 |
+| the fit's, 8d25daa | 87 | 111 | 10 | 0.921 | 1.012 |
 | every site (205), `bake23` | 107 | 140 | 35 | 0.750 | 1.669 |
-| every site, 6205609 | 104 | 141 | 35 | 0.760 | 1.641 |
-| every site, 8d25daa | 107 | 139 | 40 | 0.754 | 1.726 |
+| every site, 6205609 | 104 | 139 | 35 | 0.758 | 1.654 |
+| every site, 8d25daa | 107 | 140 | 39 | 0.754 | 1.663 |
 
-(Every site's rms log for 8d25daa takes each model at one walk a weekday at least: the formula sets Royal Parade's
-right-hand path, counted 1,781, at nothing, its walks about a centre falling from 359 to 2; unfloored it reads 2.567.)
 By the fit's own rule (`fit.beats`: more sites within two and a smaller rms log) 8d25daa beats 6205609 at the fit's sites,
-so it is not worse in the fit. Three of the fit's sites pass five times their count: Hamer Hall's entrance (10,246;
-2,371 then 1,494), Westwood Place (729; 3,245 then 4,162) and Macaulay Road North (2,314; 1,010 then 259), and Flinders
-Street's right-hand crossing comes within it. Over every site the mean miss in logs grows from 1.063 to 1.095. 53 sites
-move by more than a quarter, 37 of them in the fit: 28 come nearer their counts than under 6205609, 25 go farther.
+so it is not worse in the fit. Two more of the fit's sites pass five times their count, and two more outside it
+(Royal Parade's right-hand path and Powlett Park's path2).
 
 | Site | Count | `bake23` | 6205609 | 8d25daa |
 |---|---|---|---|---|
 | Flinders Ln-Degraves St (Crossing) | 6,111 | 20,876 | 26,131 | 15,154 |
 | Flinders Ln-Degraves St (North) | 8,063 | 19,376 | 24,803 | 20,669 |
 | Swanston St, elevator Entrance | 630 | 13,357 | 19,424 | 13,330 |
-| Swanston St, crossing, south | 5,634 | 13,282 | 17,730 | 12,972 |
+| Swanston St, crossing, south | 5,634 | 13,282 | 17,729 | 12,972 |
 | William St, Crossing | 5,314 | 8,379 | 11,125 | 7,639 |
 | Collins Place (North) | 6,648 | 7,098 | 12,925 | 6,587 |
 | La Trobe St (North) | 6,936 | 24,645 | 3,721 | 4,409 |
@@ -439,7 +491,7 @@ only their new test.
    20:17. Its figure, both seeds, the kept rule's verdict, the tied counts, the loads at Flinders Street's corner and City
    Square, the doors and the share of commuters follow when it is written and checked.
 2. **The sites past five times their count.** By the fit's rule round sixteen beats round fifteen at the fit's sites, but
-   three more pass five times their count, and over every site the misses grow. `bake24`'s fit refits the scale and the
+   two more pass five times their count there, and two more outside it. `bake24`'s fit refits the scale and the
    knots on the new placing; the table above holds `bake23`'s.
 3. **The stops that join the street at a distance, on `city10`** (`d28/c10/joins16.py`, 9c4337a's joins, the rule on).
    None of round fifteen's eleven joins a node below the street. QVB's York Street Stand E (5,567 a weekday) joins four
