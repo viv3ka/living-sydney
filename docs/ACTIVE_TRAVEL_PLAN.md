@@ -3109,6 +3109,42 @@ move 20% of its walks, so the report gives each station's split, for later bakes
 measured. Every link has its twin by id across the whole bake, no other field moves, and no counted site's nearest link
 changes. The 945 and 981 unmatched links were the measure's boxes. I am rebaking it here from an archive of 354e14c.
 
+**The paid sides' mark decided; C2 built** (11 December 2026, 2:10 am).
+
+N's round 25 (hand-over bed9fc6) measured the paid sides on city11's state. A closed station's paid side is found by
+flooding from its platforms along the map's walked ways until a gate or the street. Where the flood reaches the street,
+the map's gates leave the station open, and its paid side is the platform's own walked ways alone. Sydney marks 2,228
+links (18.25 km) at 132 stations: 33 closed, 94 on the platform alone. Melbourne marks 708 links (6.21 km) at 63
+stations: 5 closed, 51 on the platform alone. Of the 19 Sydney stations the reviewer found open, 17 are closed, among
+them Parramatta, Bondi Junction and Green Square by the map's gates. The bake has no highway=corridor, elevator or
+platform class (508 corridors near Sydney's platforms, 803 near Melbourne's), so at those three the platforms' ways stop
+short of the gates. Flinders Street is closed by its gates (92 links), the Elizabeth Street Subway among them. Its 11
+doors in stations.json include the main entrance and both Elizabeth Street doors, which the old 400 m rule had ranked
+14th and 15th and left out.
+
+**Decided, the contract's amendment:**
+
+> *Inside a station's fare gates* (11 December 2026). Bit 7 of a link's byte 2 says the link lies on a train station's
+> paid side: behind its fare gates where the map's gates close it, else on its platform's own walked ways. A routed walk
+> crosses no such link. Riding links never carry it. A reader that ignores it sees a walking link as before.
+
+A platform is a paid area by the fare rules in both cities, even where no gate stands, so the platform alone is the least
+the paid side can be. Light rail is left out, and byte 7 stays spare. A station's door that only marked links meet, or
+that the mark cuts off from the rest of the network, moves to the nearest node outside the mark on the main network (22
+in Sydney and 2 in Melbourne are cut off). If a door has nowhere to go within 150 m, it is dropped where the station keeps
+another door. A stop's or wharf's door never takes a marked node. Before baking, N checks the eight largest detours at
+open stations against the map and the aerial: Watsonia +417 m, Eastwood, Ringwood East, Town Hall (Melbourne), Olympic
+Park, Redfern, Oakleigh and South Yarra. A marked platform way that is really a public way across the line must stay
+unmarked. Then N bakes **city12**, city11 with the mark, and compares it with city11 by id. The missing corridors are
+recorded as a gap, to be measured later; malls are mapped with them too.
+
+M built C2 (98b1cdd, tests 1671b34, hand-over ca324ca): each door costs the straight line from the platforms' middle times
+1.15, and the report gives each station's split. On bake24's inputs it reproduces the measure's split at all six stations.
+I reran the 310 tests from an archive and they pass. M's item 5, leaving marked links out of the walking graph, waits for
+city12. Bake25 is rounds seventeen to nineteen with item 5, on city12.
+
+Sydney's city11 rebaked here from the archive matches N's byte for byte (56e2861ddf); Melbourne's is still baking.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
