@@ -46,7 +46,8 @@ CHECK = 'Super Tuesday 2017: a check, never shown to the fit'
 
 
 def held_out(site, city, xy):
-    """Why a site is kept out of every fit, chosen before fitting (the task's list), or None."""
+    """Why a site is kept out of every fit, chosen before fitting (the task's list), or None. A site near a station the
+    model lacks (`near_missing`) is held out after every other reason."""
     src = site.src
     if src == 'casey-pedestrian-hourly': return 'far from a centre: Casey, never shown to the fit'
     if src == 'tfnsw-historic-cycle-counters': return "far from a centre: the State's old cycle counters, never shown to the fit"
@@ -55,7 +56,31 @@ def held_out(site, city, xy):
     if src == 'cos-automatic-hourly-pedestrian-counts' and site.id.endswith(':A002'): return 'one City of Sydney automatic counter, chosen before fitting'
     if src == 'com-transport-activity-counts' and xy[1] < -1700: return "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting"
     if src == 'dtp-bicycle-volume-speed' and np.hypot(*xy) > 4000: return "far from a centre: the State's counters more than 4 km out, never shown to the fit"
+    if getattr(site, 'missing', None): return MISSING_WHY
     return None
+
+
+MISSING_WHY = 'near a station the model lacks'
+
+
+def near_missing(sites, stations, grid, reach):
+    """Mark each site whose point, or any point of its count line, lies within `reach` metres of an entrance of a station
+    the model lacks (`stations`: parameters.json's stationsMissing, each {station, reason, entrances: [[lat, lon]]}), so
+    that `held_out` holds it out of the fit and the knots (MISSING_WHY), a reason chosen before it standing (the
+    orchestrator's word after round fourteen, 10 December 2026: Parkville's, Arden's and Anzac's riders are in the counts
+    round them, and the model, which lacks the stations, laid a median of 0.37 of those counts). It is tested as its own
+    set and corrects the week as any count. Returns every site within reach: [{id, name, mode, station, metres}]."""
+    ent = [(st['station'], np.array(grid.fwd(lon, lat), float)) for st in stations for lat, lon in st['entrances']]
+    if not ent: return []
+    names = [n for n, _ in ent]; P = np.stack([p for _, p in ent])
+    out = []
+    for s in sites:
+        pts = np.array([grid.fwd(s.lon, s.lat)] + [grid.fwd(lo, la) for lo, la in (getattr(s, 'line', None) or [])], float)
+        d = np.hypot(pts[:, None, 0] - P[None, :, 0], pts[:, None, 1] - P[None, :, 1]).min(0)
+        k = int(np.argmin(d))
+        if d[k] <= reach:
+            s.missing = names[k]; out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': names[k], 'metres': round(float(d[k]), 1)})
+    return out
 
 
 def dead(site):

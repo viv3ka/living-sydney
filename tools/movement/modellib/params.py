@@ -145,8 +145,7 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=Fa
             m.setdefault('centreKnots', {})[city] = {'value': {'least': K['least'], 'quartile': K['quartile']}, 'unit': 'people present within 800 m a weekday',
                                                      'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K.get("places", K["sites"])} places of the {K["sites"]} walking sites in {city.capitalize()}\'s fit (each cell of 100 m once), at the least of them and at the lower quartile of a log-normal fitted to their logarithms, exp(mean - 0.6745 sd) (their plain lower quartile {K.get("placesQuartile", K["quartile"]):,.0f}, their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
                                                      'standing': 'computed'}
-    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | {k: m[k] for k in ('shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder') if k in m}
-         | choices(ends_at_doors))
+    m = {k: m[k] for k in ORDER if k in m} | choices(ends_at_doors)
     _write(path, text, P, m)
     return dec
 
@@ -181,7 +180,7 @@ def figure_seeds(city, root=N.ROOT):
     return dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city) or {}).get('seeds') or {})
 
 
-ORDER = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder')     # the model section's first lines
+ORDER = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder', 'stationsMissing')     # the model section's first lines
 
 
 def _entry(root, key, city, entry):
@@ -267,3 +266,11 @@ def under_pair(city, bake, mode, ids, root=N.ROOT, seeds=(1, 2)):
         if m.get('counts') != len(ids) or m.get('sites') != site_key(ids): return None
         got.append([float(m['below'].get(i, UNDER_CAP)) for i in ids])
     return [sum(v) / len(v) for v in zip(*got)]
+
+
+def stations_missing(city, root=N.ROOT):
+    """The stations the model lacks in a city, from parameters.json's model.stationsMissing (kept by hand, the
+    orchestrator's word after round fourteen): ([{station, reason, entrances: [[lat, lon]]}], reach in metres), or
+    ([], None) where the city names none."""
+    e = (((Cm.parameters(root).get('model') or {}).get('stationsMissing') or {}).get(city)) or {}
+    return list(e.get('value') or []), e.get('reach') if e.get('value') else None

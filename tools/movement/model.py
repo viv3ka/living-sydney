@@ -122,6 +122,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     ways = Wy.section_ways(city, [x['way'] for s in sites if s.sections for x in s.sections['sections']], getattr(inp, 'root', None) or N.ROOT)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines, ways=ways)
     Cn.sections_or_stop(city, sites, getattr(inp, 'root', None) or N.ROOT)    # a section's way missing stops the run
+    from modellib import params as Pm
+    stations, reach = Pm.stations_missing(city, getattr(inp, 'root', None) or N.ROOT)     # held out of the fit and the knots
+    missing = {'reach': reach, 'stations': [s['station'] for s in stations], 'sites': F.near_missing(sites, stations, E.grid, reach)} if stations else None
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)
@@ -141,7 +144,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'unjoined', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
-           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'countLines': lines, 'modes': {},
+           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):

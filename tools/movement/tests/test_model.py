@@ -1610,8 +1610,9 @@ class Parameters(unittest.TestCase):
             for city, v in P['model'].get('shopVisits', {}).items():      # computed by city, as the decays are
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
-                if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+                if k not in Pm.ORDER: self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
             self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.7})     # kept through a record
+            self.assertEqual(P['model']['stationsMissing'], json.loads(before)['model']['stationsMissing'])
         finally:
             shutil.rmtree(d)
 
@@ -4105,6 +4106,7 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         M = importlib.import_module('model')
         bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, 'shared', 'movement')); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), os.path.join(tmp, 'shared', 'movement'))
         line = np.array([[0.0, 0.0], [250.0, 0.0]])
         def go(ways, **kw):
             site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
@@ -4535,6 +4537,7 @@ class RoundFourteen(unittest.TestCase):
         bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
         os.makedirs(os.path.join(tmp, '.geo', 'melbourne', 'osm')); open(os.path.join(tmp, '.geo', 'melbourne', 'osm', 'layers.pkl'), 'wb').close()
+        os.makedirs(os.path.join(tmp, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement'))
         line = np.array([[0.0, 0.0], [250.0, 0.0]])
         def go(tunnel):
             site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
@@ -4563,3 +4566,68 @@ class RoundFourteen(unittest.TestCase):
         keys = list(Pm.choices())
         self.assertEqual(keys.index('correctionPull'), keys.index('correctionLimit') + 1)
         with open(self.pj, encoding='utf-8') as f: self.assertEqual(json.load(f)['model']['correctionPull'], c)
+
+    def test_a_site_near_a_station_the_model_lacks_is_held_out_of_the_fit_and_the_knots(self):
+        """The orchestrator's word after round fourteen: a site within reach (400 m) of an entrance of a station named in
+        parameters.json's stationsMissing, by its point or any point of its count line, is held out of the fit and the knots
+        ('near a station the model lacks'): its count includes riders of a station the model lacks (Parkville, Arden, Anzac,
+        where the model laid a median of 0.37 of the count). It is tested as its own set and corrects the week as any count;
+        a reason chosen before it stands."""
+        from modellib import counts as Cn
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        def site(sid, x, y, mode='walk', line=None, src='test-counts'):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src=src, mode=mode, name=f'{sid}, path', lon=x, lat=y, on='path', period=['2026-11', '2026-11'], asof='2026-11',
+                              days=[300, 60, 60], links=[(0, 1.0)], dist=0.0, way=None, wd=np.full(24, 50.0), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None)
+            if line is not None: s.line = line
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 1000.0], [0.0, 900.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[-1800.0, 5000.0]]}]
+        S = [site('a', 1300.0, 0.0), site('b', 1500.0, 0.0, line=[[1390.0, 0.0], [1420.0, 0.0]]), site('c', 1401.0, 0.0), site('d', 1100.0, 0.0, 'ride'),
+             site('e', 5000.0, -1801.0, src='com-transport-activity-counts'), site('f', 9000.0, 0.0)]
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['mode'], r['station'], r['metres']) for r in got],
+                         [('a', 'walk', 'P', 300.0), ('b', 'walk', 'P', 390.0), ('d', 'ride', 'P', 100.0), ('e', 'walk', 'Q', 1.0)])
+        xy = np.array([[s.lon, s.lat] for s in S])
+        self.assertEqual(F.MISSING_WHY, 'near a station the model lacks')
+        self.assertEqual([F.held_out(s, 'melbourne', p) for s, p in zip(S, xy)],
+                         [F.MISSING_WHY, F.MISSING_WHY, None, F.MISSING_WHY, "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting", None])
+        why, few, apart, fit = F.sets(S, xy, 'melbourne', np.zeros(1, bool), 'walk')
+        self.assertEqual(fit.tolist(), [False, False, True, False, False, True])                       # out of the fit, and so of the knots
+        self.assertTrue(all(F.strength(s, 'melbourne', p, '2026-12') > 0 for s, p in zip(S, xy)))      # every count still corrects the week
+        self.assertEqual(F.near_missing(S, [], grid, None), [])
+
+    def test_the_stations_missing_stand_in_parameters_json(self):
+        """parameters.json names Parkville, Arden and Anzac, with the orchestrator's reason, their entrances (the timetable's
+        and their OpenStreetMap stop areas') and the reach; Town Hall and State Library, whose riders were at Flinders Street
+        and Melbourne Central before the tunnel, are not there. A bake's record keeps the list."""
+        from modellib import params as Pm
+        stations, reach = Pm.stations_missing('melbourne', ROOT)
+        why = 'opened 30 November 2025; no open patronage per station yet (S, 10 December 2026)'
+        self.assertEqual([(s['station'], s['reason'], len(s['entrances'])) for s in stations], [('Parkville', why, 18), ('Arden', why, 3), ('Anzac', why, 17)])
+        self.assertEqual(reach, 400)
+        self.assertEqual(Pm.stations_missing('sydney', ROOT), ([], None))
+        for s in stations:
+            for lat, lon in s['entrances']: self.assertTrue(-37.84 < lat < -37.79 and 144.94 < lon < 144.98, (s['station'], lat, lon))
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        Pm.record('melbourne', {}, root=tmp, ends_at_doors=True)
+        Pm.record_under('melbourne', 1, {'walk': [('s:0', 0.5)]}, {'network': 'n', 'city': 'c', 'code': 'x'}, tmp)
+        self.assertEqual(Pm.stations_missing('melbourne', tmp), (stations, reach))
+
+    def test_run_holds_out_the_sites_near_a_station_the_model_lacks(self):
+        """run marks the sites near a station parameters.json says the model lacks before the knots are read, and its report
+        names them."""
+        import importlib
+        from modellib import counts as Cn, params as Pm
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        near = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0)
+        far = cs.site('com-pedestrian-hourly:10', on=None, src='com-pedestrian-hourly', name='Y, path', x=900.0, y=0.0)
+        def match(seen, net):
+            def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None): return sites
+            return f
+        more = [(M.Cn, 'load', lambda city: ([near, far], None)), (M.Cn, '@match', match),
+                (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
+        rep, seen = bp.fake_run('fit', more=more)
+        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0}]})
+        self.assertEqual(F.held_out(near, 'melbourne', np.zeros(2)), F.MISSING_WHY); self.assertIsNone(F.held_out(far, 'melbourne', np.zeros(2)))
