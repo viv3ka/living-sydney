@@ -5669,3 +5669,41 @@ class RoundNineteen(unittest.TestCase):
                 (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
             if stops: self.assertIsInstance(rep, SystemExit, stage); self.assertIn('breaks the contract: validate.ts', str(rep)); self.assertEqual(order, [])
             else: self.assertEqual(order[:2], ['key', 'ends']); self.assertNotIn('breaks the contract', str(rep))
+
+    def test_sydneys_stop_targets_never_read_vista(self):
+        """Item 4, V7: the key reads VISTA's waves for Melbourne alone (round seventeen, mend 1), and so must the stops' targets:
+        a mutant reading VISTA for every city survived. Sydney's walks to stops take their targets from its survey's mean leg
+        whatever VISTA's folder holds; Melbourne's take VISTA's."""
+        from unittest import mock
+        from types import SimpleNamespace as NS
+        from modellib import legs as Lg
+        calls = []; fake = {c: {'meanM': 999.0, 'legs': 10, 'waves': ['2023-24']} for c in ('rail', 'tram', 'bus')}
+        S = NS(day=lambda what: np.array([100.0, 50.0, 20.0]), cls=np.array(['rail', 'tram', 'bus'])); P = json.load(open(self.pj))
+        with mock.patch.object(Lg, 'vista_access', lambda d: calls.append(d) or fake):
+            syd = Lg.targets(NS(city='sydney', stops=S), P, ROOT); mel = Lg.targets(NS(city='melbourne', stops=S), P, ROOT)
+        self.assertEqual(len(calls), 1); self.assertEqual(Lg.VISTA_CITIES, ('melbourne',))
+        self.assertTrue(all(w.startswith("the Household Travel Survey's mean walking leg in Greater Sydney") for _, w in syd.values()), syd)
+        self.assertTrue(all(m != 999.0 for m, _ in syd.values()))
+        self.assertEqual({c: m for c, (m, _) in mel.items()}, {'rail': 999.0, 'tram': 999.0, 'bus': 999.0}); self.assertIn('VISTA 2023-24', mel['rail'][1])
+
+    def test_the_inputs_key_names_each_file_with_its_city(self):
+        """Item 4, E5: the inputs' key digests each file of shared/movement under its city and name ('melbourne/counts.json'
+        beside 'sydney/counts.json'); a mutant naming a file without its city survived, the order of pair_files telling the two
+        apart today. The key is the frame, each file the city's run reads by its city and name with its content, then the
+        settings of parameters.json."""
+        import hashlib, importlib
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        for city in ('melbourne', 'sydney'):
+            h = hashlib.sha256()
+            def put(name, obj): h.update(name.encode()); h.update(b'\0'); h.update(json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()); h.update(b'\0')
+            def read(*p):
+                f = os.path.join(ROOT, 'shared', *p)
+                return json.load(open(f, encoding='utf-8')) if os.path.exists(f) else None
+            c = read('cities', city + '.json') or {}; put('frame', {'center': c.get('center'), 'bounds': c.get('bounds')})
+            names = [f'{cc}/{f}' for cc, f in M.pair_files(city)]
+            for cc, f in M.pair_files(city): put(f'{cc}/{f}', read('movement', cc, f))
+            put('parameters.json', Pm.settings(ROOT))
+            self.assertEqual(M.inputs_version(city, ROOT), 'sha256:' + h.hexdigest()[:12], city)
+            self.assertIn('melbourne/counts.json', names); self.assertEqual(len(set(names)), len(names))
+        self.assertIn('sydney/counts.json', names)
