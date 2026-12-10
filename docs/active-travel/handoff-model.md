@@ -28,17 +28,20 @@ item 5) on N's twelfth network, and the earlier runs' results are kept below for
 ## In short
 
 Round twenty is built and measured; nothing is baked. 365b2f3 prices each door at 1.075 times the straight line from the
-nearest point of its station's platforms, read from the bake's `stations.json` (`platforms`, a name N's hand-over is to
-confirm), and a station without them from its platforms' middle at the same factor; 73cf59d judges the clause on the
-seeds' mean centre scale; a0740e1 names each station whose doors lie on fragments, on `city12` the review's five, and
-labels the split of Box Hill, which falls back to the nearest nodes, for what it is. 329 tests pass, and all 28 mutants
-fail a test (16bcc47). On `bake25`'s loads, with stand-in platforms from the map's stop areas and the decay found
-afresh, Parliament's far door takes 21% of the station's walks, where it took none, and Collins Place (North) rises from
-2,200 to 5,038 against 6,648 counted; Melbourne Central's La Trobe Street doors fall from 29.5% to 11.5%, taking La
-Trobe St (North) from 9,539 to 4,503 against 6,936; 13,513 walks begin at Flinders Street's underpass doors against
-10,734 counted at its gates. Southern Cross's Docklands Stadium door keeps 21.7%. 95% of its walks cross the Bourke
-Street Footbridge, where 17,033 people are counted, to jobs within 500 m west of it: 27% end in the cell beside Marvel
-Stadium, with 9,963 jobs.
+nearest point of its station's platforms, read from the bake's `stations.json` (`platforms`, lines in the bake's metres
+as N's city13 writes them, d0f44ac), and a station without them from its platforms' middle at the same factor; 73cf59d
+judges the clause on the seeds' mean centre scale; a0740e1 names each station whose doors lie on fragments, on `city12`
+the review's five, and labels the split of Box Hill, which falls back to the nearest nodes, for what it is. 329 tests
+pass, and all 28 mutants fail a test (16bcc47), with 7 of d0f44ac's. On `bake25`'s loads, with stand-in platforms from
+the map's stop areas and the decay found afresh, Parliament's far door takes 21% of the station's walks, where it took
+none, and Collins Place (North) rises from 2,200 to 5,038 against 6,648 counted; Melbourne Central's La Trobe Street
+doors fall from 29.5% to 11.5%, taking La Trobe St (North) from 9,539 to 4,503 against 6,936; 13,513 walks begin at
+Flinders Street's underpass doors against 10,734 counted at its gates. Southern Cross's Docklands Stadium door keeps
+21.7%. 95% of its walks cross the Bourke Street Footbridge, where 17,033 people are counted, to jobs within 500 m west
+of it: 27% end in the cell beside Marvel Stadium, with 9,963 jobs. On a clone of city13 every train station is priced
+from the platforms it lists. City13 lacks Flinders Street's Platform 14, 3.3 m from the door under the clocks, which
+then lies 19.5 m off, and gives an open platform's walked ways, not its outline, so Central's Elizabeth Street stairs
+lie 43 m from them against 13 m from the outline: whether those stand for the platforms is for the orchestrator and N.
 
 `bake25` writes 83d9190 (round nineteen, C2 and item 5) on N's twelfth network, both seeds afresh in both cities; every
 write passes the review's check, and `validate.ts` passes each `movement.json` and each `parameters.json` the runs
@@ -365,9 +368,10 @@ reviewer's statement, below).
 ## Round twenty: the price from the nearest platform, the clause on the seeds' mean, the stations on fragments
 
 The orchestrator's decisions on the review of `bake25` (11 December 2026, the plan at 2157286). Built in 365b2f3 (the
-price), 73cf59d (the clause), a0740e1 (the stations on fragments) and 16bcc47 (the tests for the mutants that survived);
-nothing is baked. 329 tests pass, and each commit's new tests fail on the code before it (`d38/red20-price.out`,
-`red20-clause.out`, `red20-frag.out`). Nothing was pushed.
+price), 73cf59d (the clause), a0740e1 (the stations on fragments), 16bcc47 (the tests for the mutants that survived) and
+d0f44ac (the platforms read in the bake's metres, as city13 writes them); nothing is baked. 329 tests pass, and each
+commit's new tests fail on the code before it (`d38/red20-price.out`, `red20-clause.out`, `red20-frag.out`,
+`d39/red20-metres.out`). Nothing was pushed.
 
 ### The price
 
@@ -375,16 +379,22 @@ Each door the bake lists for a station costs the straight line from the nearest 
 door times 1.075 (`loads.DOOR_FACTOR`, 1 + NOISE / 2, held by a test to half way along `reach.betweenness.detour`): a
 street's metre on an average draw, so that the walk inside a station is neither dearer nor cheaper than the street
 beside it. The platforms are read from the bake's `stations.json`, each entry's `platforms` (`PLATFORMS_FIELD`): a list
-of platforms, each a list of [lon, lat]. A closed list of four or more points is an outline, and a door within it costs
-nothing; two or more points are a line; one is a point. They are put into the bake's metres by the grid and joined into
-one shape (`platform_shape`). A station whose entry lists none is priced from its platforms' middle as before, at the
-same 1.075, and named in the load's record (`fromMiddle`); the middles' sources, Melbourne's timetable and Sydney's
-extract, are read only when some station needs them. A station with neither is priced from its point (`fromPoint`), and
-the joins of the 400 m rule stay free. The key (`joins_key`) carries the tag `priced2`, the factor and each station's
-platforms or middle, so the loads, the people a station sets down and the decay are laid and found afresh.
+of lines, each a list of [east, north] in the bake's metres, the frame of the network's nodes, to a tenth of a metre, as
+N's city13 writes them (N's round 27, ba5c632; read so since d0f44ac). A closed list of four or more points is an
+outline, and a door within it costs nothing; two or more points are a line; one is a point. They are taken as they are
+and joined into one shape (`platform_shape`). A station whose entry lists none is priced from its platforms' middle as
+before, at the same 1.075, and named in the load's record (`fromMiddle`); the middles' sources, Melbourne's timetable
+and Sydney's extract, are read only when some station needs them. A station with neither is priced from its point
+(`fromPoint`), and the joins of the 400 m rule stay free. The key (`joins_key`) carries the tag `priced2`, the factor
+and each station's platforms or middle, each to a tenth of a metre, so the loads, the people a station sets down and the
+decay are laid and found afresh.
 
-The field's name is my reading of the decision: N's hand-over is to name it, and if it names another, `PLATFORMS_FIELD`
-and `platform_shape` are the two places to change.
+N's lines are, for an open platform, the walked ways on it, one line a seed link; for any other, the map's drawing of
+it, an outline closed or a line; and the map's multipolygon platforms as drawn. N's hand-over suggests measuring a door
+within an outline to the outline's edge. I keep the area, as the decision words it, the nearest point of the platforms:
+on city13 25 doors in Melbourne and 25 in Sydney lie within an outline, their edges at most 6.9 m and 5.8 m away (median
+1.8 and 2.0 m), so the choice moves a door's price by 7.4 m at most. The edge instead is mutant A4, one line of
+`platform_shape`.
 
 The report's split (`doors`) says what each station is priced from: `platforms`, `middle`, `point`, `rule` (the 400 m
 rule's joins) or `nodes` (below), and each door's metres from it. `parameters.json` records the rule as
@@ -411,13 +421,41 @@ and whether it fell back (`fellBack`). The split of a station that fell back say
 stop's point. On `city12` the measure below names the review's five: Box Hill, 1 of 1, fell back; Dandenong 3 of 6,
 Flemington Racecourse 1 of 2, Hurstville 2 of 6 and Banksia 1 of 4, each joining its other doors.
 
+### On `city13`
+
+The reader on a clone of N's city13 (cp -cR into `d39/mroot`, d0f44ac's code; `d39/py/check39.py` and `match39.py`,
+`d39/check39-<city>.out` and `match39.out`; 31 s and 17 s), before bake26. Every train station is priced from the
+platforms city13 lists, 215 in Melbourne and 200 in Sydney; none from the middle; Sydney's 53 wharves from their point.
+
+At Melbourne's four stations each door's metres are the stand-ins' to a tenth of a metre but one: the door under the
+clocks at Flinders Street lies 19.5 m from city13's platforms against 3.3 m from the stand-ins'. City13 lists 12 of the
+station's 13 platforms and lacks Platform 14 (the map's way 292444942, `train=yes`, `ref=FSS`), whose outline lies 3.3 m
+from the door; under the stand-ins the door took 28.9% of the station's walks.
+
+In Sydney the lines differ more. City13 lists Wynyard's platforms the stop area lacked, so a door 112 m from the
+stand-ins lies 25 m from city13's. Where a platform is open, city13 gives the walked ways on it, not its outline: at
+Central, 20 short lines lie within the outline of Platforms 24 and 25 and 37 within that of 26 and 27, and the Elizabeth
+Street stairs (22% of the station's walks under the stand-ins) lie 43 m from the nearest of them against 13 m from the
+outline; at Martin Place 17 lie within the trains' platform. City13 also lacks Martin Place's metro platform 3 while
+giving platform 4's outline, so a door 19 m from platform 3 lies 66 m from city13's lines, and Martin Place's tunnel
+door to Hunter Street, 36% of its walks under the stand-ins, is no door of city13's. Measure 2's splits stand for the
+stand-ins; bake26 gives city13's.
+
+For the orchestrator: on an open platform the price is measured to the nearest walked way on it, up to 30 m beyond the
+platform's edge at Central. The decision says the nearest point of the platforms; whether the walked ways stand for an
+open platform, and whether Flinders Street's Platform 14 and Martin Place's metro platform 3 belong in the lists, are
+N's form to change, not the reader's.
+
 ### Mutants
 
 28 mutants (`d38/mut/mutate20.py`), each alone on a copy of the tools, the whole suite run on each. 24 failed a test at
 first. The four that survived each found a gap in the tests, now closed in 16bcc47: a platform's outline read as its
 edge (a door within an outline now costs nothing in a test); a station found by its feeds losing its entry's platforms;
 the clause turning the way the form's own scale says, where the pair's says the other; and the seed's scale recorded
-unrounded. Each of the four now fails a test (`d38/mut/mutate20s.out`), so all 28 do.
+unrounded. Each of the four now fails a test (`d38/mut/mutate20s.out`), so all 28 do. For d0f44ac, 7 more
+(`d39/mut/mutate20m.py`): east and north swapped, north flipped as the tiles' third coordinate, the points read as
+degrees, the key to the metre, an outline's closing point dropped, and A4 and A5 again; each fails a test
+(`d39/mut/mutate20m.out`).
 
 ### Measure 2: the new price on `bake25`'s loads
 
