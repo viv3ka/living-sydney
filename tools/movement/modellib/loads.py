@@ -481,7 +481,7 @@ def doors_on_fragments(inp, idx):
 
 DOORS = 'priced2'   # a station's riders leave by its doors (round nineteen, item 1), each priced from the nearest platform (round twenty, item 1)
 DOOR_FACTOR = 1.0 + A.NOISE / 2     # what a street's metre costs on an average draw: the walk inside a station neither dearer nor cheaper than the street
-PLATFORMS_FIELD = 'platforms'       # the bake's stations.json: each train station's platforms, each a list of [lon, lat] (N's city13)
+PLATFORMS_FIELD = 'platforms'       # the bake's stations.json: each train station's platforms, each a list of [east, north] in the bake's metres (N's city13)
 
 
 def door_metres(net, nodes, frm):
@@ -503,12 +503,14 @@ def door_price(net, nodes, frm):
     return DOOR_FACTOR * door_metres(net, nodes, frm)
 
 
-def platform_shape(platforms, fwd):
-    """A station's platforms as the bake lists them (each a list of [lon, lat]: a closed list of four or more an outline,
-    two or more a line, one a point) as one shapely geometry in the bake's metres (`fwd` the grid's (lon, lat) -> (x, y))."""
+def platform_shape(platforms):
+    """A station's platforms as the bake lists them as one shapely geometry. Each is a list of [east, north] in the bake's
+    metres, the frame of the network's nodes (N's city13, to a tenth of a metre): a closed list of four or more points an
+    outline, whose area is the platform's, two or more a line (a walked way on an open platform, or the map's line), one a
+    point."""
     parts = []
     for pl in platforms:
-        ll = np.asarray(pl, float).reshape(-1, 2); xy = np.column_stack(fwd(ll[:, 0], ll[:, 1]))
+        xy = np.asarray(pl, float).reshape(-1, 2)
         if len(xy) >= 4 and np.array_equal(xy[0], xy[-1]): parts.append(shapely.Polygon(xy))
         elif len(xy) >= 2: parts.append(shapely.LineString(xy))
         elif len(xy) == 1: parts.append(shapely.Point(xy[0]))
@@ -517,7 +519,7 @@ def platform_shape(platforms, fwd):
 
 def station_platforms(inp):
     """Each rail stop's platforms as the bake's city/stations.json lists them for its entry (PLATFORMS_FIELD; the entry
-    station_doors reads): {stop index: [[lon, lat], ...] each platform}; a stop whose entry lists none is missing here."""
+    station_doors reads): {stop index: [[east, north], ...] each platform}; a stop whose entry lists none is missing here."""
     station_doors(inp)
     return getattr(inp, '_station_platforms', {})
 
@@ -530,7 +532,7 @@ def door_from(inp):
     if got is not None: return got
     d = station_doors(inp); P = station_platforms(inp); out = {}
     for i in d:
-        g = platform_shape(P[i], inp.ends.grid.fwd) if P.get(i) else None
+        g = platform_shape(P[i]) if P.get(i) else None
         if g is not None and not g.is_empty: out[i] = ('platforms', g)
     if any(i not in out for i in d):
         m = door_middles(inp)
@@ -634,11 +636,11 @@ def without_doors(inp, idx):
 
 def joins_key(inp, comp):
     """What a stops component's joins rest on beyond the network and the stops: each rail stop's doors, by its id, and what
-    they are priced from: its platforms as the bake lists them, else their middle (to a tenth of a metre), else None for a
-    stop priced from its point."""
+    they are priced from: its platforms as the bake lists them, else their middle, each to a tenth of a metre, else None for
+    a stop priced from its point."""
     if getattr(comp, 'cls', None) != 'rail': return []
     S = inp.stops; k = np.asarray(inp.net.nkey); f = door_from(inp); P = station_platforms(inp)
-    at = lambda i: ['platforms', [np.round(np.asarray(p, float), 9).tolist() for p in P[i]]] if f.get(i, ('',))[0] == 'platforms' else \
+    at = lambda i: ['platforms', [np.round(np.asarray(p, float), 1).tolist() for p in P[i]]] if f.get(i, ('',))[0] == 'platforms' else \
         ['middle', np.round(f[i][1], 1).tolist()] if i in f else None
     return [DOORS, DOOR_FACTOR, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n]), at(i)] for i, n in sorted(station_doors(inp).items())])]
 

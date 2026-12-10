@@ -6271,14 +6271,14 @@ class RoundTwentyPrice(unittest.TestCase):
     def tearDown(self):
         self.assertEqual(open(self.pj, 'rb').read(), self.before)
 
-    LINE = [[0.0045, 0.005], [0.0065, 0.005]]                                                           # (450, 500) to (650, 500)
-    RING = [[0.005, 0.0038], [0.006, 0.0038], [0.006, 0.0042], [0.005, 0.0042], [0.005, 0.0038]]           # 500 to 600 east, 380 to 420 north
-
-    BOX = [[0.0069, 0.0099], [0.0081, 0.0099], [0.0081, 0.0101], [0.0069, 0.0101], [0.0069, 0.0099]]       # 690 to 810 east, 990 to 1,010 north
+    LINE = [[450.0, 500.0], [650.0, 500.0]]
+    RING = [[500.0, 380.0], [600.0, 380.0], [600.0, 420.0], [500.0, 420.0], [500.0, 380.0]]
+    BOX = [[690.0, 990.0], [810.0, 990.0], [810.0, 1010.0], [690.0, 1010.0], [690.0, 990.0]]
 
     def city(self, a=None, big=None, grp=None, **kw):
-        """RoundNineteen's doors_city, A's, Big's and the wharf group's entries carrying the platforms given (lists of [lon,
-        lat])."""
+        """RoundNineteen's doors_city, A's, Big's and the wharf group's entries carrying the platforms given (lists of [east,
+        north] in the bake's metres, as N's city13 writes them; the grid, a hundred-thousandth of a degree a metre, would move
+        any point it read as a degree)."""
         from modellib import loads as Ld
         ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
@@ -6305,7 +6305,7 @@ class RoundTwentyPrice(unittest.TestCase):
         that entry price its door: 50 m from W's point, 71 m from the platform at (950, 100)."""
         from types import SimpleNamespace as NS
         from modellib import loads as Ld
-        inp = self.city(grp=[[[0.0095, 0.001]]]); net = inp.net
+        inp = self.city(grp=[[[950.0, 100.0]]]); net = inp.net
         n, c = Ld._stop_attach(inp, NS(cls='rail'), [1]); k = n[0] >= 0
         np.testing.assert_allclose(c[0, k], 1.075 * np.hypot(net.nx[n[0, k]] - 950.0, net.ny[n[0, k]] - 100.0), rtol=1e-12)
         self.assertEqual(Ld.from_point(inp, range(6)), ['Big']); self.assertEqual(Ld.from_middle(inp, range(6)), ['A'])
@@ -6320,11 +6320,10 @@ class RoundTwentyPrice(unittest.TestCase):
         P = json.load(open(self.pj)); det = P['reach']['betweenness']['detour']['value']
         self.assertAlmostEqual(Ld.DOOR_FACTOR, (1.0 + det) / 2.0, 12); self.assertAlmostEqual(Ld.DOOR_FACTOR, 1.0 + A.NOISE / 2.0, 12)
         self.assertEqual(Ld.PLATFORMS_FIELD, 'platforms')
-        inp = self.city(a=[self.LINE, self.RING], big=[[[0.007, 0.0095]]]); net = inp.net
+        inp = self.city(a=[self.LINE, self.RING], big=[[[700.0, 950.0]]]); net = inp.net
         n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
-        line, ring = [(450.0, 500.0), (650.0, 500.0)], [(500, 380), (600, 380), (600, 420), (500, 420), (500, 380)]
         for x in (0, 216, 262):
-            self.assertAlmostEqual(float(c[0][n[0] == x][0]), 1.075 * seg_metres((net.nx[x], net.ny[x]), [line, ring]), 9, x)
+            self.assertAlmostEqual(float(c[0][n[0] == x][0]), 1.075 * seg_metres((net.nx[x], net.ny[x]), [self.LINE, self.RING]), 9, x)
         self.assertAlmostEqual(float(c[0][n[0] == 0][0]), 1.075 * np.hypot(500.0, 380.0), 9)
         self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.075 * 100.0, 9)
         k = n[3] >= 0; np.testing.assert_allclose(c[3, k], 1.075 * np.hypot(net.nx[n[3, k]] - 700.0, net.ny[n[3, k]] - 950.0), rtol=1e-12)
@@ -6341,7 +6340,7 @@ class RoundTwentyPrice(unittest.TestCase):
         no platforms."""
         from types import SimpleNamespace as NS
         from modellib import loads as Ld
-        ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0], 'platforms': [self.LINE]}, {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441)), 'platforms': [[[0.007, 0.0095]]]}]
+        ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0], 'platforms': [self.LINE]}, {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441)), 'platforms': [[[700.0, 950.0]]]}]
         with unittest.mock.patch.object(Ld.Pf, 'platforms', side_effect=AssertionError('read')):
             inp = RoundNineteen.doors_city(self, entries=ent, timetable=False)
             Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); Ld.joins_key(inp, NS(cls='rail', kind='stops')); Ld.from_point(inp, range(6)); Ld.from_middle(inp, range(6))
@@ -6355,16 +6354,16 @@ class RoundTwentyPrice(unittest.TestCase):
 
     def test_the_price_is_keyed(self):
         """The joins' key, on which the loads, the people set down and the decay rest, names the rule and the factor and moves
-        with a platform moved a metre or added, and stands when they stand."""
+        with a platform moved a tenth of a metre, the bake's rounding, or added, and stands when they stand."""
         from types import SimpleNamespace as NS
         from modellib import loads as Ld
         rail = NS(cls='rail', kind='stops')
         k0 = Ld.joins_key(self.city(a=[self.LINE]), rail)
         self.assertEqual(Ld.joins_key(self.city(a=[self.LINE]), rail), k0)
         self.assertIn(Ld.DOOR_FACTOR, k0); self.assertEqual(Ld.DOORS, 'priced2'); self.assertIn('priced2', k0)
-        moved = [[0.0045, 0.00501], [0.0065, 0.00501]]
+        moved = [[450.0, 500.1], [650.0, 500.1]]
         self.assertNotEqual(Ld.joins_key(self.city(a=[moved]), rail), k0)
-        self.assertNotEqual(Ld.joins_key(self.city(a=[self.LINE], big=[[[0.007, 0.0095]]]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.city(a=[self.LINE], big=[[[700.0, 950.0]]]), rail), k0)
         self.assertNotEqual(Ld.joins_key(self.city(), rail), k0)
 
     def test_the_split_says_what_its_doors_are_priced_from(self):
@@ -6377,7 +6376,7 @@ class RoundTwentyPrice(unittest.TestCase):
         self.assertIn('fromMiddle', M.LOAD_KEYS)
         root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
         two, rc = RoundNineteen.rail_city(self, root, [30, 80]); p = os.path.join(two.net_path, 'stations.json')
-        ent = json.load(open(p)); ent[1]['platforms'] = [[[0.002, 0.002], [0.003, 0.002]]]; json.dump(ent, open(p, 'w'))
+        ent = json.load(open(p)); ent[1]['platforms'] = [[[200.0, 200.0], [300.0, 200.0]]]; json.dump(ent, open(p, 'w'))
         L, info = Ld.load(two, rc, beta=2.0)
         r = info['doors']['vic:rail:RRR']; self.assertEqual(r['from'], 'platforms'); self.assertEqual((info['fromMiddle'], info['fromPoint']), ([], []))
         want = {int(two.net.nkey[x]): round(seg_metres((two.net.nx[x], two.net.ny[x]), [[(200.0, 200.0), (300.0, 200.0)]]), 1) for x in (30, 80)}
