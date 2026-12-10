@@ -3169,6 +3169,31 @@ meet and no piece they cut off. The model's push gaps open no marked link. A sta
 report and left out. I reran the 318 tests from an archive and they pass, and validate.ts finds the parameters file good.
 Bake25, rounds seventeen to nineteen and item 5 on city12, starts once city12 is confirmed here.
 
+**Bake25, checked** (11 December 2026, 7:38 am). M wrote rounds seventeen to nineteen, C2 and item 5 on city12, both seeds
+afresh in both cities (hand-over e23c2fc). I reran the review's check and validate.ts on the four writes and on the four
+parameters files the runs wrote, and the 318 tests from an archive of e23c2fc; all pass. The untouched network M wrote into
+matches N's city12 and mine, and the fit's folder is as it found it.
+- **Melbourne keeps 1.6.** Its seeds find 1.558 and 1.560 walks a person, inside the kept rule's band.
+- **Sydney's figure moves to 0.8.** Its seeds find 0.819 and 0.827, and the mean, 0.823, lies 0.040 beyond the band about
+  the kept 0.7, so the rule writes 0.8. The sentence reads "eight short walks a day about a centre for every ten jobs".
+  At the fit's sites the trains' riders fell by 11% and the centre's scale rose from 1.19 to 1.25. What moved the figure
+  is not decomposed.
+- **Sydney's clause turns on the seed.** The centre's scale is 1.2471 on seed 1 and 1.2610 on seed 2, either side of
+  ×1.25, so seed 1's page lacks "it lays fewer where fewer are about" and seed 2's has it.
+- **Melbourne's riding is written as laid** on both seeds, at 1.38 times the survey's kilometres (bake24 2.34).
+- **The doors.** At all six stations measured the split among the doors is the C2 measure's within three points. At
+  Flinders Street 31% of the riders' walks begin at the steps under the clocks, and 8,584 at the underpass's doors against
+  10,734 counted at its gates. Flinders St (South) stays at about 50 riders against 11,514 counted.
+- **The paid sides.** No walk or ride is laid on a marked link, and no door is left out. The 18,154 walks a weekday that
+  crossed the five largest paid sides with the marks lifted go round them or choose nearer stops and places, and none is
+  lost.
+- **Parliament's Ulster Lane door**, priced at 233 m from the platforms' middle against Bourke Street's 75 m, takes none
+  of the station's walks (38% on bake24), and the model at Collins Place (North) falls from 6,779 to 2,200 against 6,648
+  counted.
+- In Melbourne the commuters counted twice are 16.7% of the people present, as on city10.
+
+Bake25 goes to the reviewer with round nineteen, C2 and item 5. The clause and Ulster Lane wait for its findings.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
