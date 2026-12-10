@@ -3080,6 +3080,35 @@ review-m3/r17/findings-round17.txt and r18/findings-round18.txt.
 - Bake25 waits for these mends. City11 is still baking; the paid sides' mark will make a twelfth network, and bake25 runs
   on it.
 
+**Round nineteen of the model, checked; the door's price decided** (11 December 2026, 1:29 am). M built a station's own
+doors (f849db3, mended in 849b600), the parameters file checked by validate.ts itself (e8c6536), and tests for round
+seventeen's survivors (caf6ec1), with hand-over 2843683. I reran the 302 tests from an archive and they pass. The bake's
+32-bit node keys collide: 1,688 of Melbourne's and 657 of Sydney's each name two nodes, a median 28 km apart. A key
+naming several nodes now names the one nearest the station; without that, four stations had a stray door 11 to 62 km off.
+On city10 every rail stop but Caroline Springs, which has no entrances, has its own doors.
+
+M measured four ways of joining on bake24's loads: as run, own doors free, and own doors priced from the station's point
+(C1) or from the platforms' middle (C2). **Decided: C2.** Each door costs the straight line from the platforms' middle
+times the detour ratio, 1.15. The platforms' middle comes from PTV's timetable in Melbourne and the map's stop positions
+in Sydney. At Flinders Street the main entrance under the clocks takes 31% of the riders, and Town Hall's entrance and
+Federation Square's none. With bake24's other walks the riders come to:
+
+| site | counted | C2 |
+|---|---:|---:|
+| Flinders La-Swanston St (West) | 34,986 | 40,552 |
+| Flinders Ln-Degraves St (Crossing) | 6,111 | 6,415 |
+| Elizabeth St-Flinders St (East) | 27,067 | 19,324 |
+| walks beginning at the underpass's doors, against its gates | 10,734 | 10,041 |
+
+Two misses are recorded, not tuned. Flinders St (South), the station's front, stays at about 50 of 11,514 under every
+price, because a rider leaves by the door nearest their destination. Where each platform's stairs come up might make
+it, and that waits for the paid sides' mark. And the split is sensitive: C1 and C2 differ by 21 m at Flinders Street and
+move 20% of its walks, so the report gives each station's split, for later bakes to be compared against.
+
+**City11 handed over** (9b63c75, Sydney 56e2861ddf, Melbourne b38f12ed80). It changes exactly the links round 23
+measured. Every link has its twin by id across the whole bake, no other field moves, and no counted site's nearest link
+changes. The 945 and 981 unmatched links were the measure's boxes. I am rebaking it here from an archive of 354e14c.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
