@@ -2951,8 +2951,8 @@ at Flinders Street, and got the same results.
 (Sydney 1883280511, Melbourne ccf3fb00d6). With round fourteen's joins on Melbourne's city10:
 - City Square's cell joins street nodes 24 to 35 m off, as it did on city7;
 - origins joined at a node where a tunnel link meets only laid links fall from mass 95,290 on city9 to 6,976.
-Bake24 runs on city10 with round sixteen's code, unless round sixteen's measure finds the fit worse. N's branch is not
-merged yet: city11 follows bake24.
+Bake24 runs on city10 with round sixteen's code, unless round sixteen's measure finds the fit worse. N's branch is
+merged up to city10's hand-over (452a26e) at 4317572, and the bake's 362 tests pass. City11 follows bake24.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
