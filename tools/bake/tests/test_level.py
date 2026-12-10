@@ -143,11 +143,13 @@ class BelowStreet(unittest.TestCase):
     (way 3, level -3;-2), joined by the bake's 2 m joins at their feet (nodes 1 to 4); steps up to the street (way 5, level
     -2;0) from node 4 to node 5, joined there by a 2 m join to a footpath (node 6); a path under a building on layer -1
     (way 7, covered, no tunnel tag); a building's passage at the street (way 8, tunnel=building_passage, flagged), with a
-    join at its end (nodes 9, 10) to another; a stop's connector to the passage (node 12)."""
+    join at its end (nodes 9, 10) to another; a stop's connector to the passage (node 12); a covered path on layer -1 tagged
+    level 0 (way 14), which its level tag puts at the street; a join from the foot of the steps up (node 4) to another
+    passage (node 16)."""
     ROAD = {2: {'highway': 'footway', 'level': '-3', 'indoor': 'yes'}, 3: {'highway': 'steps', 'level': '-3;-2', 'tunnel': 'yes'},
             5: {'highway': 'steps', 'level': '-2;0'}, 6: {'highway': 'footway'}, 7: {'highway': 'footway', 'covered': 'yes'},
-            8: {'highway': 'footway', 'tunnel': 'building_passage'}}
-    LAYER = {7: '-1'}
+            8: {'highway': 'footway', 'tunnel': 'building_passage'}, 14: {'highway': 'footway', 'covered': 'yes', 'level': '0'}}
+    LAYER = {7: '-1', 14: '-1'}
 
     def run_(s):
         paths.S = {'road': [(None,) * 5 + (s.LAYER.get(o, '0'),) + (None,) * 10 + ((o, t),) for o, t in s.ROAD.items()]}
@@ -160,17 +162,18 @@ class BelowStreet(unittest.TestCase):
                'join top': L(('l', (1, 3), 9, 0), (5, 6)), 'footpath': L(('w', 6, 0, 0), (6, 7), False, 2, 'footway'),
                'covered': L(('w', 7, 0, 0), (7, 8), False, 2, 'footway'), 'passage at grade': L(('w', 8, 0, 0), (8, 9), True, 2, 'footway'),
                'join at grade': L(('l', (1, 4), 9, 0), (9, 10)), 'passage at grade 2': L(('w', 8, 0, 0), (10, 13), True, 2, 'footway'),
-               'stop': L(('s', 'n5', 10, 0), (12, 0))}
+               'stop': L(('s', 'n5', 10, 0), (12, 0)), 'covered at level 0': L(('w', 14, 0, 0), (7, 15), False, 2, 'footway'),
+               'join at the foot of the way up': L(('l', (1, 5), 9, 0), (4, 16)), 'passage 3': L(('w', 2, 0, 0), (16, 17), True, 2, 'footway')}
         return paths.below_street({(0, 0): list(s.A.values())})
 
     def test_flags(s):
         rep = s.run_(); A = s.A
-        for k in ('join foot', 'join steps', 'covered', 'stop', 'passage', 'steps', 'steps 2'): s.assertTrue(A[k]['tunnel'], k)
-        for k in ('up', 'join top', 'footpath', 'join at grade'): s.assertFalse(A[k]['tunnel'], k)
-        # before: nodes 0 to 3, and 9 and 10 at the building's passage; after, those two, as the passage at the street is no node below
-        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, before'], 6)
+        for k in ('join foot', 'join steps', 'covered', 'stop', 'passage', 'steps', 'steps 2', 'join at the foot of the way up'): s.assertTrue(A[k]['tunnel'], k)
+        for k in ('up', 'join top', 'footpath', 'join at grade', 'covered at level 0'): s.assertFalse(A[k]['tunnel'], k)
+        # before: nodes 0 to 3, 16, and 9 and 10 at the building's passage; after, those two, as the passage at the street is no node below
+        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, before'], 7)
         s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, after'], 2)
-        s.assertEqual(rep['flagged: a join between two nodes below, source l'], 2); s.assertEqual(rep['flagged: a join between two nodes below, source s10'], 1)
+        s.assertEqual(rep['flagged: a join between two nodes below, source l'], 3); s.assertEqual(rep['flagged: a join between two nodes below, source s10'], 1)
         s.assertEqual(rep['flagged: a way under cover on a negative layer, footway'], 1)
 
 

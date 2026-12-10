@@ -161,7 +161,7 @@ BURIED_PAID = True             # on (10 December, round 20): BURIED_UP lays no j
 BELOW_FLAG = True              # on (10 December, round 21): the tunnel flag says a link is below the street (`below_street`). Every
                                # link the bake lays between two nodes below carries it (city9's joins at the foot of Town Hall's
                                # escalators by City Square, 2 to 3 m between three flights of steps in a tunnel, did not), and so
-                               # does a way under cover on a negative layer with no tunnel tag nor a level below (a road or path
+                               # does a way under cover on a negative layer with no tunnel tag and no level tag (a road or path
                                # under a building). A way up (a level from below to 0 or over) and a join from below to the street
                                # carry none. Flags the map gives a way already are kept
 BELOW_JOINS = ('l', 'k', 's', 'b', 'm', 'a')   # the bake's joins and connectors (sources), which take their level from their ends
@@ -321,14 +321,6 @@ def below(t):
     return bool(lv) and max(lv) < 0
 
 
-def levels_of(t):
-    """A way's level tag as numbers ([] where it has none or it does not read)."""
-    v = t.get('level')
-    if v is None: return []
-    try: return [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
-    except ValueError: return []
-
-
 def negative(v):
     """Whether a layer (or any number of a list of them) is under 0."""
     try: return any(float(x) < 0 for x in str(v).replace(',', ';').split(';') if x.strip())
@@ -340,9 +332,10 @@ def under_cover(t): return t.get('indoor') not in (None, 'no') or t.get('covered
 
 def below_street(tiles):
     """BELOW_FLAG: the tunnel flag on every link below the street, in {tile: [link]} as `finish` makes them, before twins
-    are dropped. A way is below the street by its levels: a level tag wholly under 0 (`below`), or a negative layer with a
-    tunnel tag or under cover (indoor or covered). (1) The links of a way under cover on a negative layer, with no tunnel tag
-    and no level below, take the flag. (2) Each walking link is then one of: below (flagged, of a way below by its levels, or
+    are dropped. A way is below the street by its levels: a level tag wholly under 0 (`below`), or, where it has no level
+    tag, a negative layer with a tunnel tag or under cover (indoor or covered); a level tag of 0 or over puts it at the
+    street, whatever its layer. (1) The links of a way under cover on a negative layer, with no tunnel tag and no level tag,
+    take the flag. (2) Each walking link is then one of: below (flagged, of a way below by its levels, or
     one of BURIED_UP's joins, or flagged with no way to read); a way up (unflagged, of a way whose level runs from under 0 to
     0 or over: its ends are what they meet); one of the bake's joins (BELOW_JOINS, unflagged); or at the street (any other:
     a flagged way that is below by its tunnel tag alone, as a building's passage at the street, counts here). A node is at
@@ -367,7 +360,7 @@ def below_street(tiles):
         w = way(a)
         if w is None or a['tunnel']: continue
         t, ly = w
-        if t.get('tunnel') in (None, 'no') and not below(t) and negative(ly) and under_cover(t):
+        if t.get('tunnel') in (None, 'no') and levels_of(t.get('level')) is None and negative(ly) and under_cover(t):
             a['tunnel'] = True; rep[f"flagged: a way under cover on a negative layer, {a['kind']}"] += 1
             rep[f"flagged: a way under cover on a negative layer, {a['kind']}, km"] += km(a)
     cls = {}
@@ -377,8 +370,8 @@ def below_street(tiles):
         if s[0] == 's' and len(s) > 2 and s[2] == 12: c = 'B'
         elif s[0] in BELOW_JOINS and not a['tunnel']: c = 'J'
         elif w is not None:
-            t, ly = w; lv = levels_of(t)
-            if a['tunnel']: c = 'B' if below(t) or (negative(ly) and (t.get('tunnel') not in (None, 'no') or under_cover(t))) else 'S'
+            t, ly = w; lv = levels_of(t.get('level'))   # the set of levels its tag names, or None
+            if a['tunnel']: c = 'B' if (max(lv) < 0 if lv else negative(ly) and (t.get('tunnel') not in (None, 'no') or under_cover(t))) else 'S'
             else: c = 'U' if lv and min(lv) < 0 <= max(lv) else 'S'
         else: c = 'B' if a['tunnel'] else 'S'
         cls[i] = c
