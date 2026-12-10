@@ -70,12 +70,31 @@ COVER_BAND = (-3.0, 9.0)       # a mapped path from this far inside the kerb to 
 COVER_MID = 1.0                # but the test comes no nearer the street's middle than this, so one side's footway never
                                # stands for the other's, however narrow the street
 COVER_ANGLE = math.cos(math.radians(35))
+CORNER_SEP_FOOT = True         # on (10 December, round 18, the corner rule as decided): with CORNER_OWN 'mapped', `on_mapped` counts a side tagged sidewalk=separate as
+                               # walked on a mapped footway only where one lies along it (the footpath test's reason 1 at a
+                               # sample within SEP_REACH of the junction); a main road tagged separate on a side where no footway
+                               # is mapped kept the side street off the main piece (Melbourne, -37.89948, 145.34704)
+SEP_REACH = 20.0
+CORNER_MEDIAN = True           # on (round 18, the corner rule as decided): with CORNER_OWN 'mapped', `on_mapped` counts a divided road's median side (the
+                               # other carriageway running the other way within MEDIAN_REACH beyond its kerb: reason 2) as not
+                               # walked, whatever its tags (Oxford Street's `sidewalk=left` at Rosebud Lane, the right its median)
+CORNER_GUARD = True            # on (round 18, the corner rule as decided): a corner across a street's own mouth that CORNER_OWN 'mapped' leaves out is laid
+                               # as before where leaving it out cuts something off or lengthens a walk by more than CORNER_DETOUR
+                               # metres (`corner_guard`: the network built with them all left out, and again with them all
+                               # laid, compared as the reader's check does near each); then built a third time
+CORNER_PROBE = False           # set by `build` for CORNER_GUARD's second build: the corners 'mapped' would leave out laid, marked
+CORNER_NEAR = 40.0             # the guard measures from the places the two builds differ within this far of a corner left out
+CORNER_WALK = 250.0            # to every node within this walk, before: as far as the reader's check reaches (at 120 m, three pairs
+                               # of dead ends in Melbourne, 159-182 m apart by city8's walk, were cut apart unmeasured)
+CORNER_DETOUR = 30.0
+CORNER_KEPT = set()            # the corners `corner_guard` keeps (the junction's middle and the arm's angle), for the second build
 MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
 MEDIAN_ANGLE = math.cos(math.radians(25))
 CLUSTER = 20.0                 # junctions joined by a street this short are one junction (a divided road's, or a staggered one)
 CORNER_REACH = 35.0            # the footpaths of two arms meet where their lines cross, within this far out
 CORNER_GAP = 12.0              # or, if they do not cross, are joined when their ends are this close
-CORNER_OWN = True              # and a street's two sides across its own mouth, where no other arm has a footpath of the bake's
+CORNER_OWN = 'mapped'          # (round 18, the corner rule as decided, with CORNER_SEP_FOOT, CORNER_MEDIAN and CORNER_GUARD; True
+                               # before) and a street's two sides across its own mouth, where no other arm has a footpath of the bake's
                                # touching the junction. Such a corner lies along the middle of the other street's carriageway
                                # (Comber Street and Rosebud Lane at Oxford Street, Paddington, whose footpaths are mapped), but
                                # off it cut 36 pieces (9.2 km) from Sydney's main walking piece in n15: where the other street is
@@ -97,6 +116,11 @@ LOOSE_WATER = True             # a loose join across water only near a bridge, c
 CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
                                # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
+BELOW_PATHS = False            # measured, off: LEVEL_BURIED and BURIED_UP take only ways of class 8 and over (paths, steps,
+                               # footways), so a street tagged wholly below ground (a road in a cutting, a lane into a building) is
+                               # walked at the street as before; but one that shares a node with a way of class 8 and over laid
+                               # below stays below, followed street to street (`laid_below`; it does not keep Wynyard Lane, which
+                               # shares none with the George Street passage)
 LEVEL_BURIED = True            # on (10 December, round 17, with BURIED_UP): a way whose level tag is wholly under 0 (`below`) is
                                # laid as in a tunnel, as one tagged tunnel is: drawn with the tunnel flag, joined and noded only
                                # with lines underground. An indoor passage of an underground station tagged level -3 and no tunnel
@@ -114,12 +138,36 @@ SPUR_K = 1.5                   # a branch of an area's middle shorter than this 
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
                                # first laid among the lines they may join (the first's tree is fixed before it lays any), and
                                # lines counted as met already only where they share a node (`loose_joins`' by_node)
-BURIED_UP = True               # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
+ENDS_ON_LINE = False           # off (round 19, to be measured): `attach_ends` joins an end that lies on another walking line
+                               # between its ends, within 1e-6 m (the 0.1 mm it counts as on it), where that line has no end or
+                               # cut there. `node_crossings` tests by exact arithmetic, and an implied crossing's end, put on a
+                               # footpath's line 1 m past its end (CROSS_BEYOND), is 7e-13 m off it: neither cuts the footpath, and
+                               # the crossing ends 1 m from the footpath's end without meeting it. With CORNER_OWN 'mapped' a street's
+                               # footpaths stop short of the mouth a corner left out had crossed, and in city9 Duntroon Avenue's
+                               # north footpath, 311 m, was left a dead end at Babbage Road (-33.78028, 151.19544), 642 m round by
+                               # the walk from the crossing's end 1 m away
+BURIED_UP = True              # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
                                # below the street (`below`) is joined from its node nearest the station's nearest entrance (an
                                # `entrance` stop whose node is on the main piece, within BURIED_REACH) to that entrance's node, by
                                # a link laid in a tunnel, as a lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED
                                # cut 24 pieces of station passage, 1.7 km in the two cities, that the map leaves with no way up
 BURIED_REACH = 150.0           # metres from a piece below the street to the entrance it is joined to
+BURIED_PAID = True             # on (10 December, round 20): BURIED_UP lays no join to a piece that holds a way of a train station's
+                               # paid side where the map's gates close it (`paid_sides`: round 16's walk from the platforms on the
+                               # map's walked ways, corridors too, stopping at gates, that reaches no street). Such a piece is
+                               # left as it was before city8. Where no gate is mapped (Town Hall in Melbourne), or the walk gets
+                               # out, it is joined as before. city8's join of 32.0 m at Flinders Street's Swanston Street corner
+                               # crossed the gate line into the paid side
+BELOW_FLAG = True              # on (10 December, round 21): the tunnel flag says a link is below the street (`below_street`). Every
+                               # link the bake lays between two nodes below carries it (city9's joins at the foot of Town Hall's
+                               # escalators by City Square, 2 to 3 m between three flights of steps in a tunnel, did not), and so
+                               # does a way under cover on a negative layer with no tunnel tag and no level tag (a road or path
+                               # under a building). A way up (a level from below to 0 or over) and a join from below to the street
+                               # carry none. Flags the map gives a way already are kept
+BELOW_JOINS = ('l', 'k', 's', 'b', 'm', 'a')   # the bake's joins and connectors (sources), which take their level from their ends
+PAID_WALK = ('footway', 'steps', 'corridor', 'pedestrian', 'path', 'elevator', 'platform', 'cycleway', 'living_street')
+PAID_NEAR = 600.0              # metres about a train's platform within which the map's walked ways are read for the walk
+PAID_OUT = 400.0               # a walk from a station's platforms that reaches a node this far from all of them has got out
 LOOSE_KERB = 'carry'           # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
                                # of its length or more within the casing (half the width less KERB_IN of its middle line), within
                                # KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and KERB_AWAY metres or more from
@@ -273,6 +321,111 @@ def below(t):
     return bool(lv) and max(lv) < 0
 
 
+def negative(v):
+    """Whether a layer (or any number of a list of them) is under 0."""
+    try: return any(float(x) < 0 for x in str(v).replace(',', ';').split(';') if x.strip())
+    except ValueError: return False
+
+
+def under_cover(t): return t.get('indoor') not in (None, 'no') or t.get('covered') not in (None, 'no')
+
+
+def below_street(tiles):
+    """BELOW_FLAG: the tunnel flag on every link below the street, in {tile: [link]} as `finish` makes them, before twins
+    are dropped. A way is below the street by its levels: a level tag wholly under 0 (`below`), or, where it has no level
+    tag, a negative layer with a tunnel tag or under cover (indoor or covered); a level tag of 0 or over puts it at the
+    street, whatever its layer. (1) The links of a way under cover on a negative layer, with no tunnel tag and no level tag,
+    take the flag. (2) Each walking link is then one of: below (flagged, of a way below by its levels, or
+    one of BURIED_UP's joins, or flagged with no way to read); a way up (unflagged, of a way whose level runs from under 0 to
+    0 or over: its ends are what they meet); one of the bake's joins (BELOW_JOINS, unflagged); or at the street (any other:
+    a flagged way that is below by its tunnel tag alone, as a building's passage at the street, counts here). A node is at
+    the street if a link at the street meets it, else below if a link below meets it. A node that only joins and ways up
+    meet is below where the joins through such nodes reach a node below and none at the street. (3) A join between two
+    nodes below takes the flag; one between a node below and the street is a way up and takes none.
+    -> a report (counts and km, by what changed; and the nodes where a flagged walking link meets only unflagged links the
+    bake laid, before and after)"""
+    TL = {r[16][0]: (r[16][1], r[5]) for r in S['road']}
+    def way(a): return TL.get(a['src'][1]) if a['src'][0] in ('f', 'r', 'x', 'j', 'c', 'w') else None
+    def km(a): q = np.asarray(a['line'], float); return float(np.hypot(np.diff(q[:, 0]), np.diff(q[:, 2])).sum()) / 1000
+    rep = collections.Counter(); A = [a for ls in tiles.values() for a in ls]
+    def lone():   # nodes where a flagged walking link meets only unflagged walking links the bake laid (one or more)
+        at = collections.defaultdict(list)
+        for a in A:
+            if a['walk']:
+                for e in set(a['ends']): at[e].append(a)
+        return sum(1 for ls in at.values() if any(a['tunnel'] for a in ls) and any(not a['tunnel'] for a in ls)
+                   and all(a['tunnel'] or not a['mapped'] for a in ls))
+    rep['nodes where a tunnel link meets only unflagged links the bake laid, before'] = lone()
+    for a in A:   # (1)
+        w = way(a)
+        if w is None or a['tunnel']: continue
+        t, ly = w
+        if t.get('tunnel') in (None, 'no') and levels_of(t.get('level')) is None and negative(ly) and under_cover(t):
+            a['tunnel'] = True; rep[f"flagged: a way under cover on a negative layer, {a['kind']}"] += 1
+            rep[f"flagged: a way under cover on a negative layer, {a['kind']}, km"] += km(a)
+    cls = {}
+    for i, a in enumerate(A):   # (2)
+        if not a['walk']: continue
+        s, w = a['src'], way(a)
+        if s[0] == 's' and len(s) > 2 and s[2] == 12: c = 'B'
+        elif s[0] in BELOW_JOINS and not a['tunnel']: c = 'J'
+        elif w is not None:
+            t, ly = w; lv = levels_of(t.get('level'))   # the set of levels its tag names, or None
+            if a['tunnel']: c = 'B' if (max(lv) < 0 if lv else negative(ly) and (t.get('tunnel') not in (None, 'no') or under_cover(t))) else 'S'
+            else: c = 'U' if lv and min(lv) < 0 <= max(lv) else 'S'
+        else: c = 'B' if a['tunnel'] else 'S'
+        cls[i] = c
+    node = collections.defaultdict(set)
+    for i, c in cls.items():
+        for e in A[i]['ends']: node[e].add(c)
+    kind = {e: 'S' if 'S' in cs else 'B' if 'B' in cs else 'U' for e, cs in node.items()}
+    up = {}
+    def find(x):
+        while up.get(x, x) != x: x = up[x]
+        return x
+    J = [i for i, c in cls.items() if c == 'J']
+    for i in J:
+        e0, e1 = A[i]['ends']
+        if kind[e0] == 'U' and kind[e1] == 'U': up[find(e0)] = find(e1)
+    touch = collections.defaultdict(set)
+    for i in J:
+        for e, f in (A[i]['ends'], A[i]['ends'][::-1]):
+            if kind[e] == 'U': touch[find(e)].add(kind[f])
+    for e in kind:
+        if kind[e] == 'U' and touch.get(find(e)) and 'B' in touch[find(e)] and 'S' not in touch[find(e)]: kind[e] = 'b'
+    for i in J:   # (3)
+        a = A[i]; k0, k1 = (kind[e] for e in a['ends']); src = a['src'][0] + (str(a['src'][2]) if a['src'][0] == 's' else '')
+        if k0 in 'Bb' and k1 in 'Bb':
+            a['tunnel'] = True; rep[f'flagged: a join between two nodes below, source {src}'] += 1; rep[f'flagged: a join between two nodes below, source {src}, km'] += km(a)
+        elif (k0 in 'Bb') != (k1 in 'Bb'): rep[f'left: a join from below to the street, source {src}'] += 1
+    rep['nodes where a tunnel link meets only unflagged links the bake laid, after'] = lone()
+    rep = {k: round(v, 3) if isinstance(v, float) else v for k, v in sorted(rep.items())}
+    log('the tunnel flag below the street:', rep)
+    return rep
+
+
+def laid_below(road, say=False):
+    """The ways LEVEL_BURIED lays as in a tunnel by their level tag (and BURIED_UP counts as below the street): every way wholly
+    below it (`below`); with BELOW_PATHS, those of class 8 and over, and a street wholly below it that shares a node (a point of
+    both ways' lines) with a way of class 8 and over laid below, by its level or a tunnel tag, or with a street kept so in turn.
+    Written for Wynyard Lane (1095408754, level=-0.5), which city8 joined to the George Street passage (686115432, level=-2):
+    but they share no node. They cross at -33.86579, 151.20682 with none, and city8 met them there only because it laid both
+    below and `node_crossings` cuts lines on one level where they cross, so this rule does not keep the lane. -> {oid}"""
+    if not BELOW_PATHS: out = {r[16][0] for r in road if below(r[16][1])}
+    else:
+        out = {r[16][0] for r in road if r[1] >= 8 and below(r[16][1])}
+        pt = lambda r: {(round(float(x) * 16), round(float(y) * 16)) for x, y in shapely.get_coordinates(r[0])}
+        seen = set().union(*[pt(r) for r in road if r[1] >= 8 and not r[3] and (r[4] or below(r[16][1]))])
+        streets = [(r[16][0], pt(r)) for r in road if r[1] < 8 and below(r[16][1])]
+        while True:
+            new = [(oid, q) for oid, q in streets if oid not in out and q & seen]
+            if not new: break
+            for oid, q in new: out.add(oid); seen |= q
+        if say: log('streets wholly below the street kept below, sharing a node with a way laid below:',
+                    len(out) - sum(1 for r in road if r[1] >= 8 and below(r[16][1])), 'of', len(streets))
+    return out
+
+
 def buried(t):
     """A carriageway in a tunnel (BURIED: a car park's ramp, tunnel=yes or covered) that nothing says people walk: no foot
     tag saying they may, and no sidewalk tag. People walk on the edge of a lane in the open with no footpath, not on a ramp
@@ -397,6 +550,116 @@ def plaza_tags(GEO):
     log("pedestrian areas' tags", len(out)); return out
 
 
+def paid_train(t):
+    """A train's platform (round 16's rule), not a tram's or a bus's stop."""
+    return t.get('train') == 'yes' or not (t.get('tram') == 'yes' or t.get('bus') == 'yes' or 'Tram' in t.get('network', '')
+                                           or 'Stop ' in t.get('name', '') or t.get('route_ref'))
+
+
+def paid_sides(GEO):
+    """For BURIED_PAID: the map's fare gates, and each train station's paid side as they draw it (`paid_walk`), from the city's
+    OpenStreetMap extract (GEO/osm/city.osm.pbf), in the bake's metres. A gate is a barrier=turnstile node, a barrier=gate
+    with fee=yes, or any node of a barrier way that carries one (the gate line), kept with its level (the node's, else the
+    way's); the gate lines are kept too, with theirs. A platform is a way tagged railway=platform of a train's (`paid_train`), its outline if closed, else 3 m about
+    its line, named by the nearest named railway=station (a node, or an outline's middle) within PAID_OUT. The walked ways are those with a highway tag
+    in PAID_WALK, not areas, within PAID_NEAR of a platform. -> dict(gates=[(x, y, level)], gate_lines=[([(x, y)], level)],
+    stations=[(station's name, (x, y)
+    of the platform's middle, closed, frozenset of the way ids its walk reached)], one for each platform walked)"""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, "- stations' gates unknown"); return dict(gates=[], stations=[])
+    import osmium
+    import geo as G_
+    def xy(loc): x, y = G_.fwd(loc.lon, loc.lat); return (float(x), float(y))
+    gate, turn, stn, plats, lines = {}, set(), [], [], []
+    for o in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter('barrier', 'railway')):
+        t = o.tags
+        if o.is_node():
+            if t.get('barrier') == 'turnstile' or t.get('barrier') == 'gate' and t.get('fee') == 'yes':
+                gate[o.id] = (xy(o.location), t.get('level')); turn.add(o.id)
+            elif t.get('railway') == 'station' and t.get('name'): stn.append((t.get('name'), xy(o.location)))
+        elif o.is_way():
+            try: ns = [(n.ref, xy(n.location)) for n in o.nodes]
+            except osmium.InvalidLocationError: continue
+            if t.get('railway') == 'station' and t.get('name') and ns:   # a station drawn as an outline: its middle
+                stn.append((t.get('name'), tuple(float(v) for v in np.mean([p for _, p in ns], axis=0))))
+            if t.get('barrier') and len(ns) > 1 and any(k in turn for k, _ in ns):   # a gate line: its nodes are gates too
+                for k, p in ns:
+                    if gate.get(k, (None, None))[1] is None: gate[k] = (p, t.get('level'))
+                lines.append((shapely.LineString([p for _, p in ns]), t.get('level')))
+            if t.get('railway') == 'platform' and paid_train(t) and len(ns) > 1:
+                g = shapely.Polygon([p for _, p in ns]) if len(ns) > 3 and ns[0][0] == ns[-1][0] else shapely.LineString([p for _, p in ns]).buffer(3)
+                if not g.is_valid: g = g.buffer(0)
+                plats.append((g, t.get('level')))
+    G = [(p[0], p[1], lv) for p, lv in gate.values()]; GL = [(list(g.coords), lv) for g, lv in lines]
+    if not plats: return dict(gates=G, gate_lines=GL, stations=[])
+    near = shapely.union_all([g for g, _ in plats]).buffer(PAID_NEAR); shapely.prepare(near)
+    walked = {}   # way id -> ([node ids], {node id: (x, y)}, its tags of note)
+    for o in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter('highway')):
+        if not o.is_way(): continue
+        t = o.tags
+        if t.get('highway') not in PAID_WALK or t.get('area') == 'yes': continue
+        try: ns = [(n.ref, xy(n.location)) for n in o.nodes]
+        except osmium.InvalidLocationError: continue
+        if len(ns) < 2 or not near.intersects(shapely.LineString([p for _, p in ns])): continue
+        walked[o.id] = ([k for k, _ in ns], dict(ns), {k: t.get(k) for k in ('highway', 'footway', 'name', 'level', 'layer') if k in t})
+    return dict(gates=G, gate_lines=GL, stations=paid_walk(set(gate), plats, stn, walked, lines))
+
+
+def paid_walk(gate, plats, stn, walked, lines=()):
+    """Round 16's walk (flood16), from each platform: from the nodes, 2 m or more inside it, of the walked ways on it at its
+    level (where both give one), node by node along the walked ways; a gate is reached but not passed, and nor is a gate
+    line where a way crosses it in plan with no node shared, at a level both may share (where both give one: Flinders
+    Street's corridors from the platforms to the Swanston Street entrance cross the fences that carry its turnstiles so,
+    between two of them). It gets out where it
+    passes along a street's footway or crossing (footway=sidewalk or crossing), a named pedestrian street or living street,
+    to a node that is not a gate, or reaches a node PAID_OUT or more from the platform. A platform whose walk does not get
+    out is closed by its gates. Each platform is walked on its own: a station's platforms that no gate parts give the same
+    walk, and a platform of another station near (Town Hall's in Melbourne, no gate mapped, by Flinders Street's) does not
+    open theirs. gate: the gates' node ids; plats: [(outline, level tag)]; stn: [(name, (x, y))]; walked: {way id:
+    ([node ids], {node id: (x, y)}, tags)}; lines: the gate lines, [(line, level tag)]. -> [(the nearest station's name, (x, y) of the platform's middle, closed,
+    frozenset of the way ids reached)]"""
+    from scipy.spatial import cKDTree
+    def lv(v): return set(str(v).split(';')) if v is not None else None
+    sk = cKDTree(np.array([p for _, p in stn])) if stn else None
+    def lvok(a, b): A, B = lv(a), lv(b); return A is None or B is None or bool(A & B)
+    lt = STRtree([g for g, _ in lines]) if lines else None
+    P, adj, cut = {}, collections.defaultdict(set), collections.defaultdict(set)   # cut: the ways crossing a gate line at a node
+    for w, (ns, pts, t) in walked.items():
+        P.update(pts)
+        near = [lines[j] for j in lt.query(shapely.LineString([pts[k] for k in ns]), predicate='intersects').tolist()] if lt is not None else []
+        for a, b in zip(ns, ns[1:]):
+            if a not in gate and b not in gate and any(lvok(t.get('level'), l) and shapely.LineString([pts[a], pts[b]]).intersects(g) for g, l in near):
+                cut[a].add(w); cut[b].add(w); continue
+            adj[a].add((b, w)); adj[b].add((a, w))
+    WL = {w: shapely.LineString([pts[k] for k in ns]) for w, (ns, pts, t) in walked.items()}
+    wt = STRtree([WL[w] for w in walked]); W = list(walked)
+    out = []
+    for g0, l0 in plats:
+        c = g0.centroid; d, q = sk.query((c.x, c.y)) if sk is not None else (math.inf, -1)
+        name = stn[q][0] if d <= PAID_OUT else 'a platform'; ps = [(g0, l0)]
+        U = g0; inner = U.buffer(-2.0); shapely.prepare(inner)
+        seeds = set()
+        for q in wt.query(U, predicate='intersects').tolist():
+            w = W[q]; t = walked[w][2]
+            if not any(WL[w].intersects(g) and (l is None or lv(t.get('level')) is None and t.get('layer') == l or (lv(t.get('level')) or set()) & lv(l)) for g, l in ps): continue
+            seeds |= {k for k in walked[w][0] if k not in gate and inner.contains(shapely.Point(P[k]))}
+        if not seeds: continue
+        par = {k: None for k in seeds}; dq = collections.deque(seeds); reached = set(); got_out = False
+        while dq and not got_out:
+            k = dq.popleft()
+            if k in gate: continue
+            reached |= cut[k]   # a way that crosses a gate line from here is reached as far as the line
+            for k2, w in adj[k]:
+                reached.add(w); t = walked[w][2]
+                if k2 not in gate and (t.get('footway') in ('sidewalk', 'crossing') or t.get('highway') in ('pedestrian', 'living_street') and t.get('name')) \
+                        or U.distance(shapely.Point(P[k2])) >= PAID_OUT: got_out = True; break
+                if k2 not in par: par[k2] = k; dq.append(k2)
+        out.append((name, (float(c.x), float(c.y)), not got_out, frozenset(reached)))
+    log("stations' paid sides:", len(out), 'platforms walked;', sum(c for _, _, c, _ in out), 'closed by their gates, at',
+        len({n for n, _, c, _ in out if c}), 'stations;', len(gate), 'gate nodes')
+    return out
+
+
 def car_park_ways(road, outlines):
     """A multi-storey car park's drives and levels, which are not walked on their edge (`facts`): the service ways under cover
     (a tunnel tag of any value but no, or covered=yes) in a car park, with no foot tag that people may walk there and no
@@ -499,7 +762,7 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
+                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
 
 
@@ -671,7 +934,7 @@ def runs(vals):
 
 
 class Chain:
-    __slots__ = ('P', 's', 'L', 'wi', 'd', 'keys', 'mk', 'side', 'reason', 'xs', 'splits', 'junk', 'trim', 'pt')
+    __slots__ = ('P', 's', 'L', 'wi', 'd', 'keys', 'mk', 'side', 'reason', 'mreason', 'xs', 'splits', 'junk', 'trim', 'pt')
 
 
 def streets(net, CW, ways, mapped_segs, sign_at):
@@ -685,7 +948,7 @@ def streets(net, CW, ways, mapped_segs, sign_at):
             c = ways[wi][a:b + 1] if d == 1 else ways[wi][a:b + 1][::-1]
             pts.append(c if not pts else c[1:]); wi_ += [wi] * (len(c) - 1); d_ += [d] * (len(c) - 1)
         ch = Chain(); ch.P = np.vstack(pts); ch.s = cum(ch.P); ch.L = ch.s[-1]; ch.wi = np.array(wi_); ch.d = np.array(d_)
-        ch.keys = (vk(*ch.P[0]), vk(*ch.P[-1])); ch.side = {}; ch.reason = {}; ch.xs = []; ch.splits = {1: [], -1: []}; ch.junk = False
+        ch.keys = (vk(*ch.P[0]), vk(*ch.P[-1])); ch.side = {}; ch.reason = {}; ch.mreason = ch.reason; ch.xs = []; ch.splits = {1: [], -1: []}; ch.junk = False
         ch.trim = {}; ch.pt = {}
         if ch.L > 0.05: C.append(ch)
     # where each way runs in which chain, so that a crossing found by road and distance can be placed on its chain
@@ -718,14 +981,17 @@ def streets(net, CW, ways, mapped_segs, sign_at):
     # a footpath beside a street is not inferred where a mapped path runs beside it (it is the footpath), nor where the other
     # carriageway of a divided road runs the other way (the median): tested every SAMPLE metres along each side
     probes, owner, medp, mown = [], [], [], []
+    every = CORNER_OWN == 'mapped' and (CORNER_SEP_FOOT or CORNER_MEDIAN)   # the tests also where no footpath is (`on_mapped`'s)
     for ci, ch in enumerate(C):
-        if not any(x is not None for sg in (1, -1) for x in ch.side[('f', sg)]): continue
+        own = any(x is not None for sg in (1, -1) for x in ch.side[('f', sg)])
+        if not own and not every: continue
         ss = np.arange(SAMPLE / 2, ch.L, SAMPLE) if ch.L > SAMPLE else np.array([ch.L / 2])
         q = np.clip(np.searchsorted(ch.s, ss, 'right') - 1, 0, len(ch.P) - 2)
         p = at(ch.P, ch.s, ss); u = ch.P[q + 1] - ch.P[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; nm = np.column_stack([-u[:, 1], u[:, 0]])
         h = np.array([CW[ch.wi[j]]['w'] / 2 for j in q]); one = np.array([CW[ch.wi[j]]['drive'] != 0 for j in q])
         trav = np.array([CW[ch.wi[j]]['drive'] * ch.d[j] for j in q])
-        ch.reason = {1: np.zeros(len(ss), 'u1'), -1: np.zeros(len(ss), 'u1'), 'ss': ss}
+        ch.mreason = {1: np.zeros(len(ss), 'u1'), -1: np.zeros(len(ss), 'u1'), 'ss': ss}
+        if own: ch.reason = ch.mreason   # else the footpaths' and crossings' tests see none, as before
         for sg in (1, -1):
             a = p + nm * sg * np.maximum(h + COVER_BAND[0], COVER_MID)[:, None]; b = p + nm * sg * (h + COVER_BAND[1])[:, None]
             probes.append(shapely.linestrings(np.stack([a, b], 1))); owner.append(np.column_stack([np.full(len(ss), ci), np.full(len(ss), sg), np.arange(len(ss)), u[:, 0], u[:, 1]]))
@@ -740,7 +1006,7 @@ def streets(net, CW, ways, mapped_segs, sign_at):
             pi, si = STRtree(segs).query(probes, predicate='intersects')
             ok = np.abs((owner[pi, 3:5] * sdir[si]).sum(1)) > COVER_ANGLE
             for i in np.unique(pi[ok]):
-                ci, sg, j = int(owner[i, 0]), int(owner[i, 1]), int(owner[i, 2]); C[ci].reason[sg][j] = 1
+                ci, sg, j = int(owner[i, 0]), int(owner[i, 1]), int(owner[i, 2]); C[ci].mreason[sg][j] = 1
         if medp:
             medp = np.concatenate(medp); mown = np.concatenate(mown)
             cw_segs, cw_dir, cw_way = [], [], []
@@ -753,18 +1019,18 @@ def streets(net, CW, ways, mapped_segs, sign_at):
                 pi, si = STRtree(cw_segs).query(medp, predicate='intersects')
                 ok = (mown[pi, 3:5] * cw_dir[si]).sum(1) < -MEDIAN_ANGLE
                 for i in np.unique(pi[ok]):
-                    ci, sg, j = int(mown[i, 0]), int(mown[i, 1]), int(mown[i, 2]); C[ci].reason[sg][j] = 2
+                    ci, sg, j = int(mown[i, 0]), int(mown[i, 1]), int(mown[i, 2]); C[ci].mreason[sg][j] = 2
     # blocked stretches: gaps of up to two samples between blocked samples are blocked; a lone blocked sample within a chain is not
     for ch in C:
-        if not len(ch.reason): continue
+        if not len(ch.mreason): continue
         for sg in (1, -1):
-            r = ch.reason[sg]; b = r > 0
+            r = ch.mreason[sg]; b = r > 0
             if b.any():
                 for i0, i1, v in runs(b.tolist()):
                     if not v and 0 < i0 and i1 < len(b) and i1 - i0 <= 2: b[i0:i1] = True
                 for i0, i1, v in runs(b.tolist()):
                     if v and i1 - i0 == 1 and 0 < i0 and i1 < len(b): b[i0:i1] = False
-            ch.reason[sg] = np.where(b, np.maximum(r, 1), 0)
+            ch.mreason[sg] = np.where(b, np.maximum(r, 1), 0)
     # junctions, and junctions joined by a short street into one
     parent = {}
     def find(k):
@@ -830,6 +1096,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
     """Turn each chain's sides into lines: footpaths trimmed to meet at the junctions' corners, riding links that taper into
     the junctions' nodes, and the crossings (the junction step's, and one implied at each arm of every junction)."""
     FI, RI, FL, RL = {}, {}, {}, {}
+    net.corner_cand = []; net.corner_out = []; net.corner_kept_n = 0   # CORNER_GUARD's: the corners laid and marked (line, key)
+    # in its build with them; those left out ((middle), key) in the others; those laid as the guard kept them
     for ci, ch in enumerate(C):
         for sg in (1, -1):
             FI[ci, sg] = [] if ch.junk else [[a, z, v, None, None] for a, z, v in intervals(ch, 'f', sg)]
@@ -864,13 +1132,29 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
         if not len(ch.reason): return 0
         r = ch.reason[sg]; return int(r[0] if e == 0 else r[-1])
 
+    def end_mreason(ci, sg, e):   # as end_reason, with the tests made where the chain has no footpath (CORNER_SEP_FOOT, _MEDIAN)
+        ch = C[ci]
+        if not len(ch.mreason): return 0
+        r = ch.mreason[sg]; return int(r[0] if e == 0 else r[-1])
+
+    def near_mapped(ci, sg, e):   # a mapped footway along the side within SEP_REACH of the junction (reason 1 at a sample)
+        ch = C[ci]
+        if not len(ch.mreason): return False
+        ss, r = ch.mreason['ss'], ch.mreason[sg]; k = ss <= SEP_REACH if e == 0 else ss >= ch.L - SEP_REACH
+        return bool((r[k] == 1).any())
+
     def on_mapped(arm):
         """Whether both sides of an arm, where it meets the junction, are walked on mapped footways: tagged
         sidewalk=separate, or a side the bake would give a footpath where the footpath test found a mapped path beside it
-        (reason 1) or the other carriageway (2). Not a side walked on its edge, nor one with no walkers."""
+        (reason 1) or the other carriageway (2). Not a side walked on its edge, nor one with no walkers. CORNER_SEP_FOOT: a
+        side tagged separate only where a mapped footway lies along it near the junction; CORNER_MEDIAN: a divided road's
+        median side, whatever its tags, as walked by no one."""
         ch = C[arm['ci']]; q = 0 if arm['e'] == 0 else len(ch.P) - 2; f = CW[ch.wi[q]]
         for sd in (1, -1):
-            if f['foot']['left' if sd * ch.d[q] > 0 else 'right'] == 'separate': continue
+            if CORNER_MEDIAN and end_mreason(arm['ci'], sd, arm['e']) == 2: continue
+            if f['foot']['left' if sd * ch.d[q] > 0 else 'right'] == 'separate':
+                if CORNER_SEP_FOOT and not near_mapped(arm['ci'], sd, arm['e']): return False
+                continue
             if ch.side[('f', sd)][q] is not None and end_reason(arm['ci'], sd, arm['e']) in (1, 2): continue
             return False
         return True
@@ -892,14 +1176,21 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
             nxt = next((seq[(i + j) % len(seq)] for j in range(1, len(seq)) if have[seq[(i + j) % len(seq)]]), None)
             if nxt is None or nxt[1] != 'right': continue
             a, b = info[n], info[nxt[0]]
-            if a is b and (CORNER_OWN is False or (CORNER_OWN == 'mapped' and all(on_mapped(o) for o in info if o is not a))):
-                continue   # its own two sides (on, as before)
+            if a is b and CORNER_OWN is False: continue   # its own two sides (on, as before)
+            own_out = a is b and CORNER_OWN == 'mapped' and all(on_mapped(o) for o in info if o is not a)
+            if own_out and not CORNER_GUARD: continue
             ia, ib = touching(a['ci'], a['left'], a['e']), touching(b['ci'], b['right'], b['e'])
             ca, cb = C[a['ci']], C[b['ci']]
             la = outward(FL[a['ci'], a['left']], ca.s, ca.L, a['e'], CORNER_REACH + 5)
             lb = outward(FL[b['ci'], b['right']], cb.s, cb.L, b['e'], CORNER_REACH + 5)
             la, lb = clean(la), clean(lb)
             if la is None or lb is None: continue
+            key = None
+            if own_out:   # CORNER_GUARD: laid and marked in its first build; in the second, left out unless the guard kept it
+                key = (vk(*ctr), round(a['ang'], 3))
+                if not CORNER_PROBE:
+                    if key not in CORNER_KEPT: net.corner_out.append((tuple((la[0] + lb[0]) / 2), key)); continue
+                    net.corner_kept_n += 1; key = None
             try: hit = shapely.intersection(shapely.linestrings(la), shapely.linestrings(lb)) if a is not b else None
             except shapely.errors.GEOSException: hit = None
             pts = shapely.get_coordinates(hit) if hit is not None and not hit.is_empty else np.zeros((0, 2))
@@ -918,12 +1209,12 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
                     done = True
             if not done:
                 pa, pb = la[0], lb[0]; g = float(np.hypot(*(pa - pb)))
-                if g < 0.5:
+                if g < 0.5 and key is None:
                     m = tuple((pa + pb) / 2)
                     for arm, iv in ((a, ia), (b, ib)):
                         if arm['e'] == 0: iv[3] = m
                         else: iv[4] = m
-                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib)); a['joined'].add(a['left']); b['joined'].add(b['right'])
+                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib, key)); a['joined'].add(a['left']); b['joined'].add(b['right'])
         # a footpath that meets no other at the junction stops where the street it meets has its own footpaths
         for arm in info:
             others = [CW[C[o['ci']].wi[0 if o['e'] == 0 else -1]]['w'] / 2 for o in info if o is not arm]
@@ -993,13 +1284,14 @@ def facts(box=None):
     OPEN = opened_links(S['road']) - LINK_KEPT if LINK_FOOT else set()
     if LINK_KEPT: log('links kept walked as before, as footpaths beside them would cut something off:', len(LINK_KEPT))
     CARRY = carried_sidewalks(S['road']) if CARRY_SIDEWALK else {}
+    LB = laid_below(S['road'], say=True) if LEVEL_BURIED else set()
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
         if box is not None and not box.intersects(g): continue
         oid, t = pt; co = shapely.get_coordinates(g)
         if len(co) < 2: continue
         k = rid.get(id(g)); deck = k is not None and ('r', k) in S['PROF']
-        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (LEVEL_BURIED and not br and below(t)); br = bool(br) or deck
+        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (not br and oid in LB); br = bool(br) or deck
         if c <= 6:
             if svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('area') == 'yes': continue
             bike, foot = t.get('bicycle'), t.get('foot')
@@ -1349,17 +1641,32 @@ def build(box=None):
     """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development.
     With LINK_FOOT, the links `link_guard` finds would cut something off with footpaths beside them are walked as before: the
     network is built a second time with those links kept (LINK_KEPT). With KERB_GUARD, the joins along the kerb that
-    `kerb_guard` finds the carry should not have refused are kept in that second build too (KERB_KEPT)."""
-    LINK_KEPT.clear(); KERB_KEPT.clear()
+    `kerb_guard` finds the carry should not have refused are kept in that second build too (KERB_KEPT), and with CORNER_GUARD
+    the corners `corner_guard` finds CORNER_OWN 'mapped' should not leave out (CORNER_KEPT): its first build lays them all, as
+    first build leaves them all out; a second lays them all, as CORNER_OWN on (CORNER_PROBE), with the links and joins the other
+    guards keep; the guard compares the two, and the third build leaves out the rest."""
+    global CORNER_PROBE
+    LINK_KEPT.clear(); KERB_KEPT.clear(); CORNER_KEPT.clear()
+    guard = KERB_GUARD and LOOSE_KERB == 'carry'; cguard = CORNER_GUARD and CORNER_OWN == 'mapped'
     net = build_once(box)
-    guard = KERB_GUARD and LOOSE_KERB == 'carry'
-    if not LINK_FOOT and not guard: return net
+    if not LINK_FOOT and not guard and not cguard: return net
     kept, rep = link_guard(net) if LINK_FOOT else (set(), None)
     kk, krep = kerb_guard(net) if guard else (set(), None)
-    if kept or kk:
-        net = None; LINK_KEPT.update(kept); KERB_KEPT.update(kk); net = build_once(box)
+    ck, crep, cand = set(), None, 0
+    if cguard:
+        go, out = WalkGraph(net), net.corner_out; cand = len(out); net = None
+        LINK_KEPT.update(kept); KERB_KEPT.update(kk); CORNER_PROBE = True
+        try: gi = WalkGraph(build_once(box))
+        finally: CORNER_PROBE = False
+        ck, crep = corner_guard(gi, go, out); gi = go = None
+    if kept or kk or ck or cguard:
+        net = None; LINK_KEPT.update(kept); KERB_KEPT.update(kk); CORNER_KEPT.update(ck); net = build_once(box)
     if LINK_FOOT: net.report['links kept walked'] = rep; net.stats['links kept walked as before'] = len(kept)
     if guard: net.report['kerb guard'] = krep; net.stats['loose joins along a carriageway the guard keeps'] = len(kk)
+    if cguard:
+        net.report['corner guard'] = crep; net.stats["corners across a street's own mouth 'mapped' would leave out"] = cand
+        net.stats["of them kept by the guard"] = len(ck); net.stats["of them laid in the last build, as kept"] = net.corner_kept_n
+        net.stats["of them left out in the last build"] = len(net.corner_out)
     return net
 
 
@@ -1434,15 +1741,16 @@ def build_once(box=None):
             p1 = kerb_point(C, FL, FI, CW, a1['ci'], a1['right'], a1['sc']); p2 = kerb_point(C, FL, FI, CW, an['ci'], an['left'], an['sc'])
             net.add([p1, p2], attrs('crossing', True, False, 0, crossing='unmarked', lit=f['lit'], width=3.0), ('g',), ('x', f['oid'], 6, wpos(w1, C[a1['ci']], a1['sc'])))
         else:
-            _, a, ia, b, ib = cn; ca, cb = C[a['ci']], C[b['ci']]
+            _, a, ia, b, ib, key = cn; ca, cb = C[a['ci']], C[b['ci']]
             ends = []
             for arm, iv, sd in ((a, ia, a['left']), (b, ib, b['right'])):
                 ch = C[arm['ci']]
                 if arm['e'] == 0: ends.append(np.asarray(iv[3]) if iv[3] is not None else at(FL[arm['ci'], sd], ch.s, iv[0])[0])
                 else: ends.append(np.asarray(iv[4]) if iv[4] is not None else at(FL[arm['ci'], sd], ch.s, iv[1])[0])
             f = CW[ca.wi[0 if a['e'] == 0 else -1]]
-            net.add(ends, attrs('footpath', True, False, 0, width=ia[2][2], lit=f['lit'], beside={'class': f['c'], 'side': ia[2][4]}),
-                    ('g',), ('c', f['oid'], 7, vk(*ends[0])))
+            li = net.add(ends, attrs('footpath', True, False, 0, width=ia[2][2], lit=f['lit'], beside={'class': f['c'], 'side': ia[2][4]}),
+                         ('g',), ('c', f['oid'], 7, vk(*ends[0])))
+            if key is not None and li is not None: net.corner_cand.append((li, key))
     # mapped paths
     sign = {vk(x, y): tg for x, y, hw, tg in S['sign'] if hw in ('crossing', 'traffic_signals')}
     MLI = {}
@@ -1549,8 +1857,8 @@ def attach_ends(net, reach):
         if level(L) != level(T) or (L.src[0] == 'w' and T.src[0] == 'w'): continue
         d = float(shapely.line_locate_point(G[g_], P[p_])); tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0]
         dd = float(np.hypot(*(tp - L.c[e])))
-        if dd < 1e-6: continue
         tl = float(shapely.length(G[g_]))
+        if dd < 1e-6 and (not ENDS_ON_LINE or d < 0.05 or d > tl - 0.05 or any(math.dist(q, tp) < 0.05 for _, q in T.splits)): continue
         tp = T.c[0].copy() if d < 0.05 else T.c[-1].copy() if d > tl - 0.05 else tp
         rank = (round(dd, 4), vk(*tp[:2]), repr(T.src))
         if (i, e) not in best or rank < best[(i, e)][0]: best[(i, e)] = (rank, g_, d, tl, tp)
@@ -1835,6 +2143,63 @@ def kerb_guard(net):
     return keep, rep
 
 
+def corner_guard(gi, go, out):
+    """CORNER_GUARD: which of the corners across a street's own mouth that CORNER_OWN 'mapped' leaves out to keep, from the
+    walking graphs of the network built with them all laid (gi) and with them all left out (go; out: each corner's middle and
+    key), compared as the reader's check compares two cities. A link of gi's gone from go with an end within CORNER_NEAR of a
+    corner left out (the nearest is its corner) gives its places: its ends found in both (matched by where they lie, to the
+    tiles' 1/16 m). A place on gi's main walking piece and off go's keeps its corner; so does one from which a walk to a node
+    within CORNER_WALK in gi is more than CORNER_DETOUR metres longer in go, or no longer reached. -> ({key}, a report: for
+    each kept, ((latitude, longitude) of the place, metres longer or None, why: 'cut off' where a place or a node it
+    reaches is on gi's main piece and off go's, 'not reached within CORNER_DETOUR more' where a node is beyond that in go, or
+    'a longer walk')))"""
+    from scipy.spatial import cKDTree
+    import geo as G_
+    if not out: return set(), []
+    ki_ = [(int(a), int(b)) for a, b in np.round(gi.XY * 16).astype(np.int64).tolist()]
+    ko_ = [(int(a), int(b)) for a, b in np.round(go.XY * 16).astype(np.int64).tolist()]
+    ki = {q: u for u, q in enumerate(ki_)}; ko = {q: u for u, q in enumerate(ko_)}
+    def edges(g, K): return {(min(K[g.A[k]], K[g.B[k]]), max(K[g.A[k]], K[g.B[k]]), round(g.LEN[k], 1))
+                             for k in range(len(g.A)) if k not in g.gone and g.A[k] < g.nn and g.B[k] < g.nn}
+    gone = sorted(edges(gi, ki_) - edges(go, ko_))
+    ct = cKDTree(np.array([m for m, _ in out], float)); best = {}
+    if gone:
+        E = np.array([(a, b) for a, b, _ in gone], float) / 16
+        da, ja = ct.query(E[:, 0]); db, jb = ct.query(E[:, 1])
+        for (a, b, _), d, j in zip(gone, np.minimum(da, db).tolist(), np.where(da <= db, ja, jb).tolist()):
+            if d > CORNER_NEAR: continue
+            for q in (a, b):
+                if q in ki and q in ko and (q not in best or d < best[q][0]): best[q] = (d, int(j))
+    def pieces(g):
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        live = [k for k in range(len(g.A)) if k not in g.gone and g.A[k] < g.nn and g.B[k] < g.nn]
+        A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+        _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+        return lab, int(np.argmax(np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1)))
+    (li, mi), (lo_, mo) = pieces(gi), pieces(go)
+    keep, rep = set(), []
+    for q, (_, j) in sorted(best.items()):
+        key = out[j][1]
+        if key in keep: continue
+        if li[ki[q]] == mi and lo_[ko[q]] != mo: worst, why = math.inf, 'cut off'
+        else:
+            worst = None; cut = False; din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR)
+            for v, dv in din.items():
+                w = ko.get(ki_[v])
+                if w is None: continue
+                more = dout.get(w, math.inf) - dv
+                if more > CORNER_DETOUR and (worst is None or more > worst): worst = more
+                if more == math.inf and li[v] == mi and lo_[w] != mo: cut = True
+            why = 'cut off' if cut else 'not reached within CORNER_DETOUR more' if worst == math.inf else 'a longer walk'
+        if worst is not None:
+            keep.add(key); lo, la = G_.inv(q[0] / 16, q[1] / 16)
+            rep.append(((round(float(la), 5), round(float(lo), 5)), None if worst == math.inf else round(worst, 1), why))
+    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(out), 'from', len(best), 'places',
+        collections.Counter(r[2] for r in rep))
+    return keep, rep
+
+
 def link_guard(net):
     """The links LINK_FOOT gave footpaths (net.was_walked's, and every link with footpaths of its own: src 'f') that cut
     something off: one whose new footpaths stand off the main walking piece, in part or whole, or whose edges, walked before,
@@ -2085,21 +2450,30 @@ def buried_up(net, g):
     """BURIED_UP: each piece off the main walking piece holding a mapped way wholly below the street (`below`) joined to the main
     piece where a station's entrance is: from the piece's node nearest the entrance to the entrance's node (a marked node on the
     main piece within 3.5 m of an `entrance` stop), the nearest such entrance within BURIED_REACH, by a link laid in a tunnel (no
-    walker drawn on it), as a lift's shaft is, its source a stop's connector's: ('s', the entrance's id, 12, 0).
-    -> dict(joined=[(piece m, link m, (lat, lon) of the entrance)], unjoined=[(piece m, (lat, lon) of its first node)])"""
+    walker drawn on it), as a lift's shaft is, its source a stop's connector's: ('s', the entrance's id, 12, 0). With
+    BURIED_PAID a piece that holds a way of a station's paid side closed by its gates (S['PAID'], `paid_sides`) is not joined.
+    -> dict(joined=[(piece m, link m, (lat, lon) of the entrance)], unjoined=[(piece m, (lat, lon) of its first node)],
+            paid=[(piece m, (lat, lon) of the entrance it would have been joined to, the station)])"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
     import geo as G_
-    BELOW = {r[16][0] for r in S['road'] if below(r[16][1])}
+    BELOW = laid_below(S['road'])
     live = [k for k in range(len(g.A)) if k not in g.gone]
     A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
     _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
     km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    PW = {}   # a way of a station's paid side closed by its gates -> the station
+    if BURIED_PAID:
+        for name, _, closed, ws in (S.get('PAID') or {}).get('stations', []):
+            if closed: PW.update((w, name) for w in ws)
     held = collections.defaultdict(float)   # piece -> metres of ways below the street
+    paid = {}                               # piece -> the station whose paid side it holds a way of
     for k in live:
         L = net.lines[g.LINE[k]] if g.LINE[k] >= 0 else None
-        if L is not None and L.src[0] == 'w' and L.src[1] in BELOW and lab[g.A[k]] != main: held[int(lab[g.A[k]])] += g.LEN[k]
+        if L is None or L.src[0] != 'w' or lab[g.A[k]] == main: continue
+        if L.src[1] in BELOW: held[int(lab[g.A[k]])] += g.LEN[k]
+        if L.src[1] in PW: paid.setdefault(int(lab[g.A[k]]), PW[L.src[1]])
     ents = [(x, y, sid) for sk, x, y, co, sid, tg in S.get('stop') or [] if sk == 'entrance']
     on_main = np.flatnonzero((lab[:g.nn] == main) & np.asarray(g.mark[:g.nn], bool))
     kd = cKDTree(g.XY[on_main]) if len(on_main) else None
@@ -2112,7 +2486,7 @@ def buried_up(net, g):
     nodes = collections.defaultdict(list)
     for u in range(g.nn):
         if int(lab[u]) in held: nodes[int(lab[u])].append(u)
-    out = dict(joined=[], unjoined=[])
+    out = dict(joined=[], unjoined=[], paid=[])
     def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
     for pc in sorted(held, key=lambda c_: -held[c_]):
         us = nodes[pc]; m = round(float(sum(g.LEN[k] for k in live if lab[g.A[k]] == pc)), 1)
@@ -2123,11 +2497,15 @@ def buried_up(net, g):
                 if np.isfinite(d_) and (best is None or d_ < best[0]): best = (float(d_), u, E[int(q_)])
         if best is None: out['unjoined'].append((m, ll(g.XY[us[0]]))); continue
         d_, u, (x, y, sid, v) = best
-        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0), ('t',), ('s', sid, 12, 0))
+        if pc in paid: out['paid'].append((m, ll(g.XY[v]), paid[pc])); continue
+        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0, tunnel=True), ('t',),
+                ('s', sid, 12, 0))   # with the tunnel flag, so no walker is drawn on it (city8's had none)
         out['joined'].append((m, round(d_, 1), ll(g.XY[v])))
     net.stats['pieces below the street joined up to an entrance'] = len(out['joined'])
     net.stats['pieces below the street with no entrance near'] = len(out['unjoined'])
-    log('pieces below the street joined up to a station entrance:', len(out['joined']), out['joined'][:20], '; none near:', out['unjoined'][:20])
+    net.stats["pieces below the street left apart on a station's paid side"] = len(out['paid'])
+    log('pieces below the street joined up to a station entrance:', len(out['joined']), out['joined'][:20], '; none near:', out['unjoined'][:20],
+        "; left apart on a station's paid side:", out['paid'])
     return out
 
 
@@ -2469,6 +2847,8 @@ def finish(net, inside=None):
         if r: chk['links that rise to meet a deck' if r == 'deck' else 'links that rise or fall to meet a line at another height'] += 1; continue
         if dev > 0.3: chk['links more than 0.3 m from what they are drawn on'] += 1; worst.append((round(dev, 2), a['src']))
         chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
+    if BELOW_FLAG and 'road' in S:
+        net.report['below'] = below_street(tiles); net.stats.update({f'below: {k}': v for k, v in net.report['below'].items()})
     if TWINS: net.report['twins'] = drop_twins(tiles); net.stats.update({f'twins: {k}': v for k, v in net.report['twins'].items()})
     # an id is unique within its tile
     clash = 0
@@ -3728,6 +4108,7 @@ if __name__ == '__main__':
         ST, OUT = sys.argv[2], sys.argv[3]
         S = pickle.load(open(ST, 'rb')); box = inside = None
         if PLAZA_SPINE and 'PLAZA_TAGS' not in S: S['PLAZA_TAGS'] = plaza_tags(S['GEO'])   # a state written before they were kept
+        if BURIED_UP and BURIED_PAID and 'PAID' not in S: S['PAID'] = paid_sides(S['GEO'])
         if len(sys.argv) > 4:
             from geo import fwd
             s_, w_, n_, e_ = map(float, sys.argv[4].split(','))

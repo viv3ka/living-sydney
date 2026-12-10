@@ -242,6 +242,36 @@ class AttachEnds(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class EndsOnLine(unittest.TestCase):
+    """An implied crossing whose end the bake puts on a slanted footpath's line, 1 m past the footpath's end on the other side
+    (as `kerb_point` does): exact arithmetic finds the end off the line, so `node_crossings` does not cut the footpath there.
+    ENDS_ON_LINE: `attach_ends` cuts it, as it would an end 0.1 mm or more off; off, as before, it does not."""
+    def run_(s, on, also_cut=False):
+        from unittest import mock
+        F = np.array([(0.0, 0.0), (30.3, 7.1), (61.7, 9.9)]); p = paths.at(F, paths.cum(F), 11.0)[0]
+        s.assertFalse(shapely.Point(p).intersects(shapely.LineString(F)))   # the case: on the line to 1e-15 m, yet not on it
+        q = next(p + v for v in ((2.4, -10.4), (-2.4, 10.4)) if not shapely.LineString([p + v, p]).intersects(shapely.LineString(F)))
+        net = paths.Net()   # the crossing comes from the side its end lies on, so it meets the footpath nowhere by exact arithmetic
+        net.add(F, paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+        net.add([q, p], paths.attrs('crossing', True, False, 0), ('g',), ('x', 2, 6, 0))
+        if also_cut: net.split(0, tuple(p))
+        with mock.patch.object(paths, 'ENDS_ON_LINE', on), mock.patch.object(paths, 'log', lambda *a: None):
+            paths.node_crossings(net); paths.attach_ends(net, 0.3)
+        return net
+
+    def test_on_the_footpath_is_cut_where_the_crossing_ends(s):
+        net = s.run_(True)
+        s.assertEqual(len(net.lines[0].splits), 1)
+        s.assertLess(math.dist(net.lines[0].splits[0][1], net.lines[1].c[-1]), 1e-6)
+
+    def test_off_as_before(s):
+        s.assertEqual(len(s.run_(False).lines[0].splits), 0)
+
+    def test_not_cut_twice(s):
+        s.assertEqual(len(s.run_(True, also_cut=True).lines[0].splits), 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class CoverInsideTheKerb(unittest.TestCase):
     """A footway mapped 2 m inside A Street's north kerb, east of C Street (120 to 190 m east): the bake takes it for the
     street's footpath there and infers none beside it. A Street's south side there, and C Street, with no footway mapped,
