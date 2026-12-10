@@ -35,7 +35,9 @@ kept figure, and the pair is matched by network, city and a digest of the model'
 mutants now fail, a kept section with no link within 2 m stops the run, and the fade's sizes stand in
 `parameters.json`. Leaving out the fit's sites within 400 m of Parkville, Arden and Anzac takes 13 walking sites, all by
 Parkville and Arden, and moves `bake23`'s mean from 1.4895 to 1.4295, which the kept rule writes as 1.4 over a kept 1.6;
-the score on the 123 that stay does not move. Four things are the orchestrator's (the section's last list).
+the score on the 123 that stay does not move. On the orchestrator's word those sites stay out by a rule: a site within
+400 m of an entrance of a station `parameters.json` lists as missing (Parkville, Arden, Anzac) is held out of the fit
+and the knots. C's Southern Cross Bridge count is merged (ef96940). `bake24` waits for `city9`.
 
 Round thirteen builds the orchestrator's four items on the review of round twelve, measures them on `bake22`'s cached
 loads and on `city7`, and writes them on N's eighth network as `bake23-city8`, on two seeds in both cities, proved by the
@@ -314,6 +316,9 @@ on over its hours had nothing under it at scale one in that seed either, and its
 - The pair is matched by network, city and the model's code. A bake runs from a `git archive`, which keeps no record
   of its commit, so the code is a digest of `model.py` and `modellib`'s modules (`code_version`, `sha256:` and twelve
   hex digits), which one commit always gives. The second seed stops unless the first is recorded with all three.
+  The digest is the pair's key, for the sentence's figure (`sentenceFigure.<city>.seeds`, `lastBake`) and for the
+  pulls (`pullUnder.<city>.seeds`) alike: the orchestrator's word after round fourteen, since it names what ran even
+  from an archive.
 
 With mend 2 the order of runs is enforced: seed 1 `--parameters --stage fit`; seed 2 `--parameters`, which judges the
 figure and completes the pulls' pair; then seed 1 written without `--parameters`. Seed 1 written before seed 2's run
@@ -367,11 +372,42 @@ lowered `bake23`'s mean by 0.049.
 ### For the orchestrator, after round fourteen
 
 1. **`bake24` on N's ninth network.** It runs in the order of item 3 and waits for your word on `city9`.
-2. **The code's commit is a digest.** A `git archive` carries no commit; `code_version` stands for it. If the commit
-   itself is wanted, the bake's command must hand it in.
+2. **The code's commit is a digest.** A `git archive` carries no commit; `code_version` stands for it.
 3. **The three new stations.** Leaving out their 13 walking sites moves the figure to 1.43 and the score on the rest by
-   nothing. Whether they stay out until N's network holds the stations is yours; nothing was changed.
-4. Still open: C's Southern Cross Bridge, which you send.
+   nothing.
+4. C's Southern Cross Bridge, which you send.
+
+Items 2 to 4 are settled in the next section.
+
+### After the orchestrator's word on round fourteen (10 December 2026)
+
+The orchestrator's answers: `city9` is being rebaked and checked, and `bake24` waits for it; the code's digest is the
+pair's key (item 3 above); the three new stations' sites stay out of the fit, by a rule; and C's table goes into `bake24`.
+
+**Sites near a station the model lacks (352158e, 2af88df).** `parameters.json`'s `model.stationsMissing.melbourne`
+names Parkville, Arden and Anzac, each with the reason "opened 30 November 2025; no open patronage per station yet (S,
+10 December 2026)" and its entrances: the timetable's (Transport Victoria's GTFS schedule, `ptv-gtfs`, each station's
+children of location type 2; CC BY 4.0) and the entrance nodes of its OpenStreetMap stop area (ODbL 1.0), 18, 3 and 17
+of them, those of `d27/tunnel/entrances.json`. The reach, 400 m, stands beside them. Town Hall and State Library are not
+listed: their riders were at Flinders Street and Melbourne Central before the tunnel, which the model has. Right after
+matching, before the knots are read, `run` marks each site whose point or any point of its count line lies within the
+reach of an entrance (`fit.near_missing`, in the model's grid), and `fit.held_out` gives it "near a station the model
+lacks" after every reason chosen before it. It is out of the fit and the knots, tested as its own set, and corrects the
+week as any count does, so the page keeps the counts at Grattan Street and Arden. (The measure had kept those sites out
+of the test and the correction as well; the fit, the knots, the scale and the figure are the same either way.) The
+report lists every site within reach (`stationsMissing`), and a bake's record of `parameters.json` keeps the list.
+
+On Melbourne's counts the rule takes the measure's sites, read as matching leaves them (a section of several count
+lines keeps its first line's point), but one: count line 59669 on Grattan Street East's path, 399.2 m from the entrance
+in the measure's spherical metres and 400.05 m in the model's ellipsoidal grid. It is kept out already as counted on too
+few days, so the fit loses the same 13 walking and 6 riding sites (`d27/sm14.py`).
+Seven mutants of the rule, among them an exclusive reach and the mark read before the held-out sets chosen before it,
+each fail a test (`d27/mut14.py`, S1 to S7).
+
+**C's Southern Cross Bridge (06568be).** C's ef96940 is merged, not copied: it is the one commit C's branch holds beyond
+this branch's history, and it merges cleanly. It brings `counts.json`, where count line 49131's `on` is now path from
+the City's own line name, and the fix to `counts_melbourne.py` with its tests. Its riding count is no longer kept out
+as riders on a crossing and may enter the riding fit in `bake24`. 252 tests pass at 2af88df.
 
 ## Round thirteen
 
