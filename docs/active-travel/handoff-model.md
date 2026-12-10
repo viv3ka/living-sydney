@@ -20,9 +20,21 @@ joins as they stand and the twins by kind, `bake20-city5` and `bake20-city5-seed
 `bake22-city7` and `bake22-city7-seed2`) and of N's eighth (`.geo/<city>/movement/city8-pristine`, Melbourne
 ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake23-city8-seed2` and
 `bake23-city8-fit`). The bakes' results are round thirteen's code (7bf1f07) on N's eighth network; round fourteen's code
-(7cde91d) waits for N's ninth, and the earlier runs' results are kept below for the record.
+(7cde91d) and round fifteen's (0437907) wait for N's tenth, and the earlier runs' results are kept below for the
+record.
 
 ## In short
+
+Round fifteen builds the orchestrator's six mends on the review of round fourteen, unbaked until `city10` is confirmed.
+The people a stop sets down begin their walks about a centre at the stop's joins: on `city8` the 32 m join up at Flinders
+Street carries 379 of those walks a weekday at scale one, where round fourteen's code laid 28,405, and the tunnel link
+none. A station's marks keep their joins at any level, so against `bake23`'s code no station's joins change; tram and
+bus stops keep round fourteen's joins to the street. The pair's key is the network, the city, the code read as syntax
+trees over the modules the run loads with the C it compiles, and the inputs (the city's frame, its counts, sections,
+count lines, classes and totals, and `parameters.json`'s settings): the review's six harmless changes leave it alone and
+its ten real ones change it. A write closes the pair, and seed 2 records its figure and its pulls together or neither.
+A camera is held out whole: sensor 11219 at Grattan and Swanston Streets, twelve lines, for Parkville. The review's
+survivors and 26 mutants of this round's code each fail a test.
 
 Round fourteen builds the orchestrator's five mends on the review of round thirteen, unbaked until N's ninth network is
 confirmed. A trip end joins only nodes with a link out of a tunnel: on `city8` 44 of Melbourne's origins of the walks
@@ -255,6 +267,146 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round fifteen
+
+The orchestrator's six mends on the review of round fourteen (10 December 2026), built in 6205609, cbabc0e, 207105a,
+194e56e, 201ed7a and 0437907, measured on `city8-pristine` from `d27/r15`. 268 tests pass at 0437907. Each change's
+tests failed on the code before it. No network was baked: `bake24` runs on N's tenth network and waits for the
+orchestrator's word on `city10`. Nothing was pushed.
+
+### 1. A stop's riders start at the stop (6205609)
+
+The walks about a centre take their people from the cells and the stops apart. A cell sends its jobs and its shops' and
+places to eat's visits from its centre, joined as before (`Inputs.centre_cells`); each stop in an inner cell sends its
+alightings from the stop's joins, as the walks to and from that stop join it (`stop_joins`: a station's marks, a tram or
+bus stop's join, `loads.centre_origins`). The walks' destinations do not change. The rate counts a cell and its stops
+once (`cell_of`). The loads' cache key names the change (`stopsAtTheirJoins`), so the walks about a centre are laid
+afresh. The test sets a station's mark in a cell of jobs: the station's people leave from the mark, the cell's from the
+cell's joins.
+
+On `city8` Melbourne's walks about a centre now start from 48,292 cells and 18,846 stops. The trace of round fourteen's
+review at Flinders Street (`d27/r15/trace15.py`, the walks about a centre alone, eight draws, a weekday at scale one and
+at `bake23`'s fitted scale, 2.5399):
+
+| Link | 7cde91d | cbabc0e | cbabc0e at 2.5399 |
+|---|---|---|---|
+| the 32 m join up at Flinders Street (0_-1:702010686) | 28,405 | 379 | 964 |
+| the tunnel link (0_-1:1324514198) | 0 | 0 | 0 |
+| a link a fare gate stands on | 33,781 | 3,000 | 7,619 |
+| the 45 m link the bake laid across the gate line (0_-1:1612950120) | 4,244 | 514 | 1,305 |
+| a link on Flinders Street's paid side | 6,287 | 4,611 | 11,711 |
+| the steps at City Square (0_-1:610413085) | 2,565 | 1,362 | 3,458 |
+| the 28.5 m join up at Town Hall (0_-1:421502104) | 3,311 | 1,808 | 4,591 |
+
+At `bake23`'s scale the cell at the Flinders Street corner put 71,973 on the 32 m join under 7cde91d and puts 526 now;
+the station's people put 170 there, 2,898 on the gate's link and 7,821 on the paid side.
+
+### 2. A station's marks keep their joins at any level (cbabc0e)
+
+A station's or a wharf's marks join wherever they lie, in a tunnel or not (`attach_marked(any_level=True)`); tram and
+bus stops and every other trip end keep mend 1 of round fourteen. `assign.JOINS` says so, and every load's key with it.
+The test sets a station's mark on a passage in a tunnel: it is joined, and a tram stop's mark there is passed by.
+
+The stops whose joins change after both mends, on `city8` with the joins rule on (`d27/r15/compare15.py`, every stop in
+`compare15-CITY.out`), with their boardings and alightings a weekday:
+
+- **Against `bake23`'s code (7bf1f07).** No station or wharf. Melbourne: 2 tram stops, RMIT University/Swanston St
+  (2,795; its one join, below the street, gives way to four, the nearest 3 m off) and Flagstaff Station/La Trobe St
+  (352), and 1 bus stop, Watsonia Station (42). Sydney: 8 tram stops (53,258: Central Chalmers Street 28,312, Town Hall
+  17,426, Pyrmont Bay 2,819, John Street Square 1,529, Dulwich Hill 1,001, Bank Street 949, Dulwich Grove 622,
+  Leichhardt North 601) and 21 bus stops (21,101: Parramatta Station Stand B3 9,338, QVB York St Stand E 5,567, Wynyard
+  York St Stand L 1,646, Chatswood Stand A 1,627, Pyrmont Bay Murray St 1,069, the rest under 520). Eleven of Sydney's
+  joined a node below the street at the stop and now join the street, the nearest 1 to 48 m off: QVB's Stand E 48 m,
+  Leichhardt North 15 m, Prairiewood's two 15 and 19 m, Macarthur Square 16 m.
+- **Against round fourteen's code (7cde91d).** Only stations, each a mark below the street joined again. Melbourne: 10
+  (93,322: Parliament 49,414, Glenferrie 14,145, Blackburn 7,836, Jolimont-MCG 6,451, Ginifer 3,940, Auburn 3,624,
+  Boronia 3,034, Bell 2,490, Middle Gorge 1,440, Chatham 947). Sydney: 18 (756,851: Central 173,101, Town Hall 145,000,
+  Wynyard 105,495, Martin Place 74,189, Chatswood 67,660, Strathfield 44,919, Circular Quay 44,396, Victoria Cross
+  29,345, North Sydney 19,642, Rhodes 17,651, Eastwood 13,166, Edmondson Park 8,400, Lewisham 4,258, Wollstonecraft
+  3,602, Beverly Hills 3,206, Beecroft 2,284, Mount Kuring-gai 400, Lapstone 137).
+
+Every stop with riders joins at least one node in both cities.
+
+### 3. The pair's key reads the inputs, not the text (194e56e)
+
+The key is the network, the city, the code and the inputs (`figure_bake`), read once a run and recorded with each
+seed's figure and pulls.
+
+- **The code** (`code_version`): `model.py` and every module it imports at any depth, under `tools/movement` and
+  `tools/bake` (modellib, endslib, `ptile.py` and `codec.py`), with `modellib/_accum.c`; a file no module imports is
+  left out (`code_files`, sorted by path). A module is read as its syntax tree without docstrings and without the words
+  of a `parameters.json` line (`assumed`'s why, src, unit and note, a dict's string under those keys, the `*_SRC` and
+  `*_UNIT` texts); the C without comments and blank lines (`code_text`). The Python version's major and minor go in, as
+  a syntax tree's form is its version's.
+- **The inputs** (`inputs_version`): the city's frame (`shared/cities/CITY.json`'s centre and bounds), the city's
+  counts, kept sections, count lines, kept classes, totals, visitors and the trip ends' two manifests, with Melbourne's
+  totals, each parsed, and `parameters.json` but for the model section's records (`params.settings`: every other
+  section, and `stationsMissing`, which is kept by hand).
+
+The review's six changes that cannot change a result leave the key alone; a change of content in each of its ten
+changes it, as does one in `model.py` and in a modellib module; the records the pair writes do not. The review's
+stand-ins for the ten (a trailing newline or a comment) change no content and leave the key alone
+(`d27/r15/digest15.py`). `FIGURE_SRC` and `parameters.json`'s two sentence figures say the key is read by content from
+round fifteen. A `parameters.json` record written by 7bf1f07 carries no `inputs`, so `bake24`'s seed 2 needs seed 1 run
+afresh with `--parameters`, as the order is anyway.
+
+### 4. A pair is closed once it is written (201ed7a)
+
+- A write (stage `write` or `all`, not a box) marks the pair it takes, `pullUnder.<city>.written`, before its tiles are
+  laid (`params.mark_written`). Seed 2 with `--parameters` on a written pair stops before it fits. To judge again both
+  seeds run afresh: seed 1's `--parameters` run writes the record anew, without the mark.
+- A run's records come after its fit loop, the figure and the pulls together (`sentence_figure(record=False)`). Seed
+  2's are made only where seed 1's model under the counts is recorded with this key for these very counts
+  (`params.under_seed`); else it stops with `parameters.json` as it was, at any stage.
+
+The tests run `model.run` through order14's cases 6 and 10. Case 6: the pair written by both seeds; seed 2 again with
+`--parameters` stops at `all` and at `fit`, the file unchanged; every write holds the kept figure and the recorded pulls;
+seed 1 afresh opens the pair. Case 10: seed 2 on another list of counts stops at `fit` and `all`, the file unchanged; on
+the same list it judges.
+
+### 5. A camera is held out whole (207105a)
+
+`count-lines.json` gives each count line of Melbourne's transport activity counts its sensor (`sensors`, the archive's
+SensorId as C downloaded it, CC BY 4.0: 219 lines, 58 sensors, one SensorId a line in every row), and `counts.load` sets
+it on the sites. `fit.near_missing` measures each line as loaded, by its point and its count line, before matching joins
+lines into sections, and holds a sensor out whole where any of its lines lies within the reach, each site marked with the
+station of the sensor's nearest line; a site of no sensor stands alone. `fit.hold_sections` holds a section where any of
+its lines is held. The report's rows add the sensor. Sensor 11219, Grattan Street East at Swanston Street, holds twelve
+lines, 59658 to 59669; its nearest lie at 399.94, 400.05 and 400.22 m, and all twelve are held for Parkville. On
+Melbourne's counts the rule now holds 113 lines as loaded, which match as the measure's 74 sites, the fit losing the
+same 13 walking and 6 riding sites (`d27/r15/sm15.py`). Two sensors reach past 400 m: 11218 takes Abbotsford Street's
+east crossing (405 and 407 m) for Arden, and 10720, Grattan Street's paths, takes count line 55532, "Countline 1", at
+-37.82594, 144.95728, 1,533 and 1,541 m from Parkville: it counted seven weekdays of August 2026 under the SensorId the
+Grattan Street lines counted under from August to November. `bake23` kept 55532 out as counted on too few days, so the
+fit, the knots and the test do not change.
+
+### 6. Tests for the survivors (0437907)
+
+| Survivor | Test |
+|---|---|
+| J2: a node is the street's by a link of any mode | a node whose walking links all run in a tunnel and whose one link out of it is for riding: not walking's, riding's |
+| J6: the pool of no piece asked hands back every node | the same grid joined with no piece asked takes the node beside the point, not the pool's fifth |
+| U6, G10: a second seed's pulls or figure join a first of another key | mend 3's test (a key of other inputs keeps seed 2 alone) |
+| U13: two counts of one id recorded | the record stops and the file is unchanged |
+| N8: the reach read as 400 | a reach of 250 in `parameters.json` is read |
+| N9: the mark's station name | mend 5's test (the second station's name) |
+| G5, G6, G7, G12: the digest | mend 3's tests (`model.py`, a modellib module, content, order) |
+| S4, this round's: the walks about a centre's cache key without `stopsAtTheirJoins` | the key carries it for the walks about a centre, not for another component |
+
+`d27/r15/mutate15.py` applies each mutant alone to a clone of the worktree and runs the whole suite: the review's
+survivors as the code now reads (J2, J6, G10, U6, U13, N8, N9) and 26 of this round's mends 1 to 5, 33 in all. Each
+fails a test, S4 since 0437907.
+
+### For the orchestrator, after round fifteen
+
+1. **`bake24` on `city10`.** Seed 1 `--parameters --stage fit`, seed 2 `--parameters`, then seed 1 written; it waits for
+   your word on N's tenth network.
+2. **A SensorId at two places.** Sensor 10720 counted Grattan Street and a line 1.5 km away in one month, and the rule
+   holds both. Nothing moves today; whether a sensor is held whole only within some distance of its held line is yours.
+3. **The stops that join the street at a distance.** QVB's York Street Stand E (5,567 a weekday) joined a node below the
+   street at the stop and now joins the street 48 m off; Leichhardt North's light rail, Prairiewood's two stands and
+   Macarthur Square's Stand 4 lie 15 to 19 m off. N's tunnel flag on every link below the street may move them.
 
 ## Round fourteen
 
