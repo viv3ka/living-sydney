@@ -2852,7 +2852,7 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
-    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, more=(), **kw):
+    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, more=(), ids=None, **kw):
         """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
         the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
         walked; `more`, [(object, name, fake)], set after them. Returns (what run returned or raised, what the fakes saw)."""
@@ -2872,6 +2872,7 @@ class TheBakesPieces(unittest.TestCase):
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
                 self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), root, None
                 self.joins_rule, self.profiles = (lambda: 'doors-fake'), (lambda: {})
+                self.net_path = None
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
@@ -2881,7 +2882,7 @@ class TheBakesPieces(unittest.TestCase):
 
         T = TheDecisionsOfRoundEight.table(self, n=3)
         T.fitted = comps; T.comps = comps; T.X = T.X[:, :, :1]; T.Xf = T.Xf[:, :, :1]; T.apart = np.zeros(3, bool)
-        for k, st in enumerate(T.sites): st.on, st.dist, st.links, st.id = 'footpath', 1.0, [(k, 1.0)], f's:{k}'
+        for k, st in enumerate(T.sites): st.on, st.dist, st.links, st.id = 'footpath', 1.0, [(k, 1.0)], (ids or ['s:0', 's:1', 's:2'])[k]
 
         def fit_mode(city, mode, comps_, loads, infos, inp, sites, E, verbose=True):
             seen['fit'] = loads
@@ -4890,3 +4891,67 @@ class RoundFifteen(unittest.TestCase):
         Pm.record_under('melbourne', 1, {'walk': [('a', 0.5)]}, k, tmp)
         self.assertEqual(sorted(Pm.record_under('melbourne', 2, {'walk': [('a', 0.7)]}, other, tmp)), ['2'])
         self.assertIsNone(Pm.under_pair('melbourne', k, 'walk', ['a'], tmp))
+
+    def pair_runs(self, kept=1.5):
+        """order14's harness on model.run itself (TheBakesPieces.fake_run): a scratch parameters.json whose Melbourne keeps
+        `kept` with no seeds or pulls recorded, and a run that writes through stand-ins for the tiles' writer. Returns
+        (run(seed, stage, parameters, own, under, ids=None) -> (what run returned or raised, what it saw), the file's path)."""
+        import importlib
+        from modellib import write as Wr
+        M = importlib.import_module('model')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); P = json.load(open(self.pj))
+        P['model']['sentenceFigure']['melbourne'] = {'value': kept}; P['model'].pop('pullUnder', None); json.dump(P, open(pj, 'w'), indent=1)
+
+        def run(seed, stage, parameters, own, under, ids=None):
+            more = [(M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array(under, float)),
+                    (Wr, '@write', lambda seen, net: lambda path, tiles, movement, procs=8: seen.setdefault('wrote', len(tiles)) and {'tiles': len(tiles)}),
+                    (Wr, 'require', lambda proof: None)]
+            return TheBakesPieces.fake_run(self, stage, seed=seed, parameters=parameters, centre=(own * 1000.0, 1000.0), root=tmp,
+                                           stop=lambda *a, **k: None, more=more, ids=ids, modes=('walk', 'ride'))
+        return run, pj
+
+    def test_a_pair_is_closed_once_it_is_written(self):
+        """Mend 4 (the review of round fourteen, finding 2; order14.py's case 6): with the pair complete and written, seed 2 run
+        again with --parameters judged again (1.5 to 1.6) and recorded new pulls, while both writes kept the old words and
+        pulls. A write now marks the pair written (pullUnder's `written`), and seed 2 with --parameters on a written pair is
+        refused before it fits, parameters.json as it was; to judge again both seeds run afresh, the first beginning a pair."""
+        from modellib import params as Pm
+        run, pj = self.pair_runs(kept=1.5)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']; pulls = lambda: json.load(open(pj))['model']['pullUnder']['melbourne']
+        u1, u2 = [0.4, 1.2, 3.0], [0.9, 1.6, 3.2]
+        rep, seen = run(1, 'fit', True, 1.60, u1); self.assertNotIn('written', pulls())
+        writes = []
+        for seed, par, own, u in ((2, True, 1.50, u2), (1, False, 1.60, u1)):           # seed 2 judges and writes; seed 1 is written
+            rep, seen = run(seed, 'all', par, own, u)
+            self.assertIn('wrote', seen, seed); writes.append((rep['modes']['walk']['centreRate']['written'], seen['under'][0]))
+        self.assertEqual((fig()['value'], pulls()['written']), (1.5, [1, 2]))
+        before = open(pj).read()
+        got, seen = run(2, 'all', True, 1.62, [1.8, 0.2, 3.2])                          # seed 2 again: refused, before the fit
+        self.assertIsInstance(got, SystemExit); self.assertIn('the pair is written (seeds 1 and 2)', str(got)); self.assertIn('run both seeds afresh', str(got))
+        self.assertNotIn('fit', seen); self.assertEqual(open(pj).read(), before)
+        got, seen = run(2, 'fit', True, 1.62, [1.8, 0.2, 3.2]); self.assertIsInstance(got, SystemExit); self.assertEqual(open(pj).read(), before)
+        rep, seen = run(2, 'all', False, 1.62, u2); self.assertIn('wrote', seen)                    # a write without --parameters still goes
+        pair = Pm.under_pair('melbourne', {k: pulls()['seeds']['1'][k] for k in ('network', 'city', 'code', 'inputs')}, 'walk', ['s:0', 's:1', 's:2'], os.path.dirname(os.path.dirname(os.path.dirname(pj))))
+        for words, under in writes + [(rep['modes']['walk']['centreRate']['written'], seen['under'][0])]:     # every write holds what the file holds
+            self.assertEqual(words, fig()['value']); np.testing.assert_allclose(under, pair)
+        rep, seen = run(1, 'fit', True, 1.62, u1); self.assertNotIn('written', pulls())       # seed 1 begins a pair afresh: open again
+        rep, seen = run(2, 'fit', True, 1.70, u2)
+        self.assertTrue(rep['modes']['walk']['centreRate']['judged']); self.assertEqual(fig()['value'], 1.7)
+
+    def test_the_second_seed_records_its_figure_and_pulls_together(self):
+        """Mend 4 (order14.py's case 10): with the counts changed between the seeds, seed 2 judged and moved the kept figure
+        on two lists of counts, then stopped for want of the pulls' pair, parameters.json moved and nothing written. Seed 2
+        now records its figure and its pulls after its fit and only where seed 1's model under the counts is recorded for
+        these very counts; else it stops, parameters.json as it was, at any stage."""
+        run, pj = self.pair_runs(kept=1.5)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        rep, seen = run(1, 'fit', True, 1.479, [0.4, 1.2, 3.0])
+        before = open(pj).read()
+        for stage in ('fit', 'all'):
+            got, seen = run(2, stage, True, 1.70, [0.9, 1.6, 3.2], ids=['s:0', 's:1', 's:3'])
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn('records its figure and its pulls together or neither', str(got))
+            self.assertIn('fit', seen); self.assertNotIn('under', seen); self.assertEqual(open(pj).read(), before, stage)
+        self.assertEqual((fig()['value'], set(fig()['seeds'])), (1.5, {'1'}))
+        rep, seen = run(2, 'all', True, 1.70, [0.9, 1.6, 3.2])                          # the same counts: it judges and writes
+        self.assertEqual((rep['modes']['walk']['centreRate']['judged'], fig()['value'], set(fig()['seeds'])), (True, 1.6, {'1', '2'})); self.assertIn('wrote', seen)

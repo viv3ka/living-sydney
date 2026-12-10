@@ -198,14 +198,20 @@ def _figures(root, city, entry):
     _entry(root, 'sentenceFigure', city, entry)
 
 
-def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
-    """Record a seed's own figure (`own`; `bake`: its network, city and code) beside the city's sentence figure, the kept
-    figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the same
-    network, city and code, any other dropped. Returns the seeds recorded."""
+def seeds_with(city, seed, own, bake, root=N.ROOT, first=1):
+    """The seeds' own figures as record_seed would record them, parameters.json unchanged."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
     seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
-    seeds = dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
+    return dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
+
+
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
+    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) beside the city's sentence figure, the
+    kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the
+    same key, any other dropped. Returns the seeds recorded."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    seeds = seeds_with(city, seed, own, bake, root, first)
     _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed'}
              | ({'lastBake': old['lastBake']} if old.get('lastBake') else {}) | {'seeds': seeds})
     return seeds
@@ -228,7 +234,9 @@ UNDER_SRC = ("computed by workstream M (tools/movement/model.py --parameters): t
              "seeds' --parameters runs; every week takes each count's pull from the mean of the two seeds' figures recorded with "
              "the same network, city, code and inputs, so that the seeds written take the same pulls (the orchestrator's round fourteen, 10 "
              "December 2026); a count is listed under `below` only where its figure is below atLeast, twice the full pull's size, "
-             "which a count not listed reaches; sites is a digest of the mode's counts in order")
+             "which a count not listed reaches; sites is a digest of the mode's counts in order; written lists the seeds whose writes "
+             "took the pair, which closes it: the second seed runs with --parameters again only after the first begins a pair afresh "
+             "(round fifteen, 10 December 2026)")
 
 
 def site_key(ids):
@@ -253,18 +261,42 @@ def record_under(city, seed, under, bake, root=N.ROOT, first=1):
     return seeds
 
 
+def _under(city, root):
+    return dict((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {})
+
+
+def pair_written(city, root=N.ROOT):
+    """The seeds whose writes took the city's pair (pullUnder's `written`), in order; [] while the pair is open."""
+    return [int(s) for s in _under(city, root).get('written') or []]
+
+
+def mark_written(city, seed, bake, root=N.ROOT):
+    """Mark the city's pair written by `seed` (round fifteen, mend 4): from here the second seed is refused --parameters until
+    the first seed begins a pair afresh (record_under, which writes the entry anew). The pair's records must be `bake`'s."""
+    old = _under(city, root); seeds = old.get('seeds') or {}
+    if not seeds or any({k: r.get(k) for k in bake} != dict(bake) for r in seeds.values()):
+        raise SystemExit(f'{city}: a write marks the pair it took, and the pulls recorded are of another bake')
+    w = sorted(set(pair_written(city, root)) | {int(seed)})
+    _entry(root, 'pullUnder', city, {k: v for k, v in old.items() if k not in ('written', 'seeds')} | {'written': w, 'seeds': seeds})
+    return w
+
+
+def under_seed(city, seed, bake, mode, ids, root=N.ROOT):
+    """Whether a seed's model under a mode's counts is recorded with `bake` for these very counts (`ids`, in order)."""
+    r = (_under(city, root).get('seeds') or {}).get(str(seed)) or {}
+    m = r.get(mode)
+    return {k: r.get(k) for k in bake} == dict(bake) and isinstance(m, dict) and m.get('counts') == len(ids) and m.get('sites') == site_key([str(i) for i in ids])
+
+
 def under_pair(city, bake, mode, ids, root=N.ROOT, seeds=(1, 2)):
     """The mean of the first two seeds' model under each of a mode's counts (`ids`, in the run's order), each seed's read
     from parameters.json where recorded with `bake` (network, city and code) for these very counts; None where either is
     not. A count a seed did not list reached UNDER_CAP."""
-    rec = ((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {}).get('seeds') or {}
+    rec = _under(city, root).get('seeds') or {}
     ids = [str(i) for i in ids]; got = []
     for q in seeds:
-        r = rec.get(str(q)) or {}
-        if {k: r.get(k) for k in bake} != dict(bake) or not isinstance(r.get(mode), dict): return None
-        m = r[mode]
-        if m.get('counts') != len(ids) or m.get('sites') != site_key(ids): return None
-        got.append([float(m['below'].get(i, UNDER_CAP)) for i in ids])
+        if not under_seed(city, q, bake, mode, ids, root): return None
+        got.append([float(rec[str(q)][mode]['below'].get(i, UNDER_CAP)) for i in ids])
     return [sum(v) / len(v) for v in zip(*got)]
 
 

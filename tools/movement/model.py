@@ -112,6 +112,10 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         s1 = Pm.figure_seeds(city, getattr(inp, 'root', None) or N.ROOT).get(str(Ld.SEED)) or {}
         if {k: s1.get(k) for k in figure_bake(inp, city)} != figure_bake(inp, city):
             raise SystemExit(f"parameters.json holds no figure of the first seed on {pair_words(figure_bake(inp, city))}: run seed {Ld.SEED} with --parameters first")
+        written = Pm.pair_written(city, getattr(inp, 'root', None) or N.ROOT)       # round fifteen, mend 4: a pair is closed once written
+        if written:
+            raise SystemExit(f"the pair is written (seed{'s' * (len(written) > 1)} {' and '.join(map(str, written))}): to judge again, run both seeds "
+                             f"afresh, seed {Ld.SEED} with --parameters --stage fit, then seed {PARAMETER_SEEDS[1]} with --parameters")
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
@@ -153,7 +157,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         rep['malls'] = Ml.record(city, inp.root)
         N.log(f"{city}: shops under one roof: {rep['malls']['roofs']:,} roofs, {rep['malls']['roofsWithACell']:,} holding a cell's middle, in "
               f"{rep['malls']['centres']:,} centres ({rep['malls']['outlines']:,} outlines, {rep['malls']['buildings']:,} of them buildings)")
-    fits = {}; under = {}
+    fits = {}; under = {}; pending = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
         fc = fit_councils(inp, T.xy[F.in_scale(T, fitset)])
@@ -174,7 +178,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode]), 'keptSections': Cn.kept_look([s for s in sites if s.mode == mode])}
         if mode == 'walk': rep['modes'][mode]['nearTheHalf'] = near_the_half(T, inp, fitset, T.apart)
         rate = centre_rate(forms, infos.get('walk.centre') or {})
-        if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = sentence_figure(city, rate, inp, parameters and not box_only)
+        if mode == 'walk' and rate: rep['modes'][mode]['centreRate'], pending['figure'] = sentence_figure(city, rate, inp, parameters and not box_only, record=False)
         if mode == 'walk' and rate and stage != 'fit' and rep['modes'][mode]['centreRate']['written'] is None:
             raise SystemExit(f"the words take the kept figure, and {city} has none: run seed {PARAMETER_SEEDS[0]} with --parameters --stage fit, "
                              f"then seed {PARAMETER_SEEDS[1]} with --parameters")
@@ -211,6 +215,16 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                       f'{city} within 4 km of the centre, {mode}: the model over the count at each site it was not shown')
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
+    # a seed's records after its fit, the figure and the pulls together; the second seed's only where the first seed's model
+    # under the counts was recorded for this bake and these very counts (round fifteen, mend 4: else it judged and moved the
+    # kept figure, then stopped for want of the pulls' pair)
+    if under and inp.seed != Ld.SEED:
+        for m, rows in sorted(under.items()):
+            if not Pm.under_seed(city, Ld.SEED, figure_bake(inp, city), m, [i for i, _ in rows], root):
+                raise SystemExit(f"parameters.json holds no {m} model under these counts from seed {Ld.SEED} on {pair_words(figure_bake(inp, city))}, "
+                                 f"and seed {inp.seed} records its figure and its pulls together or neither: run seed {Ld.SEED} with --parameters "
+                                 f"--stage fit, then seed {PARAMETER_SEEDS[1]} with --parameters")
+    if pending.get('figure'): pending['figure']()
     if under: Pm.record_under(city, inp.seed, under, figure_bake(inp, city), root, first=Ld.SEED)
     with open(os.path.join(wd, f'fit-{tag}.json'), 'w') as f:
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
@@ -288,6 +302,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     _save(wd, tag, rep)
     if stage in ('write', 'all') and not box_only:
         from modellib import write as Wr
+        Pm.mark_written(city, inp.seed, figure_bake(inp, city), root)       # the pair is closed from here (round fifteen, mend 4)
         net = inp.net; tiles = {}
         for mode, (idx_all, out) in weeks.items():
             sec = 'w' if mode == 'walk' else 'r'
@@ -594,7 +609,7 @@ def kept_figure(own, kept):
     return round(float(own), 1), True
 
 
-def sentence_figure(city, rate, inp, move):
+def sentence_figure(city, rate, inp, move, record=True):
     """The walks about a centre's rate (centre_rate) with the figure the sentence writes beside the bake's own: the kept
     figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two seeds'
     own figures where both are recorded on this network and city with this code, else this seed's own), whether the figure
@@ -602,12 +617,14 @@ def sentence_figure(city, rate, inp, move):
     words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's own figure is
     recorded. Only the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it
     (kept_figure), and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the
-    kept figure, None where the city has none (round fourteen, mend 3)."""
+    kept figure, None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the
+    caller: returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
+    pulls together (round fifteen, mend 4)."""
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
     kept = Pm.kept_figure(city, root); own = rate['walksAPerson']
     bake = figure_bake(inp, city); seed = int(getattr(inp, 'seed', Ld.SEED))
-    seeds = Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED) if move else Pm.figure_seeds(city, root)
+    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED) if move else Pm.figure_seeds(city, root)
     pair = [float(seeds[str(q)]['figure']) for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
     two = len(pair) == len(PARAMETER_SEEDS)
     found = float(np.mean(pair)) if two else float(own)
@@ -616,11 +633,16 @@ def sentence_figure(city, rate, inp, move):
     written = figure if judged else (float(kept) if kept is not None else None)
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
                   'written': written, 'beyondKept': beyond, 'judged': judged}
-    if judged:
-        Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
-        N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
-    elif move:
-        N.log(f"{city}: recorded seed {seed}'s own figure {own:.3f}; the kept figure ({kept}) moves only on the first two seeds' mean")
+
+    def put():
+        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED)
+        if judged:
+            Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
+            N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
+        else:
+            N.log(f"{city}: recorded seed {seed}'s own figure {own:.3f}; the kept figure ({kept}) moves only on the first two seeds' mean")
+    if not record: return out, (put if move else None)
+    if move: put()
     return out
 
 
