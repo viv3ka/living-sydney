@@ -4955,3 +4955,52 @@ class RoundFifteen(unittest.TestCase):
         self.assertEqual((fig()['value'], set(fig()['seeds'])), (1.5, {'1'}))
         rep, seen = run(2, 'all', True, 1.70, [0.9, 1.6, 3.2])                          # the same counts: it judges and writes
         self.assertEqual((rep['modes']['walk']['centreRate']['judged'], fig()['value'], set(fig()['seeds'])), (True, 1.6, {'1', '2'})); self.assertIn('wrote', seen)
+
+    def test_a_node_is_the_streets_by_a_link_of_its_own_mode(self):
+        """The review's survivors J2 and J6 (round fourteen's mend 1): a node is the street's for a mode only by a link of that
+        mode out of a tunnel, and the pool asked for no piece (every ride's join, a walk's with the joins rule off) hands back
+        the nodes its tree was built on. A 3 x 3 grid of footpaths 50 m apart: the middle node's walking links all run in a
+        tunnel, and its fourth, to node 5, is a riding link alone, out of the tunnel."""
+        net = grid_net(n=3); a, b = net.a, net.b
+        mid = (a == 4) | (b == 4); ride = (a == 4) & (b == 5)
+        net.d[mid & ~ride, 1] |= np.uint8(N.TUNNEL); net.d[ride, 1] = np.uint8(N.RIDE | N.SEALED)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertIn(4, G.nodes.tolist()); self.assertEqual(G.ends.tolist(), [0, 1, 2, 3, 5, 6, 7, 8])      # J2: not by the riding link
+        self.assertEqual(int(G.attach(np.array([[100.0, 52.0]]), k=1, reach=10.0)[0][0, 0]), 5)              # J6: node 5, not the pool's 5th node
+        self.assertEqual(int(G.nearest(np.array([[100.0, 98.0]]), 1, 10.0)[0][0, 0]), 8)
+        self.assertEqual(int(G.attach(np.array([[52.0, 50.0]]), k=1, reach=10.0, far=60.0)[0][0, 0]), 5)     # the tunnel's node is passed by
+        Gr = A.Graph(net, 'ride', 'metric'); self.assertEqual(Gr.ends.tolist(), [4, 5])                        # the riding link's own nodes
+
+    def test_two_counts_of_one_id_are_not_recorded(self):
+        """The review's survivor U13: a count's pull is recorded by its id, so a mode with two counts of one id stops."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json')); before = open(os.path.join(tmp, 'shared', 'movement', 'parameters.json')).read()
+        k = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        with self.assertRaises(SystemExit) as e: Pm.record_under('melbourne', 1, {'walk': [('a', 1.0), ('b', 2.0), ('a', 3.0)]}, k, tmp)
+        self.assertIn('two walk counts share an id', str(e.exception)); self.assertEqual(open(os.path.join(tmp, 'shared', 'movement', 'parameters.json')).read(), before)
+    def test_the_reach_is_read_from_parameters_json(self):
+        """The review's survivor N8: the reach is parameters.json's, not 400 whatever it says."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        P = json.load(open(self.pj)); P['model']['stationsMissing']['melbourne']['reach'] = 250
+        with open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w') as f: json.dump(P, f)
+        self.assertEqual(Pm.stations_missing('melbourne', tmp)[1], 250)
+
+    def test_the_walks_about_a_centre_from_the_stops_are_laid_afresh(self):
+        """Mend 1's cache key (this round's survivor S4): the walks about a centre laid before their stops' people began at
+        the stops are not read: the key of a component whose origins are the centre's carries the mark, another's does not."""
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import loads as Ld
+        class Keyed(Exception): pass
+        def key_of(origin):
+            seen = []
+            def digest(*a): seen.append(a); raise Keyed
+            comp = NS(key='walk.centre', mode='walk', kind='cells', balanced=False, indoor=False, part=None, beta=1.0, origin=origin, describe=lambda: {'key': 'walk.centre'})
+            with mock.patch.object(Ld, 'inputs_key', lambda inp, mode: 'inputs'), mock.patch.object(Ld, 'draws', lambda inp, c: 'draws'), \
+                 mock.patch.object(Ld, 'mass_key', lambda inp, c: 'mass'), mock.patch.object(Ld, 'uses_paths', lambda c: False), mock.patch.object(Ld.N, 'digest', digest):
+                with self.assertRaises(Keyed): Ld.load(NS(stamp=lambda: 'stamp'), comp)
+            return seen[0]
+        self.assertEqual(key_of('centre')[-1], 'stopsAtTheirJoins'); self.assertNotIn('stopsAtTheirJoins', key_of('cells'))
+        self.assertEqual(key_of('centre')[:-1], key_of('cells'))
