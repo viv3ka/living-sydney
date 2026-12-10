@@ -158,6 +158,13 @@ BURIED_PAID = True             # on (10 December, round 20): BURIED_UP lays no j
                                # left as it was before city8. Where no gate is mapped (Town Hall in Melbourne), or the walk gets
                                # out, it is joined as before. city8's join of 32.0 m at Flinders Street's Swanston Street corner
                                # crossed the gate line into the paid side
+BELOW_FLAG = True              # on (10 December, round 21): the tunnel flag says a link is below the street (`below_street`). Every
+                               # link the bake lays between two nodes below carries it (city9's joins at the foot of Town Hall's
+                               # escalators by City Square, 2 to 3 m between three flights of steps in a tunnel, did not), and so
+                               # does a way under cover on a negative layer with no tunnel tag nor a level below (a road or path
+                               # under a building). A way up (a level from below to 0 or over) and a join from below to the street
+                               # carry none. Flags the map gives a way already are kept
+BELOW_JOINS = ('l', 'k', 's', 'b', 'm', 'a')   # the bake's joins and connectors (sources), which take their level from their ends
 PAID_WALK = ('footway', 'steps', 'corridor', 'pedestrian', 'path', 'elevator', 'platform', 'cycleway', 'living_street')
 PAID_NEAR = 600.0              # metres about a train's platform within which the map's walked ways are read for the walk
 PAID_OUT = 400.0               # a walk from a station's platforms that reaches a node this far from all of them has got out
@@ -312,6 +319,96 @@ def below(t):
     try: lv = [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
     except ValueError: return False
     return bool(lv) and max(lv) < 0
+
+
+def levels_of(t):
+    """A way's level tag as numbers ([] where it has none or it does not read)."""
+    v = t.get('level')
+    if v is None: return []
+    try: return [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
+    except ValueError: return []
+
+
+def negative(v):
+    """Whether a layer (or any number of a list of them) is under 0."""
+    try: return any(float(x) < 0 for x in str(v).replace(',', ';').split(';') if x.strip())
+    except ValueError: return False
+
+
+def under_cover(t): return t.get('indoor') not in (None, 'no') or t.get('covered') not in (None, 'no')
+
+
+def below_street(tiles):
+    """BELOW_FLAG: the tunnel flag on every link below the street, in {tile: [link]} as `finish` makes them, before twins
+    are dropped. A way is below the street by its levels: a level tag wholly under 0 (`below`), or a negative layer with a
+    tunnel tag or under cover (indoor or covered). (1) The links of a way under cover on a negative layer, with no tunnel tag
+    and no level below, take the flag. (2) Each walking link is then one of: below (flagged, of a way below by its levels, or
+    one of BURIED_UP's joins, or flagged with no way to read); a way up (unflagged, of a way whose level runs from under 0 to
+    0 or over: its ends are what they meet); one of the bake's joins (BELOW_JOINS, unflagged); or at the street (any other:
+    a flagged way that is below by its tunnel tag alone, as a building's passage at the street, counts here). A node is at
+    the street if a link at the street meets it, else below if a link below meets it. A node that only joins and ways up
+    meet is below where the joins through such nodes reach a node below and none at the street. (3) A join between two
+    nodes below takes the flag; one between a node below and the street is a way up and takes none.
+    -> a report (counts and km, by what changed; and the nodes where a flagged walking link meets only unflagged links the
+    bake laid, before and after)"""
+    TL = {r[16][0]: (r[16][1], r[5]) for r in S['road']}
+    def way(a): return TL.get(a['src'][1]) if a['src'][0] in ('f', 'r', 'x', 'j', 'c', 'w') else None
+    def km(a): q = np.asarray(a['line'], float); return float(np.hypot(np.diff(q[:, 0]), np.diff(q[:, 2])).sum()) / 1000
+    rep = collections.Counter(); A = [a for ls in tiles.values() for a in ls]
+    def lone():   # nodes where a flagged walking link meets only unflagged walking links the bake laid (one or more)
+        at = collections.defaultdict(list)
+        for a in A:
+            if a['walk']:
+                for e in set(a['ends']): at[e].append(a)
+        return sum(1 for ls in at.values() if any(a['tunnel'] for a in ls) and any(not a['tunnel'] for a in ls)
+                   and all(a['tunnel'] or not a['mapped'] for a in ls))
+    rep['nodes where a tunnel link meets only unflagged links the bake laid, before'] = lone()
+    for a in A:   # (1)
+        w = way(a)
+        if w is None or a['tunnel']: continue
+        t, ly = w
+        if t.get('tunnel') in (None, 'no') and not below(t) and negative(ly) and under_cover(t):
+            a['tunnel'] = True; rep[f"flagged: a way under cover on a negative layer, {a['kind']}"] += 1
+            rep[f"flagged: a way under cover on a negative layer, {a['kind']}, km"] += km(a)
+    cls = {}
+    for i, a in enumerate(A):   # (2)
+        if not a['walk']: continue
+        s, w = a['src'], way(a)
+        if s[0] == 's' and len(s) > 2 and s[2] == 12: c = 'B'
+        elif s[0] in BELOW_JOINS and not a['tunnel']: c = 'J'
+        elif w is not None:
+            t, ly = w; lv = levels_of(t)
+            if a['tunnel']: c = 'B' if below(t) or (negative(ly) and (t.get('tunnel') not in (None, 'no') or under_cover(t))) else 'S'
+            else: c = 'U' if lv and min(lv) < 0 <= max(lv) else 'S'
+        else: c = 'B' if a['tunnel'] else 'S'
+        cls[i] = c
+    node = collections.defaultdict(set)
+    for i, c in cls.items():
+        for e in A[i]['ends']: node[e].add(c)
+    kind = {e: 'S' if 'S' in cs else 'B' if 'B' in cs else 'U' for e, cs in node.items()}
+    up = {}
+    def find(x):
+        while up.get(x, x) != x: x = up[x]
+        return x
+    J = [i for i, c in cls.items() if c == 'J']
+    for i in J:
+        e0, e1 = A[i]['ends']
+        if kind[e0] == 'U' and kind[e1] == 'U': up[find(e0)] = find(e1)
+    touch = collections.defaultdict(set)
+    for i in J:
+        for e, f in (A[i]['ends'], A[i]['ends'][::-1]):
+            if kind[e] == 'U': touch[find(e)].add(kind[f])
+    for e in kind:
+        if kind[e] == 'U' and touch.get(find(e)) and 'B' in touch[find(e)] and 'S' not in touch[find(e)]: kind[e] = 'b'
+    for i in J:   # (3)
+        a = A[i]; k0, k1 = (kind[e] for e in a['ends']); src = a['src'][0] + (str(a['src'][2]) if a['src'][0] == 's' else '')
+        if k0 in 'Bb' and k1 in 'Bb':
+            a['tunnel'] = True; rep[f'flagged: a join between two nodes below, source {src}'] += 1; rep[f'flagged: a join between two nodes below, source {src}, km'] += km(a)
+        elif (k0 in 'Bb') != (k1 in 'Bb'): rep[f'left: a join from below to the street, source {src}'] += 1
+    rep['nodes where a tunnel link meets only unflagged links the bake laid, after'] = lone()
+    rep = {k: round(v, 3) if isinstance(v, float) else v for k, v in sorted(rep.items())}
+    log('the tunnel flag below the street:', rep)
+    return rep
 
 
 def laid_below(road, say=False):
@@ -2757,6 +2854,8 @@ def finish(net, inside=None):
         if r: chk['links that rise to meet a deck' if r == 'deck' else 'links that rise or fall to meet a line at another height'] += 1; continue
         if dev > 0.3: chk['links more than 0.3 m from what they are drawn on'] += 1; worst.append((round(dev, 2), a['src']))
         chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
+    if BELOW_FLAG and 'road' in S:
+        net.report['below'] = below_street(tiles); net.stats.update({f'below: {k}': v for k, v in net.report['below'].items()})
     if TWINS: net.report['twins'] = drop_twins(tiles); net.stats.update({f'twins: {k}': v for k, v in net.report['twins'].items()})
     # an id is unique within its tile
     clash = 0

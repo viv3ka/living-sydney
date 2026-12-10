@@ -15,7 +15,7 @@ except ImportError:
     paths = None
 
 
-def made_up(stop=(), street=None):
+def made_up(stop=(), street=None, extra=()):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
@@ -23,6 +23,7 @@ def made_up(stop=(), street=None):
         ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
     way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential', street)
     way(2, [(0, -40), (0, 40)], 8, 'footway', {'indoor': 'yes', 'level': '-3'})
+    for e in extra: way(*e)
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=list(stop), ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
@@ -134,6 +135,82 @@ class Up(unittest.TestCase):
         s.assertEqual(len([L for L in Ls if L.src[0] == 's' and L.src[2] == 12]), 1)
 
     def test_the_bake_has_buried_paid_on(s): s.assertTrue(paths.BURIED_PAID)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class BelowStreet(unittest.TestCase):
+    """`below_street` on made-up links: a passage below (way 2, level -3, flagged) and three flights of steps in a tunnel
+    (way 3, level -3;-2), joined by the bake's 2 m joins at their feet (nodes 1 to 4); steps up to the street (way 5, level
+    -2;0) from node 4 to node 5, joined there by a 2 m join to a footpath (node 6); a path under a building on layer -1
+    (way 7, covered, no tunnel tag); a building's passage at the street (way 8, tunnel=building_passage, flagged), with a
+    join at its end (nodes 9, 10) to another; a stop's connector to the passage (node 12)."""
+    ROAD = {2: {'highway': 'footway', 'level': '-3', 'indoor': 'yes'}, 3: {'highway': 'steps', 'level': '-3;-2', 'tunnel': 'yes'},
+            5: {'highway': 'steps', 'level': '-2;0'}, 6: {'highway': 'footway'}, 7: {'highway': 'footway', 'covered': 'yes'},
+            8: {'highway': 'footway', 'tunnel': 'building_passage'}}
+    LAYER = {7: '-1'}
+
+    def run_(s):
+        paths.S = {'road': [(None,) * 5 + (s.LAYER.get(o, '0'),) + (None,) * 10 + ((o, t),) for o, t in s.ROAD.items()]}
+        def L(src, ends, tunnel=False, mapped=0, kind='path'):
+            return dict(src=src, ends=list(ends), tunnel=tunnel, walk=True, mapped=mapped, kind=kind,
+                        line=np.array([[0, 0, 0], [2, 0, 0]], float))
+        s.A = {'passage': L(('w', 2, 0, 0), (1, 0), True, 2, 'footway'), 'steps': L(('w', 3, 0, 0), (2, 11), True, 2, 'steps'),
+               'join foot': L(('l', (1, 1), 9, 0), (1, 2)), 'join steps': L(('l', (1, 2), 9, 0), (2, 3)),
+               'steps 2': L(('w', 3, 0, 0), (3, 4), True, 2, 'steps'), 'up': L(('w', 5, 0, 0), (4, 5), False, 2, 'steps'),
+               'join top': L(('l', (1, 3), 9, 0), (5, 6)), 'footpath': L(('w', 6, 0, 0), (6, 7), False, 2, 'footway'),
+               'covered': L(('w', 7, 0, 0), (7, 8), False, 2, 'footway'), 'passage at grade': L(('w', 8, 0, 0), (8, 9), True, 2, 'footway'),
+               'join at grade': L(('l', (1, 4), 9, 0), (9, 10)), 'passage at grade 2': L(('w', 8, 0, 0), (10, 13), True, 2, 'footway'),
+               'stop': L(('s', 'n5', 10, 0), (12, 0))}
+        return paths.below_street({(0, 0): list(s.A.values())})
+
+    def test_flags(s):
+        rep = s.run_(); A = s.A
+        for k in ('join foot', 'join steps', 'covered', 'stop', 'passage', 'steps', 'steps 2'): s.assertTrue(A[k]['tunnel'], k)
+        for k in ('up', 'join top', 'footpath', 'join at grade'): s.assertFalse(A[k]['tunnel'], k)
+        # before: nodes 0 to 3, and 9 and 10 at the building's passage; after, those two, as the passage at the street is no node below
+        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, before'], 6)
+        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, after'], 2)
+        s.assertEqual(rep['flagged: a join between two nodes below, source l'], 2); s.assertEqual(rep['flagged: a join between two nodes below, source s10'], 1)
+        s.assertEqual(rep['flagged: a way under cover on a negative layer, footway'], 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class BelowStreetBaked(unittest.TestCase):
+    """BELOW_FLAG through the bake: steps in a tunnel (way 3, level -3;-2) begin 2 m north of the passage's end, and the bake
+    joins the two (a loose join); the steps go on up to the street (way 4, level -2;0) and end 2 m short of a footway at the
+    street (way 5), which the bake joins too. Read from the written tiles: the join at the steps' foot carries the tunnel
+    flag; the steps up and the join at their top carry none."""
+    @classmethod
+    def setUpClass(c):
+        import ptile
+        extra = [(3, [(0, 42), (0, 60)], 8, 'steps', {'level': '-3;-2', 'tunnel': 'yes'}), (4, [(0, 60), (0, 80)], 8, 'steps', {'level': '-2;0'}),
+                 (5, [(0, 82), (60, 82)], 8, 'footway', {})]
+        paths.S = made_up(extra=extra); was = paths.LEVEL_BURIED, paths.BELOW_FLAG
+        paths.LEVEL_BURIED = True
+        try:
+            for on in (False, True):
+                paths.BELOW_FLAG = on; paths.S = made_up(extra=extra); tiles = paths.finish(paths.build())
+                out = tempfile.mkdtemp(); os.makedirs(out + '/p')
+                for (tx, ty), ls in tiles.items(): ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, ls)
+                setattr(c, 'on' if on else 'off', [L for f in sorted(os.listdir(out + '/p')) for L in ptile.unpack(f'{out}/p/{f}')])
+        finally: paths.LEVEL_BURIED, paths.BELOW_FLAG = was
+
+    @staticmethod
+    def at(Ls, y0, y1):   # the walking links that run from y0 to y1 at x = 0 (north is -z in the tiles)
+        near = lambda p, y: abs(float(p[0])) < 0.2 and abs(float(-p[2]) - y) < 0.2
+        return [L for L in Ls if L['walk'] and (near(L['line'][0], y0) and near(L['line'][-1], y1) or near(L['line'][0], y1) and near(L['line'][-1], y0))]
+
+    def test_the_join_at_the_foot_of_the_steps(s):
+        off, on = s.at(s.off, 40, 42), s.at(s.on, 40, 42)
+        s.assertEqual(len(on), 1); s.assertEqual(on[0]['mapped'], 0); s.assertTrue(on[0]['tunnel'])
+        s.assertEqual(len(off), 1); s.assertFalse(off[0]['tunnel'])
+
+    def test_the_way_up_and_the_join_at_its_top_carry_none(s):
+        up, top = s.at(s.on, 60, 80), s.at(s.on, 80, 82)
+        s.assertEqual(len(up), 1); s.assertFalse(up[0]['tunnel']); s.assertEqual(len(top), 1); s.assertFalse(top[0]['tunnel'])
+        s.assertTrue(all(L['tunnel'] for L in s.at(s.on, 42, 60)))
+
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.BELOW_FLAG)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
