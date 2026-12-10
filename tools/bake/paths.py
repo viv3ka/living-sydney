@@ -2279,7 +2279,8 @@ def buried_up(net, g):
                 if np.isfinite(d_) and (best is None or d_ < best[0]): best = (float(d_), u, E[int(q_)])
         if best is None: out['unjoined'].append((m, ll(g.XY[us[0]]))); continue
         d_, u, (x, y, sid, v) = best
-        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0), ('t',), ('s', sid, 12, 0))
+        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0, tunnel=True), ('t',),
+                ('s', sid, 12, 0))   # with the tunnel flag, so no walker is drawn on it (city8's had none)
         out['joined'].append((m, round(d_, 1), ll(g.XY[v])))
     net.stats['pieces below the street joined up to an entrance'] = len(out['joined'])
     net.stats['pieces below the street with no entrance near'] = len(out['unjoined'])

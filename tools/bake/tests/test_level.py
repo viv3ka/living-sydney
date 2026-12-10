@@ -104,6 +104,17 @@ class Up(unittest.TestCase):
         s.assertTrue(any(x[0] == 'f' for x in P[0]))                  # one piece with the street's footpaths
         s.assertEqual(net.stats['pieces below the street joined up to an entrance'], 1)
 
+    def test_the_join_carries_the_tunnel_flag_in_the_written_tile(s):
+        net, Ls = s.run_(True)
+        J = [L for L in Ls if L.src[0] == 's' and L.src[2] == 12][0]; s.assertTrue(J.a['tunnel'])
+        import ptile
+        tiles = paths.finish(net); out = tempfile.mkdtemp(); os.makedirs(out + '/p')
+        for (tx, ty), ls in tiles.items(): ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, ls)
+        got = [L for f in sorted(os.listdir(out + '/p')) for L in ptile.unpack(f'{out}/p/{f}')]
+        near = lambda p, q: abs(float(p[0]) - q[0]) < 0.1 and abs(float(-p[2]) - q[1]) < 0.1   # on the tiles' 1/16 m grid
+        W = [L for L in got if near(L['line'][0], J.c[0]) and near(L['line'][-1], J.c[-1]) or near(L['line'][0], J.c[-1]) and near(L['line'][-1], J.c[0])]
+        s.assertEqual(len(W), 1); s.assertTrue(W[0]['walk']); s.assertTrue(W[0]['tunnel']); s.assertEqual(W[0]['mapped'], 0)
+
     def test_off_the_passage_is_a_piece_apart(s):
         net, Ls = s.run_(False)
         s.assertFalse([L for L in Ls if L.src[0] == 's' and L.src[2] == 12])
