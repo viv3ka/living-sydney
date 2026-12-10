@@ -5567,6 +5567,35 @@ class RoundEighteen(unittest.TestCase):
             else:
                 self.assertEqual(order[:2], ['key', 'ends'], (stage, parameters)); self.assertNotIn('breaks the contract', str(rep))
 
+    def test_a_scale_within_a_tenth_of_its_bound_stands_at_it(self):
+        """Item 2: a form written by a scale a hair inside its bound let the seed decide it. On bake24 Melbourne's riding
+        fitted work at x0.2517 and x0.2618 and recreation at x3.9962 and x3.9295, 0.1% to 4.7% inside a quarter and four,
+        and the fitted form was written; at the bound, as on bake23, the model stood as laid. A scale within 10% of its bound
+        (BOUND_EPS = log 1.1) stands at it: bake24's Melbourne riding is written as laid on both seeds, and every other form
+        bake24 wrote stays (d31/bounds31.py)."""
+        import re
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        self.assertAlmostEqual(F.BOUND_EPS, np.log(1.1), 12)
+        R = NS(fitted=[NS(kind='cells', key='ride.work'), NS(kind='cells', key='ride.errands'), NS(kind='cells', key='ride.recreation')])
+        at = lambda s: F.at_bound(R, 'fit', F.scales(R, 'fit', s))
+        self.assertEqual(at([0.2517, 1.1998, 3.9962]), ['ride.work', 'ride.recreation'])        # bake24, Melbourne, seed 1
+        self.assertEqual(at([0.2618, 1.2012, 3.9295]), ['ride.work', 'ride.recreation'])        # seed 2
+        self.assertEqual(at([0.5734, 2.6305, 4.0]), ['ride.recreation'])                       # Sydney, as before
+        self.assertEqual(at([3.637, 0.2749, 1.0]), ['ride.work', 'ride.errands'])             # just inside the margin: 4/1.1 is 3.6364, 1.1 quarters 0.275
+        self.assertEqual(at([3.63, 0.276, 0.274]), ['ride.recreation'])                        # the first two just outside it
+        self.assertEqual(at([3.62, 0.277, 1.0]), [])
+        W_ = NS(fitted=[NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre')])
+        self.assertEqual(F.at_bound(W_, 'centre', F.scales(W_, 'centre', [2.764])), [])        # Melbourne's walks about a centre, x1.45 from four
+        self.assertEqual(F.at_bound(W_, 'beside', F.scales(W_, 'beside', [4.0, 2.7015])), ['walk.amenity'])
+        mel = {'laid': {'withinTwo': 19, 'rmsLog': 1.5074}, 'level': {'withinTwo': 17, 'rmsLog': 1.5599}, 'fit': {'withinTwo': 20, 'rmsLog': 1.4343}}
+        self.assertEqual(F.choose(mel, {'laid': [], 'level': [], 'fit': at([0.2517, 1.1998, 3.9962])}), 'laid')
+        self.assertEqual(F.choose(mel, {'laid': [], 'level': at([0.8498] * 3), 'fit': []}), 'fit')       # level, x0.85, is far inside
+        c = Pm.choices()['fitEarnsItsPlace']
+        self.assertIn('within a tenth of it', c['why']); self.assertIn('round eighteen', c['why']); self.assertIn('BOUND_EPS', c['src'])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", c['why'], re.I)); self.assertLessEqual(len(re.findall(r'\bassum', c['why'], re.I)), 1)
+        self.assertEqual(json.load(open(self.pj))['model']['fitEarnsItsPlace'], c)          # the branch's file says what the code does
+
     def test_a_citys_first_figure_waits_as_pending(self):
         """Item 1, found by the run's check: in a city without a kept figure the first seed's --parameters run recorded
         sentenceFigure as computed with a null value and neither why nor fallback, which the contract refuses. The figure

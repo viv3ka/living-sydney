@@ -470,13 +470,15 @@ def left_out(T, rows, form, at=None):
     return P, Pf
 
 
-BOUND_EPS = 1e-6     # a scale within this of its bound, in logs, stands at it
+BOUND_EPS = np.log(1.1)     # a scale within a tenth of its bound (under 1.1 quarters, over four divided by 1.1) stands at it: the
+                            # orchestrator's round eighteen, 10 December 2026, after bake24 wrote Melbourne's riding by scales 0.1% inside
 
 
 def at_bound(T, form, S):
-    """The fitted components whose scale in S stands at its bound (a quarter or four times its laid level): the counts
-    wanted more than the form allows, so the component is not found by them (the orchestrator's decision on the round at
-    aee8348, 8 December 2026). A component left out or folded in, or at its laid level by the form, is not fitted."""
+    """The fitted components whose scale in S stands at its bound (a quarter or four times its laid level) or within a tenth
+    of it (BOUND_EPS): the counts wanted more than the form allows, so the component is not found by them (the orchestrator's
+    decision on the round at aee8348, 8 December 2026, and its round eighteen). A component left out or folded in, or at its
+    laid level by the form, is not fitted."""
     lim = np.log(RATIO_LIMIT)
     return [c.key for j, (c, s) in enumerate(zip(T.fitted, spec(T, form)))
             if not isinstance(s, str) and abs(np.log(max(float(S[0, j]), 1e-12))) >= lim - BOUND_EPS]
