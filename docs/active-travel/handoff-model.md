@@ -26,6 +26,17 @@ and the earlier runs' results are kept below for the record.
 
 ## In short
 
+Round nineteen builds three of the orchestrator's decisions on the review of `bake24`, unbaked, and measures the
+fourth. A train station or a wharf joins the walking network at the doors the bake's `stations.json` lists for it, each
+free; on `city10` that is every rail stop but Caroline Springs, and Flinders Street's riders no longer leave by Town
+Hall Station's entrance or the Federation Square steps. The network's 32-bit node keys collide, and a key naming two
+nodes now names the one nearest the station. A door's price, the straight line from the platforms' middle times the
+detour ratio, is measured on `bake24`'s loads and proposed: it sends 31% of Flinders Street's walks out by the main
+entrance under the clocks, comes near the counts at the Degraves Street crossing and the underpass's gates, within a
+sixth at Swanston Street and short at Elizabeth Street, while Flinders St (South) stays near 50 of 11,514 whatever the
+doors cost. `parameters.json` is checked by `validate.ts` before every write and at the start of a run, and the Python
+copy is gone. Two tests answer round seventeen's survivors. Each of 34 mutants fails a test.
+
 Round eighteen builds the orchestrator's two decisions on `bake24`, unbaked. `parameters.json` keeps the contract again:
 the stations the model lacks are a choice, null, with the stations and the 400 m reach as its fallback, read as the
 contract reads any value. A run that writes checks the file by the contract's rules, read in Python line for line and
@@ -305,6 +316,245 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round nineteen
+
+The orchestrator's round nineteen on the review of `bake24` and round eighteen (11 December 2026). Item 1 is built in
+f849db3 and mended in 849b600, item 3 in e8c6536, item 4 in caf6ec1; item 2 is measured on `bake24`'s loads and
+proposed, unbuilt; item 5 waits for N's mark. Nothing is baked. 302 tests pass at 849b600, and each change's tests
+failed on the commit before it (`d32/red19-item3.out`, `red19-item1.out`, `red19-mend.out`). Nothing was pushed.
+
+### 1. A station's riders leave by its own doors (f849db3, 849b600)
+
+`loads.stop_joins` joins a train station or a wharf at the nodes the bake's `city/stations.json` lists for its entry
+(`station_doors`), whatever their distance or level, each door free. A stop's entry is the one of its id, else the one
+whose feeds in S's `shared/movement/<city>/stations.json` list it, as Sydney's wharves are the timetable's stops; where
+two entries claim one stop, neither is taken. A stop without an entry, or whose entry's nodes the walking network
+lacks, joins by the 400 m rule as before, and the load's record names it (`withoutDoors`, logged as the load is laid).
+On `city10` 215 of Melbourne's 216 rail stops have their doors, and Caroline Springs, which has no entrances, joins by
+the rule; all 253 of Sydney's have them. Flinders Street has 11 doors, Southern Cross 13, Melbourne Central 6, Town Hall
+12, Central 14 and Wynyard 14.
+
+The doors key what rests on them: the stops' loads, the people a station sets down and the decay a stops component is
+fitted to (`loads.joins_key`: a tag and each rail stop's door keys). S's `stations.json` joins the pair's files, since
+the run now reads it. `_stop_attach` takes the stops' indices, so the model's three callers (the decay, the people set
+down and the load) always name the stops; `stop_joins` still takes points, with the indices where a station's own doors
+apply.
+
+The network's node keys are 32 bits, and on `city10` 1,688 of Melbourne's and 657 of Sydney's each name two nodes, a
+median 28 km apart. f849db3 took every node a door's key names, which gave four stations a stray door: Ginifer 62.5 km
+off, Bell 11.4 km, Lapstone 51 km and Guildford 30 km. The measure for item 2 found it: a priced door that far widens
+every block's search (`assign.run` adds the largest join cost to the reach), and the lay stalled. 849b600 takes, for a
+key naming several nodes, the one nearest the stop; in each of the four that is the node the bake marks as an
+entrance, 3 to 202 m from the station. Every station's farthest door is then within 246 m of its point (Windsor).
+
+### 2. A door's price, measured on `bake24` (proposed, unbuilt)
+
+The proposal: each door costs the straight line from the station's platforms' middle to the door times the detour
+ratio, 1.15 (`reach.betweenness.detour`, standing F), in metres of level walking as any join is. The straight line
+rather than the station's own ways, because the ways inside the gates leave the walking network once N marks the paid
+sides (item 5), and the insides are mapped unevenly. The platforms' middle is the mean of a station's platforms. PTV's
+timetable lists each platform as a stop with its code (CC BY 4.0). Transport for NSW's train timetable is not among the
+downloads here, and the map's stop positions in each station's stop area (ODbL 1.0) stand in for it. For the six
+stations the middle lies 1 to 120 m from the station's point: Southern Cross 120 m, Central 78 m, Flinders Street 21 m,
+Melbourne Central 8 m, Town Hall 5 m, Wynyard 1 m.
+
+The measure lays the walks to and from trains whole on `bake24`'s code (9c4337a), `city10`, seed 1 and `bake24`'s
+decays, with the model's own block (the reviewer's copy, which also keeps the node each walk begins at), four times:
+
+- A, `bake24` as run, which reproduces its report at the twelve counted sites round Flinders Street;
+- B, item 1's own doors, each free;
+- C1, each door priced from the station's point;
+- C2, each door priced from the platforms' middle, the proposal.
+
+The scripts and their output are in M's scratch `d33` (`measure19.py`, `report19.py`, `tables19.py`, `tables19.md`).
+
+Flinders Street, 126,052 walks a weekday:
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| Elizabeth Street, at street level (1933081) | 141 | 0% | 43% | 16% | 37% |
+| Campbell Arcade's stair in Degraves Street (128031) | 144 | 38% | 8% | 11% | 5% |
+| Town Hall Station's Swanston Street entrance (not its own) (1632676) | 159 | 34% | 0% | 0% | 0% |
+| the main entrance: the steps under the clocks (464453) | 82 | 0% | 28% | 33% | 31% |
+| Campbell Arcade's stair west of Degraves Street (1493647) | 112 | 10% | 0% | 11% | 5% |
+| the Swanston Street concourse (2002348) | 70 | 10% | 8% | 11% | 10% |
+| the underpass's Yarra River door (2295551) | 165 | 0% | 10% | 6% | 5% |
+| the Degraves Street entrance (1011321) | 75 | 2% | 0% | 5% | 0% |
+| the Federation Square steps (not its own) (1268181) | 129 | 5% | 0% | 0% | 0% |
+| the main entrance's gate line (235448) | 71 | 0% | 1% | 3% | 2% |
+| the rest | | 2% | 3% | 3% | 4% |
+
+The counts beside its doors against the trains' riders, a weekday (`walk.rail` at scale one, read as the report reads a
+component at a site). `bake24`'s other walks at each site stand beside them; in a bake they would move too, since the
+people a station sets down are placed from its doors.
+
+| site | count | A | B | C1 | C2 | `bake24`'s other walks |
+|---|---:|---:|---:|---:|---:|---:|
+| Flinders La-Swanston St (West) | 34,986 | 42,302 | 26,989 | 33,288 | 31,167 | 9,385 |
+| Flinders Ln-Degraves St (Crossing) | 6,111 | 11,666 | 4,611 | 5,822 | 3,227 | 3,188 |
+| Flinders St (South) | 11,514 | 74 | 73 | 55 | 53 | 4,575 |
+| Elizabeth St-Flinders St (East) | 27,067 | 2,113 | 10,855 | 12,415 | 10,972 | 8,352 |
+| the underpass's gates (Flinders Underpass - Myki Barriers) | 10,734 | 0 | 14,210 | 9,195 | 10,041 | |
+
+The gates stand in the underpass 7 m from its Yarra River door. Riders begin at the doors, outside the gates, so the
+gates' link carries none of them (3, 695, 643 and 677 walks pass along it); their row gives the walks beginning at the
+underpass's three doors, its two Yarra River doors and its Elizabeth Street end.
+
+What the measure shows:
+
+- With its own doors the main entrance under the clocks carries 28 to 33% of the station's walks, and Town Hall
+  Station's entrance and the Federation Square steps carry none.
+- Priced from the platforms' middle, the trains' riders and `bake24`'s other walks come to 40,552 at Swanston Street
+  against 34,986 counted, 6,415 at the Degraves Street crossing against 6,111, and 19,324 at Elizabeth Street against
+  27,067. The walks beginning at the underpass's doors come to 10,041 against the gates' 10,734.
+- Flinders St (South), the station's front, stays at about 50 in every variant. A rider leaves by the door nearest their
+  destination, so none walks the front from one door past another, and the count is mostly that walk. A price on the
+  door cannot make it; where each platform's stairs come up might.
+- The split hangs on a few metres. C1 and C2 differ at Flinders Street by 21 m in the point priced from, and 25,000 walks
+  (20%) move between Elizabeth Street and the other doors, since many destinations are nearly as near through two doors
+  185 m apart. Elsewhere the price draws walks to the doors nearest the platforms: Melbourne Central's La Trobe Street
+  and Baskerville Lane doors from 10% to 39%, Town Hall's George Street stairs, Wynyard's Carrington and York Street
+  exits.
+- The price lengthens every walk. At `bake24`'s decays a weekday's mean walk to and from trains goes from 702 to 771 m
+  in Melbourne and from 712 to 778 m in Sydney. The decay is keyed by the doors and found afresh, and it would steepen
+  to bring the mean back to the surveys' 695 m and 712 m.
+- `assign.run` widens every block's search by the largest join cost, at most 283 m with the mend (Windsor's farthest
+  door). The priced lays took no longer than the free ones: Melbourne's 25 to 36 s, Sydney's 15 to 18 s, beside other
+  runs.
+
+The other five stations:
+
+Southern Cross Station: 97,576 walks a weekday; 13 doors on city10
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| Spencer St (2032340) | 209 | 31% | 28% | 31% | 22% |
+| Docklands Stadium (1369378) | 104 | 0% | 20% | 16% | 25% |
+| Spencer St (935209) | 133 | 24% | 0% | 0% | 0% |
+| Collins St (1618947) | 183 | 18% | 14% | 17% | 12% |
+| Bourke St (2618775) | 148 | 0% | 14% | 7% | 14% |
+| a node 90 m from Spencer St (not its own) (778371) | 51 | 13% | 0% | 0% | 0% |
+| Bourke St (1194272) | 138 | 0% | 8% | 7% | 9% |
+| Spencer St (1533000) | 153 | 8% | 6% | 5% | 8% |
+| Spencer St (2384821) | 135 | 0% | 4% | 7% | 5% |
+| Spencer St (543026) | 142 | 3% | 3% | 5% | 3% |
+| Spencer St (242934) | 167 | 0% | 0% | 4% | 0% |
+| the rest | | 4% | 3% | 2% | 3% |
+
+Melbourne Central Station: 74,982 walks a weekday; 6 doors on city10
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| Elizabeth St (1973130) | 106 | 37% | 45% | 25% | 28% |
+| Swanston St (500833) | 128 | 33% | 44% | 33% | 32% |
+| La Trobe St (1521776) | 20 | 6% | 6% | 16% | 15% |
+| a node 242 m from Baskerville La (not its own) (207564) | 277 | 15% | 0% | 0% | 0% |
+| La Trobe St (2440706) | 28 | 1% | 1% | 12% | 12% |
+| Baskerville La (2503119) | 37 | 0% | 3% | 11% | 12% |
+| a node 246 m from Baskerville La (not its own) (2578035) | 282 | 5% | 0% | 0% | 0% |
+| a node 78 m from Baskerville La (not its own) (1258718) | 109 | 4% | 0% | 0% | 0% |
+| the rest | | 1% | 1% | 3% | 1% |
+
+Town Hall Station: 145,000 walks a weekday; 12 doors on city10
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| (unnamed) (1448154) | 85 | 39% | 39% | 14% | 13% |
+| George St stairs exit 2 (643903) | 43 | 1% | 1% | 28% | 29% |
+| 3 (1040463) | 169 | 0% | 18% | 0% | 0% |
+| Kent St path exit 5 (1346727) | 107 | 18% | 17% | 0% | 0% |
+| George St stairs exit 5 (1055205) | 36 | 0% | 0% | 12% | 15% |
+| (unnamed) (1500527) | 113 | 0% | 11% | 14% | 14% |
+| George St stairs exit 5 (1475916) | 22 | 0% | 0% | 14% | 9% |
+| George St stairs exit 4 (830043) | 77 | 12% | 4% | 9% | 8% |
+| George St stairs exit 2 (not its own) (1069059) | 62 | 11% | 0% | 0% | 0% |
+| George St stairs exit 5 (1317013) | 59 | 8% | 8% | 4% | 5% |
+| 3 (78246) | 90 | 7% | 0% | 0% | 0% |
+| the rest | | 4% | 2% | 5% | 5% |
+
+Central Station: 173,101 walks a weekday; 14 doors on city10
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| Eddy Ave escalators (1561660) | 176 | 39% | 21% | 19% | 21% |
+| Lee St path exit 7 (1223734) | 218 | 26% | 23% | 28% | 21% |
+| Eddy Ave stairs (902753) | 183 | 0% | 19% | 6% | 11% |
+| Elizabeth St ramp exit 4 (1007879) | 130 | 0% | 18% | 13% | 15% |
+| (unnamed) (1595247) | 148 | 16% | 1% | 3% | 1% |
+| Eddy Ave lift exit 3 (1401293) | 35 | 0% | 0% | 0% | 13% |
+| Chalmers St stairs exit 6 (1424554) | 199 | 0% | 12% | 11% | 11% |
+| Eddy Ave stairs exit 3 (171716) | 80 | 9% | 0% | 9% | 0% |
+| Pitt St path exit 1 (1229266) | 160 | 2% | 1% | 8% | 1% |
+| (unnamed) (not its own) (712781) | 141 | 8% | 0% | 0% | 0% |
+| Elizabeth St stairs (1057026) | 139 | 0% | 3% | 1% | 4% |
+| the rest | | 0% | 1% | 1% | 1% |
+
+Wynyard Station: 105,495 walks a weekday; 14 doors on city10
+
+| door | m from the platforms' middle | A | B | C1 | C2 |
+|---|---:|---:|---:|---:|---:|
+| 2 (967744) | 127 | 0% | 44% | 15% | 15% |
+| 2 (770150) | 126 | 39% | 0% | 0% | 0% |
+| Carrington St path exit 1 (232894) | 48 | 3% | 4% | 25% | 26% |
+| Clarence St path exit 4 (1235249) | 78 | 21% | 4% | 7% | 8% |
+| Wynyard (492331) | 137 | 0% | 18% | 3% | 4% |
+| York St path exit 3 (966678) | 41 | 7% | 0% | 16% | 16% |
+| 3 (427452) | 105 | 16% | 2% | 8% | 7% |
+| 3 (1058050) | 57 | 2% | 1% | 15% | 15% |
+| Jamison St path (1288567) | 175 | 0% | 13% | 5% | 5% |
+| Napoleon St path (1335297) | 198 | 0% | 12% | 5% | 5% |
+| a node 69 m from Carrington St stairs exit 1 (not its own) (291791) | 127 | 12% | 0% | 0% | 0% |
+| the rest | | 1% | 0% | 0% | 0% |
+
+### 3. `parameters.json` is checked by the contract's own checker (e8c6536)
+
+The Python copy of `checkParameters` is gone. `params._write` writes the file with `allow_nan` off to a temporary file
+beside `parameters.json`, has `tools/movement/validate.ts --kind parameters` read it (node with the repository's tsx,
+0.2 s), and puts it in place with the file's mode only if it passes; a refused write leaves the file as it was and no
+temporary file. A run that writes checks `parameters.json` the same way before it reads anything else. Where node is
+not on the path or tsx is missing, the run stops and says which. Of the reviewer's inputs on which the copy and the
+contract disagreed, the tests hold five the contract refuses (weather an object or a string, a rhythm's days null,
+rhythms a string, a `src` that is a byte-order mark) and one it keeps (a `src` that is U+0085). `record_seed` with an
+infinite figure, which wrote `"figure": Infinity`, now stops: a number JSON cannot carry is never written. The suite
+takes about 20 s longer for the checker's runs.
+
+### 4. Round seventeen's two survivors (caf6ec1)
+
+V7: Sydney's walks to stops take their targets from its survey's mean leg whatever VISTA's folder holds, and
+Melbourne's take VISTA's; the test reads both through `legs.targets` with VISTA's reader replaced. E5: the inputs' key
+is pinned to its recipe, each file of `shared/movement` digested under its city and name (`melbourne/counts.json`
+beside `sydney/counts.json`).
+
+### 5. Paid sides
+
+Not built: it waits for N's mark of the links on a gated station's paid side.
+
+### Mutants
+
+`d34/mutate19.py` applies each of 34 mutants alone to a clone of the worktree's tools and shared at 849b600 and runs
+the whole suite, four clones at a time: twenty of the doors and the keys (item 1 and its mend), twelve of the
+contract's check (item 3), and round seventeen's survivors V7 and E5. Each fails a test (`d34/mutate19.out`).
+
+### For the orchestrator, after round nineteen
+
+1. The door's price. I propose C2, the straight line from the platforms' middle times 1.15. B, every door free, comes
+   nearer at Swanston Street; C2 at the Degraves Street crossing and the underpass's gates. Four counts, with the other
+   walks moving too in a bake, are thin ground between them. The split hangs on a few metres whichever point is
+   priced from.
+2. Where the platforms' middle comes from. PTV's timetable lists Melbourne's platforms with their codes. For Sydney, the
+   map's stop positions in each stop area serve here, or S could read the platforms from Transport for NSW's train
+   timetable through its adapter. A field in S's `stations.json` (the middle and its source) would carry it for both
+   cities: a contract amendment for S. Until then the model could price from the station's point, C1.
+3. Whether the walk from the platforms to the door belongs to the walk the decay is fitted to. If it does, the decay
+   steepens to bring the mean walk back from 771 to 695 m in Melbourne and from 778 to 712 m in Sydney; if it does not,
+   the price moves riders between doors and leaves every walk's length as the survey's.
+4. For N: the network's node keys collide, 1,688 in Melbourne and 657 in Sydney on `city10`, and four stations' entries
+   name one. The model takes the node nearest the station; a wider key, or each entry naming its node's tile, would
+   settle it for every reader of the keys.
+5. Flinders St (South), the station's front, carries about 50 of the trains' riders in every variant, and 4,575 walks
+   besides, against 11,514 counted. Where each platform's stairs come up may put riders there, and the paid sides'
+   mark (item 5) may send round by the street walks that now cross the concourse.
 
 ## Round eighteen
 
