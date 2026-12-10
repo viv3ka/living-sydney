@@ -7,13 +7,21 @@ What a site counts, on the network:
 - a count line (City of Melbourne's transport activity counts; C ends their twelve months on 17 November 2026, since from
   2 pm on 18 November every line holds about a twelfth of its usual count, handoff-counts.md, "The count lines fell to a
   twelfth": a rerun on counts past that day must keep the cut or learn why) is drawn across what its `on` says: a path, a crossing, a cycle
-  lane or a road. Walkers on a path or crossing are counted on the nearest link of that kind. Riders: the lines of one place
+  lane or a road. Walkers are counted on the walking links of any kind that cross the source's own line (count-lines.json)
+  at 45 degrees or more, the line stretched 1.5 m at each end, the bake's connectors and tunnels left out; a line that
+  crosses none is kept out, why named (the orchestrator's round eleven, 9 December 2026: the nearest link of the kind was
+  wrong at 7 of the 11 count lines a reader judged, the source's own line at 2; round twelve, 10 December 2026: of the 17
+  count lines a blind reader found carried, four named a path are crossings, and links of any kind set 9 of them right
+  where the record's kind set 3, giving none of the 18 uncarried a link). Riders: the lines of one place
   on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
-  a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
+  a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing, and
+  where they have none and the crossing nearest their point is walked, not ridden, the report says so (`walked_crossings`);
 - a survey site of the City of Sydney (cos-walking-count-surveys) is named for a street between two others ("Harris Street,
   Between Allen Street and Fig Street"): the count is taken here to cover both footpaths, so it is matched to the walking links
   that a short line across the street at that point crosses, crossings aside. Nothing the City publishes says whether a site
-  counts one footpath or both; that is the model's reading, named in the hand-over;
+  counts one footpath or both; that is the model's reading, named in the hand-over. A survey of one named side ("St James
+  Road, North side, ...") takes the footway on that side within 8 m of the point, anchored on the link there that runs
+  most nearly along the street (round eleven);
 - a bicycle count at a junction (City of Sydney, Super Tuesday) counts riders through the junction: its arms, the riding
   links that cross a ring of 30 m round it, each a half for every time it crosses (a rider crosses the ring twice, in and
   out), so that however the network cuts the junction each rider is counted once (`arms`);
@@ -38,6 +46,12 @@ of 17,437 a day and the Southern Cross Bridge's of 17,033, and the model laid no
 push across the Harbour Bridge's south end, the whole cycleway still counted as a spur, so its counters were set against
 the streets beside it). Since 9 December a count may stand on a merged twin, and is set against the twin that carries the
 pair (`carriers`): before, it was set against whatever link of its kind lay next.
+
+Where a reader judged the rules wrong for a count (the 41 looked at blind on 9 December 2026), its right sections are kept
+in count-sections.json, each by its OpenStreetMap way and a point on it, and set in place of what the rules give
+(`kept_sections`): the walking link along that way, on its level, nearest the point; a count no walking link carries is
+kept out. A count the file names a second count of a stream another count takes on its link is kept out with no link
+(`seconds`).
 
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
@@ -72,6 +86,9 @@ class Site:
         self.we = _hours(s.get('weekend')) if s.get('weekend') is not None else None
         self.daily = s.get('daily'); self.dirs = s.get('dirs'); self.forward = _hours(s.get('forward')) if s.get('forward') is not None else None
         self.links = []; self.dist = np.inf; self.way = None
+        self.line = None              # a count line's own geometry, [(lon, lat), ...], where the source draws it (count-lines.json)
+        self.sections = None          # its kept sections, where a reader judged the rules wrong (count-sections.json)
+        self.second = None            # where it is a second count of a stream another count takes (count-sections.json)
 
     def band(self, b):
         """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
@@ -93,7 +110,125 @@ class Site:
 
 def load(city, root=N.ROOT):
     with open(os.path.join(root, 'shared', 'movement', city, 'counts.json'), encoding='utf-8') as f: d = json.load(f)
-    return [Site(s, d['sources'][s['src']]) for s in d['sites']], d['sources']
+    sites = [Site(s, d['sources'][s['src']]) for s in d['sites']]
+    lines = os.path.join(root, 'shared', 'movement', city, 'count-lines.json')
+    if os.path.exists(lines):
+        with open(lines, encoding='utf-8') as f: L = json.load(f)
+        for s in sites:
+            if s.src == L['source']['id'] and s.mode == 'walk' and s.id.split(':')[1] in L['lines']: s.line = L['lines'][s.id.split(':')[1]]
+            if s.src == L['source']['id'] and s.id.split(':')[1] in (L.get('sensors') or {}): s.sensor = f"{s.src}:sensor:{L['sensors'][s.id.split(':')[1]]}"
+    kept = os.path.join(root, 'shared', 'movement', city, 'count-sections.json')
+    if os.path.exists(kept):
+        with open(kept, encoding='utf-8') as f: KK = json.load(f)
+        K, K2 = KK['counts'], KK.get('secondCounts') or {}
+        ids = {s.id for s in sites}
+        stray = sorted(set(K) - ids) + sorted(set(K2) - ids) + sorted({x['of'] for x in K2.values()} - ids)
+        if stray: raise SystemExit(f'{kept} names counts that match no count in counts.json: ' + ', '.join(stray))
+        for s in sites:
+            if s.id in K: s.sections = K[s.id]
+            if s.id in K2: s.second = K2[s.id]
+    return sites, d['sources']
+
+
+# A count line (the orchestrator's round eleven, 9 December 2026). The City of Melbourne draws each of its count lines; a
+# walking count line is set against the links that cross that line, as the source draws it stretched LINE_STRETCH_M at each
+# end, where they meet it at 45 degrees or more (CROSS_SIN), the bake's connectors left out (`connector`). The reader of
+# the 41 counts judged this right at 9 of the 11 count lines among them, where the lists made on the links' chords and
+# along the way the source names were right at fewer.
+LINE_STRETCH_M = 1.5
+CROSS_SIN = float(np.sin(np.radians(45.0)))
+LINE_WHY = 'its own line crosses no link it may count'
+# The count lines' rule and its variants, held behind switches for scoring (the orchestrator's round twelve, 10 December
+# 2026): a line takes a walking link of any kind (`any`, chosen on the blind reader's verdicts on 35 count lines), or only
+# of its record's `on` (`record`, round eleven's rule); and its line is stretched 1.5 m at each end, or 3 m (which gave
+# three of the 18 lines no walking link carries a link, and Batman Avenue's path a second). `match(lines=...)` takes them.
+LINES = {'kinds': 'any', 'stretch': LINE_STRETCH_M}
+LINE_KINDS = ('record', 'any')
+# A kept section (the orchestrator's round eleven): where the reader of the 41 counts judged the rules wrong, the right
+# section is kept in shared/movement/<city>/count-sections.json, named by its OpenStreetMap way and a point on it, so that
+# it outlives a rebake's new ids. The network's links carry no way, so the way is read from the bake's extract
+# (`ways.section_ways`), and a section takes only a walking link lying along it, every vertex within WAY_M of the way's
+# line, on its level (a tunnel's or a bridge's way a tunnel's or a bridge's link, a way on the ground a link on the ground):
+# of those, the one whose drawn line passes nearest the point, within KEPT_M (round twelve, 10 December 2026: the point
+# alone found the link, and four of the fifteen points lay within 2 m of another link). A count whose sections are none is
+# one no walking link carries, kept out. The report lists every section whose point lies within NEAR_ANOTHER_M of another
+# walking link, and every section whose way the extract lacks.
+KEPT_M = 2.0
+WAY_M = 0.5
+NEAR_ANOTHER_M = 1.5
+KEPT_WHY = 'no walking link carries what it counts'
+# A second count (the orchestrator's mend 2 on the review of round twelve, 10 December 2026): two of round twelve's
+# sections put a count on a link another count already took, and the sharing rule (`shared`) then kept both out, so that
+# bake22 wrote Grattan Street's footpath 4,095 a weekday tied where bake21 wrote 11,025 observed, and Arden's east branch
+# 70 tied where bake21 wrote 1,075 observed. Grattan Street's 61216 is one stream with 61215, counted by a second camera;
+# Arden's split2 is the other branch of the path whose east branch split1's line crosses. Each is named in the file's
+# `secondCounts` with the count that takes the link (`of`), and stays out with no link.
+SECOND_WHY = 'a second count of the stream another count takes on this link'
+# why a riding count on a crossing has no link where the crossing nearest its point is not ridden (the orchestrator's round
+# thirteen, 10 December 2026): La Trobe Street East's riders cross where walkers do; city5 had matched them to a ridden
+# crossing 39.5 m off, and city7 has none within reach
+WALKED_WHY = 'the crossing it counts is walked, not ridden'
+
+
+def connector(net, links):
+    """Which links are connectors the bake laid: paths and malls it drew itself (mapped 0), joining a way to another."""
+    links = np.asarray(links, int)
+    return (net.mapped[links] == 0) & np.isin(net.kind[links], [N.K['path'], N.K['mall']])
+
+
+def stretched(pts, m=LINE_STRETCH_M):
+    """A polyline (metres) longer by m at each end, along its end segments."""
+    pts = np.array(pts, np.float64)
+    for a, b in ((0, 1), (-1, -2)):
+        v = pts[a] - pts[b]; n = float(np.hypot(*v))
+        if n > 0: pts[a] = pts[a] + v / n * m
+    return pts
+
+
+def crosses_line(net, links, pts, sin=CROSS_SIN):
+    """Of the links, those whose drawn line crosses the polyline pts (metres) where the two meet at an angle whose sine is
+    sin or more, sorted. Two pieces that meet the line only at the node they share cross it once: the smaller id takes it."""
+    P, PQ = pts[:-1], pts[1:] - pts[:-1]; lpq = np.hypot(*PQ.T)
+    took, at = [], {}
+    for i in links:
+        L = net.line(i).astype(np.float64); A, AB = L[:-1], L[1:] - L[:-1]; lab = np.hypot(*AB.T)
+        inner = False; ends = set()
+        for a, ab, la in zip(A, AB, lab):
+            if la <= 0: continue
+            den = ab[0] * PQ[:, 1] - ab[1] * PQ[:, 0]; ok = (np.abs(den) >= sin * la * lpq - 1e-9) & (lpq > 0)
+            if not ok.any(): continue
+            w = P[ok] - a; dn = den[ok]
+            t = (w[:, 0] * PQ[ok, 1] - w[:, 1] * PQ[ok, 0]) / dn; u = (w[:, 0] * ab[1] - w[:, 1] * ab[0]) / dn
+            hit = (t >= -1e-9) & (t <= 1 + 1e-9) & (u >= -1e-9) & (u <= 1 + 1e-9)
+            for tt in t[hit]:
+                q = a + tt * ab
+                ea, eb = L[0], L[-1]
+                if np.hypot(*(q - ea)) < 1e-6: ends.add(int(net.a[i]))
+                elif np.hypot(*(q - eb)) < 1e-6: ends.add(int(net.b[i]))
+                else: inner = True
+        if inner: took.append(int(i))
+        else:
+            for n in ends: at.setdefault(n, []).append(int(i))
+    for n, ii in at.items():
+        took.append(min(ii, key=lambda i: int(net.id[i])))
+    return sorted(set(took))
+
+
+def none_crossed(net, cand, near, pts, on, kinds):
+    """Why a count line's own line crosses no link it may count: `cand` the links it may count (on a through-route, of its
+    kind, no tunnel), `near` every walking link near it, `pts` its line stretched."""
+    any_ = crosses_line(net, near, pts, sin=1e-6)
+    if not any_:
+        import shapely
+        ln = shapely.LineString(pts); dd = [shapely.distance(ln, shapely.LineString(net.line(i))) for i in near]
+        return f'no walking link crosses its line; the nearest lies {min(dd):.1f} m from it' if dd else 'no walking link within 300 m'
+    steep = crosses_line(net, any_, pts)
+    if not steep: return 'only links meeting it under 45 degrees cross its line'
+    kname = np.array(N.KINDS, object); why = []
+    if any(str(kname[net.kind[i]]) not in kinds for i in steep): why.append(f"links of another kind than its record's ({on})")
+    if any(i not in set(cand.tolist()) and str(kname[net.kind[i]]) in kinds for i in steep): why.append('spurs, tunnels or links no route takes')
+    if any(connector(net, [i])[0] for i in steep): why.append('connectors the bake laid')
+    return 'only ' + ', '.join(why) + ' cross its line'
 
 
 def _seg_dist(net, links, p):
@@ -210,26 +345,44 @@ def _along(bear, d, ids, u0, cos0, reach=np.inf):
     return ok, int(k[np.lexsort((ids[k], d[k]))[0]])
 
 
-def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
+def line_rule(lines=None):
+    """The count lines' rule: LINES, with what `lines` changes ('kinds': 'record' or 'any'; 'stretch': metres)."""
+    r = dict(LINES, **(lines or {}))
+    if set(r) != set(LINES) or r['kinds'] not in LINE_KINDS or not float(r['stretch']) >= 0:
+        raise ValueError(f'a count line rule is kinds {LINE_KINDS} and a stretch in metres: {lines}')
+    return {'kinds': r['kinds'], 'stretch': float(r['stretch'])}
+
+
+def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None, ways=None):
     """Give each site its links (indices into net) and how far its point lies from them. Sites with no link within reach keep
     none. Each runs along the way its source gives (`ways.way`: the street it names, the directions it counts, the streets
-    it lies between), the nearest link's only where the source says nothing; `s.way` says which."""
+    it lies between), the nearest link's only where the source says nothing; `s.way` says which. `lines` the count lines'
+    variant (`line_rule`); `ways` the kept sections' ways (`ways.section_ways`)."""
     kd = cKDTree(net.mid.astype(np.float64)); kname = np.array(N.KINDS, object)
-    on_route = on_routes(net, graphs)
+    on_route = on_routes(net, graphs); rule = line_rule(lines)
     for s in sites:
         p = np.array(grid.fwd(s.lon, s.lat), float)
         cand = np.array(kd.query_ball_point(p, 300.0), int)
-        if not len(cand): continue
-        mode_ok = on_route[s.mode][cand]
-        cand = cand[mode_ok]
-        if not len(cand): continue
-        names = kname[net.kind[cand]]
+        if len(cand): cand = cand[on_route[s.mode][cand]]
+        routed = cand
         if s.mode == 'walk':
             kinds = WALK_ON.get(s.on, WALK_ON[None])
             if s.src == 'cos-walking-count-surveys': kinds = WALK_ON[None]
         else:
             kinds = RIDE_ON.get(s.on, RIDE_ON[None])
-        cand = cand[np.isin(names, kinds) & ~net.tunnel[cand]]
+        if len(cand): cand = cand[np.isin(kname[net.kind[cand]], kinds) & ~net.tunnel[cand]]
+        if s.mode == 'walk' and getattr(s, 'line', None) is not None:
+            # a count line the source draws: the links that cross it (above); none, and it is kept out, why named
+            pts = stretched([grid.fwd(lon, lat) for lon, lat in s.line], rule['stretch'])
+            if rule['kinds'] == 'any': cand, kinds = routed[~net.tunnel[routed]] if len(routed) else routed, tuple(N.KINDS)
+            took = crosses_line(net, cand[~connector(net, cand)], pts) if len(cand) else []
+            s.way = 'the links that cross its own line, as the source draws it' + (f", stretched {rule['stretch']:g} m" if rule['stretch'] != LINE_STRETCH_M else '') \
+                + ("; links of its record's kind" if rule['kinds'] == 'record' else '')
+            if not took:
+                near = np.array(kd.query_ball_point(pts.mean(0), 300.0), int); near = near[net.walk[near]] if len(near) else near
+                s.none = none_crossed(net, cand, near, pts, s.on, kinds); s.kept = LINE_WHY; s.way += '; ' + s.none; continue
+            s.links = [(i, 1.0) for i in took]; s.dist = float(_seg_dist(net, took, p)[0].min())
+            continue
         if not len(cand): continue
         d, bear = _seg_dist(net, cand, p)
         u0, cos0, s.way, q, side = Wy.way(s, p, streets)
@@ -261,8 +414,16 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             # Sydney survey is named for the street it counts first: "George Street, Between ..." and "George Street,
             # Intersection of George Street and Wynyard Street" alike count George Street's walkers there (the second
             # review: set against the junction's arms, two of three were over-stated as laid)
+            if s.mode == 'walk' and side is not None:
+                # a side named (the orchestrator's round eleven): the link within SIDE_M on that side running most nearly
+                # along the street anchors it (St James Road's kerbside path lies 33 degrees off the street as mapped,
+                # and the nearest link along the street was a scrap on an island across it)
+                ok = (d <= SIDE_M) & ((net.mid[cand] - q) @ side > 0) & (net.kind[cand] != N.K['crossing'])
+                if not ok.any(): s.way += f'; no walking link on its side within {SIDE_M:.0f} m'; s.dist = np.inf; continue
+                k = np.nonzero(ok)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k], -np.round(np.abs(bear[k] @ u0), 3)))[0]])
+                s.dist = float(d[j])
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
-            width = 25.0 if s.mode == 'walk' else 15.0
+            width = (25.0 if side is None else SIDE_M) if s.mode == 'walk' else 15.0          # a side named: its footway alone
             pick = cand[(d <= width) & par]
             if s.mode == 'walk': pick = pick[net.kind[pick] != N.K['crossing']]
             if side is not None: pick = pick[(net.mid[pick] - q) @ side > 0]          # the side of the street it names
@@ -278,7 +439,101 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
+    walked_crossings(net, sites, grid, kd, reach)
+    kept_sections(net, sites, grid, kd, ways)
+    seconds(sites)
     return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
+
+
+def walked_crossings(net, sites, grid, kd, reach):
+    """Each riding count on a crossing left with no link whose nearest crossing within `reach` of its point is not ridden
+    (walked, or a rider's bicycle pushed) says so (WALKED_WHY). A count with a link keeps it."""
+    for s in sites:
+        if s.mode != 'ride' or getattr(s, 'on', None) != 'crossing' or s.links: continue
+        p = np.array(grid.fwd(s.lon, s.lat), float)
+        near = np.array(kd.query_ball_point(p, 300.0), int)
+        if len(near): near = near[(net.kind[near] == N.K['crossing']) & net.walk[near] & ~net.tunnel[near]]
+        if not len(near): continue
+        d = _seg_dist(net, near, p)[0]; k = int(np.lexsort((net.id[near], d))[0]); j = int(near[k])
+        if d[k] > reach or net.ride[j]: continue
+        s.none = WALKED_WHY
+        s.way = (f'{s.way}; ' if s.way else '') + f'{WALKED_WHY} (link {net.ref(j)}, {float(d[k]):.1f} m)'
+
+
+def seconds(sites):
+    """Each count the file names a second count (count-sections.json's `secondCounts`) kept out with no link
+    (SECOND_WHY), so that the count it names (`of`) takes the link alone."""
+    for s in sites:
+        x = getattr(s, 'second', None)
+        if x is None: continue
+        s.links = []; s.kept = SECOND_WHY; s.none = None; s.dist = np.inf; s.way = f"kept out: a second count of {x['of']}"
+
+
+def kept_sections(net, sites, grid, kd=None, ways=None):
+    """Each site with kept sections (count-sections.json) set against them in place of what the rules gave: for each
+    section, of the walking links lying along its OpenStreetMap way (`ways`: {way: (line, bridge, tunnel)}) on its level,
+    the one whose drawn line passes nearest its point, within KEPT_M, a tunnel's or a spur's alike (the sections are
+    judged); none found, or the way not in the extract, and the site has no link, the section named in its `way`. A site
+    whose sections are none is kept out (KEPT_WHY). Each section's look (`s.kept_look`): the link taken, and every other
+    walking link within NEAR_ANOTHER_M of its point."""
+    import shapely
+    kd = kd if kd is not None else cKDTree(net.mid.astype(np.float64)); ways = ways or {}
+    bridge = (net.d[:, 1] & N.BRIDGE) > 0
+    for s in sites:
+        K = getattr(s, 'sections', None)
+        if K is None: continue
+        s.kept = None; s.none = None; s.links = []; s.kept_look = []
+        if not K['sections']: s.kept = KEPT_WHY; s.way = f"kept: {K['reason']}"; continue
+        got, lost = [], []
+        for x in K['sections']:
+            q = np.array(grid.fwd(*x['point']), float); look = {'way': int(x['way']), 'link': None}; s.kept_look.append(look)
+            near = np.array(kd.query_ball_point(q, 300.0), int); near = near[net.walk[near]] if len(near) else near
+            dd = _seg_dist(net, near, q)[0] if len(near) else np.zeros(0)
+            w = ways.get(int(x['way']))
+            if w is None: look['found'] = False; lost.append(f"{x['way']} (not in the extract)"); continue
+            line, on_bridge, in_tunnel = w; look['found'] = True; wl = shapely.LineString(line)
+            along = np.array([bool(net.tunnel[i]) == in_tunnel and bool(bridge[i]) == on_bridge
+                              and shapely.distance(wl, shapely.points(net.line(i).astype(np.float64))).max() <= WAY_M for i in near], bool)
+            ok = along & (dd <= KEPT_M); taken = -1
+            if ok.any():
+                k = np.nonzero(ok)[0]; taken = int(near[k[np.lexsort((net.id[near[k]], dd[k]))[0]]]); got.append(taken)
+                look.update(link=net.ref(taken), metres=round(float(dd[near == taken][0]), 2))
+            else: lost.append(str(x['way']))
+            look['others'] = [{'link': net.ref(int(near[m])), 'metres': round(float(dd[m]), 2), 'alongTheWay': bool(along[m])}
+                              for m in np.argsort(dd, kind='stable') if dd[m] <= NEAR_ANOTHER_M and int(near[m]) != taken]
+        if lost: s.way = f"its kept sections; none within {KEPT_M:.0f} m of the point along OpenStreetMap way {', '.join(lost)}"; continue
+        s.links = [(i, 1.0) for i in sorted(set(got))]; s.way = 'its kept section' + ('s' if len(s.links) > 1 else '') + ' (count-sections.json)'
+        p = np.array(grid.fwd(s.lon, s.lat), float); s.dist = float(_seg_dist(net, [i for i, _ in s.links], p)[0].min())
+
+
+def sections_or_stop(city, sites, root=N.ROOT):
+    """Stop the run, before anything is laid or written, where a kept section cannot be set (the orchestrator's mend 3 on
+    the review of round twelve): the bake's layers (`.geo/<city>/osm/layers.pkl`), which hold the sections' ways, not on
+    disk, or a section's way not among them, or found with no walking link along it within KEPT_M of its point (mend 4 of
+    round fourteen). A run went on writing with those counts dropped. Names the sections."""
+    named = [s for s in sites if getattr(s, 'sections', None) and s.sections['sections']]
+    if not named: return
+    path = os.path.join(root, '.geo', city, 'osm', 'layers.pkl')
+    if not os.path.exists(path):
+        raise SystemExit(f"{city}: the kept sections' ways are read from {path}, which is not on disk; the sections: "
+                         + '; '.join(f"{s.name} ({s.id}, way {', '.join(str(x['way']) for x in s.sections['sections'])})" for s in named))
+    lost = [(s, look['way']) for s in named for look in (getattr(s, 'kept_look', None) or []) if not look.get('found', True)]
+    if lost: raise SystemExit(f"{city}: the bake's extract lacks the ways of kept sections: " + '; '.join(f'{s.name} ({s.id}, way {w})' for s, w in lost))
+    far = [(s, look['way']) for s in named for look in (getattr(s, 'kept_look', None) or []) if look.get('found', True) and look.get('link') is None]
+    if far: raise SystemExit(f"{city}: kept sections with no walking link along its way within {KEPT_M:g} m of its point: "
+                             + '; '.join(f'{s.name} ({s.id}, way {w})' for s, w in far))
+
+
+def kept_look(sites):
+    """For the report: every kept section whose point lies within NEAR_ANOTHER_M of another walking link, and every one whose
+    way the bake's extract lacks."""
+    out = {'sections': 0, 'within': NEAR_ANOTHER_M, 'nearAnother': [], 'wayNotFound': []}
+    for s in sites:
+        for look in getattr(s, 'kept_look', None) or []:
+            out['sections'] += 1; row = {'id': s.id, 'name': s.name} | look
+            if not look.get('found', True): out['wayNotFound'].append(row)
+            elif look.get('others'): out['nearAnother'].append(row)
+    return out
 
 
 def carriers(sites, graphs=None):
@@ -434,9 +689,11 @@ def sections(net, sites, grid, ride_ok=None, streets=None):
 
 
 def unmatched(sites):
-    """The sites matched to no link, for the report: id, name, source, mode and how far the nearest link of a kind they
-    could count lay (None where there was none within 300 m)."""
+    """The sites matched to no link, for the report: id, name, source, mode, how far the nearest link of a kind they
+    could count lay (None where there was none within 300 m, or where the site's own line or kept section decided), and
+    why where the rules say (a count line whose own line crosses no link it may count; a count no walking link carries)."""
     return [{'id': s.id, 'name': s.name, 'src': s.src, 'mode': s.mode, 'metres': round(float(s.dist), 1) if np.isfinite(s.dist) else None}
+            | ({'why': w} if (w := getattr(s, 'none', None) or getattr(s, 'kept', None)) else {})
             for s in sites if not s.links]
 
 

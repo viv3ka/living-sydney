@@ -112,8 +112,11 @@ def scatter(edge, S, L):
 SCHEME = 'keyed: an origin\'s draws by the seed, the draw, the group, its place and the edge'   # in every load's and decay's cache key
 # how a point joins the network (Graph.attach), in every load's and decay's cache key with the scheme (loads.draws): two
 # nodes in one place are at one distance from any point, and the node tree chose between them by the network's numbering,
-# so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced)
-JOINS = "a point's nearest nodes, those at one distance in the order of their nodes' keys"
+# so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced); and from
+# round fourteen only nodes with a link out of a tunnel (Graph.street); from round fifteen a station's own marks at any level;
+# from item 5 (11 December 2026) only nodes outside a station's fare gates and off the pieces they cut off (Graph.cut)
+JOINS = ("a point's nearest nodes with a link out of a tunnel, a station's marks at any level, those at one distance in the "
+         "order of their nodes' keys, outside a station's fare gates and off the pieces they cut off")
 GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1, _M2 = np.uint64(0xBF58476D1CE4E5B9), np.uint64(0x94D049BB133111EB)
 
@@ -214,10 +217,13 @@ Decision (b) of 8 December: the bake now opens these links to riding itself and 
 "riders walk their bicycles here"; the rule as given to N is in the hand-over). A marked link has the RIDE bit, so this
 rule no longer finds it, and riders' weeks are written on it; `Graph` costs it as a gap. On such a bake this rule does not
 run (`gaps`): the marked links' ends are riding nodes, and the rule would open walks beyond the marked ones (N's finding of 8
-December). It serves bakes made before bit 7."""
+December). It serves bakes made before bit 7.
+
+A link inside a station's fare gates (byte 2's bit 7, N.PAID; item 5, 11 December 2026) is never opened to riding, nor
+walked between two riding links."""
     n = len(net.nkey); r = np.nonzero(net.ride)[0]
     riding = np.zeros(n, bool); riding[net.a[r]] = True; riding[net.b[r]] = True
-    w = np.nonzero(net.walk & ~net.ride & (net.length <= PUSH_M))[0]
+    w = np.nonzero(net.walk & ~net.ride & ~net.paid & (net.length <= PUSH_M))[0]
     if not len(w) or not riding.any(): return np.zeros(len(net.id), bool)
     L = net.length[w].astype(np.float64) + EPS
     M = csr_matrix((np.r_[L, L], (np.r_[net.a[w], net.b[w]], np.r_[net.b[w], net.a[w]])), shape=(n, n))
@@ -262,11 +268,21 @@ class Graph:
     which twin carried the walking turned on the network's numbering; by the key alone, which kind carried was a coin's
     toss, and streets' edges carried where a footpath repeats them. Edge e runs src[e] to dst[e] along link[e], in its own
     direction (dir 0) or against it (1). `carried_by[i]` is the twin that carries the walkers (or riders) of link i where
-    the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries."""
+    the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries.
+    `water` (water.Water), where set, is the water a far step may not cross (attach). `street` marks the nodes with a link
+    of the mode out of a tunnel, the only ones a trip end joins (`ends`; round fourteen, mend 1).
+
+    Item 5, the paid sides (the orchestrator's decision of 11 December 2026): the walking graph leaves out every link inside
+    a station's fare gates (byte 2's bit 7, N.PAID), for every walk, riders' among them, who begin and end at doors outside
+    the gates; its main piece and places are found without them. `inside` marks the nodes only such links meet, which are on
+    the graph nowhere, and `cut` the nodes the mark cuts off: on the main piece or a place apart with the marked links, on
+    neither without them. A trip end joins neither (`ends`, attach_marked)."""
+
+    water = None
 
     def __init__(self, net, mode, how='tobler'):
         if mode == 'walk':
-            use = net.walk; fw, bw = walk_costs(net, how); back = use
+            use = net.walk & ~net.paid; fw, bw = walk_costs(net, how); back = use          # no routed walk crosses a paid side (item 5)
         else:
             fw, bw = ride_costs(net); gap = gaps(net)                        # the bake's marked gaps (the model's rule on older bakes)
             fw[gap] = bw[gap] = net.length[gap].astype(np.float64) * PUSH
@@ -291,6 +307,19 @@ class Graph:
         self.mode, self.how, self.n = mode, how, len(net.nkey)
         used = np.zeros(self.n, bool); used[self.src] = True; used[self.dst] = True
         self.nodes = np.nonzero(used)[0]
+        self.inside = np.zeros(self.n, bool); self.cut = np.zeros(self.n, bool)
+        pd = np.nonzero(net.walk & net.paid)[0] if mode == 'walk' else np.zeros(0, np.int64)
+        if len(pd):              # item 5: the nodes only marked links meet, and those the mark cuts off
+            self.inside[net.a[pd]] = True; self.inside[net.b[pd]] = True; self.inside &= ~used
+            w = np.nonzero(net.walk)[0]; L = net.length.astype(np.float64)
+            self.cut = used & reached(self.n, net.a[w], net.b[w], L[w], self._wharf, net.nx, net.ny) & ~reached(self.n, net.a[i], net.b[i], L[i], self._wharf, net.nx, net.ny)
+        # the orchestrator's round fourteen, mend 1: a cell, a stop, a door or any trip end joins no node every link of which
+        # is in a tunnel. On city8 the cell at Flinders Street's Swanston Street corner joined the platform stairs and the level
+        # -1 passage, and City Square's the foot of Town Hall's escalators, and their walks left by joins laid below the street.
+        # The passages still carry the walks that pass through them.
+        self.street = np.zeros(self.n, bool); out = use & ~net.tunnel
+        for e in (net.a, net.b): self.street[e[out]] = True
+        self.ends = self.nodes[self.street[self.nodes] & ~self.cut[self.nodes]]
         self.x, self.y = net.nx, net.ny
         lane = use & np.isin(net.kind, [N.K['street'], N.K['lane']]) & (net.beside == SERVICE)
         at, on = np.zeros(self.n, np.int64), np.zeros(self.n, np.int64)
@@ -301,7 +330,8 @@ class Graph:
         self.nlinks = len(net.id)
 
     def tree(self):
-        if not hasattr(self, '_tree'): self._tree = cKDTree(np.column_stack([self.x[self.nodes], self.y[self.nodes]]))
+        """The tree of the nodes a trip end may join (ends)."""
+        if not hasattr(self, '_tree'): self._tree = cKDTree(np.column_stack([self.x[self.ends], self.y[self.ends]]))
         return self._tree
 
     def node_keys(self):
@@ -336,17 +366,8 @@ class Graph:
         (each once, both ends on the piece), or holding a wharf (a node the bake marks as one) with every node of it beyond
         PLACE_NEAR_M of the main piece. Every other piece off the main one is a fragment."""
         if '_places' not in self.__dict__:
-            lab, main = self.pieces(), self.main(); used = np.zeros(self.n, bool); used[self.nodes] = True
-            a, b, L = self._links; same = lab[a] == lab[b]
-            place = np.bincount(lab[a[same]], L[same], minlength=self.n) >= PLACE_M
-            wharf = np.zeros(self.n, bool); wharf[lab[np.nonzero(self._wharf & used)[0]]] = True
-            on = np.nonzero(used & ~main & wharf[lab])[0]
-            if len(on) and main.any():
-                mn = np.nonzero(main)[0]
-                d = cKDTree(np.column_stack([self.x[mn], self.y[mn]])).query(np.column_stack([self.x[on], self.y[on]]))[0]
-                near = np.zeros(self.n, bool); near[lab[on[d <= PLACE_NEAR_M]]] = True
-                place |= wharf & ~near
-            self._places = used & ~main & place[lab]
+            used = np.zeros(self.n, bool); used[self.nodes] = True
+            self._places = places_apart(self.pieces(), self.main(), used, self._links, self._wharf, self.x, self.y)
         return self._places
 
     def own_place(self, xy):
@@ -357,17 +378,18 @@ class Graph:
         out[on] = self.pieces()[n[on]]; return out
 
     def pool(self, among=None, place=-1):
-        """The nodes a point may join and their tree: every node of the graph (None); those of its main piece ('main'); those
-        of its main piece and, where place is a piece's label, of that place of its own ('reached'); those of the latter not
-        on a service way's edges alone ('front', where people come out of a building's front)."""
-        if among is None: return self.nodes, self.tree()
+        """The nodes a point may join and their tree, each with a link out of a tunnel (ends): every such node of the graph
+        (None); those of its main piece ('main'); those of its main piece and, where place is a piece's label, of that place of
+        its own ('reached'); those of the latter not on a service way's edges alone ('front', where people come out of a
+        building's front)."""
+        if among is None: return self.ends, self.tree()
         if among not in ('main', 'reached', 'front'): raise ValueError(f'no pool {among!r}')
         if among == 'main': place = -1
         key = f'_pool_{among}_{place}'
         if key not in self.__dict__:
             on = self.main() if place < 0 else self.main() | (self.places() & (self.pieces() == place))
-            ok = on[self.nodes] & (~self.lane_only[self.nodes] if among == 'front' else True)
-            nd = self.nodes[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
+            ok = on[self.ends] & (~self.lane_only[self.ends] if among == 'front' else True)
+            nd = self.ends[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
         return self.__dict__[key]
 
     def nearest(self, xy, k, ub, among=None):
@@ -404,14 +426,22 @@ class Graph:
         """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
         distance in the order of their keys (nearest). With a pool (nearest: 'reached', the main piece and the place the
         point's own nearest node lies on), the k nearest of the pool where any of it lies within reach, else the pool's
-        nearest within far, else (but with pool_only) as without. Returns (nodes (n, k) with -1 where none, costs (n, k) in
-        metres, which is the straight line)."""
+        nearest within far, else (but with pool_only) as without. A far step whose straight line lies half or more over
+        `water` (where the graph has it) is not taken, and the point joins as without the pool (round eleven: Goat Island's
+        cells had been sent across the harbour); nor is the last step, to the nearest node of any piece within far, and a
+        point it refuses joins nothing (round twelve: 915 of Sydney's cells crossed the water so, the heaviest 181 m, 73% of
+        it over water). The nearest node alone is tried at each step: a second try would send most of Goat Island's cells back
+        across. Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is the straight line, inf where
+        none)."""
         xy = np.asarray(xy, float).reshape(-1, 2)
         nodes, d = self.nearest(xy, k, reach, among)
         if among is not None:         # the pool within far before a piece of its own within reach (the joins' word, 9 December 2026)
             none = np.nonzero(nodes[:, 0] < 0)[0]
             if len(none):
                 n1, d1 = self.nearest(xy[none], 1, far, among); got = n1[:, 0] >= 0
+                if self.water is not None and got.any():           # never across water
+                    g = np.nonzero(got)[0]; n = n1[g, 0]
+                    got[g[self.water.wet(xy[none[g]], np.column_stack([self.x[n], self.y[n]]))]] = False
                 nodes[none[got], 0] = n1[got, 0]; d[none[got], 0] = d1[got, 0]
             if pool_only: return nodes, d
             none = nodes[:, 0] < 0
@@ -419,19 +449,27 @@ class Graph:
         none = nodes[:, 0] < 0
         if none.any():
             n1, d1 = self.nearest(xy[none], 1, far)
+            got = n1[:, 0] >= 0
+            if self.water is not None and got.any():           # the last step never across water either (round twelve)
+                g = np.nonzero(got)[0]; n = n1[g, 0]
+                wet = g[self.water.wet(xy[none][g], np.column_stack([self.x[n], self.y[n]]))]
+                n1[wet, 0] = -1; d1[wet, 0] = np.inf
             nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
         return nodes, d
 
-    def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None):
+    def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None, any_level=False):
         """The nodes each stop joins the network at: the network's own nodes for it (marked: node indices the bake marks as a
         station entrance, a stop or a wharf), each given to the nearest of the points within reach, at no cost, so a trip
         leaves by whichever is nearest its destination; with a pool (among: 'reached', the main piece and the place the stop's
         own nearest node lies on), a stop with any of its marked nodes in its pool joins those alone, and one whose marked
         nodes all lie off it joins its pool as attach() would have it (fallback: within its reach, else within far), else its
-        marked nodes; a point that gets none joins as attach() would have it (fallback)."""
+        marked nodes; a point that gets none joins as attach() would have it (fallback). A marked node joins only where it has
+        a link out of a tunnel (`ends`), but with `any_level`: a station's marks are S's entrances placed from the map, and one
+        in a public underpass is the station's way out (the orchestrator's round fifteen, mend 2, 10 December 2026: round
+        fourteen's rule dropped every mark of Edmondson Park and Mount Kuring-gai)."""
         nodes = np.full((len(xy), k), -1, np.int64); cost = np.full((len(xy), k), np.inf)
         if len(marked) and len(xy):
-            mk = marked[np.isin(marked, self.nodes)]
+            mk = marked[np.isin(marked, self.nodes[~self.cut[self.nodes]] if any_level else self.ends)]     # a stop's node every link of which is in a tunnel joins nothing, nor one the paid side cuts off
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
             ashore = np.zeros(0, np.int64)
@@ -455,12 +493,50 @@ class Graph:
         return nodes, cost
 
 
+def places_apart(lab, main, used, links, wharf_nodes, x, y):
+    """Whether each node lies on a place apart (Graph.places), given each node's piece (lab), the main piece, the nodes on
+    the graph (used), its links (a, b, lengths) and the wharves."""
+    n = len(lab); a, b, L = links; same = lab[a] == lab[b]
+    place = np.bincount(lab[a[same]], L[same], minlength=n) >= PLACE_M
+    wharf = np.zeros(n, bool); wharf[lab[np.nonzero(wharf_nodes & used)[0]]] = True
+    on = np.nonzero(used & ~main & wharf[lab])[0]
+    if len(on) and main.any():
+        mn = np.nonzero(main)[0]
+        d = cKDTree(np.column_stack([x[mn], y[mn]])).query(np.column_stack([x[on], y[on]]))[0]
+        near = np.zeros(n, bool); near[lab[on[d <= PLACE_NEAR_M]]] = True
+        place |= wharf & ~near
+    return used & ~main & place[lab]
+
+
+def reached(n, a, b, L, wharf, x, y):
+    """Whether each of n nodes lies on the main piece or a place apart of the walking network of links a-b (lengths L), each
+    walked both ways, as Graph.main and Graph.places find them."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    k = a != b; used = np.zeros(n, bool); used[a[k]] = True; used[b[k]] = True
+    lab = connected_components(coo_matrix((np.ones(int(k.sum())), (a[k], b[k])), shape=(n, n)), directed=False)[1]
+    main = np.zeros(n, bool)
+    if used.any(): main = lab == np.bincount(lab[used]).argmax()
+    return main | places_apart(lab, main, used, (a, b, L), wharf, x, y)
+
+
+def paid_record(net, G):
+    """The paid sides on the walking graph G, for the report (item 5): the walking links inside a station's fare gates,
+    which it leaves out, and their length in km; the nodes only they meet (inside); the nodes they cut off and the length
+    of the graph's links between two of them. A network marking none needs no graph (G may be None)."""
+    pd = net.walk & net.paid
+    if not pd.any(): return {'links': 0, 'km': 0.0, 'inside': 0, 'cutOff': 0, 'cutOffKm': 0.0}
+    L = net.length.astype(np.float64); a, b, Lg = G._links; c = G.cut[a] & G.cut[b]
+    return {'links': int(pd.sum()), 'km': round(float(L[pd].sum()) / 1000, 2), 'inside': int(G.inside.sum()),
+            'cutOff': int(G.cut.sum()), 'cutOffKm': round(float(np.asarray(Lg, np.float64)[c].sum()) / 1000, 2)}
+
+
 # ------------------------------------------------------------------ the work
 _W = {}   # what the workers read, set before the pool forks
 
 
 def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False,
-        indoor=None, per_origin=False, group='', draws=1, draw0=0):
+        indoor=None, per_origin=False, group='', draws=1, draw0=0, firsts=False):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
@@ -476,7 +552,9 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     the trips between an origin and a destination of one unit (one shopping centre: malls.py) count in the origin's share
     as any other, and are made indoors, not laid (stats['indoor'], per column); with the cells, a unit's trips from a cell
     to itself, never on a link, are told apart (stats['indoorCell']: the review of e749ea1). With `per_origin`, the trips
-    laid from each origin (stats['laidO'], (n_origins, ncols)).
+    laid from each origin (stats['laidO'], (n_origins, ncols)). With `firsts`, the trips of each origin by the node they
+    begin at, the one its join leads to (stats['firsts'] = (origin, node, trips (n, ncols)), each pair once: a station's
+    split among its doors, round nineteen, item 2).
     The draws: each origin's `draws` (one number, or one an origin), numbered from `draw0`, keyed to `seed`, `group`, the
     origin's place and each edge (draw_key, perturb); its trips are laid a k-th along each of its k draws, and every figure
     returned is the mean over them. A batch is `batch` draws, each searched on its own costs."""
@@ -485,6 +563,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
     used = (O[:, np.unique(oc)] > 0).any(1)
     oi = np.nonzero(used & (O_att[0][:, 0] >= 0))[0]
+    unjoined = used & (O_att[0][:, 0] < 0)          # an origin that joins nothing: its trips are lost, counted apart
     kdraw = np.array(np.broadcast_to(np.asarray(draws, np.int64), (len(O_xy),)))
     if (kdraw[oi] < 1).any(): raise ValueError('every origin draws at least once')
     if matrix and (kdraw[oi] != 1).any(): raise ValueError('the decays between origins and destinations are read from one draw at a time')
@@ -508,7 +587,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
               beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix,
-              indoor=indoor, per_origin=per_origin, gkey=group_key(group), draws=kdraw, draw0=int(draw0))
+              indoor=indoor, per_origin=per_origin, gkey=group_key(group), draws=kdraw, draw0=int(draw0), firsts=bool(firsts) and not matrix)
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
@@ -518,6 +597,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     if arrivals: stats['arrive'] = np.zeros((len(cols), len(D_xy)))
     if per_origin: stats['laidO'] = np.zeros((len(O_xy), len(cols)))
     if matrix: stats['matrix'] = []
+    if firsts and not matrix: stats['firsts'] = []
     _lib()
     if procs > 1 and len(jobs) > 1:
         from multiprocessing import get_context
@@ -530,11 +610,23 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
                 if label and (k + 1) % max(1, len(jobs) // 10) == 0: N.log(f'{label}: {k + 1}/{len(jobs)} blocks, {time.time() - t0:.0f} s')
     else:
         for job in jobs: _merge(loads, stats, _block(job))
-    N.log(f'{label or "loads"}: {len(oi):,} origins in {len(jobs)} blocks, {len(cols)} columns, {time.time() - t0:.0f} s')
+    stats['unjoined'] = np.asarray(O, np.float64)[unjoined][:, oc].sum(0) if unjoined.any() else np.zeros(len(cols))
+    N.log(f'{label or "loads"}: {len(oi):,} origins in {len(jobs)} blocks, {len(cols)} columns, {time.time() - t0:.0f} s'
+          + (f'; {int(unjoined.sum()):,} origins join nothing, their {stats["unjoined"].sum():,.0f} trips lost' if unjoined.any() else ''))
     if matrix:
         parts = stats['matrix']
         stats['matrix'] = tuple(np.concatenate([p[k] for p in parts]) if parts else np.zeros(0) for k in range(3))
+    if 'firsts' in stats: stats['firsts'] = _firsts(stats['firsts'], len(cols))
     return loads, stats
+
+
+def _firsts(parts, C):
+    """(origin, node, trips by column) from pieces, each (origin, node) pair once, in their order."""
+    if not parts: return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, C))
+    o, n, v = (np.concatenate([p[k] for p in parts]) for k in range(3))
+    u, inv = np.unique(np.column_stack([o, n]), axis=0, return_inverse=True); s = np.zeros((len(u), C))
+    np.add.at(s, inv.reshape(-1), v)
+    return u[:, 0], u[:, 1], s
 
 
 def _merge(loads, stats, res):
@@ -543,7 +635,7 @@ def _merge(loads, stats, res):
     for k in stats:
         if k == 'arrive': dj, a = st[k]; stats[k][:, dj] += a       # each destination once in a block's result
         elif k == 'laidO': oi, v = st[k]; stats[k][oi] += v          # each origin once in a block's result
-        elif k == 'matrix': stats[k].append(st[k])
+        elif k in ('matrix', 'firsts'): stats[k].append(st[k])
         else: stats[k] += st[k]
 
 
@@ -598,6 +690,7 @@ def _block(job):
             cell = lambda bo: ic_o[oidx[bo]][:, None] == ic_d[dj][None, :]
     arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     fm = [] if W.get('matrix') else None
+    fr = [] if W.get('firsts') else None          # each draw's trips by the node its join leads to (the node whose parent is the origin)
     B = W['batch']
     for s0 in range(0, R, B):
         rr = np.arange(s0, min(R, s0 + B)); bo = ob[rr]; b = len(rr)
@@ -653,6 +746,9 @@ def _block(job):
             np.add.at(S[:, c], rows[k], T[k].astype(np.float32))
         order = np.argsort(-dist[bi_, vi_], kind='stable')
         accumulate(order, parent, S)
+        if fr is not None:
+            f = np.nonzero(pl >= n)[0]
+            fr.append((oidx[bo[bi_[f]]].astype(np.int64), nodes[vi_[f]].astype(np.int64), S[f].astype(np.float64)))
         # the edge into each node from its parent
         par_v = np.where(pl >= 0, pl, -1)
         q = par_v * nv + vi_; j = np.searchsorted(ekey, q); j = np.minimum(j, len(ekey) - 1)
@@ -660,6 +756,7 @@ def _block(job):
         edge = np.where(hit, eidx[j], -1)
         scatter(edge, S, Lb)
     if lo is not None: st['laidO'] = (oidx, lo)
+    if fr is not None: st['firsts'] = _firsts(fr, C)
     if fm is not None:
         st['matrix'] = tuple(np.concatenate([p[k] for p in fm]) if fm else np.zeros(0) for k in range(3))
         return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, C), np.float32), st

@@ -27,6 +27,9 @@ K = {k: i for i, k in enumerate(KINDS) if k}
 WALK, RIDE, ONEWAY, LIT, SEALED, BRIDGE, TUNNEL, PUSHED = (1 << i for i in range(8))
 # PUSHED: "riders walk their bicycles here", set by the bake (with RIDE) on the walk-only links of the push-gap rule
 # (assign.push_gaps; decision (b) of 8 December); on a bake that marks them the model's own rule does not run (assign.gaps)
+PAID = 1 << 7       # byte 2's bit 7, "inside a station's fare gates" (the contract's amendment of 11 December 2026): a link on a
+# train station's paid side, which no routed walk crosses (assign.Graph, push_gaps); never on a riding link. The tile's
+# reader (ptile) has no name for it yet, so the model reads the bit from the attribute bytes, as it reads every other
 
 
 def log(*a): print(f'[model {time.strftime("%H:%M:%S")}]', *a, file=sys.stderr, flush=True)
@@ -115,6 +118,8 @@ class Net:
     def tunnel(self): return (self.d[:, 1] & TUNNEL) > 0
     @property
     def pushed(self): return (self.d[:, 1] & PUSHED) > 0
+    @property
+    def paid(self): return (self.d[:, 2] & PAID) > 0
 
     def kinds(self, *names): return np.isin(self.d[:, 0], [K[n] for n in names])
 

@@ -22,6 +22,13 @@ from . import components as Cm
 
 VISTA_PT = {'Train': 'rail', 'Tram': 'tram', 'Public Bus': 'bus'}
 WAVE = re.compile(r'trips_vista_(\d{4})_(\d{4})\.csv$')     # the recent waves; the 2012-2020 file is named otherwise
+VISTA_CITIES = ('melbourne',)     # the cities whose runs read VISTA's unit records (targets); the pair's key reads them for these alone
+
+
+def vista_files(d):
+    """The unit records vista_access reads in d, each recent wave's trips_vista_YYYY_YYYY.csv; the pair's key reads these and
+    nothing else of the folder (round seventeen, mend 1)."""
+    return sorted(p for p in glob.glob(os.path.join(d, 'trips_vista_*.csv')) if WAVE.search(p))
 
 
 def _num(s):
@@ -53,7 +60,7 @@ def _vista_access(d, stamp):
 def vista_access(d):
     """VISTA's weekday walking legs next to a leg by train, tram or bus (keys rail, tram, bus; a walk between two such legs
     under `change`): {class: {meanM, legs, waves}}, or None where the unit records are not in d."""
-    files = sorted(p for p in glob.glob(os.path.join(d, 'trips_vista_*.csv')) if WAVE.search(p))
+    files = vista_files(d)
     if not files: return None
     return _vista_access(d, tuple((p, os.path.getsize(p), int(os.path.getmtime(p))) for p in files))
 
@@ -71,7 +78,7 @@ def survey_leg(city, root):
 
 def targets(inp, P, root):
     """{class: (mean walk in metres, what it rests on)} for the rail, tram and bus stops of the run."""
-    if inp.city == 'melbourne':
+    if inp.city in VISTA_CITIES:
         v = vista_access(os.path.join(root, '.geo', 'dl', 'ends', 'vista'))
         if v and all(c in v for c in ('rail', 'tram', 'bus')):
             w = v['rail']['waves']; w = w[0] if len(w) == 1 else f'{w[0]} to {w[-1]}'

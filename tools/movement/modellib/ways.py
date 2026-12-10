@@ -185,3 +185,27 @@ def load(city, sites, grid, root=N.ROOT, reach=400.0):
     with open(cache, 'wb') as f: pickle.dump((names, lines), f)
     N.log(f'{len(names):,} named ways near the counts, from {path}')
     return Streets(names, lines, path)
+
+
+def section_ways(city, ids, root=N.ROOT):
+    """The OpenStreetMap ways the kept sections name (count-sections.json), from the bake's `.geo/<city>/osm/layers.pkl`,
+    which holds every way the network is drawn from, named or not, by its id: {way: (line in the network's metres,
+    bridge, tunnel)}. A way the extract lacks is left out; {} where the bake's layers are not on disk. Cached in the
+    model's work folder by that file's size and time and the ways asked for."""
+    ids = sorted({int(w) for w in ids})
+    path = os.path.join(root, '.geo', city, 'osm', 'layers.pkl')
+    if not ids or not os.path.exists(path): return {}
+    key = N.digest(os.path.getsize(path), int(os.path.getmtime(path)), str(ids), 'sections1')
+    cache = os.path.join(N.work_dir(city, root), f'section-ways-{key}.pkl')
+    if os.path.exists(cache):
+        with open(cache, 'rb') as f: return pickle.load(f)
+    import shapely
+    with open(path, 'rb') as f: L = pickle.load(f)
+    want, out = set(ids), {}
+    for r in L['road']:
+        w = r[16][0] if isinstance(r[16], tuple) and r[16] else None
+        if w in want: out[int(w)] = (shapely.get_coordinates(r[0]).astype(np.float64), bool(r[3]), bool(r[4]))
+    del L
+    with open(cache, 'wb') as f: pickle.dump(out, f)
+    return out
+

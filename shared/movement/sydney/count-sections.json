@@ -1,0 +1,79 @@
+{
+ "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model reads the way from the bake's extract and sets the count against the walking link lying along it, on its level, whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. Each point lies at least 2 m inside its link's ends, or at the middle of a link shorter than 4 m. A count with no section is one no walking link carries, and stays out of the fit.",
+ "by": "workstream M, from the reader's verdicts on the 41 counts looked at blind on 9 December 2026",
+ "counts": {
+  "cos-walking-count-surveys:21": {
+   "name": "Darlinghust Road, Between Baroda Street and Barncleuth Square",
+   "sections": [
+    {
+     "way": 903969665,
+     "point": [151.2254381, -33.8729223]
+    }
+   ],
+   "reason": "The point is on the gardens' main path where it splits into steps and ramp; the line has it with the steps' branch twice over, now has one link 26 m on that carries part.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "cos-walking-count-surveys:40": {
+   "name": "Druitt Street, Between Clarence Street and York Street",
+   "sections": [
+    {
+     "way": 1214991111,
+     "point": [151.2060882, -33.8726968]
+    },
+    {
+     "way": 1013938601,
+     "point": [151.2060857, -33.8728195]
+    }
+   ],
+   "reason": "North footway and south footpath in both; the lists differ by which 1 to 2 m piece of the south footpath they hold (the line's lies over a driveway where a crossing link doubles it), and both carry a 3 m scrap the bake laid.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "cos-walking-count-surveys:53": {
+   "name": "Glebe Point Road, Between Wigram Road and Hereford Street",
+   "sections": [
+    {
+     "way": 1310003333,
+     "point": [151.1854727, -33.8777277]
+    },
+    {
+     "way": 1310965022,
+     "point": [151.1853268, -33.8778112]
+    }
+   ],
+   "reason": "The two footpaths; both lists add a path inside the grounds 20 m off and a connector the bake laid along the middle of the road (the line has it twice).",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "cos-walking-count-surveys:74": {
+   "name": "Oxford Street, Between Greens Road and Verona Road",
+   "sections": [
+    {
+     "way": 1100788547,
+     "point": [151.2204706, -33.882954]
+    },
+    {
+     "way": 1214760701,
+     "point": [151.2206428, -33.8828288]
+    }
+   ],
+   "reason": "The two footways; now adds two footpaths the bake laid in the carriageway at the side streets' mouths, the line one of those and a short piece of the north footpath in place of the long one.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "tfnsw-historic-cycle-counters:100005:walk": {
+   "name": "Merremburn Avenue, Naremburn (offramp path)",
+   "sections": [
+    {
+     "way": 475994767,
+     "point": [151.20245, -33.818047]
+    }
+   ],
+   "reason": "The point is on the shared path that climbs from the fork; now takes a footpath the bake laid beside Rhodes Avenue, 23 m away and 5 m higher.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "tfnsw-historic-cycle-counters:100006:walk": {
+   "name": "Merremburn Avenue, Naremburn (freeway path)",
+   "sections": [],
+   "reason": "Transport for NSW's cycleway counter on the freeway path, whose file also counts people on foot (74 a weekday in 2019, against 319 riders). The freeway path is the cycleway from the fork along the freeway (OpenStreetMap way 47189524), which the network closes to walking, so no walking link carries what it counts.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  }
+ }
+}

@@ -16,7 +16,11 @@ weight in the fit by its age, one within a year of the newest count) times exp(-
 the ratio itself (their basis observed, the count's week, where the strength is one; tied otherwise), the links round it
 to the ratio held between a quarter and four and moved toward the count and never past it (basis tied where the counts'
 share is at least 0.1). The pulls of several counts blend as odds against the model's one, whatever their order: the
-newer and nearer weigh more, and the correction runs on without a jump from one counter to the next. A count says how many
+newer and nearer weigh more, and the correction runs on without a jump from one counter to the next. A count's pull on the
+links round it fades in with the model under it (`pull_weight`): nothing below one walk (or ride) a weekday at scale one,
+its full weight at two; below one the count carries only itself on its own links (`lay`). The model under a count is the
+mean of the first two seeds' (parameters.json, model.pullUnder), so that the seeds written take the same pulls (the
+orchestrator's round fourteen, 10 December 2026); a week that writes nothing and finds no pair takes its seed's own. A count says how many
 pass it, not that every way near it is as far off (the fault of 8 December: a counter on the Captain Cook Bridge's
 cycleway, where the routes keep to the shared path beside it, counted 24 times the model, and the shared path was raised
 four times to 2,496 a day past a count of 144). A site whose links the model laid nothing on carries its count all the
@@ -40,6 +44,14 @@ from .trips import BANDS, BAND_KEYS
 
 FADE_M, FADE_MAX = 250.0, 1000.0
 RATIO_LIMIT = 4.0
+# A count's pull (the orchestrator's mend 1 on the review of round twelve, 10 December 2026). A count with almost nothing of
+# the model under it pulled the links round it as hard as any other, its ratio held at four: Craigend Road's 582 walkers a
+# weekday over 0.378 of a walk at scale one moved 3,348 links by 1% or more on one seed, and the other seed, which laid
+# none there, made it a count the model missed (`lay`), so 86 links' basis turned on the seed. The model under a count is
+# its links' whole weekday at scale one (the sum form, every fitted scale one); below PULL_FROM the count pulls nothing and
+# carries only itself on its own links, and its pull on the links round it rises in a straight line to its full weight at
+# PULL_FULL.
+PULL_FROM, PULL_FULL = 1.0, 2.0
 TIED_AT = 0.5          # tied where the counts carry half a link's correction (the orchestrator, 8 December 2026)
 AM = (6, 10)          # the tide's hours: 6 to 10 am on a weekday
 
@@ -155,7 +167,18 @@ def reach(net, graph, sites, use):
 FULL = 1 - 1e-9     # a pull this strong carries a link in full
 
 
-def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
+def alone(day_one):
+    """Which counts carry only themselves: those with under PULL_FROM a weekday of the model under them at scale one."""
+    return np.asarray(day_one, float) < PULL_FROM
+
+
+def pull_weight(day_one):
+    """How much of its weight a count's pull on the links round it carries, by the model under it (`day_one`: its links'
+    whole weekday at scale one): none below PULL_FROM, all from PULL_FULL, in a straight line between."""
+    return np.clip((np.asarray(day_one, float) - PULL_FROM) / (PULL_FULL - PULL_FROM), 0.0, 1.0)
+
+
+def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None, pull=None):
     """The correction on every link from the counts that reach it (`reach`), whatever their order.
 
     Each count k pulls a link i toward its ratio, in logs, with a = strength[k] x exp(-d / FADE_M): on its own links the
@@ -172,6 +195,9 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
     `prior` (nl,; logs), where given, takes the place of the model's one that the pulls blend against: a day no count of
     its own reaches keeps what the counts of another day make of the link (`correct_days`).
 
+    `pull` (sites,), where given, scales each count's pull on the links round it (`pull_weight`); its own links it carries
+    as before.
+
     Returns the factor (nl,), the counts' share of the link's figure (nl,; one where a count carries it in full), the
     count that weighs most on it (nl,; -1 none) and the links that carry a count in full (nl,; their basis observed)."""
     k, i, d, own = pairs
@@ -185,6 +211,7 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
     up = ~own & (t > 0); t[up] = np.minimum(t[up], np.maximum(0.0, g[up]))
     dn = ~own & (t < 0); t[dn] = np.maximum(t[dn], np.minimum(0.0, g[dn]))
     a = strength[k] * np.exp(-d / FADE_M)
+    if pull is not None: a = a * np.where(own, 1.0, np.asarray(pull, float)[k])
     full = own & (a >= FULL)               # only a count's own links: a link touching it is round it, however near
     a = np.minimum(a, FULL)
     w = np.where(full, 0.0, a / (1 - a))
@@ -204,7 +231,7 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
 DAY_ORDER = (0, 1, 2)      # weekday, Saturday, Sunday: of two other days as well informed at a link, the earlier lends it
 
 
-def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3):
+def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3, pull=None):
     """The correction for each kind of day (weekday, Saturday, Sunday; the decision of 8 December 2026). A count corrects
     the days it counted, each by its own ratio over that day's counted hours (y3, pm3: (sites, 3)): a weekday count the
     weekdays, a survey's weekend day the weekend. A day no count speaks of at a link keeps the model's shape, scaled by the
@@ -214,7 +241,7 @@ def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3):
     every hour counted, scaled the whole week, and the Harbour Bridge walkway, whose survey counts the weekend as busy as
     the weekday where the model lays an eighth, came out at 2.5 times its weekday count. Until the review of c82caf4 a day
     borrowed from every count of another day, so a count of every day was blended against itself and pulled the links round
-    it harder than one of one day (0.70 of its ratio in logs at 200 m, not 0.45).
+    it harder than one of one day (0.70 of its ratio in logs at 200 m, not 0.45). `pull` as for `correct`.
 
     Returns the factor (nl, 3), the counts' share of the link's figure (nl,; the most of the three days), the count that
     weighs most on it (nl,; the weekday's, else Saturday's, else Sunday's; -1 none) and the links that carry a count in
@@ -227,21 +254,21 @@ def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3):
     for dd in DAY_ORDER:
         lent, weigh = [], []
         for o in (o for o in DAY_ORDER if o != dd):      # the other days' corrections by the counts that are silent on this one
-            f_, s_, _, _ = correct(sub(has[:, o] & ~has[:, dd]), nl, sites, ratios[:, o], strength, weight, pre3[:, o])
+            f_, s_, _, _ = correct(sub(has[:, o] & ~has[:, dd]), nl, sites, ratios[:, o], strength, weight, pre3[:, o], pull=pull)
             lent.append(np.log(f_)); weigh.append(s_)
         best = np.argmax(np.stack(weigh, 1), axis=1); at = np.arange(nl)
         lr = np.stack(lent, 1)[at, best]; sh = np.stack(weigh, 1)[at, best]
         prior = np.where(sh > 0, lr, 0.0)
-        f, sh, w_, c_ = correct(sub(has[:, dd]), nl, sites, ratios[:, dd], strength, weight, pre3[:, dd], prior=prior)
+        f, sh, w_, c_ = correct(sub(has[:, dd]), nl, sites, ratios[:, dd], strength, weight, pre3[:, dd], prior=prior, pull=pull)
         factor[:, dd] = f; share = np.maximum(share, sh); counted |= c_
         who = np.where(who >= 0, who, w_)
     return factor, share, who, counted
 
 
-def correction(net, graph, sites, ratios, strength, weight, pre):
+def correction(net, graph, sites, ratios, strength, weight, pre, pull=None):
     """The correction from the sites with a ratio and some strength: `reach`, then `correct`."""
     use = [q for q in range(len(sites)) if np.isfinite(ratios[q]) and strength[q] > 0]
-    return correct(reach(net, graph, sites, use), len(net.id), sites, ratios, strength, weight, pre)
+    return correct(reach(net, graph, sites, use), len(net.id), sites, ratios, strength, weight, pre, pull=pull)
 
 
 def basis(counted, share, pushed=None):
@@ -254,9 +281,9 @@ def basis(counted, share, pushed=None):
 
 
 def lay(sites, known, y, strength, shape, ks):
-    """The week laid on the links of each site in `ks`, where the model laid nothing and no ratio can correct it: the site's
-    count times its strength, in the mode's week `shape` (3 days, 24 hours, 2 ways: every link's hours summed), scaled so
-    that the hours it counted (`known`, (sites, 3, 24); its whole weekday where it gives a daily mean only) hold the count.
+    """The week laid on the links of each site in `ks`, where the model laid nothing, or under PULL_FROM, and no ratio
+    corrects it: the site's count times its strength, in the mode's week `shape` (3 days, 24 hours, 2 ways: every link's
+    hours summed), scaled so that the hours it counted (`known`, (sites, 3, 24); its whole weekday where it gives a daily mean only) hold the count.
     A link of weight w in the site carries the count over the sum of its links' weights, as `Table` sets a site against its
     links. A link of two such sites takes their mean. Returns {link: (3, 24, 2)}."""
     acc, n = {}, {}

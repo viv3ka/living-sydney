@@ -4,7 +4,7 @@ bytes, and the write step's promise that only `w` and `r` change.
 
     /Users/viveka/living-sydney/.geo/venv/bin/python -m unittest discover -s tools/movement/tests -p 'test_model.py'
 """
-import gzip, json, os, re, shutil, sys, tempfile, unittest
+import gzip, json, os, re, shutil, sys, tempfile, unittest, unittest.mock
 import numpy as np
 try:
     import scipy  # noqa: F401
@@ -974,6 +974,35 @@ class TheGroupingMended(unittest.TestCase):
         self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.5))[0])         # 50 a Saturday hour against 10
         self.assertFalse(O.holds(yy, O.profile(yy, np.ones((3, 24))), Observed.C(flat, sat=0.5)))
 
+    def test_observed_only_where_nine_in_ten_hours_hold_and_none_lies_beyond_forty_percent(self):
+        """The orchestrator's round eleven: a counted link is written observed only where nine in ten of its tested hours
+        lie within 25% of its count on each kind of day counted, and none beyond 40%; otherwise it is written tied (RMIT
+        Building 14 was written observed with an hour beyond it). Every step judges so: its kept class, another class, a
+        class of its own, and two sites share a class only if it holds each within the 40% less twice a byte's half step."""
+        from modellib import observed as O
+        self.assertEqual((O.WITHIN, O.SHARE, O.BEYOND, O.MIN_HOUR), (0.25, 0.9, 0.4, 20.0))
+        self.assertAlmostEqual(O.JOIN_BEYOND, O.BEYOND - 2 * O.ROUNDING)
+        y = np.full(24, np.nan); y[7:17] = 100.0                                            # ten hours tested
+        p = np.full(24, 100.0)
+        self.assertEqual(O.judge(y, p), (True, 10, 10))
+        p1 = p.copy(); p1[7] = 135.0; self.assertEqual(O.judge(y, p1), (True, 10, 9))          # one hour 35% off: nine in ten
+        p2 = p.copy(); p2[7] = 145.0; self.assertEqual(O.judge(y, p2), (False, 10, 9))         # one hour 45% off: beyond 40%
+        p3 = p.copy(); p3[7] = 59.0; self.assertFalse(O.judge(y, p3)[0])                        # 41% under
+        p4 = p.copy(); p4[7:9] = 130.0; self.assertFalse(O.judge(y, p4)[0])                     # eight in ten
+        self.assertFalse(O.judge(y, p2, O.JOIN_WITHIN, O.JOIN_BEYOND)[0])
+        p5 = p.copy(); p5[7] = 139.0; self.assertTrue(O.judge(y, p5)[0]); self.assertFalse(O.judge(y, p5, O.JOIN_WITHIN, O.JOIN_BEYOND)[0])
+        # a site whose every class leaves one hour beyond 40% is written tied: no class passes, and its class of its own fails
+        flat = np.zeros(24); flat[7:17] = 0.1
+        yy = np.full((3, 24), np.nan); yy[0, 7:17] = 100.0; yy[0, 7] = 220.0                   # a peak hour the classes miss
+        cls = [(0, Observed.C(flat))]
+        self.assertIsNone(O.try_classes(yy, [Observed.C(flat)], np.array([1.0]), cls))
+        self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat))[0])
+        # a shared class is asked that none lie beyond 40% too (round twelve: a mutant passed): nine hours 10% off and one
+        # 45% off, and the class does not hold the site; with that hour 15% off, it does
+        y9 = np.full((3, 24), np.nan); y9[0, 7:17] = 100.0; y9[0, 7] = 200.0
+        self.assertFalse(O.holds(y9, np.zeros((3, 24)), Observed.C(flat)))
+        y9[0, 7] = 120.0; self.assertTrue(O.holds(y9, np.zeros((3, 24)), Observed.C(flat)))
+
     def test_each_observed_site_is_measured_as_written(self):
         """Mend 3's measure, no rule changed: each site written observed, its tested hours as the page reads them back on
         each kind of day counted (tested, within 25%, beyond 40%, the worst hour's departure), and the sites that would be
@@ -1581,7 +1610,9 @@ class Parameters(unittest.TestCase):
             for city, v in P['model'].get('shopVisits', {}).items():      # computed by city, as the decays are
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
-                if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+                if k not in Pm.ORDER: self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.7})     # kept through a record
+            self.assertEqual(P['model']['stationsMissing'], json.loads(before)['model']['stationsMissing'])
         finally:
             shutil.rmtree(d)
 
@@ -1662,15 +1693,14 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertLess(how['rounds'], self.Ld.BALANCE['tries'])
 
     def test_the_weights_of_a_centre(self):
-        """People present (jobs, the people a stop sets down, a shop's visits) send; places to go draw, a place to eat by its
-        seats where the registry counts them, a place visitors go by its visitors a day."""
+        """People present (jobs, the people set down who go there, a shop's visits) send; places to go draw, a place to eat by
+        its seats where the registry counts them, a place visitors go by its visitors a day."""
         from types import SimpleNamespace as NS
         h, w = 2, 3
         arr = {'jobs': np.array([[100.0, 0, 0], [0, 0, 0]]), 'shops': np.array([[0, 2.0, 0], [0, 0, 0]]), 'food': np.array([[0, 1.0, 0], [0, 0, 4.0]]),
                'food_seats': np.array([[0, 30.0, 0], [0, 0, 0]]), 'bar_patrons': np.zeros((h, w)), 'residents': np.full((h, w), 10.0)}
         ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w)
-        stops = NS(xy=np.array([[250.0, 150.0]]), day=lambda what: np.array([40.0]))
-        fake = NS(ends=ends, stops=stops, shop_visits=lambda: (5.0, 'five'), visitor_mass=lambda: np.zeros((h, w)))
+        fake = NS(ends=ends, set_down=lambda: np.array([[0, 0, 0], [0, 0, 40.0]]), shop_visits=lambda: (5.0, 'five'), visitor_mass=lambda: np.zeros((h, w)))
         fake.eat_places = lambda: self.Ld.Inputs.eat_places(fake)
         m = self.Ld.Inputs.centre_mass(fake)
         np.testing.assert_allclose(m, [[100.0, 15.0, 0], [0, 0, 40.0 + 20.0]])
@@ -1790,7 +1820,7 @@ class WalksAboutACentre(unittest.TestCase):
 
     def test_the_scale_reaches_as_far_as_the_sites(self):
         """The orchestrator's decision 10 of 8 December 2026: the fitted scale where the people present within 800 m are at
-        or above the lower quartile of the fit's sites', one at or below the least of them, in a straight line against the
+        or above the lower quartile of the fit's places', one at or below the least of them, in a straight line against the
         logarithm between; the knots read from the fit's sites alone; the part at one goes with the centre's forms."""
         from types import SimpleNamespace as NS
         ends = NS(n0=0.0, x0=0.0, cell=100.0, h=1, w=6)
@@ -1806,12 +1836,19 @@ class WalksAboutACentre(unittest.TestCase):
         site = lambda x, src='cos-walking-count-surveys', mode='walk', i=0: NS(lon=x, lat=50.0, mode=mode, src=src, id='x', links=[(i, 1.0)], days=[5, 1, 1],
                                                                               hours=None, daily=None, weekday=lambda: 1.0)
         sites = [site(50.0), site(150.0), site(250.0), site(350.0), site(450.0), site(550.0, src='casey-pedestrian-hourly'), site(250.0, mode='ride'),
-                 site(50.0, i=1)]
+                 site(50.0, i=1), site(420.0), site(480.0)]
         paths = np.array([False, True])
         old = F.thin; F.thin = lambda s: False
         try: K = F.centre_knots(sites, grid, 'melbourne', paths, rho, ends)
         finally: F.thin = old
-        self.assertEqual((K['sites'], K['least'], K['quartile'], K['most']), (5, 50.0, 100.0, 20000.0))     # Casey's never shown, the path's apart
+        # Casey's never shown, the path's apart; three sites in the cell at 400 to 500 m one place (round twelve: counted
+        # three times, the places' quartile would be 550). The quartile is a log-normal's, fitted to the places' logarithms
+        # (the orchestrator's round twelve: the places' plain quartile spans 87% of its value over Melbourne's resamplings,
+        # this one 46%): exp(mean - 0.6745 sd), the sd of a sample; the plain quartile is kept beside it for the record
+        self.assertEqual((K['sites'], K['places'], K['least'], K['quartile'], K['placesQuartile'], K['most']), (7, 5, 50.0, 165.0, 100.0, 20000.0))
+        L = np.log([50.0, 100.0, 1000.0, 10000.0, 20000.0]); self.assertAlmostEqual(F.KNOT_Z, 0.6744897501960817)
+        self.assertAlmostEqual(K['quartile'], float(np.exp(L.mean() - F.KNOT_Z * L.std(ddof=1))), places=1)
+        self.assertEqual(K['estimator'], 'log-normal')
         # the forms: the part at one is off without the centre and at one with it, and the counts never scale it
         T = NS(fitted=[NS(kind='stops', key='walk.rail'), NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre', part='fit'),
                        NS(kind='cells', key='walk.centre.one', part='one')])
@@ -2434,8 +2471,8 @@ class TheFollowUpsOn5bce7be(unittest.TestCase):
 
 def small_city(root, seed=1, k=None, procs=1):
     """A small city for loads.load (Inputs without its files): a 1 km square grid of footpaths, ten by ten cells of 100 m
-    with jobs, shops and places to eat, one stop, one shopping centre under a roof, and the knots of the walks about a
-    centre set so that some cells hold the fitted scale in full."""
+    with jobs, shops and places to eat, one stop and its walks at a decay of 4, one shopping centre under a roof, and the
+    knots of the walks about a centre set so that some cells hold the fitted scale in full."""
     from types import SimpleNamespace as NS
     from modellib import loads as Ld
     for c in ('sydney', 'melbourne'):
@@ -2449,12 +2486,15 @@ def small_city(root, seed=1, k=None, procs=1):
     inp = Ld.Inputs.__new__(Ld.Inputs)
     xs = (np.arange(w) + 0.5) * 100.0; X, Y = np.meshgrid(xs, xs)
     unit = np.full((h, w), -1); unit[2:4, 2:4] = 0
-    inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=grid_net(n=21, step=50.0), graphs={}, ends=ends,
-                        stops=NS(xy=np.array([[450.0, 450.0]]), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
+    net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)          # no node marked: the stop joins as a cell nearby
+    inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=net, graphs={}, ends=ends,
+                        stops=NS(xy=np.array([[450.0, 450.0]]), cls=np.array(['bus']), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
                         outer=np.ones((h, w), bool), codes=np.array(['1']), cidx=np.zeros((h, w), int), cnames=np.array(['Small']),
                         _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed,
                         _doors=__import__('modellib.doors', fromlist=['Doors']).Doors([], np.zeros((0, 2)), []))
     if k is not None: inp.k = k
+    from modellib import components as Cm
+    inp.stop_walks = {'bus': ({c.key: c for c in Cm.components('sydney')}['walk.bus'], 4.0)}        # model.run's, from the decays (round sixteen)
     P = inp.present_within(); inp.centre_knots = {'least': float(np.percentile(P, 10)), 'quartile': float(np.percentile(P, 60)), 'sites': 1}
     return inp
 
@@ -2619,9 +2659,12 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         self.assertTrue(np.array_equal(np.asarray(self.Ld.load(inp, fit)[0]), np.asarray(L1)))      # the first seed's, read again
         d = N.work_dir('sydney', self.root)
         self.assertEqual(len([f for f in os.listdir(os.path.join(d, 'loads')) if f.startswith('walk.centre-') and f.endswith('.npy')]), 5)
-        # the decays' cache too
-        for i in (inp, inp2, inp3): model.calibrations(i, [fit], self.root)
-        self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.centre-')]), 3)
+        # the decays' cache too (of a component whose decay is found: the walks about a centre's is not, round sixteen)
+        bus = self.comps['walk.bus']
+        with unittest.mock.patch.object(model, 'calibrate', lambda i, c, P, root, T=None: {c.key: 4.0}), unittest.mock.patch.object(model.Lg, 'targets', lambda i, P, root: {'bus': (400.0, 'b')}):
+            for i in (small_city(self.root, k={'walk.bus': 2}), small_city(self.root, seed=2, k={'walk.bus': 2}), small_city(self.root, k={'walk.bus': 3})):
+                model.calibrations(i, [bus], self.root)
+        self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.bus-')]), 3)
 
     def test_a_decay_is_found_on_its_own_seeds_draws(self):
         """The walks at lunch, their decay searched for the survey's length: every laying of the search on the seed's draws,
@@ -2813,43 +2856,46 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
-    def fake_run(self, stage, seed=1, parameters=False, stop=None):
+    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, more=(), ids=None, **kw):
         """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
         the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
-        walked. Returns (what run returned or raised, what the fakes saw)."""
+        walked; `more`, [(object, name, fake)], set after them. Returns (what run returned or raised, what the fakes saw)."""
         import importlib, tempfile
         from types import SimpleNamespace as NS
-        from modellib import trips as Tr, report as R
+        from modellib import trips as Tr, report as R, params as Pm
         M = importlib.import_module('model')
         net = grid_net(n=6); net.bake = 'test'; L = len(net.id); seen = {}
         comps = [NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})]
         first = ({'walk.amenity': np.ones((L, 2, 1))}, {'walk.amenity': {'trips': 1.0}})
-        again = ({'walk.amenity': np.full((L, 2, 1), 2.0)}, {'walk.amenity': {'trips': 2.0}})
+        again = ({'walk.amenity': np.full((L, 2, 1), 2.0)}, {'walk.amenity': {'trips': 2.0, 'lost': [0.5], 'unjoined': [3.0]}})
         walked = np.zeros(L, bool); walked[:6] = True
 
         class Inputs:
-            def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None):
-                seen['seed'] = seed
+            def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None, ends_at_doors=False):
+                seen['seed'] = seed; seen['ends_at_doors'] = self.ends_at_doors = ends_at_doors
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
-                self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
-                self.joins_rule = lambda: 'doors-fake'
+                self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), root, None
+                self.joins_rule, self.profiles = (lambda: 'doors-fake'), (lambda: {})
+                self.net_path = None
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
             inp.on_the_way = (np.nonzero(walked)[0], np.array([550.0, 100.0, 900.0, 0.0, 0.0, 0.0]), np.full(6, 1000.0))
+            if centre: return again[0], again[1] | {'walk.centre': {'rate': {'laid': centre[0], 'present': centre[1], 'sent': centre[1], 'cells': 3}}}
             return again
 
         T = TheDecisionsOfRoundEight.table(self, n=3)
         T.fitted = comps; T.comps = comps; T.X = T.X[:, :, :1]; T.Xf = T.Xf[:, :, :1]; T.apart = np.zeros(3, bool)
-        for k, st in enumerate(T.sites): st.on, st.dist, st.links = 'footpath', 1.0, [(k, 1.0)]
+        for k, st in enumerate(T.sites): st.on, st.dist, st.links, st.id = 'footpath', 1.0, [(k, 1.0)], (ids or ['s:0', 's:1', 's:2'])[k]
 
         def fit_mode(city, mode, comps_, loads, infos, inp, sites, E, verbose=True):
             seen['fit'] = loads
-            return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {}}}, 'chosen': 'laid', 'underAFiftieth': []}
+            return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {'walk.centre': 1.0} if centre else {}}}, 'chosen': 'laid', 'underAFiftieth': []}
 
         y = np.array([100.0, 200.0, 300.0])
-        week = lambda *a, **k: (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
-                                {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}, np.zeros(L), np.zeros(L, int),
+        week = lambda *a, **k: seen.setdefault('under', []).append(k.get('under')) or (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
+                                {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}
+                                | ({'_kept': {'centroids': np.ones((1, 74)), 'meanSquare': 0.5}} if k.get('refit') else {}), np.zeros(L), np.zeros(L, int),
                                 {'sum': np.zeros(L), 'log': np.zeros(L)}, ([], []))
         def stopped(*a, **k):
             seen['figures'] = True
@@ -2863,11 +2909,15 @@ class TheBakesPieces(unittest.TestCase):
                  (M.Cn, 'unmatched', lambda sites: []), (M, 'kept_out_list', lambda sites: {}), (M, 'sites_on_paths', lambda T_, inp, mode: np.array([0.25, 0.5, 0.75])),
                  (R, 'svg_map', lambda *a, **k: None), (M, 'Sources', lambda city: NS(paths=lambda city, apart: 5, list=[])), (M, 'scooter_shares', lambda: {}),
                  (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
-                 (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped)]
+                 (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped),
+                 (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec)),
+                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {}),
+                 (M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array([0.4, 1.66, 9.0]))] + [(o, n, f(seen, net) if n.startswith('@') else f) for o, n, f in more]
+        fakes = [(o, n.lstrip('@'), f) for o, n, f in fakes]
         saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
         try:
             for o, n, f in fakes: setattr(o, n, f)
-            try: got = M.run('melbourne', None, False, stage, 1, ('walk',), parameters, seed)
+            try: got = M.run('melbourne', None, False, stage, 1, modes, parameters, seed, **kw)
             except SystemExit as e: got = e
         finally:
             for o, n, f in saved: setattr(o, n, f)
@@ -2883,13 +2933,144 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(float(seen['fit']['walk.amenity'][0, 0, 0]), 2.0)                      # walked_and_knots' loads
         self.assertEqual([u['onPaths'] for u in sorted(rep['modes']['walk']['unseen'], key=lambda u: u['name'])], [0.25, 0.5, 0.75])
         self.assertEqual(rep['draws']['seed'], 3)
+        self.assertEqual({k: rep['components'][0]['load'][k] for k in ('trips', 'lost', 'unjoined')}, {'trips': 2.0, 'lost': [0.5], 'unjoined': [3.0]})   # the trips that join nothing too
         self.assertEqual([r['name'] for r in rep['modes']['walk']['nearTheHalf']], ['site 0'])         # decision 2, in the record
         self.assertLess(seen['councils'], 3)                                     # site 0 names no council (decision 1)
         got, seen = self.fake_run('week')
         self.assertTrue(seen.get('figures')); self.assertIsInstance(got, SystemExit)
-        got, seen = self.fake_run('fit', seed=2, parameters=True)
+        got, seen = self.fake_run('fit', seed=3, parameters=True)
         self.assertIsInstance(got, SystemExit); self.assertNotIn('seed', seen)                   # stopped before anything is read
-        self.assertIn('first seed', str(got))
+        self.assertIn('first two seeds (1 and 2)', str(got))
+
+    def test_run_hands_on_the_joins_rule_and_names_it(self):
+        """The review of round ten (J11, J15): with the joins rule on (from round sixteen unless --no-ends-at-doors) run builds
+        its inputs with it, and the report's draws name the rule that ran; with it off, neither."""
+        rep, seen = self.fake_run('fit')
+        self.assertIs(seen['ends_at_doors'], True); self.assertEqual(rep['draws']['ends'], 'doors-fake')
+        rep, seen = self.fake_run('fit', ends_at_doors=False)
+        self.assertIs(seen['ends_at_doors'], False); self.assertNotIn('ends', rep['draws'])
+
+    def test_a_refit_says_why_and_keeps_what_it_fitted(self):
+        """The review of round ten (KC4, KC5): a refit of the kept classes with no reason stops before anything is read; a
+        refit with one writes the classes it fitted, both modes', with the reason and the bake they were fitted on."""
+        for why in ('', '   '):
+            got, seen = self.fake_run('all', modes=('walk', 'ride'), refit=why)
+            self.assertIsInstance(got, SystemExit); self.assertIn('says why', str(got)); self.assertNotIn('seed', seen)
+        from modellib import params as Pm
+        pair = [(Pm, 'under_pair', lambda *a, **k: [1.0, 1.0, 1.0])]          # the two seeds' model under the counts (mend 2)
+        got, seen = self.fake_run('all', modes=('walk', 'ride'), refit='a test of the refit', more=pair)
+        self.assertIsInstance(got, SystemExit); self.assertTrue(seen.get('figures'))                  # on to the figures' check
+        k = seen['kept']
+        self.assertEqual((k['reason'], k['fittedOn']['seed'], k['fittedOn']['city']), ('a test of the refit', 1, 'test'))
+        for m in ('walk', 'ride'):
+            self.assertEqual(k[m]['meanSquare'], 0.5); self.assertEqual(np.asarray(k[m]['centroids']).shape, (1, 74))
+            self.assertEqual([c['key'] for c in k[m]['classes']], ['walk.x.01'])
+        got, seen = self.fake_run('all', modes=('walk', 'ride'), more=pair)
+        self.assertTrue(seen.get('figures')); self.assertNotIn('kept', seen)                           # a bake without a refit keeps nothing
+
+    def test_a_bake_writes_the_kept_classes_and_clusters_nothing(self):
+        """The review of round ten (KC2, KC7): a bake not asked to refit clusters nothing afresh, gives each link the
+        nearest kept class and writes the kept classes as the named bake wrote them, not its own members' hours."""
+        import importlib, tempfile
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        net = grid_net(n=6); L = len(net.id); rng = np.random.default_rng(1)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        loads = {'walk.recreation': rng.uniform(10, 100, (L, 2, 1)).astype(np.float32)}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool); walked[:10] = True
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}), root=tmp)
+        T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = [], [], comps, comps, {}
+        T.hours = np.zeros((0, 3, 24)); T.known = np.zeros((0, 3, 24), bool); T.y = np.zeros((0, B)); T.H = np.zeros((0, B)); T.X = np.zeros((0, B, 0))
+        T.Hf, T.Xf, T.xy, T.daily_count, T.age = T.H, T.X, np.zeros((0, 2)), np.zeros(0), np.zeros(0)
+        week = lambda refit: M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [],
+                                         NS(index_of=lambda s: 2), 0, paths_src=5, refit=refit)
+        out, idx_all, cls, summary = week('the test: 60 links, classes fitted here')[:4]
+        C = summary['_kept']['centroids']
+        kept = [dict(c, key=f'walk.kept.{i + 1:02d}', weekday=[1 / 24] * 24) for i, (c, _) in enumerate(cls)]
+        W.save_kept('melbourne', {'fittedOn': {'network': 'test', 'seed': 1}, 'reason': 'a test', 'walk': {'centroids': C, 'meanSquare': 0.25, 'classes': kept}}, root=tmp)
+        was = W.classes
+        def no_clustering(*a, **k): raise AssertionError('a bake not asked to refit clustered afresh')
+        try:
+            W.classes = no_clustering
+            out2, idx2, cls2, summary2 = week(None)[:4]
+        finally: W.classes = was
+        self.assertEqual([c for c, _ in cls2], kept)
+        self.assertTrue(all(k_ is None for _, k_ in cls2))
+        self.assertLessEqual(set(out2[:, 1].tolist()), set(range(1, len(kept) + 1)))                     # each link a kept class
+        self.assertEqual(summary2['classesKept']['reason'], 'a test'); self.assertEqual(summary2['classesKept']['meanSquare']['fitted'], 0.25)
+
+    def test_the_sentence_keeps_its_figure(self):
+        """The orchestrator's round eleven: parameters.json keeps each sentence's figure (Melbourne 1.6 walks a person since
+        bake22, Sydney seven for every ten); a bake writes it unless the figure it finds lies beyond the kept figure's
+        rounding cell (a tenth) by more than a third of the cell; the report and parameters.json give both. Round thirteen:
+        the figure a bake finds is the mean of its first two seeds' own figures, each run with --parameters, and only the
+        run that completes the two moves the kept figure (bake22's seeds found 1.603 and 1.534 in Melbourne, as far apart
+        as the slack); the decays are the first seed's alone. Round fourteen (mend 3): only that run judges; every other
+        run's words take the kept figure, and the pair is matched by the model's code as well."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        self.assertEqual((M.FIGURE_CELL, M.FIGURE_SLACK, M.PARAMETER_SEEDS), (0.1, 1 / 3, (1, 2)))
+        cases = [(1.448, 1.5, (1.5, False)), (1.469, 1.5, (1.5, False)), (1.42, 1.5, (1.5, False)), (1.41, 1.5, (1.4, True)), (1.59, 1.5, (1.6, True)),
+                 (1.58, 1.5, (1.5, False)), (0.692, 0.7, (0.7, False)), (0.62, 0.7, (0.7, False)), (0.61, 0.7, (0.6, True)), (1.448, None, (1.4, True))]
+        for own, kept, want in cases: self.assertEqual(M.kept_figure(own, kept), want, (own, kept))
+        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.7, None))
+        P = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']
+        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.603), 'sydney': (Pm.FIGURE_SRC, 0.71)})
+        self.assertIn('from bake23 the figure a bake finds is the mean of its first two seeds', Pm.FIGURE_SRC)
+        # the words a visitor reads, and their check, take the written figure
+        fc = [{'code': '24600', 'name': 'Melbourne', 'sites': 30}, {'code': '20660', 'name': 'Darebin', 'sites': 2}]
+        m = {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.4}}, 'laid': {'leftOut': {'medianRatio': 0.6}}}},
+             'fitCouncils': fc, 'km': {'ratio': 2.0}, 'centreRate': {'walksAPerson': 1.448, 'kept': 1.5, 'written': 1.5, 'beyondKept': False}}
+        h = M.centre_words(m, 'melbourne')
+        self.assertIn('lays 1.5 short walks', h); self.assertEqual(M.check_how(m, h), [])
+        self.assertTrue(M.check_how(m, h.replace('lays 1.5 short', 'lays 1.4 short')))
+        # run: the kept figure written; without --parameters nothing is recorded
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        before = open(pj, encoding='utf-8').read()
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        cr = lambda rep: rep['modes']['walk']['centreRate']
+        for seed, laid, written, beyond in ((2, 1548.0, 1.6, False), (1, 1400.0, 1.6, True), (1, 1669.0, 1.6, False)):   # the kept 1.6 each time
+            rep, seen = self.fake_run('fit', seed=seed, parameters=False, centre=(laid, 1000.0), root=tmp)
+            self.assertEqual((cr(rep)['walksAPerson'], cr(rep)['found'], cr(rep)['kept'], cr(rep)['written'], cr(rep)['beyondKept']), (laid / 1000.0, laid / 1000.0, 1.6, written, beyond))
+        self.assertEqual(open(pj, encoding='utf-8').read(), before)                               # none of those moves it
+        # the first seed with --parameters records its own figure and the decays, and moves nothing
+        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
+        self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
+        code = M.code_version()
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
+        # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
+        # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
+        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1610.0, 1000.0), root=tmp)
+        self.assertNotIn('record', seen)
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.67, "the mean of the first two seeds' own figures", 1.6, False))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code, 'seeds': [1, 2]}, {'1', '2'}))
+        # the first seed again, read after the second without --parameters, finds the mean
+        rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
+        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.67, 1.6))
+        # a pair recorded on another network is not read: the seed's own figure is found
+        P = json.load(open(pj)); keep = json.dumps(P)
+        for q in P['model']['sentenceFigure']['melbourne']['seeds'].values(): q['network'] = 'another'
+        json.dump(P, open(pj, 'w')); rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written']), (1.73, "this seed's own figure", 1.6))
+        open(pj, 'w').write(keep)
+        # a pair beyond the slack moves it, to the figure written, not either seed's own rounded (round twelve: a mutant passed)
+        self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
+        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1750.0, 1000.0), root=tmp)
+        f = fig(); self.assertEqual((f['value'], f['lastBake']['figure'], cr(rep)['written'], cr(rep)['kept']), (1.8, 1.79, 1.8, 1.6))
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.7)
+        P1 = json.load(open(pj)); P0 = json.loads(before); P1.pop('model'); P0.pop('model'); self.assertEqual(P1, P0)
+        # the first seed begins its bake's seeds afresh; a second seed with no first recorded on its network stops at once
+        seeds = Pm.record_seed('melbourne', 2, 1.5, {'network': 'other', 'city': 'other'}, tmp)
+        self.assertEqual(seeds, {'2': {'figure': 1.5, 'network': 'other', 'city': 'other'}}); self.assertEqual(fig()['value'], 1.8)
+        self.assertEqual(Pm.record_seed('melbourne', 1, 1.4, {'network': 'other', 'city': 'other'}, tmp), {'1': {'figure': 1.4, 'network': 'other', 'city': 'other'}})
+        shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        got, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1570.0, 1000.0), root=tmp)
+        self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
 
     def test_make_week_names_the_paths_source_and_records_them(self):
         """make_week on 60 links with no count: the links of the paths walked for their own sake name the paths' source (the
@@ -3253,11 +3434,12 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         seen = []
         Gf = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(kw.get('among')) or 'ok')
         for flag in (False, True):
-            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
-            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag, stops=NS(xy=p))
+            Ld._stop_attach(inp, NS(cls='bus'), np.arange(len(p))); Ld._stop_attach(inp, NS(cls='rail'), np.arange(len(p)))
         self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
-        self.assertEqual(Dr.RULE, 'doors-4'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertEqual(Dr.RULE, 'doors-7'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertIn('water', Dr.describe())
 
     @staticmethod
     def shore():
@@ -3307,10 +3489,116 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         net = self.shore(); G = A.Graph(net, 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
         nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
         self.assertEqual(sorted(int(n) for n in nodes[0] if n >= 0), [12]); self.assertAlmostEqual(float(cost[0, 0]), 330.0)
-        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
-        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))       # the island's wharf lies within its reach
+        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=NS(xy=np.array([[310.0, 335.0]])))
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0])       # the island's wharf lies within its reach (the bake listing no doors for it)
         self.assertEqual([int(x) for x in n[0] if x >= 0][:1], [12]); self.assertAlmostEqual(float(c[0, 0]), float(np.hypot(10.0, 335.0)))
         self.assertFalse(bool(G.places()[n[0][n[0] >= 0]].any()))
+
+    def test_the_far_step_never_crosses_water(self):
+        """The orchestrator's round eleven: a far step whose line lies half or more over the map's water keeps the piece the
+        point stood on. Goat Island's cells had been joined 253 to 439 m across the harbour to Balmain East and Blues Point,
+        98% of the line over water. Here the fragment at north 340 (31, 32), nearer the mainland than any place, lies across
+        water from it: its cell joins as before the rule, its own nearest nodes within reach (the fragment's first, then the
+        piece at north 200, 139 m off), and its station keeps its entrance; with the water a third of the line, the far step
+        stands."""
+        from modellib import loads as Ld, doors as Dr, water as Wt
+        from types import SimpleNamespace as NS
+        import shapely
+        self.assertEqual(Wt.WATER_SHARE, 0.5)
+        sea = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0)])
+        self.assertEqual(np.round(sea.share(np.array([[300.0, 330.0], [0.0, 0.0]]), np.array([[300.0, 0.0], [100.0, 0.0]])), 3).tolist(), [0.939, 0.0])
+        pier = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0)], piers=[shapely.box(290.0, 0.0, 310.0, 200.0)])     # a pier over it (Station Pier)
+        self.assertEqual(np.round(pier.share(np.array([[300.0, 330.0], [250.0, 330.0]]), np.array([[300.0, 0.0], [250.0, 0.0]])), 3).tolist(), [0.364, 0.939])
+        D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        for water, cell, stop in ((None, [12], 12), (sea, [31, 32, 22], 31), (Wt.Water([shapely.box(200.0, 100.0, 400.0, 210.0)]), [12], 12)):
+            net = self.shore(); G = A.Graph(net, 'walk', 'metric'); G.water = water
+            nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
+            self.assertEqual([int(n) for n in nodes[0] if n >= 0], cell)
+            inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+            n, c = Ld.stop_joins(inp, 'rail', np.array([[310.0, 335.0]]))
+            self.assertEqual(int(n[0, 0]), stop); self.assertEqual(float(c[0, 0]) == 0.0, stop == 31)
+        self.assertIsNone(A.Graph(self.shore(), 'walk', 'metric').water)
+
+    def test_the_last_step_never_crosses_water_and_a_point_it_refuses_joins_nothing(self):
+        """Round twelve: a point the far step refuses, with no piece within 150 m, fell to the last step, the nearest node of
+        any piece within 600 m, and crossed the same water (915 of Sydney's cells, the heaviest 181 m, 73% of it over water).
+        The last step is held to the same share; a point it refuses joins nothing, and its trips are counted lost apart
+        (`unjoined`). Here a point at north 500 lies 160 m above the fragment at north 340 and 500 m above the main piece: dry,
+        it joins the main piece; with the sea below the fragment, the fragment; with water between it and the fragment too,
+        nothing. The nearest node alone is tried at each step."""
+        from modellib import doors as Dr, water as Wt
+        import shapely
+        D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        sea = shapely.box(200.0, 10.0, 400.0, 320.0); bay = shapely.box(280.0, 350.0, 400.0, 480.0)
+        p = np.array([[300.0, 500.0]])
+        for water, want in ((None, 12), (Wt.Water([sea]), 31), (Wt.Water([sea, bay]), -1)):
+            G = A.Graph(self.shore(), 'walk', 'metric'); G.water = water
+            nodes, cost = Dr.join(G, p, D)
+            self.assertEqual(int(nodes[0, 0]), want); self.assertEqual(bool(np.isinf(cost[0, 0])), want < 0)
+            n2, _ = G.attach(p, among='reached'); self.assertEqual(int(n2[0, 0]), want)
+        self.assertIn('else of any piece', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-7')
+        # its trips: counted lost apart, and laid nowhere
+        G = A.Graph(self.shore(), 'walk', 'metric'); G.water = Wt.Water([sea, bay])
+        O_xy = np.array([[300.0, 500.0], [100.0, 10.0]]); O = np.array([[40.0], [60.0]]); D_xy = np.array([[200.0, 0.0]]); Dw = np.ones((1, 1))
+        L, st = A.run(G, O_xy, G.attach(O_xy, k=1, among='reached'), O, D_xy, G.attach(D_xy, k=1, among='reached'), Dw, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1)
+        self.assertAlmostEqual(float(st['unjoined'][0]), 40.0); self.assertAlmostEqual(float(st['trips'][0]), 60.0, places=3); self.assertAlmostEqual(float(st['lost'][0]), 0.0)
+
+    def test_the_walks_about_a_centre_count_an_origin_that_joins_nothing_as_unjoined(self):
+        """The orchestrator's item 5 on round twelve (10 December 2026): the balance sends an origin that joins nothing no
+        walks, and it was counted among those "with nothing in reach" (Melbourne 1,089 a draw, Sydney 642), so the report's
+        `unjoined` read none for the walks about a centre. Its walks are counted under `unjoined`, each part its share, as
+        every other component's are; an origin that joins the network and reaches no destination stays in reach's count.
+        Here, on the shore, a point above the bay joins nothing (40), a point on the main piece reaches both destinations
+        (60), and a point on the long piece apart reaches neither (25)."""
+        from types import SimpleNamespace as NS
+        from modellib import water as Wt, loads as Ld
+        import shapely
+        G = A.Graph(self.shore(), 'walk', 'metric'); G.water = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0), shapely.box(280.0, 350.0, 400.0, 480.0)])
+        O_xy = np.array([[300.0, 500.0], [100.0, 10.0], [12500.0, 5010.0]]); O = np.array([[40.0], [60.0], [25.0]])
+        D_xy = np.array([[200.0, 0.0], [50.0, 0.0]]); D = np.ones((2, 1))
+        oa, da = G.attach(O_xy, k=1, among='reached'), G.attach(D_xy, k=1, among='reached')
+        self.assertEqual((oa[0][:, 0] < 0).tolist(), [True, False, False])
+        cols = [dict(o=0, d=0, beta=1.0, reach=3000)]
+        kw = dict(block=1500, batch=16, procs=1, pairs=None, arrivals=False, indoor=None, per_origin=False, seed=3, group='walk.centre')
+        _, _, how = Ld.balance(G, O_xy, oa, O, D_xy, da, D, cols, 1500, 1, seed=3, group='walk.centre', draw=0)
+        self.assertEqual((how['unjoined'], how['unreached']), (40.0, 25.0))
+        _, st, sent, whole, rec = Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 2, None, 'walk.centre', kw)
+        self.assertAlmostEqual(float(st['unjoined'][0]), 40.0)
+        self.assertEqual((rec['unjoined'], rec['unreached']), (40.0, 25.0))
+        self.assertEqual((float(sent[0, 0]), float(sent[2, 0])), (0.0, 0.0))        # sent nothing, as before
+        w = np.array([0.25, 0.5, 0.5])                                                # two parts: each its share
+        parts = [Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 2, s, 'walk.centre', kw)[1]['unjoined'][0] for s in (w, 1 - w)]
+        self.assertEqual([round(float(p), 6) for p in parts], [10.0, 30.0])
+
+    def test_the_maps_water_is_the_bakes(self):
+        """The water a far step may not cross is the map's, as the bake draws it: the sea (Overture's water of subtype ocean)
+        and OpenStreetMap's water of more than 250 m2 that is not a wastewater basin, less the piers drawn over it (more than
+        30 m2, not floating: Station Pier's cells lie 385 m along it from the shore, all of it over the sea); and the Graph
+        of a walk is given it only with the joins rule on."""
+        from modellib import water as Wt, loads as Ld
+        import shapely
+        self.assertEqual((Wt.INLAND_M2, Wt.NOT_WATER, Wt.OCEAN, Wt.PIER_M2), (250.0, ('wastewater',), 'ocean', 30.0))
+        piers = [(shapely.box(0, 0, 10, 10), 'pier', ''), (shapely.box(0, 0, 10, 10), 'pier', 'yes'), (shapely.box(0, 0, 5, 5), 'pier', ''),
+                 (shapely.box(0, 0, 9, 9), 'breakwater', 'no')]
+        self.assertEqual([round(float(g.area)) for g in Wt.drawn_piers(piers)], [100, 81])
+        rows = [(shapely.box(0, 0, 20, 20), 'river', 'a', '', ''), (shapely.box(0, 0, 10, 10), 'pond', 'b', '', ''),
+                (shapely.box(0, 0, 30, 30), 'wastewater', 'c', '', ''), (shapely.box(50, 0, 70, 20), '', 'd', '', '')]
+        self.assertEqual([round(float(g.area)) for g in Wt.inland(rows)], [400, 400])
+        self.assertIn('water', Ld.Inputs.joins_rule.__doc__)
+        # round twelve's four mutants: water where two polygons overlap counts once; a line exactly half over water is
+        # refused; the walking graph is given the water with the joins rule on, and not without; the water is in the joins' key
+        two = Wt.Water([shapely.box(0.0, -5.0, 60.0, 5.0), shapely.box(40.0, -5.0, 100.0, 5.0)])
+        self.assertAlmostEqual(float(two.share(np.array([[-100.0, 0.0]]), np.array([[100.0, 0.0]]))[0]), 0.5)
+        half = Wt.Water([shapely.box(50.0, -5.0, 150.0, 5.0)])
+        self.assertEqual(half.wet(np.array([[0.0, 0.0], [0.0, 0.0]]), np.array([[100.0, 0.0], [99.0, 0.0]])).tolist(), [True, False])
+        from types import SimpleNamespace as NS
+        from modellib import doors as Dr
+        net = grid_net()
+        for doors_on, mode, has in ((True, 'walk', True), (False, 'walk', False)):
+            fake = NS(graphs={}, net=net, ends_at_doors=doors_on, water=lambda: half)
+            self.assertIs(Ld.Inputs.graph(fake, mode).water, half if has else None)
+        rule = lambda wk: Ld.Inputs.joins_rule(NS(doors=lambda: NS(key=lambda: 'D'), water=lambda: NS(key=lambda: wk)))
+        self.assertNotEqual(rule('W1'), rule('W2')); self.assertEqual(rule('W1'), f'{Dr.RULE} D W1')
 
     def test_a_stop_off_the_main_piece_and_the_places_joins_as_a_cell_does(self):
         """A stop on a place keeps its marked nodes there (Cockatoo Island Wharf); a stop whose marked nodes lie on a
@@ -3319,13 +3607,13 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         from modellib import loads as Ld
         from types import SimpleNamespace as NS
         net = self.shore(); G = A.Graph(net, 'walk', 'metric'); inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
-        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[125.0, 405.0], [300.0, 40.0]]))
+        n, c = Ld.stop_joins(inp, 'rail', np.array([[125.0, 405.0], [300.0, 40.0]]))
         self.assertEqual([int(x) for x in n[0] if x >= 0], [18]); self.assertEqual(float(c[0, 0]), 0.0)      # the island's wharf
         self.assertTrue(bool(G.main()[n[1][n[1] >= 0]].all())); self.assertEqual(int(n[1, 0]), 12)          # the jetty's: ashore
         self.assertAlmostEqual(float(c[1, 0]), 40.0)
-        n, c = Ld._stop_attach(inp, NS(cls='bus'), np.array([[200.0, 2005.0]]))
+        n, c = Ld.stop_joins(inp, 'bus', np.array([[200.0, 2005.0]]))
         self.assertEqual(int(n[0, 0]), 29); self.assertEqual(float(c[0, 0]), 0.0)                           # 2 km off: as before
-        n, c = Ld._stop_attach(NS(**{**vars(inp), 'ends_at_doors': False}), NS(cls='rail'), np.array([[300.0, 40.0]]))
+        n, c = Ld.stop_joins(NS(**{**vars(inp), 'ends_at_doors': False}), 'rail', np.array([[300.0, 40.0]]))
         self.assertEqual(int(n[0, 0]), 20)                                                                  # without the rule
 
     def test_a_large_buildings_ends_come_out_at_its_doors(self):
@@ -3337,6 +3625,57 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertTrue(bool((nodes[0, 1:] < 0).all()))                                                     # the emergency door is not one
         near = G.attach(p, k=6, reach=150.0, among='main')[0][0]
         self.assertTrue(any(17 <= n <= 23 for n in near))                                                    # the lane behind was nearest
+
+    def test_a_door_joins_only_within_thirty_metres(self):
+        """The review of round ten (J3): a door joins the main piece at its nearest node within DOOR_REACH_M (30 m); a door
+        210 m from any node is no usable door, and the cell joins the building's front."""
+        from modellib import doors as Dr
+        self.assertEqual(Dr.DOOR_REACH_M, 30.0)
+        G = A.Graph(self.street(), 'walk', 'metric')
+        D = self.doors(['main'], [(175.0, -210.0)], poly=((100.0, -210.0), (250.0, -210.0), (250.0, -10.0), (100.0, -10.0)))
+        nodes, cost = Dr.join(G, np.array([[175.0, -110.0]]), D, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(nodes[0, 0]), 7); self.assertAlmostEqual(float(cost[0, 0]), 110.0)          # the front's nearest, not 100 + 210 by the door
+        self.assertEqual(int((nodes[0] >= 0).sum()), 6)
+
+    def test_the_doors_key_names_the_rule(self):
+        """The review of round ten (J18): the doors' key, in every cache key and the report, changes with the rule's name."""
+        from modellib import doors as Dr
+        D = self.doors(['main'], [(175.0, 10.0)]); k1 = D.key(); was = Dr.RULE
+        try:
+            Dr.RULE = was + '-other'; k2 = D.key()
+        finally: Dr.RULE = was
+        self.assertNotEqual(k1, k2); self.assertEqual(D.key(), k1)
+
+    def test_a_car_parks_entrance_and_entrance_no_are_not_doors(self):
+        """The orchestrator's round eleven: amenity=parking_entrance and entrance=no are not where people come out (a car
+        park's ramp in Melbourne had taken a cell of weight 2,043)."""
+        from modellib import doors as Dr
+        import shapely
+        self.assertEqual(Dr.NOT_DOORS, ('emergency', 'service', 'garage', 'parking', 'no')); self.assertEqual(Dr.NOT_AMENITIES, ('parking_entrance',))
+        poly = [shapely.Polygon(((100.0, 10.0), (250.0, 10.0), (250.0, 55.0), (100.0, 55.0)))]
+        D = Dr.Doors.of(poly, [(150.0, 10.0), (175.0, 10.0), (200.0, 10.0)], ['yes', 'no', 'main'], ['parking_entrance', None, None])
+        self.assertEqual(D.xy.tolist(), [[200.0, 10.0]])
+        self.assertEqual(len(Dr.Doors.of(poly, [(150.0, 10.0)], ['yes']).xy), 1)                  # without amenities: as before
+
+    def test_a_door_beyond_the_near_reach_is_no_door_for_the_cell(self):
+        """The orchestrator's round eleven: where a cell's nearest usable door lies beyond the near reach (150 m), the
+        building's doors are plainly incomplete for it, and the cell joins as a building with no usable door does (The Glen:
+        a weight of 6,517 to one door 380 m off)."""
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric')
+        D = self.doors(['main'], [(10.0, 10.0)], poly=((0.0, 10.0), (400.0, 10.0), (400.0, 55.0), (0.0, 55.0)))
+        p = np.array([[40.0, 30.0], [155.0, 30.0], [390.0, 30.0]])
+        nodes, cost = Dr.join(G, p, D, k=6, reach=150.0, far=600.0)
+        self.assertEqual([int(nodes[0, 0]), int(nodes[1, 0])], [0, 0])                                     # the door, 36 m and 146 m off
+        self.assertAlmostEqual(float(cost[1, 0]), float(np.hypot(145.0, 20.0) + np.hypot(10.0, 10.0)))
+        self.assertEqual(int(nodes[2, 0]), 16); self.assertAlmostEqual(float(cost[2, 0]), float(np.hypot(10.0, 30.0)))   # 380 m off: the front
+        self.assertTrue(bool(((nodes[2] >= 0) & (nodes[2] <= 16) | (nodes[2] < 0)).all()))
+        self.assertIn('150', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-7')
+        # the nearest usable door decides, not the farthest: a second door 261 m off leaves the cell at the first, 36 m off
+        # (round twelve: a mutant passed)
+        D2 = self.doors(['main', 'main'], [(10.0, 10.0), (300.0, 10.0)], poly=((0.0, 10.0), (400.0, 10.0), (400.0, 55.0), (0.0, 55.0)))
+        n2, c2 = Dr.join(G, p[:1], D2, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(n2[0, 0]), 0); self.assertAlmostEqual(float(c2[0, 0]), float(np.hypot(30.0, 20.0) + np.hypot(10.0, 10.0)))
 
     def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
         from modellib import doors as Dr
@@ -3360,8 +3699,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             self.assertTrue(np.array_equal(got[0], want[0])); self.assertTrue(np.array_equal(got[1], want[1]))
 
     def test_the_doors_are_read_from_the_extract(self):
-        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a door on a small building
-        and an entrance metres off the outline are not a large building's doors."""
+        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a car park's entrance,
+        an entrance=no, a door on a small building and an entrance metres off the outline are not a large building's doors."""
         from modellib import doors as Dr
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
         k = 1e-4                                                     # degrees: about 11 m here, in a frame of 100,000 m a degree
@@ -3369,7 +3708,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         small = [(11, 10 * k, 0), (12, 11 * k, 0), (13, 11 * k, 1 * k), (14, 10 * k, 1 * k)]
         lines = [f'n{i} v1 x{x:.7f} y{y:.7f}' for i, x, y in big + small]
         lines += [f'n21 v1 Tentrance=main x{3 * k:.7f} y0.0000000', f'n22 v1 Tentrance=emergency x{6 * k:.7f} y{3 * k:.7f}',
-                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000']
+                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000',
+                  f'n25 v1 Tentrance=yes,amenity=parking_entrance x{5 * k:.7f} y0.0000000', f'n26 v1 Tentrance=no x0.0000000 y{3 * k:.7f}']
         lines += ['w1 v1 Tbuilding=retail,name=Big Nn1,n21,n2,n22,n3,n4,n1', 'w2 v1 Tbuilding=yes Nn11,n24,n12,n13,n14,n11']
         src = os.path.join(d, 'x.opl')
         with open(src, 'w') as f: f.write('\n'.join(sorted(lines, key=lambda s: ({'n': 0, 'w': 1}[s[0]], int(s[1:].split()[0])))) + '\n')
@@ -3409,7 +3749,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(int(Ld.join_ends(on, Gw, p, 100)[0][0, 0]), 7)
         self.assertFalse(Ld.Inputs.ends_at_doors)
         self.assertIs(inspect.signature(Ld.Inputs.__init__).parameters['ends_at_doors'].default, False)
-        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, False)
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, True)       # round sixteen, item 3: every bake runs with it
         self.assertIn('--ends-at-doors', inspect.getsource(M.main))
         self.assertNotIn('walkEndsAtDoors', Pm.choices()); self.assertIn('walkEndsAtDoors', Pm.choices(ends_at_doors=True))
         self.assertIn('ends_at_doors', inspect.signature(Pm.record).parameters)
@@ -3417,8 +3757,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         seen = []
         G = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(fallback) or 'ok')
         for flag in (False, True):
-            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
-            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag, stops=NS(xy=p))
+            Ld._stop_attach(inp, NS(cls='bus'), np.arange(len(p))); Ld._stop_attach(inp, NS(cls='rail'), np.arange(len(p)))
         self.assertEqual([f.get('among') for f in seen], [None, None, 'reached', 'reached'])
 
     def test_the_rule_is_recorded_beside_the_models_other_choices(self):
@@ -3433,3 +3773,2472 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(c['fallback'], [A.PLACE_M, A.PLACE_NEAR_M]); self.assertIn('PLACE_M', c['src']); self.assertEqual(c['standing'], 'assumed')
         for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
         self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('wharf', c['why']); self.assertIn('Cockatoo', c['why'])
+        # round eleven: the doors left out and the near reach, and the far step that never crosses water
+        from modellib import water as Wt
+        why = Pm.choices(ends_at_doors=True)['walkEndsAtDoors']['why']
+        self.assertIn('150 m', why); self.assertIn('car park', why); self.assertIn('not an entrance', why); self.assertIn('water', why)
+        self.assertNotIn('walkFarStepWater', Pm.choices())
+        c = Pm.choices(ends_at_doors=True)['walkFarStepWater']
+        self.assertEqual(c['fallback'], Wt.WATER_SHARE); self.assertIn('WATER_SHARE', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('Goat Island', c['why']); self.assertIn('pier', c['why'])
+
+
+class CountSections(unittest.TestCase):
+    """The orchestrator's round eleven (9 December 2026), on the reader's look at 41 counts blind: a City of Melbourne count
+    line is set against the links that cross the source's own line; a City of Sydney survey of one named side takes the
+    footway on that side within 8 m, anchored on the link there running most nearly along the street; and a count the rules
+    still get wrong is set against its kept sections (count-sections.json)."""
+    G = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat)), 'inv': staticmethod(lambda x, n: (x, n))})()
+
+    @staticmethod
+    def net(xy, ends, kinds, mapped=2, flags=None):
+        n = net_of(xy, ends, kinds)
+        n.d[:, 2] = (n.d[:, 2] & ~np.uint8(3)) | np.array([mapped] * len(ends) if isinstance(mapped, int) else mapped, np.uint8)
+        for i, f in (flags or {}).items(): n.d[i, 1] |= f
+        return n
+
+    def ladder(self, flags=None):
+        """Rungs from east -20 to 20 at north -2.4 (a mapped path), -2 (a connector the bake laid: a path, mapped 0), 0,
+        1.5 (in two pieces meeting at east 0), 2.4 and 2.6 (footpaths), joined at their ends into one ring."""
+        Y = [-2.4, -2.0, 0.0, 1.5, 2.4, 2.6]; xy = [(-20.0, y) for y in Y] + [(20.0, y) for y in Y] + [(0.0, 1.5)]
+        W, E, M = (lambda k: k), (lambda k: 6 + k), 12
+        ends = [(W(0), E(0)), (W(1), E(1)), (W(2), E(2)), (W(3), M), (M, E(3)), (W(4), E(4)), (W(5), E(5))]
+        ends += [(W(k), W(k + 1)) for k in range(5)] + [(E(k), E(k + 1)) for k in range(5)]
+        kinds = ['path', 'path', 'footpath', 'footpath', 'footpath', 'footpath', 'footpath'] + ['footpath'] * 10
+        mapped = [2, 0] + [2] * 15
+        return self.net(xy, ends, kinds, mapped, flags)
+
+    def site(self, sid, line=None, on='path', x=0.0, y=0.2, name='X, path', src='com-transport-activity-counts', sections=None):
+        from modellib import counts as Cn
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id=sid, src=src, mode='walk', name=name, lon=x, lat=y, on=on, period=None, days=[300, 60, 60], links=[], dist=np.inf,
+                          way=None, dirs=None, line=line, sections=sections, wd=np.full(24, 100.0), daily=None)
+        return s
+
+    def test_a_count_line_takes_the_links_crossing_its_own_line(self):
+        """A 2 m line across the rungs, stretched 1.5 m at each end: the mapped path at -2.4 and the footpaths at 0 and 2.4
+        (the last only for the stretch), one piece of the line broken on it, and not the connector the bake laid nor the
+        footpath beyond the stretch. The nearest link of the kind, as before, took the footpath at 0 alone."""
+        from modellib import counts as Cn
+        net = self.ladder()
+        self.assertEqual((Cn.LINE_STRETCH_M, round(Cn.CROSS_SIN, 6)), (1.5, round(np.sin(np.radians(45)), 6)))
+        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]])
+        Cn.match(net, [s], self.G, graphs=None)
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [100, 102, 103, 105])
+        self.assertEqual(s.way, 'the links that cross its own line, as the source draws it'); self.assertIsNone(F.kept_out(s))
+        np.testing.assert_allclose(Cn.stretched([[0, -1], [0, 1]]), [[0, -2.5], [0, 2.5]])
+        # a line that crosses nothing it may count is kept out, why named: under 45 degrees; of another kind (where the
+        # record's kind is asked for); far off
+        shallow = self.site('com-transport-activity-counts:2:walk', line=[[-5.0, -0.3], [5.0, 0.3]], x=0.0, y=0.0)
+        kind = self.site('com-transport-activity-counts:3:walk', line=[[0.0, -1.0], [0.0, 1.0]], on='crossing', name='X, crossing')
+        far = self.site('com-transport-activity-counts:4:walk', line=[[0.0, 50.0], [0.0, 52.0]], y=51.0)
+        Cn.match(net, [shallow, far], self.G, graphs=None); Cn.match(net, [kind], self.G, graphs=None, lines={'kinds': 'record'})
+        for s in (shallow, kind, far): self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))
+        self.assertEqual(shallow.none, 'only links meeting it under 45 degrees cross its line')
+        self.assertTrue(kind.none.startswith("only links of another kind than its record's (crossing)"), kind.none)
+        self.assertEqual(far.none, 'no walking link crosses its line; the nearest lies 45.9 m from it')
+        self.assertEqual([u['why'] for u in Cn.unmatched([shallow, kind, far])], [shallow.none, kind.none, far.none])
+
+    def test_the_count_lines_take_any_walking_kind_and_the_variants_are_held_behind_switches(self):
+        """Round twelve: a count line takes the walking links of any kind that cross its line (the orchestrator's choice of 10
+        December 2026, on the blind reader's verdicts on 35 count lines: four of the 17 carried that are named a path are
+        crossings, and of any kind 9 of the 17 are right where the record's kind had 3, none of the 18 uncarried given a
+        link). The record's kind and a 3 m stretch are held behind switches: a line on a crossing that crosses only footpaths
+        takes them by the rule and none by its record's kind; a line stretched 3 m reaches the footpath at 2.6 that 1.5 m
+        does not. A tunnel and the bake's connectors stay out under either. A variant writes nothing."""
+        from modellib import counts as Cn
+        import model as Mdl
+        net = self.ladder(flags={0: N.TUNNEL})                                  # the mapped path at -2.4 a tunnel
+        self.assertEqual(Cn.line_rule(), {'kinds': 'any', 'stretch': 1.5}); self.assertEqual(Cn.LINE_KINDS, ('record', 'any'))
+        def took(on, lines=None, line=((0.0, -1.0), (0.0, 1.0))):
+            s = self.site('com-transport-activity-counts:1:walk', line=[list(q) for q in line], on=on, name='X, ' + on)
+            Cn.match(net, [s], self.G, graphs=None, lines=lines); return sorted(int(net.id[i]) for i, _ in s.links), s
+        links, s = took('crossing')
+        self.assertEqual(links, [102, 103, 105]); self.assertEqual(s.way, 'the links that cross its own line, as the source draws it')
+        links, s = took('crossing', {'kinds': 'record'})
+        self.assertEqual(links, []); self.assertIn("; links of its record's kind", s.way)
+        self.assertEqual(took('path', {'kinds': 'record'})[0], [102, 103, 105])
+        links, s = took('path', {'stretch': 3.0})
+        self.assertEqual(links, [102, 103, 105, 106]); self.assertIn('stretched 3 m', s.way)
+        self.assertEqual(took('crossing', {'kinds': 'record', 'stretch': 3.0})[0], [])
+        for bad in ({'kinds': 'all'}, {'stretch': -1.0}, {'reach': 3.0}):
+            with self.assertRaises(ValueError): Cn.line_rule(bad)
+        for kw in ({'parameters': True}, {'stage': 'write'}, {'stage': 'all'}):
+            with self.assertRaises(SystemExit): Mdl.run('melbourne', count_lines={'stretch': 3.0}, **kw)
+            with self.assertRaises(SystemExit): Mdl.run('melbourne', count_lines={'kinds': 'record'}, **kw)
+
+    def test_count_lines_are_read_for_walking_count_lines(self):
+        from modellib import counts as Cn
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
+        site = lambda sid, mode: {'id': sid, 'mode': mode, 'name': 'X, path', 'src': 0, 'lat': 0.0, 'lon': 0.0}
+        json.dump({'sources': [{'id': 'com-transport-activity-counts'}], 'sites': [site('com-transport-activity-counts:7:walk', 'walk'), site('com-transport-activity-counts:7:ride', 'ride'),
+                   site('com-transport-activity-counts:8:walk', 'walk')]}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'counts.json'), 'w'))
+        json.dump({'source': {'id': 'com-transport-activity-counts'}, 'lines': {'7': [[1.0, 2.0], [3.0, 4.0]]}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-lines.json'), 'w'))
+        sites, _ = Cn.load('x', tmp)
+        self.assertEqual([s.line for s in sites], [[[1.0, 2.0], [3.0, 4.0]], None, None])
+        # the city's file holds every walking count line counts.json has, from an open source
+        L = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'count-lines.json')))
+        C = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'counts.json')))
+        want = {s['id'].split(':')[1] for s in C['sites'] if s['id'].startswith('com-transport-activity-counts:') and s['mode'] == 'walk'}
+        self.assertEqual(set(L['lines']), want); self.assertEqual(L['source']['licence'], 'CC BY 4.0')
+        self.assertTrue(all(len(v) >= 2 and all(len(q) == 2 for q in v) for v in L['lines'].values()))
+
+    def test_a_named_side_anchors_on_the_link_most_nearly_along_its_street(self):
+        """St James Road, North side: the kerbside path lies 33 degrees off the street as mapped, so no link on the north
+        side ran along it, and the survey took the nearest link along the street, a scrap on an island across it. On a
+        named side the link within 8 m on that side running most nearly along the street anchors it, steps nearer the point
+        and paths leaving the street aside; where that side has no walking link within 8 m the survey has none. A crossing
+        never anchors it, though it runs along the street 2 m off (C1 to C2): a survey takes no crossing as its link at all,
+        so the rule's exclusion of crossings guards a case that cannot arise. A footway on that side parallel to the
+        anchor 9.2 m off (A2 to B2) lies beyond its 8 m, where a whole street's reach is 25 m (round twelve: two mutants
+        passed)."""
+        from modellib import counts as Cn, ways as Wy
+        P = {'A': (-6.0, -0.9), 'B': (6.0, 6.9), 'S1': (-10.0, -9.0), 'S2': (10.0, -9.0), 'T1': (0.3, 4.2), 'T2': (0.3, 14.0), 'C': (-3.0, 12.0),
+             'F1': (-30.0, -20.0), 'F2': (30.0, -20.0), 'F3': (30.0, 30.0), 'F4': (-30.0, 30.0),
+             'A2': (-6.0, 11.1), 'B2': (6.0, 18.9), 'C1': (-3.0, 6.0), 'C2': (3.0, 6.0), 'V': (3.0, 20.0)}
+        names = list(P); xy = [P[k] for k in names]; ix = names.index
+        self.assertNotIn('crossing', Cn.WALK_ON[None])
+        E = [('A', 'B', 'shared'), ('S1', 'S2', 'footpath'), ('T1', 'T2', 'steps'), ('T1', 'C', 'footpath'), ('C', 'F4', 'footpath'), ('T2', 'F4', 'footpath'),
+             ('A', 'F1', 'footpath'), ('B', 'F3', 'footpath'), ('S1', 'F1', 'footpath'), ('S2', 'F2', 'footpath'),
+             ('F1', 'F2', 'footpath'), ('F2', 'F3', 'footpath'), ('F3', 'F4', 'footpath'), ('F4', 'F1', 'footpath'),
+             ('A2', 'B2', 'footpath'), ('A2', 'F4', 'footpath'), ('B2', 'F3', 'footpath'),
+             ('C1', 'C2', 'crossing'), ('C1', 'C', 'footpath'), ('C2', 'V', 'footpath'), ('V', 'F3', 'footpath')]
+        net = self.net(xy, [(ix(a), ix(b)) for a, b, _ in E], [k for *_, k in E])
+        streets = Wy.Streets(['Main Street', 'West Street', 'East Street'], [[(-200.0, 0.0), (200.0, 0.0)], [(-150.0, -50.0), (-150.0, 50.0)], [(150.0, -50.0), (150.0, 50.0)]])
+        def matched(name, y):
+            s = self.site('t:9', name=name, src='cos-walking-count-surveys', on=None, y=y)
+            Cn.match(net, [s], self.G, graphs=None, streets=streets); return sorted(int(net.id[i]) for i, _ in s.links), s.way
+        self.assertEqual(matched('Main Street, North side, between West Street and East Street', 4.0)[0], [100])      # the kerbside path
+        links, way = matched('Main Street, South side, between West Street and East Street', 25.0)
+        self.assertEqual(links, []); self.assertTrue(way.endswith('no walking link on its side within 8 m'), way)
+
+    def test_a_kept_section_sets_a_count_against_its_judged_link(self):
+        """A count the rules get wrong is set against its kept sections: for each, of the walking links lying along its
+        OpenStreetMap way on the way's level, the one whose drawn line passes nearest its point within 2 m, a tunnel's too
+        (the Flinders Street underpass's counts); a point with no such link that near, or a way the bake's extract lacks,
+        leaves the count no link, the way named; a count whose sections are none is kept out, no walking link carrying it.
+        Round twelve: the point alone had found the link, and the way was never read. The report lists each section whose
+        point lies within 1.5 m of another walking link, and each whose way the extract lacks."""
+        from modellib import counts as Cn
+        net = self.ladder(flags={5: N.TUNNEL})                                   # the footpath at 2.4 a tunnel
+        self.assertEqual((Cn.KEPT_M, Cn.WAY_M, Cn.NEAR_ANOTHER_M), (2.0, 0.5, 1.5))
+        row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        ways = {7: (row(0.0), False, False), 8: (row(2.4), False, True), 10: (row(2.4), False, False), 11: (row(0.0), True, False)}
+        K = lambda *wp: {'sections': [{'way': w, 'point': list(q)} for w, q in wp], 'reason': 'r', 'judged': 'judged from the source and the aerial, 9 December 2026'}
+        # the point at north 0.9 lies nearer the footpath at 1.5 (0.6 m) than its way's at 0 (0.9 m): the way decides
+        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]], sections=K((7, (5.0, 0.9)), (8, (-12.0, 2.3))))
+        ground = self.site('t:4', on=None, src='com-pedestrian-hourly', sections=K((10, (-12.0, 2.45))))     # the tunnel's link lies along it, off its level
+        lost = self.site('t:2', on=None, src='com-pedestrian-hourly', sections=K((7, (5.0, 9.0))))
+        missing = self.site('t:5', on=None, src='com-pedestrian-hourly', sections=K((99, (5.0, 0.0))))
+        bridge = self.site('t:6', on=None, src='com-pedestrian-hourly', sections=K((11, (5.0, 0.0))))         # a bridge's way over a link on the ground
+        none = self.site('t:3', on=None, src='com-pedestrian-hourly', sections={'sections': [], 'reason': 'a cycleway closed to walking', 'judged': 'j'})
+        # a link walking may not use is never a section's (the connector at -2 made a cycleway's alone, its way at -1.8),
+        # and a count line its own line keeps out stands on its section (round twelve: two mutants passed)
+        net.d[1, 1] &= ~np.uint8(N.WALK); ways[13] = (row(-1.8), False, False)
+        ridden = self.site('t:7', on=None, src='com-pedestrian-hourly', sections=K((13, (5.0, -1.9))))
+        out = self.site('com-transport-activity-counts:8:walk', line=[[0.0, 50.0], [0.0, 52.0]], y=51.0, sections=K((7, (5.0, 0.0))))
+        Cn.match(net, [s, ground, lost, missing, bridge, none, ridden, out], self.G, graphs=None, ways=ways)
+        self.assertEqual(ridden.links, []); self.assertIn('way 13', ridden.way)
+        self.assertEqual([int(net.id[i]) for i, _ in out.links], [102]); self.assertIsNone(out.kept); self.assertIsNone(F.kept_out(out))
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [102, 105]); self.assertIsNone(F.kept_out(s))
+        self.assertEqual(s.way, 'its kept sections (count-sections.json)')
+        self.assertEqual([int(net.id[i]) for i, _ in ground.links], [106])
+        self.assertEqual(lost.links, []); self.assertIn('OpenStreetMap way 7', lost.way)
+        self.assertEqual(missing.links, []); self.assertIn('99 (not in the extract)', missing.way)
+        self.assertEqual(bridge.links, [])
+        self.assertEqual((none.links, F.kept_out(none), none.way), ([], Cn.KEPT_WHY, 'kept: a cycleway closed to walking'))
+        self.assertEqual(Cn.unmatched([none])[0]['why'], Cn.KEPT_WHY)
+        look = Cn.kept_look([s, ground, lost, missing, bridge, none])
+        self.assertEqual(look['sections'], 6); self.assertEqual([(r['id'], r['way']) for r in look['wayNotFound']], [('t:5', 99)])
+        self.assertEqual([(r['id'], r['way'], [(o['link'], o['metres'], o['alongTheWay']) for o in r['others']]) for r in look['nearAnother']],
+                         [('com-transport-activity-counts:1:walk', 7, [('0_0:104', 0.6, False), ('0_0:105', 1.5, False)]),
+                          ('com-transport-activity-counts:1:walk', 8, [('0_0:106', 0.3, False), ('0_0:103', 0.8, False)]),
+                          ('t:4', 10, [('0_0:105', 0.05, False), ('0_0:103', 0.95, False)]), ('t:6', 11, [('0_0:102', 0.0, False), ('0_0:104', 1.5, False)])])
+        # read from the city's file; every kept count is one counts.json holds, its sections a way and a point in the city
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
+        json.dump({'sources': [{'id': 'com-pedestrian-hourly'}], 'sites': [{'id': 'p:1', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}, {'id': 'p:2', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}]},
+                  open(os.path.join(tmp, 'shared', 'movement', 'x', 'counts.json'), 'w'))
+        json.dump({'counts': {'p:2': K((7, (1.0, 2.0)))}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-sections.json'), 'w'))
+        self.assertEqual([s.sections for s in Cn.load('x', tmp)[0]], [None, K((7, (1.0, 2.0)))])
+        # the ways from the bake's extract, every way it holds named or not, by its id
+        import pickle, shapely
+        from modellib import ways as Wy
+        self.assertEqual(Wy.section_ways('x', [7], tmp), {})                    # no extract on disk
+        os.makedirs(os.path.join(tmp, '.geo', 'x', 'osm'))
+        road = lambda w, br, tn, name='': (shapely.LineString([(0, 0), (10, 0)]), 7, False, br, tn, '0', name, '', '', '', '', '', 'footway', '', '', {}, (w, {}))
+        pickle.dump({'road': [road(7, False, False), road(8, True, False, 'Bridge Walk'), road(9, False, True)]}, open(os.path.join(tmp, '.geo', 'x', 'osm', 'layers.pkl'), 'wb'))
+        got = Wy.section_ways('x', [7, 9, 99], tmp)
+        self.assertEqual({w: (v[0].tolist(), v[1], v[2]) for w, v in got.items()}, {7: ([[0.0, 0.0], [10.0, 0.0]], False, False), 9: ([[0.0, 0.0], [10.0, 0.0]], False, True)})
+        for city in ('melbourne', 'sydney'):
+            KS = json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'count-sections.json')))['counts']
+            ids = {s['id'] for s in json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'counts.json')))['sites']}
+            b = json.load(open(os.path.join(ROOT, 'shared', 'cities', f'{city}.json')))['bounds']
+            self.assertTrue(KS)
+            for cid, k in KS.items():
+                self.assertIn(cid, ids); self.assertTrue(k['reason'])
+                self.assertIn(k['judged'], ('judged from the source and the aerial, 9 December 2026', 'judged blind from the source and the aerial, 10 December 2026'))
+                for x in k['sections']:
+                    self.assertIsInstance(x['way'], int)
+                    self.assertTrue(b['west'] <= x['point'][0] <= b['east'] and b['south'] <= x['point'][1] <= b['north'], (cid, x))
+
+
+class TheReviewOfRoundTwelve(unittest.TestCase):
+    """The orchestrator's mends on the review of round twelve (10 December 2026)."""
+
+    def test_a_count_pulls_as_the_model_under_it_allows(self):
+        """Mend 1: a count with almost nothing of the model under it pulled the links round it as hard as any, its ratio held
+        at four (Craigend Road's 582 a weekday over 0.378 of a walk moved 3,348 links on one seed; the other seed laid none
+        there, and 86 links' basis turned on the seed). Its pull now fades in with the model under it: none below one walk a
+        weekday at scale one, all from two, in a straight line between; below one the count carries only itself."""
+        np.testing.assert_allclose(W.pull_weight([0.0, 0.378, 0.999, 1.0, 1.5, 1.76, 2.0, 40.0]), [0, 0, 0, 0, 0.5, 0.76, 1, 1])
+        self.assertEqual((W.PULL_FROM, W.PULL_FULL), (1.0, 2.0))
+        np.testing.assert_array_equal(W.alone([0.0, 0.999, 1.0, 1.5]), [True, True, False, False])          # one whole walk is not below one
+        # week.correct: the pull scales a count's weight on the links round it, not on its own
+        net = line_net(41); G = A.Graph(net, 'walk', 'metric'); sites = [type('S', (), {'links': [(20, 1.0)]})()]
+        pre = np.full(40, 100.0); one = np.ones(1)
+        k, i, d, own = W.reach(net, G, sites, [0])
+        for p in (1.0, 0.5, 0.0):
+            f, share, who, counted = W.correction(net, G, sites, np.array([2.0]), one, one, pre, pull=np.array([p]))
+            self.assertAlmostEqual(f[20], 2.0); self.assertTrue(counted[20])                    # its own link carries it in full
+            a = np.minimum(p * np.exp(-d[~own] / W.FADE_M), W.FULL); w = a / (1 - a)
+            np.testing.assert_allclose(f[i[~own]], np.exp(w * np.log(2.0) / (1 + w)), rtol=1e-9)
+        f, *_ = W.correction(net, G, sites, np.array([2.0]), one, one, pre, pull=np.array([0.0]))
+        self.assertTrue((np.delete(f, 20) == 1.0).all())
+
+    def test_the_model_under_a_count_is_at_scale_one_and_weighed_as_its_links(self):
+        """The model under a count, by which its pull fades in: its links' whole weekday at scale one whatever the fitted
+        scales, each link weighed as the count weighs it (a count line's two halves, a junction's arms)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        comps = [NS(key='walk.errands', mode='walk', kind='cells', fixed=False, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24))]
+        ld = np.zeros((8, 2, 1), np.float32); ld[3] = 10.0; ld[5] = 30.0
+        T = NS(sites=[NS(links=[(3, 0.5), (5, 0.5)]), NS(links=[(3, 1.0)]), NS(links=[])])
+        for sc in (1.0, 3.0):
+            got = M.site_day_one(T, comps, {'walk.errands': ld}, {'walk.errands': {'columns': ['day']}}, np.full((len(F.BAND_KEYS), 1), sc), {})
+            np.testing.assert_allclose(got, [40.0, 20.0, 0.0], rtol=1e-6)                         # both ways: 2 x (0.5 x 10 + 0.5 x 30); 2 x 10
+
+    def test_the_week_carries_a_count_under_one_walk_alone_and_fades_the_pull_above(self):
+        """make_week on a straight path of 80 links, each 100 a weekday at scale one, with three counts 1.75 km apart: A on a
+        link the model lays 0.4 a weekday, B on one it lays 1.5 among links of 2, C on one of 100. A carries only itself:
+        its link its count, the links round it the model's alone, and the report says why. B pulls the links next to it
+        half as hard as a count with two or more walks under it would; C in full."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        ld = np.full((L, 2, 1), 50.0, np.float32); ld[30:51] = 1.0; ld[5] = 0.2; ld[40] = 0.75
+        loads = {'walk.recreation': ld}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
+        def site(sid, link, weekday):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.full(24, weekday / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        def week(sites):
+            T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS); n = len(sites)
+            T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+            T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+            T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+            T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+            return M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                               NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
+        A_, B_, C_ = site('a', 5, 300.0), site('b', 40, 12.0), site('c', 75, 300.0)
+        pulls, cd = [], W.correct_days
+        def spy(*a, **k): pulls.append(k.get('pull')); return cd(*a, **k)
+        from unittest import mock
+        with mock.patch.object(W, 'correct_days', spy): out, idx_all, cls, summary = week([A_, B_, C_])[:4]
+        self.assertGreater(len(pulls), 1)                                                         # the week's, and each site's with its count withheld
+        for p in pulls: np.testing.assert_allclose(p, [0.0, 0.5, 1.0])
+        people = 2 ** (out[:, 0] / 14) - 1; vb = W.volume_byte
+        self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne']) for c in summary['countOnly']], [('a, path', M.ONLY_UNDER, 0.4)])
+        # to four figures, not four places: Arden Station's steps lay 0.00003 at scale one on bake22's first seed, and read 0
+        self.assertEqual([M.sig_figures(x) for x in (3.1188206776278093e-05, 1.0220374, 0.37831, 1997.54)], [3.119e-05, 1.022, 0.3783, 1998.0])
+        self.assertEqual(out[5, 0], vb(np.array([300.4]))[0])                                    # A's link: its count (and the model's 0.4)
+        self.assertTrue((out[np.r_[0:5, 6:30], 0] == vb(np.array([100.0]))[0]).all())             # round A: the model's alone
+        self.assertEqual(summary['pullFading']['counts'], [{'id': 'b', 'name': 'b, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'pull': 0.5}])
+        self.assertEqual(out[40, 0], vb(np.array([12.0]))[0])                                    # B's own link: its count
+        self.assertTrue((out[[39, 41], 0] == vb(np.array([4.0]))[0]).all())                       # next to B: 2 x 4^(1/2), half the pull
+        self.assertTrue((out[[74, 76], 0] == vb(np.array([300.0]))[0]).all())                     # next to C: raised in full (x3, to its count)
+        self.assertEqual(out[5, 3] & 3, 3); self.assertEqual(out[40, 3] & 3, 3)                    # both counts' links observed
+
+    def test_a_second_count_stays_out_and_the_count_it_names_takes_the_link(self):
+        """Mend 2: round twelve gave Grattan Street's 61216 and Arden's split2 sections on links 61215 and split1 took by their
+        own lines, and the sharing rule kept all four out (bake22 wrote Grattan Street's footpath 4,095 tied where bake21
+        wrote 11,025 observed). A count named a second count (count-sections.json's `secondCounts`) stays out with no link,
+        its reason in the report, and the count it names keeps its links."""
+        from modellib import counts as Cn
+        cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line'); row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        sec = {'sections': [{'way': 7, 'point': [5.0, 0.0]}], 'reason': 'r', 'judged': 'j'}
+        def pair(second):
+            net = cs.ladder()
+            first = cs.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]])
+            other = cs.site('com-transport-activity-counts:2:walk', on=None, name='Y, path', sections=sec)
+            other.second = {'of': first.id, 'reason': 'one stream, two cameras', 'judged': 'j'} if second else None
+            sites = Cn.match(net, [first, other], cs.G, graphs=None, ways={7: (row(0.0), False, False)})
+            return net, Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)
+        net, (first, other) = pair(False)
+        self.assertEqual((F.kept_out(first), F.kept_out(other)), (Cn.SHARED_WHY, Cn.SHARED_WHY))            # as in bake22: both out
+        net, (first, other) = pair(True)
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in first.links), [100, 102, 103, 105]); self.assertIsNone(F.kept_out(first))
+        self.assertEqual((other.links, F.kept_out(other), other.way), ([], Cn.SECOND_WHY, 'kept out: a second count of com-transport-activity-counts:1:walk'))
+        self.assertEqual(Cn.SECOND_WHY, 'a second count of the stream another count takes on this link')
+        self.assertEqual([(u['id'], u['why'], u['metres']) for u in Cn.unmatched([first, other])], [('com-transport-activity-counts:2:walk', Cn.SECOND_WHY, None)])
+        # Melbourne's file: the two withdrawn, each naming the count that takes its link; the other seven of the nine stand
+        K = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'count-sections.json')))
+        ids = {s['id'] for s in json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'counts.json')))['sites']}
+        c = 'com-transport-activity-counts:{}:walk'.format
+        self.assertEqual({k: v['of'] for k, v in K['secondCounts'].items()}, {c(61216): c(61215), c(57971): c(57969)})
+        self.assertFalse(set(K['secondCounts']) & set(K['counts'])); self.assertEqual(len(K['counts']), 13)
+        self.assertEqual(sum(v['judged'].endswith('10 December 2026') and v['judged'].startswith('judged blind') for v in K['counts'].values()), 7)
+        for k, v in K['secondCounts'].items():
+            self.assertIn(k, ids); self.assertIn(v['of'], ids); self.assertTrue(v['reason'])
+            self.assertEqual(v['judged'], 'withdrawn by the orchestrator on the review of round twelve, 10 December 2026')
+        sites = Cn.load('melbourne')[0]
+        self.assertEqual({s.id for s in sites if s.second}, set(K['secondCounts']))
+
+    def test_a_kept_sections_way_missing_stops_the_run(self):
+        """Mend 3, and the review's S9 first (run handing match no ways passed every test): run reads the kept sections' ways
+        from the bake's layers and hands them, and the count lines' rule, to match; where the layers are not on disk, or a
+        section's way is not among them, it stops before anything is laid, naming the section. A run went on writing with
+        those counts dropped. The report names the count lines' rule (L8)."""
+        import importlib
+        from modellib import counts as Cn, ways as Wy
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, 'shared', 'movement')); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), os.path.join(tmp, 'shared', 'movement'))
+        line = np.array([[0.0, 0.0], [250.0, 0.0]])
+        def go(ways, **kw):
+            site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
+                           sections={'sections': [{'way': 7, 'point': [125.0, 0.0]}], 'reason': 'r', 'judged': 'j'})
+            def match(seen, net):
+                def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                    seen['handed'] = {'lines': lines, 'ways': ways}; Cn.kept_sections(net_, sites, grid, ways=ways); seen['links'] = [s.links for s in sites]
+                    return sites
+                return f
+            more = [(M.Cn, 'load', lambda city: ([site], None)), (M.Cn, '@match', match), (M.Wy, 'section_ways', lambda city, ids, root=None: {w: ways[w] for w in ids if w in ways})]
+            return bp.fake_run('fit', root=tmp, more=more, **kw)
+        got, seen = go({7: (line, False, False)})
+        self.assertIsInstance(got, SystemExit); self.assertIn('not on disk', str(got)); self.assertIn('Z, path (com-pedestrian-hourly:9, way 7)', str(got))
+        self.assertNotIn('fit', seen)                                                               # stopped before any load or fit
+        os.makedirs(os.path.join(tmp, '.geo', 'melbourne', 'osm')); open(os.path.join(tmp, '.geo', 'melbourne', 'osm', 'layers.pkl'), 'wb').close()
+        got, seen = go({7: (line, False, False)})
+        self.assertIsInstance(got, dict, got); self.assertEqual(list(seen['handed']['ways']), [7]); self.assertEqual(len(seen['links'][0]), 1)
+        self.assertEqual((seen['handed']['lines'], got['countLines']), (Cn.line_rule(), Cn.line_rule()))
+        got, seen = go({7: (line, False, False)}, count_lines={'kinds': 'record', 'stretch': 3.0})
+        self.assertEqual((seen['handed']['lines'], got['countLines']), ({'kinds': 'record', 'stretch': 3.0},) * 2)
+        got, seen = go({})
+        self.assertIsInstance(got, SystemExit); self.assertIn("lacks the ways of kept sections: Z, path (com-pedestrian-hourly:9, way 7)", str(got))
+        # main hands --count-lines to run (L9)
+        handed = {}; was, argv = M.run, sys.argv
+        try:
+            M.run = lambda *a, **k: handed.update(k); sys.argv = ['model.py', 'melbourne', '--count-lines', 'record,3']; M.main()
+        finally: M.run, sys.argv = was, argv
+        self.assertEqual(handed['count_lines'], {'kinds': 'record', 'stretch': 3.0})
+
+    def test_a_section_or_second_count_matching_no_count_stops_the_read(self):
+        """Mend 3: a kept section, or a second count or the count it names, whose id matches no count was passed over
+        without a word; reading the counts now stops, naming them."""
+        from modellib import counts as Cn
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); d = os.path.join(tmp, 'shared', 'movement', 'x'); os.makedirs(d)
+        json.dump({'sources': [{'id': 'com-pedestrian-hourly'}], 'sites': [{'id': f'p:{i}', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0} for i in (1, 2)]},
+                  open(os.path.join(d, 'counts.json'), 'w'))
+        sec = {'sections': [{'way': 7, 'point': [1.0, 2.0]}], 'reason': 'r', 'judged': 'j'}
+        for K, stray in (({'counts': {'p:1': sec, 'p:9': sec}}, 'p:9'), ({'counts': {}, 'secondCounts': {'p:8': {'of': 'p:1'}}}, 'p:8'),
+                         ({'counts': {}, 'secondCounts': {'p:2': {'of': 'p:7'}}}, 'p:7')):
+            json.dump(K, open(os.path.join(d, 'count-sections.json'), 'w'))
+            with self.assertRaises(SystemExit) as e: Cn.load('x', tmp)
+            self.assertIn(f'match no count in counts.json: {stray}', str(e.exception))
+        json.dump({'counts': {'p:1': sec}, 'secondCounts': {'p:2': {'of': 'p:1'}}}, open(os.path.join(d, 'count-sections.json'), 'w'))
+        self.assertEqual([(s.sections is not None, s.second) for s in Cn.load('x', tmp)[0]], [(True, None), (False, {'of': 'p:1'})])
+
+    def test_the_knots_stop_where_the_quartile_lies_below_the_least(self):
+        """Mend 3: the walks about a centre's share fell to a step at the quartile where the log-normal's quartile lay below
+        the least (it does not today: Melbourne's 95,899 against 14,069); it now stops."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        ends = NS(n0=0.0, x0=0.0, cell=100.0, h=1, w=2); xy = np.array([[50.0, 50.0], [150.0, 50.0]])
+        for lo, hi in ((100.0, 50.0), (100.0, 100.0), (0.0, 100.0)):
+            with self.assertRaises(SystemExit) as e: Ld.Inputs.centre_share(NS(ends=ends, present_within=lambda: np.array([[10.0, 1000.0]]), centre_knots={'least': lo, 'quartile': hi}), xy, 'fit')
+            self.assertIn('must lie above the least', str(e.exception))
+
+    def test_the_kept_sections_and_lines_take_what_the_rules_say(self):
+        """The review's survivors in the count lines and the kept sections: a count line of any kind takes no link off every
+        through-route (L7); a section takes only a link every vertex of which lies along its way (S4), and of those along it
+        within 2 m the nearest its point (S14); the ways' cache is keyed by the ways asked for and by the extract's size and
+        time (S12, S15)."""
+        import pickle, shapely
+        from modellib import counts as Cn, ways as Wy
+        cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line'); row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        # L7: a ring of footpaths with a footpath spur hanging off it (a path would be a connector the bake laid, which a
+        # line passes over for another reason); the line crosses only the spur
+        net = net_of([(0, 0), (40, 0), (40, 40), (0, 40), (20, -30), (20, 0)], [(0, 5), (5, 1), (1, 2), (2, 3), (3, 0), (5, 4)], 'footpath')
+        s = cs.site('com-transport-activity-counts:1:walk', line=[[18.0, -15.0], [22.0, -15.0]], x=20.0, y=-15.0)
+        Cn.match(net, [s], cs.G, graphs=None)
+        self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))
+        # S4 and S14 on the ladder
+        net = cs.ladder(); K = lambda w, q: {'sections': [{'way': w, 'point': list(q)}], 'reason': 'r', 'judged': 'j'}
+        a = cs.site('t:1', on=None, src='com-pedestrian-hourly', sections=K(7, (-19.5, 0.6)))        # 0.5 m from the west side, 0.6 m from the rung at 0
+        b = cs.site('t:2', on=None, src='com-pedestrian-hourly', sections=K(12, (1.0, 1.5)))         # the rung at 1.5 in two pieces
+        Cn.match(net, [a, b], cs.G, graphs=None, ways={7: (row(0.0), False, False), 12: (row(1.5), False, False)})
+        self.assertEqual([int(net.id[i]) for i, _ in a.links], [102]); self.assertEqual([int(net.id[i]) for i, _ in b.links], [104])
+        # S12, S15: the ways' cache
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, '.geo', 'x', 'osm')); p = os.path.join(tmp, '.geo', 'x', 'osm', 'layers.pkl')
+        road = lambda w, x1: (shapely.LineString([(0, 0), (x1, 0)]), 7, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '', {}, (w, {}))
+        pickle.dump({'road': [road(7, 10.0), road(9, 20.0)]}, open(p, 'wb'))
+        self.assertEqual(list(Wy.section_ways('x', [7], tmp)), [7]); self.assertEqual(list(Wy.section_ways('x', [9], tmp)), [9])
+        pickle.dump({'road': [road(7, 30.0), road(9, 20.0)]}, open(p, 'wb')); os.utime(p, (os.path.getatime(p), os.path.getmtime(p) + 60))
+        self.assertEqual(Wy.section_ways('x', [7], tmp)[7][0].tolist(), [[0.0, 0.0], [30.0, 0.0]])
+
+    def test_a_riding_count_on_a_walked_crossing_says_why_it_has_no_link(self):
+        """The orchestrator's round thirteen: La Trobe Street East's riding count stands on a crossing walked, not ridden,
+        and has no link on city7 (city5 had matched it to a ridden crossing 39.5 m off). A riding count on a crossing left
+        with no link whose nearest crossing within reach is not ridden says so in the report; one with a link keeps it, a
+        walked crossing nearer or not. Two streets 16 m apart joined at their ends, a walked crossing between them at east
+        0 (link 200) and a ridden one at east 45 (201)."""
+        from modellib import counts as Cn
+        xy = [(-60.0, -8.0), (0.0, -8.0), (45.0, -8.0), (60.0, -8.0), (-60.0, 8.0), (0.0, 8.0), (45.0, 8.0), (60.0, 8.0)]
+        ends = [(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (0, 4), (3, 7), (1, 5), (2, 6)]
+        net = net_of(xy, ends, ['street'] * 8 + ['crossing'] * 2)
+        net.d[:8, 1] |= N.RIDE; net.d[9, 1] |= N.RIDE
+        net.id[:] = np.r_[np.arange(100, 108), 200, 201]
+        def site(x, mode='ride', on='crossing'):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=f't:{x:g}:{mode}', src='com-transport-activity-counts', mode=mode, name='La Trobe St, East, Crossing', lon=x, lat=0.0, on=on,
+                              period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, wd=np.ones(24), sa=np.ones(24), su=np.ones(24))
+            return s
+        S = [site(1.0), site(44.0), site(1.0, 'walk'), site(12.0), site(1.0, on='road')]
+        Cn.match(net, S, type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual([[int(net.id[i]) for i, w in s.links] for s in S[:4]], [[], [201], [200], [201]])
+        self.assertEqual(Cn.WALKED_WHY, 'the crossing it counts is walked, not ridden')
+        self.assertEqual(Cn.unmatched(S[:1]), [{'id': 't:1:ride', 'name': 'La Trobe St, East, Crossing', 'src': 'com-transport-activity-counts', 'mode': 'ride',
+                                                 'metres': 44.0, 'why': Cn.WALKED_WHY}])
+        self.assertIn('link 0_0:200, 1.0 m', S[0].way)
+        for s in S[1:]: self.assertIsNone(getattr(s, 'none', None))
+        self.assertTrue(S[4].links)                                                                 # a count on the road is not one on a crossing
+        # a ring of riding streets 200 m a side, with two crossings no route takes, each a spur of 12 m: one ridden (300, at
+        # the south side's middle), one walked (301, at the west side's middle). Riders by the ridden one: no reason; walkers
+        # by the walked one: no reason, the reason is riding's; riders 48 m from the walked one, beyond reach: no reason
+        xy = [(0.0, 0.0), (200.0, 0.0), (200.0, 200.0), (0.0, 200.0), (100.0, 0.0), (100.0, 12.0), (0.0, 100.0), (12.0, 100.0)]
+        net = net_of(xy, [(0, 4), (4, 1), (1, 2), (2, 3), (3, 6), (6, 0), (4, 5), (6, 7)], ['street'] * 6 + ['crossing'] * 2)
+        net.d[:7, 1] |= N.RIDE; net.id[:] = np.r_[np.arange(100, 106), 300, 301]
+        S = [site(100.0), site(10.0, 'walk'), site(60.0)]
+        for q, y in zip(S, (10.0, 100.0, 100.0)): q.lat = y
+        Cn.match(net, S, type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual([(q.links, getattr(q, 'none', None)) for q in S], [([], None)] * 3)
+
+    def test_the_trips_that_join_nothing_are_counted_by_column_and_recorded(self):
+        """The review's survivors in the unjoined trips: summed by each column's own origins (X5), recorded by loads.load
+        (X6), and the log counting only the origins that send trips (X8)."""
+        from modellib import loads as Ld, components as Cm
+        net = grid_net(n=6); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[60.0, 60.0], [5000.0, 5000.0], [5000.0, 5100.0]]); O = np.array([[10.0, 1.0], [40.0, 7.0], [0.0, 0.0]])
+        D_xy = np.array([[200.0, 200.0]]); D = np.ones((1, 1)); cols = [dict(o=0, d=0, beta=1.0, reach=3000), dict(o=1, d=0, beta=1.0, reach=3000)]
+        said = []; was = A.N.log
+        try:
+            A.N.log = lambda m, *a, **k: said.append(str(m))
+            L, st = A.run(G, O_xy, G.attach(O_xy, k=1, among='reached'), O, D_xy, G.attach(D_xy, k=1, among='reached'), D, cols, procs=1)
+        finally: A.N.log = was
+        np.testing.assert_allclose(st['unjoined'], [40.0, 7.0])
+        self.assertTrue(any('; 1 origins join nothing, their 47 trips lost' in m for m in said), said)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = small_city(root, k={'walk.amenity': 1}); amen = {c.key: c for c in Cm.components('sydney')}['walk.amenity']; real = Ld.A.run
+        def spy(*a, **kw):
+            L_, st_ = real(*a, **kw)
+            if kw.get('label') == amen.key: st_['unjoined'] = np.full(len(st_['trips']), 7.0)
+            return L_, st_
+        try:
+            Ld.A.run = spy; info = Ld.load(inp, amen, force=True)[1]
+        finally: Ld.A.run = real
+        self.assertEqual(info['unjoined'], [7.0] * len(info['trips']))
+
+
+class RoundFourteen(unittest.TestCase):
+    """The orchestrator's five mends on the review of round thirteen (10 December 2026)."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    @staticmethod
+    def passage():
+        """A footpath along north 0, a node every 25 m from east 0 to 200 (nodes 0 to 8), and a passage in a tunnel 30 m north
+        of it from east 75 to 150 (nodes 9 to 12, its three links in a tunnel), whose west end steps up to the footpath at east
+        75 (steps from 9 to 3, not in a tunnel)."""
+        xy = [(25.0 * i, 0.0) for i in range(9)] + [(75.0 + 25.0 * i, 30.0) for i in range(4)]
+        ends = [(i, i + 1) for i in range(8)] + [(9, 10), (10, 11), (11, 12), (9, 3)]
+        net = net_of(xy, ends, ['footpath'] * 8 + ['path'] * 3 + ['steps'])
+        net.d[8:11, 1] |= N.TUNNEL
+        return net
+
+    def test_a_trip_end_joins_no_node_every_link_of_which_is_in_a_tunnel(self):
+        """Mend 1: on city8 the cell at Flinders Street's Swanston Street corner joined nodes on the platform stairs and the
+        level -1 passage, and City Square's the foot of Town Hall's escalators, and their walks left by the joins the bake laid
+        below the street (the review of round thirteen, finding 1). A cell, a stop, a door or any trip end now takes the
+        nearest nodes that have a link out of a tunnel; the passage still carries the walks that pass through it."""
+        from modellib import doors as Dr
+        net = self.passage(); G = A.Graph(net, 'walk', 'metric'); below = {10, 11, 12}
+        self.assertLessEqual({8, 9, 10}, set(G.link.tolist()))                                     # the passage is walked
+        p = np.array([[130.0, 32.0]])                                                              # a cell over the passage
+        for among in (None, 'main', 'reached', 'front'):
+            nodes, cost = G.attach(p, k=6, reach=150.0, among=among)
+            got = [int(n) for n in nodes[0] if n >= 0]
+            self.assertEqual(got, [5, 6, 4, 9, 7, 3], among); self.assertFalse(below & set(got), among)        # the street's and the steps' foot
+            self.assertAlmostEqual(float(cost[0, 0]), float(np.hypot(5.0, 32.0)), 4)
+        self.assertEqual(sorted(np.nonzero(~G.street)[0].tolist()), [10, 11, 12])                  # nodes with no link out of one
+        far = G.attach(p, k=6, reach=1.0, far=600.0)                                               # the far step too
+        self.assertEqual(int(far[0][0, 0]), 5)
+        st = G.attach_marked(p, np.array([11, 6]), 40.0, k=4, fallback=dict(k=4, reach=60.0))      # a stop's marked node below
+        self.assertEqual([int(n) for n in st[0][0] if n >= 0], [6])
+        st = G.attach_marked(p, np.array([11]), 40.0, k=4, fallback=dict(k=4, reach=60.0))         # its only one: as a cell joins
+        self.assertEqual([int(n) for n in st[0][0] if n >= 0], [5, 6, 4, 9])
+        D = EndsWherePeopleComeOut.doors([1.0], [(130.0, 28.0)], poly=((110.0, 20.0), (150.0, 20.0), (150.0, 45.0), (110.0, 45.0)))
+        nodes, cost = Dr.join(G, p, D)                                                            # a door over the passage
+        self.assertFalse(below & {int(n) for n in nodes[0] if n >= 0}); self.assertEqual(int(nodes[0, 0]), 5)
+        self.assertIn('out of a tunnel', A.JOINS)                                                  # in every load's cache key
+        # a street is no tunnel: with nothing in a tunnel, the cell takes the passage's nodes as before
+        net.d[:, 1] &= ~np.uint8(N.TUNNEL); G2 = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(int(G2.attach(p, k=6, reach=150.0)[0][0, 0]), 11)
+
+    def test_the_words_always_take_the_kept_figure(self):
+        """Mend 3 (the review of round thirteen, finding 3): a first seed run as a write with --parameters wrote words on its
+        own figure (1.62 against a kept 1.5 gave 1.6) while parameters.json kept 1.5; a first seed run again began the pair
+        afresh, after which any write judged its own figure alone; and a first seed recorded by older code on the same network
+        was paired with a new second seed. Now the first seed with --parameters only fits; only the second seed's
+        --parameters run judges and moves the kept figure; every other run's words take the kept figure; and the pair is
+        matched by network, city and the model's code."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model'); run = lambda *a, **k: TheBakesPieces.fake_run(self, *a, **k)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        before = open(pj, encoding='utf-8').read()
+        for stage in ('week', 'write', 'all'):                                   # the first seed with --parameters only fits
+            got, seen = run(stage, seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn('only fits', str(got)); self.assertNotIn('seed', seen)
+        self.assertEqual(open(pj, encoding='utf-8').read(), before)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        cr = lambda rep: rep['modes']['walk']['centreRate']
+        code = [M.code_version()]; more = [(M, 'code_version', lambda: code[0])]
+        self.assertRegex(code[0], r'^sha256:[0-9a-f]{12}$')
+        rep, _ = run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp, more=more)     # a write's fit: the kept figure
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['beyondKept'], cr(rep)['judged']), (1.73, 1.6, True, False))
+        rep, _ = run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp, more=more)      # the first seed records, judges nothing
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged']), (1.73, 1.6, False))
+        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}}))
+        code[0] = 'sha256:000000000000'                                           # the second seed on other code: no pair
+        got, seen = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
+        code[0] = M.code_version()
+        rep, _ = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)      # the second judges the mean, 1.78
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged'], fig()['value']), (1.78, 1.8, True, 1.8))
+        for own in (1.5, 1.83):                                                  # every later run writes the kept 1.8
+            rep, _ = run('fit', seed=1, parameters=False, centre=(own * 1000.0, 1000.0), root=tmp, more=more)
+            self.assertEqual((cr(rep)['written'], cr(rep)['judged']), (1.8, False), own)
+        run('fit', seed=1, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)              # the pair begun afresh
+        self.assertEqual((fig()['value'], set(fig()['seeds'])), (1.8, {'1'}))
+        rep, _ = run('fit', seed=2, parameters=False, centre=(1500.0, 1000.0), root=tmp, more=more)     # a write after it: still 1.8
+        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.5, 1.8))
+        # the second seed asks the first's network, city and code alike
+        P = json.load(open(pj)); P['model']['sentenceFigure']['melbourne']['seeds']['1']['city'] = 'another'; json.dump(P, open(pj, 'w'))
+        got, seen = run('fit', seed=2, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertNotIn('fit', seen)
+        # a city with no kept figure: a write's words have none to take and it stops before the week; the second seed sets one
+        P = json.load(open(pj)); P['model']['sentenceFigure'].pop('melbourne'); json.dump(P, open(pj, 'w'))
+        got, seen = run('week', seed=1, parameters=False, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertIn('kept figure', str(got)); self.assertNotIn('figures', seen)
+        run('fit', seed=1, parameters=True, centre=(1460.0, 1000.0), root=tmp, more=more)
+        rep, _ = run('fit', seed=2, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertEqual((cr(rep)['written'], fig()['value']), (1.5, 1.5))
+
+    def test_both_seeds_written_take_one_set_of_pulls(self):
+        """Mend 2 (the review of round thirteen, finding 2): each seed read the model under a count from its own loads, so a
+        count whose model crossed one walk between the seeds turned every link it ties at once (Arden Station's steps, 1.66
+        and 1.31 a weekday at scale one). Each seed's --parameters run records the model under every count with its network,
+        city and code; every week takes each count's pull from the mean of the first two seeds' (a count at or above twice
+        the full pull's size reaches full pull whatever the other's, and is not listed); a write stops without the pair."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model'); run = lambda *a, **k: TheBakesPieces.fake_run(self, *a, **k)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(self.pj, pj)
+        under = {1: [0.4, 1.66, 9.0], 2: [0.0, 1.31, 3.0]}; code = [M.code_version()]
+        more = lambda s: [(M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array(under[s])), (M, 'code_version', lambda: code[0])]
+        ok = lambda *a, **k: None; c = (1600.0, 1000.0)          # the walks about a centre, 1.6 a person: the kept figure
+        rec = lambda: json.load(open(pj))['model']['pullUnder']['melbourne']
+        self.assertEqual(Pm.UNDER_CAP, 2 * W.PULL_FULL)
+        run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))
+        r = rec(); s1 = r['seeds']['1']; ids = Pm.site_key(['s:0', 's:1', 's:2'])
+        self.assertEqual((r['standing'], r['atLeast'], set(r['seeds'])), ('computed', 4.0, {'1'}))
+        key = lambda: {'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}       # run reads the key first (round sixteen)
+        self.assertEqual(s1, key() | {'walk': {'counts': 3, 'sites': ids, 'below': {'s:0': 0.4, 's:1': 1.66}}})
+        for stage in ('write', 'all'):                                           # a write with one seed recorded stops before the week
+            got, seen = run(stage, seed=1, modes=('walk', 'ride'), root=tmp, stop=ok, centre=c, more=more(1))
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn("first two seeds' model under it", str(got)); self.assertNotIn('under', seen)
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1))         # a week that writes nothing takes its own, and says so
+        self.assertEqual(seen['under'], [None])
+        got, seen = run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
+        self.assertEqual(set(rec()['seeds']), {'1', '2'})
+        pair = [0.2, 1.485, 3.5]                                                 # s:2: (9 read as 4, and 3) / 2
+        np.testing.assert_allclose(seen['under'][0], pair)
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1))          # the first seed's week: the same pulls
+        np.testing.assert_allclose(seen['under'][0], pair)
+        code[0] = 'sha256:000000000000'                                           # other code: no pair
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1)); self.assertEqual(seen['under'], [None])
+        code[0] = M.code_version()
+        run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))               # the first seed begins the pair afresh
+        self.assertEqual(set(rec()['seeds']), {'1'})
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1)); self.assertEqual(seen['under'], [None])
+        # the pair's counts must be this run's: another count list, or a count not listed by either, finds no pair
+        run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1', 's:9'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:1', 's:0', 's:2'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'ride', ['s:0', 's:1', 's:2'], tmp))
+        np.testing.assert_allclose(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1', 's:2'], tmp), pair)
+
+    def line_week(self, specs, under=None):
+        """make_week on a straight path of 80 links, each 100 a weekday at scale one but for links 30 to 50 (2) and two
+        others: link 5 lays 0.4 and link 40 1.5. `specs`: [(id, link, its count over the hours counted, the hours counted
+        from midnight)]. Returns (bytes, summary, the pulls correct_days was handed)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import counts as Cn
+        from unittest import mock
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        ld = np.full((L, 2, 1), 50.0, np.float32); ld[30:51] = 1.0; ld[5] = 0.2; ld[40] = 0.75
+        loads = {'walk.recreation': ld}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
+        def site(sid, link, count, hours):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.where(np.arange(24) < hours, count / hours, np.nan), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        sites = [site(*x) for x in specs]; B = len(F.BAND_KEYS); n = len(sites)
+        T = F.Table.__new__(F.Table)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+        T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+        T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+        T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+        pulls, cd = [], W.correct_days
+        def spy(*a, **k): pulls.append(k.get('pull')); return cd(*a, **k)
+        with mock.patch.object(W, 'correct_days', spy):
+            out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                                                     NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own', under=under)[:4]
+        return out, summary, pulls
+
+    def test_the_week_takes_its_pulls_from_the_pair(self):
+        """make_week given the pair's model under each count (`under`) takes each count's pull and whether it carries only
+        itself from it, not from the seed's own loads; the report gives both."""
+        import importlib
+        M = importlib.import_module('model')
+        out, summary, pulls = self.line_week([('a', 5, 300.0, 24), ('b', 40, 12.0, 24), ('c', 75, 300.0, 24)], under=np.array([1.5, 0.4, 100.0]))
+        self.assertGreater(len(pulls), 1)                    # the seeds' mean: a 1.5, b 0.4 (its own loads 0.4 and 1.5)
+        for p in pulls: np.testing.assert_allclose(p, [0.5, 0.0, 1.0])
+        self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne'], c['thisSeed']) for c in summary['countOnly']], [('b, path', M.ONLY_UNDER, 0.4, 1.5)])
+        self.assertEqual(summary['pullFading']['counts'], [{'id': 'a', 'name': 'a, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'thisSeed': 0.4, 'pull': 0.5}])
+        self.assertEqual(summary['pullFading']['modelUnder'], M.UNDER_PAIR)
+        vb = W.volume_byte
+        self.assertEqual(out[40, 0], vb(np.array([12.0]))[0]); self.assertEqual(out[40, 3] & 3, 3)  # b's link: its count, observed
+        self.assertTrue((out[[39, 41], 0] == vb(np.array([2.0]))[0]).all())                       # round b: the model's alone
+        self.assertEqual(out[5, 0], vb(np.array([300.0]))[0])                                    # a's own link: its count
+
+    def test_the_pull_reads_the_whole_weekday_at_scale_one_not_the_hours_counted(self):
+        """Mend 4, the review's P20 and P21: a count's pull, and whether it carries only itself, read from its links' whole
+        weekday at scale one, not from the model over the hours it counted. b counted twelve hours of a link the model lays
+        1.5 a weekday (0.75 in those hours): half its pull, and it does not carry only itself."""
+        import importlib
+        M = importlib.import_module('model')
+        out, summary, pulls = self.line_week([('a', 5, 300.0, 24), ('b', 40, 6.0, 12), ('c', 75, 300.0, 24)])
+        for p in pulls: np.testing.assert_allclose(p, [0.0, 0.5, 1.0])
+        self.assertEqual([c['name'] for c in summary['countOnly']], ['a, path'])
+        self.assertEqual(summary['pullFading']['modelUnder'], M.UNDER_OWN)
+        self.assertEqual([(c['id'], c['modelAtScaleOne'], c['pull']) for c in summary['pullFading']['counts']], [('b', 1.5, 0.5)])
+
+    def test_a_day_lent_by_another_days_counts_takes_the_pull(self):
+        """Mend 4, the review's P7: a weekday count lends its correction to the weekend days it did not count, and what it
+        lends takes its pull as its weekday does: the weekend's factor is the weekday's, and a count that pulls nothing
+        lends nothing to the links round it."""
+        net = line_net(41); G = A.Graph(net, 'walk', 'metric'); sites = [type('S', (), {'links': [(20, 1.0)]})()]
+        pairs = W.reach(net, G, sites, [0]); one = np.ones(1)
+        y3, pm3, pre3 = np.array([[200.0, np.nan, np.nan]]), np.full((1, 3), 100.0), np.full((40, 3), 100.0)
+        for p in (1.0, 0.5, 0.0):
+            f = W.correct_days(pairs, 40, sites, y3, pm3, one, one, pre3, pull=np.array([p]))[0]
+            for d in (1, 2): np.testing.assert_allclose(f[:, d], f[:, 0], rtol=1e-12)
+            self.assertAlmostEqual(f[20, 1], 2.0)
+            if p == 0.0: self.assertTrue((np.delete(f, 20, axis=0) == 1.0).all())
+            else: self.assertGreater(f[19, 1], 1.0)
+
+    def test_the_model_under_a_count_is_its_weekday(self):
+        """Mend 4, the review's P13: the model under a count is its links' weekday, not a weekend day's: a component whose
+        Saturday is twice its weekday and Sunday half gives the weekday's figures."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        hw = np.stack([np.full(24, 1 / 24), np.full(24, 2 / 24), np.full(24, 0.5 / 24)])
+        comps = [NS(key='walk.errands', mode='walk', kind='cells', fixed=False, tidal='both', hour_weights=lambda: hw)]
+        ld = np.zeros((8, 2, 1), np.float32); ld[3] = 10.0; ld[5] = 30.0
+        T = NS(sites=[NS(links=[(3, 0.5), (5, 0.5)]), NS(links=[(3, 1.0)])])
+        got = M.site_day_one(T, comps, {'walk.errands': ld}, {'walk.errands': {'columns': ['day']}}, np.full((len(F.BAND_KEYS), 1), 3.0), {})
+        np.testing.assert_allclose(got, [40.0, 20.0], rtol=1e-6)
+
+    def test_the_nearest_crossing_is_a_walked_crossing_out_of_a_tunnel(self):
+        """Mend 4, the review's R5 and R7: a riding count on a crossing left with no link says its crossing is walked by the
+        nearest crossing out of a tunnel, not a crossing in a tunnel nearer it (R5) nor a link of another kind (R7)."""
+        from modellib import counts as Cn
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        def site():
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='t:0:ride', src='com-transport-activity-counts', mode='ride', name='A St, crossing', lon=0.0, lat=0.0, on='crossing',
+                              period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, wd=np.ones(24), sa=np.ones(24), su=np.ones(24))
+            return s
+        # a walked crossing in a tunnel 1 m off (link 100), a walked crossing out of it 20 m off (101)
+        net = net_of([(-6.0, 1.0), (6.0, 1.0), (-6.0, 20.0), (6.0, 20.0)], [(0, 1), (2, 3)], ['crossing', 'crossing'])
+        net.d[0, 1] |= N.TUNNEL
+        S = [site()]; Cn.match(net, S, grid, graphs=None)
+        self.assertEqual((S[0].links, S[0].none), ([], Cn.WALKED_WHY)); self.assertIn('link 0_0:101, 20.0 m', S[0].way)
+        # a footpath 1 m off (100) and a ridden crossing 60 m off (101), beyond reach: no reason
+        net = net_of([(-50.0, 1.0), (50.0, 1.0), (-6.0, 60.0), (6.0, 60.0)], [(0, 1), (2, 3)], ['footpath', 'crossing'])
+        net.d[1, 1] |= N.RIDE
+        S = [site()]; Cn.match(net, S, grid, graphs=None)
+        self.assertEqual((S[0].links, getattr(S[0], 'none', None)), ([], None))
+
+    def test_a_balanced_components_loads_are_keyed_by_the_count_of_unjoined_walks(self):
+        """Mend 4, the review's X4: a balanced component's loads laid before round twelve counted the origins joining nothing
+        are not read: its cache key carries the mark of that count, and an unbalanced component's does not."""
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import loads as Ld
+        class Keyed(Exception): pass
+        def key_of(balanced):
+            seen = []
+            def digest(*a): seen.append(a); raise Keyed
+            comp = NS(key='walk.centre', mode='walk', kind='cells', balanced=balanced, indoor=False, part=None, beta=1.0, describe=lambda: {'key': 'walk.centre'})
+            with mock.patch.object(Ld, 'inputs_key', lambda inp, mode: 'inputs'), mock.patch.object(Ld, 'draws', lambda inp, c: 'draws'), \
+                 mock.patch.object(Ld, 'mass_key', lambda inp, c: 'mass'), mock.patch.object(Ld, 'uses_paths', lambda c: False), mock.patch.object(Ld.N, 'digest', digest):
+                with self.assertRaises(Keyed): Ld.load(NS(stamp=lambda: 'stamp'), comp)
+            return seen[0]
+        self.assertEqual(key_of(True)[-1], 'unjoined1'); self.assertNotIn('unjoined1', key_of(False))
+        self.assertEqual(key_of(True)[:-1], key_of(False))
+
+    def test_a_kept_section_with_no_link_within_two_metres_stops_the_run(self):
+        """Mend 4, the review's first gap: a kept section whose way the extract holds but with no walking link along it
+        within 2 m of its point left its count with no link, and the run went on. It stops before anything is laid, naming
+        the section."""
+        import importlib
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, '.geo', 'melbourne', 'osm')); open(os.path.join(tmp, '.geo', 'melbourne', 'osm', 'layers.pkl'), 'wb').close()
+        os.makedirs(os.path.join(tmp, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement'))
+        line = np.array([[0.0, 0.0], [250.0, 0.0]])
+        def go(tunnel):
+            site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
+                           sections={'sections': [{'way': 7, 'point': [125.0, 0.0]}], 'reason': 'r', 'judged': 'j'})
+            def match(seen, net):
+                def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                    Cn.kept_sections(net_, sites, grid, ways=ways); seen['links'] = [s.links for s in sites]
+                    return sites
+                return f
+            more = [(M.Cn, 'load', lambda city: ([site], None)), (M.Cn, '@match', match), (M.Wy, 'section_ways', lambda city, ids, root=None: {7: (line, False, tunnel)})]
+            return bp.fake_run('fit', root=tmp, more=more)
+        got, seen = go(False)
+        self.assertIsInstance(got, dict, got); self.assertEqual(len(seen['links'][0]), 1)
+        got, seen = go(True)                                  # the way in a tunnel, the links along it not: none within 2 m
+        self.assertEqual(seen['links'], [[]]); self.assertNotIn('fit', seen)
+        self.assertIsInstance(got, SystemExit)
+        self.assertIn('no walking link along its way within 2 m of its point: Z, path (com-pedestrian-hourly:9, way 7)', str(got))
+
+    def test_the_fades_two_sizes_are_in_parameters_json(self):
+        """Mend 4, the review's second gap: the fade's two sizes stand in parameters.json beside the correction's others."""
+        from modellib import params as Pm
+        c = Pm.choices()['correctionPull']
+        self.assertEqual((c['fallback'], c['unit'], c['standing'], c['src']),
+                         ({'from': W.PULL_FROM, 'full': W.PULL_FULL}, 'walks (or rides) a weekday at scale one', 'assumed', "the orchestrator's choice, 10 December 2026"))
+        self.assertIn('PULL_FROM', c['note'])
+        keys = list(Pm.choices())
+        self.assertEqual(keys.index('correctionPull'), keys.index('correctionLimit') + 1)
+        with open(self.pj, encoding='utf-8') as f: self.assertEqual(json.load(f)['model']['correctionPull'], c)
+
+    def test_a_site_near_a_station_the_model_lacks_is_held_out_of_the_fit_and_the_knots(self):
+        """The orchestrator's word after round fourteen: a site within reach (400 m) of an entrance of a station named in
+        parameters.json's stationsMissing, by its point or any point of its count line, is held out of the fit and the knots
+        ('near a station the model lacks'): its count includes riders of a station the model lacks (Parkville, Arden, Anzac,
+        where the model laid a median of 0.37 of the count). It is tested as its own set and corrects the week as any count;
+        a reason chosen before it stands."""
+        from modellib import counts as Cn
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        def site(sid, x, y, mode='walk', line=None, src='test-counts'):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src=src, mode=mode, name=f'{sid}, path', lon=x, lat=y, on='path', period=['2026-11', '2026-11'], asof='2026-11',
+                              days=[300, 60, 60], links=[(0, 1.0)], dist=0.0, way=None, wd=np.full(24, 50.0), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None)
+            if line is not None: s.line = line
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 1000.0], [0.0, 900.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[-1800.0, 5000.0]]}]
+        S = [site('a', 1300.0, 0.0), site('b', 1500.0, 0.0, line=[[1390.0, 0.0], [1420.0, 0.0]]), site('c', 1401.0, 0.0), site('d', 1100.0, 0.0, 'ride'),
+             site('e', 5000.0, -1801.0, src='com-transport-activity-counts'), site('f', 9000.0, 0.0), site('g', 1400.0, 0.0)]      # g: 400 m, within
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['mode'], r['station'], r['metres']) for r in got],
+                         [('a', 'walk', 'P', 300.0), ('b', 'walk', 'P', 390.0), ('d', 'ride', 'P', 100.0), ('e', 'walk', 'Q', 1.0), ('g', 'walk', 'P', 400.0)])
+        xy = np.array([[s.lon, s.lat] for s in S])
+        self.assertEqual(F.MISSING_WHY, 'near a station the model lacks')
+        self.assertEqual([F.held_out(s, 'melbourne', p) for s, p in zip(S, xy)],
+                         [F.MISSING_WHY, F.MISSING_WHY, None, F.MISSING_WHY, "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting", None, F.MISSING_WHY])
+        why, few, apart, fit = F.sets(S, xy, 'melbourne', np.zeros(1, bool), 'walk')
+        self.assertEqual(fit.tolist(), [False, False, True, False, False, True, False])                # out of the fit, and so of the knots
+        self.assertTrue(all(F.strength(s, 'melbourne', p, '2026-12') > 0 for s, p in zip(S, xy)))      # every count still corrects the week
+        self.assertEqual(F.near_missing(S, [], grid, None), [])
+
+    def test_the_stations_missing_stand_in_parameters_json(self):
+        """parameters.json names Parkville, Arden and Anzac, with the orchestrator's reason, their entrances (the timetable's
+        and their OpenStreetMap stop areas') and the reach; Town Hall and State Library, whose riders were at Flinders Street
+        and Melbourne Central before the tunnel, are not there. A bake's record keeps the list."""
+        from modellib import params as Pm
+        stations, reach = Pm.stations_missing('melbourne', ROOT)
+        why = 'opened 30 November 2025; no open patronage per station yet (S, 10 December 2026)'
+        self.assertEqual([(s['station'], s['reason'], len(s['entrances'])) for s in stations], [('Parkville', why, 18), ('Arden', why, 3), ('Anzac', why, 17)])
+        self.assertEqual(reach, 400)
+        self.assertEqual(Pm.stations_missing('sydney', ROOT), ([], None))
+        for s in stations:
+            for lat, lon in s['entrances']: self.assertTrue(-37.84 < lat < -37.79 and 144.94 < lon < 144.98, (s['station'], lat, lon))
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        Pm.record('melbourne', {}, root=tmp, ends_at_doors=True)
+        Pm.record_under('melbourne', 1, {'walk': [('s:0', 0.5)]}, {'network': 'n', 'city': 'c', 'code': 'x'}, tmp)
+        self.assertEqual(Pm.stations_missing('melbourne', tmp), (stations, reach))
+
+    def test_run_holds_out_the_sites_near_a_station_the_model_lacks(self):
+        """run marks the sites near a station parameters.json says the model lacks before the knots are read, and its report
+        names them."""
+        import importlib
+        from modellib import counts as Cn, params as Pm
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        near = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0)
+        far = cs.site('com-pedestrian-hourly:10', on=None, src='com-pedestrian-hourly', name='Y, path', x=900.0, y=0.0)
+        def match(seen, net):
+            def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None): return sites
+            return f
+        more = [(M.Cn, 'load', lambda city: ([near, far], None)), (M.Cn, '@match', match),
+                (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
+        rep, seen = bp.fake_run('fit', more=more)
+        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'sensorWithin': 100.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0,
+                                                                                               'sensor': 'com-pedestrian-hourly:9', 'heldWith': None}]})
+        self.assertEqual(F.held_out(near, 'melbourne', np.zeros(2)), F.MISSING_WHY); self.assertIsNone(F.held_out(far, 'melbourne', np.zeros(2)))
+
+
+class RoundFifteen(unittest.TestCase):
+    """The orchestrator's six mends on the review of round fourteen (10 December 2026)."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    @staticmethod
+    def station_inputs(marks, cls='rail', alight=500.0):
+        """Three cells of 100 m along a footpath at north 0 (nodes 0 to 8, every 25 m from east 0 to 200, then 225 to 300 as
+        nodes 13 to 16), a passage in a tunnel 30 m north of it (nodes 9 to 12, east 75 to 150, stepping up at node 3), jobs
+        in the middle cell, and one stop of `cls` in it at (160, 10) setting down `alight` a weekday, its marked nodes `marks`."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        xy = [(25.0 * i, 0.0) for i in range(9)] + [(75.0 + 25.0 * i, 30.0) for i in range(4)] + [(225.0 + 25.0 * i, 0.0) for i in range(4)]
+        ends_ = [(i, i + 1) for i in range(8)] + [(9, 10), (10, 11), (11, 12), (9, 3), (8, 13), (13, 14), (14, 15), (15, 16)]
+        net = net_of(xy, ends_, ['footpath'] * 8 + ['path'] * 3 + ['steps'] + ['footpath'] * 4)
+        net.d[8:11, 1] |= N.TUNNEL
+        for m in marks: net.ntype[m] = 1 if cls == 'rail' else 2
+        h, w = 1, 3
+        arr = {'jobs': np.array([[0.0, 100.0, 0.0]]), 'shops': np.zeros((h, w)), 'food': np.zeros((h, w))}
+        ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=-50.0, x0=0.0, cell=100.0, h=h, w=w)
+        inp = Ld.Inputs.__new__(Ld.Inputs)
+        X, Y = np.meshgrid((np.arange(w) + 0.5) * 100.0, [0.0])
+        inp.__dict__.update(city='melbourne', net=net, graphs={'walk': A.Graph(net, 'walk', 'metric')}, ends=ends, X=X, Y=Y, inner=np.ones((h, w), bool),
+                            stops=NS(xy=np.array([[160.0, 10.0]]), cls=np.array([cls]), day=lambda what: np.array([alight if what == 'alight' else 300.0])),
+                            _shop_visits=(5.0, 'five'), ends_at_doors=False)
+        return inp
+
+    def test_the_rate_counts_a_cell_and_its_stops_once(self):
+        """Mend 1: a cell's jobs and its stop's people set down are two origins of one cell, which the rate's record counts once,
+        as rate_faults reads it from the grids."""
+        from modellib import loads as Ld
+        ends = type('E', (), {'n0': 0.0, 'x0': 0.0, 'cell': 100.0, 'w': 3})()
+        cells = Ld.cell_of(ends, np.array([[150.0, 50.0], [160.0, 10.0], [250.0, 50.0], [20.0, 20.0]]))
+        self.assertEqual(cells.tolist(), [1, 1, 2, 0])
+        r = Ld.rate_record(np.array([1.0, 1.0, 1.0, 0.5]), np.array([100.0, 500.0, 40.0, 7.0]), np.array([90.0, 400.0, 30.0, 5.0]), np.array([80.0, 300.0, 20.0, 4.0]), cells=cells)
+        self.assertEqual((r['cells'], r['present'], r['sent'], r['laid']), (2, 640.0, 520.0, 400.0))
+
+    def test_a_stations_marks_keep_their_joins_at_any_level(self):
+        """Mend 2 (the review of round fourteen, finding 1): a station's marks are S's entrances placed from the map, and one
+        in a public underpass is the station's way out; round fourteen's rule dropped every mark of Edmondson Park and Mount
+        Kuring-gai, which fell back to nodes as a cell joins. A station's (or a wharf's) marks join at any level; a tram or bus
+        stop's, a cell's and every other trip end's keep round fourteen's rule."""
+        from modellib import loads as Ld, components as Cm
+        p = np.array([[130.0, 32.0]])
+        for among in (None, 'main', 'reached'):
+            G = self.station_inputs([]).graph('walk')
+            st = G.attach_marked(p, np.array([11, 6]), 400.0, k=12, fallback=dict(k=4, reach=60.0), among=among, any_level=True)
+            self.assertEqual([int(n) for n in st[0][0] if n >= 0], [11, 6], among); self.assertEqual(float(st[1][0, 1]), 0.0)
+            st = G.attach_marked(p, np.array([11, 6]), 40.0, k=4, fallback=dict(k=4, reach=60.0), among=among)
+            self.assertEqual([int(n) for n in st[0][0] if n >= 0], [6], among)
+        rail = self.station_inputs([11]); self.assertEqual(Ld.stop_joins(rail, 'rail', np.array([[160.0, 10.0]]))[0][0].tolist()[:2], [11, -1])
+        tram = self.station_inputs([11], cls='tram'); got = Ld.stop_joins(tram, 'tram', np.array([[160.0, 10.0]]))[0][0]
+        self.assertNotIn(11, got.tolist()); self.assertEqual(got.tolist(), tram.graph('walk').attach(np.array([[160.0, 10.0]]), k=4, reach=60.0)[0][0].tolist())
+        self.assertIn('at any level', A.JOINS); self.assertIn('out of a tunnel', A.JOINS)          # in every load's cache key
+
+    def test_a_sensor_is_held_out_whole(self):
+        """Mend 5 (the review of round fourteen, the second message's finding 1): the reach cut Grattan Street's camera at
+        Swanston Street in two, its lines at 399.94 m (in), 400.05 m and 400.22 m (out). A sensor is held out whole where any
+        of its lines lies within the reach, each of its sites marked with the station of its nearest line; a site of no
+        sensor is its own. A section of count lines matched as one site is held where any of its lines is."""
+        from types import SimpleNamespace as NS
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        def site(sid, x, sensor=None, mode='walk'):
+            s = NS(id=sid, name=f'{sid}, path', mode=mode, lon=x, lat=0.0)
+            if sensor: s.sensor = sensor
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[0.0, 5000.0]]}]
+        S = [site('x1', 399.94, 'X', 'ride'), site('x2', 400.05, 'X'), site('x3', 400.22, 'X', 'ride'), site('y', 400.05, 'Y'), site('z', 400.05),
+             site('q1', 4900.0, 'W'), site('q2', 4300.0, 'W')]
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['station'], r['metres'], r['sensor'], r['heldWith']) for r in got],
+                         [('x1', 'P', 399.9, 'X', None), ('x2', 'P', 400.1, 'X', 'x1'), ('x3', 'P', 400.2, 'X', 'x1'), ('q1', 'Q', 100.0, 'W', None)])
+        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', 'P', None, None, 'Q', None])          # q2 lies 600 m from q1
+        sec = [NS(id='x2+y', members=['y', 'x2']), NS(id='y'), NS(id='z', missing=None)]
+        F.hold_sections(sec, got)
+        self.assertEqual([getattr(s, 'missing', None) for s in sec], ['P', None, None])
+
+    def test_grattan_streets_camera_is_held_out_whole(self):
+        """Mend 5 on Melbourne's counts: count-lines.json gives each count line its sensor (the archive's SensorId), and
+        sensor 11219, the camera at Grattan and Swanston Streets (twelve lines), is held out whole, its lines at 399.9, 400.0 and 400.2 m
+        among them."""
+        from modellib import counts as Cn, params as Pm
+        from endslib.grid import Grid
+        sites, _ = Cn.load('melbourne', ROOT)
+        cam = [s for s in sites if getattr(s, 'sensor', None) == 'com-transport-activity-counts:sensor:11219']
+        self.assertEqual(sorted({s.id.split(':')[1] for s in cam}), [str(i) for i in range(59658, 59670)])
+        self.assertFalse(any(hasattr(s, 'sensor') for s in sites if s.src != 'com-transport-activity-counts'))
+        stations, reach = Pm.stations_missing('melbourne', ROOT)
+        got = {r['id']: r for r in F.near_missing(sites, stations, Grid('melbourne'), reach)}
+        self.assertTrue(all(s.id in got and s.missing == 'Parkville' for s in cam))
+        self.assertEqual([got[f'com-transport-activity-counts:{i}'].get('metres') for i in ('59667:ride', '59669:walk', '59668:ride')], [399.9, 400.0, 400.2])
+        # the orchestrator's word on round fifteen: sensor 10720 counted Grattan Street's paths and, 1.5 km off, Countline 1
+        # (55532), another place, judged on its own; Abbotsford Street's east crossing (405 and 407 m) is held with its camera
+        self.assertTrue(all(f'com-transport-activity-counts:{i}' in got for i in ('61216:walk', '61217:walk', '59441:walk', '59441:ride')))
+        self.assertFalse([i for i in got if ':55532:' in i])
+        self.assertEqual({got['com-transport-activity-counts:59441:walk']['station'], got['com-transport-activity-counts:59441:walk']['heldWith'] is not None}, {'Arden', True})
+
+    def test_run_holds_out_a_section_where_any_of_its_lines_is_near(self):
+        """Mend 5 in run: the lines are measured as loaded, each by its own point, before matching joins them into sections;
+        a section whose first line lies beyond the reach and another within it is held out."""
+        import importlib
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        far = cs.site('com-pedestrian-hourly:10', on=None, src='com-pedestrian-hourly', name='Y, path', x=900.0, y=0.0)
+        near = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Y, path', x=125.0, y=0.0)
+        def match(seen, net):
+            def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                far.members = [far.id, near.id]; return [far]
+            return f
+        more = [(M.Cn, 'load', lambda city: ([far, near], None)), (M.Cn, '@match', match),
+                (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
+        rep, seen = bp.fake_run('fit', more=more)
+        self.assertEqual([r['id'] for r in rep['stationsMissing']['sites']], ['com-pedestrian-hourly:9'])
+        self.assertEqual(F.held_out(far, 'melbourne', np.zeros(2)), F.MISSING_WHY)
+
+    @staticmethod
+    def scratch_tree():
+        """A copy of tools/ and shared/ in a folder of its own, for changing the code and the inputs the pair's key reads."""
+        tmp = tempfile.mkdtemp()
+        shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(tmp, 'tools'), ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'traces'))
+        shutil.copytree(os.path.join(ROOT, 'shared'), os.path.join(tmp, 'shared'))
+        return tmp
+
+    def test_the_pairs_key_reads_the_code_not_its_text(self):
+        """Mend 3 (the review of round fourteen, finding 3): round fourteen's digest of model.py's and modellib's bytes changed
+        with a comment, a blank line, a docstring's word, a stray file or a parameters.json line's words, and missed the C the
+        model compiles, the grid, the tiles' reader. The code is now read as each module's syntax tree without docstrings
+        and without a parameters.json line's words, over the modules the run imports and the C it compiles. Each of the
+        reviewer's six changes that cannot change a result leaves the key alone; a change of code in each file a run reads
+        changes it."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = self.scratch_tree(); self.addCleanup(shutil.rmtree, tmp); here = os.path.join(tmp, 'tools', 'movement'); base = M.code_version(here)
+        self.assertEqual(base, M.code_version())                                     # the copy reads as the worktree
+        def change(rel, how):
+            p = os.path.join(tmp, 'tools', rel); old = open(p, encoding='utf-8').read() if os.path.exists(p) else None
+            with open(p, 'w', encoding='utf-8') as f: f.write(how(old))
+            try: return M.code_version(here)
+            finally:
+                if old is None: os.remove(p)
+                else:
+                    with open(p, 'w', encoding='utf-8') as f: f.write(old)
+        same = [('movement/modellib/week.py', lambda s: s + '\n# a remark\n'), ('movement/model.py', lambda s: s + '\n'),
+                ('movement/modellib/report.py', lambda s: s.replace('"""', '""" ', 1)), ('movement/modellib/notes_scratch.py', lambda s: '# a note left in the folder\n'),
+                ('movement/modellib/params.py', lambda s: s.replace("the orchestrator's choice, 10 December 2026", "the orchestrator's choice of 10 December 2026", 1)),
+                ('movement/tests/test_model.py', lambda s: s + '\n# a remark\n'), ('movement/modellib/_accum.c', lambda s: s + '\n/* a remark */\n// another\n')]
+        for rel, how in same: self.assertEqual(change(rel, how), base, rel)
+        moved = [('movement/model.py', lambda s: s.replace('CLEAR_OF_ONE = 1.25', 'CLEAR_OF_ONE = 1.3', 1)),
+                 ('movement/modellib/week.py', lambda s: s + '\nX = 1\n'),
+                 ('movement/modellib/_accum.c', lambda s: s.replace('z ^= z >> 31; return z;', 'z ^= z >> 32; return z;', 1)),
+                 ('movement/endslib/grid.py', lambda s: s.replace('TILE = 1000', 'TILE = 1001', 1)),
+                 ('bake/ptile.py', lambda s: s + '\nX = 1\n'), ('bake/codec.py', lambda s: s + '\nX = 1\n')]
+        for rel, how in moved: self.assertNotEqual(change(rel, how), base, rel)
+        files = [os.path.relpath(f, os.path.join(tmp, 'tools')) for f in M.code_files(here)]
+        self.assertEqual(files, sorted(files))                                       # in one order whatever the folder's
+        self.assertLessEqual({'movement/model.py', 'movement/modellib/loads.py', 'movement/modellib/params.py', 'movement/modellib/_accum.c',
+                              'movement/endslib/grid.py', 'bake/ptile.py'}, set(files))
+        self.assertFalse([f for f in files if '/tests/' in f or f.endswith('notes_scratch.py')])
+
+    def test_the_pairs_key_reads_the_inputs(self):
+        """Mend 3: the key adds the city's frame, the city's files in shared/movement the run reads and parameters.json's
+        settings, each by its content: a change to any changes the key, a change of layout does not, and nor does a record
+        the pair writes (the decays, the figure, the pulls, the choices)."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = self.scratch_tree(); self.addCleanup(shutil.rmtree, tmp); base = M.inputs_version('melbourne', tmp)
+        self.assertEqual(base, M.inputs_version('melbourne', ROOT)); self.assertNotEqual(base, M.inputs_version('sydney', tmp))
+        def change(rel, how):
+            p = os.path.join(tmp, 'shared', rel); old = open(p, encoding='utf-8').read()
+            d = json.loads(old); how(d)
+            with open(p, 'w', encoding='utf-8') as f: json.dump(d, f, indent=3)
+            try: return M.inputs_version('melbourne', tmp)
+            finally:
+                with open(p, 'w', encoding='utf-8') as f: f.write(old)
+        self.assertEqual(change('movement/melbourne/counts.json', lambda d: None), base)                      # laid out anew, the same
+        def site(d): d['sites'][0]['weekday'][12] = (d['sites'][0]['weekday'][12] or 0) + 1
+        def first(key): return lambda d: d[key].__setitem__(next(iter(d[key])), None)
+        moved = [('movement/melbourne/counts.json', site), ('movement/melbourne/count-sections.json', lambda d: d.__setitem__('by', 'x')),
+                 ('movement/melbourne/count-lines.json', first('lines')), ('movement/melbourne/count-lines.json', first('sensors')),
+                 ('movement/melbourne/classes.json', lambda d: d.__setitem__('reason', 'x')), ('movement/melbourne/totals.json', lambda d: d.__setitem__('x', 1)),
+                 ('movement/melbourne/visitors.json', lambda d: d.__setitem__('x', 1)), ('movement/melbourne/ends.manifest.json', lambda d: d.__setitem__('x', 1)),
+                 ('movement/parameters.json', lambda d: d['reach'].__setitem__('x', 1)),
+                 ('movement/parameters.json', lambda d: d['model']['stationsMissing']['melbourne']['fallback'].__setitem__('reach', 300)),
+                 ('cities/melbourne.json', lambda d: d['center'].__setitem__('lat', d['center']['lat'] + 1e-4))]
+        for rel, how in moved: self.assertNotEqual(change(rel, how), base, rel)
+        for k in ('stopDecay', 'sentenceFigure', 'routeNoise'):                       # the pair's and the code's records
+            self.assertEqual(change('movement/parameters.json', lambda d: d['model'].__setitem__(k, {'melbourne': {'value': 9}})), base, k)
+        self.assertEqual(change('movement/parameters.json', lambda d: d['model'].__setitem__('pullUnder', {'melbourne': {}})), base)
+
+    def test_the_pair_is_matched_by_code_and_inputs(self):
+        """Mend 3: a seed's figure and its pulls are recorded with the network, the city, the code and the inputs, and a
+        second seed's join only a first recorded with all four (the review's U6 and G10)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        inp = NS(net=NS(version='n', bake='c'), root=tmp)
+        k = M.figure_bake(inp, 'melbourne')
+        self.assertEqual(sorted(k), ['city', 'code', 'endsAtDoors', 'environment', 'geo', 'inputs', 'network']); self.assertEqual(k['inputs'], M.inputs_version('melbourne', tmp))
+        other = dict(k, inputs='sha256:000000000000')
+        Pm.record_seed('melbourne', 1, 1.5, k, tmp); self.assertEqual(sorted(Pm.record_seed('melbourne', 2, 1.6, other, tmp)), ['2'])
+        Pm.record_under('melbourne', 1, {'walk': [('a', 0.5)]}, k, tmp)
+        self.assertEqual(sorted(Pm.record_under('melbourne', 2, {'walk': [('a', 0.7)]}, other, tmp)), ['2'])
+        self.assertIsNone(Pm.under_pair('melbourne', k, 'walk', ['a'], tmp))
+
+    def pair_runs(self, kept=1.5):
+        """order14's harness on model.run itself (TheBakesPieces.fake_run): a scratch parameters.json whose Melbourne keeps
+        `kept` with no seeds or pulls recorded, and a run that writes through stand-ins for the tiles' writer. Returns
+        (run(seed, stage, parameters, own, under, ids=None) -> (what run returned or raised, what it saw), the file's path)."""
+        import importlib
+        from modellib import write as Wr
+        M = importlib.import_module('model')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); P = json.load(open(self.pj))
+        P['model']['sentenceFigure']['melbourne'] = {'value': kept}; P['model'].pop('pullUnder', None); json.dump(P, open(pj, 'w'), indent=1)
+
+        def run(seed, stage, parameters, own, under, ids=None):
+            more = [(M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array(under, float)),
+                    (Wr, '@write', lambda seen, net: lambda path, tiles, movement, procs=8: seen.setdefault('wrote', len(tiles)) and {'tiles': len(tiles)}),
+                    (Wr, 'require', lambda proof: None)]
+            return TheBakesPieces.fake_run(self, stage, seed=seed, parameters=parameters, centre=(own * 1000.0, 1000.0), root=tmp,
+                                           stop=lambda *a, **k: None, more=more, ids=ids, modes=('walk', 'ride'))
+        return run, pj
+
+    def test_a_pair_is_closed_once_it_is_written(self):
+        """Mend 4 (the review of round fourteen, finding 2; order14.py's case 6): with the pair complete and written, seed 2 run
+        again with --parameters judged again (1.5 to 1.6) and recorded new pulls, while both writes kept the old words and
+        pulls. A write now marks the pair written (pullUnder's `written`), and seed 2 with --parameters on a written pair is
+        refused before it fits, parameters.json as it was; to judge again both seeds run afresh, the first beginning a pair."""
+        from modellib import params as Pm
+        run, pj = self.pair_runs(kept=1.5)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']; pulls = lambda: json.load(open(pj))['model']['pullUnder']['melbourne']
+        u1, u2 = [0.4, 1.2, 3.0], [0.9, 1.6, 3.2]
+        rep, seen = run(1, 'fit', True, 1.60, u1); self.assertNotIn('written', pulls())
+        writes = []
+        for seed, par, own, u in ((2, True, 1.50, u2), (1, False, 1.60, u1)):           # seed 2 judges and writes; seed 1 is written
+            rep, seen = run(seed, 'all', par, own, u)
+            self.assertIn('wrote', seen, seed); writes.append((rep['modes']['walk']['centreRate']['written'], seen['under'][0]))
+        self.assertEqual((fig()['value'], pulls()['written']), (1.5, [1, 2]))
+        before = open(pj).read()
+        got, seen = run(2, 'all', True, 1.62, [1.8, 0.2, 3.2])                          # seed 2 again: refused, before the fit
+        self.assertIsInstance(got, SystemExit); self.assertIn('the pair is written (seeds 1 and 2)', str(got)); self.assertIn('run both seeds afresh', str(got))
+        self.assertNotIn('fit', seen); self.assertEqual(open(pj).read(), before)
+        got, seen = run(2, 'fit', True, 1.62, [1.8, 0.2, 3.2]); self.assertIsInstance(got, SystemExit); self.assertEqual(open(pj).read(), before)
+        rep, seen = run(2, 'all', False, 1.62, u2); self.assertIn('wrote', seen)                    # a write without --parameters still goes
+        pair = Pm.under_pair('melbourne', {k: pulls()['seeds']['1'][k] for k in ('network', 'city', 'code', 'inputs')}, 'walk', ['s:0', 's:1', 's:2'], os.path.dirname(os.path.dirname(os.path.dirname(pj))))
+        for words, under in writes + [(rep['modes']['walk']['centreRate']['written'], seen['under'][0])]:     # every write holds what the file holds
+            self.assertEqual(words, fig()['value']); np.testing.assert_allclose(under, pair)
+        rep, seen = run(1, 'fit', True, 1.62, u1); self.assertNotIn('written', pulls())       # seed 1 begins a pair afresh: open again
+        rep, seen = run(2, 'fit', True, 1.70, u2)
+        self.assertTrue(rep['modes']['walk']['centreRate']['judged']); self.assertEqual(fig()['value'], 1.7)
+
+    def test_the_second_seed_records_its_figure_and_pulls_together(self):
+        """Mend 4 (order14.py's case 10): with the counts changed between the seeds, seed 2 judged and moved the kept figure
+        on two lists of counts, then stopped for want of the pulls' pair, parameters.json moved and nothing written. Seed 2
+        now records its figure and its pulls after its fit and only where seed 1's model under the counts is recorded for
+        these very counts; else it stops, parameters.json as it was, at any stage."""
+        run, pj = self.pair_runs(kept=1.5)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        rep, seen = run(1, 'fit', True, 1.479, [0.4, 1.2, 3.0])
+        before = open(pj).read()
+        for stage in ('fit', 'all'):
+            got, seen = run(2, stage, True, 1.70, [0.9, 1.6, 3.2], ids=['s:0', 's:1', 's:3'])
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn('records its figure and its pulls together or neither', str(got))
+            self.assertIn('fit', seen); self.assertNotIn('under', seen); self.assertEqual(open(pj).read(), before, stage)
+        self.assertEqual((fig()['value'], set(fig()['seeds'])), (1.5, {'1'}))
+        rep, seen = run(2, 'all', True, 1.70, [0.9, 1.6, 3.2])                          # the same counts: it judges and writes
+        self.assertEqual((rep['modes']['walk']['centreRate']['judged'], fig()['value'], set(fig()['seeds'])), (True, 1.6, {'1', '2'})); self.assertIn('wrote', seen)
+
+    def test_a_node_is_the_streets_by_a_link_of_its_own_mode(self):
+        """The review's survivors J2 and J6 (round fourteen's mend 1): a node is the street's for a mode only by a link of that
+        mode out of a tunnel, and the pool asked for no piece (every ride's join, a walk's with the joins rule off) hands back
+        the nodes its tree was built on. A 3 x 3 grid of footpaths 50 m apart: the middle node's walking links all run in a
+        tunnel, and its fourth, to node 5, is a riding link alone, out of the tunnel."""
+        net = grid_net(n=3); a, b = net.a, net.b
+        mid = (a == 4) | (b == 4); ride = (a == 4) & (b == 5)
+        net.d[mid & ~ride, 1] |= np.uint8(N.TUNNEL); net.d[ride, 1] = np.uint8(N.RIDE | N.SEALED)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertIn(4, G.nodes.tolist()); self.assertEqual(G.ends.tolist(), [0, 1, 2, 3, 5, 6, 7, 8])      # J2: not by the riding link
+        self.assertEqual(int(G.attach(np.array([[100.0, 52.0]]), k=1, reach=10.0)[0][0, 0]), 5)              # J6: node 5, not the pool's 5th node
+        self.assertEqual(int(G.nearest(np.array([[100.0, 98.0]]), 1, 10.0)[0][0, 0]), 8)
+        self.assertEqual(int(G.attach(np.array([[52.0, 50.0]]), k=1, reach=10.0, far=60.0)[0][0, 0]), 5)     # the tunnel's node is passed by
+        Gr = A.Graph(net, 'ride', 'metric'); self.assertEqual(Gr.ends.tolist(), [4, 5])                        # the riding link's own nodes
+
+    def test_two_counts_of_one_id_are_not_recorded(self):
+        """The review's survivor U13: a count's pull is recorded by its id, so a mode with two counts of one id stops."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json')); before = open(os.path.join(tmp, 'shared', 'movement', 'parameters.json')).read()
+        k = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        with self.assertRaises(SystemExit) as e: Pm.record_under('melbourne', 1, {'walk': [('a', 1.0), ('b', 2.0), ('a', 3.0)]}, k, tmp)
+        self.assertIn('two walk counts share an id', str(e.exception)); self.assertEqual(open(os.path.join(tmp, 'shared', 'movement', 'parameters.json')).read(), before)
+    def test_the_reach_is_read_from_parameters_json(self):
+        """The review's survivor N8: the reach is parameters.json's, not 400 whatever it says."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        P = json.load(open(self.pj)); P['model']['stationsMissing']['melbourne']['fallback']['reach'] = 250
+        with open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w') as f: json.dump(P, f)
+        self.assertEqual(Pm.stations_missing('melbourne', tmp)[1], 250)
+
+    def test_the_walks_about_a_centre_from_the_stops_are_laid_afresh(self):
+        """Mend 1's cache key (this round's survivor S4): the walks about a centre laid under another rule for the people the
+        stops set down are not read: the key of a component whose origins are the centre's carries the rule (round sixteen's:
+        where their walks from the stop end), another's does not."""
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import loads as Ld
+        class Keyed(Exception): pass
+        def key_of(origin):
+            seen = []
+            def digest(*a): seen.append(a); raise Keyed
+            comp = NS(key='walk.centre', mode='walk', kind='cells', balanced=False, indoor=False, part=None, beta=1.0, origin=origin, describe=lambda: {'key': 'walk.centre'})
+            with mock.patch.object(Ld, 'inputs_key', lambda inp, mode: 'inputs'), mock.patch.object(Ld, 'draws', lambda inp, c: 'draws'), \
+                 mock.patch.object(Ld, 'mass_key', lambda inp, c: 'mass'), mock.patch.object(Ld, 'uses_paths', lambda c: False), mock.patch.object(Ld.N, 'digest', digest):
+                with self.assertRaises(Keyed): Ld.load(NS(stamp=lambda: 'stamp'), comp)
+            return seen[0]
+        self.assertEqual(key_of('centre')[-1], Ld.SET_DOWN); self.assertNotIn(Ld.SET_DOWN, key_of('cells'))
+        self.assertEqual(key_of('centre')[:-1], key_of('cells'))
+
+    def test_a_sensor_counted_at_two_places_is_two_sites(self):
+        """The orchestrator's word on round fifteen (10 December 2026): sensor 10720 counted Grattan Street's paths and, in the
+        same month, Countline 1 1.5 km off, and holding a sensor whole held both. A sensor's line is held with it only within
+        SENSOR_M (100 m) of one of its lines within the reach, measured between their points and count lines, and marked with
+        that line's station (heldWith); a line farther off is another site, judged on its own place."""
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        self.assertEqual(F.SENSOR_M, 100.0); self.assertEqual(Pm.choices()['heldSensorWithin']['fallback'], 100)
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        def site(sid, x, sensor, line=None):
+            s = NS(id=sid, name=f'{sid}, path', mode='walk', lon=x, lat=0.0, sensor=sensor)
+            if line: s.line = line
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[0.0, 5000.0]]}]
+        S = [site('v1', 390.0, 'V'), site('v2', 480.0, 'V'), site('v3', 491.0, 'V'), site('v4', 1900.0, 'V'),
+             site('v5', 600.0, 'V', line=[[600.0, 0.0], [490.0, 0.0]]), site('v6', 560.0, 'V', line=[[560.0, 0.0], [575.0, 0.0]]),
+             site('u1', 300.0, 'U'), site('u2', 4800.0, 'U'), site('u3', 2500.0, 'U')]
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['station'], r['heldWith']) for r in got],
+                         [('v1', 'P', None), ('v2', 'P', 'v1'), ('v5', 'P', 'v1'), ('u1', 'P', None), ('u2', 'Q', None)])
+        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', None, None, 'P', None, 'P', 'Q', None])
+        # a line within 100 m of a line held only with it is not held: the chain stops at the lines within reach
+        S = [site('w1', 395.0, 'W'), site('w2', 480.0, 'W'), site('w3', 570.0, 'W')]
+        self.assertEqual([r['id'] for r in F.near_missing(S, stations, grid, 400.0)], ['w1', 'w2'])
+        # a line held with another takes that line's station, though another's entrance lies nearer it
+        S = [site('t1', 395.0, 'T'), site('t2', 440.0, 'T')]
+        two = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'R', 'reason': 'r', 'entrances': [[0.0, 860.0]]}]
+        self.assertEqual([(r['id'], r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)], [('t1', 'P', None), ('t2', 'P', 't1')])
+
+
+class RoundSixteen(unittest.TestCase):
+    """The orchestrator's round sixteen (10 December 2026)."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    @staticmethod
+    def stop_city(root, k=None, inner=None, w=10):
+        """A grid of footpaths 400 m square (nodes every 50 m) in a frame of ten by ten cells of 100 m, jobs and residents in
+        its cells, and four stops: two bus stops and a tram stop on the grid, and a bus stop at (950, 950), 778 m from the
+        nearest node, beyond the 600 m a point steps to its nearest, which joins nothing."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        for c in ('sydney', 'melbourne'):
+            os.makedirs(os.path.join(root, 'shared', 'movement', c), exist_ok=True)
+            with open(os.path.join(root, 'shared', 'movement', c, 'totals.json'), 'w') as f: f.write('{"areas": []}')
+        h = 10; rng = np.random.default_rng(16)
+        jobs = np.zeros((h, w)); jobs[:4, :4] = rng.integers(10, 300, (4, 4)); res = np.zeros((h, w)); res[:4, :4] = rng.integers(0, 200, (4, 4)); res[9, 9] = 30.0
+        arr = {'jobs': jobs, 'residents': res, 'shops': np.zeros((h, w)), 'food': np.zeros((h, w))}
+        ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w, stamp=lambda: ['stops'])
+        inp = Ld.Inputs.__new__(Ld.Inputs)
+        X, Y = np.meshgrid((np.arange(w) + 0.5) * 100.0, (np.arange(h) + 0.5) * 100.0)
+        net = grid_net(n=9, step=50.0)
+        stops = NS(xy=np.array([[160.0, 140.0], [260.0, 330.0], [40.0, 260.0], [950.0, 950.0]]), cls=np.array(['bus', 'bus', 'tram', 'bus']),
+                   day=lambda what: np.array([500.0, 300.0, 200.0, 70.0]) if what == 'alight' else np.ones(4))
+        inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=1, net=net, graphs={}, ends=ends, stops=stops, X=X, Y=Y,
+                            inner=np.ones((h, w), bool) if inner is None else inner, outer=np.ones((h, w), bool), seed=1, k=k or {'walk.bus': 2, 'walk.tram': 1},
+                            ends_at_doors=False, _shop_visits=(5.0, 'five'))
+        return inp
+
+    def walks(self, inp):
+        from modellib import components as Cm
+        comps = {c.key: c for c in Cm.components('sydney')}
+        return {'bus': (comps['walk.bus'], 4.0), 'tram': (comps['walk.tram'], 3.0)}
+
+    def test_a_stops_people_are_present_where_their_walks_from_the_stop_end(self):
+        """Item 1: under round fifteen's mend 1 the people a stop sets down left by its doors twice, on their walk from the train
+        and again on their walks about a centre (Flinders Street: 70% more at its doors). A person set down is present where
+        they go: a stop's people are placed in the cells where its walks from the stop end, in the shares those walks are laid
+        in (each draw's, a k-th of them on each), and begin their walks about a centre there. A stop whose walks join nothing
+        keeps its people in its own cell."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root)
+        with self.assertRaises(SystemExit) as e: inp.set_down()
+        self.assertIn('stop_walks', str(e.exception))
+        inp.stop_walks = self.walks(inp)
+        got = inp.set_down()
+        self.assertAlmostEqual(float(got.sum()), 1070.0, 6)                       # every person set down is present somewhere
+        self.assertAlmostEqual(float(got[9, 9]), 70.0, 9)                         # the stop joining nothing keeps its own
+        G = inp.graph('walk')
+        wants = []
+        for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
+            comp, beta = inp.stop_walks[cls]
+            D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
+            _, st = A.run(G, xy, Ld.stop_joins(inp, comp.cls, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+                          seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
+            r = (D_xy[:, 1] // 100).astype(int); c = (D_xy[:, 0] // 100).astype(int)
+            wants.append(np.zeros((10, 10))); np.add.at(wants[-1], (r, c), st['arrive'][0])     # where run lays each stop's walks from the stop
+        far = np.zeros((10, 10)); far[9, 9] = 70.0
+        np.testing.assert_allclose(got, sum(wants) + far, rtol=2e-6, atol=1e-6)
+        self.assertGreater(int((got[:4, :4] > 0).sum()), 8)                       # spread over the cells, not at the stops
+        self.assertEqual(inp.set_down_rec, {'bus': {'stops': 3, 'setDown': 870.0, 'atTheStop': 70.0}, 'tram': {'stops': 1, 'setDown': 200.0, 'atTheStop': 0.0}})
+        # the people present: a cell's jobs, the people set down who go there, and its visits
+        np.testing.assert_allclose(inp.centre_mass(), inp.ends.a('jobs') + got)
+        # a stop outside the cells of the run keeps its people in its own cell
+        inner = np.ones((10, 10), bool); inner[1, 1] = False
+        out = self.stop_city(root, inner=inner); out.stop_walks = self.walks(out)
+        mine = np.zeros((10, 10)); mine[1, 1] = 500.0
+        np.testing.assert_allclose(out.set_down(), wants[1] + wants[2] + far + mine, rtol=2e-6, atol=1e-6)
+        self.assertEqual(out.set_down_rec['bus'], {'stops': 2, 'setDown': 370.0, 'atTheStop': 70.0})
+
+    def test_the_stops_shares_are_cached_by_what_they_rest_on(self):
+        """Item 1: a stop's shares are read from the cache when nothing they rest on moved, and found afresh for another decay."""
+        from unittest import mock
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root); inp.stop_walks = self.walks(inp); first = inp.set_down()
+        again = self.stop_city(root); again.stop_walks = self.walks(again)
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): np.testing.assert_array_equal(again.set_down(), first)
+        other = self.stop_city(root); w = self.walks(other); other.stop_walks = w | {'bus': (w['bus'][0], 2.0)}
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): other.set_down()
+
+    def test_the_walks_about_a_centre_begin_at_the_cells(self):
+        """Item 1, in load: the walks about a centre's origins are the cells, the people set down among their people present;
+        the rate's cells and people present agree with the grids' (rate_faults); the cache key carries the rule."""
+        import importlib
+        from modellib import loads as Ld, components as Cm
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = self.stop_city(root, k={'walk.bus': 2, 'walk.tram': 1, 'walk.centre': 1}); inp.stop_walks = self.walks(inp)
+        inp.ends.a('food')[:4, :4] = 1.0
+        inp._eat = (inp.ends.a('food'), 'one each'); inp._malls = (np.full((10, 10), -1), []); inp.codes, inp.cidx = np.array(['1']), np.zeros((10, 10), int)
+        P = inp.present_within(); inp.centre_knots = {'least': float(P.min()) / 2, 'quartile': float(P.min()), 'sites': 1}     # every cell at the fitted scale
+        comp = {c.key: c for c in Cm.components('sydney')}['walk.centre']
+        L, info = Ld.load(inp, comp)
+        m = np.where(inp.inner, inp.centre_mass(), 0)
+        self.assertEqual(info['origins'], int((m > 0).sum())); self.assertAlmostEqual(info['mass'][0], float(m.sum()), 3)
+        self.assertEqual(M.rate_faults(info['rate'], inp), [])
+        self.assertFalse(hasattr(Ld, 'centre_origins'))
+        self.assertTrue(Ld.SET_DOWN)
+
+    def test_the_decays_are_found_before_the_people_set_down_are_placed(self):
+        """Item 1: the people set down are placed by the stops' decays, so calibrations reads no component's mass that it does
+        not calibrate (the walks about a centre's people present would need the decays it is finding), and run hands the
+        stops' components and decays to the inputs before the knots and the loads."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        comps = {c.key: c for c in __import__('modellib.components', fromlist=['x']).components('melbourne')}
+        self.assertTrue(M.calibrated(comps['walk.bus'])); self.assertTrue(M.calibrated(comps['walk.lunch']))
+        self.assertFalse(M.calibrated(comps['walk.centre'])); self.assertFalse(M.calibrated(comps['walk.amenity']))
+        def boom(*a, **k): raise AssertionError('read the mass of a component it does not calibrate')
+        inp = NS(origin_mass=boom, centre_mass=boom)
+        with unittest.mock.patch.object(M.Ld, 'mass_key', boom), unittest.mock.patch.object(M.Cm, 'parameters', lambda root=None: {}):
+            self.assertEqual(M.calibrations(inp, [comps['walk.centre'], comps['walk.centre.one'], comps['walk.amenity']]), {})
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        bus = NS(key='walk.bus', mode='walk', kind='stops', cls='bus', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.bus'})
+        amen = NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})
+        seen16 = {}
+        def run_loads(inp, c, cal):
+            seen16['walks'] = getattr(inp, 'stop_walks', None); raise SystemExit('stop')
+        bp.fake_run('loads', more=[(M.Cm, 'components', lambda city: [bus, amen]), (M, 'calibrations', lambda inp, c: {'walk.bus': 3.5}), (M, 'run_loads', run_loads)])
+        self.assertEqual(seen16['walks'], {'bus': (bus, 3.5)})
+
+    def test_the_joins_rule_is_on_unless_turned_off_and_in_the_key(self):
+        """Item 3 (the review of round fifteen, finding 2a): the joins rule's flag was off by default and outside the key, so a
+        seed fitted with it paired with a seed run without it, and the pair was judged and written (order15's case 14). Every
+        bake runs with it: it is on unless --no-ends-at-doors turns it off, and the key records it."""
+        import argparse, importlib, inspect
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, True)
+        got = {}
+        with unittest.mock.patch.object(M, 'run', lambda *a, **k: got.update(k)):
+            for argv, want in ((['melbourne'], True), (['melbourne', '--ends-at-doors'], True), (['melbourne', '--no-ends-at-doors'], False)):
+                with unittest.mock.patch.object(sys, 'argv', ['model.py'] + argv): M.main()
+                self.assertIs(got['ends_at_doors'], want, argv)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); os.makedirs(os.path.join(root, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        on, off = (M.figure_bake(NS(net=NS(version='n', bake='c'), root=root, ends_at_doors=e), 'melbourne') for e in (True, False))
+        self.assertEqual((on['endsAtDoors'], off['endsAtDoors']), (True, False)); self.assertNotEqual(on, off)
+        self.assertIn('the joins rule on', M.pair_words(on)); self.assertIn('the joins rule off', M.pair_words(off))
+        # order15's case 14: seed 1 fitted with the rule, seed 2 with --parameters without it: refused before it fits
+        run, pj = RoundFifteen.pair_runs(self, kept=1.5)
+        rep, seen = run(1, 'fit', True, 1.479, [0.4, 1.2, 3.0])
+        before = open(pj).read()
+        got, seen = TheBakesPieces.fake_run(self, 'all', seed=2, parameters=True, centre=(1500.0, 1000.0), root=os.path.dirname(os.path.dirname(os.path.dirname(pj))),
+                                            stop=lambda *a, **k: None, modes=('walk', 'ride'), ends_at_doors=False)
+        self.assertIsInstance(got, SystemExit); self.assertIn('the joins rule off', str(got)); self.assertNotIn('fit', seen); self.assertEqual(open(pj).read(), before)
+
+    def test_the_key_is_read_before_anything_the_run_reads(self):
+        """Item 3 (finding 2b): seed 1 with --parameters, and every run without it, read the key in sentence_figure, after the
+        loads and the fit, so a file changed during the run gave the record the changed file's key (late15.py). run reads the
+        key before it reads the network, the trip ends or the counts, and records that key."""
+        import importlib
+        M = importlib.import_module('model')
+        order = []
+        real = M.pair_key
+        def key(city, ends_at_doors, root=None): order.append('key'); return real(city, ends_at_doors, root)
+        from types import SimpleNamespace as NS
+        from modellib import trips as Tr
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        rep, seen = bp.fake_run('fit', more=[(M, 'pair_key', key), (M.Cn, 'load', lambda city: order.append('counts') or ([], None)),
+                                             (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+        self.assertEqual(order, ['key', 'ends', 'counts']); self.assertIsInstance(rep, dict)
+
+    @staticmethod
+    def geo_tree(root, city='melbourne'):
+        """The files of .geo a run reads, small, in a root of its own: the trip ends (grid.json, an array, an od matrix, a
+        survey's table, the stops), the bake's layers, the extract, Overture's water, the councils' outlines and VISTA's
+        records; and two it does not read (a cache in model/, a file of another tool)."""
+        g = os.path.join(root, '.geo'); mv = os.path.join(g, city, 'movement')
+        files = {f'{city}/movement/grid.json': '{"cell": 100}', f'{city}/movement/jobs.npy': 'a', f'{city}/movement/od_walk_500m.npz': 'b',
+                 f'{city}/movement/journeys_walk_sa2.csv': 'c', f'{city}/movement/stops.npz': 'd', f'{city}/osm/layers.pkl': 'e',
+                 f'{city}/osm/city.osm.pbf': 'f', f'{city}/overture/water.parquet': 'g', 'dl/ends/LGA_2021_AUST_GDA2020_SHP.zip': 'h',
+                 'dl/ends/vista/trips_vista_2024_2025.csv': 'i', f'{city}/movement/model/loads/walk.x-1.npy': 'j', f'{city}/movement/fullness-kept.json': 'k'}
+        for rel, body in files.items():
+            os.makedirs(os.path.dirname(os.path.join(g, rel)), exist_ok=True)
+            with open(os.path.join(g, rel), 'w') as f: f.write(body)
+        return g, files
+
+    def test_the_key_reads_the_files_of_geo_by_their_content(self):
+        """Item 3 (finding 2c): the trip ends' arrays and stops.npz (their manifests hold no hashes), layers.pkl, the extract
+        and the water could change and the key stand. The key reads each file of .geo a run reads by its content, and the
+        councils' outlines and VISTA's records with them: a change to any moves it; a file touched, a cache the run writes
+        and a file it does not read leave it."""
+        import importlib
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); g, files = self.geo_tree(root)
+        os.makedirs(os.path.join(root, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        base = M.geo_version('melbourne', root); self.assertTrue(base.startswith('sha256:'))
+        self.assertNotEqual(base, M.geo_version('sydney', root))
+        def change(rel, body):
+            p = os.path.join(g, rel); old = open(p).read()
+            with open(p, 'w') as f: f.write(body)
+            try: return M.geo_version('melbourne', root)
+            finally:
+                with open(p, 'w') as f: f.write(old)
+        for rel in files:
+            moved = change(rel, files[rel] + 'x')
+            if rel.endswith(('walk.x-1.npy', 'fullness-kept.json')): self.assertEqual(moved, base, rel)
+            else: self.assertNotEqual(moved, base, rel)
+        p = os.path.join(g, 'melbourne/osm/city.osm.pbf'); st = os.stat(p); os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 10))
+        self.assertEqual(M.geo_version('melbourne', root), base)                          # touched, the same
+        os.remove(os.path.join(g, 'melbourne/overture/water.parquet')); self.assertNotEqual(M.geo_version('melbourne', root), base)
+        k = M.figure_bake(type('I', (), {'net': type('n', (), {'version': 'n', 'bake': 'c'})(), 'root': root, 'ends_at_doors': True})(), 'melbourne')
+        self.assertEqual(k['geo'], M.geo_version('melbourne', root))
+
+    def test_the_key_reads_the_environment(self):
+        """Item 3 (finding 2d; survivor K5): NumPy's and SciPy's versions and the C compiler (assign.py takes CC) stood outside
+        the key. The key records Python's, NumPy's and SciPy's versions and the compiler's own version string; and the code's
+        digest reads the Python whose syntax trees it compares."""
+        import importlib, platform, scipy, subprocess
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        base = M.environment()
+        for part in (f'Python {platform.python_version()}', f'NumPy {np.__version__}', f'SciPy {scipy.__version__}'): self.assertIn(part, base)
+        real = subprocess.run
+        def cc(args, **kw):
+            if args[1:] == ['--version']: return NS(stdout=f'{args[0]} version 99.1\nTarget: x\n', returncode=0)
+            return real(args, **kw)
+        with unittest.mock.patch.object(subprocess, 'run', cc), unittest.mock.patch.dict(os.environ, {'CC': 'gcc-99'}):
+            self.assertIn('gcc-99: gcc-99 version 99.1', M.environment()); self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(platform, 'python_version', lambda: '3.99.0'): self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(np, '__version__', '9.9.9'): self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(scipy, '__version__', '9.9.9'): self.assertNotEqual(M.environment(), base)
+        def none(args, **kw): raise FileNotFoundError(args[0])
+        with unittest.mock.patch.object(subprocess, 'run', none): self.assertIn('no compiler', M.environment())
+        code = M.code_version()
+        with unittest.mock.patch.object(M, 'sys', NS(version_info=(3, 99, 0))): self.assertNotEqual(M.code_version(), code)      # K5
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); os.makedirs(os.path.join(root, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        self.assertEqual(M.figure_bake(NS(net=NS(version='n', bake='c'), root=root, ends_at_doors=True), 'melbourne')['environment'], base)
+
+    def test_a_tram_or_bus_stops_mark_joins_only_out_of_a_tunnel(self):
+        """Item 5, survivor L2: a tram or bus stop's mark joining at any level passed, the test reading attach_marked and not the
+        class. stop_joins asks any level of a station's marks alone; a tram or bus stop's mark in a tunnel is passed by for the
+        street, whichever rule joins the ends."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        for cls, mark, want in (('rail', 1, True), ('tram', 2, False), ('bus', 2, False)):
+            for on in (False, True):
+                seen = []
+                G = NS(attach_marked=lambda xy, marked, reach, k=12, fallback=None, **kw: seen.append(kw) or 'joins')
+                net = NS(ntype=np.array([0, mark, 0], np.uint8))
+                inp = NS(graph=lambda mode: G, net=net, ends_at_doors=on)
+                self.assertEqual(Ld.stop_joins(inp, cls, np.zeros((1, 2))), 'joins')
+                self.assertIs(seen[0].get('any_level', False), want, (cls, on))
+        for cls in ('tram', 'bus'):                          # and on a network: the stop's mark in the tunnel 22 m off is not its join
+            inp = RoundFifteen.station_inputs([11], cls=cls)
+            self.assertNotIn(11, Ld.stop_joins(inp, cls, np.array([[160.0, 10.0]]))[0][0].tolist(), cls)
+        inp = RoundFifteen.station_inputs([11]); self.assertIn(11, Ld.stop_joins(inp, 'rail', np.array([[160.0, 10.0]]))[0][0].tolist())
+
+    def test_sydneys_key_reads_melbournes_totals_and_a_module_text_is_words(self):
+        """Item 5, survivors K14 and K16: Sydney borrows VISTA from Melbourne's totals.json, which its key must read; and a
+        module's text named *_SRC or *_UNIT (the words of a parameters.json line) leaves the code's key alone, while a number
+        beside it moves it."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = RoundFifteen.scratch_tree(); self.addCleanup(shutil.rmtree, tmp)
+        base = M.inputs_version('sydney', tmp); p = os.path.join(tmp, 'shared', 'movement', 'melbourne', 'totals.json'); d = json.load(open(p))
+        d['x'] = 1; json.dump(d, open(p, 'w')); self.assertNotEqual(M.inputs_version('sydney', tmp), base)
+        here = os.path.join(tmp, 'tools', 'movement'); code = M.code_version(here); q = os.path.join(here, 'modellib', 'params.py'); old = open(q).read()
+        for a, b in (("FIGURE_SRC = (\"computed by workstream M", "FIGURE_SRC = (\"computed again by workstream M"),
+                     ("FIGURE_UNIT = 'walks a day", "FIGURE_UNIT = 'short walks a day"), ("UNDER_SRC = (\"computed by", "UNDER_SRC = (\"made by")):
+            self.assertEqual(old.count(a), 1, a)
+            with open(q, 'w') as f: f.write(old.replace(a, b))
+            self.assertEqual(M.code_version(here), code, a)
+        with open(q, 'w') as f: f.write(old.replace('UNDER_CAP = ', 'UNDER_CAP = 1 + '))
+        self.assertNotEqual(M.code_version(here), code)
+        with open(q, 'w') as f: f.write(old)
+
+    def test_a_write_marks_only_the_pair_of_its_own_key(self):
+        """Item 5, survivor W6: mark_written's check of the bake's key against the seeds recorded could go and every test pass.
+        A write on another key than the pair's recorded seeds is refused, the file as it was; on the pair's own it marks it."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json')); pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json')
+        k = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y', 'geo': 'g', 'environment': 'e', 'endsAtDoors': True}
+        for s in (1, 2): Pm.record_under('melbourne', s, {'walk': [('a', 0.5)]}, k, tmp)
+        before = open(pj).read()
+        for other in (dict(k, code='z'), dict(k, endsAtDoors=False), dict(k, geo='h')):
+            with self.assertRaises(SystemExit): Pm.mark_written('melbourne', 1, other, tmp)
+            self.assertEqual(open(pj).read(), before)
+        self.assertFalse(Pm.pair_written('melbourne', tmp))
+        Pm.mark_written('melbourne', 1, k, tmp); self.assertEqual(Pm.pair_written('melbourne', tmp), [1])
+
+    def test_a_line_held_with_another_takes_the_nearest_lines_station(self):
+        """Item 5, survivor H8: a line held with another took the farthest of its sensor's lines within 100 m and passed. Two
+        of a sensor's lines lie within the reach of two stations, P's and R's, and a third beyond both lies 25 m from P's line
+        and 45 m from R's: it is held with P's line, for P."""
+        from types import SimpleNamespace as NS
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        two = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'R', 'reason': 'r', 'entrances': [[0.0, 860.0]]}]
+        S = [NS(id=i, name=f'{i}, path', mode='walk', lon=x, lat=0.0, sensor='V') for i, x in (('a', 395.0), ('b', 465.0), ('c', 420.0))]
+        got = {r['id']: (r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)}
+        self.assertEqual(got, {'a': ('P', None), 'b': ('R', None), 'c': ('P', 'a')})
+        S[2].lon = 440.0                                      # now 45 m from P's line and 25 m from R's
+        self.assertEqual({r['id']: (r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)}['c'], ('R', 'b'))
+
+
+class RoundSeventeen(unittest.TestCase):
+    """The orchestrator's round seventeen (10 December 2026): three small mends on the review of round sixteen."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    def geo_root(self, cities=('melbourne',)):
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        for c in cities: g, files = RoundSixteen.geo_tree(root, c)
+        os.makedirs(os.path.join(root, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        return root, g
+
+    def test_vistas_trips_alone_are_keyed_and_for_melbourne_alone(self):
+        """Mend 1 (finding 2c): VISTA's folder was keyed whole, so a .DS_Store the Finder writes, a note or urls.txt refused a
+        rerun. The key reads the files legs.py reads, each wave's trips_vista_YYYY_YYYY.csv, and only for Melbourne, whose run
+        reads them; a folder is never keyed whole (survivor Q10 cannot arise)."""
+        import importlib
+        from modellib import legs as Lg
+        M = importlib.import_module('model')
+        root, g = self.geo_root(('melbourne', 'sydney')); v = os.path.join(g, 'dl', 'ends', 'vista')
+        def put(name, body):
+            with open(os.path.join(v, name), 'w') as f: f.write(body)
+        for name, body in (('trips_vista_2023_2024.csv', 'w23'), ('trips_vista_2012_2020_lga_v1.csv', 'old'), ('urls.txt', 'u')): put(name, body)
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        for name, body in (('.DS_Store', 'x'), ('notes.md', 'a note'), ('urls.txt', 'u2'), ('trips_vista_2012_2020_lga_v1.csv', 'old2'),
+                           ('person_vista_2024_2025.csv', 'p'), ('household_vista_2024_2025.csv', 'h')):
+            put(name, body); self.assertEqual(M.geo_version('melbourne', root), mel, name); self.assertEqual(M.geo_version('sydney', root), syd, name)
+        for name, body in (('trips_vista_2023_2024.csv', 'w23 again'), ('trips_vista_2025_2026.csv', 'w25')):
+            put(name, body); now = M.geo_version('melbourne', root)
+            self.assertNotEqual(now, mel, name); self.assertEqual(M.geo_version('sydney', root), syd, name); mel = now
+        self.assertEqual([os.path.basename(p) for p in Lg.vista_files(v)], ['trips_vista_2023_2024.csv', 'trips_vista_2024_2025.csv', 'trips_vista_2025_2026.csv'])
+        self.assertEqual(Lg.VISTA_CITIES, ('melbourne',))
+        self.assertIsNone(M.file_digest(v))
+
+    def test_each_city_keys_what_it_reads_whichever_city_it_belongs_to(self):
+        """Mend 2 (finding 2b): Sydney's riding classes take their share on scooters from Melbourne's counts.json
+        (scooter_shares), which Sydney's key did not read: tripling Melbourne's scooters moved Sydney's share from 0.039 to
+        0.117 and left its key standing. Each city's key reads the files its run reads, whichever city they belong to, and
+        no other city's."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = RoundFifteen.scratch_tree(); self.addCleanup(shutil.rmtree, tmp)
+        syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+        p = os.path.join(tmp, 'shared', 'movement', 'melbourne', 'counts.json'); d = json.load(open(p)); share = M.scooter_shares(tmp)['all']
+        for s in d['sites']:
+            if s.get('scooters'): s['scooters']['weekday'] = [None if x is None else 3 * x for x in s['scooters'].get('weekday') or []]
+        json.dump(d, open(p, 'w')); self.assertGreater(M.scooter_shares(tmp)['all'], 2 * share)
+        self.assertNotEqual(M.inputs_version('sydney', tmp), syd); self.assertNotEqual(M.inputs_version('melbourne', tmp), mel)
+        syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+        for city, f, moves in (('melbourne', 'count-lines.json', 'melbourne'), ('melbourne', 'visitors.json', 'melbourne'), ('sydney', 'counts.json', 'sydney')):
+            q = os.path.join(tmp, 'shared', 'movement', city, f); d = json.load(open(q)); d['x'] = 1; json.dump(d, open(q, 'w'))
+            self.assertEqual(M.inputs_version('melbourne', tmp) != mel, moves == 'melbourne', (city, f))
+            self.assertEqual(M.inputs_version('sydney', tmp) != syd, moves == 'sydney', (city, f))
+            syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+
+    def test_a_stops_shares_are_found_afresh_for_other_alightings(self):
+        """Survivor S13: the shares' cache key could leave out the people set down and every test pass. A stop setting down
+        twice the people is placed afresh, its people twice as many in each cell."""
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); inp.stop_walks = RoundSixteen.walks(self, inp); first = inp.set_down()
+        more = RoundSixteen.stop_city(root); more.stop_walks = RoundSixteen.walks(self, more)
+        more.stops.day = lambda what: np.array([1000.0, 300.0, 200.0, 70.0]) if what == 'alight' else np.ones(4)
+        one = RoundSixteen.stop_city(root); one.stop_walks = RoundSixteen.walks(self, one)
+        one.stops.day = lambda what: np.array([500.0, 0.0, 0.0, 0.0]) if what == 'alight' else np.ones(4)
+        got = more.set_down()
+        self.assertAlmostEqual(float(got.sum()), 1570.0, 6)
+        np.testing.assert_allclose(got - first, one.set_down(), rtol=1e-9, atol=1e-9)
+
+    def test_the_placing_follows_the_decays_on_the_same_inputs(self):
+        """Survivor S14: the placing kept on the inputs could stay whatever the decays became and every test pass. On the same
+        inputs another decay places the people afresh, as inputs read anew would."""
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); w = RoundSixteen.walks(self, inp); inp.stop_walks = w; first = inp.set_down().copy()
+        inp.stop_walks = w | {'bus': (w['bus'][0], 1.0)}; again = inp.set_down()
+        fresh = RoundSixteen.stop_city(root); fresh.stop_walks = w | {'bus': (w['bus'][0], 1.0)}
+        np.testing.assert_array_equal(again, fresh.set_down()); self.assertFalse(np.allclose(again, first))
+
+    def test_the_placing_on_a_frame_wider_than_it_is_high(self):
+        """Survivor S17: a destination's cell numbered with the grid's height for its width passed on a square grid. On a frame
+        twelve cells wide and ten high each stop's people lie where assign.run lays its walks."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root, w=12); inp.stop_walks = RoundSixteen.walks(self, inp); got = inp.set_down()
+        self.assertEqual(got.shape, (10, 12))
+        G = inp.graph('walk'); want = np.zeros((10, 12)); want[9, 9] = 70.0
+        for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
+            comp, beta = inp.stop_walks[cls]
+            D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
+            _, st = A.run(G, xy, Ld.stop_joins(inp, comp.cls, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+                          seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
+            np.add.at(want, ((D_xy[:, 1] // 100).astype(int), (D_xy[:, 0] // 100).astype(int)), st['arrive'][0])
+        np.testing.assert_allclose(got, want, rtol=2e-6, atol=1e-6)
+
+    def test_the_placing_cuts_the_network_as_the_loads_do(self):
+        """Survivor S20: the placing's walks could run without the margin load cuts a block's network by and every test pass,
+        the test network being whole within any margin. Each draw of the placing runs at MARGIN_SPEED's least cost a metre,
+        as load lays the walks, and the graph is given back as it was."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); inp.stop_walks = RoundSixteen.walks(self, inp)
+        G = inp.graph('walk'); G.fastest = 0.3; seen = []; real = Ld.A.run
+        def spy(graph, *a, **k): seen.append(graph.fastest); return real(graph, *a, **k)
+        with unittest.mock.patch.object(Ld.A, 'run', spy): inp.set_down()
+        self.assertEqual(len(seen), 3); self.assertEqual(set(seen), {Ld.MARGIN_SPEED['walk']}); self.assertEqual(G.fastest, 0.3)
+
+    def test_a_file_of_geo_changed_at_its_size_moves_the_key(self):
+        """Survivor Q9: a file read by its size passed, the test's changes all changing the size. One byte changed in place,
+        the size the same, moves the key."""
+        import importlib
+        M = importlib.import_module('model')
+        root, g = self.geo_root(); base = M.geo_version('melbourne', root)
+        for rel in ('melbourne/movement/jobs.npy', 'melbourne/movement/stops.npz', 'melbourne/osm/layers.pkl', 'dl/ends/vista/trips_vista_2024_2025.csv'):
+            p = os.path.join(g, rel); old = open(p).read(); st = os.stat(p)
+            with open(p, 'w') as f: f.write(chr(ord(old[0]) + 1) + old[1:])
+            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9)); self.assertEqual(os.path.getsize(p), st.st_size)
+            self.assertNotEqual(M.geo_version('melbourne', root), base, rel)
+            with open(p, 'w') as f: f.write(old)
+
+    def test_each_citys_trip_ends_key_its_own(self):
+        """Survivor Q16: .geo's key could list Melbourne's trip ends for every city and pass, the test reading Melbourne's. Each
+        city's key moves with its own trip ends, a file changed or one more, and stands when the other city's change."""
+        import importlib
+        M = importlib.import_module('model')
+        root, g = self.geo_root(('melbourne', 'sydney'))
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        for city in ('sydney', 'melbourne'):
+            p = os.path.join(g, city, 'movement', 'jobs.npy')
+            with open(p, 'w') as f: f.write('a changed')
+            moved = {c: M.geo_version(c, root) != k for c, k in (('melbourne', mel), ('sydney', syd))}
+            self.assertEqual(moved, {'melbourne': city == 'melbourne', 'sydney': city == 'sydney'}, city)
+            with open(p, 'w') as f: f.write('a')
+            q = os.path.join(g, city, 'movement', 'more.npy')
+            with open(q, 'w') as f: f.write('one more')
+            moved = {c: M.geo_version(c, root) != k for c, k in (('melbourne', mel), ('sydney', syd))}
+            self.assertEqual(moved, {'melbourne': city == 'melbourne', 'sydney': city == 'sydney'}, (city, 'one more'))
+            os.remove(q)
+
+
+class RoundEighteen(unittest.TestCase):
+    """The orchestrator's round eighteen (10 December 2026), on bake24: parameters.json keeps the contract, a run fails
+    rather than write a file that breaks it, and a scale within 10% of its bound stands at it."""
+
+    def setUp(self):            # a test of a run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    def test_the_branchs_parameters_keep_the_contract(self):
+        """Item 1: since 352158e model.stationsMissing.melbourne stood as a value whose standing is assumed, which the contract
+        (shared/movement/parameters.ts, checkParameters) refuses, and with it validate.ts and the page's parameters(). The
+        branch's file keeps every rule; the stations the model lacks are a choice, null, with why and the fallback the run
+        uses, worded by the site's rules as the other choices are."""
+        import re
+        from modellib import params as Pm
+        P = json.load(open(self.pj))
+        self.assertEqual(Pm.contract_breaches(self.pj), [])
+        e = P['model']['stationsMissing']['melbourne']
+        self.assertIsNone(e['value']); self.assertEqual(e['standing'], 'assumed')
+        self.assertEqual(sorted(e['fallback']), ['reach', 'stations']); self.assertEqual(e['fallback']['reach'], 400)
+        self.assertEqual([s['station'] for s in e['fallback']['stations']], ['Parkville', 'Arden', 'Anzac'])
+        for w in ('CC BY 4.0', 'ODbL 1.0', '19852950', '19855968', '19855916', 'location type 2', 'held out of the fit and the knots'): self.assertIn(w, e['why'])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'], re.I), e['why'])
+        self.assertLessEqual(len(re.findall(r'\bassum', e['why'], re.I)), 1)
+
+    def test_the_stations_missing_are_read_as_the_contract_uses_a_value(self):
+        """params.stations_missing reads the value where there is one and the fallback where the value is null, as the
+        contract's `use` does: {stations, reach}; a city with neither, or with no station, holds none out."""
+        from modellib import params as Pm
+        P = json.load(open(self.pj)); tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        x, y = {'station': 'X', 'reason': 'r', 'entrances': [[-37.8, 144.9]]}, {'station': 'Y', 'reason': 's', 'entrances': [[-37.81, 144.95]]}
+        def put(entry):
+            P['model']['stationsMissing'] = {'melbourne': entry}
+            with open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w') as f: json.dump(P, f)
+            return Pm.stations_missing('melbourne', tmp), Pm.stations_missing('sydney', tmp)
+        base = {'unit': 'u', 'src': 's', 'why': 'w'}
+        self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [x], 'reach': 250}}), (([x], 250), ([], None)))
+        self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S'}), (([y], 300), ([], None)))
+        self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [], 'reach': 250}}), (([], None), ([], None)))
+        self.assertEqual((Pm.use({'value': 2, 'fallback': 3}), Pm.use({'value': None, 'fallback': 3}), Pm.use({'value': 0, 'fallback': 3}), Pm.use({'value': None})), (2, 3, 0, None))     # value ?? fallback ?? null
+        self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S', 'fallback': {'stations': [x], 'reach': 250}}), (([y], 300), ([], None)))     # a file the contract refuses, read as use reads it
+
+    def test_a_write_that_would_break_the_contract_is_refused(self):
+        """Item 1: a run that writes parameters.json checks what it would write by the contract's rules and stops on a
+        breach, the file left as it was; a write that keeps them goes ahead."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(self.pj, pj); before = open(pj).read()
+        with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'assumed'})
+        self.assertIn('model.sentenceFigure.melbourne: a value whose standing is assumed must be null', str(e.exception))
+        self.assertIn('breaks the contract', str(e.exception)); self.assertEqual(open(pj).read(), before)
+        with self.assertRaises(SystemExit): Pm._entry(tmp, 'stationsMissing', 'melbourne', {'value': [{'station': 'P'}], 'reach': 400, 'src': 's', 'standing': 'assumed'})
+        self.assertEqual(open(pj).read(), before)
+        Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne'], {'value': 1.6, 'src': 's', 'standing': 'computed'})
+        self.assertEqual(Pm.contract_breaches(pj), [])
+
+    def test_a_run_that_writes_stops_on_a_parameters_file_that_breaks_the_contract(self):
+        """Item 1: a run that writes (--parameters, or the write stage) stops before it reads anything where parameters.json
+        breaks the contract, so a write cannot pass while its parameters file does not; a run that writes nothing goes on."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import trips as Tr
+        M = importlib.import_module('model')
+        from modellib import params as Pm
+        P = json.load(open(self.pj)); P['model']['sentenceFigure']['melbourne']['standing'] = 'assumed'     # the kept figure as a value marked assumed
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bad = os.path.join(tmp, 'parameters.json'); json.dump(P, open(bad, 'w'))
+        key = M.pair_key
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        for stage, parameters, seed, stops in (('all', False, 1, True), ('write', False, 1, True), ('fit', True, 1, True), ('all', True, 2, True), ('fit', False, 1, False), ('week', False, 3, False)):
+            order = []
+            rep, seen = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[(Pm, 'path_of', lambda root=None: bad), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
+                                                                             (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            if stops:
+                self.assertIsInstance(rep, SystemExit, (stage, parameters)); self.assertEqual(order, [], (stage, parameters))
+                self.assertIn('model.sentenceFigure.melbourne: a value whose standing is assumed must be null', str(rep)); self.assertIn('breaks the contract', str(rep))
+            else:
+                self.assertEqual(order[:2], ['key', 'ends'], (stage, parameters)); self.assertNotIn('breaks the contract', str(rep))
+
+    def test_a_scale_within_a_tenth_of_its_bound_stands_at_it(self):
+        """Item 2: a form written by a scale a hair inside its bound let the seed decide it. On bake24 Melbourne's riding
+        fitted work at x0.2517 and x0.2618 and recreation at x3.9962 and x3.9295, 0.1% to 4.7% inside a quarter and four,
+        and the fitted form was written; at the bound, as on bake23, the model stood as laid. A scale within 10% of its bound
+        (BOUND_EPS = log 1.1) stands at it: bake24's Melbourne riding is written as laid on both seeds, and every other form
+        bake24 wrote stays (d31/bounds31.py)."""
+        import re
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        self.assertAlmostEqual(F.BOUND_EPS, np.log(1.1), 12)
+        R = NS(fitted=[NS(kind='cells', key='ride.work'), NS(kind='cells', key='ride.errands'), NS(kind='cells', key='ride.recreation')])
+        at = lambda s: F.at_bound(R, 'fit', F.scales(R, 'fit', s))
+        self.assertEqual(at([0.2517, 1.1998, 3.9962]), ['ride.work', 'ride.recreation'])        # bake24, Melbourne, seed 1
+        self.assertEqual(at([0.2618, 1.2012, 3.9295]), ['ride.work', 'ride.recreation'])        # seed 2
+        self.assertEqual(at([0.5734, 2.6305, 4.0]), ['ride.recreation'])                       # Sydney, as before
+        self.assertEqual(at([3.637, 0.2749, 1.0]), ['ride.work', 'ride.errands'])             # just inside the margin: 4/1.1 is 3.6364, 1.1 quarters 0.275
+        self.assertEqual(at([3.63, 0.276, 0.274]), ['ride.recreation'])                        # the first two just outside it
+        self.assertEqual(at([3.62, 0.277, 1.0]), [])
+        W_ = NS(fitted=[NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre')])
+        self.assertEqual(F.at_bound(W_, 'centre', F.scales(W_, 'centre', [2.764])), [])        # Melbourne's walks about a centre, x1.45 from four
+        self.assertEqual(F.at_bound(W_, 'beside', F.scales(W_, 'beside', [4.0, 2.7015])), ['walk.amenity'])
+        mel = {'laid': {'withinTwo': 19, 'rmsLog': 1.5074}, 'level': {'withinTwo': 17, 'rmsLog': 1.5599}, 'fit': {'withinTwo': 20, 'rmsLog': 1.4343}}
+        self.assertEqual(F.choose(mel, {'laid': [], 'level': [], 'fit': at([0.2517, 1.1998, 3.9962])}), 'laid')
+        self.assertEqual(F.choose(mel, {'laid': [], 'level': at([0.8498] * 3), 'fit': []}), 'fit')       # level, x0.85, is far inside
+        c = Pm.choices()['fitEarnsItsPlace']
+        self.assertIn('within a tenth of it', c['why']); self.assertIn('round eighteen', c['why']); self.assertIn('BOUND_EPS', c['src'])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", c['why'], re.I)); self.assertLessEqual(len(re.findall(r'\bassum', c['why'], re.I)), 1)
+        self.assertEqual(json.load(open(self.pj))['model']['fitEarnsItsPlace'], c)          # the branch's file says what the code does
+
+    def test_a_citys_first_figure_waits_as_pending(self):
+        """Item 1, found by the run's check: in a city without a kept figure the first seed's --parameters run recorded
+        sentenceFigure as computed with a null value and neither why nor fallback, which the contract refuses. The figure
+        waits for the second seed as the contract's pending value does: null, with why and fitBy; the second seed's run
+        keeps it, computed, as before."""
+        import re
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json')
+        P = json.load(open(self.pj)); P['model']['sentenceFigure'].pop('melbourne'); json.dump(P, open(pj, 'w'))
+        bake = {'network': 'test', 'city': 'test', 'code': 'sha256:000000000000'}
+        Pm.record_seed('melbourne', 1, 1.46, bake, tmp)
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing'], set(e['seeds'])), (None, 'pending', {'1'})); self.assertNotIn('fallback', e)
+        self.assertIn('second seed', e['why']); self.assertIn('workstream M', e['fitBy']); self.assertEqual(Pm.contract_breaches(pj), [])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'] + ' ' + e['fitBy'], re.I))
+        self.assertIsNone(Pm.kept_figure('melbourne', tmp))
+        Pm.record_seed('melbourne', 2, 1.54, bake, tmp, first=1)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne']['standing'], 'pending')
+        Pm.record_figure('melbourne', 1.5, 1.5, bake | {'seeds': [1, 2]}, tmp)
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing'], set(e['seeds'])), (1.5, 'computed', {'1', '2'})); self.assertNotIn('why', e); self.assertNotIn('fitBy', e)
+        Pm.record_seed('melbourne', 1, 1.7, bake | {'code': 'sha256:111111111111'}, tmp)    # a kept figure stays computed under a new pair
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing']), (1.5, 'computed')); self.assertNotIn('why', e)
+
+
+def fwd_test(lon, lat):
+    """A grid's (lon, lat) -> (x, y) for the tests: a hundred-thousandth of a degree a metre."""
+    return np.asarray(lon, float) * 1e5, np.asarray(lat, float) * 1e5
+
+
+def ptv_zip(path, parts):
+    """Transport Victoria's GTFS schedule, small: a zip of folders, each with its google_transit.zip of stops.txt rows
+    (stop_id, stop_name, stop_lat, stop_lon, location_type, parent_station, platform_code); the trains' two always."""
+    import io, zipfile
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    cols = ('stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station', 'platform_code')
+    with zipfile.ZipFile(path, 'w') as Z:
+        for part, rows in ({'1': [], '2': []} | parts).items():
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, 'w') as z: z.writestr('stops.txt', '\ufeff' + ','.join(cols) + '\n' + ''.join(','.join(str(r.get(c, '')) for c in cols) + '\n' for r in rows))
+            Z.writestr(f'{part}/google_transit.zip', b.getvalue())
+
+
+def osm_pbf(path, nodes, relations):
+    """An extract, small: nodes {id: ((lon, lat), tags)}, relations {id: (members [(type, ref, role)], tags)}."""
+    import osmium
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path): os.remove(path)
+    w = osmium.SimpleWriter(path)
+    for i, (ll, tags) in sorted(nodes.items()): w.add_node(osmium.osm.mutable.Node(id=i, location=ll, tags=tags, version=1))
+    for i, (mem, tags) in sorted(relations.items()): w.add_relation(osmium.osm.mutable.Relation(id=i, members=mem, tags=tags, version=1))
+    w.close()
+
+
+class RoundNineteen(unittest.TestCase):
+    """The orchestrator's round nineteen (11 December 2026), on the review of bake24 and round eighteen."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)          # the worktree's file is never written
+
+    def root_with(self, how=None):
+        """A root whose parameters.json is the branch's, changed by `how`, written as JSON text (ensure_ascii, as json.dump)."""
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        P = json.load(open(self.pj))
+        if how: how(P)
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); json.dump(P, open(pj, 'w'), indent=1); os.chmod(pj, 0o640)
+        return tmp, pj
+
+    def test_a_write_is_checked_by_validate_ts_before_it_is_put_in_place(self):
+        """Item 3: the reviewer's inputs on which round eighteen's Python copy passed what the contract refuses (weather an
+        object or a string, a rhythm's days null, rhythms a string, a src that is a byte-order mark), and one it refused that
+        the contract keeps (a src that is U+0085). A write goes to a temporary file beside parameters.json, validate.ts reads
+        it, and it is put in place only if it passes, with the file's mode; a refused write leaves the file and no other."""
+        from modellib import params as Pm
+        self.assertFalse(hasattr(Pm, 'breaches'))                         # one checker: the Python copy is gone
+        good = {'value': 1.6, 'src': 's', 'standing': 'computed'}
+        def rhythm_null(P): P['rhythms'][sorted(P['rhythms'])[0]] = None
+        def bom(P): P['speed']['walk']['mean']['src'] = '﻿'
+        for name, how in (('weather an object', lambda P: P.__setitem__('weather', {'0': P['weather'][0]})), ('weather a string', lambda P: P.__setitem__('weather', 'rain')),
+                          ("a rhythm's days null", rhythm_null), ('rhythms a string', lambda P: P.__setitem__('rhythms', 'flat')), ('a src a byte-order mark', bom)):
+            tmp, pj = self.root_with(how); before = open(pj, 'rb').read()
+            with self.assertRaises(SystemExit, msg=name) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', good)
+            self.assertIn('breaks the contract: validate.ts', str(e.exception), name); self.assertEqual(open(pj, 'rb').read(), before, name)
+            self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'], name)
+        self.assertIn('speed.walk.mean: no src', str(e.exception))
+        tmp, pj = self.root_with(lambda P: P['speed']['walk']['mean'].__setitem__('src', '\x85'))
+        Pm._entry(tmp, 'sentenceFigure', 'melbourne', good)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne'], good); self.assertEqual(os.stat(pj).st_mode & 0o777, 0o640)
+        self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json']); self.assertEqual(Pm.contract_breaches(pj), [])
+
+    def test_a_number_json_cannot_carry_is_never_written(self):
+        """Item 3: record_seed with an infinite figure wrote "figure": Infinity, which JSON.parse refuses, and a NaN was
+        stopped only because NaN is not equal to itself. The file is written with allow_nan off: the run stops and says so."""
+        from modellib import params as Pm
+        bake = {'network': 'test', 'city': 'test', 'code': 'sha256:000000000000'}
+        for v in (float('inf'), float('-inf'), float('nan')):
+            tmp, pj = self.root_with(); before = open(pj, 'rb').read()
+            with self.assertRaises(SystemExit) as e: Pm.record_seed('melbourne', 1, v, bake, tmp)
+            self.assertIn('a number JSON cannot carry', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+            self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'])
+
+    def test_without_node_the_run_stops_and_says_so(self):
+        """Item 3: the check needs node and tsx. Where node is not on the path, or tsx is missing, a write stops and says so,
+        the file as it was, and a run that writes stops before it reads anything."""
+        import importlib
+        from unittest import mock
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm, trips as Tr
+        tmp, pj = self.root_with(); before = open(pj, 'rb').read()
+        with mock.patch.object(Pm.shutil, 'which', lambda *a, **k: None):
+            with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+            self.assertIn('node is not on the path', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+            M = importlib.import_module('model'); order = []
+            rep, _ = TheBakesPieces('test_run_hands_on_what_its_pieces_make').fake_run('all', modes=('walk', 'ride'), more=[
+                (M, 'pair_key', lambda *a, **k: order.append('key')), (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            self.assertIsInstance(rep, SystemExit); self.assertIn('node is not on the path', str(rep)); self.assertEqual(order, [])
+        with mock.patch.object(Pm, 'TSX', os.path.join(tmp, 'tsx')):
+            with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+            self.assertIn('is missing (npm install)', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+        self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'])
+
+    def test_a_run_reads_its_parameters_file_with_validate_ts(self):
+        """Item 3: a run that writes checks parameters.json with validate.ts before it reads anything: weather as an object,
+        which Python's json reads and round eighteen's copy passed, stops it; a run that writes nothing goes on."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm, trips as Tr
+        M = importlib.import_module('model'); tmp, pj = self.root_with(lambda P: P.__setitem__('weather', {'0': P['weather'][0]}))
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); key = M.pair_key
+        for stage, parameters, seed, stops in (('all', False, 1, True), ('fit', True, 1, True), ('fit', False, 1, False)):
+            order = []
+            rep, _ = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[
+                (Pm, 'path_of', lambda root=None: pj), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
+                (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            if stops: self.assertIsInstance(rep, SystemExit, stage); self.assertIn('breaks the contract: validate.ts', str(rep)); self.assertEqual(order, [])
+            else: self.assertEqual(order[:2], ['key', 'ends']); self.assertNotIn('breaks the contract', str(rep))
+
+    def test_sydneys_stop_targets_never_read_vista(self):
+        """Item 4, V7: the key reads VISTA's waves for Melbourne alone (round seventeen, mend 1), and so must the stops' targets:
+        a mutant reading VISTA for every city survived. Sydney's walks to stops take their targets from its survey's mean leg
+        whatever VISTA's folder holds; Melbourne's take VISTA's."""
+        from unittest import mock
+        from types import SimpleNamespace as NS
+        from modellib import legs as Lg
+        calls = []; fake = {c: {'meanM': 999.0, 'legs': 10, 'waves': ['2023-24']} for c in ('rail', 'tram', 'bus')}
+        S = NS(day=lambda what: np.array([100.0, 50.0, 20.0]), cls=np.array(['rail', 'tram', 'bus'])); P = json.load(open(self.pj))
+        with mock.patch.object(Lg, 'vista_access', lambda d: calls.append(d) or fake):
+            syd = Lg.targets(NS(city='sydney', stops=S), P, ROOT); mel = Lg.targets(NS(city='melbourne', stops=S), P, ROOT)
+        self.assertEqual(len(calls), 1); self.assertEqual(Lg.VISTA_CITIES, ('melbourne',))
+        self.assertTrue(all(w.startswith("the Household Travel Survey's mean walking leg in Greater Sydney") for _, w in syd.values()), syd)
+        self.assertTrue(all(m != 999.0 for m, _ in syd.values()))
+        self.assertEqual({c: m for c, (m, _) in mel.items()}, {'rail': 999.0, 'tram': 999.0, 'bus': 999.0}); self.assertIn('VISTA 2023-24', mel['rail'][1])
+
+    def test_the_inputs_key_names_each_file_with_its_city(self):
+        """Item 4, E5: the inputs' key digests each file of shared/movement under its city and name ('melbourne/counts.json'
+        beside 'sydney/counts.json'); a mutant naming a file without its city survived, the order of pair_files telling the two
+        apart today. The key is the frame, each file the city's run reads by its city and name with its content, then the
+        settings of parameters.json."""
+        import hashlib, importlib
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        for city in ('melbourne', 'sydney'):
+            h = hashlib.sha256()
+            def put(name, obj): h.update(name.encode()); h.update(b'\0'); h.update(json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()); h.update(b'\0')
+            def read(*p):
+                f = os.path.join(ROOT, 'shared', *p)
+                return json.load(open(f, encoding='utf-8')) if os.path.exists(f) else None
+            c = read('cities', city + '.json') or {}; put('frame', {'center': c.get('center'), 'bounds': c.get('bounds')})
+            names = [f'{cc}/{f}' for cc, f in M.pair_files(city)]
+            for cc, f in M.pair_files(city): put(f'{cc}/{f}', read('movement', cc, f))
+            put('parameters.json', Pm.settings(ROOT))
+            self.assertEqual(M.inputs_version(city, ROOT), 'sha256:' + h.hexdigest()[:12], city)
+            self.assertIn('melbourne/counts.json', names); self.assertEqual(len(set(names)), len(names))
+        self.assertIn('sydney/counts.json', names)
+
+    def doors_city(self, entries=None, feeds=None, net_path=True, sfile=None, timetable=True):
+        """A 1 km grid (21 x 21 nodes, 50 m apart, a node's key its number) with five rail stops and a bus stop. A (500, 500)
+        has three doors, one 707 m off at (0, 0); Town Hall's door, of an entry no stop has, lies 212 m from A at (650, 350).
+        W is a wharf's timetable stop, its entry (a wharf group's) found by S's feeds; C has no entry; Big has 13 doors; Gone's
+        entry lists a key the network lacks and a node off the walking network (20, its links a road's). Marks: every door, a
+        node beside C and one at Gone, the bus stop's. The network's keys are 32 bits and collide: node 5, 559 m from A, carries the
+        key of A's door 262 (Melbourne's city10 has 1,688 such keys, Ginifer Station's among them, a door 62.5 km off). The
+        timetable lists A's two platforms, their middle at (550, 500), and none of the others' (round nineteen, item 2)."""
+        from types import SimpleNamespace as NS
+        net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)
+        net.ntype[[216, 262, 0, 160, 359, 270] + list(range(428, 441))] = 1; net.ntype[81] = 3; net.ntype[110] = 2
+        net.d[(net.a == 20) | (net.b == 20), 1] &= np.uint8(0xFF ^ N.WALK); net.nkey = np.array(net.nkey); net.nkey[5] = 262
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bake = os.path.join(tmp, 'city'); os.makedirs(bake)
+        os.makedirs(os.path.join(tmp, 'shared', 'movement', 'melbourne'))
+        if timetable: ptv_zip(os.path.join(tmp, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip'), {'2': [          # A's two platforms, their middle (550, 500)
+            {'stop_id': '901', 'stop_lat': 0.0045, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '1'},
+            {'stop_id': '902', 'stop_lat': 0.0055, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '2'}]})
+        entries = entries if entries is not None else [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
+                                                         {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
+        json.dump(entries, open(os.path.join(bake, 'stations.json'), 'w'))
+        json.dump({'stations': sfile or [{'id': 'grp', 'feeds': feeds if feeds is not None else [{'ids': ['2000212', '2000215']}]}]}, open(os.path.join(tmp, 'shared', 'movement', 'melbourne', 'stations.json'), 'w'))
+        S = NS(id=np.array(['vic:rail:AAA', '2000212', 'vic:rail:CCC', 'vic:rail:BIG', 'vic:rail:GON', 'b1']), name=np.array(['A', 'W', 'C', 'Big', 'Gone', 'b']),
+               cls=np.array(['rail'] * 5 + ['bus']), kind=np.array(['station', 'wharf', 'station', 'station', 'station', 'stop']), xy=np.array([[500.0, 500.0], [900.0, 100.0], [100.0, 900.0], [700.0, 1000.0], [900.0, 600.0], [250.0, 250.0]]))
+        G = A.Graph(net, 'walk', 'metric')
+        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=bake if net_path else None, root=tmp, city='melbourne',
+                  ends=NS(grid=NS(fwd=fwd_test)))
+
+    def test_a_station_joins_at_its_own_doors(self):
+        """Item 1: loads.stop_joins joined a rail stop at up to twelve nodes marked as any station's within 400 m; on city10 a
+        third of Flinders Street's riders started at Town Hall Station's entrance, which the model has no station for. A
+        station joins at the nodes the bake's stations.json lists for its entry, whatever their distance, and at no other: A
+        leaves by its three doors and never by Town Hall's, 212 m off; a wharf's timetable stop by its wharf's entry, found by
+        S's feeds; Big by all 13 of its doors. A station without an entry, or whose entry's nodes the network lacks, joins by
+        the 400 m rule and is named (without_doors). A bus stop joins as before."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.doors_city()
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); got = [sorted(int(x) for x in r if x >= 0) for r in n]
+        self.assertEqual(got, [[0, 216, 262], [81], [359], list(range(428, 441)), [270]])
+        self.assertEqual(n.shape[1], 13); self.assertTrue(np.all(np.isfinite(c[n >= 0]))); self.assertTrue(np.all(np.isinf(c[n < 0])))
+        self.assertNotIn(5, Ld.station_doors(inp)[0].tolist())          # a key two nodes share: the one nearest the stop
+        self.assertEqual(Ld.without_doors(inp, range(6)), ['C', 'Gone'])
+        self.assertEqual([int(x) for x in Ld._stop_attach(inp, NS(cls='bus'), [5])[0][0] if x >= 0], [110])
+        old = self.doors_city(net_path=False)                    # the bake listing no doors: every station by the 400 m rule
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(old, NS(cls='rail'), [0])[0][0] if x >= 0), [160, 216, 262])
+        self.assertEqual(Ld.without_doors(old, range(6)), ['A', 'Big', 'C', 'Gone', 'W'])
+        one = self.doors_city(); self.assertEqual(sorted(int(x) for x in Ld._stop_attach(one, NS(cls='rail'), [0])[0][0] if x >= 0), [0, 216, 262])     # alone, as among others
+        two = [{'id': 'grp', 'nodes': [420]}, {'id': 'grp2', 'nodes': [421]}]          # two wharf groups, far from W
+        one = self.doors_city(entries=two, sfile=[{'id': 'grp', 'feeds': [{'ids': ['2000212']}]}, {'id': 'grp2', 'feeds': [{'ids': ['2000215']}]}])
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(one, NS(cls='rail'), [1])[0][0] if x >= 0), [420])
+        amb = self.doors_city(entries=two, sfile=[{'id': 'grp', 'feeds': [{'ids': ['2000212']}]}, {'id': 'grp2', 'feeds': [{'ids': ['2000212']}]}])
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(amb, NS(cls='rail'), [1])[0][0] if x >= 0), [81, 160])      # two entries claim it: the rule
+        self.assertIn('W', Ld.without_doors(amb, range(6)))
+
+    def test_the_doors_are_keyed(self):
+        """Item 1: a stops component's loads, the people its stops set down and its decay rest on the doors: joins_key moves
+        when a stop's entry lists other nodes, and stands when an entry no stop has changes; a bus or tram component's
+        is empty. S's stations.json, which the run now reads for a wharf's entry, is among the files the pair's key reads."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        rail, bus = NS(cls='rail', kind='stops'), NS(cls='bus', kind='stops')
+        k0 = Ld.joins_key(self.doors_city(), rail); self.assertEqual(Ld.joins_key(self.doors_city(), bus), [])
+        base = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
+                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
+        self.assertEqual(Ld.joins_key(self.doors_city(entries=base), rail), k0)
+        self.assertEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [161]} if e['id'] == 'vic:rail:TTT' else {}) for e in base]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [216, 262]} if e['id'] == 'vic:rail:AAA' else {}) for e in base]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.doors_city(feeds=[{'ids': ['2000215']}]), rail), k0)       # the wharf's stop no longer in its feeds
+        self.assertIn(('melbourne', 'stations.json'), M.pair_files('melbourne')); self.assertIn(('sydney', 'stations.json'), M.pair_files('sydney'))
+        # the decays: model.calibrations finds a rail decay afresh when the doors move, and reads it again when they stand
+        calls = []; tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        comp = NS(key='walk.rail', kind='stops', cls='rail', mode='walk', describe=lambda: {'key': 'walk.rail'})
+        fakes = [(M.Ld, 'inputs_key', lambda inp, mode: 'i'), (M.Ld, 'mass_key', lambda inp, c: 'm'), (M.Ld, 'draws', lambda inp, c: 'd'),
+                 (M.Lg, 'targets', lambda inp, P, root: {}), (M.N, 'work_dir', lambda city, root=None: tmp),
+                 (M, 'calibrate', lambda inp, c, P, root, T=None: calls.append(1) or {'walk.rail': 4.0})]
+        saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
+        try:
+            for o, n, f in fakes: setattr(o, n, f)
+            for entries in (base, base, [e | ({'nodes': [216]} if e['id'] == 'vic:rail:AAA' else {}) for e in base]):
+                inp = self.doors_city(entries=entries); inp.stamp = lambda: ['s']; M.calibrations(inp, [comp])
+        finally:
+            for o, n, f in saved: setattr(o, n, f)
+        self.assertEqual(len(calls), 2)
+
+    def rail_city(self, root, doors):
+        """RoundSixteen's city of stops with a rail station at (200, 200) and Town Hall's door, of an entry no stop has, 71 m
+        from it at (150, 150); the station's own door at (400, 400), 283 m off, or none (doors None: the 400 m rule). The map
+        lists the station's two train stop positions in its stop area, their middle at (250, 225) (round nineteen, item 2)."""
+        from types import SimpleNamespace as NS
+        from modellib import components as Cm
+        inp = RoundSixteen.stop_city(root); S = inp.stops; inp.ends.grid = NS(fwd=fwd_test)
+        osm_pbf(os.path.join(root, '.geo', 'sydney', 'osm', 'city.osm.pbf'), {1: ((0.0025, 0.002), {'railway': 'stop', 'train': 'yes', 'name': 'R'}),
+                                                                             2: ((0.0025, 0.0025), {'railway': 'stop', 'train': 'yes', 'ref': '2000402'})},
+                {7: ([('n', 1, 'stop'), ('n', 2, 'stop')], {'public_transport': 'stop_area'})})
+        inp.net.ntype = np.zeros(len(inp.net.nx), np.uint8); inp.net.ntype[[30, 80]] = 1
+        xy = np.vstack([S.xy, [[200.0, 200.0]]]); day = S.day
+        inp.stops = NS(xy=xy, cls=np.append(S.cls, 'rail'), id=np.array(['b1', 'b2', 't1', 'b3', 'vic:rail:RRR']), name=np.array(['b1', 'b2', 't1', 'b3', 'R']),
+                       kind=np.array(['stop', 'stop', 'stop', 'stop', 'station']),
+                       day=lambda what: np.append(day(what), 900.0 if what == 'alight' else 600.0),
+                       band=lambda what, b: np.append(day(what), 900.0 if what == 'alight' else 600.0) / 10.0)
+        bake = os.path.join(root, 'city'); os.makedirs(bake, exist_ok=True); inp.net_path = bake
+        json.dump([{'id': 'vic:rail:TTT', 'nodes': [30]}] + ([{'id': 'vic:rail:RRR', 'nodes': doors}] if doors else []), open(os.path.join(bake, 'stations.json'), 'w'))
+        comps = {c.key: c for c in Cm.components('sydney')}
+        inp.stop_walks = {'bus': (comps['walk.bus'], 4.0), 'tram': (comps['walk.tram'], 3.0), 'rail': (comps['walk.rail'], 2.0)}
+        inp.k = {'walk.bus': 2, 'walk.tram': 1, 'walk.rail': 1}
+        return inp, comps['walk.rail']
+
+    def test_the_people_set_down_and_the_walks_leave_by_the_stations_doors(self):
+        """Item 1, in the pieces that join stops: the people a station sets down are placed from its own door (set_down,
+        stop_shares), its walks to and from trains begin there (load), and both are laid afresh when the bake lists other
+        doors for it and read from the cache when it lists the same; the report names a station joined by the 400 m rule."""
+        from unittest import mock
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        own, rc = self.rail_city(root, [80]); placed = own.set_down()
+        rule, _ = self.rail_city(tempfile.mkdtemp(dir=root), None); by_rule = rule.set_down()
+        self.assertGreater(float(placed[3, 3]), float(by_rule[3, 3])); self.assertLess(float(placed[1, 1]), float(by_rule[1, 1]))
+        again, _ = self.rail_city(root, [80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): np.testing.assert_array_equal(again.set_down(), placed)
+        other, _ = self.rail_city(root, [30, 80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): other.set_down()
+        L, info = Ld.load(own, rc, beta=2.0); self.assertEqual(info['withoutDoors'], [])
+        a = np.asarray(L, np.float64).sum(2); out80 = a[(own.net.a == 80), 0].sum() + a[(own.net.b == 80), 1].sum()
+        out30 = a[(own.net.a == 30), 0].sum() + a[(own.net.b == 30), 1].sum()
+        self.assertEqual(out30, 0.0)
+        again, _ = self.rail_city(root, [80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): Ld.load(again, rc, beta=2.0)
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): Ld.load(self.rail_city(root, [30, 80])[0], rc, beta=2.0)
+        self.assertEqual(Ld.load(rule, rc, beta=2.0)[1]['withoutDoors'], ['R'])
+        # the decay is found on the walks from the station's own door (calibrate_stops)
+        class Stop(Exception): pass
+        seen = []
+        def run(G, O_xy, O_att, *a, **k): seen.append([sorted(int(x) for x in r if x >= 0) for r in O_att[0]]); raise Stop
+        for inp in (self.rail_city(root, [80])[0], rule):
+            with mock.patch.object(Ld.A, 'run', run), self.assertRaises(Stop): Ld.calibrate_stops(inp, rc, 700.0, 'mean')
+        self.assertEqual(seen, [[[80]], [[30, 80]]])
+        self.assertGreater(out80, 1000.0)      # every walk to and from its trains, 150 a band on seven bands
+
+
+class RoundNineteenPrice(unittest.TestCase):
+    """The orchestrator's decision on round nineteen's measure (11 December 2026): build C2. Each door a station's riders
+    leave by costs the straight line from the platforms' middle to it times the detour ratio; the platforms are the
+    timetable's in Melbourne and the map's stop positions in Sydney, both named in parameters.json; the decay is found
+    afresh, and the report gives each station's split among its doors."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)          # the worktree's file is never written
+
+    def stops(self, ids, xy, kind=None, names=None):
+        from types import SimpleNamespace as NS
+        return NS(id=np.array(ids), name=np.array(names or ids), cls=np.array(['rail'] * len(ids)), kind=np.array(kind or ['station'] * len(ids)),
+                  xy=np.array(xy, float))
+
+    def test_melbournes_platforms_are_the_timetables(self):
+        """A station's platforms are the regional and metropolitan trains' stops of location type 0 with a platform code
+        whose id or parent station is among its feeds' ids, one row an id: a replacement bus's, an uncoded row, an entrance,
+        a tram's folder and another station's platform are left out. They are cached, and read again when the file
+        changes."""
+        from unittest import mock
+        from modellib import platforms as Pf
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); z = os.path.join(root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip')
+        p = lambda i, lat, lon, parent='vic:rail:AAA', code='1', lt=0: {'stop_id': i, 'stop_lat': lat, 'stop_lon': lon, 'location_type': lt, 'parent_station': parent, 'platform_code': code}
+        parts = {'1': [p('vic:rail:AAA', 0.005, 0.005, parent='', code='', lt=1), p('901', 0.0045, 0.0055), p('902', 0.009, 0.009, code=''),
+                       p('903', 0.009, 0.001, code='Replacement bus'), p('904', 0.001, 0.009, lt=2), p('906', 0.002, 0.002, parent='vic:rail:ZZZ')],
+                 '2': [p('901', 0.0045, 0.0055), p('905', 0.0055, 0.0055, code='2')],
+                 '3': [p('907', 0.0001, 0.0001)]}
+        ptv_zip(z, parts)
+        S = self.stops(['vic:rail:AAA', 'vic:rail:QQQ', 'vic:rail:NNN'], [[500.0, 500.0], [200.0, 200.0], [900.0, 900.0]])
+        feeds = {'vic:rail:AAA': ['vic:rail:AAA'], 'vic:rail:QQQ': ['906']}
+        got = Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        self.assertEqual(sorted(got), [0, 1])
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[550.0, 450.0], [550.0, 550.0]])
+        np.testing.assert_allclose(Pf.middle(got[0]), [550.0, 500.0]); np.testing.assert_allclose(got[1], [[200.0, 200.0]])
+        with mock.patch.object(Pf, 'read_ptv', side_effect=AssertionError('read again')):
+            again = Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        np.testing.assert_allclose(sorted(again[0].tolist()), sorted(got[0].tolist()))
+        parts['2'][1] = p('905', 0.0065, 0.0055, code='2'); ptv_zip(z, parts)
+        st = os.stat(z); os.utime(z, ns=(st.st_atime_ns, st.st_mtime_ns + 1000))
+        np.testing.assert_allclose(Pf.middle(Pf.platforms('melbourne', root, S, feeds, fwd_test)[0]), [550.0, 550.0])
+        os.remove(z)
+        with self.assertRaises(SystemExit) as e: Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        self.assertIn('ptv-gtfs.zip', str(e.exception))
+        self.assertEqual(Pf.platforms('boston', root, S, feeds, fwd_test), {})
+
+    def test_sydneys_platforms_are_the_maps_stop_positions(self):
+        """A station's platforms are the train and metro stop positions (railway=stop) its stop areas list in the role
+        `stop`, named or with a ref, a stop area's belonging to the station nearest their mean within 400 m: a light rail's
+        stop position, one in another role, a platform, a stop position bare of name and ref (Metro West's, being built)
+        and one in no stop area are left out; a stop area 400 m or more from every station belongs to none, and a wharf
+        takes none."""
+        from modellib import platforms as Pf
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        stop = lambda lon, lat, **k: ((lon, lat), {'railway': 'stop', 'name': 'Town Hall'} | k)
+        nodes = {1: stop(0.0025, 0.002, train='yes'), 2: stop(0.0025, 0.0025, subway='yes'), 3: stop(0.003, 0.003, light_rail='yes', train='yes'),
+                 4: stop(0.001, 0.001, train='yes'), 5: ((0.0015, 0.0015), {'public_transport': 'platform', 'train': 'yes', 'name': 'Town Hall'}),
+                 6: stop(0.0062, 0.002, train='yes'), 7: stop(0.0022, 0.0022, train='yes'), 8: stop(0.009, 0.0095, train='yes'), 9: stop(0.0015, 0.002, train='yes', ref='2000403'),
+                 10: ((0.002, 0.0015), {'railway': 'stop', 'subway': 'yes'})}           # bare, as the map draws Metro West's stations, being built
+        rels = {11: ([('n', 1, 'stop'), ('n', 2, 'stop'), ('n', 3, 'stop'), ('n', 4, 'platform'), ('n', 5, 'stop'), ('n', 10, 'stop')], {'public_transport': 'stop_area'}),
+                12: ([('n', 6, 'stop')], {'public_transport': 'stop_area'}), 13: ([('n', 8, 'stop')], {'public_transport': 'stop_area'}),
+                14: ([('n', 1, 'stop'), ('n', 9, 'stop')], {'public_transport': 'stop_area'}), 15: ([('n', 7, 'stop')], {'public_transport': 'stop_area_group'})}
+        osm_pbf(os.path.join(root, '.geo', 'sydney', 'osm', 'city.osm.pbf'), nodes, rels)
+        S = self.stops(['200070', '2000441'], [[200.0, 200.0], [900.0, 900.0]], kind=['station', 'wharf'])
+        got = Pf.platforms('sydney', root, S, {}, fwd_test)
+        self.assertEqual(sorted(got), [0])
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[150.0, 200.0], [250.0, 200.0], [250.0, 250.0]])
+        S2 = self.stops(['200070'], [[600.0, 200.0]])           # 12's stop (620, 200) and 11's mean (250, 225), 352 m off, within 400 m; 14's (200, 200) at 400 m, beyond
+        got = Pf.platforms('sydney', root, S2, {}, fwd_test)
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[250.0, 200.0], [250.0, 250.0], [620.0, 200.0]])
+        self.assertEqual(Pf.platforms('sydney', root, self.stops(['x'], [[2000.0, 2000.0]]), {}, fwd_test), {})
+
+    def test_a_door_costs_the_walk_from_its_platforms(self):
+        """Each door the bake lists for a station costs the straight line from its platforms' middle to the door times the
+        detour ratio (1.15, parameters.json's reach.betweenness.detour); a station whose platforms the source lacks is
+        priced from its point and named; a join of the 400 m rule, and a bus stop's, stays free, and a join the pool gives
+        beside the doors (a station whose doors all lie off it joins it as a cell does) keeps its own cost. The platforms
+        are read once a run. The source missing stops the run where a station has doors."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        P = json.load(open(self.pj)); self.assertEqual(Ld.DOOR_DETOUR, P['reach']['betweenness']['detour']['value'])
+        inp = RoundNineteen.doors_city(self); net = inp.net
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
+        at = {0: (550.0, 500.0), 1: (900.0, 100.0), 3: (700.0, 1000.0), 4: (900.0, 600.0)}          # A from its platforms; W and Big from their points
+        for r, m in at.items():
+            k = n[r] >= 0
+            np.testing.assert_allclose(c[r, k], 1.15 * np.hypot(net.nx[n[r, k]] - m[0], net.ny[n[r, k]] - m[1]), rtol=1e-12, err_msg=str(r))
+        self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+        self.assertTrue(np.all(c[2][n[2] >= 0] == 0.0))           # C by the 400 m rule
+        self.assertEqual(Ld.from_point(inp, range(6)), ['Big', 'W']); self.assertEqual(Ld.from_point(inp, [0, 2]), [])
+        self.assertTrue(np.all(Ld._stop_attach(inp, NS(cls='bus'), [5])[1][0][:1] == 0.0))
+        pool = RoundNineteen.doors_city(self); G = pool.graph('walk'); real = G.attach_marked
+        def beside(xy, marked, reach, **k):
+            nodes, cost = real(xy, marked, reach, **k)
+            if np.isinf(reach): nodes[0, -1], cost[0, -1] = 5, 37.0          # a join of the pool's, beside A's doors
+            return nodes, cost
+        with unittest.mock.patch.object(G, 'attach_marked', beside): n2, c2 = Ld._stop_attach(pool, NS(cls='rail'), [0])
+        self.assertEqual(float(c2[0][n2[0] == 5][0]), 37.0); self.assertAlmostEqual(float(c2[0][n2[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+        with unittest.mock.patch.object(Ld.Pf, 'platforms', wraps=Ld.Pf.platforms) as P:
+            once = RoundNineteen.doors_city(self); Ld._stop_attach(once, NS(cls='rail'), [0, 1, 2, 3, 4]); Ld.joins_key(once, NS(cls='rail', kind='stops'))
+            Ld.from_point(once, range(6)); Ld._stop_attach(once, NS(cls='rail'), [0])
+        self.assertEqual(P.call_count, 1)
+        bare = RoundNineteen.doors_city(self, timetable=False)
+        with self.assertRaises(SystemExit) as e: Ld._stop_attach(bare, NS(cls='rail'), [0])
+        self.assertIn('ptv-gtfs.zip', str(e.exception))
+        Ld._stop_attach(RoundNineteen.doors_city(self, timetable=False, net_path=False), NS(cls='rail'), [0])      # without doors the source is never read
+
+    def test_the_price_is_keyed(self):
+        """A stops component's joins_key, on which its loads, the people its stops set down and its decay rest, moves with
+        the platforms' middle and with a station's platforms going missing, and stands when they stand."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        rail = NS(cls='rail', kind='stops')
+        a = RoundNineteen.doors_city(self); k0 = Ld.joins_key(a, rail)
+        self.assertEqual(Ld.joins_key(RoundNineteen.doors_city(self), rail), k0)
+        self.assertIn(Ld.DOOR_DETOUR, k0)
+        moved = RoundNineteen.doors_city(self); z = os.path.join(moved.root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip')
+        ptv_zip(z, {'2': [{'stop_id': '901', 'stop_lat': 0.0045, 'stop_lon': 0.0056, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '1'},
+                          {'stop_id': '902', 'stop_lat': 0.0055, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '2'}]})
+        self.assertNotEqual(Ld.joins_key(moved, rail), k0)
+        gone = RoundNineteen.doors_city(self); ptv_zip(os.path.join(gone.root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip'), {'2': []})
+        self.assertNotEqual(Ld.joins_key(gone, rail), k0); self.assertEqual(Ld.from_point(gone, range(6)), ['A', 'Big', 'W'])
+
+    def test_the_lay_keeps_where_each_walk_begins(self):
+        """assign.run with firsts: each origin's trips by the node its join leads to. They sum to what the origin lays, in
+        every column, in one process and in a pool; each node is one of the origin's joins; a join never the cheapest way
+        to anything carries none."""
+        net = grid_net(n=11, step=50.0); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[120.0, 130.0], [380.0, 260.0]]); O = np.array([[300.0, 100.0], [50.0, 200.0]])
+        nodes = np.array([[13, 37, 61, -1], [29, 63, 0, -1]]); cost = np.array([[0.0, 40.0, 90.0, np.inf], [10.0, 0.0, 900.0, np.inf]])
+        D_xy = np.column_stack([net.nx, net.ny]); D = np.ones((len(D_xy), 1)); D_att = (np.arange(len(D_xy))[:, None], np.zeros((len(D_xy), 1)))
+        cols = [dict(o=0, d=0, beta=2.0, reach=800.0), dict(o=1, d=0, beta=1.0, reach=800.0)]
+        for procs in (1, 2):
+            L, st = A.run(G, O_xy, (nodes, cost), O, D_xy, D_att, D, cols, block=200.0, procs=procs, firsts=True, per_origin=True, draws=3)
+            o, nd, v = st['firsts']
+            self.assertEqual(len(set(zip(o.tolist(), nd.tolist()))), len(o))
+            for q in (0, 1):
+                np.testing.assert_allclose(v[o == q].sum(0), st['laidO'][q], rtol=1e-6)
+                self.assertTrue(set(nd[o == q].tolist()) <= set(nodes[q][nodes[q] >= 0].tolist()))
+            self.assertEqual(float(v[(o == 1) & (nd == 0)].sum()), 0.0)          # 900 m dearer than the node beside it
+            self.assertGreater(float(v[(o == 0) & (nd == 37)].sum()), 0.0)
+        L2, st2 = A.run(G, O_xy, (nodes, cost), O, D_xy, D_att, D, cols, block=200.0, procs=1, per_origin=True, draws=3)
+        np.testing.assert_array_equal(L2, L); self.assertNotIn('firsts', st2)
+
+    def test_the_report_gives_each_stations_split(self):
+        """The load of the walks to and from trains records each station's walks a weekday and their split among the nodes
+        they begin at, most first, from its platforms, its point or the 400 m rule; the report's components carry it with
+        the stations priced from their point."""
+        import importlib
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        self.assertIn('doors', M.LOAD_KEYS); self.assertIn('fromPoint', M.LOAD_KEYS); self.assertIn('withoutDoors', M.LOAD_KEYS)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        two, rc = RoundNineteen.rail_city(self, root, [30, 80])
+        L, info = Ld.load(two, rc, beta=2.0)
+        r = info['doors']['vic:rail:RRR']; self.assertEqual((r['name'], r['from']), ('R', 'platforms')); self.assertEqual(info['fromPoint'], [])
+        wk = [k for k, c in enumerate(info['columns']) if c.split('.')[0] in ('night', 'am', 'mid', 'pm', 'eve')]
+        self.assertAlmostEqual(r['walks'], sum(info['trips'][k] for k in wk), delta=0.2)
+        keys = [d[0] for d in r['doors']]; self.assertEqual(sorted(keys), sorted(int(two.net.nkey[x]) for x in (30, 80)))
+        self.assertAlmostEqual(sum(d[2] for d in r['doors']), 1.0, 3); self.assertEqual([d[2] for d in r['doors']], sorted((d[2] for d in r['doors']), reverse=True))
+        dist = {int(two.net.nkey[x]): round(float(np.hypot(two.net.nx[x] - 250.0, two.net.ny[x] - 225.0)), 1) for x in (30, 80)}
+        self.assertEqual({d[0]: d[1] for d in r['doors']}, dist)
+        self.assertEqual(Ld.load(RoundNineteen.rail_city(self, root, [30, 80])[0], rc, beta=2.0)[1]['doors'], info['doors'])         # from the cache
+        rule, _ = RoundNineteen.rail_city(self, tempfile.mkdtemp(dir=root), None)
+        self.assertEqual(Ld.load(rule, rc, beta=2.0)[1]['doors']['vic:rail:RRR']['from'], 'rule')
+        bus = Ld.load(two, two.stop_walks['bus'][0], beta=2.0)[1]; self.assertNotIn('doors', bus)
+
+    def test_the_choice_names_both_sources(self):
+        """parameters.json records the price among the model's choices, the orchestrator's decision with both sources of
+        the platforms and their licences, the detour ratio in its fallback; a file carrying it keeps the contract."""
+        from modellib import params as Pm, loads as Ld
+        c = Pm.choices()['doorPrice']
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertEqual(c['fallback']['detour'], Ld.DOOR_DETOUR)
+        for w in ('ptv-gtfs', 'CC BY 4.0', 'OpenStreetMap', 'ODbL 1.0', "orchestrator's decision"): self.assertIn(w, c['src'])
+        for w in ('Flinders St (South)', '11,514', 'split'): self.assertIn(w, c['why'])
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); P = json.load(open(self.pj)); P['model']['doorPrice'] = c
+        p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
+        self.assertEqual(Pm.contract_breaches(p), [])
+
+    def test_the_timetable_is_among_the_files_the_key_reads(self):
+        """The pair's key reads Melbourne's timetable, from which its platforms come, by its content; Sydney's platforms
+        come from the extract it reads already."""
+        import importlib
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); g, files = RoundSixteen.geo_tree(root)
+        RoundSixteen.geo_tree(root, 'sydney')
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        z = os.path.join(g, 'melbourne', 'misc', 'ptv-gtfs.zip'); os.makedirs(os.path.dirname(z)); open(z, 'w').write('a')
+        a = M.geo_version('melbourne', root); self.assertNotEqual(a, mel)
+        open(z, 'w').write('b'); self.assertNotEqual(M.geo_version('melbourne', root), a)
+        os.makedirs(os.path.join(g, 'sydney', 'misc')); open(os.path.join(g, 'sydney', 'misc', 'ptv-gtfs.zip'), 'w').write('a')
+        self.assertEqual(M.geo_version('sydney', root), syd)
+
+
+def paid_tile(d, marked=True):
+    """A p tile (0_0) with byte 2's bit 7 set on a station's paid side, written as the bake writes one, its meta.json beside.
+    Two streets 200 m apart (north 500 and 700, east 300 to 700, keys 10 to 14 and 20 to 24) joined at both ends; a
+    platform between them at north 600 (keys 31, 32, 33), its two links marked, its ends joined to the streets by gate links
+    (11-31, 33-23) left unmarked; a footbridge's landing (keys 41 and 42, at the street) joined to the rest only by marked
+    steps from the platform's middle (32-41). Two pairs of cycleways with 10 m of footpath between them, one marked (51 to
+    54) and one not (61 to 64). Station marks at 11, 13, 32 and 42. Without `marked` the same tile with the bit clear."""
+    pt = {10: (300, 500), 11: (400, 500), 12: (500, 500), 13: (600, 500), 14: (700, 500), 20: (300, 700), 21: (400, 700), 22: (500, 700),
+          23: (600, 700), 24: (700, 700), 31: (400, 600), 32: (500, 600), 33: (600, 600), 41: (500, 620), 42: (500, 660),
+          51: (800, 800), 52: (850, 800), 53: (860, 800), 54: (910, 800), 61: (800, 900), 62: (850, 900), 63: (860, 900), 64: (910, 900)}
+    st = {11, 13, 32, 42}
+    def link(i, a, b, kind='footpath', ride=False, mark=False):
+        (xa, ya), (xb, yb) = pt[a], pt[b]
+        return {'id': i, 'ends': (a, b), 'line': [(xa, 0.0, -ya), (xb, 0.0, -yb)], 'kind': kind, 'mapped': 2, 'walk': True, 'ride': ride, 'sealed': True,
+                'nodes': ('station' if a in st else None, 'station' if b in st else None), 'mark': mark}
+    L = [link(1, 10, 11), link(2, 11, 12), link(3, 12, 13), link(4, 13, 14), link(5, 20, 21), link(6, 21, 22), link(7, 22, 23), link(8, 23, 24),
+         link(9, 10, 20), link(10, 14, 24), link(11, 11, 31), link(12, 31, 32, mark=True), link(13, 32, 33, mark=True), link(14, 33, 23),
+         link(15, 32, 41, kind='steps', mark=True), link(16, 41, 42, kind='path'),
+         link(17, 51, 52, 'cycleway', True), link(18, 52, 53, mark=True), link(19, 53, 54, 'cycleway', True),
+         link(20, 61, 62, 'cycleway', True), link(21, 62, 63), link(22, 63, 64, 'cycleway', True)]
+    os.makedirs(os.path.join(d, 'p'), exist_ok=True)
+    sec = ptile.sections(0, 0, [{k: v for k, v in l.items() if k != 'mark'} for l in L])
+    if marked: sec['d'][[l['mark'] for l in L], 2] |= np.uint8(128)
+    codec.write(os.path.join(d, 'p', '0_0.bin'), {}, sec)
+    with open(os.path.join(d, 'meta.json'), 'w') as fh: json.dump({'v': 'paid' if marked else 'open', 'tiles': {'p': [[0, 0]]}}, fh)
+    return N.load('test', root=d, city_path=d, procs=1)
+
+
+class PaidSides(unittest.TestCase):
+    """Item 5, the paid sides (the orchestrator's decision of 11 December 2026, plan 36f3504; N's round 25, bed9fc6): byte
+    2's bit 7 says a link lies inside a station's fare gates, and no routed walk crosses it. Riders begin and end at doors
+    outside the gates."""
+
+    def nets(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); e = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, e)
+        net = paid_tile(d); open_ = paid_tile(e, marked=False)
+        node = {int(k): i for i, k in enumerate(net.nkey)}; node0 = {int(k): i for i, k in enumerate(open_.nkey)}
+        return net, open_, node, node0
+
+    def test_the_tile_says_which_links_lie_inside_the_gates(self):
+        """The network reads byte 2's bit 7 (N.PAID) as a link's `paid`; a reader that ignores it sees a walking link as
+        before: the walking bit, the kind and the rest of byte 2 stay as the bake wrote them."""
+        net, open_, node, _ = self.nets()
+        self.assertEqual(N.PAID, 128)
+        ends = lambda i: tuple(sorted((int(net.nkey[net.a[i]]), int(net.nkey[net.b[i]]))))
+        self.assertEqual(sorted(ends(i) for i in np.nonzero(net.paid)[0]), [(31, 32), (32, 33), (32, 41), (52, 53)])
+        self.assertFalse(open_.paid.any()); self.assertTrue(net.walk.all())
+        np.testing.assert_array_equal(net.mapped, open_.mapped); np.testing.assert_array_equal(net.kind, open_.kind); np.testing.assert_array_equal(net.crossing, open_.crossing)
+        np.testing.assert_array_equal(net.d[:, [0, 1, 3, 4, 5, 6, 7]], open_.d[:, [0, 1, 3, 4, 5, 6, 7]])
+        self.assertNotEqual(net.version, open_.version)           # the caches of a marked network are its own
+
+    def test_no_walk_crosses_a_paid_side(self):
+        """The walking graph leaves every marked link out, for every walk: the walk from the street at 11 to the street at
+        23, 400 m across the platform, goes 600 m round by the streets; the platform's middle (32), which only marked links
+        meet, is on the graph nowhere. Its main piece and places are found without them."""
+        from scipy.sparse.csgraph import dijkstra
+        from scipy.sparse import csr_matrix
+        net, open_, node, node0 = self.nets()
+        for g, nd, across in ((A.Graph(net, 'walk', 'metric'), node, 600.0), (A.Graph(open_, 'walk', 'metric'), node0, 400.0)):
+            M = csr_matrix((g.cost, (g.src, g.dst)), shape=(g.n, g.n))
+            self.assertAlmostEqual(float(dijkstra(M, indices=nd[11])[nd[23]]), across, delta=1.0)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertFalse(net.paid[G.link].any()); self.assertNotIn(node[32], G.nodes.tolist())
+        self.assertEqual(sorted(int(net.nkey[i]) for i in np.nonzero(G.inside)[0]), [32])
+        self.assertFalse(G.main()[[node[41], node[42]]].any()); self.assertTrue(G.main()[[node[31], node[33]]].all())
+        from modellib import counts as Cn
+        self.assertFalse((Cn.on_routes(net, {'walk': G})['walk'] & net.paid).any())       # a count is never set against a marked link
+        self.assertTrue((Cn.on_routes(open_, {'walk': A.Graph(open_, 'walk', 'metric')})['walk'] & net.paid).any())
+
+    def test_a_piece_cut_off_a_place_apart_is_cut_off(self):
+        """A place apart is reached as the main piece is: on an island holding a wharf 900 m from the main piece, a marked
+        link cuts its far end (6, 7) off the place, and those nodes join nothing; the joins' rule, in every load's key and
+        the report's draws, says so."""
+        nx = np.array([0.0, 100.0, 100.0, 0.0, 1000.0, 1100.0, 1200.0, 1300.0]); ny = np.array([0.0, 0.0, 100.0, 100.0, 0.0, 0.0, 0.0, 0.0])
+        a = np.array([0, 1, 2, 3, 4, 5, 6]); b = np.array([1, 2, 3, 0, 5, 6, 7]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED; d[5, 2] = N.PAID
+        ln = np.hypot(nx[a] - nx[b], ny[a] - ny[b]).astype(np.float32); nt = np.zeros(8, np.uint8); nt[4] = 3
+        net = N.Net(dict(a=a, b=b, length=ln, d=d, nkey=np.arange(8), nx=nx, ny=ny, id=np.arange(L), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L),
+                         mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(),
+                         vy=np.column_stack([ny[a], ny[b]]).ravel(), ntype=nt, version='test', box=None))
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(np.nonzero(G.places())[0].tolist(), [4, 5]); self.assertEqual(np.nonzero(G.cut)[0].tolist(), [6, 7])
+        self.assertEqual(int(G.attach(np.array([[1250.0, 5.0]]), k=1, reach=150.0, far=600.0)[0][0, 0]), 5)
+        self.assertIn("outside a station's fare gates and off the pieces they cut off", A.JOINS)
+
+    def test_riders_push_across_no_marked_link(self):
+        """assign.push_gaps opens no marked link to riding: of the two 10 m footpaths between cycleways, the marked one stays
+        closed and the riding graph goes without it; riding links never carry the bit, so the rest of that graph is as
+        before."""
+        net, open_, node, node0 = self.nets()
+        gap = lambda n: sorted(tuple(sorted((int(n.nkey[n.a[i]]), int(n.nkey[n.b[i]])))) for i in np.nonzero(A.push_gaps(n))[0])
+        self.assertEqual(gap(open_), [(52, 53), (62, 63)]); self.assertEqual(gap(net), [(62, 63)])
+        R, R0 = A.Graph(net, 'ride', 'metric'), A.Graph(open_, 'ride', 'metric')
+        e = lambda g, n: sorted((int(n.nkey[s]), int(n.nkey[t])) for s, t in zip(g.src, g.dst))
+        self.assertEqual(sorted(set(e(R0, open_)) - set(e(R, net))), [(52, 53), (53, 52)]); self.assertEqual(set(e(R, net)) - set(e(R0, open_)), set())
+
+    def test_a_trip_end_joins_nothing_the_mark_cuts_off(self):
+        """A trip end joins no node that only marked links meet (32) and no piece the mark cuts off from the main piece (the
+        footbridge's landing, 41 and 42), at any pool, a station's marks at any level among them; a piece apart before the
+        mark (the cycleways') is not one it cuts off. With the bit clear the landing is joined as before."""
+        net, open_, node, node0 = self.nets()
+        G, G0 = A.Graph(net, 'walk', 'metric'), A.Graph(open_, 'walk', 'metric')
+        self.assertEqual(sorted(int(net.nkey[i]) for i in np.nonzero(G.cut)[0]), [41, 42]); self.assertFalse(G0.cut.any())
+        p = np.array([[500.0, 665.0]])
+        for among in (None, 'main', 'reached'):
+            self.assertEqual(int(net.nkey[G.attach(p, k=1, among=among)[0][0, 0]]), 22, among)
+        self.assertEqual(int(open_.nkey[G0.attach(p, k=1)[0][0, 0]]), 42)
+        n, c = G.attach_marked(np.array([[500.0, 600.0]]), np.array([node[32], node[42], node[11]]), 400.0, k=3, any_level=True)
+        self.assertEqual([int(net.nkey[x]) for x in n[0] if x >= 0], [11])
+        n0, _ = G0.attach_marked(np.array([[500.0, 600.0]]), np.array([node0[32], node0[42], node0[11]]), 400.0, k=3, any_level=True)
+        self.assertEqual(sorted(int(open_.nkey[x]) for x in n0[0] if x >= 0), [11, 32, 42])
+        self.assertFalse(G.cut[[node[k] for k in (51, 52, 53, 54, 61, 62, 63, 64)]].any())
+
+    def city(self, marked=True):
+        from types import SimpleNamespace as NS
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); net = paid_tile(d, marked)
+        json.dump([{'id': 'nsw:rail:AAA', 'nodes': [11, 32, 42]}, {'id': 'nsw:rail:BBB', 'nodes': [32]}], open(os.path.join(d, 'stations.json'), 'w'))
+        S = NS(id=np.array(['nsw:rail:AAA', 'nsw:rail:BBB']), name=np.array(['A', 'B']), cls=np.array(['rail', 'rail']), kind=np.array(['station', 'station']),
+               xy=np.array([[500.0, 600.0], [500.0, 520.0]]))          # B nearer than A to the marks at 11 and 13
+        G = A.Graph(net, 'walk', 'metric')
+        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=d, root=d, city='test', ends=NS(grid=NS(fwd=fwd_test)))     # a city whose platforms have no source
+
+    def test_a_stations_door_inside_or_cut_off_is_named_and_left_out(self):
+        """A station's door that only marked links meet (32) or that lies in a piece the mark cuts off (42) is left out of its
+        doors and named (doors_left); a station left with none joins by the 400 m rule, at its marks outside the gates (11
+        and 13), and is named with the others so joined. With the bit clear both stations keep every door."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.city(); key = lambda i: int(inp.net.nkey[i])
+        self.assertEqual({k: sorted(key(x) for x in v) for k, v in Ld.station_doors(inp).items()}, {0: [11]})
+        self.assertEqual(Ld.doors_left(inp, [0, 1]), {'nsw:rail:AAA': {'name': 'A', 'doors': [[32, 'inside'], [42, 'cut off']]},
+                                                      'nsw:rail:BBB': {'name': 'B', 'doors': [[32, 'inside']]}})
+        self.assertEqual(Ld.without_doors(inp, [0, 1]), ['B'])
+        n, _ = Ld._stop_attach(inp, NS(cls='rail'), [0, 1])
+        self.assertEqual([sorted(key(x) for x in r if x >= 0) for r in n], [[11], [11, 13]])
+        old = self.city(marked=False)
+        self.assertEqual({k: sorted(int(old.net.nkey[x]) for x in v) for k, v in Ld.station_doors(old).items()}, {0: [11, 32, 42], 1: [32]})
+        self.assertEqual(Ld.doors_left(old, [0, 1]), {})
+
+    def test_the_report_names_the_doors_left_out_and_measures_the_mark(self):
+        """The load of the walks to and from trains records the doors left out (doorsLeftOut, among the report's
+        components' keys), and the report measures the mark on the walking graph: the links left out and their length, the
+        nodes only marked links meet, and the nodes and length the mark cuts off."""
+        import importlib, inspect
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        self.assertIn('doorsLeftOut', M.LOAD_KEYS); self.assertIn("'paidSides'", inspect.getsource(M.run))
+        net, open_, node, _ = self.nets()
+        self.assertEqual(A.paid_record(net, A.Graph(net, 'walk', 'metric')), {'links': 4, 'km': 0.23, 'inside': 1, 'cutOff': 2, 'cutOffKm': 0.04})
+        self.assertEqual(A.paid_record(open_, A.Graph(open_, 'walk', 'metric')), {'links': 0, 'km': 0.0, 'inside': 0, 'cutOff': 0, 'cutOffKm': 0.0})
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        two, rc = RoundNineteen.rail_city(self, root, [30, 80])
+        two.net.d[(two.net.a == 30) | (two.net.b == 30), 2] |= np.uint8(N.PAID)
+        L, info = Ld.load(two, rc, beta=2.0)
+        self.assertEqual(info['doorsLeftOut'], {'vic:rail:RRR': {'name': 'R', 'doors': [[int(two.net.nkey[30]), 'inside']]}})
+        self.assertEqual([d[0] for d in info['doors']['vic:rail:RRR']['doors']], [int(two.net.nkey[80])])
+
+    def test_the_choice_is_recorded(self):
+        """parameters.json records the rule among the model's choices, the orchestrator's decision as its source; a file
+        carrying it keeps the contract."""
+        from modellib import params as Pm
+        c = Pm.choices()['paidSides']
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertIn("byte 2's bit 7", c['fallback']['mark'])
+        for w in ("orchestrator's decision", 'inside a station\'s fare gates'): self.assertIn(w, c['src'])
+        for w in ('doorsLeftOut', 'every walk', 'cut off'): self.assertIn(w, c['why'])
+        pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        P = json.load(open(pj)); P['model']['paidSides'] = c; p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
+        self.assertEqual(Pm.contract_breaches(p), [])

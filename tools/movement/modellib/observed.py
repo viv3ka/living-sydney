@@ -4,8 +4,10 @@ A link with a count on it is written with that count for the days it counted, wh
 shows a link's hour as its weekday volume times its class's share of the day in that hour (a weekend day's times the class's
 level), and says of an observed link "as ... counted here". So a link is written observed only if the page's weekday hours
 at its site come within WITHIN (25%) of the counted hours in nine of ten (SHARE) of the hours with MIN_HOUR (20) or more
-people counted, on every kind of day it counted (weekday, Saturday, Sunday; a weekend the source does not split stands for
-both), each link's volume as the page reads it back, rounded to its byte (the second review: three sites passed only
+people counted, and none lies beyond BEYOND (40%: the orchestrator's round eleven, 9 December 2026, when RMIT Building
+14 was written observed with an hour beyond it), on every kind of day it counted (weekday, Saturday, Sunday; a weekend
+the source does not split stands for both), each link's volume as the page reads it back, rounded to its byte (the
+second review: three sites passed only
 before rounding, and a Saturday was more than 25% off at 6% of Melbourne's walking sites). Where the classes the
 clustering made cannot give that, the counted site gets a class of its own from its
 counted profile, while there is room under 256 classes; where there is not, sites alike share one; a site its class still
@@ -33,8 +35,10 @@ page's over the hours counted within 25% of the count's.
 import numpy as np
 
 WITHIN, SHARE, MIN_HOUR = 0.25, 0.9, 20.0
+BEYOND = 0.4                          # and no tested hour further than this from its count
 ROUNDING = 2 ** (0.5 / 14) - 1        # a byte's half step (week.volume_byte): the most rounding moves a link's volume
 JOIN_WITHIN = WITHIN - 2 * ROUNDING   # a class two sites share holds each within this before rounding, so within WITHIN as written
+JOIN_BEYOND = BEYOND - 2 * ROUNDING   # and none beyond this, so none beyond BEYOND as written
 DAYS = ('weekday', 'saturday', 'sunday')
 
 
@@ -44,17 +48,18 @@ def page_day(V, c, d=0):
     return V * lv * np.asarray(c[DAYS[d]], float)
 
 
-def judge(y, p, within=WITHIN):
+def judge(y, p, within=WITHIN, beyond=BEYOND):
     """The page's hours p against the counted y (NaN where not counted), on the hours of MIN_HOUR or more: (passes,
-    hours tested, hours within `within`). A day counted with no such hour (a quiet one) passes if the page's total over
-    the hours counted lies within `within` of the count's (the orchestrator's mend 3, 9 December 2026: it passed untested,
-    and five of Melbourne's sites were written observed with a weekend day more than 25% from their count)."""
+    hours tested, hours within `within`). It passes where nine in ten (SHARE) lie within `within` and none beyond `beyond`.
+    A day counted with no such hour (a quiet one) passes if the page's total over the hours counted lies within `within`
+    of the count's (the orchestrator's mend 3, 9 December 2026: it passed untested, and five of Melbourne's sites were
+    written observed with a weekend day more than 25% from their count)."""
     m = np.isfinite(y) & (y >= MIN_HOUR)
-    n = int(m.sum()); ok = int((np.abs(p[m] - y[m]) <= within * y[m]).sum())
+    off = np.abs(np.asarray(p, float)[m] - y[m]); n = int(m.sum()); ok = int((off <= within * y[m]).sum())
     if n == 0:
         k = np.isfinite(y); ty = float(y[k].sum()); tp = float(np.asarray(p, float)[k].sum())
         return (not k.any() or abs(tp - ty) <= within * ty + 1e-9), 0, 0
-    return ok >= SHARE * n - 1e-9, n, ok
+    return bool(ok >= SHARE * n - 1e-9 and not (off > beyond * y[m] + 1e-9).any()), n, ok
 
 
 def written(V):
@@ -154,9 +159,9 @@ def site_volume(y, p, c):
 
 def holds(y, p, c, within=None):
     """Whether class c holds a site's counted hours y on every kind of day counted, before rounding, within `within`
-    (JOIN_WITHIN if None)."""
+    (JOIN_WITHIN if None) and none beyond JOIN_BEYOND."""
     within = JOIN_WITHIN if within is None else within; V = site_volume(y, p, c)
-    return all(judge(y[d], page_day(V, c, d), within)[0] for d in range(3) if np.isfinite(y[d]).any())
+    return all(judge(y[d], page_day(V, c, d), within, JOIN_BEYOND)[0] for d in range(3) if np.isfinite(y[d]).any())
 
 
 def groups_of(every, room, need=None):
@@ -215,9 +220,9 @@ def own_classes(waiting, room, every=None):
     return new, out
 
 
-# The measure the orchestrator asked for with mend 3 (9 December 2026), no rule changed: each site written observed as the
-# page reads it back, and how many would be written tied under each of two rules she will choose between.
-BEYOND = 0.4
+# The measure the orchestrator asked for with mend 3 (9 December 2026): each site written observed as the page reads it
+# back, and how many would be written tied under each of two rules (the second, nine in ten and none beyond 40%, the rule
+# since round eleven, so its count is nought).
 
 
 def as_written(name, src, y, Vw, cl):

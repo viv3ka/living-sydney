@@ -3,10 +3,10 @@ and the choices it makes that no source supports (null, with why and the fallbac
 model rests on. Written by `python tools/movement/model.py CITY --parameters`; the stops' decays change with the network, so
 rerun it after a rebake.
 """
-import json, os
+import hashlib, json, os, shutil, stat, subprocess, tempfile
 
 from . import network as N
-from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr, water as Wt
 
 STOPS = ('rail', 'tram', 'bus')
 
@@ -49,20 +49,34 @@ def choices(ends_at_doors=False):
                                   f'{M}/week.py (FADE_M)', unit='m'),
         'correctionReach': assumed(int(W.FADE_MAX), 'a count\'s correction stops 1 km along the network; assumed', f'{M}/week.py (FADE_MAX)', unit='m'),
         'correctionLimit': assumed(int(W.RATIO_LIMIT), 'a count\'s ratio to the model is held between a quarter and four on the links round it, the site\'s links taking it in full, and a link round it moves toward the count and never past it; the limits are assumed', f'{M}/week.py (RATIO_LIMIT)', unit='ratio'),
+        'correctionPull': assumed({'from': W.PULL_FROM, 'full': W.PULL_FULL}, 'a count\'s pull on the links round it fades in with the model under it, its links\' whole weekday at scale one as the mean of the first two seeds\' (pullUnder): below one walk (or ride) a weekday a count carries only itself, on the links it stands on, and pulls those round it not at all; from two it pulls them with its full weight, in a straight line between (the orchestrator\'s mend 1 on the review of round twelve, 10 December 2026: Craigend Road\'s 582 walkers a weekday over 0.378 of a walk at scale one had moved 3,348 links by 1% or more on one seed); the two sizes are a choice',
+                                  "the orchestrator's choice, 10 December 2026", unit='walks (or rides) a weekday at scale one', note=f'{M}/week.py (PULL_FROM, PULL_FULL, pull_weight, alone)'),
         'countAge': assumed({'lessAYear': round(F.AGE_WEIGHT, 4), 'fullWithinYears': F.FULL_YEARS},
                             'a count a year older weighs a third less in the fit; it corrects the week as strongly, in full within a year of the newest count, and its links are marked observed only where it corrects in full; the rates are assumed',
                             f'{M}/fit.py (AGE_WEIGHT, FULL_YEARS, strength)', unit='weight a year; years'),
         'notCounting': assumed(F.DEAD_WALK, 'a pedestrian counter recording fewer people than this on an average weekday is taken for one that was not counting, and is out of the fit, the test and the correction; the threshold is assumed',
                                f'{M}/fit.py (DEAD_WALK)', unit='people a weekday'),
         'tiedAt': assumed(W.TIED_AT, 'decided by the orchestrator on the review of e749ea1 (8 December 2026), for the plan\'s rule that a figure is shown as tied to a count only near one: a link is tied where the counts\' share of its correction is at least a half, and estimated under it, its figure keeping whatever light correction it has; a decision, not a measurement', f'{M}/week.py (TIED_AT, basis)', unit='share of the correction'),
+        'heldSensorWithin': assumed(int(F.SENSOR_M), 'a count line within this distance of a line held out near a station the model lacks, '
+                                    'counted by the same sensor, is held out with it; a sensor moved farther counts another place, judged '
+                                    'on where it stands', "the orchestrator's choice, 10 December 2026", unit='m',
+                                    note=f'{M}/fit.py (SENSOR_M, near_missing)'),
+        'doorPrice': assumed({'detour': Ld.DOOR_DETOUR, 'from': "the platforms' middle", 'else': "the station's point"},
+                             'a rider who leaves a station walks first from its platforms to the door: each door the bake lists for the station costs the straight line from the middle of its platforms to the door times the detour ratio (reach.betweenness.detour), in metres of level walking as any join is, and a station whose platforms the sources lack is priced from its point; the joins of the 400 m rule, for a station the bake lists without doors, stay free. On bake24\'s loads the price sent 31% of Flinders Street\'s walks out by the main entrance under the clocks, where every door free had sent them out by whichever lay nearest each destination. Two misses are known and kept, not tuned: Flinders St (South), the station\'s front, stays near 50 of 11,514 people a weekday whatever a door costs, and the split moves with a few metres (a fifth of Flinders Street\'s walks between prices from points 21 m apart), so the report gives each station\'s split among its doors. The straight line in place of the station\'s ways and the detour ratio on it are assumed',
+                             "the orchestrator's decision on round nineteen's measure, 11 December 2026; the platforms: in Melbourne Transport Victoria's GTFS schedule (ptv-gtfs, the regional and metropolitan trains' platforms by their codes; CC BY 4.0), in Sydney OpenStreetMap's train and metro stop positions in each station's stop area (ODbL 1.0)",
+                             unit="metres of level walking a door", note=f'{M}/loads.py (DOOR_DETOUR, door_price, door_middles, door_split), platforms.py'),
+        'paidSides': assumed({'mark': "byte 2's bit 7, inside a station's fare gates", 'walks': 'every walk', 'ends': 'outside the gates and off the pieces they cut off'},
+                             'riders begin and end their walks at doors outside a station\'s fare gates, so the walking graph leaves out every link the bake marks as inside them (byte 2\'s bit 7: behind the gates where the map\'s gates close the station, else the platform\'s walked ways), for every walk; walks that crossed a paid side go round by public ways (on bake24 Parramatta\'s paid side carried 8,367 walks a weekday, 7,670 of them bus riders, and Flinders Street\'s Elizabeth Street Subway 4,608). The main piece and the places apart are found without the marked links, a trip end joins only nodes outside them and off the pieces they cut off, and a station\'s door the bake left inside the gates or in such a piece is set aside and named in the report (doorsLeftOut). Where the map draws gates a station lacks, or misses gates it has, the paid side is assumed from the map',
+                             "the orchestrator's decision on the review of bake24 and the paid sides' mark, 11 December 2026 (the contract's amendment, inside a station's fare gates; workstream N's round 25)",
+                             note=f'{M}/assign.py (Graph: inside, cut; push_gaps; paid_record), loads.py (station_doors, doors_left), network.py (PAID)'),
         'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together: each site is predicted by a fit that left out every site within this distance of it; the distance is assumed',
                                     f'{M}/fit.py (CLUSTER_M)', unit='m'),
         'fitScaleWithin': assumed(int(F.RATIO_LIMIT), 'each component the counts may scale takes one scale over the whole week, between a quarter and four times its laid level, its hours its rhythm\'s; the walks to stops stand at their laid level; the limits are assumed',
                                   f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
         'fitNextToNothing': assumed(F.NEXT_TO_NOTHING, 'a count where the whole model at a scale of one lays under a fiftieth of what was counted over the weekday (or, where a site counted only a weekend day, in the band it counted most) is a place the model\'s walkers do not reach (a path joined to the rest of the network at neither end, a station missing from the stops, a count matched beside the routes): it takes part in the left-out score as the miss it is and not in the fit of the scale, which it would pull toward it (the orchestrator\'s decision 1 on round eight and its mend, 9 December 2026); the fiftieth is a decision',
                                     f'{M}/fit.py (NEXT_TO_NOTHING, far_under)', unit='ratio'),
-        'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs; no scale at its bound', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; a form any of whose scales, fitted on the sites in the fit, stands at its bound (a quarter or four times its laid level, fitScaleWithin) is not written, since the counts wanted more than it allows and the component is not found by them, and the other forms are compared without it (the orchestrator\'s decision on the round at aee8348, 8 December 2026, for both modes and both cities); the rule is assumed',
-                                    f'{M}/fit.py (choose, at_bound)'),
+        'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs; every scale more than a tenth inside its bound', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; a form any of whose scales, fitted on the sites in the fit, stands at its bound (a quarter or four times its laid level, fitScaleWithin) or within a tenth of it is not written, since the counts wanted more than it allows and the component is not found by them, and the other forms are compared without it (the orchestrator\'s decision on the round at aee8348, 8 December 2026, for both modes and both cities; the tenth, under 1.1 quarters or over four divided by 1.1, is the orchestrator\'s round eighteen, 10 December 2026, after bake24 wrote Melbourne\'s riding by scales 0.1% inside their bounds); the rule is assumed',
+                                    f'{M}/fit.py (choose, at_bound, BOUND_EPS)'),
         'leisurePaths': assumed({'shoreM': Le.SHORE_M, 'shorePathM': Le.SHORE_PATH_M, 'nameM': Le.NAME_M, 'waterM2': Le.WATER_M2, 'driveM': Le.DRIVE_M,
                                  'driveParkM2': Le.DRIVE_PARK_M2, 'closeM': Le.CLOSE_M, 'sandTouchM': Le.SAND_TOUCH_M, 'wayShare': Le.WAY_SHARE, 'areas': list(Le.AREAS), 'promenade': Le.PROMENADE.pattern, 'promenadeKinds': list(Le.NAMED_KINDS)},
                                 'the paths people walk for pleasure are chosen by the path from OpenStreetMap: paths and tracks in a park, garden, recreation ground or nature reserve or on a beach; a street\'s footpath where it is a drive\'s through parkland of ten hectares or more, the footpath and the street\'s carriageway both in it (parks less than 20 m apart taken as one parkland), not along a park\'s edge or through a small park; paths, shared paths, cycleways, tracks and steps, not on a bridge, within 25 m of the shore, or within 100 m where the straight line from the path\'s middle to the nearest shore is clear of buildings, carriageways and railways (a foreshore trail beside the beach road: the orchestrator\'s decision on the round at aee8348, 8 December 2026), a trail the clear line keeps off being the foreshore\'s where at least half its way\'s length passes, a trail that passes by itself the foreshore\'s whatever its way, and one beyond 100 m never (the orchestrator\'s decision on the review of 5bce7be, 8 December 2026), and a street\'s footpath or a mall within 25 m of it, the shore being the coastline, a river, lake, bay or harbour of a hectare or more, or a beach outside a golf course that touches the water (sand in a golf course is bunkers, and sand away from the water a sandpit or a court); and those along a path named a promenade, esplanade, foreshore, boardwalk, beach, coastal walk or bay run, a street of such a name being a street. The distances and areas are assumed',
@@ -81,7 +95,7 @@ def choices(ends_at_doors=False):
                                f'{M}/components.py (walk.centre), loads.py (centre_mass)', unit='walks a person present a weekday'),
         'centreDraw': assumed(None, 'a cell draws the walks about a centre by its size as a place to go, in visits a weekday: each shop and place to eat takes the visits a place takes by the survey\'s trips to shop (shopVisits), a place to eat in the City of Melbourne by its seats and bar patrons over the seats a place to eat has there; a place visitors go draws its visits by walk.visitors alone, so that a visit is laid once (the orchestrator\'s decision on the review of e749ea1, 8 December 2026); that a place draws by those visits is assumed',
                               f'{M}/loads.py (centre_draw, eat_places, shop_visits)'),
-        'centreReach': assumed(None, 'the counts\' scale for the walks about a centre holds where the people present within 800 m are at or above the lower quartile of the walking fit\'s sites\' (centreKnots), the scale is one walk a person present where they are at or below the least of them, and between the two it runs in a straight line against the logarithm of the people present; the knots are read from the fit\'s sites alone, and the rule is assumed',
+        'centreReach': assumed(None, 'the counts\' scale for the walks about a centre holds where the people present within 800 m are at or above the lower quartile of the walking fit\'s places\', each cell of 100 m holding its sites read once, the quartile a log-normal\'s fitted to the logarithms of the people present there, exp(mean - 0.6745 sd), since the places\' plain quartile moves by 87% of its value over resamplings of Melbourne\'s places and the log-normal\'s by 46%, the least of the lower quartiles tried (centreKnots; the orchestrator\'s round twelve, 10 December 2026), the scale is one walk a person present where they are at or below the least of them, and between the two it runs in a straight line against the logarithm of the people present; the knots are read from the fit\'s sites alone, and the rule is assumed',
                                f'{M}/loads.py (Inputs.centre_share, present_within), fit.py (centre_knots)'),
         'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends: each cell sends at most what it holds and draws at most its share of all the walks sent, a factor on each draw lowered in turn until it does, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
                                  f'{M}/loads.py (balance)'),
@@ -89,8 +103,10 @@ def choices(ends_at_doors=False):
                            'workstream M, tools/movement/model.py (make_week, --refit-classes), modellib/week.py (KEPT, nearest); shared/movement/CITY/classes.json', unit='classes'),
     }
     if ends_at_doors:
-        out['walkEndsAtDoors'] = assumed([Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M], 'a walk\'s trip ends join the walking network\'s main piece, the largest set of nodes a walk can reach from every other, and a place apart (walkPlacesApart) only where their nearest node lies on that place, within reach, else at the nearest node of the main piece (or of their place) within 600 m, and a fragment of the network only where it lies further; a stop joins its marked nodes on the main piece or on its place where any lie within reach, else the nearest nodes of either as a cell joins them, within 60 m, else within 600 m, else its marked nodes; a cell whose middle lies in a building of this footprint or more joins at the building\'s doors, the entrances mapped within this distance of its outline (an emergency exit, a service door, a garage or a car park\'s entrance excepted), each at the nearest node of the main piece or a place apart within this reach; where a large building\'s doors are unmapped, the nearest nodes off its lanes, drives and alleys stand in for them (the orchestrator\'s round on joins, 9 December 2026: Westfield Parramatta\'s cell joined a lane behind the centre and a piece of path cut off from the rest); the sizes are assumed',
-                                   f'{M}/doors.py (BUILDING_M2, DOOR_ON_M, DOOR_REACH_M, NOT_DOORS, join)', unit='m2; m; m')
+        out['walkEndsAtDoors'] = assumed([Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M], 'a walk\'s trip ends join the walking network\'s main piece, the largest set of nodes a walk can reach from every other, and a place apart (walkPlacesApart) only where their nearest node lies on that place, within reach, else at the nearest node of the main piece (or of their place) within 600 m by a line less than half over water (walkFarStepWater), and a fragment of the network only where it lies further, its nearest node within 600 m by such a line, else the trip end joins the network nowhere and its trips are counted lost (unjoined); a stop joins its marked nodes on the main piece or on its place where any lie within reach, else the nearest nodes of either as a cell joins them, within 60 m, else within 600 m, else its marked nodes; a cell whose middle lies in a building of this footprint or more joins at the building\'s doors, the entrances mapped within this distance of its outline (an emergency exit, a service door, a garage, a car park\'s entrance or ramp and a point mapped as not an entrance excepted), each at the nearest node of the main piece or a place apart within this reach, where the nearest of them lies within 150 m of the cell\'s middle; where a large building\'s doors are unmapped, or lie further from the cell (The Glen\'s cells had joined one door 380 m off), the nearest nodes off its lanes, drives and alleys stand in for them (the orchestrator\'s rounds on joins, 9 December 2026: Westfield Parramatta\'s cell joined a lane behind the centre and a piece of path cut off from the rest); the sizes are assumed',
+                                   f'{M}/doors.py (BUILDING_M2, DOOR_ON_M, DOOR_REACH_M, NOT_DOORS, NOT_AMENITIES, join)', unit='m2; m; m')
+        out['walkFarStepWater'] = assumed(Wt.WATER_SHARE, 'a trip end\'s step to the main piece or its place within 600 m is taken only where less than this share of its straight line lies over the map\'s water, the sea and the lakes and rivers the map draws, less the piers drawn over them; else the point joins as before the rule, the piece it stood on (the orchestrator\'s round eleven, 9 December 2026: Goat Island\'s cells had been sent across the harbour to Balmain East and Blues Point); the last step, to the nearest node of any piece within 600 m, is held to the same share, and a point it refuses joins the network nowhere, its trips counted lost (round twelve, 10 December 2026: 915 of Sydney\'s cells had crossed the water so); the share is a decision, and the water the map\'s',
+                                          f'{M}/water.py (WATER_SHARE, Water.share), assign.py (Graph.attach)', unit='share of the line')
         out['walkPlacesApart'] = assumed([A.PLACE_M, A.PLACE_NEAR_M], 'a piece of the walking network apart from its main piece is a place apart where it holds this length of walking links or more, or holds a wharf and lies beyond this reach of the main piece (an island or a shore reached by boat: Cockatoo and Scotland Islands, Pittwater\'s western shore; the Bellarine by its length); the cells and stops whose nearest node lies on it join it as they joined before the rule, and every other point joins the main piece alone, so that a fragment nearer an island than the mainland joins the mainland (Garden Island, by Fort Denison); every other piece apart is a fragment the map leaves unjoined, a footpath\'s ring, a platform\'s paths or a jetty, whose cells and stops join the main piece (the orchestrator\'s word on the pieces, 9 December 2026); the length stands on a break in both cities\' pieces, 18.7 to 32.1 km in Sydney and 20.6 to 392.5 km in Melbourne, the reach is a cell\'s near reach, and the line is assumed',
                                    f'{M}/assign.py (PLACE_M, PLACE_NEAR_M, Graph.places), doors.py (join)', unit='m; m')
     return out
@@ -98,7 +114,7 @@ def choices(ends_at_doors=False):
 
 def _text(o, ind):
     """The file's own layout: a parameter on one line, the objects round it one key a line, indented by one space a level."""
-    if 'standing' in o: return json.dumps(o, ensure_ascii=False)
+    if 'standing' in o: return json.dumps(o, ensure_ascii=False, allow_nan=False)       # NaN and Infinity are not JSON (round nineteen)
     pad = ' ' * (ind + 1)
     return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
 
@@ -139,13 +155,235 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=Fa
         K = centre.get('knots')
         if K:               # where the counts' scale for the walks about a centre reaches (decision 10)
             m.setdefault('centreKnots', {})[city] = {'value': {'least': K['least'], 'quartile': K['quartile']}, 'unit': 'people present within 800 m a weekday',
-                                                     'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K["sites"]} walking sites in {city.capitalize()}\'s fit, at the least of them and at their lower quartile (their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
+                                                     'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K.get("places", K["sites"])} places of the {K["sites"]} walking sites in {city.capitalize()}\'s fit (each cell of 100 m once), at the least of them and at the lower quartile of a log-normal fitted to their logarithms, exp(mean - 0.6745 sd) (their plain lower quartile {K.get("placesQuartile", K["quartile"]):,.0f}, their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
                                                      'standing': 'computed'}
-    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | ({'shopVisits': m['shopVisits']} if 'shopVisits' in m else {})
-         | ({'centreKnots': m['centreKnots']} if 'centreKnots' in m else {}) | choices(ends_at_doors))
+    m = {k: m[k] for k in ORDER if k in m} | choices(ends_at_doors)
+    _write(path, text, P, m)
+    return dec
+
+
+def _write(path, text, P, m):
+    """parameters.json with its model section `m`, every line before it as it was."""
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
-    out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
+    try: out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
+    except ValueError as e: raise SystemExit(f'the parameters.json this run would write holds a number JSON cannot carry: {e}')
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
     if P2 != P or P2m != m: raise ValueError('parameters.json would change outside its model section')
-    with open(path, 'w', encoding='utf-8') as f: f.write(out)
-    return dec
+    fd, tmp = tempfile.mkstemp(prefix='.parameters-', suffix='.json', dir=os.path.dirname(path))     # round nineteen, item 3
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f: f.write(out)
+        os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode) if os.path.exists(path) else 0o644)
+        check_contract(tmp, 'the parameters.json this run would write')
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
+
+
+def kept_figure(city, root=N.ROOT):
+    """The figure the walking sentence keeps for the walks about a centre a person present (model.sentenceFigure), None
+    where the city has none."""
+    return ((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city, {}).get('value')
+
+
+FIGURE_UNIT = 'walks a day about a centre a person present, as the walking sentence writes them'
+FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the figure the walking sentence writes, kept until the "
+              "figure a bake finds lies beyond the kept figure's tenth by more than a third of a tenth; from bake23 the figure a bake finds "
+              "is the mean of its first two seeds' own figures, each seed run with --parameters (the orchestrator's round thirteen, 10 "
+              "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); from round fourteen the first "
+              "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
+              "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content, "
+              "from round sixteen with the files of .geo the run reads, the environment and the joins rule; seeds holds each seed's own "
+              "figure on the latest network, lastBake the figure that last judged the kept one")
+
+
+def figure_seeds(city, root=N.ROOT):
+    """Each seed's own figure recorded for the city's sentence ({seed: {figure, network, city}}), from parameters.json."""
+    return dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city) or {}).get('seeds') or {})
+
+
+ORDER = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder', 'stationsMissing')     # the model section's first lines
+
+
+def _entry(root, key, city, entry):
+    """parameters.json with the city's entry under the model section's `key` replaced by `entry`, every other line as it was."""
+    path = os.path.join(root, 'shared', 'movement', 'parameters.json')
+    with open(path, encoding='utf-8') as f: text = f.read()
+    P = json.loads(text); m = dict(P.get('model', {}))
+    e = dict(m.get(key) or {}); e[city] = entry; m[key] = dict(sorted(e.items()))
+    m = {k: m[k] for k in ORDER if k in m} | {k: v for k, v in m.items() if k not in ORDER}
+    _write(path, text, P, m)
+
+
+FIGURE_WAITS = ("the city's figure is the mean of its first two seeds' figures, kept once the second seed's --parameters run judges "
+                "it; until then the seeds recorded wait beside it")
+FIGURE_FIT_BY = "workstream M: the second seed's --parameters run (tools/movement/model.py)"
+
+
+def _figures(root, city, entry):
+    """parameters.json with the city's sentence figure's entry replaced by `entry`, every other line as it was."""
+    _entry(root, 'sentenceFigure', city, entry)
+
+
+def seeds_with(city, seed, own, bake, root=N.ROOT, first=1):
+    """The seeds' own figures as record_seed would record them, parameters.json unchanged."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
+    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
+    return dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
+
+
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
+    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) beside the city's sentence figure, the
+    kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the
+    same key, any other dropped. Returns the seeds recorded."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    seeds = seeds_with(city, seed, own, bake, root, first)
+    kept = old.get('value') is not None          # a city's first figure waits for the second seed as the contract's pending value (round eighteen)
+    _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed' if kept else 'pending'}
+             | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})
+             | ({'lastBake': old['lastBake']} if old.get('lastBake') else {}) | {'seeds': seeds})
+    return seeds
+
+
+def record_figure(city, figure, found, bake, root=N.ROOT):
+    """Keep `figure` as the city's sentence figure in parameters.json, the figure the bake found (`found`, and `bake`: its
+    network, city and the seeds it is the mean of) beside it, the seeds recorded kept, leaving every other line as it was
+    (the orchestrator's round eleven, 9 December 2026, and round thirteen, 10 December 2026)."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    _figures(root, city, {'value': round(float(figure), 1), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed',
+                          'lastBake': {'figure': round(float(found), 3)} | dict(bake)} | ({'seeds': old['seeds']} if old.get('seeds') else {}))
+
+
+# The model under each count, by which its pull fades in (the orchestrator's round fourteen, mend 2, 10 December 2026)
+UNDER_CAP = 2 * W.PULL_FULL      # a seed's figure at or above this gives the pair's mean full pull whatever the other's
+UNDER_UNIT = "walks (or rides) a weekday on a count's links at scale one, as the count weighs them"
+UNDER_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the model under each count, by which its pull on the "
+             "links round it fades in (week.pull_weight) and below which it carries only itself, recorded by each of the first two "
+             "seeds' --parameters runs; every week takes each count's pull from the mean of the two seeds' figures recorded with "
+             "the same network, city, code and inputs, so that the seeds written take the same pulls (the orchestrator's round fourteen, 10 "
+             "December 2026); a count is listed under `below` only where its figure is below atLeast, twice the full pull's size, "
+             "which a count not listed reaches; sites is a digest of the mode's counts in order; written lists the seeds whose writes "
+             "took the pair, which closes it: the second seed runs with --parameters again only after the first begins a pair afresh "
+             "(round fifteen, 10 December 2026)")
+
+
+def site_key(ids):
+    """A digest of a mode's counts, in their order: the pair's figures are read only for the counts they were recorded for."""
+    return 'sha256:' + hashlib.sha256('\n'.join(ids).encode()).hexdigest()[:12]
+
+
+def record_under(city, seed, under, bake, root=N.ROOT, first=1):
+    """Record a seed's model under each count (`under`: {mode: [(count id, walks a weekday at scale one)]}; `bake`: its
+    network, city and code) in parameters.json's model.pullUnder. The first seed (`first`) begins a bake's seeds afresh;
+    another joins those recorded with the same network, city and code, any other dropped. Returns the seeds recorded."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {})
+    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
+    rec = dict(bake)
+    for mode, rows in sorted(under.items()):
+        ids = [str(i) for i, _ in rows]
+        if len(set(ids)) != len(ids): raise SystemExit(f'{city}: two {mode} counts share an id, and a count\'s pull is recorded by its id')
+        rec[mode] = {'counts': len(ids), 'sites': site_key(ids), 'below': {i: round(float(v), 4) for i, (_, v) in zip(ids, rows) if float(v) < UNDER_CAP}}
+    seeds[str(int(seed))] = rec
+    _entry(root, 'pullUnder', city, {'unit': UNDER_UNIT, 'src': UNDER_SRC, 'standing': 'computed', 'atLeast': UNDER_CAP,
+                                     'seeds': dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))})
+    return seeds
+
+
+def _under(city, root):
+    return dict((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {})
+
+
+def pair_written(city, root=N.ROOT):
+    """The seeds whose writes took the city's pair (pullUnder's `written`), in order; [] while the pair is open."""
+    return [int(s) for s in _under(city, root).get('written') or []]
+
+
+def mark_written(city, seed, bake, root=N.ROOT):
+    """Mark the city's pair written by `seed` (round fifteen, mend 4): from here the second seed is refused --parameters until
+    the first seed begins a pair afresh (record_under, which writes the entry anew). The pair's records must be `bake`'s."""
+    old = _under(city, root); seeds = old.get('seeds') or {}
+    if not seeds or any({k: r.get(k) for k in bake} != dict(bake) for r in seeds.values()):
+        raise SystemExit(f'{city}: a write marks the pair it took, and the pulls recorded are of another bake')
+    w = sorted(set(pair_written(city, root)) | {int(seed)})
+    _entry(root, 'pullUnder', city, {k: v for k, v in old.items() if k not in ('written', 'seeds')} | {'written': w, 'seeds': seeds})
+    return w
+
+
+def under_seed(city, seed, bake, mode, ids, root=N.ROOT):
+    """Whether a seed's model under a mode's counts is recorded with `bake` for these very counts (`ids`, in order)."""
+    r = (_under(city, root).get('seeds') or {}).get(str(seed)) or {}
+    m = r.get(mode)
+    return {k: r.get(k) for k in bake} == dict(bake) and isinstance(m, dict) and m.get('counts') == len(ids) and m.get('sites') == site_key([str(i) for i in ids])
+
+
+def under_pair(city, bake, mode, ids, root=N.ROOT, seeds=(1, 2)):
+    """The mean of the first two seeds' model under each of a mode's counts (`ids`, in the run's order), each seed's read
+    from parameters.json where recorded with `bake` (network, city and code) for these very counts; None where either is
+    not. A count a seed did not list reached UNDER_CAP."""
+    rec = _under(city, root).get('seeds') or {}
+    ids = [str(i) for i in ids]; got = []
+    for q in seeds:
+        if not under_seed(city, q, bake, mode, ids, root): return None
+        got.append([float(rec[str(q)][mode]['below'].get(i, UNDER_CAP)) for i in ids])
+    return [sum(v) / len(v) for v in zip(*got)]
+
+
+HAND_KEPT = ('stationsMissing',)       # the model section's lines kept by hand, which a run reads and never writes
+
+
+def settings(root=N.ROOT):
+    """parameters.json's settings, for the pair's key (model.inputs_version): every section but the model's, and the model's
+    lines kept by hand (HAND_KEPT); not the records the pair writes (the decays, the shop visits, the knots, the figure, the
+    pulls) nor the choices the code writes."""
+    P = Cm.parameters(root); m = P.get('model') or {}
+    return {k: v for k, v in P.items() if k != 'model'} | {'model': {k: m[k] for k in HAND_KEPT if k in m}}
+
+
+def use(p):
+    """A value of parameters.json as the contract's `use` gives it: its value, or its fallback where the value is null."""
+    return p.get('value') if p.get('value') is not None else p.get('fallback')
+
+
+def stations_missing(city, root=N.ROOT):
+    """The stations the model lacks in a city, from parameters.json's model.stationsMissing (kept by hand, the
+    orchestrator's word after round fourteen; a choice, null with its fallback {stations, reach}, since round eighteen):
+    ([{station, reason, entrances: [[lat, lon]]}], reach in metres), or ([], None) where the city names none."""
+    e = (((Cm.parameters(root).get('model') or {}).get('stationsMissing') or {}).get(city)) or {}
+    v = use(e) or {}; st = list(v.get('stations') or [])
+    return st, (v.get('reach') if st else None)
+
+
+# The contract's own checker (round nineteen, item 3: the orchestrator's decision on the review of round eighteen, 11
+# December 2026). A run checks parameters.json with tools/movement/validate.ts, which reads a file as the page does
+# (JSON.parse, then checkParameters), so the run and the page cannot disagree; round eighteen's Python copy of the rules
+# disagreed with it on 31 of the reviewer's 70 odd inputs. A write goes to a temporary file beside the real one, which
+# validate.ts reads, and is put in place only if it passes.
+CODE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+VALIDATE = os.path.join(CODE_ROOT, 'tools', 'movement', 'validate.ts')
+TSX = os.path.join(CODE_ROOT, 'node_modules', '.bin', 'tsx')
+
+
+def path_of(root=N.ROOT):
+    """parameters.json under a root."""
+    return os.path.join(root, 'shared', 'movement', 'parameters.json')
+
+
+def contract_breaches(path):
+    """What validate.ts --kind parameters finds wrong with a file, one line each, without the file's name; empty when it
+    is good. Stops the run where node or tsx cannot be found."""
+    node = shutil.which('node')
+    if node is None or not os.path.exists(TSX):
+        raise SystemExit("a run checks parameters.json with the contract's own checker, tools/movement/validate.ts, which runs on "
+                         "node with tsx: " + ('node is not on the path' if node is None else f'{TSX} is missing (npm install)'))
+    r = subprocess.run([node, TSX, VALIDATE, '--kind', 'parameters', path], capture_output=True, text=True, cwd=CODE_ROOT, timeout=300)
+    if r.returncode == 0: return []
+    pre = path + ': '
+    lines = [ln[len(pre):] if ln.startswith(pre) else ln for ln in (r.stdout + '\n' + r.stderr).splitlines() if ln.strip()]
+    return lines or [f'validate.ts stopped with code {r.returncode}']
+
+
+def check_contract(path, what):
+    """Stop the run where validate.ts refuses the file at `path`."""
+    bad = contract_breaches(path)
+    if bad: raise SystemExit(f"{what} breaks the contract: validate.ts (shared/movement/parameters.ts, checkParameters, after "
+                             f"JSON.parse) finds " + '; '.join(bad))

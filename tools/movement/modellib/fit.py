@@ -46,7 +46,8 @@ CHECK = 'Super Tuesday 2017: a check, never shown to the fit'
 
 
 def held_out(site, city, xy):
-    """Why a site is kept out of every fit, chosen before fitting (the task's list), or None."""
+    """Why a site is kept out of every fit, chosen before fitting (the task's list), or None. A site near a station the
+    model lacks (`near_missing`) is held out after every other reason."""
     src = site.src
     if src == 'casey-pedestrian-hourly': return 'far from a centre: Casey, never shown to the fit'
     if src == 'tfnsw-historic-cycle-counters': return "far from a centre: the State's old cycle counters, never shown to the fit"
@@ -55,7 +56,63 @@ def held_out(site, city, xy):
     if src == 'cos-automatic-hourly-pedestrian-counts' and site.id.endswith(':A002'): return 'one City of Sydney automatic counter, chosen before fitting'
     if src == 'com-transport-activity-counts' and xy[1] < -1700: return "a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting"
     if src == 'dtp-bicycle-volume-speed' and np.hypot(*xy) > 4000: return "far from a centre: the State's counters more than 4 km out, never shown to the fit"
+    if getattr(site, 'missing', None): return MISSING_WHY
     return None
+
+
+MISSING_WHY = 'near a station the model lacks'
+SENSOR_M = 100.0        # a sensor's line within this of one of its lines within the reach is held with it (the orchestrator's word on round fifteen)
+
+
+def near_missing(sites, stations, grid, reach):
+    """Mark each site whose point, or any point of its count line, lies within `reach` metres of an entrance of a station
+    the model lacks (`stations`: parameters.json's stationsMissing, each {station, reason, entrances: [[lat, lon]]}), so
+    that `held_out` holds it out of the fit and the knots (MISSING_WHY), a reason chosen before it standing (the
+    orchestrator's word after round fourteen, 10 December 2026: Parkville's, Arden's and Anzac's riders are in the counts
+    round them, and the model, which lacks the stations, laid a median of 0.37 of those counts). It is tested as its own
+    set and corrects the week as any count. A sensor's line within SENSOR_M of one of its lines within the reach is held
+    with it, marked with that line's station (round fifteen, mend 5: Grattan Street's camera at Swanston Street has lines
+    at 399.94, 400.05 and 400.22 m); a line of the sensor farther off is another place, judged on its own (the
+    orchestrator's word on round fifteen: sensor 10720 counted Grattan Street and, in the same month, a line 1.5 km off).
+    Lines are measured between their points and count lines; a line held only with another holds none. Run on the count
+    lines as loaded, each by its own point and line, before matching joins lines into sections (hold_sections). Returns
+    every site held: [{id, name, mode, station, metres (its own), sensor, heldWith (the line within reach it is held
+    with, None for one within reach)}]."""
+    ent = [(st['station'], np.array(grid.fwd(lon, lat), float)) for st in stations for lat, lon in st['entrances']]
+    if not ent or not sites: return []
+    names = [n for n, _ in ent]; P = np.stack([p for _, p in ent])
+    dist, near, pts = [], [], []
+    for s in sites:
+        q = np.array([grid.fwd(s.lon, s.lat)] + [grid.fwd(lo, la) for lo, la in (getattr(s, 'line', None) or [])], float)
+        d = np.hypot(q[:, None, 0] - P[None, :, 0], q[:, None, 1] - P[None, :, 1]).min(0)
+        k = int(np.argmin(d)); dist.append(float(d[k])); near.append(names[k]); pts.append(q)
+    sensor = [getattr(s, 'sensor', None) or s.id for s in sites]
+    within = {}                     # each sensor's lines within reach
+    for i, q in enumerate(sensor):
+        if dist[i] <= reach: within.setdefault(q, []).append(i)
+    apart = lambda i, j: float(np.hypot(pts[i][:, None, 0] - pts[j][None, :, 0], pts[i][:, None, 1] - pts[j][None, :, 1]).min())
+    out = []
+    for i, s in enumerate(sites):
+        if dist[i] <= reach: by = None
+        else:
+            d = [(apart(i, j), j) for j in within.get(sensor[i], [])]
+            d = [x for x in d if x[0] <= SENSOR_M]
+            if not d: continue
+            by = min(d)[1]
+        s.missing = near[i if by is None else by]
+        out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': s.missing, 'metres': round(dist[i], 1), 'sensor': sensor[i],
+                    'heldWith': None if by is None else sites[by].id})
+    return out
+
+
+def hold_sections(sites, held):
+    """A section of count lines matched as one site (counts.match: `members`) is held where any of its lines is (`held`,
+    near_missing's rows)."""
+    by = {r['id']: r['station'] for r in held}
+    for s in sites:
+        if getattr(s, 'missing', None): continue
+        hit = [by[i] for i in (getattr(s, 'members', None) or []) if i in by]
+        if hit: s.missing = hit[0]
 
 
 def dead(site):
@@ -252,20 +309,36 @@ def centre_one(T):
     return np.array([getattr(c, 'part', None) == 'one' for c in T.fitted], bool)
 
 
+KNOT_Z = 0.6744897501960817      # the standard normal's upper quartile
+
+
 def centre_knots(sites, grid, city, paths, present, ends):
     """The knots of the walks about a centre's scale (the orchestrator's decision 10 of 8 December 2026), read from the
     walking fit's sites and nothing else: the people present within 800 m (loads.Inputs.present_within) at the least of
     them and at their lower quartile. The scale is the fitted one at or above the quartile, one at or below the least, and
-    runs in a straight line against the logarithm of the people present between them (Inputs.centre_share)."""
+    runs in a straight line against the logarithm of the people present between them (Inputs.centre_share).
+
+    The quartile is a log-normal's, fitted to the logarithms of the people present at the places: exp(mean - KNOT_Z sd),
+    the sd of a sample (the orchestrator's round twelve, 10 December 2026). It keeps the knot's meaning, the quieter end
+    of the counted evidence, and spans least of the lower quartiles tried over the reviewer's 2,000 resamplings of the
+    places (Melbourne 46% of its value, Sydney 36%; the places' plain quartile 87% and 32%): Melbourne's places are sparse
+    at the low end. The plain quartile is kept beside it (`placesQuartile`).
+
+    Each place counts once (the orchestrator's round twelve, 10 December 2026): a place is a cell of the trip ends' grid,
+    where the people present are read, and the fit's sites in one cell (count lines of one camera, Grattan Street's three
+    and Leveson Street's three in Melbourne's) are one value among the knots' values, not one for each site."""
     W = [s for s in sites if s.mode == 'walk' and s.links]
     xy = np.array([grid.fwd(s.lon, s.lat) for s in W]).reshape(-1, 2)
     fitset = sets(W, xy, city, paths, 'walk')[3]
     r = xy[fitset]
     row = np.floor((r[:, 1] - ends.n0) / ends.cell).astype(int); col = np.floor((r[:, 0] - ends.x0) / ends.cell).astype(int)
     ok = (row >= 0) & (row < ends.h) & (col >= 0) & (col < ends.w)
-    rho = present[row[ok], col[ok]]
-    if len(rho) < 3: raise SystemExit('too few walking sites in the fit to read the knots of the walks about a centre from')
-    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(len(rho)),
+    cells = np.unique(np.column_stack([row[ok], col[ok]]), axis=0).reshape(-1, 2)
+    rho = present[cells[:, 0], cells[:, 1]]
+    if len(rho) < 3: raise SystemExit('too few places among the walking sites in the fit to read the knots of the walks about a centre from')
+    L = np.log(np.maximum(np.asarray(rho, np.float64), 1e-9))
+    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.exp(L.mean() - KNOT_Z * L.std(ddof=1))), 1), 'estimator': 'log-normal',
+            'placesQuartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(ok.sum()), 'places': int(len(rho)),
             'median': round(float(np.median(rho)), 1), 'most': round(float(rho.max()), 1)}
 
 
@@ -397,13 +470,15 @@ def left_out(T, rows, form, at=None):
     return P, Pf
 
 
-BOUND_EPS = 1e-6     # a scale within this of its bound, in logs, stands at it
+BOUND_EPS = np.log(1.1)     # a scale within a tenth of its bound (under 1.1 quarters, over four divided by 1.1) stands at it: the
+                            # orchestrator's round eighteen, 10 December 2026, after bake24 wrote Melbourne's riding by scales 0.1% inside
 
 
 def at_bound(T, form, S):
-    """The fitted components whose scale in S stands at its bound (a quarter or four times its laid level): the counts
-    wanted more than the form allows, so the component is not found by them (the orchestrator's decision on the round at
-    aee8348, 8 December 2026). A component left out or folded in, or at its laid level by the form, is not fitted."""
+    """The fitted components whose scale in S stands at its bound (a quarter or four times its laid level) or within a tenth
+    of it (BOUND_EPS): the counts wanted more than the form allows, so the component is not found by them (the orchestrator's
+    decision on the round at aee8348, 8 December 2026, and its round eighteen). A component left out or folded in, or at its
+    laid level by the form, is not fitted."""
     lim = np.log(RATIO_LIMIT)
     return [c.key for j, (c, s) in enumerate(zip(T.fitted, spec(T, form)))
             if not isinstance(s, str) and abs(np.log(max(float(S[0, j]), 1e-12))) >= lim - BOUND_EPS]
