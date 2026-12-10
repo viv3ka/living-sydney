@@ -21,10 +21,18 @@ joins as they stand and the twins by kind, `bake20-city5` and `bake20-city5-seed
 ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake23-city8-seed2` and
 `bake23-city8-fit`) and of N's tenth (`.geo/<city>/movement/city10-pristine`, Melbourne ccf3fb00d6, Sydney
 1883280511; with round sixteen's code, `bake24-city10`, `bake24-city10-seed2` and `bake24-city10-fit`). The bakes'
-results are round sixteen's code (9c4337a) on N's tenth network; round seventeen's mends (e30c716) are unbaked, and
-the earlier runs' results are kept below for the record.
+results are round sixteen's code (9c4337a) on N's tenth network; rounds seventeen and eighteen (fab7de1) are unbaked,
+and the earlier runs' results are kept below for the record.
 
 ## In short
+
+Round eighteen builds the orchestrator's two decisions on `bake24`, unbaked. `parameters.json` keeps the contract again:
+the stations the model lacks are a choice, null, with the stations and the 400 m reach as its fallback, read as the
+contract reads any value. A run that writes checks the file by the contract's rules, read in Python line for line and
+held to `validate.ts` on 30 copies, and stops on a breach. The check found one write the contract refuses, a city's
+first figure recorded as a null value without `why`, which now waits as a pending value. A fitted scale within a tenth
+of its bound stands at it: of the forms `bake24` wrote, only Melbourne's riding changes, written as laid on both seeds,
+as on `bake23`. 29 of 33 mutants failed a test at once, and the other four fail one now.
 
 `bake24` writes round sixteen on N's tenth network, both seeds afresh in both cities; every write passes the review's
 check and `validate.ts` on its `movement.json`. Melbourne's seeds find 1.585 and 1.588 walks a person, and the kept 1.6
@@ -297,6 +305,86 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round eighteen
+
+The orchestrator's two decisions on `bake24` (10 December 2026), built in e7a2529, 81c65ad and 0b47c98, with fab7de1
+for the mutants that survived; nothing is baked. 294 tests pass at fab7de1, and each change's tests failed on the commit
+before it (`d31/red18a.out`, `red18b.out`, `red18c.out`, `red18d.out`). City Square's steps, Flinders Street's corner
+and the doors are left as they are, for the reader and N. Nothing was pushed.
+
+### 1. `parameters.json` keeps the contract (e7a2529, 81c65ad)
+
+`model.stationsMissing.melbourne` is a choice, as the file's other choices are: the value null, the rule and its
+sources in `why` (the timetable's entrances, CC BY 4.0; the entrance nodes of the stop areas, relations 19852950,
+19855968 and 19855916, ODbL 1.0), and the stations with the 400 m reach as the fallback `{stations, reach}`.
+`params.stations_missing` reads it as the contract's `use` does, the value or else the fallback, so the run holds out
+the same three stations' sites at the same reach. `validate.ts` passes the branch's file. The entry moves the inputs'
+key, as round seventeen's mends do.
+
+`params.breaches` is `checkParameters` read in Python line for line. It keeps TypeScript's undefined apart from null (a
+leaf without a value is not a null one) and its falsy values (an empty object is truthy). A test runs `validate.ts` once
+on 30 copies of the branch's file and holds `breaches` to the same lines on each. 24 copies are each broken in one rule;
+the other six keep the rules as the contract reads them: the file as it is, a leaf standing F without a value, a
+pending value as the contract asks, a null value with a null fallback (which TypeScript counts as defined), an empty
+section, and a standings table, which is not a value.
+
+Every write to `parameters.json` goes through `params._write`, which now checks what it would write and stops the run
+on a breach, leaving the file as it was. A run that writes (`--parameters`, the write stage or all) checks the file
+before it reads anything else, and stops there too. A fit or a week alone goes on.
+
+The check found one write the contract refuses. In a city without a kept figure (both cities have one), the first
+seed's `--parameters` run recorded `sentenceFigure` as computed with a null value and neither `why` nor `fallback`;
+round fourteen's test of such a city ran into the check. The figure now waits for the second seed
+as the contract's pending value: null, its `why` saying that the mean of the first two seeds' figures is kept once the
+second judges it, its `fitBy` naming the second seed's run. The second seed's run keeps the figure, computed, as
+before. Readers take only the value.
+
+### 2. A scale within a tenth of its bound stands at it (0b47c98)
+
+`fit.BOUND_EPS` is log 1.1, 0.0953. A fitted scale under 1.1 quarters (0.275) or over four divided by 1.1 (3.636)
+stands at its bound, and its form is not written. `fitEarnsItsPlace` records the tenth in the code and in
+`parameters.json`.
+
+Before the change, every fitted scale of the forms `bake24` compared (`d31/bounds31.py`; in brackets each scale's
+distance from its bound in logs; a form's components left out or held at one are not fitted):
+
+| City, mode, seed | Written | level | centre (walking) or fit (riding) | beside | Under the tenth |
+|---|---|---|---|---|---|
+| Melbourne walking, 1 | centre | amenity ×4 (0) | centre ×2.764 (0.370) | amenity ×4 (0), centre ×2.702 (0.393) | centre |
+| Melbourne walking, 2 | centre | ×4 (0) | ×2.770 (0.367) | ×4 (0), ×2.707 (0.390) | centre |
+| Melbourne riding, 1 | fit | all ×0.850 (1.224) | work ×0.2517 (0.007), errands ×1.200 (1.204), recreation ×3.996 (0.001) | | **laid** |
+| Melbourne riding, 2 | fit | all ×0.856 (1.230) | work ×0.2618 (0.046), errands ×1.201 (1.203), recreation ×3.930 (0.018) | | **laid** |
+| Sydney walking, 1 | centre | amenity ×4 (0) | centre ×1.194 (1.209) | amenity ×4 (0), centre ×1.157 (1.241) | centre |
+| Sydney walking, 2 | centre | ×4 (0) | ×1.177 (1.223) | ×4 (0), ×1.141 (1.255) | centre |
+| Sydney riding, 1 | laid | all ×1.301 (1.123) | work ×0.573 (0.830), errands ×2.631 (0.419), recreation ×4 (0) | | laid |
+| Sydney riding, 2 | laid | all ×1.303 (1.122) | work ×0.600 (0.875), errands ×2.556 (0.448), recreation ×4 (0) | | laid |
+
+Only Melbourne's riding changes. Its work and recreation scales lie within the tenth on both seeds, so the fit is
+passed over; the level form's misses in logs are larger than the model's as laid on both seeds, and riding is written
+as laid, as on `bake23`, at about 1.41 times the survey's kilometres rather than 2.36. Every other written form stays.
+The nearest scale the tenth leaves alone is Melbourne's walks about a centre on seed 2, 0.367 in logs from four, nearly
+four times the tenth. The scales at four in walking's level and beside forms and in Sydney's riding fit stood at their
+bound already.
+
+### 3. Mutants
+
+`d31/mutate18.py` applies each of 33 mutants alone to a clone of the worktree and runs the whole suite, four clones at
+a time: four of the stations' reading, fifteen of the contract's rules, six of the run's check, four of the first
+figure and four of the tenth. 29 failed a test at 0b47c98 (`d31/mutate18-first.out`). The four that passed each fail
+one at fab7de1 (`mutate18s.out`): the contract's `use` reading the fallback first, which a file keeping the contract
+cannot tell apart, now tried on a file with both; a pending value without `fitBy`; a value beside a null fallback;
+and a rhythm whose sum is 0.005 from one.
+
+### For the orchestrator, after round eighteen
+
+1. **A city's first figure is pending.** The run's check stopped a write made only in a city without a kept figure
+   (item 1; both cities have one), and I mended it within the contract rather than stop: there, `sentenceFigure` is
+   now the contract's pending value until the second seed keeps a figure. It is in 81c65ad with the check; yours to
+   keep.
+2. **`bake25`** waits for `city11` to be confirmed and merged and for the reviewer's findings on `bake24`. It writes
+   rounds seventeen and eighteen. Melbourne's riding will be laid unless `city11` moves its scales more than a tenth
+   inside their bounds.
 
 ## `bake24-city10`: round sixteen on N's tenth network
 
