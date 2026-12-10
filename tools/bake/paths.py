@@ -70,15 +70,15 @@ COVER_BAND = (-3.0, 9.0)       # a mapped path from this far inside the kerb to 
 COVER_MID = 1.0                # but the test comes no nearer the street's middle than this, so one side's footway never
                                # stands for the other's, however narrow the street
 COVER_ANGLE = math.cos(math.radians(35))
-CORNER_SEP_FOOT = False        # measured, off: with CORNER_OWN 'mapped', `on_mapped` counts a side tagged sidewalk=separate as
+CORNER_SEP_FOOT = True         # on (10 December, round 18, the corner rule as decided): with CORNER_OWN 'mapped', `on_mapped` counts a side tagged sidewalk=separate as
                                # walked on a mapped footway only where one lies along it (the footpath test's reason 1 at a
                                # sample within SEP_REACH of the junction); a main road tagged separate on a side where no footway
                                # is mapped kept the side street off the main piece (Melbourne, -37.89948, 145.34704)
 SEP_REACH = 20.0
-CORNER_MEDIAN = False          # measured, off: with CORNER_OWN 'mapped', `on_mapped` counts a divided road's median side (the
+CORNER_MEDIAN = True           # on (round 18, the corner rule as decided): with CORNER_OWN 'mapped', `on_mapped` counts a divided road's median side (the
                                # other carriageway running the other way within MEDIAN_REACH beyond its kerb: reason 2) as not
                                # walked, whatever its tags (Oxford Street's `sidewalk=left` at Rosebud Lane, the right its median)
-CORNER_GUARD = False           # measured, off: a corner across a street's own mouth that CORNER_OWN 'mapped' leaves out is laid
+CORNER_GUARD = True            # on (round 18, the corner rule as decided): a corner across a street's own mouth that CORNER_OWN 'mapped' leaves out is laid
                                # as before where leaving it out cuts something off or lengthens a walk by more than CORNER_DETOUR
                                # metres (`corner_guard`: the network built with them all left out, and again with them all
                                # laid, compared as the reader's check does near each); then built a third time
@@ -93,7 +93,8 @@ MEDIAN_ANGLE = math.cos(math.radians(25))
 CLUSTER = 20.0                 # junctions joined by a street this short are one junction (a divided road's, or a staggered one)
 CORNER_REACH = 35.0            # the footpaths of two arms meet where their lines cross, within this far out
 CORNER_GAP = 12.0              # or, if they do not cross, are joined when their ends are this close
-CORNER_OWN = True              # and a street's two sides across its own mouth, where no other arm has a footpath of the bake's
+CORNER_OWN = 'mapped'          # (round 18, the corner rule as decided, with CORNER_SEP_FOOT, CORNER_MEDIAN and CORNER_GUARD; True
+                               # before) and a street's two sides across its own mouth, where no other arm has a footpath of the bake's
                                # touching the junction. Such a corner lies along the middle of the other street's carriageway
                                # (Comber Street and Rosebud Lane at Oxford Street, Paddington, whose footpaths are mapped), but
                                # off it cut 36 pieces (9.2 km) from Sydney's main walking piece in n15: where the other street is

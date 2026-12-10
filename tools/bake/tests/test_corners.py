@@ -120,17 +120,21 @@ class Mapped(unittest.TestCase):
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Default(unittest.TestCase):
     def test_the_bake_lays_it_still(s):
-        s.assertTrue(paths.CORNER_OWN)
+        s.assertEqual(paths.CORNER_OWN, 'mapped')
 
 
 
 SWITCHES = ('CORNER_OWN', 'CORNER_SEP_FOOT', 'CORNER_MEDIAN', 'CORNER_GUARD')
 
 
+CITY8 = dict(CORNER_OWN=True, CORNER_SEP_FOOT=False, CORNER_MEDIAN=False, CORNER_GUARD=False)   # the corner rule before round 18
+
+
 def run(sw, **kw):
-    """The network on made_up(**kw) with the corner switches given (the rest as the bake has them) -> (net, its links)."""
+    """The network on made_up(**kw) with the corner switches given, the rest as city8's bake had them (CITY8; `run({})` is
+    city8's rule) -> (net, its links)."""
     paths.S = made_up(**kw); was = {k: getattr(paths, k) for k in SWITCHES}
-    for k, v in sw.items(): setattr(paths, k, v)
+    for k, v in dict(CITY8, **sw).items(): setattr(paths, k, v)
     try:
         net = paths.build(); return net, [L for ls in paths.finish(net).values() for L in ls]
     finally:
@@ -144,9 +148,9 @@ CROSSING = [(8, [(-8, 24), (0, 24), (8, 24)], 8, 'footway', {'footway': 'crossin
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class SepFoot(unittest.TestCase):
-    """CORNER_SEP_FOOT (measured, off): a side tagged sidewalk=separate counts as walked on a mapped footway only where one
+    """CORNER_SEP_FOOT (on since round 18): a side tagged sidewalk=separate counts as walked on a mapped footway only where one
     lies along it near the junction. With none mapped on the main road's north side, 'mapped' alone leaves the corner out;
-    with the reading it is laid as the bake lays it."""
+    with the reading it is laid as city8 laid it."""
     @classmethod
     def setUpClass(c):
         c.alone = run(MAPPED, out=NORTH_OUT)[1]; c.sep = run(dict(MAPPED, CORNER_SEP_FOOT=True), out=NORTH_OUT)[1]
@@ -154,18 +158,18 @@ class SepFoot(unittest.TestCase):
 
     def test_mapped_alone_leaves_it_out(s): s.assertEqual(corners(s.alone), [])
 
-    def test_with_the_reading_it_is_laid_as_the_bake_lays_it(s):
+    def test_with_the_reading_it_is_laid_as_city8_laid_it(s):
         s.assertTrue(corners(s.bake))
         s.assertEqual(sorted(L['ends'] for L in corners(s.sep)), sorted(L['ends'] for L in corners(s.bake)))
 
     def test_left_out_still_where_the_footway_is_mapped(s): s.assertEqual(corners(s.mapped_sep), [])
 
-    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_SEP_FOOT)
+    def test_on_in_the_bake(s): s.assertTrue(paths.CORNER_SEP_FOOT)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Median(unittest.TestCase):
-    """CORNER_MEDIAN (measured, off): the side street meets the north carriageway of a divided road, whose median side is
+    """CORNER_MEDIAN (on since round 18): the side street meets the north carriageway of a divided road, whose median side is
     tagged sidewalk:right=no (as Oxford Street's sidewalk=left at Rosebud Lane). 'mapped' alone keeps the corner, the median
     side counting as walked on its edge; with the reading the median side is walked by no one and the corner is left out.
     A road with no carriageway beyond that side keeps it."""
@@ -180,7 +184,7 @@ class Median(unittest.TestCase):
 
     def test_kept_where_no_carriageway_lies_beyond(s): s.assertTrue(corners(s.one))
 
-    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_MEDIAN)
+    def test_on_in_the_bake(s): s.assertTrue(paths.CORNER_MEDIAN)
 
 
 def walk_graph(lines):
@@ -192,7 +196,7 @@ def walk_graph(lines):
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Guard(unittest.TestCase):
-    """CORNER_GUARD (measured, off): the network is built with every corner 'mapped' would leave out left out, and again with
+    """CORNER_GUARD (on since round 18): the network is built with every corner 'mapped' would leave out left out, and again with
     them all laid; from each place the two differ near such a corner, a walk more than CORNER_DETOUR metres longer without them,
     or cut off, keeps the corner nearest the place, laid in a third build. `corner_guard` on small graphs: a corner of 10 m
     (two pieces, a stub of 20 m meeting it in the middle) across the mouth of a street whose sides are joined 50 m up, or 5 m
@@ -249,4 +253,4 @@ class Guard(unittest.TestCase):
         s.assertEqual(net.stats["corners across a street's own mouth 'mapped' would leave out"], 1)
         s.assertEqual(net.stats["of them left out in the last build"], 1)
 
-    def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_GUARD)
+    def test_on_in_the_bake(s): s.assertTrue(paths.CORNER_GUARD)
