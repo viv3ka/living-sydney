@@ -2907,6 +2907,24 @@ network, toward item d.
   in the same month, which is another site.
 - Round fifteen is with the reviewer. N is baking city10.
 
+**City10 received** (6:43 pm). N baked it from c3da257, with hand-over 452a26e.
+- Only the tunnel flag changes from city9: 597 links newly flagged in Sydney (6.05 km) and 331 in Melbourne (3.93 km).
+  Nothing is cut, closed or longer.
+- Nodes where a flagged link meets only unflagged laid links fall from 898 to 185 in Sydney and from 357 to 64 in
+  Melbourne. What remains is tunnel mouths, and joins from below up to the street.
+- At City Square, five connectors are flagged. At Flinders Street's corner, the 32 m join is gone, and the 6 m tunnel
+  link lies on a piece of the paid side, apart from the main piece.
+- I am rebaking city10 from an archive. Bake24 runs on it if it matches.
+- City11, written and measured but baked after bake24:
+  - covered ways under a bridge are at the street and lose the flag;
+  - the passages through buildings at the street carry the flag from their tag. About 15 km of them in Sydney are
+    read by the model as below. N is to measure them and propose either clearing that flag or a mark of their own.
+- **Item d, measured:**
+  - in Sydney, 19 of 35 gated stations' paid sides reach the street without a gate, mostly by joins of 1 to 10 m the
+    bake laid;
+  - a shortest walk crosses a closed paid side at West Ryde (50 m shorter), Southern Cross and Flinders Street.
+  The reviewer counts such walks on bake24.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
