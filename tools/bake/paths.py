@@ -138,7 +138,15 @@ SPUR_K = 1.5                   # a branch of an area's middle shorter than this 
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
                                # first laid among the lines they may join (the first's tree is fixed before it lays any), and
                                # lines counted as met already only where they share a node (`loose_joins`' by_node)
-BURIED_UP = True               # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
+ENDS_ON_LINE = False           # off (round 19, to be measured): `attach_ends` joins an end that lies on another walking line
+                               # between its ends, within 1e-6 m (the 0.1 mm it counts as on it), where that line has no end or
+                               # cut there. `node_crossings` tests by exact arithmetic, and an implied crossing's end, put on a
+                               # footpath's line 1 m past its end (CROSS_BEYOND), is 7e-13 m off it: neither cuts the footpath, and
+                               # the crossing ends 1 m from the footpath's end without meeting it. With CORNER_OWN 'mapped' a street's
+                               # footpaths stop short of the mouth a corner left out had crossed, and in city9 Duntroon Avenue's
+                               # north footpath, 311 m, was left a dead end at Babbage Road (-33.78028, 151.19544), 642 m round by
+                               # the walk from the crossing's end 1 m away
+BURIED_UP = True              # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
                                # below the street (`below`) is joined from its node nearest the station's nearest entrance (an
                                # `entrance` stop whose node is on the main piece, within BURIED_REACH) to that entrance's node, by
                                # a link laid in a tunnel, as a lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED
@@ -1639,8 +1647,8 @@ def attach_ends(net, reach):
         if level(L) != level(T) or (L.src[0] == 'w' and T.src[0] == 'w'): continue
         d = float(shapely.line_locate_point(G[g_], P[p_])); tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0]
         dd = float(np.hypot(*(tp - L.c[e])))
-        if dd < 1e-6: continue
         tl = float(shapely.length(G[g_]))
+        if dd < 1e-6 and (not ENDS_ON_LINE or d < 0.05 or d > tl - 0.05 or any(math.dist(q, tp) < 0.05 for _, q in T.splits)): continue
         tp = T.c[0].copy() if d < 0.05 else T.c[-1].copy() if d > tl - 0.05 else tp
         rank = (round(dd, 4), vk(*tp[:2]), repr(T.src))
         if (i, e) not in best or rank < best[(i, e)][0]: best[(i, e)] = (rank, g_, d, tl, tp)
