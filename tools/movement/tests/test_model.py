@@ -2487,8 +2487,9 @@ def small_city(root, seed=1, k=None, procs=1):
     inp = Ld.Inputs.__new__(Ld.Inputs)
     xs = (np.arange(w) + 0.5) * 100.0; X, Y = np.meshgrid(xs, xs)
     unit = np.full((h, w), -1); unit[2:4, 2:4] = 0
-    inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=grid_net(n=21, step=50.0), graphs={}, ends=ends,
-                        stops=NS(xy=np.array([[450.0, 450.0]]), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
+    net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)          # no node marked: the stop joins as a cell nearby
+    inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=net, graphs={}, ends=ends,
+                        stops=NS(xy=np.array([[450.0, 450.0]]), cls=np.array(['bus']), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
                         outer=np.ones((h, w), bool), codes=np.array(['1']), cidx=np.zeros((h, w), int), cnames=np.array(['Small']),
                         _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed,
                         _doors=__import__('modellib.doors', fromlist=['Doors']).Doors([], np.zeros((0, 2)), []))
@@ -4631,3 +4632,88 @@ class RoundFourteen(unittest.TestCase):
         rep, seen = bp.fake_run('fit', more=more)
         self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0}]})
         self.assertEqual(F.held_out(near, 'melbourne', np.zeros(2)), F.MISSING_WHY); self.assertIsNone(F.held_out(far, 'melbourne', np.zeros(2)))
+
+
+class RoundFifteen(unittest.TestCase):
+    """The orchestrator's six mends on the review of round fourteen (10 December 2026)."""
+
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
+    @staticmethod
+    def station_inputs(marks, cls='rail', alight=500.0):
+        """Three cells of 100 m along a footpath at north 0 (nodes 0 to 8, every 25 m from east 0 to 200, then 225 to 300 as
+        nodes 13 to 16), a passage in a tunnel 30 m north of it (nodes 9 to 12, east 75 to 150, stepping up at node 3), jobs
+        in the middle cell, and one stop of `cls` in it at (160, 10) setting down `alight` a weekday, its marked nodes `marks`."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        xy = [(25.0 * i, 0.0) for i in range(9)] + [(75.0 + 25.0 * i, 30.0) for i in range(4)] + [(225.0 + 25.0 * i, 0.0) for i in range(4)]
+        ends_ = [(i, i + 1) for i in range(8)] + [(9, 10), (10, 11), (11, 12), (9, 3), (8, 13), (13, 14), (14, 15), (15, 16)]
+        net = net_of(xy, ends_, ['footpath'] * 8 + ['path'] * 3 + ['steps'] + ['footpath'] * 4)
+        net.d[8:11, 1] |= N.TUNNEL
+        for m in marks: net.ntype[m] = 1 if cls == 'rail' else 2
+        h, w = 1, 3
+        arr = {'jobs': np.array([[0.0, 100.0, 0.0]]), 'shops': np.zeros((h, w)), 'food': np.zeros((h, w))}
+        ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=-50.0, x0=0.0, cell=100.0, h=h, w=w)
+        inp = Ld.Inputs.__new__(Ld.Inputs)
+        X, Y = np.meshgrid((np.arange(w) + 0.5) * 100.0, [0.0])
+        inp.__dict__.update(city='melbourne', net=net, graphs={'walk': A.Graph(net, 'walk', 'metric')}, ends=ends, X=X, Y=Y, inner=np.ones((h, w), bool),
+                            stops=NS(xy=np.array([[160.0, 10.0]]), cls=np.array([cls]), day=lambda what: np.array([alight if what == 'alight' else 300.0])),
+                            _shop_visits=(5.0, 'five'), ends_at_doors=False)
+        return inp
+
+    def test_a_stops_people_set_down_start_at_the_stops_own_joins(self):
+        """Mend 1 (the review of round fourteen, finding 1): centre_mass adds each stop's alightings to its cell, so
+        Flinders Street's 63,679 riders a weekday began their walks about a centre at the corner cell's nearest nodes, one
+        the buried end of the 32 m join up from the platforms (72,147 on it at bake23's scale). A stop's people set down now
+        begin at the stop's own joins, a station's marks, as the walks to and from its trains do; the cell's jobs and visits
+        begin at the cell's. The people present in a cell, the knots and the destinations are as before."""
+        from modellib import loads as Ld
+        from modellib import components as Cm
+        comp = [c for c in Cm.components("melbourne") if c.key == "walk.centre"][0]
+        inp = self.station_inputs([15])                     # the station's entrance at east 275, in the next cell
+        G = inp.graph('walk')
+        O_xy, O, (nodes, cost) = Ld.centre_origins(inp, comp, G)
+        np.testing.assert_allclose(O_xy, [[150.0, 0.0], [160.0, 10.0]]); np.testing.assert_allclose(O[:, 0], [100.0, 500.0])
+        cell = Ld.join_ends(inp, G, O_xy[:1], comp.res)
+        np.testing.assert_array_equal(nodes[0, :cell[0].shape[1]], cell[0][0])                     # the cell's jobs at the cell's joins
+        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [15]); self.assertEqual(float(cost[1, 0]), 0.0)   # the station's at its mark
+        self.assertNotIn(15, nodes[0].tolist())
+        np.testing.assert_array_equal(nodes[1], Ld.stop_joins(inp, 'rail', O_xy[1:])[0][0].tolist() + [-1] * (nodes.shape[1] - 12))
+        # the people present are those of the cell, its stop's with them, as before
+        np.testing.assert_allclose(inp.centre_mass(), [[0.0, 600.0, 0.0]]); np.testing.assert_allclose(inp.centre_cells(), [[0.0, 100.0, 0.0]])
+        # a stop outside the cells of the run begins nothing
+        inp.inner = np.array([[True, False, True]]); O_xy, O, _ = Ld.centre_origins(inp, comp, G)
+        self.assertEqual(O.shape[0], 0)
+        # a tram or bus stop begins at its own join within 40 m
+        inp = self.station_inputs([7], cls='tram'); O_xy, O, (nodes, cost) = Ld.centre_origins(inp, comp, inp.graph('walk'))
+        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [7])
+
+    def test_the_rate_counts_a_cell_and_its_stops_once(self):
+        """Mend 1: a cell's jobs and its stop's people set down are two origins of one cell, which the rate's record counts once,
+        as rate_faults reads it from the grids."""
+        from modellib import loads as Ld
+        ends = type('E', (), {'n0': 0.0, 'x0': 0.0, 'cell': 100.0, 'w': 3})()
+        cells = Ld.cell_of(ends, np.array([[150.0, 50.0], [160.0, 10.0], [250.0, 50.0], [20.0, 20.0]]))
+        self.assertEqual(cells.tolist(), [1, 1, 2, 0])
+        r = Ld.rate_record(np.array([1.0, 1.0, 1.0, 0.5]), np.array([100.0, 500.0, 40.0, 7.0]), np.array([90.0, 400.0, 30.0, 5.0]), np.array([80.0, 300.0, 20.0, 4.0]), cells=cells)
+        self.assertEqual((r['cells'], r['present'], r['sent'], r['laid']), (2, 640.0, 520.0, 400.0))
+
+    def test_the_walks_about_a_centre_are_laid_from_the_cells_and_the_stops(self):
+        """Mend 1, in load: the walks about a centre's origins are the cells' and the stop's, its people set down among them,
+        and the rate's cells agree with the grids' (rate_faults)."""
+        import importlib
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        from modellib import components as Cm
+        inp = small_city(root, k={'walk.centre': 1}); comps = {c.key: c for c in Cm.components('sydney')}
+        L, info = Ld.load(inp, comps['walk.centre'])
+        cells = int((np.where(inp.inner, inp.centre_cells(), 0) > 0).sum())
+        self.assertEqual(info['origins'], cells + 1)
+        self.assertAlmostEqual(info['mass'][0], float(np.where(inp.inner, inp.centre_mass(), 0).sum()), 3)
+        self.assertEqual(M.rate_faults(info['rate'], inp), [])

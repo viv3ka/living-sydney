@@ -202,12 +202,28 @@ class Inputs:
 
     def centre_mass(self):
         """People present a weekday in each cell, each the origin of one walk about a centre at scale one: its jobs (Census),
-        the people its stops set down (S's alightings, every kind of stop), and the visits its shops and places to eat take."""
+        the people its stops set down (S's alightings, every kind of stop), and the visits its shops and places to eat take.
+        Those its stops set down begin their walks at the stop (centre_origins)."""
         S = self.stops; m = self.ends.a('jobs').copy()
         r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
         ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w)
         np.add.at(m, (r[ok], c[ok]), S.day('alight')[ok])
         return m + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
+
+    def centre_cells(self):
+        """The people present a weekday in each cell who begin their walks about a centre at the cell's own joins: its jobs
+        and the visits its shops and places to eat take (centre_mass without the people its stops set down, who begin at
+        their stop's: centre_stops)."""
+        return self.ends.a('jobs') + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
+
+    def centre_stops(self):
+        """The stops whose people set down a weekday are origins of the walks about a centre (centre_mass counts them in the
+        cell): (their indices into the stops, their alightings), each inside the grid, in a cell of the run and with any."""
+        S = self.stops; a = np.asarray(S.day('alight'), np.float64)
+        r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
+        ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w) & (a > 0)
+        ok[ok] = np.asarray(self.inner, bool)[r[ok], c[ok]]
+        i = np.nonzero(ok)[0]; return i, a[i]
 
     def centre_draw(self):
         """Each cell's size as a place to go, in visits a weekday: its shops and places to eat at the visits a place takes (a
@@ -353,11 +369,38 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
     return b, tries
 
 
+def centre_origins(inp, comp, G):
+    """The walks about a centre's origins (the orchestrator's round fifteen, mend 1, 10 December 2026): each cell's jobs and
+    the visits its shops and places to eat take, at the cell and joined as a cell joins (join_ends); and each stop's people
+    set down, at the stop and joined at its own joins (a station's marks, a tram or bus stop's: _stop_attach), as the walks
+    to and from its trains, trams and buses are. Joined at their cell, Flinders Street's 63,679 a weekday began at the
+    corner cell's nearest nodes, one the buried end of the 32 m join up from the platforms, which carried 72,147 at bake23's
+    scale. Their destinations are the component's own. Returns (xy, masses (n, 1), joins (nodes, costs)): the cells first,
+    then the stops by class."""
+    O_xy, O = _aggregate(np.where(inp.inner, inp.centre_cells(), 0), inp.X, inp.Y, comp.res)
+    att = join_ends(inp, G, O_xy, comp.res)
+    S = inp.stops; si, sm = inp.centre_stops()
+    parts = [(O_xy, O, att)]
+    for cls in sorted(set(np.asarray(S.cls)[si].tolist())):
+        j = si[np.asarray(S.cls)[si] == cls]
+        parts.append((S.xy[j], sm[np.asarray(S.cls)[si] == cls], stop_joins(inp, cls, S.xy[j])))
+    k = max(p[2][0].shape[1] for p in parts)
+    pad = lambda a, fill: np.pad(a, ((0, 0), (0, k - a.shape[1])), constant_values=fill)
+    return (np.concatenate([p[0].reshape(-1, 2) for p in parts]), np.concatenate([p[1] for p in parts])[:, None],
+            (np.concatenate([pad(p[2][0], -1) for p in parts]), np.concatenate([pad(p[2][1], np.inf) for p in parts])))
+
+
 def _stop_attach(inp, comp, xy):
+    return stop_joins(inp, comp.cls, xy)
+
+
+def stop_joins(inp, cls, xy):
+    """Where a stop of a class joins the walking network: a station's or a wharf's marked nodes within 400 m, a tram or bus
+    stop's within 40 m (attach_marked), else as a cell joins nearby."""
     G = inp.graph('walk'); net = inp.net
     on = getattr(inp, 'ends_at_doors', False)                     # the joins rule: the main piece and the places, for the marked nodes and the fall-back
     fb = dict(k=4, reach=60.0) | ({'among': 'reached'} if on else {}); kw = {'among': 'reached'} if on else {}
-    if comp.cls == 'rail':
+    if cls == 'rail':
         marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, **kw)
     marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb, **kw)
 
@@ -388,6 +431,7 @@ def load(inp, comp, beta=None, force=False):
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
                    *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []),
+                   *(['stopsAtTheirJoins'] if getattr(comp, 'origin', None) == 'centre' else []),      # round fifteen, mend 1
                    *(['unjoined1'] if comp.balanced else []))      # the record counts the origins joining nothing (round twelve)
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
@@ -413,9 +457,11 @@ def load(inp, comp, beta=None, force=False):
         info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
         block = 1500
     else:
-        m = inp.origin_mass(comp)
-        O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
-        O_att = join_ends(inp, G, O_xy, comp.res)
+        if comp.origin == 'centre': O_xy, O, O_att = centre_origins(inp, comp, G)
+        else:
+            m = inp.origin_mass(comp)
+            O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
+            O_att = join_ends(inp, G, O_xy, comp.res)
         cols = [dict(o=0, d=0, beta=beta, reach=comp.reach)]
         if comp.kind == 'pairs':
             pz, pinfo = _pairs(inp, comp, O_xy, D_xy); pairs = [pz]; cols[0]['pair'] = 0; info['pairs'] = pinfo
@@ -454,7 +500,7 @@ def load(inp, comp, beta=None, force=False):
     info['unjoined'] = np.asarray(st.get('unjoined', np.zeros(len(cols))), np.float64).round(1).tolist()      # origins that join nothing
     if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()
     if comp.part == 'fit':          # where the fitted scale holds in full: the people present, the walks sent and laid from them
-        info['rate'] = rate_record(w, present, O[:, 0], st['laidO'][:, 0])
+        info['rate'] = rate_record(w, present, O[:, 0], st['laidO'][:, 0], cells=cell_of(inp.ends, O_xy))
     info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
     h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
     info['medianM'] = float(np.interp(0.5, c, A.BINS[1:])) if h.sum() > 0 else None
@@ -465,13 +511,19 @@ def load(inp, comp, beta=None, force=False):
     return np.load(path, mmap_mode='r'), info
 
 
-def rate_record(w, present, sent, laid):
+def cell_of(ends, xy):
+    """Each point's cell of the trip ends' grid, as one number (row times the grid's width plus column)."""
+    r = np.floor((np.asarray(xy)[:, 1] - ends.n0) / ends.cell).astype(np.int64); c = np.floor((np.asarray(xy)[:, 0] - ends.x0) / ends.cell).astype(np.int64)
+    return r * ends.w + c
+
+
+def rate_record(w, present, sent, laid, cells=None):
     """The walks about a centre where the fitted scale holds in full (w, each origin's share at the fitted scale, one): the
     cells, the people present there, the walks the balance sends from them and the walks laid from them on the network (not
-    those made inside a shopping centre), at scale one. model.rate_faults reads the cells and the people present a second
-    way."""
+    those made inside a shopping centre), at scale one. A cell's origins are its own and its stops' (`cells`, each origin's
+    cell; centre_origins), and it counts once. model.rate_faults reads the cells and the people present a second way."""
     full = np.asarray(w) >= 1.0
-    return {'cells': int(full.sum()), 'present': round(float(np.asarray(present)[full].sum()), 1), 'sent': round(float(np.asarray(sent)[full].sum()), 1),
+    return {'cells': int(len(np.unique(np.asarray(cells)[full])) if cells is not None else full.sum()), 'present': round(float(np.asarray(present)[full].sum()), 1), 'sent': round(float(np.asarray(sent)[full].sum()), 1),
             'laid': round(float(np.asarray(laid)[full].sum()), 1),
             'what': 'the cells whose people present within 800 m are at or above the knots\' lower quartile (the fitted scale in full): '
                     'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
