@@ -2744,6 +2744,31 @@ stations, would put walkers on Swanston Street twice. The five go in from the FY
 Their 14 entrances (S first counted 13) are already marked on city8. Meanwhile, M measures the fit with the sites within 400 m of their
 entrances left out, so I can decide whether those stay out of the fit until the stations are in.
 
+**The network's round eighteen, and city9** (1:01 pm). N measured the corner rule's three parts, a second pass of
+loose joins and a narrower rule for passages (hand-over 6532bdb, 343 tests; with every switch off the code gives city8
+byte for byte).
+- **The corner rule: on, as decided.** It leaves out the corner across a side street's mouth where each other arm is
+  walked on mapped footways. A side tagged `separate` counts as mapped only where a footway lies along it. A divided
+  road's median side counts as not walked. The guard keeps any corner whose loss cuts a piece, or makes a walk within
+  250 m more than 30 m longer or unreached.
+  - The guard had to be rebuilt three times. As first written it judged a corner by its own two ends and missed what
+    hangs off it: a street stub, the loose joins to a footpath cut back, and footpaths of 120 to 300 m on rural roads.
+    It now builds the network with the corners and without them and compares them as the reader's check does, to
+    250 m.
+  - Against city8, in both cities: no piece is cut and no walk is over 30.5 m longer. About 3,150 corners leave
+    Sydney's drawing and 21,200 Melbourne's. The guard keeps 42 and 222.
+- **The narrower rule for passages: on, if it meets the aim with one more rule.** Laying only paths below the
+  street, not streets, gives back the 915 pairs, the 27 m service way and the roundabout. It costs Wynyard Lane,
+  which meets the station's passage at a shared node. To N: keep a street below where it shares a node with a way
+  laid below, then measure.
+- **The second pass of loose joins: off.** One in six or seven of its joins runs along or across a carriageway,
+  nearly all at junctions. Its gain is not shown.
+- **The model's three questions, answered on city8.** The Shrine's south steps are on the main piece, joined by the
+  lines down the forecourt. The Town Hall passage is laid in the tunnel. La Trobe Street East's riding count
+  had matched a crossing drawn twice.
+- To N: bake city9, check it against city8, and send pictures of the corners before and after: places at random,
+  Oxford Street, and two corners the guard keeps.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
