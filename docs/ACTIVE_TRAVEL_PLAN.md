@@ -2851,6 +2851,15 @@ review-m3/r13. I reran its look at the joins and the trip ends' joins, and got t
   crossing (ef96940). The live map's adapter has the same rule, so the live counter's panel says crossing too. To C:
   mend the adapter's copy. That is a visible change, to be told to Viveka before it is deployed.
 
+**C's mend merged; M's rule for stations it lacks built** (4:44 pm).
+- C mended the adapter's copy (d5d3761). Merged into the plan branch at 2c0cebd, with the table's mend; the tests pass.
+  On the live map, the Southern Cross Bridge counter's "On" row changes from crossing to path, and so does its
+  sentence when the line is counted. It goes out with the next deploy, after I tell Viveka.
+- M merged C's table (06568be). It built the rule (352158e, 2af88df): parameters.json names Parkville, Arden and Anzac,
+  with their entrances and a 400 m reach. A site that near is held out of the fit and the knots, scored as its own
+  test, and still corrects the week, since its count is an observation. 252 tests. The rule and the merge are added
+  to round fourteen's review.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
