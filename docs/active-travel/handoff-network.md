@@ -6286,3 +6286,200 @@ In `/private/tmp/claude-501/s/061021500201/scratchpad/` (scratch, cleared by a r
   - the paid sides as `paid_sides` reads them: `paid20.py`, `paid-<city>.pkl` and `.txt`; `why20.py`, `piece20.py` and
     `parkville-pieces.txt`.
 - `n19/` (round 19): as its note listed, with round 19's city9 moved to `n19/city9r19-<city>`.
+
+## 10 December 2026, round 22: city11 written, not baked (covered ways under a bridge are at the street); buildings' passages measured; a spare bit
+
+City11's rule is committed and tested, and measured on the state, the one city8 to city10 were baked from. It is not baked:
+you asked me to wait until bake24 has run on city10. `COVER_INSIDE` (d691a12) changes one thing. A `covered` tag now puts a
+way below the street only where half or more of it lies inside buildings' outlines; `indoor`, as before, puts it there
+wherever it lies.
+
+- On the state, 47 of Sydney's 92 ways flagged for their cover alone (1.50 km) and 50 of Melbourne's 155 (1.26 km) are
+  now at the street. In box bakes about them, 66 links (1.28 km) and 52 links (0.56 km) lose the flag, and nothing else
+  changes.
+- Of the five ways you named, two are walks through Warringah Mall, tagged indoor, and they keep the flag. The other
+  three lose it: a covered driveway along Macquarie Centre's edge, the Western Distributor's ramp under its viaducts (no
+  walking or riding link lies on it), and an aisle of a car park half under a large building.
+- Round 21's census of what lies over these ways read buildings drawn as closed ways but not those drawn as
+  multipolygons, so it put Warringah Mall's walks under "a higher way". The split below replaces it.
+
+Buildings' passages at the street carry the flag on 9.35 km of walking links in Sydney and 2.43 km in Melbourne. 179 and
+41 nodes are met only by them, so no trip end joins there, and no walker is drawn on them. No counted site's nearest link
+is one. I propose the second of your two answers: clear the tunnel flag on them and mark them with a bit of their own, as
+the tile has spare bits. Nothing is changed for it.
+
+The escalators flagged since city8 are left as they are (below). Item d is unchanged. Nothing is pushed, merged, packed or
+pinned, and nothing is committed into `web/public`.
+
+| Commit | What |
+|---|---|
+| d691a12 | `COVER_INSIDE`, on: `covered_only`, `covered_inside` (buildings' outlines from the extract, `building=roof` aside), `inside_ways`, `cover_below`; the state's `COVER_IN`, read from the extract where an older state lacks it; tests |
+| (last) | this note |
+
+The tests: 367 in `tools/bake/tests`, all pass. Five are new:
+
+- `BelowStreet` gains a covered path on layer -1 out of any building, which stays unflagged, and an indoor one, which is
+  flagged. With `COVER_INSIDE` off the covered one is flagged, as in city10.
+- `CoveredInside` tests which ways `covered_only` takes, and `inside_ways` with two outlines that together hold 6 m of a
+  10 m way. It also tests `cover_below` with the switch on and off.
+
+### Covered ways at the street (`COVER_INSIDE`, d691a12)
+
+- **The rule.** For `BELOW_FLAG` a way is under cover (`cover_below`) if it is `indoor`, or if it is `covered` and half or
+  more of its length (`COVER_SHARE`) lies inside buildings' outlines. This holds both where rule (1) flags a way and where
+  a flagged way is classed below. A way with a level tag under 0 is below by its level, as before.
+- **The outlines.** `covered_inside` reads every area of the city's extract tagged `building`, ways and multipolygons
+  alike, as `carpark_outlines` and `paid_sides` read theirs. It reads only those near a covered way on a negative layer,
+  and gives the state `COVER_IN`: the ids of the ways half or more inside. It takes 15 s in Sydney and 21 s in Melbourne.
+  `tiles` fills `COVER_IN` from the extract when the state was written before it existed, as `n14/state2-<city>.pkl` was.
+- **`building=roof` is left out.** It is a roof with no walls, an awning or a canopy, over a way at the street. Counting
+  roofs would keep 4 more ways under cover in Sydney (four 15 m service ways at -33.72124, 150.83974) and 32 in Melbourne.
+  Among Melbourne's 32 are Howey Place (`highway=pedestrian`, w16862953, 61 m), a lane roofed between buildings that meets
+  a street at its north end (`mel-w16862953.jpg`), and an aisle of the car park at Macedon Plaza (the map's name for the
+  building beside it; w1545375736, 180 m).
+
+**On the state** (`n22/cover22.py`):
+
+| Rule (1)'s ways in city10 | Sydney | Melbourne |
+|---|---|---|
+| all | 111, 4.64 km | 168, 5.12 km |
+| indoor, kept under cover wherever they lie | 19, 1.32 km | 13, 0.46 km |
+| covered only, half or more inside buildings: kept | 45, 1.82 km (29 service ways, 10 footways, 3 steps, 3 tertiary) | 105, 3.40 km (57 service ways, 42 footways) |
+| covered only, out of buildings: now at the street | 47, 1.50 km (15 footways, 9 service ways, 6 cycleways, 5 motorway, 2 motorway links, 2 paths, 2 steps) | 50, 1.26 km (29 service ways, 18 footways) |
+
+**On the links** (`n22/cbox22.py`). The ways left at the street fall into clusters: Sydney's 47 into 27, Melbourne's 50 into 35. A box of 250 m about each
+cluster (grown to hold its ways) was built and finished twice from the state, with `COVER_INSIDE` off (city10's rule) and on,
+and every link was compared by tile, source and ends. No link is added, removed or moved in any box; only the flag
+changes.
+
+| Links whose flag changes, city10's rule to city11's | Sydney | Melbourne |
+|---|---:|---:|
+| to unflagged: the way's own link, street | 13, 512 m | 2, 28 m |
+| to unflagged: the way's own link, path | 13, 218 m | 33, 302 m |
+| to unflagged: the way's own link, street, not walked | 12, 179 m | 4, 56 m |
+| to unflagged: the way's own link, footpath | 8, 115 m | 2, 54 m |
+| to unflagged: the way's own link, cycleway, not walked | 7, 99 m | 0 |
+| to unflagged: the way's own link, shared | 4, 86 m | 0 |
+| to unflagged: the way's own link, mall | 0 | 4, 61 m |
+| to unflagged: the way's own link, crossing | 4, 4 m | 6, 54 m |
+| to unflagged: the way's own link, steps | 3, 57 m | 1, 1 m |
+| to unflagged: loose join, path | 1, 5 m | 0 |
+| to unflagged: the way's own link, track | 1, 5 m | 0 |
+| all | 66, 1.28 km | 52, 0.56 km |
+
+- Only one join changes, a 5 m loose join in Sydney that met a way now at the street.
+- In 6 of Sydney's boxes and 21 of Melbourne's, neither run flags any link: their ways are private footways and service ways
+  (10 of Melbourne's 22 private) and motorway ramps, the Western Distributor's among them, with no flagged walking or riding
+  link on them.
+- Within the boxes, nodes where a flagged link meets only unflagged laid links go from 33 to 28 in Sydney and from 15 to 10
+  in Melbourne (`below_street`'s count over each whole box).
+
+**One pair the rule splits.** Macquarie Centre's two covered driveways run side by side along its south-east edge
+(`building=retail`, "Macquarie Centre", in the map), one-way and 2.07 and 2.1 m high. w356256687 (239 m) lies 62% inside
+the centre's outline and keeps the flag; w356256683 (172 m), 38% inside, loses it. Whether they go below the street, the
+aerial cannot show, as they run under the building's edge and its roof-top car park.
+
+### The ways you named, from the aerial
+
+Pictures in `/private/tmp/claude-501/s/061021500201/scratchpad/n22/pics/` (`n22/way22.py`). Each way is drawn in orange,
+buildings' outlines (ways and multipolygons) in white, and bridges and ways on layer 1 or more in yellow.
+
+- **w551565371** (Sydney, 223 m, `highway=footway`, `indoor=yes`, `covered=yes`, `layer=-1`; `syd-w551565371.jpg`).
+  It is a walk inside Warringah Mall (`building=retail`, "Warringah Mall", 2 levels in the map), 100% inside its outline.
+  It runs from the edge of an open car park along a glazed roof into the centre. It is not under a bridge: round 21's
+  census missed the centre's outline, a multipolygon, and counted the roof-top car park's service way, on layer 1, over
+  it. Whether it is below the street, the aerial cannot say. Its `indoor` tag keeps the flag.
+- **w41694975** (Sydney, 261 m, footway, `indoor=yes`, `covered=yes`, `layer=-1`; `syd-w41694975.jpg`). It is another
+  walk inside Warringah Mall, 99% inside its outline and that of its "Orange Car Park" (`building=parking`). It runs
+  along the centre's east side, between the shops and the car park deck. It keeps the flag, as indoor.
+- **w356256683** (Sydney, 172 m, `highway=service`, `covered=yes`, `layer=-1`, `maxheight=2.07`, one way;
+  `syd-w356256683.jpg`, and its twin `syd-w356256687.jpg`). It is a driveway under the edge of Macquarie Centre and its
+  roof-top car park, 38% inside the centre's outline. The aerial shows only the roofs over it. It is now at the street.
+- **w196842707** (Sydney, 148 m, `highway=motorway_link`, "Western Distributor", `covered=yes`, `layer=-2`, two lanes,
+  toll; `syd-w196842707.jpg`). It is a ramp under the Western Distributor's two viaducts (`bridge=viaduct`, layers 1 and
+  2), the bridges over them (layers 2 and 3) and the King Street Offramp's bridge. No building stands over it. The aerial
+  shows the decks above it, not the ramp. It is not walked, and it is now at the street.
+- **w1240068925** (Melbourne, 233 m, `service=parking_aisle`, `covered=yes`, `layer=-1`; `mel-w1240068925.jpg`). It is a
+  car park aisle that runs half across an open car park in front of a large building and half under the building: 44%
+  inside its outline. The open half is plainly at the car park's ground, which the street's driveway enters. It is
+  not below the street, and it is now at the street.
+
+Others drawn on the way: Hickson Road Cycleway (w1261799837, 52 m, `cutting=yes`, `covered=yes`, `layer=-1`;
+`syd-w1261799837.jpg`), in the cutting under a grassed island between two loops of road and the bridges of Argyle and
+Munn Streets (layer 1). It is below the streets on the bridges and level with the road in the cutting, and it is now at
+the street. Also a covered walk between low buildings, its canopy plain on the aerial (w1022875817, `access=private`), a
+footway along a street's edge under trees (w448475744), and Howey Place and Macedon Plaza's aisle (above): all at the
+street.
+
+### Buildings' passages at the street (measured; nothing changed)
+
+A passage at the street is a way tagged `tunnel=building_passage` with no level tag or one wholly 0 or over. A bake's
+passage link is a link of city10 with the tunnel flag, mapped, whose middle lies within 0.5 m of such a way and which runs
+along it (`n22/bp22.py`).
+
+| | Sydney | Melbourne |
+|---|---|---|
+| the map's passages at the street | 715 ways, 19.00 km (354 footways, 270 service ways, 68 steps) | 267 ways, 8.24 km (147 service ways, 79 footways, 10 busways) |
+| city10's links on them, all with the tunnel flag | 470, 9.35 km, all walked (42 ridden too, 0.35 km) | 112, 2.43 km, all walked (4 ridden too) |
+| by kind | path 371, steps 54, shared 17, footpath 13, mall 13, street 2 | path 90, steps 9, footpath 7, mall 5, shared 1 |
+| walking nodes a passage link meets | 705 | 180 |
+| of them, met by passage links alone (the end of a single link) | 179 (61) | 41 (18) |
+| of them, met by flagged links alone | 225 | 46 |
+| counted sites within 15 m of a passage link | 2 of 322 | 1 of 537 |
+| counted sites whose nearest link of their mode is one | 0 | 0 |
+
+The service ways in passages have no links, as the bake keeps no carriageway in a tunnel; hence 9.35 km of 19.00. The
+three counted sites near a passage are two City of Sydney surveys (29, Argyle Street between Harrington and George
+Streets; 38, George Street between King and Market Streets) and one of Melbourne's pedestrian counters (66, "QV2
+Apartments, 300 Swanston Street"). Each has a nearer link at the street. M's `match` takes no flagged link
+(`modellib/counts.py:373` on M's branch at 8d25daa), so a counter beside a passage would be matched past it. The weeks
+city10's tiles carry on these links are the bake's representative ones; none is counted.
+
+**What the page draws differently for a flagged link.** I read R's branch at b369da1, `web/src` and `shared`. Three
+places read the bit, and nothing else does:
+
+- `web/src/engine/people-plan.ts:252`: the plan of figures skips a link with the flag, so no walker or rider is drawn on it
+  ("a link in a tunnel lies at the height of the ground above it, and no one is drawn on it");
+- `web/src/engine/people.ts:419`: no flow ribbon is made along it;
+- `web/src/engine/people-plan.ts:447`: the info panel lists "in a tunnel" among its facts.
+
+So a passage at the street shows no walkers and no ribbon, and the panel calls it a tunnel. On M's branch the trip ends
+join only nodes with a link out of a tunnel (`Graph.street`, `modellib/assign.py:304`), so the 179 and 41 nodes join no
+trip end. Counters and count lines take no flagged link (`counts.py:373`, `377`, `455`, `656`).
+
+**A spare bit.** `ptile.py` writes byte 2's bits 6 and 7 as 0, byte 6's bits 4 to 7 as 0, and byte 7 as 0. So the tile has
+room for "covered at the street" without a new byte.
+
+**I propose the second answer.** Clear the tunnel flag on buildings' passages at the street, and mark them with byte 2's
+bit 6, "covered at the street".
+
+- Byte 2 holds the facts of the link's way (mapped, crossing, side), and this is one more.
+- A reader that ignores the bit sees a link at the street, as it is: R's page draws walkers and ribbons there, and M's trip
+  ends and counters may join it. So the change is safe before either reads the bit, and each may read it when it wants to.
+  The panel might say "under a building", and a drawing might keep rain or sun off it.
+- The same bit could carry the ways already at the street under cover that no flag marks. On the state these are covered
+  ways (53.2 km in Sydney, 48.4 km in Melbourne, many of them awnings) and indoor ways at the street (22.7 and 14.4 km).
+  So could the covered ways `COVER_INSIDE` now leaves at the street (47 and 50).
+- Clearing the flag alone would lose what the map says and gain nothing over the bit.
+
+What it would change, for R and M to weigh: the contract's line for byte 2 (bit 6 "covered at the street", with the
+tunnel bit then meaning only below the street), and, for M, 179 and 41 nodes newly open to trip ends. I have changed
+nothing for it.
+
+### The escalators flagged since city8
+
+Left as they are, as you say. Escalators 1388936532 and 1388936529 at Flinders Street's Swanston Street corner carry
+`layer=-1` and `tunnel=yes` and no level tag, so their tag wins and the flag stays, though they rise to the street. It
+changes no join, as their top node meets the street. A way up mapped like that keeps the flag wherever it is: the rule
+reads the level tag for ways up, and these have none.
+
+### Where things are
+
+In `/private/tmp/claude-501/s/061021500201/scratchpad/n22/` (scratch, cleared by a reboot):
+
+- `cover22.py` and `cover-<city>.pkl`: the rule on the state, way by way;
+- `roof22.py`: what counting `building=roof` would add;
+- `cbox22.py`, `cbox-<city>.txt` and `.pkl`: the box measures, link by link;
+- `covst22.py`: the ways at the street under cover that no flag marks;
+- `bp22.py` and `bp-<city>.pkl`: the passages at the street;
+- `way22.py` and `pics/`: the ways on the aerial.
