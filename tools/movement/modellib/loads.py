@@ -14,8 +14,8 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from . import network as N, assign as A, components as Cm, doors as Dr, malls as Ml, water as Wt
-from .trips import BAND_KEYS, Ends, Stops
+from . import network as N, assign as A, components as Cm, doors as Dr, malls as Ml, water as Wt, platforms as Pf
+from .trips import BAND_KEYS, BANDS, Ends, Stops
 
 ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
 MARGIN_SPEED = {'walk': 0.8, 'ride': 0.6}   # the least cost a metre assumed when cutting a block's part of the network
@@ -434,9 +434,9 @@ def _stop_attach(inp, comp, idx):
 def stop_joins(inp, cls, xy, idx=None):
     """Where stops of a class at `xy` join the walking network: a train station's or a wharf's own doors, the nodes the bake
     lists for its entry (station_doors; `idx`, the stops' indices into inp.stops, names them), whatever their distance or
-    level (round nineteen, item 1); one without them, the marked nodes within 400 m, at any level (round fifteen, mend 2); a
-    tram or bus stop, its marked nodes within 40 m with a link out of a tunnel (attach_marked); else as a cell joins nearby.
-    Every door is free."""
+    level (round nineteen, item 1), each costing the walk from the station's platforms to it (door_price); one without them,
+    the marked nodes within 400 m, at any level (round fifteen, mend 2), each free; a tram or bus stop, its marked nodes
+    within 40 m with a link out of a tunnel (attach_marked), each free; else as a cell joins nearby."""
     G = inp.graph('walk'); net = inp.net
     on = getattr(inp, 'ends_at_doors', False)                     # the joins rule: the main piece and the places, for the marked nodes and the fall-back
     fb = dict(k=4, reach=60.0) | ({'among': 'reached'} if on else {}); kw = {'among': 'reached'} if on else {}
@@ -447,12 +447,56 @@ def stop_joins(inp, cls, xy, idx=None):
     if not own: return res
     nodes, cost = res; K = max([nodes.shape[1]] + [len(n) for _, n in own])
     nodes = np.pad(nodes, ((0, 0), (0, K - nodes.shape[1])), constant_values=-1); cost = np.pad(cost, ((0, 0), (0, K - cost.shape[1])), constant_values=np.inf)
+    mids = door_middles(inp)
     for r, n in own:
-        nodes[r], cost[r] = (a[0] for a in G.attach_marked(xy[r:r + 1], n, np.inf, k=K, fallback=fb, any_level=True, **kw))
+        nn, cc = (a[0] for a in G.attach_marked(xy[r:r + 1], n, np.inf, k=K, fallback=fb, any_level=True, **kw))
+        door = (nn >= 0) & np.isin(nn, n)
+        nodes[r], cost[r] = nn, np.where(door, door_price(net, np.maximum(nn, 0), mids.get(int(idx[r]), xy[r])), cc)
     return nodes, cost
 
 
-DOORS = 'own2'      # a station's riders leave by its own doors (round nineteen, item 1); a key two nodes share, the nearer
+DOORS = 'priced1'   # a station's riders leave by its doors (round nineteen, item 1), each priced from the platforms (item 2)
+DOOR_DETOUR = 1.0 + A.NOISE     # the detour ratio (reach.betweenness.detour, Sevtsuk, Basu and Chancey 2021)
+
+
+def door_price(net, nodes, middle):
+    """What leaving by each door costs a station's rider (round nineteen, item 2: the orchestrator's decision on its measure,
+    11 December 2026): the straight line from the platforms' middle to the door times the detour ratio, in metres of
+    level walking, as any join is. On bake24's loads it sent 31% of Flinders Street's walks out by the main entrance under
+    the clocks, where every door free had sent them by whichever lay nearest each destination."""
+    m = np.asarray(middle, float)
+    return DOOR_DETOUR * np.hypot(net.nx[nodes] - m[0], net.ny[nodes] - m[1])
+
+
+def door_middles(inp):
+    """The platforms' middle of each rail stop with doors (station_doors) whose source lists its platforms (platforms.py):
+    {stop index: (x, y)}; a stop missing here is priced from its point (from_point)."""
+    got = getattr(inp, '_door_middles', None)
+    if got is not None: return got
+    d = station_doors(inp); out = {}
+    if d:
+        P = Pf.platforms(inp.city, getattr(inp, 'root', None) or N.ROOT, inp.stops, s_feeds(inp), inp.ends.grid.fwd)
+        out = {i: Pf.middle(P[i]) for i in d if i in P}
+    inp._door_middles = out
+    return out
+
+
+def from_point(inp, idx):
+    """The names of the rail stops among `idx` with doors whose platforms the source lacks: priced from their point."""
+    S = inp.stops; d = station_doors(inp); m = door_middles(inp)
+    return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if int(i) in d and int(i) not in m})
+
+
+def s_feeds(inp):
+    """S's stations (shared/movement/CITY/stations.json): {station id: the ids its feeds list}."""
+    got = getattr(inp, '_s_feeds', None)
+    if got is not None: return got
+    out = {}; src = os.path.join(getattr(inp, 'root', None) or N.ROOT, 'shared', 'movement', inp.city, 'stations.json')
+    if os.path.exists(src):
+        with open(src, encoding='utf-8') as f: entries = json.load(f).get('stations') or []
+        for s in entries: out[str(s['id'])] = sorted({str(i) for fd in s.get('feeds') or [] for i in fd.get('ids') or []})
+    inp._s_feeds = out
+    return out
 
 
 def station_doors(inp):
@@ -471,12 +515,9 @@ def station_doors(inp):
     if getattr(inp, 'net_path', None) and os.path.exists(path):
         with open(path, encoding='utf-8') as f: baked = {str(e['id']): [int(k) for k in e.get('nodes') or []] for e in json.load(f)}
     if baked:
-        feeds = {}; src = os.path.join(getattr(inp, 'root', None) or N.ROOT, 'shared', 'movement', inp.city, 'stations.json')
-        if os.path.exists(src):
-            with open(src, encoding='utf-8') as f: entries = json.load(f).get('stations') or []
-            for s in entries:
-                for fd in s.get('feeds') or []:
-                    for i in fd.get('ids') or []: feeds.setdefault(str(i), set()).add(str(s['id']))
+        feeds = {}
+        for s, ids in s_feeds(inp).items():
+            for i in ids: feeds.setdefault(i, set()).add(s)
         S = inp.stops; walk = inp.graph('walk').nodes; order = np.argsort(np.asarray(inp.net.nkey), kind='stable'); keys = np.asarray(inp.net.nkey)[order]
         for i in np.nonzero(np.asarray(S.cls) == 'rail')[0]:
             sid = str(S.id[i]); e = baked.get(sid)
@@ -499,10 +540,30 @@ def without_doors(inp, idx):
 
 
 def joins_key(inp, comp):
-    """What a stops component's joins rest on beyond the network and the stops: each rail stop's own doors, by its id."""
+    """What a stops component's joins rest on beyond the network and the stops: each rail stop's doors, by its id, and the
+    platforms' middle they are priced from (to a tenth of a metre; None for a stop priced from its point)."""
     if getattr(comp, 'cls', None) != 'rail': return []
-    S = inp.stops; k = np.asarray(inp.net.nkey)
-    return [DOORS, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n])] for i, n in sorted(station_doors(inp).items())])]
+    S = inp.stops; k = np.asarray(inp.net.nkey); m = door_middles(inp)
+    return [DOORS, DOOR_DETOUR, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n]), np.round(m[i], 1).tolist() if i in m else None]
+                                          for i, n in sorted(station_doors(inp).items())])]
+
+
+def door_split(inp, idx, firsts, columns):
+    """Each rail station's walks a weekday and their split among the nodes they begin at (round nineteen, item 2: the
+    orchestrator asked the report to give it, the split moving with a few metres): {stop id: {name, walks, from (platforms,
+    point, or rule: the 400 m rule's joins), doors: [[node key, metres from the platforms' middle (or the stop's point),
+    share], ...] most first}}. `idx` the laid stops' indices into inp.stops, in the order they were laid; `firsts` assign.run's
+    (origin, node, trips by column); `columns` the load's, a weekday's being those of the day's bands."""
+    S = inp.stops; d = station_doors(inp); m = door_middles(inp); key = np.asarray(inp.net.nkey); net = inp.net
+    wk = np.array([1.0 if c.split('.')[0] in BANDS else 0.0 for c in columns])
+    o, node, val = firsts; w = np.asarray(val, np.float64) @ wk; out = {}
+    for q in np.unique(o):
+        i = int(idx[q]); f = (o == q) & (w > 0); tot = float(w[f].sum())
+        if tot <= 0: continue
+        at = m.get(i, S.xy[i]); ns = node[f]; ws = w[f]; od = np.lexsort((key[ns], -ws))
+        out[str(S.id[i])] = {'name': str(S.name[i]), 'walks': round(tot, 1), 'from': 'platforms' if i in m else 'point' if i in d else 'rule',
+                             'doors': [[int(key[ns[j]]), round(float(np.hypot(net.nx[ns[j]] - at[0], net.ny[ns[j]] - at[1])), 1), round(float(ws[j] / tot), 4)] for j in od]}
+    return out
 
 
 def inputs_key(inp, mode):
@@ -542,7 +603,7 @@ def load(inp, comp, beta=None, force=False):
     t0 = time.time(); G = inp.graph(comp.mode)
     D_xy, D, D_att = destinations(inp, comp, G)
     info = {'component': comp.key, 'beta': beta, 'reach': comp.reach, 'version': inp.net.version, 'draws': dr}
-    pairs = None
+    pairs = None; rail_stops = comp.kind == 'stops' and comp.cls == 'rail'
     if comp.kind == 'stops':
         S = inp.stops; sel = (S.cls == comp.cls)
         cols, O = [], []
@@ -557,6 +618,8 @@ def load(inp, comp, beta=None, force=False):
         if comp.cls == 'rail':           # round nineteen, item 1: the stations the bake lists no doors for, named
             info['withoutDoors'] = without_doors(inp, np.nonzero(sel)[0])
             if info['withoutDoors']: N.log(f"{comp.key}: by the 400 m rule, the bake listing no doors for them: {', '.join(info['withoutDoors'])}")
+            info['fromPoint'] = from_point(inp, np.nonzero(sel)[0])          # item 2: their doors priced from the stop's point
+            if info['fromPoint']: N.log(f"{comp.key}: doors priced from the stop's point, the source listing no platforms for them: {', '.join(info['fromPoint'])}")
         info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]
         info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
         block = 1500
@@ -578,7 +641,7 @@ def load(inp, comp, beta=None, force=False):
             unit = inp.mall_cells()[0]; uo, co = Ml.of(O_xy, unit, inp.ends, cells=True); ud, cd = Ml.of(D_xy, unit, inp.ends, cells=True)
             indoor = (uo, ud, co, cd)          # with the cells, a cell's walk to itself told apart
         kw = dict(block=block, batch=16, procs=inp.procs, pairs=pairs, arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor,
-                  per_origin=comp.part == 'fit', seed=dr['seed'], group=draw_group(comp))
+                  per_origin=comp.part == 'fit', seed=dr['seed'], group=draw_group(comp)) | ({'firsts': True} if rail_stops else {})
         if comp.balanced:           # held at both ends: each draw's trips balanced on its decays, then laid as balanced
             w = inp.centre_share(O_xy, comp.part) if comp.part else None       # one balance, two parts (decision 10)
             L, st, O, whole, info['balance'] = lay_balanced(inp, G, O_xy, O_att, O, D_xy, D_att, D, cols, dr['k'], w, comp.key, kw)
@@ -598,6 +661,7 @@ def load(inp, comp, beta=None, force=False):
         info['legs'] = how
         if L2 is not None:
             L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
+    if rail_stops: info['doors'] = door_split(inp, np.nonzero(sel)[0], st['firsts'], info['columns'])       # round nineteen, item 2
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
     info['unjoined'] = np.asarray(st.get('unjoined', np.zeros(len(cols))), np.float64).round(1).tolist()      # origins that join nothing
     if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()

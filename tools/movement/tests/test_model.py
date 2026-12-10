@@ -5584,6 +5584,35 @@ class RoundEighteen(unittest.TestCase):
         self.assertEqual((e['value'], e['standing']), (1.5, 'computed')); self.assertNotIn('why', e)
 
 
+def fwd_test(lon, lat):
+    """A grid's (lon, lat) -> (x, y) for the tests: a hundred-thousandth of a degree a metre."""
+    return np.asarray(lon, float) * 1e5, np.asarray(lat, float) * 1e5
+
+
+def ptv_zip(path, parts):
+    """Transport Victoria's GTFS schedule, small: a zip of folders, each with its google_transit.zip of stops.txt rows
+    (stop_id, stop_name, stop_lat, stop_lon, location_type, parent_station, platform_code); the trains' two always."""
+    import io, zipfile
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    cols = ('stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station', 'platform_code')
+    with zipfile.ZipFile(path, 'w') as Z:
+        for part, rows in ({'1': [], '2': []} | parts).items():
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, 'w') as z: z.writestr('stops.txt', '\ufeff' + ','.join(cols) + '\n' + ''.join(','.join(str(r.get(c, '')) for c in cols) + '\n' for r in rows))
+            Z.writestr(f'{part}/google_transit.zip', b.getvalue())
+
+
+def osm_pbf(path, nodes, relations):
+    """An extract, small: nodes {id: ((lon, lat), tags)}, relations {id: (members [(type, ref, role)], tags)}."""
+    import osmium
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path): os.remove(path)
+    w = osmium.SimpleWriter(path)
+    for i, (ll, tags) in sorted(nodes.items()): w.add_node(osmium.osm.mutable.Node(id=i, location=ll, tags=tags, version=1))
+    for i, (mem, tags) in sorted(relations.items()): w.add_relation(osmium.osm.mutable.Relation(id=i, members=mem, tags=tags, version=1))
+    w.close()
+
+
 class RoundNineteen(unittest.TestCase):
     """The orchestrator's round nineteen (11 December 2026), on the review of bake24 and round eighteen."""
 
@@ -5708,27 +5737,32 @@ class RoundNineteen(unittest.TestCase):
             self.assertIn('melbourne/counts.json', names); self.assertEqual(len(set(names)), len(names))
         self.assertIn('sydney/counts.json', names)
 
-    def doors_city(self, entries=None, feeds=None, net_path=True, sfile=None):
+    def doors_city(self, entries=None, feeds=None, net_path=True, sfile=None, timetable=True):
         """A 1 km grid (21 x 21 nodes, 50 m apart, a node's key its number) with five rail stops and a bus stop. A (500, 500)
         has three doors, one 707 m off at (0, 0); Town Hall's door, of an entry no stop has, lies 212 m from A at (650, 350).
         W is a wharf's timetable stop, its entry (a wharf group's) found by S's feeds; C has no entry; Big has 13 doors; Gone's
         entry lists a key the network lacks and a node off the walking network (20, its links a road's). Marks: every door, a
         node beside C and one at Gone, the bus stop's. The network's keys are 32 bits and collide: node 5, 559 m from A, carries the
-        key of A's door 262 (Melbourne's city10 has 1,688 such keys, Ginifer Station's among them, a door 62.5 km off)."""
+        key of A's door 262 (Melbourne's city10 has 1,688 such keys, Ginifer Station's among them, a door 62.5 km off). The
+        timetable lists A's two platforms, their middle at (550, 500), and none of the others' (round nineteen, item 2)."""
         from types import SimpleNamespace as NS
         net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)
         net.ntype[[216, 262, 0, 160, 359, 270] + list(range(428, 441))] = 1; net.ntype[81] = 3; net.ntype[110] = 2
         net.d[(net.a == 20) | (net.b == 20), 1] &= np.uint8(0xFF ^ N.WALK); net.nkey = np.array(net.nkey); net.nkey[5] = 262
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bake = os.path.join(tmp, 'city'); os.makedirs(bake)
         os.makedirs(os.path.join(tmp, 'shared', 'movement', 'melbourne'))
+        if timetable: ptv_zip(os.path.join(tmp, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip'), {'2': [          # A's two platforms, their middle (550, 500)
+            {'stop_id': '901', 'stop_lat': 0.0045, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '1'},
+            {'stop_id': '902', 'stop_lat': 0.0055, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '2'}]})
         entries = entries if entries is not None else [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
                                                          {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
         json.dump(entries, open(os.path.join(bake, 'stations.json'), 'w'))
         json.dump({'stations': sfile or [{'id': 'grp', 'feeds': feeds if feeds is not None else [{'ids': ['2000212', '2000215']}]}]}, open(os.path.join(tmp, 'shared', 'movement', 'melbourne', 'stations.json'), 'w'))
         S = NS(id=np.array(['vic:rail:AAA', '2000212', 'vic:rail:CCC', 'vic:rail:BIG', 'vic:rail:GON', 'b1']), name=np.array(['A', 'W', 'C', 'Big', 'Gone', 'b']),
-               cls=np.array(['rail'] * 5 + ['bus']), xy=np.array([[500.0, 500.0], [900.0, 100.0], [100.0, 900.0], [700.0, 1000.0], [900.0, 600.0], [250.0, 250.0]]))
+               cls=np.array(['rail'] * 5 + ['bus']), kind=np.array(['station', 'wharf', 'station', 'station', 'station', 'stop']), xy=np.array([[500.0, 500.0], [900.0, 100.0], [100.0, 900.0], [700.0, 1000.0], [900.0, 600.0], [250.0, 250.0]]))
         G = A.Graph(net, 'walk', 'metric')
-        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=bake if net_path else None, root=tmp, city='melbourne')
+        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=bake if net_path else None, root=tmp, city='melbourne',
+                  ends=NS(grid=NS(fwd=fwd_test)))
 
     def test_a_station_joins_at_its_own_doors(self):
         """Item 1: loads.stop_joins joined a rail stop at up to twelve nodes marked as any station's within 400 m; on city10 a
@@ -5742,7 +5776,7 @@ class RoundNineteen(unittest.TestCase):
         inp = self.doors_city()
         n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); got = [sorted(int(x) for x in r if x >= 0) for r in n]
         self.assertEqual(got, [[0, 216, 262], [81], [359], list(range(428, 441)), [270]])
-        self.assertEqual(n.shape[1], 13); self.assertTrue(np.all(c[n >= 0] == 0.0)); self.assertTrue(np.all(np.isinf(c[n < 0])))
+        self.assertEqual(n.shape[1], 13); self.assertTrue(np.all(np.isfinite(c[n >= 0]))); self.assertTrue(np.all(np.isinf(c[n < 0])))
         self.assertNotIn(5, Ld.station_doors(inp)[0].tolist())          # a key two nodes share: the one nearest the stop
         self.assertEqual(Ld.without_doors(inp, range(6)), ['C', 'Gone'])
         self.assertEqual([int(x) for x in Ld._stop_attach(inp, NS(cls='bus'), [5])[0][0] if x >= 0], [110])
@@ -5791,13 +5825,18 @@ class RoundNineteen(unittest.TestCase):
 
     def rail_city(self, root, doors):
         """RoundSixteen's city of stops with a rail station at (200, 200) and Town Hall's door, of an entry no stop has, 71 m
-        from it at (150, 150); the station's own door at (400, 400), 283 m off, or none (doors None: the 400 m rule)."""
+        from it at (150, 150); the station's own door at (400, 400), 283 m off, or none (doors None: the 400 m rule). The map
+        lists the station's two train stop positions in its stop area, their middle at (250, 225) (round nineteen, item 2)."""
         from types import SimpleNamespace as NS
         from modellib import components as Cm
-        inp = RoundSixteen.stop_city(root); S = inp.stops
+        inp = RoundSixteen.stop_city(root); S = inp.stops; inp.ends.grid = NS(fwd=fwd_test)
+        osm_pbf(os.path.join(root, '.geo', 'sydney', 'osm', 'city.osm.pbf'), {1: ((0.0025, 0.002), {'railway': 'stop', 'train': 'yes', 'name': 'R'}),
+                                                                             2: ((0.0025, 0.0025), {'railway': 'stop', 'train': 'yes', 'ref': '2000402'})},
+                {7: ([('n', 1, 'stop'), ('n', 2, 'stop')], {'public_transport': 'stop_area'})})
         inp.net.ntype = np.zeros(len(inp.net.nx), np.uint8); inp.net.ntype[[30, 80]] = 1
         xy = np.vstack([S.xy, [[200.0, 200.0]]]); day = S.day
         inp.stops = NS(xy=xy, cls=np.append(S.cls, 'rail'), id=np.array(['b1', 'b2', 't1', 'b3', 'vic:rail:RRR']), name=np.array(['b1', 'b2', 't1', 'b3', 'R']),
+                       kind=np.array(['stop', 'stop', 'stop', 'stop', 'station']),
                        day=lambda what: np.append(day(what), 900.0 if what == 'alight' else 600.0),
                        band=lambda what, b: np.append(day(what), 900.0 if what == 'alight' else 600.0) / 10.0)
         bake = os.path.join(root, 'city'); os.makedirs(bake, exist_ok=True); inp.net_path = bake
@@ -5837,3 +5876,187 @@ class RoundNineteen(unittest.TestCase):
             with mock.patch.object(Ld.A, 'run', run), self.assertRaises(Stop): Ld.calibrate_stops(inp, rc, 700.0, 'mean')
         self.assertEqual(seen, [[[80]], [[30, 80]]])
         self.assertGreater(out80, 1000.0)      # every walk to and from its trains, 150 a band on seven bands
+
+
+class RoundNineteenPrice(unittest.TestCase):
+    """The orchestrator's decision on round nineteen's measure (11 December 2026): build C2. Each door a station's riders
+    leave by costs the straight line from the platforms' middle to it times the detour ratio; the platforms are the
+    timetable's in Melbourne and the map's stop positions in Sydney, both named in parameters.json; the decay is found
+    afresh, and the report gives each station's split among its doors."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)          # the worktree's file is never written
+
+    def stops(self, ids, xy, kind=None, names=None):
+        from types import SimpleNamespace as NS
+        return NS(id=np.array(ids), name=np.array(names or ids), cls=np.array(['rail'] * len(ids)), kind=np.array(kind or ['station'] * len(ids)),
+                  xy=np.array(xy, float))
+
+    def test_melbournes_platforms_are_the_timetables(self):
+        """A station's platforms are the regional and metropolitan trains' stops of location type 0 with a platform code
+        whose id or parent station is among its feeds' ids, one row an id: a replacement bus's, an uncoded row, an entrance,
+        a tram's folder and another station's platform are left out. They are cached, and read again when the file
+        changes."""
+        from unittest import mock
+        from modellib import platforms as Pf
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); z = os.path.join(root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip')
+        p = lambda i, lat, lon, parent='vic:rail:AAA', code='1', lt=0: {'stop_id': i, 'stop_lat': lat, 'stop_lon': lon, 'location_type': lt, 'parent_station': parent, 'platform_code': code}
+        parts = {'1': [p('vic:rail:AAA', 0.005, 0.005, parent='', code='', lt=1), p('901', 0.0045, 0.0055), p('902', 0.009, 0.009, code=''),
+                       p('903', 0.009, 0.001, code='Replacement bus'), p('904', 0.001, 0.009, lt=2), p('906', 0.002, 0.002, parent='vic:rail:ZZZ')],
+                 '2': [p('901', 0.0045, 0.0055), p('905', 0.0055, 0.0055, code='2')],
+                 '3': [p('907', 0.0001, 0.0001)]}
+        ptv_zip(z, parts)
+        S = self.stops(['vic:rail:AAA', 'vic:rail:QQQ', 'vic:rail:NNN'], [[500.0, 500.0], [200.0, 200.0], [900.0, 900.0]])
+        feeds = {'vic:rail:AAA': ['vic:rail:AAA'], 'vic:rail:QQQ': ['906']}
+        got = Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        self.assertEqual(sorted(got), [0, 1])
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[550.0, 450.0], [550.0, 550.0]])
+        np.testing.assert_allclose(Pf.middle(got[0]), [550.0, 500.0]); np.testing.assert_allclose(got[1], [[200.0, 200.0]])
+        with mock.patch.object(Pf, 'read_ptv', side_effect=AssertionError('read again')):
+            again = Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        np.testing.assert_allclose(sorted(again[0].tolist()), sorted(got[0].tolist()))
+        parts['2'][1] = p('905', 0.0065, 0.0055, code='2'); ptv_zip(z, parts)
+        st = os.stat(z); os.utime(z, ns=(st.st_atime_ns, st.st_mtime_ns + 1000))
+        np.testing.assert_allclose(Pf.middle(Pf.platforms('melbourne', root, S, feeds, fwd_test)[0]), [550.0, 550.0])
+        os.remove(z)
+        with self.assertRaises(SystemExit) as e: Pf.platforms('melbourne', root, S, feeds, fwd_test)
+        self.assertIn('ptv-gtfs.zip', str(e.exception))
+        self.assertEqual(Pf.platforms('boston', root, S, feeds, fwd_test), {})
+
+    def test_sydneys_platforms_are_the_maps_stop_positions(self):
+        """A station's platforms are the train and metro stop positions (railway=stop) its stop areas list in the role
+        `stop`, named or with a ref, a stop area's belonging to the station nearest their mean within 400 m: a light rail's
+        stop position, one in another role, a platform, a stop position bare of name and ref (Metro West's, being built)
+        and one in no stop area are left out; a stop area 400 m or more from every station belongs to none, and a wharf
+        takes none."""
+        from modellib import platforms as Pf
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        stop = lambda lon, lat, **k: ((lon, lat), {'railway': 'stop', 'name': 'Town Hall'} | k)
+        nodes = {1: stop(0.0025, 0.002, train='yes'), 2: stop(0.0025, 0.0025, subway='yes'), 3: stop(0.003, 0.003, light_rail='yes', train='yes'),
+                 4: stop(0.001, 0.001, train='yes'), 5: ((0.0015, 0.0015), {'public_transport': 'platform', 'train': 'yes'}),
+                 6: stop(0.0062, 0.002, train='yes'), 7: stop(0.0022, 0.0022, train='yes'), 8: stop(0.009, 0.0095, train='yes'), 9: stop(0.0015, 0.002, train='yes', ref='2000403'),
+                 10: ((0.002, 0.0015), {'railway': 'stop', 'subway': 'yes'})}           # bare, as the map draws Metro West's stations, being built
+        rels = {11: ([('n', 1, 'stop'), ('n', 2, 'stop'), ('n', 3, 'stop'), ('n', 4, 'platform'), ('n', 5, 'stop'), ('n', 10, 'stop')], {'public_transport': 'stop_area'}),
+                12: ([('n', 6, 'stop')], {'public_transport': 'stop_area'}), 13: ([('n', 8, 'stop')], {'public_transport': 'stop_area'}),
+                14: ([('n', 1, 'stop'), ('n', 9, 'stop')], {'public_transport': 'stop_area'}), 15: ([('n', 7, 'stop')], {'public_transport': 'stop_area_group'})}
+        osm_pbf(os.path.join(root, '.geo', 'sydney', 'osm', 'city.osm.pbf'), nodes, rels)
+        S = self.stops(['200070', '2000441'], [[200.0, 200.0], [900.0, 900.0]], kind=['station', 'wharf'])
+        got = Pf.platforms('sydney', root, S, {}, fwd_test)
+        self.assertEqual(sorted(got), [0])
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[150.0, 200.0], [250.0, 200.0], [250.0, 250.0]])
+        S2 = self.stops(['200070'], [[600.0, 200.0]])           # 12's stop (620, 200) and 11's mean (250, 225), 352 m off, within 400 m; 14's (200, 200) at 400 m, beyond
+        got = Pf.platforms('sydney', root, S2, {}, fwd_test)
+        np.testing.assert_allclose(sorted(got[0].tolist()), [[250.0, 200.0], [250.0, 250.0], [620.0, 200.0]])
+        self.assertEqual(Pf.platforms('sydney', root, self.stops(['x'], [[2000.0, 2000.0]]), {}, fwd_test), {})
+
+    def test_a_door_costs_the_walk_from_its_platforms(self):
+        """Each door the bake lists for a station costs the straight line from its platforms' middle to the door times the
+        detour ratio (1.15, parameters.json's reach.betweenness.detour); a station whose platforms the source lacks is
+        priced from its point and named; a join of the 400 m rule, and a bus stop's, stays free. The source missing stops
+        the run where a station has doors."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        P = json.load(open(self.pj)); self.assertEqual(Ld.DOOR_DETOUR, P['reach']['betweenness']['detour']['value'])
+        inp = RoundNineteen.doors_city(self); net = inp.net
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4])
+        at = {0: (550.0, 500.0), 1: (900.0, 100.0), 3: (700.0, 1000.0), 4: (900.0, 600.0)}          # A from its platforms; W and Big from their points
+        for r, m in at.items():
+            k = n[r] >= 0
+            np.testing.assert_allclose(c[r, k], 1.15 * np.hypot(net.nx[n[r, k]] - m[0], net.ny[n[r, k]] - m[1]), rtol=1e-12, err_msg=str(r))
+        self.assertAlmostEqual(float(c[0][n[0] == 262][0]), 1.15 * np.hypot(50.0, 100.0), 9)
+        self.assertTrue(np.all(c[2][n[2] >= 0] == 0.0))           # C by the 400 m rule
+        self.assertEqual(Ld.from_point(inp, range(6)), ['Big', 'W']); self.assertEqual(Ld.from_point(inp, [0, 2]), [])
+        self.assertTrue(np.all(Ld._stop_attach(inp, NS(cls='bus'), [5])[1][0][:1] == 0.0))
+        bare = RoundNineteen.doors_city(self, timetable=False)
+        with self.assertRaises(SystemExit) as e: Ld._stop_attach(bare, NS(cls='rail'), [0])
+        self.assertIn('ptv-gtfs.zip', str(e.exception))
+        Ld._stop_attach(RoundNineteen.doors_city(self, timetable=False, net_path=False), NS(cls='rail'), [0])      # without doors the source is never read
+
+    def test_the_price_is_keyed(self):
+        """A stops component's joins_key, on which its loads, the people its stops set down and its decay rest, moves with
+        the platforms' middle and with a station's platforms going missing, and stands when they stand."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        rail = NS(cls='rail', kind='stops')
+        a = RoundNineteen.doors_city(self); k0 = Ld.joins_key(a, rail)
+        self.assertEqual(Ld.joins_key(RoundNineteen.doors_city(self), rail), k0)
+        self.assertIn(Ld.DOOR_DETOUR, k0)
+        moved = RoundNineteen.doors_city(self); z = os.path.join(moved.root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip')
+        ptv_zip(z, {'2': [{'stop_id': '901', 'stop_lat': 0.0045, 'stop_lon': 0.0056, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '1'},
+                          {'stop_id': '902', 'stop_lat': 0.0055, 'stop_lon': 0.0055, 'location_type': 0, 'parent_station': 'vic:rail:AAA', 'platform_code': '2'}]})
+        self.assertNotEqual(Ld.joins_key(moved, rail), k0)
+        gone = RoundNineteen.doors_city(self); ptv_zip(os.path.join(gone.root, '.geo', 'melbourne', 'misc', 'ptv-gtfs.zip'), {'2': []})
+        self.assertNotEqual(Ld.joins_key(gone, rail), k0); self.assertEqual(Ld.from_point(gone, range(6)), ['A', 'Big', 'W'])
+
+    def test_the_lay_keeps_where_each_walk_begins(self):
+        """assign.run with firsts: each origin's trips by the node its join leads to. They sum to what the origin lays, in
+        every column, in one process and in a pool; each node is one of the origin's joins; a join never the cheapest way
+        to anything carries none."""
+        net = grid_net(n=11, step=50.0); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[120.0, 130.0], [380.0, 260.0]]); O = np.array([[300.0, 100.0], [50.0, 200.0]])
+        nodes = np.array([[13, 37, 61, -1], [29, 63, 0, -1]]); cost = np.array([[0.0, 40.0, 90.0, np.inf], [10.0, 0.0, 900.0, np.inf]])
+        D_xy = np.column_stack([net.nx, net.ny]); D = np.ones((len(D_xy), 1)); D_att = (np.arange(len(D_xy))[:, None], np.zeros((len(D_xy), 1)))
+        cols = [dict(o=0, d=0, beta=2.0, reach=800.0), dict(o=1, d=0, beta=1.0, reach=800.0)]
+        for procs in (1, 2):
+            L, st = A.run(G, O_xy, (nodes, cost), O, D_xy, D_att, D, cols, block=200.0, procs=procs, firsts=True, per_origin=True, draws=3)
+            o, nd, v = st['firsts']
+            self.assertEqual(len(set(zip(o.tolist(), nd.tolist()))), len(o))
+            for q in (0, 1):
+                np.testing.assert_allclose(v[o == q].sum(0), st['laidO'][q], rtol=1e-6)
+                self.assertTrue(set(nd[o == q].tolist()) <= set(nodes[q][nodes[q] >= 0].tolist()))
+            self.assertEqual(float(v[(o == 1) & (nd == 0)].sum()), 0.0)          # 900 m dearer than the node beside it
+            self.assertGreater(float(v[(o == 0) & (nd == 37)].sum()), 0.0)
+        L2, st2 = A.run(G, O_xy, (nodes, cost), O, D_xy, D_att, D, cols, block=200.0, procs=1, per_origin=True, draws=3)
+        np.testing.assert_array_equal(L2, L); self.assertNotIn('firsts', st2)
+
+    def test_the_report_gives_each_stations_split(self):
+        """The load of the walks to and from trains records each station's walks a weekday and their split among the nodes
+        they begin at, most first, from its platforms, its point or the 400 m rule; the report's components carry it with
+        the stations priced from their point."""
+        import importlib
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        self.assertIn('doors', M.LOAD_KEYS); self.assertIn('fromPoint', M.LOAD_KEYS); self.assertIn('withoutDoors', M.LOAD_KEYS)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        two, rc = RoundNineteen.rail_city(self, root, [30, 80])
+        L, info = Ld.load(two, rc, beta=2.0)
+        r = info['doors']['vic:rail:RRR']; self.assertEqual((r['name'], r['from']), ('R', 'platforms')); self.assertEqual(info['fromPoint'], [])
+        wk = [k for k, c in enumerate(info['columns']) if c.split('.')[0] in ('night', 'am', 'mid', 'pm', 'eve')]
+        self.assertAlmostEqual(r['walks'], sum(info['trips'][k] for k in wk), delta=0.2)
+        keys = [d[0] for d in r['doors']]; self.assertEqual(sorted(keys), sorted(int(two.net.nkey[x]) for x in (30, 80)))
+        self.assertAlmostEqual(sum(d[2] for d in r['doors']), 1.0, 3); self.assertEqual([d[2] for d in r['doors']], sorted((d[2] for d in r['doors']), reverse=True))
+        dist = {int(two.net.nkey[x]): round(float(np.hypot(two.net.nx[x] - 250.0, two.net.ny[x] - 225.0)), 1) for x in (30, 80)}
+        self.assertEqual({d[0]: d[1] for d in r['doors']}, dist)
+        self.assertEqual(Ld.load(RoundNineteen.rail_city(self, root, [30, 80])[0], rc, beta=2.0)[1]['doors'], info['doors'])         # from the cache
+        rule, _ = RoundNineteen.rail_city(self, tempfile.mkdtemp(dir=root), None)
+        self.assertEqual(Ld.load(rule, rc, beta=2.0)[1]['doors']['vic:rail:RRR']['from'], 'rule')
+        bus = Ld.load(two, two.stop_walks['bus'][0], beta=2.0)[1]; self.assertNotIn('doors', bus)
+
+    def test_the_choice_names_both_sources(self):
+        """parameters.json records the price among the model's choices, the orchestrator's decision with both sources of
+        the platforms and their licences, the detour ratio in its fallback; a file carrying it keeps the contract."""
+        from modellib import params as Pm, loads as Ld
+        c = Pm.choices()['doorPrice']
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertEqual(c['fallback']['detour'], Ld.DOOR_DETOUR)
+        for w in ('ptv-gtfs', 'CC BY 4.0', 'OpenStreetMap', 'ODbL 1.0', "orchestrator's decision"): self.assertIn(w, c['src'])
+        for w in ('Flinders St (South)', '11,514', 'split'): self.assertIn(w, c['why'])
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); P = json.load(open(self.pj)); P['model']['doorPrice'] = c
+        p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
+        self.assertEqual(Pm.contract_breaches(p), [])
+
+    def test_the_timetable_is_among_the_files_the_key_reads(self):
+        """The pair's key reads Melbourne's timetable, from which its platforms come, by its content; Sydney's platforms
+        come from the extract it reads already."""
+        import importlib
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); g, files = RoundSixteen.geo_tree(root)
+        RoundSixteen.geo_tree(root, 'sydney')
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        z = os.path.join(g, 'melbourne', 'misc', 'ptv-gtfs.zip'); os.makedirs(os.path.dirname(z)); open(z, 'w').write('a')
+        a = M.geo_version('melbourne', root); self.assertNotEqual(a, mel)
+        open(z, 'w').write('b'); self.assertNotEqual(M.geo_version('melbourne', root), a)
+        os.makedirs(os.path.join(g, 'sydney', 'misc')); open(os.path.join(g, 'sydney', 'misc', 'ptv-gtfs.zip'), 'w').write('a')
+        self.assertEqual(M.geo_version('sydney', root), syd)

@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
 from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg, ways as Wy, leisure as Le
+from modellib import platforms as Pf
 from modellib.trips import BAND_KEYS, BANDS
 
 
@@ -164,7 +165,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in LOAD_KEYS}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'setDown': getattr(inp, 'set_down_rec', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
@@ -613,6 +614,10 @@ def inputs_version(city, root=None):
 # bake's OpenStreetMap layers, the city's extract and Overture's water; under .geo/dl the councils' outlines, and for the
 # cities whose runs read them (legs.VISTA_CITIES) VISTA's recent waves of trips, the files legs.vista_files lists
 GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
+# what of a component's load the report gives: a rail component's stations joined by the 400 m rule, those priced from their
+# point and each station's split among its doors (round nineteen, items 1 and 2) among them
+LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'fromPoint', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
+             'indoorCell', 'rate')
 DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip',)
 ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)
 _DIGESTS = {}           # a file's content digest, kept for this process by its path, size and times
@@ -636,14 +641,17 @@ def geo_version(city, root=None):
     """The files of .geo a run reads beside the network (round sixteen, item 3), each by its content: the trip ends' arrays
     and S's stops (grid.json and every .npy, .npz and .csv in .geo/CITY/movement, which Ends and Stops read; their
     manifests hold no hashes), the bake's OpenStreetMap layers, the extract and Overture's water (GEO_FILES), the
-    councils' outlines (DL_FILES), and VISTA's waves of trips where the city's run reads them (round seventeen, mend 1: the
-    folder's other files, a .DS_Store or a note, are nothing the run reads). A file not there counts as such; the caches
+    councils' outlines (DL_FILES), the file a station's platforms are read from where it is not among them (platforms.py:
+    Melbourne's timetable; round nineteen, item 2), and VISTA's waves of trips where the city's run reads them (round
+    seventeen, mend 1: the folder's other files, a .DS_Store or a note, are nothing the run reads). A file not there
+    counts as such; the caches
     the run writes (in model/) and the files it does not read are not read. A digest."""
     import hashlib
     root = root or N.ROOT; g = os.path.join(root, '.geo'); mv = os.path.join(g, city, 'movement'); h = hashlib.sha256()
     ends = sorted(f for f in os.listdir(mv) if f == 'grid.json' or f.endswith(ENDS_FILES)) if os.path.isdir(mv) else []
     vista = [f'dl/ends/vista/{os.path.basename(p)}' for p in Lg.vista_files(os.path.join(g, 'dl', 'ends', 'vista'))] if city in Lg.VISTA_CITIES else []
-    for rel in [f'{city}/movement/{f}' for f in ends] + [f'{city}/{f}' for f in GEO_FILES] + [f'dl/{f}' for f in DL_FILES] + vista:
+    plat = [f'{city}/{f}' for f in sorted({Pf.FILES[s] for s in [Pf.SOURCES.get(city)] if s} - set(GEO_FILES))]      # a station's platforms (round nineteen)
+    for rel in [f'{city}/movement/{f}' for f in ends] + [f'{city}/{f}' for f in GEO_FILES] + [f'dl/{f}' for f in DL_FILES] + vista + plat:
         h.update(rel.encode()); h.update(b'\0'); h.update((file_digest(os.path.join(g, rel)) or 'none').encode()); h.update(b'\0')
     return 'sha256:' + h.hexdigest()[:12]
 

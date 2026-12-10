@@ -491,7 +491,7 @@ _W = {}   # what the workers read, set before the pool forks
 
 
 def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False,
-        indoor=None, per_origin=False, group='', draws=1, draw0=0):
+        indoor=None, per_origin=False, group='', draws=1, draw0=0, firsts=False):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
@@ -507,7 +507,9 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     the trips between an origin and a destination of one unit (one shopping centre: malls.py) count in the origin's share
     as any other, and are made indoors, not laid (stats['indoor'], per column); with the cells, a unit's trips from a cell
     to itself, never on a link, are told apart (stats['indoorCell']: the review of e749ea1). With `per_origin`, the trips
-    laid from each origin (stats['laidO'], (n_origins, ncols)).
+    laid from each origin (stats['laidO'], (n_origins, ncols)). With `firsts`, the trips of each origin by the node they
+    begin at, the one its join leads to (stats['firsts'] = (origin, node, trips (n, ncols)), each pair once: a station's
+    split among its doors, round nineteen, item 2).
     The draws: each origin's `draws` (one number, or one an origin), numbered from `draw0`, keyed to `seed`, `group`, the
     origin's place and each edge (draw_key, perturb); its trips are laid a k-th along each of its k draws, and every figure
     returned is the mean over them. A batch is `batch` draws, each searched on its own costs."""
@@ -540,7 +542,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
               beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix,
-              indoor=indoor, per_origin=per_origin, gkey=group_key(group), draws=kdraw, draw0=int(draw0))
+              indoor=indoor, per_origin=per_origin, gkey=group_key(group), draws=kdraw, draw0=int(draw0), firsts=bool(firsts) and not matrix)
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
@@ -550,6 +552,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     if arrivals: stats['arrive'] = np.zeros((len(cols), len(D_xy)))
     if per_origin: stats['laidO'] = np.zeros((len(O_xy), len(cols)))
     if matrix: stats['matrix'] = []
+    if firsts and not matrix: stats['firsts'] = []
     _lib()
     if procs > 1 and len(jobs) > 1:
         from multiprocessing import get_context
@@ -568,7 +571,17 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     if matrix:
         parts = stats['matrix']
         stats['matrix'] = tuple(np.concatenate([p[k] for p in parts]) if parts else np.zeros(0) for k in range(3))
+    if 'firsts' in stats: stats['firsts'] = _firsts(stats['firsts'], len(cols))
     return loads, stats
+
+
+def _firsts(parts, C):
+    """(origin, node, trips by column) from pieces, each (origin, node) pair once, in their order."""
+    if not parts: return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, C))
+    o, n, v = (np.concatenate([p[k] for p in parts]) for k in range(3))
+    u, inv = np.unique(np.column_stack([o, n]), axis=0, return_inverse=True); s = np.zeros((len(u), C))
+    np.add.at(s, inv.reshape(-1), v)
+    return u[:, 0], u[:, 1], s
 
 
 def _merge(loads, stats, res):
@@ -577,7 +590,7 @@ def _merge(loads, stats, res):
     for k in stats:
         if k == 'arrive': dj, a = st[k]; stats[k][:, dj] += a       # each destination once in a block's result
         elif k == 'laidO': oi, v = st[k]; stats[k][oi] += v          # each origin once in a block's result
-        elif k == 'matrix': stats[k].append(st[k])
+        elif k in ('matrix', 'firsts'): stats[k].append(st[k])
         else: stats[k] += st[k]
 
 
@@ -632,6 +645,7 @@ def _block(job):
             cell = lambda bo: ic_o[oidx[bo]][:, None] == ic_d[dj][None, :]
     arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     fm = [] if W.get('matrix') else None
+    fr = [] if W.get('firsts') else None          # each draw's trips by the node its join leads to (the node whose parent is the origin)
     B = W['batch']
     for s0 in range(0, R, B):
         rr = np.arange(s0, min(R, s0 + B)); bo = ob[rr]; b = len(rr)
@@ -687,6 +701,9 @@ def _block(job):
             np.add.at(S[:, c], rows[k], T[k].astype(np.float32))
         order = np.argsort(-dist[bi_, vi_], kind='stable')
         accumulate(order, parent, S)
+        if fr is not None:
+            f = np.nonzero(pl >= n)[0]
+            fr.append((oidx[bo[bi_[f]]].astype(np.int64), nodes[vi_[f]].astype(np.int64), S[f].astype(np.float64)))
         # the edge into each node from its parent
         par_v = np.where(pl >= 0, pl, -1)
         q = par_v * nv + vi_; j = np.searchsorted(ekey, q); j = np.minimum(j, len(ekey) - 1)
@@ -694,6 +711,7 @@ def _block(job):
         edge = np.where(hit, eidx[j], -1)
         scatter(edge, S, Lb)
     if lo is not None: st['laidO'] = (oidx, lo)
+    if fr is not None: st['firsts'] = _firsts(fr, C)
     if fm is not None:
         st['matrix'] = tuple(np.concatenate([p[k] for p in fm]) if fm else np.zeros(0) for k in range(3))
         return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, C), np.float32), st
