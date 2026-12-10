@@ -2889,6 +2889,15 @@ review-m3/r14. I reran the joins in Melbourne, the order of runs and the digest,
 - The Southern Cross Bridge's riding count stays out of the fit (it is matched in part to a street) and changes nothing
   there.
 
+**City9 reproduced; the joins on it** (5:36 pm). Rebaked here from an archive of ab65d14, city9 matches N's byte for byte
+in both cities (Sydney 023a29b8b1, Melbourne de3925762c). I ran round fourteen's joins on Melbourne's city9:
+- the Flinders Street corner cell no longer reaches the 32 m join;
+- City Square's cell still joins six nodes below, by 2 to 3 m connectors the bake laid with no flag;
+- 24 origins (mass 95,290) still join such nodes, against 25 on city8.
+City10's flags are what is left to do. One of the corner cell's joins is on a corridor of the paid side, which still
+reaches the main piece. N is to measure, for each gated station, which links join its paid side to the rest of the
+network, toward item d.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
