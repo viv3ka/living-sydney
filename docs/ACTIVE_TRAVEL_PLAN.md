@@ -2800,6 +2800,37 @@ them on city8, two seeds in both cities (hand-over 3c640a5, code 7bf1f07, 236 te
   - To C: check the Southern Cross Bridge riding count's record, which says crossing though its name says path.
 - Round thirteen is to the reviewer. M's branch is not merged yet.
 
+**M's round thirteen reviewed: the loads near Flinders Street are one fault** (4:05 pm). The reviewer's findings are in
+review-m3/r13. I reran its look at the joins and the trip ends' joins, and got the same results.
+- **The fault, in two halves.** The model joins a trip-end cell to the six nearest nodes in plan, whatever their
+  level. On city8 the station passages joined the main piece, so the cell at Flinders Street's corner (mass 64,108) now
+  joins the platform stairs and a level −1 passage. City Square's cell joins the foot of Town Hall's escalators at
+  level −3. Their walks leave by the joins that city8's rule laid from a passage to an entrance:
+  - at Flinders Street, 62,055 walks a weekday on a 6 m passage. About 10,000 of them pass through the fare gates'
+    line onto the paid side;
+  - at City Square, 10,476 on the steps against 1,901 counted.
+  Those joins also lack the tunnel flag, so the page would draw 48,692 people a weekday on a 32 m line that does not
+  exist. Melbourne's 1.5 rests on the steps' error: without them the mean is 1.54, which keeps 1.6. The figure is not
+  settled.
+- To M: a trip end joins only nodes with a link not in a tunnel.
+- To N: every join from a passage to an entrance carries the tunnel flag. No join is laid to a piece on a station's
+  paid side as the map's fare gates draw it. These are the first steps of item d: the extract keeps the gates and their
+  gate lines. Nothing paid is marked in the tiles. City9 is held and rebaked with these.
+- **Labels and seeds.** The candidate rule is sound, but a count crossing its one line between seeds turns every link it
+  ties at once. Decided: keep the fade, and read each count's pull from the mean of the two seeds' model under it,
+  recorded with the pair as the figure is. Both written seeds then take the same pulls, and no label can differ between
+  them.
+- **The order of runs could leave words and figure apart.** For example, seed 1 written with `--parameters` writes
+  words on its own figure. Decided: seed 1 with `--parameters` only fits; only seed 2's run judges the figure; every
+  write takes its words from the kept figure; the pair is matched by network, city and the code's commit.
+- Eight of the reviewer's 64 mutants survive, to be caught by tests. A kept section whose way is found but has no link
+  within 2 m is to stop the run. The fade's two sizes go into parameters.json.
+- **The Metro Tunnel measure cannot tell missing stations from the core.** 48 of the 50 sites it left out by Town Hall
+  and State Library lie within 500 m of Flinders Street or Melbourne Central. There the model's shortfall does not
+  grow toward the tunnel's entrances. By Parkville and Arden, with no old station near, the model lays a median of 0.37
+  of the count. M is measuring the fit without those 13 sites.
+- Bake24 runs on the corrected city9 with round fourteen's code.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
