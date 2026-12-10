@@ -117,7 +117,9 @@ CREEK_END = True               # a creek whose mapped line ends within WATER_NEA
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
 BELOW_PATHS = False            # measured, off: LEVEL_BURIED and BURIED_UP take only ways of class 8 and over (paths, steps,
                                # footways), so a street tagged wholly below ground (a road in a cutting, a lane into a building) is
-                               # walked at the street as before
+                               # walked at the street as before; but one that shares a node with a way of class 8 and over laid
+                               # below stays below (Wynyard Lane and the George Street passage), followed street to street
+                               # (`laid_below`)
 LEVEL_BURIED = True            # on (10 December, round 17, with BURIED_UP): a way whose level tag is wholly under 0 (`below`) is
                                # laid as in a tunnel, as one tagged tunnel is: drawn with the tunnel flag, joined and noded only
                                # with lines underground. An indoor passage of an underground station tagged level -3 and no tunnel
@@ -292,6 +294,27 @@ def below(t):
     try: lv = [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
     except ValueError: return False
     return bool(lv) and max(lv) < 0
+
+
+def laid_below(road, say=False):
+    """The ways LEVEL_BURIED lays as in a tunnel by their level tag (and BURIED_UP counts as below the street): every way wholly
+    below it (`below`); with BELOW_PATHS, those of class 8 and over, and a street wholly below it that shares a node (a point of
+    both ways' lines) with a way of class 8 and over laid below, by its level or a tunnel tag, or with a street kept so in turn.
+    Wynyard Lane (1095408754, level=-0.5) meets the George Street passage (686115432, level=-2) at a node they share; walked at
+    the street, it no longer met it. -> {oid}"""
+    if not BELOW_PATHS: out = {r[16][0] for r in road if below(r[16][1])}
+    else:
+        out = {r[16][0] for r in road if r[1] >= 8 and below(r[16][1])}
+        pt = lambda r: {(round(float(x) * 16), round(float(y) * 16)) for x, y in shapely.get_coordinates(r[0])}
+        seen = set().union(*[pt(r) for r in road if r[1] >= 8 and not r[3] and (r[4] or below(r[16][1]))])
+        streets = [(r[16][0], pt(r)) for r in road if r[1] < 8 and below(r[16][1])]
+        while True:
+            new = [(oid, q) for oid, q in streets if oid not in out and q & seen]
+            if not new: break
+            for oid, q in new: out.add(oid); seen |= q
+        if say: log('streets wholly below the street kept below, sharing a node with a way laid below:',
+                    len(out) - sum(1 for r in road if r[1] >= 8 and below(r[16][1])), 'of', len(streets))
+    return out
 
 
 def buried(t):
@@ -1042,13 +1065,14 @@ def facts(box=None):
     OPEN = opened_links(S['road']) - LINK_KEPT if LINK_FOOT else set()
     if LINK_KEPT: log('links kept walked as before, as footpaths beside them would cut something off:', len(LINK_KEPT))
     CARRY = carried_sidewalks(S['road']) if CARRY_SIDEWALK else {}
+    LB = laid_below(S['road'], say=True) if LEVEL_BURIED else set()
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
         if box is not None and not box.intersects(g): continue
         oid, t = pt; co = shapely.get_coordinates(g)
         if len(co) < 2: continue
         k = rid.get(id(g)); deck = k is not None and ('r', k) in S['PROF']
-        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (LEVEL_BURIED and not br and below(t) and (not BELOW_PATHS or c >= 8)); br = bool(br) or deck
+        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (not br and oid in LB); br = bool(br) or deck
         if c <= 6:
             if svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('area') == 'yes': continue
             bike, foot = t.get('bicycle'), t.get('foot')
@@ -2213,7 +2237,7 @@ def buried_up(net, g):
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
     import geo as G_
-    BELOW = {r[16][0] for r in S['road'] if below(r[16][1]) and (not BELOW_PATHS or r[1] >= 8)}
+    BELOW = laid_below(S['road'])
     live = [k for k in range(len(g.A)) if k not in g.gone]
     A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
     _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)

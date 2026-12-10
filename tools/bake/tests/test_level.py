@@ -136,4 +136,46 @@ class BelowPaths(unittest.TestCase):
     def test_off_in_the_bake(s): s.assertFalse(paths.BELOW_PATHS)
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class BelowLane(unittest.TestCase):
+    """BELOW_PATHS keeps a street wholly below the street laid below where it shares a node with a way of class 8 and over laid
+    below, as Wynyard Lane (level=-0.5, covered) meets the George Street passage (level=-2): a covered service lane tagged
+    level=-1 from the passage's north end east, and another 100 m south of the street meeting nothing below."""
+    @classmethod
+    def setUpClass(c):
+        c.L = {}
+        for on in (False, True):
+            S = made_up()
+            for oid, pts in ((3, [(0, 40), (150, 40)]), (4, [(50, -60), (150, -60)])):
+                g = LineString(pts); t = {'level': '-1', 'covered': 'yes'}
+                S['road'].append((g, 6, False, False, False, '0', '', '', '', '', '', '', 'service', '', '', {}, (oid, t)))
+                S['ROADS'].append((g, 6, 0, 5.0, False, 0, False, 2, '', False))
+            paths.S = S; was = paths.BELOW_PATHS; paths.BELOW_PATHS = on
+            try: c.L[on] = paths.build()
+            finally: paths.BELOW_PATHS = was
+
+    def edges(s, on, oid): return [L for L in s.L[on].lines if L.src[0] == 'r' and L.src[1] == oid]
+
+    def test_off_both_lanes_below(s):
+        s.assertTrue(all(L.z[0] == 't' and L.a['tunnel'] for oid in (3, 4) for L in s.edges(False, oid)))
+
+    def test_on_the_lane_meeting_the_passage_stays_below_and_meets_it(s):
+        E = s.edges(True, 3); s.assertTrue(E); s.assertTrue(all(L.z[0] == 't' and L.a['tunnel'] for L in E))
+        g = paths.WalkGraph(s.L[True]); P = [i for i, L in enumerate(s.L[True].lines) if L.src[:2] == ('w', 2)]
+        ends = lambda i: {g.A[k] for k in g.of_line.get(i, ())} | {g.B[k] for k in g.of_line.get(i, ())}
+        s.assertTrue(set().union(*[ends(i) for i in P]) & set().union(*[ends(s.L[True].lines.index(L)) for L in E]))
+
+    def test_on_the_other_lane_is_walked_at_the_street(s):
+        E = s.edges(True, 4); s.assertTrue(E); s.assertFalse(any(L.z[0] == 't' or L.a['tunnel'] for L in E))
+
+    def test_buried_up_counts_the_lane_below(s):
+        paths.S = {'road': [(LineString([(0, 0), (0, 9)]), 8, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '',
+                             {}, (2, {'level': '-2'})),
+                            (LineString([(0, 9), (9, 9)]), 6, False, False, False, '0', '', '', '', '', '', '', 'service', '', '',
+                             {}, (3, {'level': '-1'}))]}
+        was = paths.BELOW_PATHS; paths.BELOW_PATHS = True
+        try: s.assertEqual(paths.laid_below(paths.S['road']), {2, 3})
+        finally: paths.BELOW_PATHS = was
+
+
 if __name__ == '__main__': unittest.main()
