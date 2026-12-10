@@ -168,7 +168,11 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in LOAD_KEYS}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'setDown': getattr(inp, 'set_down_rec', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
-    if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
+    if 'walk' in modes:
+        rep['pathsWalked'] = inp.paths_rec
+        rep['paidSides'] = A.paid_record(inp.net, inp.graph('walk') if (inp.net.walk & inp.net.paid).any() else None)        # item 5: what the walking graph leaves out
+        N.log(f"{city}: inside stations' fare gates, {rep['paidSides']['links']:,} walking links ({rep['paidSides']['km']} km) left out of every walk, "
+              f"{rep['paidSides']['inside']:,} nodes only they meet; {rep['paidSides']['cutOff']:,} nodes ({rep['paidSides']['cutOffKm']} km) cut off by them")
     if any(c.indoor for c in comps):
         from modellib import malls as Ml
         rep['malls'] = Ml.record(city, inp.root)
@@ -616,7 +620,7 @@ def inputs_version(city, root=None):
 GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
 # what of a component's load the report gives: a rail component's stations joined by the 400 m rule, those priced from their
 # point and each station's split among its doors (round nineteen, items 1 and 2) among them
-LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'fromPoint', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
+LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'doorsLeftOut', 'fromPoint', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
              'indoorCell', 'rate')
 DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip',)
 ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)

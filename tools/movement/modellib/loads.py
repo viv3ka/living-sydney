@@ -507,10 +507,12 @@ def station_doors(inp):
     stops, each wharf one entry). The network's node keys are 32 bits and a few name two nodes (1,688 of Melbourne's on
     city10, a median 28 km apart; Ginifer Station's entry lists one whose other node is 62.5 km off): a key naming several
     nodes is the one nearest the stop. A stop without an entry, or whose entry's nodes the walking network lacks, is left
-    out: it joins by the 400 m rule and is named in the report (without_doors)."""
+    out: it joins by the 400 m rule and is named in the report (without_doors). A door the bake left inside a station's fare
+    gates, which only marked links meet, or in a piece they cut off (assign.Graph's inside and cut) is left out of the
+    stop's doors and named (doors_left: item 5, the orchestrator's decision of 11 December 2026)."""
     got = getattr(inp, '_station_doors', None)
     if got is not None: return got
-    out = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
+    out = {}; left = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
     baked = {}
     if getattr(inp, 'net_path', None) and os.path.exists(path):
         with open(path, encoding='utf-8') as f: baked = {str(e['id']): [int(k) for k in e.get('nodes') or []] for e in json.load(f)}
@@ -518,7 +520,7 @@ def station_doors(inp):
         feeds = {}
         for s, ids in s_feeds(inp).items():
             for i in ids: feeds.setdefault(i, set()).add(s)
-        S = inp.stops; walk = inp.graph('walk').nodes; order = np.argsort(np.asarray(inp.net.nkey), kind='stable'); keys = np.asarray(inp.net.nkey)[order]
+        S = inp.stops; G = inp.graph('walk'); walk = G.nodes; order = np.argsort(np.asarray(inp.net.nkey), kind='stable'); keys = np.asarray(inp.net.nkey)[order]
         for i in np.nonzero(np.asarray(S.cls) == 'rail')[0]:
             sid = str(S.id[i]); e = baked.get(sid)
             if e is None:
@@ -527,14 +529,24 @@ def station_doors(inp):
             if not e: continue
             e = np.array(sorted(set(e)), np.int64); lo, hi = np.searchsorted(keys, e, 'left'), np.searchsorted(keys, e, 'right')
             n = np.array([r[np.argmin(np.hypot(inp.net.nx[r] - S.xy[i, 0], inp.net.ny[r] - S.xy[i, 1]))] for r in (order[a:b] for a, b in zip(lo, hi)) if len(r)], np.int64)
-            n = np.unique(n); n = n[np.isin(n, walk)]
+            n = np.unique(n); gone = sorted((int(inp.net.nkey[x]), 'inside' if G.inside[x] else 'cut off') for x in n if G.inside[x] or G.cut[x])
+            if gone: left[int(i)] = gone
+            n = n[np.isin(n, walk) & ~G.cut[n]]
             if len(n): out[int(i)] = n
-    inp._station_doors = out
+    inp._station_doors = out; inp._doors_left = left
     return out
 
 
+def doors_left(inp, idx):
+    """The rail stops among `idx` whose listed doors the walking graph leaves out (item 5): {stop id: {name, doors: [[node
+    key, 'inside' (only links inside a station's fare gates meet it) or 'cut off' (in a piece they cut off)], ...]}}."""
+    station_doors(inp); left = getattr(inp, '_doors_left', {}); S = inp.stops
+    return {str(S.id[i]): {'name': str(S.name[i]), 'doors': [list(x) for x in left[int(i)]]} for i in np.asarray(idx, np.int64) if int(i) in left}
+
+
 def without_doors(inp, idx):
-    """The names of the rail stops among `idx` that join by the 400 m rule, the bake listing no doors for them."""
+    """The names of the rail stops among `idx` that join by the 400 m rule, the bake listing no doors for them, or none
+    outside a station's fare gates (doors_left)."""
     S = inp.stops; d = station_doors(inp)
     return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if S.cls[i] == 'rail' and int(i) not in d})
 
@@ -617,7 +629,9 @@ def load(inp, comp, beta=None, force=False):
         O_att = _stop_attach(inp, comp, np.nonzero(sel)[0])
         if comp.cls == 'rail':           # round nineteen, item 1: the stations the bake lists no doors for, named
             info['withoutDoors'] = without_doors(inp, np.nonzero(sel)[0])
-            if info['withoutDoors']: N.log(f"{comp.key}: by the 400 m rule, the bake listing no doors for them: {', '.join(info['withoutDoors'])}")
+            if info['withoutDoors']: N.log(f"{comp.key}: by the 400 m rule, the bake listing no doors for them outside the gates: {', '.join(info['withoutDoors'])}")
+            info['doorsLeftOut'] = doors_left(inp, np.nonzero(sel)[0])        # item 5: doors inside a station's fare gates, or cut off by them
+            if info['doorsLeftOut']: N.log(f"{comp.key}: doors left out, inside the gates or cut off by them: " + '; '.join(f"{v['name']} {', '.join(f'{k} {w}' for k, w in v['doors'])}" for v in info['doorsLeftOut'].values()))
             info['fromPoint'] = from_point(inp, np.nonzero(sel)[0])          # item 2: their doors priced from the stop's point
             if info['fromPoint']: N.log(f"{comp.key}: doors priced from the stop's point, the source listing no platforms for them: {', '.join(info['fromPoint'])}")
         info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]

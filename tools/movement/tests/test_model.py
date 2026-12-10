@@ -6072,3 +6072,154 @@ class RoundNineteenPrice(unittest.TestCase):
         open(z, 'w').write('b'); self.assertNotEqual(M.geo_version('melbourne', root), a)
         os.makedirs(os.path.join(g, 'sydney', 'misc')); open(os.path.join(g, 'sydney', 'misc', 'ptv-gtfs.zip'), 'w').write('a')
         self.assertEqual(M.geo_version('sydney', root), syd)
+
+
+def paid_tile(d, marked=True):
+    """A p tile (0_0) with byte 2's bit 7 set on a station's paid side, written as the bake writes one, its meta.json beside.
+    Two streets 200 m apart (north 500 and 700, east 300 to 700, keys 10 to 14 and 20 to 24) joined at both ends; a
+    platform between them at north 600 (keys 31, 32, 33), its two links marked, its ends joined to the streets by gate links
+    (11-31, 33-23) left unmarked; a footbridge's landing (keys 41 and 42, at the street) joined to the rest only by marked
+    steps from the platform's middle (32-41). Two pairs of cycleways with 10 m of footpath between them, one marked (51 to
+    54) and one not (61 to 64). Station marks at 11, 13, 32 and 42. Without `marked` the same tile with the bit clear."""
+    pt = {10: (300, 500), 11: (400, 500), 12: (500, 500), 13: (600, 500), 14: (700, 500), 20: (300, 700), 21: (400, 700), 22: (500, 700),
+          23: (600, 700), 24: (700, 700), 31: (400, 600), 32: (500, 600), 33: (600, 600), 41: (500, 620), 42: (500, 660),
+          51: (800, 800), 52: (850, 800), 53: (860, 800), 54: (910, 800), 61: (800, 900), 62: (850, 900), 63: (860, 900), 64: (910, 900)}
+    st = {11, 13, 32, 42}
+    def link(i, a, b, kind='footpath', ride=False, mark=False):
+        (xa, ya), (xb, yb) = pt[a], pt[b]
+        return {'id': i, 'ends': (a, b), 'line': [(xa, 0.0, -ya), (xb, 0.0, -yb)], 'kind': kind, 'mapped': 2, 'walk': True, 'ride': ride, 'sealed': True,
+                'nodes': ('station' if a in st else None, 'station' if b in st else None), 'mark': mark}
+    L = [link(1, 10, 11), link(2, 11, 12), link(3, 12, 13), link(4, 13, 14), link(5, 20, 21), link(6, 21, 22), link(7, 22, 23), link(8, 23, 24),
+         link(9, 10, 20), link(10, 14, 24), link(11, 11, 31), link(12, 31, 32, mark=True), link(13, 32, 33, mark=True), link(14, 33, 23),
+         link(15, 32, 41, kind='steps', mark=True), link(16, 41, 42, kind='path'),
+         link(17, 51, 52, 'cycleway', True), link(18, 52, 53, mark=True), link(19, 53, 54, 'cycleway', True),
+         link(20, 61, 62, 'cycleway', True), link(21, 62, 63), link(22, 63, 64, 'cycleway', True)]
+    os.makedirs(os.path.join(d, 'p'), exist_ok=True)
+    sec = ptile.sections(0, 0, [{k: v for k, v in l.items() if k != 'mark'} for l in L])
+    if marked: sec['d'][[l['mark'] for l in L], 2] |= np.uint8(128)
+    codec.write(os.path.join(d, 'p', '0_0.bin'), {}, sec)
+    with open(os.path.join(d, 'meta.json'), 'w') as fh: json.dump({'v': 'paid' if marked else 'open', 'tiles': {'p': [[0, 0]]}}, fh)
+    return N.load('test', root=d, city_path=d, procs=1)
+
+
+class PaidSides(unittest.TestCase):
+    """Item 5, the paid sides (the orchestrator's decision of 11 December 2026, plan 36f3504; N's round 25, bed9fc6): byte
+    2's bit 7 says a link lies inside a station's fare gates, and no routed walk crosses it. Riders begin and end at doors
+    outside the gates."""
+
+    def nets(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); e = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, e)
+        net = paid_tile(d); open_ = paid_tile(e, marked=False)
+        node = {int(k): i for i, k in enumerate(net.nkey)}; node0 = {int(k): i for i, k in enumerate(open_.nkey)}
+        return net, open_, node, node0
+
+    def test_the_tile_says_which_links_lie_inside_the_gates(self):
+        """The network reads byte 2's bit 7 (N.PAID) as a link's `paid`; a reader that ignores it sees a walking link as
+        before: the walking bit, the kind and the rest of byte 2 stay as the bake wrote them."""
+        net, open_, node, _ = self.nets()
+        self.assertEqual(N.PAID, 128)
+        ends = lambda i: tuple(sorted((int(net.nkey[net.a[i]]), int(net.nkey[net.b[i]]))))
+        self.assertEqual(sorted(ends(i) for i in np.nonzero(net.paid)[0]), [(31, 32), (32, 33), (32, 41), (52, 53)])
+        self.assertFalse(open_.paid.any()); self.assertTrue(net.walk.all())
+        np.testing.assert_array_equal(net.mapped, open_.mapped); np.testing.assert_array_equal(net.kind, open_.kind); np.testing.assert_array_equal(net.crossing, open_.crossing)
+        np.testing.assert_array_equal(net.d[:, [0, 1, 3, 4, 5, 6, 7]], open_.d[:, [0, 1, 3, 4, 5, 6, 7]])
+        self.assertNotEqual(net.version, open_.version)           # the caches of a marked network are its own
+
+    def test_no_walk_crosses_a_paid_side(self):
+        """The walking graph leaves every marked link out, for every walk: the walk from the street at 11 to the street at
+        23, 400 m across the platform, goes 600 m round by the streets; the platform's middle (32), which only marked links
+        meet, is on the graph nowhere. Its main piece and places are found without them."""
+        from scipy.sparse.csgraph import dijkstra
+        from scipy.sparse import csr_matrix
+        net, open_, node, node0 = self.nets()
+        for g, nd, across in ((A.Graph(net, 'walk', 'metric'), node, 600.0), (A.Graph(open_, 'walk', 'metric'), node0, 400.0)):
+            M = csr_matrix((g.cost, (g.src, g.dst)), shape=(g.n, g.n))
+            self.assertAlmostEqual(float(dijkstra(M, indices=nd[11])[nd[23]]), across, delta=1.0)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertFalse(net.paid[G.link].any()); self.assertNotIn(node[32], G.nodes.tolist())
+        self.assertEqual(sorted(int(net.nkey[i]) for i in np.nonzero(G.inside)[0]), [32])
+        self.assertFalse(G.main()[[node[41], node[42]]].any()); self.assertTrue(G.main()[[node[31], node[33]]].all())
+
+    def test_riders_push_across_no_marked_link(self):
+        """assign.push_gaps opens no marked link to riding: of the two 10 m footpaths between cycleways, the marked one stays
+        closed and the riding graph goes without it; riding links never carry the bit, so the rest of that graph is as
+        before."""
+        net, open_, node, node0 = self.nets()
+        gap = lambda n: sorted(tuple(sorted((int(n.nkey[n.a[i]]), int(n.nkey[n.b[i]])))) for i in np.nonzero(A.push_gaps(n))[0])
+        self.assertEqual(gap(open_), [(52, 53), (62, 63)]); self.assertEqual(gap(net), [(62, 63)])
+        R, R0 = A.Graph(net, 'ride', 'metric'), A.Graph(open_, 'ride', 'metric')
+        e = lambda g, n: sorted((int(n.nkey[s]), int(n.nkey[t])) for s, t in zip(g.src, g.dst))
+        self.assertEqual(sorted(set(e(R0, open_)) - set(e(R, net))), [(52, 53), (53, 52)]); self.assertEqual(set(e(R, net)) - set(e(R0, open_)), set())
+
+    def test_a_trip_end_joins_nothing_the_mark_cuts_off(self):
+        """A trip end joins no node that only marked links meet (32) and no piece the mark cuts off from the main piece (the
+        footbridge's landing, 41 and 42), at any pool, a station's marks at any level among them; a piece apart before the
+        mark (the cycleways') is not one it cuts off. With the bit clear the landing is joined as before."""
+        net, open_, node, node0 = self.nets()
+        G, G0 = A.Graph(net, 'walk', 'metric'), A.Graph(open_, 'walk', 'metric')
+        self.assertEqual(sorted(int(net.nkey[i]) for i in np.nonzero(G.cut)[0]), [41, 42]); self.assertFalse(G0.cut.any())
+        p = np.array([[500.0, 665.0]])
+        for among in (None, 'main', 'reached'):
+            self.assertEqual(int(net.nkey[G.attach(p, k=1, among=among)[0][0, 0]]), 22, among)
+        self.assertEqual(int(open_.nkey[G0.attach(p, k=1)[0][0, 0]]), 42)
+        n, c = G.attach_marked(np.array([[500.0, 600.0]]), np.array([node[32], node[42], node[11]]), 400.0, k=3, any_level=True)
+        self.assertEqual([int(net.nkey[x]) for x in n[0] if x >= 0], [11])
+        n0, _ = G0.attach_marked(np.array([[500.0, 600.0]]), np.array([node0[32], node0[42], node0[11]]), 400.0, k=3, any_level=True)
+        self.assertEqual(sorted(int(open_.nkey[x]) for x in n0[0] if x >= 0), [11, 32, 42])
+        self.assertFalse(G.cut[[node[k] for k in (51, 52, 53, 54, 61, 62, 63, 64)]].any())
+
+    def city(self, marked=True):
+        from types import SimpleNamespace as NS
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d); net = paid_tile(d, marked)
+        json.dump([{'id': 'nsw:rail:AAA', 'nodes': [11, 32, 42]}, {'id': 'nsw:rail:BBB', 'nodes': [32]}], open(os.path.join(d, 'stations.json'), 'w'))
+        S = NS(id=np.array(['nsw:rail:AAA', 'nsw:rail:BBB']), name=np.array(['A', 'B']), cls=np.array(['rail', 'rail']), kind=np.array(['station', 'station']),
+               xy=np.array([[500.0, 600.0], [500.0, 520.0]]))          # B nearer than A to the marks at 11 and 13
+        G = A.Graph(net, 'walk', 'metric')
+        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=d, root=d, city='test', ends=NS(grid=NS(fwd=fwd_test)))     # a city whose platforms have no source
+
+    def test_a_stations_door_inside_or_cut_off_is_named_and_left_out(self):
+        """A station's door that only marked links meet (32) or that lies in a piece the mark cuts off (42) is left out of its
+        doors and named (doors_left); a station left with none joins by the 400 m rule, at its marks outside the gates (11
+        and 13), and is named with the others so joined. With the bit clear both stations keep every door."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.city(); key = lambda i: int(inp.net.nkey[i])
+        self.assertEqual({k: sorted(key(x) for x in v) for k, v in Ld.station_doors(inp).items()}, {0: [11]})
+        self.assertEqual(Ld.doors_left(inp, [0, 1]), {'nsw:rail:AAA': {'name': 'A', 'doors': [[32, 'inside'], [42, 'cut off']]},
+                                                      'nsw:rail:BBB': {'name': 'B', 'doors': [[32, 'inside']]}})
+        self.assertEqual(Ld.without_doors(inp, [0, 1]), ['B'])
+        n, _ = Ld._stop_attach(inp, NS(cls='rail'), [0, 1])
+        self.assertEqual([sorted(key(x) for x in r if x >= 0) for r in n], [[11], [11, 13]])
+        old = self.city(marked=False)
+        self.assertEqual({k: sorted(int(old.net.nkey[x]) for x in v) for k, v in Ld.station_doors(old).items()}, {0: [11, 32, 42], 1: [32]})
+        self.assertEqual(Ld.doors_left(old, [0, 1]), {})
+
+    def test_the_report_names_the_doors_left_out_and_measures_the_mark(self):
+        """The load of the walks to and from trains records the doors left out (doorsLeftOut, among the report's
+        components' keys), and the report measures the mark on the walking graph: the links left out and their length, the
+        nodes only marked links meet, and the nodes and length the mark cuts off."""
+        import importlib, inspect
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        self.assertIn('doorsLeftOut', M.LOAD_KEYS); self.assertIn("'paidSides'", inspect.getsource(M.run))
+        net, open_, node, _ = self.nets()
+        self.assertEqual(A.paid_record(net, A.Graph(net, 'walk', 'metric')), {'links': 4, 'km': 0.23, 'inside': 1, 'cutOff': 2, 'cutOffKm': 0.04})
+        self.assertEqual(A.paid_record(open_, A.Graph(open_, 'walk', 'metric')), {'links': 0, 'km': 0.0, 'inside': 0, 'cutOff': 0, 'cutOffKm': 0.0})
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        two, rc = RoundNineteen.rail_city(self, root, [30, 80])
+        two.net.d[(two.net.a == 30) | (two.net.b == 30), 2] |= np.uint8(N.PAID)
+        L, info = Ld.load(two, rc, beta=2.0)
+        self.assertEqual(info['doorsLeftOut'], {'vic:rail:RRR': {'name': 'R', 'doors': [[int(two.net.nkey[30]), 'inside']]}})
+        self.assertEqual([d[0] for d in info['doors']['vic:rail:RRR']['doors']], [int(two.net.nkey[80])])
+
+    def test_the_choice_is_recorded(self):
+        """parameters.json records the rule among the model's choices, the orchestrator's decision as its source; a file
+        carrying it keeps the contract."""
+        from modellib import params as Pm
+        c = Pm.choices()['paidSides']
+        self.assertEqual((c['value'], c['standing']), (None, 'assumed')); self.assertIn("byte 2's bit 7", c['fallback']['mark'])
+        for w in ("orchestrator's decision", 'inside a station\'s fare gates'): self.assertIn(w, c['src'])
+        for w in ('doorsLeftOut', 'every walk', 'cut off'): self.assertIn(w, c['why'])
+        pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        P = json.load(open(pj)); P['model']['paidSides'] = c; p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
+        self.assertEqual(Pm.contract_breaches(p), [])
