@@ -160,6 +160,7 @@ def _write(path, text, P, m):
     out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
     if P2 != P or P2m != m: raise ValueError('parameters.json would change outside its model section')
+    keeps_contract(json.loads(out), 'the parameters.json this run would write')       # round eighteen, item 1: a breach is never written
     with open(path, 'w', encoding='utf-8') as f: f.write(out)
 
 
@@ -198,6 +199,11 @@ def _entry(root, key, city, entry):
     _write(path, text, P, m)
 
 
+FIGURE_WAITS = ("the city's figure is the mean of its first two seeds' figures, kept once the second seed's --parameters run judges "
+                "it; until then the seeds recorded wait beside it")
+FIGURE_FIT_BY = "workstream M: the second seed's --parameters run (tools/movement/model.py)"
+
+
 def _figures(root, city, entry):
     """parameters.json with the city's sentence figure's entry replaced by `entry`, every other line as it was."""
     _entry(root, 'sentenceFigure', city, entry)
@@ -217,7 +223,9 @@ def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
     same key, any other dropped. Returns the seeds recorded."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     seeds = seeds_with(city, seed, own, bake, root, first)
-    _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed'}
+    kept = old.get('value') is not None          # a city's first figure waits for the second seed as the contract's pending value (round eighteen)
+    _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed' if kept else 'pending'}
+             | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})
              | ({'lastBake': old['lastBake']} if old.get('lastBake') else {}) | {'seeds': seeds})
     return seeds
 
@@ -357,6 +365,14 @@ def _leaves(p, at=''):
     elif isinstance(p, dict):
         for k, x in p.items():
             if k not in ('standings', 'about', 'asof'): yield from _leaves(x, f'{at}.{k}' if at else k)
+
+
+def keeps_contract(P, what='shared/movement/parameters.json'):
+    """Stop the run where a parameters file breaks the contract's rules (round eighteen, item 1: a write cannot pass while its
+    parameters file does not)."""
+    bad = breaches(P)
+    if bad: raise SystemExit(f"{what} breaks the contract (shared/movement/parameters.ts, checkParameters), which validate.ts and "
+                             f"the page's parameters() hold it to: " + '; '.join(bad))
 
 
 def breaches(P):

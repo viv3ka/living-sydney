@@ -5531,3 +5531,64 @@ class RoundEighteen(unittest.TestCase):
         self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [x], 'reach': 250}}), (([x], 250), ([], None)))
         self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S'}), (([y], 300), ([], None)))
         self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [], 'reach': 250}}), (([], None), ([], None)))
+
+    def test_a_write_that_would_break_the_contract_is_refused(self):
+        """Item 1: a run that writes parameters.json checks what it would write by the contract's rules and stops on a
+        breach, the file left as it was; a write that keeps them goes ahead."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(self.pj, pj); before = open(pj).read()
+        with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'assumed'})
+        self.assertIn('model.sentenceFigure.melbourne: a value whose standing is assumed must be null', str(e.exception))
+        self.assertIn('breaks the contract', str(e.exception)); self.assertEqual(open(pj).read(), before)
+        with self.assertRaises(SystemExit): Pm._entry(tmp, 'stationsMissing', 'melbourne', {'value': [{'station': 'P'}], 'reach': 400, 'src': 's', 'standing': 'assumed'})
+        self.assertEqual(open(pj).read(), before)
+        Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne'], {'value': 1.6, 'src': 's', 'standing': 'computed'})
+        self.assertEqual(Pm.breaches(json.load(open(pj))), [])
+
+    def test_a_run_that_writes_stops_on_a_parameters_file_that_breaks_the_contract(self):
+        """Item 1: a run that writes (--parameters, or the write stage) stops before it reads anything where parameters.json
+        breaks the contract, so a write cannot pass while its parameters file does not; a run that writes nothing goes on."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import trips as Tr
+        M = importlib.import_module('model')
+        P = json.load(open(self.pj)); P['model']['sentenceFigure']['melbourne']['standing'] = 'assumed'     # the kept figure as a value marked assumed
+        key = M.pair_key
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        for stage, parameters, seed, stops in (('all', False, 1, True), ('write', False, 1, True), ('fit', True, 1, True), ('all', True, 2, True), ('fit', False, 1, False), ('week', False, 3, False)):
+            order = []
+            rep, seen = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[(M.Cm, 'parameters', lambda root=None: P), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
+                                                                             (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            if stops:
+                self.assertIsInstance(rep, SystemExit, (stage, parameters)); self.assertEqual(order, [], (stage, parameters))
+                self.assertIn('model.sentenceFigure.melbourne: a value whose standing is assumed must be null', str(rep)); self.assertIn('breaks the contract', str(rep))
+            else:
+                self.assertEqual(order[:2], ['key', 'ends'], (stage, parameters)); self.assertNotIn('breaks the contract', str(rep))
+
+    def test_a_citys_first_figure_waits_as_pending(self):
+        """Item 1, found by the run's check: in a city without a kept figure the first seed's --parameters run recorded
+        sentenceFigure as computed with a null value and neither why nor fallback, which the contract refuses. The figure
+        waits for the second seed as the contract's pending value does: null, with why and fitBy; the second seed's run
+        keeps it, computed, as before."""
+        import re
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json')
+        P = json.load(open(self.pj)); P['model']['sentenceFigure'].pop('melbourne'); json.dump(P, open(pj, 'w'))
+        bake = {'network': 'test', 'city': 'test', 'code': 'sha256:000000000000'}
+        Pm.record_seed('melbourne', 1, 1.46, bake, tmp)
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing'], set(e['seeds'])), (None, 'pending', {'1'})); self.assertNotIn('fallback', e)
+        self.assertIn('second seed', e['why']); self.assertIn('workstream M', e['fitBy']); self.assertEqual(Pm.breaches(json.load(open(pj))), [])
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'] + ' ' + e['fitBy'], re.I))
+        self.assertIsNone(Pm.kept_figure('melbourne', tmp))
+        Pm.record_seed('melbourne', 2, 1.54, bake, tmp, first=1)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne']['standing'], 'pending')
+        Pm.record_figure('melbourne', 1.5, 1.5, bake | {'seeds': [1, 2]}, tmp)
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing'], set(e['seeds'])), (1.5, 'computed', {'1', '2'})); self.assertNotIn('why', e); self.assertNotIn('fitBy', e)
+        Pm.record_seed('melbourne', 1, 1.7, bake | {'code': 'sha256:111111111111'}, tmp)    # a kept figure stays computed under a new pair
+        e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        self.assertEqual((e['value'], e['standing']), (1.5, 'computed')); self.assertNotIn('why', e)
