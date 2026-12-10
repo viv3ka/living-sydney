@@ -111,7 +111,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
     if parameters or stage in ('write', 'all'):   # round eighteen, item 1: a run that writes stops on a parameters file the contract refuses
         from modellib import params as Pm
-        Pm.keeps_contract(Cm.parameters(N.ROOT), 'shared/movement/parameters.json, which this run writes into,')
+        Pm.check_contract(Pm.path_of(N.ROOT), 'shared/movement/parameters.json, which this run writes into,')       # with validate.ts (round nineteen)
     key = pair_key(city, ends_at_doors)          # round sixteen, item 3: read before anything the run reads, the key of what it reads
     from modellib.trips import Ends
     from modellib import report as R

@@ -3,7 +3,7 @@ and the choices it makes that no source supports (null, with why and the fallbac
 model rests on. Written by `python tools/movement/model.py CITY --parameters`; the stops' decays change with the network, so
 rerun it after a rebake.
 """
-import hashlib, json, os
+import hashlib, json, os, shutil, stat, subprocess, tempfile
 
 from . import network as N
 from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr, water as Wt
@@ -106,7 +106,7 @@ def choices(ends_at_doors=False):
 
 def _text(o, ind):
     """The file's own layout: a parameter on one line, the objects round it one key a line, indented by one space a level."""
-    if 'standing' in o: return json.dumps(o, ensure_ascii=False)
+    if 'standing' in o: return json.dumps(o, ensure_ascii=False, allow_nan=False)       # NaN and Infinity are not JSON (round nineteen)
     pad = ' ' * (ind + 1)
     return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
 
@@ -157,11 +157,18 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=Fa
 def _write(path, text, P, m):
     """parameters.json with its model section `m`, every line before it as it was."""
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
-    out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
+    try: out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
+    except ValueError as e: raise SystemExit(f'the parameters.json this run would write holds a number JSON cannot carry: {e}')
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
     if P2 != P or P2m != m: raise ValueError('parameters.json would change outside its model section')
-    keeps_contract(json.loads(out), 'the parameters.json this run would write')       # round eighteen, item 1: a breach is never written
-    with open(path, 'w', encoding='utf-8') as f: f.write(out)
+    fd, tmp = tempfile.mkstemp(prefix='.parameters-', suffix='.json', dir=os.path.dirname(path))     # round nineteen, item 3
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f: f.write(out)
+        os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode) if os.path.exists(path) else 0o644)
+        check_contract(tmp, 'the parameters.json this run would write')
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
 
 
 def kept_figure(city, root=N.ROOT):
@@ -338,65 +345,37 @@ def stations_missing(city, root=N.ROOT):
     return st, (v.get('reach') if st else None)
 
 
-# The contract's rules for parameters.json (shared/movement/parameters.ts, checkParameters), read in Python line for line so
-# that a run can refuse to write a file the page's parameters() and validate.ts refuse (round eighteen, item 1); a test
-# holds the two alike on the branch's file and on copies broken in each rule.
-SECTIONS = ('speed', 'reach', 'onFoot', 'arrival', 'week', 'rhythms', 'weather')
-STANDINGS = ('F', 'A', 'S', 'M', 'X', 'computed', 'assumed', 'pending')
-_UNSET = object()          # a key the object lacks: TypeScript's undefined, which is not null
+# The contract's own checker (round nineteen, item 3: the orchestrator's decision on the review of round eighteen, 11
+# December 2026). A run checks parameters.json with tools/movement/validate.ts, which reads a file as the page does
+# (JSON.parse, then checkParameters), so the run and the page cannot disagree; round eighteen's Python copy of the rules
+# disagreed with it on 31 of the reviewer's 70 odd inputs. A write goes to a temporary file beside the real one, which
+# validate.ts reads, and is put in place only if it passes.
+CODE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+VALIDATE = os.path.join(CODE_ROOT, 'tools', 'movement', 'validate.ts')
+TSX = os.path.join(CODE_ROOT, 'node_modules', '.bin', 'tsx')
 
 
-def _falsy(v):
-    """JavaScript's falsy: undefined, null, false, 0, NaN and the empty string (an empty list or object is truthy)."""
-    return v is _UNSET or v is None or v is False or v == '' or (isinstance(v, (int, float)) and not isinstance(v, bool) and (v == 0 or v != v))
+def path_of(root=N.ROOT):
+    """parameters.json under a root."""
+    return os.path.join(root, 'shared', 'movement', 'parameters.json')
 
 
-def _js(v):
-    """A value as a JavaScript template literal writes it."""
-    return 'undefined' if v is _UNSET else 'null' if v is None else 'true' if v is True else 'false' if v is False else \
-        str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+def contract_breaches(path):
+    """What validate.ts --kind parameters finds wrong with a file, one line each, without the file's name; empty when it
+    is good. Stops the run where node or tsx cannot be found."""
+    node = shutil.which('node')
+    if node is None or not os.path.exists(TSX):
+        raise SystemExit("a run checks parameters.json with the contract's own checker, tools/movement/validate.ts, which runs on "
+                         "node with tsx: " + ('node is not on the path' if node is None else f'{TSX} is missing (npm install)'))
+    r = subprocess.run([node, TSX, VALIDATE, '--kind', 'parameters', path], capture_output=True, text=True, cwd=CODE_ROOT, timeout=300)
+    if r.returncode == 0: return []
+    pre = path + ': '
+    lines = [ln[len(pre):] if ln.startswith(pre) else ln for ln in (r.stdout + '\n' + r.stderr).splitlines() if ln.strip()]
+    return lines or [f'validate.ts stopped with code {r.returncode}']
 
 
-def _leaves(p, at=''):
-    """parameters.ts's leaves(): every value with src and standing, with its path, `speed.walk.mean` or `weather.3`."""
-    if isinstance(p, dict) and 'src' in p and 'standing' in p: yield at, p
-    elif isinstance(p, list):
-        for i, x in enumerate(p): yield from _leaves(x, f'{at}.{i}')
-    elif isinstance(p, dict):
-        for k, x in p.items():
-            if k not in ('standings', 'about', 'asof'): yield from _leaves(x, f'{at}.{k}' if at else k)
-
-
-def keeps_contract(P, what='shared/movement/parameters.json'):
-    """Stop the run where a parameters file breaks the contract's rules (round eighteen, item 1: a write cannot pass while its
-    parameters file does not)."""
-    bad = breaches(P)
-    if bad: raise SystemExit(f"{what} breaks the contract (shared/movement/parameters.ts, checkParameters), which validate.ts and "
-                             f"the page's parameters() hold it to: " + '; '.join(bad))
-
-
-def breaches(P):
-    """What is wrong with a parameters file by the contract's rules, one line each, in checkParameters' words and order;
-    empty when it keeps them."""
-    if not isinstance(P, (dict, list)): return ['not an object']
-    g = (lambda k: P.get(k, _UNSET)) if isinstance(P, dict) else (lambda k: _UNSET)
-    bad = [f'{k}: missing' for k in SECTIONS if _falsy(g(k))]
-    for at, p in _leaves(P):
-        src, st, v, fb = p.get('src', _UNSET), p.get('standing', _UNSET), p.get('value', _UNSET), p.get('fallback', _UNSET)
-        if not isinstance(src, str) or not src.strip(): bad.append(f'{at}: no src')
-        if st not in STANDINGS: bad.append(f'{at}: standing {_js(st)}')
-        if st == 'pending':
-            if v is not None or _falsy(p.get('why', _UNSET)) or _falsy(p.get('fitBy', _UNSET)) or fb is not _UNSET: bad.append(f'{at}: a pending value is null, with why and fitBy and no fallback')
-        elif v is None and (_falsy(p.get('why', _UNSET)) or fb is _UNSET): bad.append(f'{at}: null without why and fallback')
-        if v is not None and st in ('M', 'X', 'assumed'): bad.append(f'{at}: a value whose standing is {_js(st)} must be null')
-        if v is not None and fb is not _UNSET: bad.append(f'{at}: a value with a fallback')
-    rh = g('rhythms')
-    for name, day in (rh.items() if isinstance(rh, dict) else []):
-        for d, p in (day.items() if isinstance(day, dict) else []):
-            v = p.get('value') if p.get('value') is not None else p.get('fallback')
-            if not isinstance(v, list) or len(v) != 24 or abs(sum(v) - 1) > 0.002: bad.append(f'rhythms.{name}.{d}: not 24 shares summing to one')
-    we = g('weather')
-    for i, m in enumerate(we if isinstance(we, list) else []):
-        rows = m.get('rows')
-        if m.get('mode') not in ('walk', 'ride') or not (isinstance(rows, (list, str)) and len(rows)) or _falsy(m.get('when', _UNSET)): bad.append(f'weather.{i}: mode, rows and when')
-    return bad
+def check_contract(path, what):
+    """Stop the run where validate.ts refuses the file at `path`."""
+    bad = contract_breaches(path)
+    if bad: raise SystemExit(f"{what} breaks the contract: validate.ts (shared/movement/parameters.ts, checkParameters, after "
+                             f"JSON.parse) finds " + '; '.join(bad))

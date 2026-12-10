@@ -5465,7 +5465,7 @@ class RoundEighteen(unittest.TestCase):
         import re
         from modellib import params as Pm
         P = json.load(open(self.pj))
-        self.assertEqual(Pm.breaches(P), [])
+        self.assertEqual(Pm.contract_breaches(self.pj), [])
         e = P['model']['stationsMissing']['melbourne']
         self.assertIsNone(e['value']); self.assertEqual(e['standing'], 'assumed')
         self.assertEqual(sorted(e['fallback']), ['reach', 'stations']); self.assertEqual(e['fallback']['reach'], 400)
@@ -5473,54 +5473,6 @@ class RoundEighteen(unittest.TestCase):
         for w in ('CC BY 4.0', 'ODbL 1.0', '19852950', '19855968', '19855916', 'location type 2', 'held out of the fit and the knots'): self.assertIn(w, e['why'])
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'], re.I), e['why'])
         self.assertLessEqual(len(re.findall(r'\bassum', e['why'], re.I)), 1)
-
-    def test_the_contracts_rules_read_alike_in_python_and_in_typescript(self):
-        """params.breaches is checkParameters read in Python, line for line: on the branch's file and on a copy broken in each
-        of the contract's rules it finds what validate.ts finds, in the same words and order."""
-        import shutil as sh, subprocess
-        from modellib import params as Pm
-        if not sh.which('npx'): self.skipTest('npx is not on the path')
-        P = json.load(open(self.pj)); leaf = ('speed', 'walk', 'mean')
-        def at(d, path):
-            for k in path: d = d[k]
-            return d
-        def old(d): d['model']['stationsMissing']['melbourne'] = {'value': [{'station': 'P', 'reason': 'r', 'entrances': [[-37.8, 144.9]]}], 'reach': 400, 'src': 's', 'standing': 'assumed'}
-        cases = {'as it is': lambda d: None, 'old': old,
-                 'no src': lambda d: at(d, leaf).__setitem__('src', '  '), 'src null': lambda d: at(d, leaf).__setitem__('src', None),
-                 'standing': lambda d: at(d, leaf).__setitem__('standing', 'Q'), 'standing null': lambda d: at(d, leaf).__setitem__('standing', None),
-                 'pending': lambda d: at(d, leaf).update({'standing': 'pending', 'why': 'w', 'fitBy': 'M'}),
-                 'pending, fallback': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w', 'fitBy': 'M', 'fallback': None}),
-                 'null, why': lambda d: at(d, leaf).update({'value': None, 'fallback': 1.3}),
-                 'null, fallback': lambda d: at(d, leaf).update({'value': None, 'why': 'w'}),
-                 'null, why empty': lambda d: at(d, leaf).update({'value': None, 'why': '', 'fallback': [1]}),
-                 'M': lambda d: at(d, leaf).__setitem__('standing', 'M'), 'X': lambda d: at(d, leaf).__setitem__('standing', 'X'),
-                 'assumed, no value': lambda d: (at(d, leaf).pop('value'), at(d, leaf).__setitem__('standing', 'assumed')), 'F, no value': lambda d: at(d, leaf).pop('value'),
-                 'value and fallback': lambda d: at(d, leaf).__setitem__('fallback', 1.3),
-                 'rhythm': lambda d: d['rhythms']['commuter']['weekday'].__setitem__('value', [1 / 23] * 23),
-                 'rhythm sum': lambda d: d['rhythms']['retail']['weekend'].__setitem__('value', [0.05] * 24),
-                 'rhythm sum near': lambda d: d['rhythms']['retail']['weekend']['value'].__setitem__(0, d['rhythms']['retail']['weekend']['value'][0] + 0.005),
-                 'pending, no fitBy': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w'}),
-                 'pending as asked': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w', 'fitBy': 'M'}),
-                 'null, fallback null': lambda d: at(d, leaf).update({'value': None, 'why': 'w', 'fallback': None}),
-                 'value, fallback null': lambda d: at(d, leaf).__setitem__('fallback', None),
-                 'weather': lambda d: d['weather'][0].__setitem__('mode', 'drive'), 'weather rows': lambda d: d['weather'][1].__setitem__('rows', []),
-                 'weather when': lambda d: d['weather'][2].pop('when'),
-                 'section': lambda d: d.pop('arrival'), 'section empty': lambda d: d.__setitem__('week', {}),
-                 'in a list': lambda d: d['weather'].append({'mode': 'walk', 'rows': ['commute'], 'when': 'rain', 'value': 2, 'src': 's', 'standing': 'assumed'}),
-                 'standings kept apart': lambda d: d['standings'].__setitem__('Z', {'value': 1, 'src': '', 'standing': 'Q'})}
-        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); files = {}
-        for i, (name, how) in enumerate(cases.items()):
-            d = json.loads(json.dumps(P)); how(d); files[name] = (os.path.join(tmp, f'parameters-{i}.json'), d)
-            with open(files[name][0], 'w') as f: json.dump(d, f)
-        r = subprocess.run(['npx', 'tsx', os.path.join(ROOT, 'tools', 'movement', 'validate.ts'), '--kind', 'parameters'] + [p for p, _ in files.values()],
-                           capture_output=True, text=True, cwd=ROOT, timeout=300)
-        got = {p: [] for p, _ in files.values()}
-        for line in r.stdout.splitlines():
-            p, _, msg = line.partition(': ')
-            if msg != 'a good parameters file': got[p].append(msg)
-        self.assertEqual(r.returncode, 1, r.stderr)
-        for name, (p, d) in files.items(): self.assertEqual(Pm.breaches(d), got[p], name)
-        self.assertEqual(sorted(n for n, (p, _) in files.items() if not got[p]), ['F, no value', 'as it is', 'null, fallback null', 'pending as asked', 'section empty', 'standings kept apart'])     # an empty object is truthy, a null fallback defined
 
     def test_the_stations_missing_are_read_as_the_contract_uses_a_value(self):
         """params.stations_missing reads the value where there is one and the fallback where the value is null, as the
@@ -5552,7 +5504,7 @@ class RoundEighteen(unittest.TestCase):
         self.assertEqual(open(pj).read(), before)
         Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
         self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne'], {'value': 1.6, 'src': 's', 'standing': 'computed'})
-        self.assertEqual(Pm.breaches(json.load(open(pj))), [])
+        self.assertEqual(Pm.contract_breaches(pj), [])
 
     def test_a_run_that_writes_stops_on_a_parameters_file_that_breaks_the_contract(self):
         """Item 1: a run that writes (--parameters, or the write stage) stops before it reads anything where parameters.json
@@ -5561,12 +5513,14 @@ class RoundEighteen(unittest.TestCase):
         from types import SimpleNamespace as NS
         from modellib import trips as Tr
         M = importlib.import_module('model')
+        from modellib import params as Pm
         P = json.load(open(self.pj)); P['model']['sentenceFigure']['melbourne']['standing'] = 'assumed'     # the kept figure as a value marked assumed
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bad = os.path.join(tmp, 'parameters.json'); json.dump(P, open(bad, 'w'))
         key = M.pair_key
         bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
         for stage, parameters, seed, stops in (('all', False, 1, True), ('write', False, 1, True), ('fit', True, 1, True), ('all', True, 2, True), ('fit', False, 1, False), ('week', False, 3, False)):
             order = []
-            rep, seen = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[(M.Cm, 'parameters', lambda root=None: P), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
+            rep, seen = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[(Pm, 'path_of', lambda root=None: bad), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
                                                                              (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
             if stops:
                 self.assertIsInstance(rep, SystemExit, (stage, parameters)); self.assertEqual(order, [], (stage, parameters))
@@ -5617,7 +5571,7 @@ class RoundEighteen(unittest.TestCase):
         Pm.record_seed('melbourne', 1, 1.46, bake, tmp)
         e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
         self.assertEqual((e['value'], e['standing'], set(e['seeds'])), (None, 'pending', {'1'})); self.assertNotIn('fallback', e)
-        self.assertIn('second seed', e['why']); self.assertIn('workstream M', e['fitBy']); self.assertEqual(Pm.breaches(json.load(open(pj))), [])
+        self.assertIn('second seed', e['why']); self.assertIn('workstream M', e['fitBy']); self.assertEqual(Pm.contract_breaches(pj), [])
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", e['why'] + ' ' + e['fitBy'], re.I))
         self.assertIsNone(Pm.kept_figure('melbourne', tmp))
         Pm.record_seed('melbourne', 2, 1.54, bake, tmp, first=1)
@@ -5628,3 +5582,90 @@ class RoundEighteen(unittest.TestCase):
         Pm.record_seed('melbourne', 1, 1.7, bake | {'code': 'sha256:111111111111'}, tmp)    # a kept figure stays computed under a new pair
         e = json.load(open(pj))['model']['sentenceFigure']['melbourne']
         self.assertEqual((e['value'], e['standing']), (1.5, 'computed')); self.assertNotIn('why', e)
+
+
+class RoundNineteen(unittest.TestCase):
+    """The orchestrator's round nineteen (11 December 2026), on the review of bake24 and round eighteen."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)          # the worktree's file is never written
+
+    def root_with(self, how=None):
+        """A root whose parameters.json is the branch's, changed by `how`, written as JSON text (ensure_ascii, as json.dump)."""
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        P = json.load(open(self.pj))
+        if how: how(P)
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); json.dump(P, open(pj, 'w'), indent=1); os.chmod(pj, 0o640)
+        return tmp, pj
+
+    def test_a_write_is_checked_by_validate_ts_before_it_is_put_in_place(self):
+        """Item 3: the reviewer's inputs on which round eighteen's Python copy passed what the contract refuses (weather an
+        object or a string, a rhythm's days null, rhythms a string, a src that is a byte-order mark), and one it refused that
+        the contract keeps (a src that is U+0085). A write goes to a temporary file beside parameters.json, validate.ts reads
+        it, and it is put in place only if it passes, with the file's mode; a refused write leaves the file and no other."""
+        from modellib import params as Pm
+        self.assertFalse(hasattr(Pm, 'breaches'))                         # one checker: the Python copy is gone
+        good = {'value': 1.6, 'src': 's', 'standing': 'computed'}
+        def rhythm_null(P): P['rhythms'][sorted(P['rhythms'])[0]] = None
+        def bom(P): P['speed']['walk']['mean']['src'] = '﻿'
+        for name, how in (('weather an object', lambda P: P.__setitem__('weather', {'0': P['weather'][0]})), ('weather a string', lambda P: P.__setitem__('weather', 'rain')),
+                          ("a rhythm's days null", rhythm_null), ('rhythms a string', lambda P: P.__setitem__('rhythms', 'flat')), ('a src a byte-order mark', bom)):
+            tmp, pj = self.root_with(how); before = open(pj, 'rb').read()
+            with self.assertRaises(SystemExit, msg=name) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', good)
+            self.assertIn('breaks the contract: validate.ts', str(e.exception), name); self.assertEqual(open(pj, 'rb').read(), before, name)
+            self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'], name)
+        self.assertIn('speed.walk.mean: no src', str(e.exception))
+        tmp, pj = self.root_with(lambda P: P['speed']['walk']['mean'].__setitem__('src', '\x85'))
+        Pm._entry(tmp, 'sentenceFigure', 'melbourne', good)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['melbourne'], good); self.assertEqual(os.stat(pj).st_mode & 0o777, 0o640)
+        self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json']); self.assertEqual(Pm.contract_breaches(pj), [])
+
+    def test_a_number_json_cannot_carry_is_never_written(self):
+        """Item 3: record_seed with an infinite figure wrote "figure": Infinity, which JSON.parse refuses, and a NaN was
+        stopped only because NaN is not equal to itself. The file is written with allow_nan off: the run stops and says so."""
+        from modellib import params as Pm
+        bake = {'network': 'test', 'city': 'test', 'code': 'sha256:000000000000'}
+        for v in (float('inf'), float('-inf'), float('nan')):
+            tmp, pj = self.root_with(); before = open(pj, 'rb').read()
+            with self.assertRaises(SystemExit) as e: Pm.record_seed('melbourne', 1, v, bake, tmp)
+            self.assertIn('a number JSON cannot carry', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+            self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'])
+
+    def test_without_node_the_run_stops_and_says_so(self):
+        """Item 3: the check needs node and tsx. Where node is not on the path, or tsx is missing, a write stops and says so,
+        the file as it was, and a run that writes stops before it reads anything."""
+        import importlib
+        from unittest import mock
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm, trips as Tr
+        tmp, pj = self.root_with(); before = open(pj, 'rb').read()
+        with mock.patch.object(Pm.shutil, 'which', lambda *a, **k: None):
+            with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+            self.assertIn('node is not on the path', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+            M = importlib.import_module('model'); order = []
+            rep, _ = TheBakesPieces('test_run_hands_on_what_its_pieces_make').fake_run('all', modes=('walk', 'ride'), more=[
+                (M, 'pair_key', lambda *a, **k: order.append('key')), (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            self.assertIsInstance(rep, SystemExit); self.assertIn('node is not on the path', str(rep)); self.assertEqual(order, [])
+        with mock.patch.object(Pm, 'TSX', os.path.join(tmp, 'tsx')):
+            with self.assertRaises(SystemExit) as e: Pm._entry(tmp, 'sentenceFigure', 'melbourne', {'value': 1.6, 'src': 's', 'standing': 'computed'})
+            self.assertIn('is missing (npm install)', str(e.exception)); self.assertEqual(open(pj, 'rb').read(), before)
+        self.assertEqual(os.listdir(os.path.dirname(pj)), ['parameters.json'])
+
+    def test_a_run_reads_its_parameters_file_with_validate_ts(self):
+        """Item 3: a run that writes checks parameters.json with validate.ts before it reads anything: weather as an object,
+        which Python's json reads and round eighteen's copy passed, stops it; a run that writes nothing goes on."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm, trips as Tr
+        M = importlib.import_module('model'); tmp, pj = self.root_with(lambda P: P.__setitem__('weather', {'0': P['weather'][0]}))
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); key = M.pair_key
+        for stage, parameters, seed, stops in (('all', False, 1, True), ('fit', True, 1, True), ('fit', False, 1, False)):
+            order = []
+            rep, _ = bp.fake_run(stage, seed=seed, parameters=parameters, modes=('walk', 'ride') if stops else ('walk',), more=[
+                (Pm, 'path_of', lambda root=None: pj), (M, 'pair_key', lambda city, e, root=None: order.append('key') or key(city, e, root)),
+                (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+            if stops: self.assertIsInstance(rep, SystemExit, stage); self.assertIn('breaks the contract: validate.ts', str(rep)); self.assertEqual(order, [])
+            else: self.assertEqual(order[:2], ['key', 'ends']); self.assertNotIn('breaks the contract', str(rep))
