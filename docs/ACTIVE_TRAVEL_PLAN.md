@@ -3146,6 +3146,29 @@ city12. Bake25 is rounds seventeen to nineteen with item 5, on city12.
 City11 rebaked here from an archive of 354e14c matches N's byte for byte in both cities (Sydney 56e2861ddf,
 Melbourne b38f12ed80), and is merged at d28c007.
 
+**City12 and item 5, checked** (11 December 2026, 3:24 am). N baked city12, city11 with the paid sides' mark (code 6d08238,
+hand-over 6d63a6a: Sydney db77a01c7a, Melbourne 5c488cf714).
+- Bit 7 is on 2,235 links (18.30 km) at 128 stations in Sydney, and 706 (6.17 km) at 56 in Melbourne. It is never on a
+  riding link.
+- Against city11 by id: no link is added or lost, and no field moves but the bit, the node marks of the moved doors, and
+  29 short links (117 m) that city11 had opened to riders walking their bicycles across a paid side.
+- **The eight detours checked on the map and the aerial.** Two are public ways across the line drawn through a
+  platform's outline: Watsonia's footbridge and Eastwood's underpass. The same search found two more, at Denistone and
+  Merrylands. The seed rule is tightened: on a platform at the street, a way that crosses a ground track is not the
+  platform's own. The other six detours are walks along a platform between two doors.
+- **The doors.** 36 station nodes at 25 Sydney stations were cut off; 35 moved, walking 4 to 83 m, and Medlow Bath's one
+  stray node was dropped. In Melbourne four moved. No listed node is left cut off.
+- Central's Platforms 24 & 25, under the Chalmers Street light rail stop, are a train platform and are marked.
+
+I reran the bake's 384 tests and the page's 24 from an archive of 6d08238; they pass. City12 is rebaking here from that
+archive.
+
+M built item 5 (4f48959, tests fe9bdd0, hand-over 83d9190). The walking graph leaves out every link with the bit, for
+every walk. Its main piece and places apart are found without those links, so trip ends join no node only marked links
+meet and no piece they cut off. The model's push gaps open no marked link. A station door left inside is named in the
+report and left out. I reran the 318 tests from an archive and they pass, and validate.ts finds the parameters file good.
+Bake25, rounds seventeen to nineteen and item 5 on city12, starts once city12 is confirmed here.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
