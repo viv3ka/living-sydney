@@ -33,8 +33,9 @@ bus stops keep round fourteen's joins to the street. The pair's key is the netwo
 trees over the modules the run loads with the C it compiles, and the inputs (the city's frame, its counts, sections,
 count lines, classes and totals, and `parameters.json`'s settings): the review's six harmless changes leave it alone and
 its ten real ones change it. A write closes the pair, and seed 2 records its figure and its pulls together or neither.
-A camera is held out whole: sensor 11219 at Grattan and Swanston Streets, twelve lines, for Parkville. The review's
-survivors and 26 mutants of this round's code each fail a test.
+A camera is held out whole, its lines within 100 m of one within the reach: sensor 11219 at Grattan and Swanston
+Streets, twelve lines, for Parkville; a line its sensor counted 1.5 km off stands on its own. The review's survivors and
+26 mutants of this round's code each fail a test.
 
 Round fourteen builds the orchestrator's five mends on the review of round thirteen, unbaked until N's ninth network is
 confirmed. A trip end joins only nodes with a link out of a tunnel: on `city8` 44 of Melbourne's origins of the walks
@@ -373,7 +374,8 @@ it on the sites. `fit.near_missing` measures each line as loaded, by its point a
 lines into sections, and holds a sensor out whole where any of its lines lies within the reach, each site marked with the
 station of the sensor's nearest line; a site of no sensor stands alone. `fit.hold_sections` holds a section where any of
 its lines is held. The report's rows add the sensor. Sensor 11219, Grattan Street East at Swanston Street, holds twelve
-lines, 59658 to 59669; its nearest lie at 399.94, 400.05 and 400.22 m, and all twelve are held for Parkville. On
+lines, 59658 to 59669, counted as 15 sites; 12 lie within the reach (366 to 399.94 m), and 59669's walking line
+(400.05 m), 59668 (400.22 m) and 59669's riding line (402.1 m) beyond it, and all twelve lines are held for Parkville. On
 Melbourne's counts the rule now holds 113 lines as loaded, which match as the measure's 74 sites, the fit losing the
 same 13 walking and 6 riding sites (`d27/r15/sm15.py`). Two sensors reach past 400 m: 11218 takes Abbotsford Street's
 east crossing (405 and 407 m) for Arden, and 10720, Grattan Street's paths, takes count line 55532, "Countline 1", at
@@ -404,9 +406,33 @@ fails a test, S4 since 0437907.
    your word on N's tenth network.
 2. **A SensorId at two places.** Sensor 10720 counted Grattan Street and a line 1.5 km away in one month, and the rule
    holds both. Nothing moves today; whether a sensor is held whole only within some distance of its held line is yours.
+   Settled below: within 100 m.
 3. **The stops that join the street at a distance.** QVB's York Street Stand E (5,567 a weekday) joined a node below the
    street at the stop and now joins the street 48 m off; Leichhardt North's light rail, Prairiewood's two stands and
    Macarthur Square's Stand 4 lie 15 to 19 m off. N's tunnel flag on every link below the street may move them.
+
+### After the orchestrator's word on round fifteen (10 December 2026)
+
+The orchestrator's answers: a sensor moved 1.5 km is another site; the stops that join the street at a distance are
+reported again on `city10`, QVB York St Stand E's joins with them; `bake24` runs on `city10` once confirmed.
+
+**A sensor's lines within 100 m of a held line (d5e446a).** A count line within the reach of a station the model lacks is
+held, as before; another line of its sensor is held with it only within 100 m of it (`fit.SENSOR_M`), measured between
+their points and count lines, and takes that line's station (`heldWith` in the report's rows). A line held only with
+another holds none, and a line farther off is judged on its own place. `parameters.json`'s choices gain
+`heldSensorWithin` (100 m, "the orchestrator's choice, 10 December 2026"), written with the others at the next
+`--parameters` run, and the report's `stationsMissing` gives `sensorWithin`. The test counts one sensor at two places:
+its line 90 m from a held line is held, one 101 m off and one 1.5 km off are not, one whose count line reaches exactly
+100 m is, a line 80 m from a line held only with another is not, and a line held with another takes that line's station
+though another station's entrance lies nearer it.
+
+On Melbourne's counts (`d27/r15/sm15.py`) the rule holds 111 lines: 106 within the reach and 5 with a line within it
+(sensor 11219's three beyond 400 m with 59667, and Abbotsford Street's east crossing, 405 and 407 m, with 59435 for
+Arden). Of
+the 22 sensors held, one line stands alone: 55532, Countline 1, judged on its own place, 1.5 km from Parkville, and not
+held. The matched sites held are the measure's 74, and the fit loses the same 13 walking and 6 riding sites. 269 tests
+pass. Seven mutants of the rule (`d27/r15/mutate15b.py`), among them a sensor held whole again and the 100 m exclusive,
+each fail a test.
 
 ## Round fourteen
 
