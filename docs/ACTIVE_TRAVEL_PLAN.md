@@ -2988,6 +2988,26 @@ holds bake24. I reran the placing's shares in Melbourne and got the same result.
   the sentence sheet and bake24's figure.
 - Bake24 began at 8:17 pm from an archive of 9c4337a, on city10.
 
+**Round 23 of the network, checked** (10 December 2026, 11:29 pm). N committed city11's last two rules (354e14c, hand-over
+c987583) and measured them on the state, tile by tile against city10; nothing is baked. A building's passage at the street
+loses the tunnel flag, which now says only that a link is below the street, and byte 2's bit 6 says "covered at the street"
+on every link without the flag of a way under a building or a roof. I read the diff against the hand-over and reran the
+tests from an archive of 354e14c: 373 bake tests and the page's 24 movement tests pass.
+
+- The flag is cleared on 672 links (14.81 km) in Sydney and 252 (5.74 km) in Melbourne, and no link gains it. Of them, 125
+  and 100 are the network's own lines along passages' service ways, which round 22 had missed.
+- The bit is on 4,859 links (84.24 km) and 3,389 (61.52 km), never with the flag.
+- 255 and 68 more nodes can take a trip end; no node is left where a passage meets only flagged links.
+- No counted site's nearest link changes.
+- **Decided: a passage tagged level 1 or over loses the flag too** (23 links in Sydney, 7 in Melbourne), as N built it. It
+  lies above the street, and the flag means below it. Such a passage takes the bit as well, as do 12.7 km of covered and
+  indoor ways the map puts on an upper floor in Sydney, 5.3 km in Melbourne. The tile holds no level, so "covered at the
+  street" reads loosely there; the bit's first reader decides whether it needs one, and that use goes to Viveka first.
+- **Owed with city11's bake:** the measure built each tile in a box 200 m about it, and 945 links in Sydney (981 in
+  Melbourne) came out with ids city10 lacks, none of them a passage, flagged or covered. N compares the whole bake with
+  city10 by id and traces any that still differ.
+- City11 bakes after bake24.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
