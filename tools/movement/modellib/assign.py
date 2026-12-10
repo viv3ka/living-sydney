@@ -113,8 +113,9 @@ SCHEME = 'keyed: an origin\'s draws by the seed, the draw, the group, its place 
 # how a point joins the network (Graph.attach), in every load's and decay's cache key with the scheme (loads.draws): two
 # nodes in one place are at one distance from any point, and the node tree chose between them by the network's numbering,
 # so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced); and from
-# round fourteen only nodes with a link out of a tunnel (Graph.street)
-JOINS = "a point's nearest nodes with a link out of a tunnel, those at one distance in the order of their nodes' keys"
+# round fourteen only nodes with a link out of a tunnel (Graph.street); from round fifteen a station's own marks at any level
+JOINS = ("a point's nearest nodes with a link out of a tunnel, a station's marks at any level, those at one distance in the "
+         "order of their nodes' keys")
 GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1, _M2 = np.uint64(0xBF58476D1CE4E5B9), np.uint64(0x94D049BB133111EB)
 
@@ -449,16 +450,19 @@ class Graph:
             nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
         return nodes, d
 
-    def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None):
+    def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None, any_level=False):
         """The nodes each stop joins the network at: the network's own nodes for it (marked: node indices the bake marks as a
         station entrance, a stop or a wharf), each given to the nearest of the points within reach, at no cost, so a trip
         leaves by whichever is nearest its destination; with a pool (among: 'reached', the main piece and the place the stop's
         own nearest node lies on), a stop with any of its marked nodes in its pool joins those alone, and one whose marked
         nodes all lie off it joins its pool as attach() would have it (fallback: within its reach, else within far), else its
-        marked nodes; a point that gets none joins as attach() would have it (fallback)."""
+        marked nodes; a point that gets none joins as attach() would have it (fallback). A marked node joins only where it has
+        a link out of a tunnel (`ends`), but with `any_level`: a station's marks are S's entrances placed from the map, and one
+        in a public underpass is the station's way out (the orchestrator's round fifteen, mend 2, 10 December 2026: round
+        fourteen's rule dropped every mark of Edmondson Park and Mount Kuring-gai)."""
         nodes = np.full((len(xy), k), -1, np.int64); cost = np.full((len(xy), k), np.inf)
         if len(marked) and len(xy):
-            mk = marked[np.isin(marked, self.ends)]                   # a marked node every link of which is in a tunnel joins nothing
+            mk = marked[np.isin(marked, self.nodes if any_level else self.ends)]     # a stop's node every link of which is in a tunnel joins nothing
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
             ashore = np.zeros(0, np.int64)

@@ -395,13 +395,14 @@ def _stop_attach(inp, comp, xy):
 
 
 def stop_joins(inp, cls, xy):
-    """Where a stop of a class joins the walking network: a station's or a wharf's marked nodes within 400 m, a tram or bus
-    stop's within 40 m (attach_marked), else as a cell joins nearby."""
+    """Where a stop of a class joins the walking network: a station's or a wharf's marked nodes within 400 m, at any level
+    (round fifteen, mend 2), a tram or bus stop's within 40 m with a link out of a tunnel (attach_marked), else as a cell
+    joins nearby."""
     G = inp.graph('walk'); net = inp.net
     on = getattr(inp, 'ends_at_doors', False)                     # the joins rule: the main piece and the places, for the marked nodes and the fall-back
     fb = dict(k=4, reach=60.0) | ({'among': 'reached'} if on else {}); kw = {'among': 'reached'} if on else {}
     if cls == 'rail':
-        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, **kw)
+        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, any_level=True, **kw)
     marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb, **kw)
 
 

@@ -4717,3 +4717,24 @@ class RoundFifteen(unittest.TestCase):
         self.assertEqual(info['origins'], cells + 1)
         self.assertAlmostEqual(info['mass'][0], float(np.where(inp.inner, inp.centre_mass(), 0).sum()), 3)
         self.assertEqual(M.rate_faults(info['rate'], inp), [])
+
+    def test_a_stations_marks_keep_their_joins_at_any_level(self):
+        """Mend 2 (the review of round fourteen, finding 1): a station's marks are S's entrances placed from the map, and one
+        in a public underpass is the station's way out; round fourteen's rule dropped every mark of Edmondson Park and Mount
+        Kuring-gai, which fell back to nodes as a cell joins. A station's (or a wharf's) marks join at any level; a tram or bus
+        stop's, a cell's and every other trip end's keep round fourteen's rule."""
+        from modellib import loads as Ld, components as Cm
+        p = np.array([[130.0, 32.0]])
+        for among in (None, 'main', 'reached'):
+            G = self.station_inputs([]).graph('walk')
+            st = G.attach_marked(p, np.array([11, 6]), 400.0, k=12, fallback=dict(k=4, reach=60.0), among=among, any_level=True)
+            self.assertEqual([int(n) for n in st[0][0] if n >= 0], [11, 6], among); self.assertEqual(float(st[1][0, 1]), 0.0)
+            st = G.attach_marked(p, np.array([11, 6]), 40.0, k=4, fallback=dict(k=4, reach=60.0), among=among)
+            self.assertEqual([int(n) for n in st[0][0] if n >= 0], [6], among)
+        rail = self.station_inputs([11]); self.assertEqual(Ld.stop_joins(rail, 'rail', np.array([[160.0, 10.0]]))[0][0].tolist()[:2], [11, -1])
+        tram = self.station_inputs([11], cls='tram'); got = Ld.stop_joins(tram, 'tram', np.array([[160.0, 10.0]]))[0][0]
+        self.assertNotIn(11, got.tolist()); self.assertEqual(got.tolist(), tram.graph('walk').attach(np.array([[160.0, 10.0]]), k=4, reach=60.0)[0][0].tolist())
+        comp = [c for c in Cm.components('melbourne') if c.key == 'walk.centre'][0]
+        _, _, (nodes, _) = Ld.centre_origins(rail, comp, rail.graph('walk'))                       # the walks about a centre too
+        self.assertEqual([int(n) for n in nodes[1] if n >= 0], [11])
+        self.assertIn('at any level', A.JOINS); self.assertIn('out of a tunnel', A.JOINS)          # in every load's cache key
