@@ -5009,7 +5009,7 @@ class RoundSixteen(unittest.TestCase):
         with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
 
     @staticmethod
-    def stop_city(root, k=None, inner=None):
+    def stop_city(root, k=None, inner=None, w=10):
         """A grid of footpaths 400 m square (nodes every 50 m) in a frame of ten by ten cells of 100 m, jobs and residents in
         its cells, and four stops: two bus stops and a tram stop on the grid, and a bus stop at (950, 950), 778 m from the
         nearest node, beyond the 600 m a point steps to its nearest, which joins nothing."""
@@ -5018,12 +5018,12 @@ class RoundSixteen(unittest.TestCase):
         for c in ('sydney', 'melbourne'):
             os.makedirs(os.path.join(root, 'shared', 'movement', c), exist_ok=True)
             with open(os.path.join(root, 'shared', 'movement', c, 'totals.json'), 'w') as f: f.write('{"areas": []}')
-        h = w = 10; rng = np.random.default_rng(16)
+        h = 10; rng = np.random.default_rng(16)
         jobs = np.zeros((h, w)); jobs[:4, :4] = rng.integers(10, 300, (4, 4)); res = np.zeros((h, w)); res[:4, :4] = rng.integers(0, 200, (4, 4)); res[9, 9] = 30.0
         arr = {'jobs': jobs, 'residents': res, 'shops': np.zeros((h, w)), 'food': np.zeros((h, w))}
         ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w, stamp=lambda: ['stops'])
         inp = Ld.Inputs.__new__(Ld.Inputs)
-        xs = (np.arange(w) + 0.5) * 100.0; X, Y = np.meshgrid(xs, xs)
+        X, Y = np.meshgrid((np.arange(w) + 0.5) * 100.0, (np.arange(h) + 0.5) * 100.0)
         net = grid_net(n=9, step=50.0)
         stops = NS(xy=np.array([[160.0, 140.0], [260.0, 330.0], [40.0, 260.0], [950.0, 950.0]]), cls=np.array(['bus', 'bus', 'tram', 'bus']),
                    day=lambda what: np.array([500.0, 300.0, 200.0, 70.0]) if what == 'alight' else np.ones(4))
@@ -5362,3 +5362,85 @@ class RoundSeventeen(unittest.TestCase):
             self.assertEqual(M.inputs_version('melbourne', tmp) != mel, moves == 'melbourne', (city, f))
             self.assertEqual(M.inputs_version('sydney', tmp) != syd, moves == 'sydney', (city, f))
             syd, mel = M.inputs_version('sydney', tmp), M.inputs_version('melbourne', tmp)
+
+    def test_a_stops_shares_are_found_afresh_for_other_alightings(self):
+        """Survivor S13: the shares' cache key could leave out the people set down and every test pass. A stop setting down
+        twice the people is placed afresh, its people twice as many in each cell."""
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); inp.stop_walks = RoundSixteen.walks(self, inp); first = inp.set_down()
+        more = RoundSixteen.stop_city(root); more.stop_walks = RoundSixteen.walks(self, more)
+        more.stops.day = lambda what: np.array([1000.0, 300.0, 200.0, 70.0]) if what == 'alight' else np.ones(4)
+        one = RoundSixteen.stop_city(root); one.stop_walks = RoundSixteen.walks(self, one)
+        one.stops.day = lambda what: np.array([500.0, 0.0, 0.0, 0.0]) if what == 'alight' else np.ones(4)
+        got = more.set_down()
+        self.assertAlmostEqual(float(got.sum()), 1570.0, 6)
+        np.testing.assert_allclose(got - first, one.set_down(), rtol=1e-9, atol=1e-9)
+
+    def test_the_placing_follows_the_decays_on_the_same_inputs(self):
+        """Survivor S14: the placing kept on the inputs could stay whatever the decays became and every test pass. On the same
+        inputs another decay places the people afresh, as inputs read anew would."""
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); w = RoundSixteen.walks(self, inp); inp.stop_walks = w; first = inp.set_down().copy()
+        inp.stop_walks = w | {'bus': (w['bus'][0], 1.0)}; again = inp.set_down()
+        fresh = RoundSixteen.stop_city(root); fresh.stop_walks = w | {'bus': (w['bus'][0], 1.0)}
+        np.testing.assert_array_equal(again, fresh.set_down()); self.assertFalse(np.allclose(again, first))
+
+    def test_the_placing_on_a_frame_wider_than_it_is_high(self):
+        """Survivor S17: a destination's cell numbered with the grid's height for its width passed on a square grid. On a frame
+        twelve cells wide and ten high each stop's people lie where assign.run lays its walks."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root, w=12); inp.stop_walks = RoundSixteen.walks(self, inp); got = inp.set_down()
+        self.assertEqual(got.shape, (10, 12))
+        G = inp.graph('walk'); want = np.zeros((10, 12)); want[9, 9] = 70.0
+        for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
+            comp, beta = inp.stop_walks[cls]
+            D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
+            _, st = A.run(G, xy, Ld._stop_attach(inp, comp, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+                          seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
+            np.add.at(want, ((D_xy[:, 1] // 100).astype(int), (D_xy[:, 0] // 100).astype(int)), st['arrive'][0])
+        np.testing.assert_allclose(got, want, rtol=2e-6, atol=1e-6)
+
+    def test_the_placing_cuts_the_network_as_the_loads_do(self):
+        """Survivor S20: the placing's walks could run without the margin load cuts a block's network by and every test pass,
+        the test network being whole within any margin. Each draw of the placing runs at MARGIN_SPEED's least cost a metre,
+        as load lays the walks, and the graph is given back as it was."""
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = RoundSixteen.stop_city(root); inp.stop_walks = RoundSixteen.walks(self, inp)
+        G = inp.graph('walk'); G.fastest = 0.3; seen = []; real = Ld.A.run
+        def spy(graph, *a, **k): seen.append(graph.fastest); return real(graph, *a, **k)
+        with unittest.mock.patch.object(Ld.A, 'run', spy): inp.set_down()
+        self.assertEqual(len(seen), 3); self.assertEqual(set(seen), {Ld.MARGIN_SPEED['walk']}); self.assertEqual(G.fastest, 0.3)
+
+    def test_a_file_of_geo_changed_at_its_size_moves_the_key(self):
+        """Survivor Q9: a file read by its size passed, the test's changes all changing the size. One byte changed in place,
+        the size the same, moves the key."""
+        import importlib
+        M = importlib.import_module('model')
+        root, g = self.geo_root(); base = M.geo_version('melbourne', root)
+        for rel in ('melbourne/movement/jobs.npy', 'melbourne/movement/stops.npz', 'melbourne/osm/layers.pkl', 'dl/ends/vista/trips_vista_2024_2025.csv'):
+            p = os.path.join(g, rel); old = open(p).read(); st = os.stat(p)
+            with open(p, 'w') as f: f.write(chr(ord(old[0]) + 1) + old[1:])
+            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9)); self.assertEqual(os.path.getsize(p), st.st_size)
+            self.assertNotEqual(M.geo_version('melbourne', root), base, rel)
+            with open(p, 'w') as f: f.write(old)
+
+    def test_each_citys_trip_ends_key_its_own(self):
+        """Survivor Q16: .geo's key could list Melbourne's trip ends for every city and pass, the test reading Melbourne's. Each
+        city's key moves with its own trip ends, a file changed or one more, and stands when the other city's change."""
+        import importlib
+        M = importlib.import_module('model')
+        root, g = self.geo_root(('melbourne', 'sydney'))
+        mel, syd = M.geo_version('melbourne', root), M.geo_version('sydney', root)
+        for city in ('sydney', 'melbourne'):
+            p = os.path.join(g, city, 'movement', 'jobs.npy')
+            with open(p, 'w') as f: f.write('a changed')
+            moved = {c: M.geo_version(c, root) != k for c, k in (('melbourne', mel), ('sydney', syd))}
+            self.assertEqual(moved, {'melbourne': city == 'melbourne', 'sydney': city == 'sydney'}, city)
+            with open(p, 'w') as f: f.write('a')
+            q = os.path.join(g, city, 'movement', 'more.npy')
+            with open(q, 'w') as f: f.write('one more')
+            moved = {c: M.geo_version(c, root) != k for c, k in (('melbourne', mel), ('sydney', syd))}
+            self.assertEqual(moved, {'melbourne': city == 'melbourne', 'sydney': city == 'sydney'}, (city, 'one more'))
+            os.remove(q)
