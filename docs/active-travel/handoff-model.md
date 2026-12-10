@@ -26,6 +26,13 @@ and the earlier runs' results are kept below for the record.
 
 ## In short
 
+Item 5 is built in 4f48959, unbaked: the walking graph leaves out every link inside a station's fare gates (byte 2's
+bit 7), for every walk; the model's push gaps open none to riding; a trip end joins no node only they meet and no piece
+they cut off from the main piece or a place apart; a station's door left inside or cut off is left out and named
+(`doorsLeftOut`), and the report measures the mark (`paidSides`). Tested on a tile written with the bit. With N's
+marks matched by place on an older city, every station whose door the rule leaves out is one N lists. 318 tests
+pass, and 20 of 21 mutants fail a test, the other changing nothing. Bake25 waits for city12.
+
 C2 is built in 98b1cdd, unbaked: each door a station's riders leave by costs the straight line from its platforms'
 middle times the detour ratio. The platforms come from PTV's timetable in Melbourne and from the map's named stop
 positions in Sydney, where Metro West's stations, being built and drawn bare, are left out; a stop without them, six
@@ -324,6 +331,109 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Item 5: no routed walk crosses a station's paid side
+
+The orchestrator's decision of 11 December 2026 (plan 36f3504) on N's round 25 (bed9fc6): byte 2's bit 7 says a link
+lies inside a station's fare gates, and a routed walk crosses no such link. Built in 4f48959, with fe9bdd0 for the
+mutants that survived; nothing is baked, and city12, which carries the bit, is not yet baked. 318 tests pass at
+fe9bdd0, and the eight new tests fail on ca324ca (`d36/red5.out`). Nothing was pushed.
+
+### What the model does with the bit
+
+- **The bit.** `network.PAID` (128) on byte 2, read as `Net.paid` from the attribute bytes, as the model reads every
+  other bit. The tile's reader (`ptile`) has no name for it yet; N is adding `paid` there. A reader that ignores the
+  bit sees a walking link as before, and the network's version, which names every cache, changes with it.
+- **The walking graph** (`assign.Graph`, mode walk) leaves every marked link out, for every walk, riders' among them.
+  Its main piece and its places apart are found without them, and so are the counts' links: the run matches counts
+  against the graph's links, so a count is never set against a marked link.
+- **The push gaps** (`assign.push_gaps`, the model's rule for bakes made before byte 1's bit 7) open no marked link to
+  riding, and walk none between two riding links. On a bake that marks its pushes the bake's rule holds, and N's
+  `push_gaps` opens no marked link either (the rule for city12). The riding graph is otherwise unchanged: riding links
+  never carry the bit.
+- **Trip ends.** A node that only marked links meet is on the walking graph nowhere (`Graph.inside`). A node the mark
+  cuts off (`Graph.cut`: on the main piece or a place apart with the marked links, on neither without them) joins no
+  trip end: it is out of `ends`, from which every pool is drawn, and out of a station's marks at any level
+  (`attach_marked`). A piece apart before the mark is not one it cuts off, and is joined as before. `assign.JOINS`,
+  in every load's key and the report's draws, says so.
+- **A station's doors.** The bake places each door outside the mark. Any door that still meets only marked links, or
+  lies in a piece they cut off, is left out of the station's doors (`loads.station_doors`) and named in the load's
+  record of the walks to and from trains, `doorsLeftOut`: `{stop id: {name, doors: [[node key, 'inside' or 'cut
+  off'], ...]}}`, among the report's components' keys. A station left with none joins by the 400 m rule, whose marks
+  are drawn from the same pool, and is named in `withoutDoors` as well. A bus, tram or wharf stop's marks are drawn from
+  that pool too, so none joins a marked node.
+- **The report** measures the mark on the walking graph (`paidSides`): the walking links left out and their km, the
+  nodes only they meet, and the nodes the mark cuts off with the km of links between two of them.
+- **`parameters.json`** records the rule as `model.paidSides` (assumed; the source the orchestrator's decision and the
+  contract's amendment; the why with bake24's crossings at Parramatta and the Elizabeth Street Subway). A file carrying
+  it passes `validate.ts`.
+
+### The test tile
+
+`paid_tile` in `test_model.py` writes a p tile as the bake writes one (`ptile.sections`, `codec.write`) and sets the bit
+in its attribute bytes. Two streets 200 m apart, joined at both ends; a platform between them whose two links are
+marked and whose ends meet the streets by unmarked gate links; a footbridge's landing joined to the rest only by marked
+steps from the platform's middle; two pairs of cycleways with 10 m of footpath between, one marked. On it:
+
+- the walk from the street at one gate to the street at the other goes 600 m round, where it went 400 m across the
+  platform;
+- the platform's middle is on the walking graph nowhere, and the landing is cut off; a point beside the landing joins
+  the street 35 m off at every pool, where with the bit clear it joined the landing 5 m off;
+- riders push across the unmarked footpath between cycleways and never the marked one;
+- a station listing doors at a street node, the platform's middle and the landing keeps the street node alone and names
+  the other two; a station listing only the platform's middle joins by the 400 m rule at the two street marks.
+
+### Checked at full scale, with N's marks matched by place
+
+The city in N's worktree is older than city11 (byte 2's bit 6 is on no link). N's round-25 rows (`n24/pd-<city>-*.pkl`,
+read only) list each marked link by tile and id from N's box builds, which number links apart from the bake, so none
+match by id. Matched by their middle vertex, kind, tunnel flag and length (`d36/py/paidcheck.py`,
+`d36/paidcheck-<city>.out`), 1,744 of Sydney's 2,228 and 470 of Melbourne's 708 are found; those that allow riding
+(17 and 14 on this city) are left unmarked. In memory, with the bit set on them:
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| marked walking links left out | 1,716 (15.14 km) | 455 (4.60 km) |
+| nodes only they meet | 920 | 278 |
+| nodes cut off (km between them) | 470 (2.36) | 95 (0.49) |
+| N's box measure, nodes cut off (km) | 425 (2.19) | 102 (0.37) |
+| stations.json doors inside / cut off | 15 / 13 | 1 / 1 |
+| N's box measure, inside / cut off | 18 / 22 | 4 / 2 |
+| the walking graph built, marked / unmarked | 10 s / 8 s | 21 s / 18 s |
+
+Every entry whose door the rule leaves out is one N lists, inside or cut off (Sydney's 217426 is inside on N's measure
+and cut off here, where 11 of its 16 marked links went unmatched). Of the entries N lists and the rule does not find,
+six stand at stations whose marks were matched in part (Dulwich Hill, Beverly Hills and Marrickville, 1 or 2 of 9 to
+11; State Library's tram stop, none of 22; Ginifer, 2 of 6; Flagstaff's tram stop, 3 of 4). Two stand at stations
+matched whole:
+- **Hawkstowe**: N's door meets two paths of 4.5 m on this city. N lists one of them, by its last vertex, which is the
+  door itself; the other, unmarked, is in none of N's lists, so the door is not inside here (`d36/py/hws.py`).
+- **Seven Hills**: its door is cut off from its box's largest piece on N's measure and is not cut off here, the rule
+  judging the whole city's main piece and places.
+
+On city12 the bake moves each door outside the mark, so `doorsLeftOut` should be empty; any entry there is a door the
+bake's rule missed.
+
+### Mutants
+
+`d36/mutate5.py` applies each of 21 mutants alone to a clone of the worktree's tools and shared at 4f48959 and runs the
+whole suite, four clones at a time: two of the bit, eleven of the walking graph, the push gaps, the cut and the record,
+one of the joins' words, four of the doors left out, two of the report and one of the choice. 18 failed a test
+(`d36/mutate5.out`). Two of the three that passed fail one at fe9bdd0 (`mutate5s.out`): the cut judged on the main
+piece alone, never a place apart, and the joins' words kept from before. The third, the record's length taken over
+links with either end cut off rather than both, changes nothing: an unmarked link's two ends lie in one piece with or
+without the mark, so they are cut off together.
+
+### For the orchestrator, after item 5
+
+1. **Bake25 is ready to run on city12** once you confirm it: rounds seventeen to nineteen and item 5, both seeds. Its
+   root needs Melbourne's timetable, as C2's hand-over says. Expect the walks to and from trains' decays, the counts'
+   fits and every load to move, the marked links carrying no routed walk.
+2. **A platform's week.** A marked link is still a walking link to the week's writer, and it carries no routed walk,
+   so its week is the model's zero. The riders walking between train and gates are not laid. Whoever draws the
+   platforms (R) should read the bit before a marked link reaches a visitor, as for byte 1's bit 7.
+3. **The tile's reader.** When N adds `paid` to `ptile`, a test can hold the model's `PAID` to it.
+4. **Holding** for city12 and bake25.
 
 ## Round nineteen, C2: a door costs the walk from the platforms
 
