@@ -119,8 +119,8 @@ LOOSE_RAIL = True              # a loose join across a railway's track on the gr
 BELOW_PATHS = False            # measured, off: LEVEL_BURIED and BURIED_UP take only ways of class 8 and over (paths, steps,
                                # footways), so a street tagged wholly below ground (a road in a cutting, a lane into a building) is
                                # walked at the street as before; but one that shares a node with a way of class 8 and over laid
-                               # below stays below (Wynyard Lane and the George Street passage), followed street to street
-                               # (`laid_below`)
+                               # below stays below, followed street to street (`laid_below`; it does not keep Wynyard Lane, which
+                               # shares none with the George Street passage)
 LEVEL_BURIED = True            # on (10 December, round 17, with BURIED_UP): a way whose level tag is wholly under 0 (`below`) is
                                # laid as in a tunnel, as one tagged tunnel is: drawn with the tunnel flag, joined and noded only
                                # with lines underground. An indoor passage of an underground station tagged level -3 and no tunnel
@@ -309,8 +309,9 @@ def laid_below(road, say=False):
     """The ways LEVEL_BURIED lays as in a tunnel by their level tag (and BURIED_UP counts as below the street): every way wholly
     below it (`below`); with BELOW_PATHS, those of class 8 and over, and a street wholly below it that shares a node (a point of
     both ways' lines) with a way of class 8 and over laid below, by its level or a tunnel tag, or with a street kept so in turn.
-    Wynyard Lane (1095408754, level=-0.5) meets the George Street passage (686115432, level=-2) at a node they share; walked at
-    the street, it no longer met it. -> {oid}"""
+    Written for Wynyard Lane (1095408754, level=-0.5), which city8 joined to the George Street passage (686115432, level=-2):
+    but they share no node. They cross at -33.86579, 151.20682 with none, and city8 met them there only because it laid both
+    below and `node_crossings` cuts lines on one level where they cross, so this rule does not keep the lane. -> {oid}"""
     if not BELOW_PATHS: out = {r[16][0] for r in road if below(r[16][1])}
     else:
         out = {r[16][0] for r in road if r[1] >= 8 and below(r[16][1])}
