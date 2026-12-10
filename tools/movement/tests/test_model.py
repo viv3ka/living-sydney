@@ -6139,6 +6139,25 @@ class PaidSides(unittest.TestCase):
         self.assertFalse(net.paid[G.link].any()); self.assertNotIn(node[32], G.nodes.tolist())
         self.assertEqual(sorted(int(net.nkey[i]) for i in np.nonzero(G.inside)[0]), [32])
         self.assertFalse(G.main()[[node[41], node[42]]].any()); self.assertTrue(G.main()[[node[31], node[33]]].all())
+        from modellib import counts as Cn
+        self.assertFalse((Cn.on_routes(net, {'walk': G})['walk'] & net.paid).any())       # a count is never set against a marked link
+        self.assertTrue((Cn.on_routes(open_, {'walk': A.Graph(open_, 'walk', 'metric')})['walk'] & net.paid).any())
+
+    def test_a_piece_cut_off_a_place_apart_is_cut_off(self):
+        """A place apart is reached as the main piece is: on an island holding a wharf 900 m from the main piece, a marked
+        link cuts its far end (6, 7) off the place, and those nodes join nothing; the joins' rule, in every load's key and
+        the report's draws, says so."""
+        nx = np.array([0.0, 100.0, 100.0, 0.0, 1000.0, 1100.0, 1200.0, 1300.0]); ny = np.array([0.0, 0.0, 100.0, 100.0, 0.0, 0.0, 0.0, 0.0])
+        a = np.array([0, 1, 2, 3, 4, 5, 6]); b = np.array([1, 2, 3, 0, 5, 6, 7]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED; d[5, 2] = N.PAID
+        ln = np.hypot(nx[a] - nx[b], ny[a] - ny[b]).astype(np.float32); nt = np.zeros(8, np.uint8); nt[4] = 3
+        net = N.Net(dict(a=a, b=b, length=ln, d=d, nkey=np.arange(8), nx=nx, ny=ny, id=np.arange(L), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L),
+                         mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(),
+                         vy=np.column_stack([ny[a], ny[b]]).ravel(), ntype=nt, version='test', box=None))
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(np.nonzero(G.places())[0].tolist(), [4, 5]); self.assertEqual(np.nonzero(G.cut)[0].tolist(), [6, 7])
+        self.assertEqual(int(G.attach(np.array([[1250.0, 5.0]]), k=1, reach=150.0, far=600.0)[0][0, 0]), 5)
+        self.assertIn("outside a station's fare gates and off the pieces they cut off", A.JOINS)
 
     def test_riders_push_across_no_marked_link(self):
         """assign.push_gaps opens no marked link to riding: of the two 10 m footpaths between cycleways, the marked one stays
