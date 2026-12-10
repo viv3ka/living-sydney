@@ -18,7 +18,11 @@ A tile is written and read through the bake's codec (codec.py, LBT2): seven sect
                       into SIDES); bit 6 covered at the street (10 December 2026: a link of a way under a building or a
                       roof at the street, a building's passage or a way tagged covered or indoor, never with bit 6 of byte 1;
                       a reader that ignores it sees a link at the street, and `unpack` gives `covered` only where it is set,
-                      as the page's decoder does not read it yet); 7 is 0
+                      as the page's decoder does not read it yet); bit 7 inside a station's fare gates (11 December 2026: a
+                      link on a train station's paid side, behind its gates where the map's gates close it, else on its
+                      platform's own walked ways; a routed walk crosses no such link; never with bit 1 of byte 1, so a riding
+                      link never carries it; a reader that ignores it sees a walking link as before, and `unpack` gives `paid`
+                      only where it is set)
                    3  the class of the carriageway it is beside plus one (osm_extract.ROAD: 0 motorway to 9 track), 0 if none
                    4  width in quarter metres, 255 for 63.75 m or more, 0 unknown
                    5  grade in whole per cent, signed along the link's own direction (int8, -127 to 127)
@@ -121,11 +125,13 @@ def _attrs(k):
     if not k.get('walk') and not k.get('ride'): raise ValueError('a link nobody may use')
     if k.get('push') and not (k.get('walk') and k.get('ride')): raise ValueError('riders walk their bicycles only where both walking and riding are allowed')
     if k.get('covered') and k.get('tunnel'): raise ValueError('a link below the street is not covered at it')
+    if k.get('paid') and (k.get('ride') or not k.get('walk')): raise ValueError("a link on a station's paid side is a walking link no one rides")
     w = k.get('width'); w = 0 if w is None else max(1, min(255, round(w * QA)))
     g = k.get('grade'); g = grade(k['line']) if g is None else g; g = int(max(-127, min(127, round(g))))
     ends = k.get('nodes') or (None, None)
     return [KINDS.index(kind), flags,
-            k['mapped'] | (CROSSINGS.index(cr) << 2) | ((SIDES.index(b['side']) if b else 0) << 4) | (64 if k.get('covered') else 0),
+            k['mapped'] | (CROSSINGS.index(cr) << 2) | ((SIDES.index(b['side']) if b else 0) << 4) | (64 if k.get('covered') else 0)
+            | (128 if k.get('paid') else 0),
             b['class'] + 1 if b else 0, w, g & 255, NODES.index(ends[0]) | (NODES.index(ends[1]) << 2), 0]
 
 
@@ -203,6 +209,7 @@ def links(s, tx, ty):
              'nodes': [NODES[a[6] & 3], NODES[a[6] >> 2 & 3]],
              'line': [[ox + r[0] / Q, r[1] / Q, os_ + r[2] / Q, r[3] / QA] for r in q.tolist()]}
         if a[2] >> 6 & 1: L['covered'] = True   # byte 2's bit 6, given only where set (the module's docstring)
+        if a[2] >> 7 & 1: L['paid'] = True      # byte 2's bit 7, the same
         for key, sec in (('walkWeek', 'w'), ('rideWeek', 'r')):
             if s.get(sec) is not None:
                 x = s[sec][i]; L[key] = {'volume': int(x[0]), 'class': int(x[1]), 'tide': int(x[2]), 'basis': BASES[x[3] & 3], 'source': int(x[3]) >> 2}

@@ -7382,3 +7382,500 @@ M asks N for a wider key, or for each entry to name its tile. Separate from this
   with COVER_INSIDE's outlines) under 354e14c. `paidrun24.sh CITY N` runs it in N workers (`pd-<city>-<k>.pkl`, `.txt`).
 - `paidtab24.py sydney melbourne`: the tables below (`paidtab24.txt`).
 - `fss24.py`: Flinders Street's doors (`fss24.txt`).
+## 11 December 2026, round 26: city12 baked, byte 2's bit 7 (inside a station's fare gates); the eight detours checked; the corridors recorded
+
+Asked (the orchestrator's decision on round 25): mark as proposed, with three additions. First, a station's door in a
+piece the mark cuts off moves too: to the nearest node outside the mark on the main piece, reporting the distance; one
+with nowhere to go within 150 m is dropped where the station keeps another door; no door may be left where its riders
+reach nothing. Second, before baking, check the eight largest detours at open stations against the map and the aerial,
+and tighten the seed rule if a marked platform way is really a public way across the line. Third, record the missing
+corridors as a known gap, not to be built now. Then bake city12 = city11 + PAID_MARK, with ptile packing and reading
+`paid` (refused together with riding), ARCHITECTURE.md's table and paragraph, and tests. Compare it with city11 by id on
+every tile.
+
+The code is 6d08238. city12 was baked from it in both cities, from the same state as city11
+(`n14/state2-<city>.pkl`), at normal priority:
+
+| city | city11 | city12 | time | peak memory |
+|---|---|---|---|---|
+| Sydney | 56e2861ddf | db77a01c7a | 30 min 14 s | 11.8 GB |
+| Melbourne | b38f12ed80 | 5c488cf714 | 45 min 35 s | 18.5 GB |
+
+city12 is in `web/public/<city>/city12`, which is not committed. Nothing was packed, pinned, pushed or merged. The
+scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n25/`. Every link with the bit is listed, by tile and
+id with its station, in the notes folder: `network-N-paid-city12-sydney.csv` and `network-N-paid-city12-melbourne.csv`.
+
+### In short
+
+- **city12 against city11:** no link was added or lost, and every link keeps its id.
+  - **Bit 7 is set on 2,235 links (18.30 km) in Sydney, at 128 stations, and on 706 links (6.17 km) in Melbourne, at
+    56 stations.** It is never set with riding, and byte 7 is 0 everywhere.
+  - **Beyond bit 7, only two other things change:**
+    - **The node marks (byte 6) of 122 links in Sydney and 13 in Melbourne.** These are the moved doors' marks.
+    - **29 short links that city11 opened to riders walking their bicycles are walk-only again:** 10 in Sydney and 19
+      in Melbourne, 117 m in all. 24 of them are paid. The other 5 were opened only because the walk between two riding
+      links crossed paid links. `push_gaps` opens no paid link, since ptile refuses `paid` with riding.
+- **Against round 25's measure, link by link:**
+  - **Melbourne: the bake marks 706 of the 708 links measured, and nothing else.** The two left out are Watsonia's way
+    across the line.
+  - **Sydney: the bake marks 2,215 of the 2,228 links measured, plus 20 more.** The 13 measured links it leaves out:
+    - 8 are the ways across the line at Eastwood (4), Denistone (2) and Merrylands (2);
+    - 5 are the riding links at Padstow and Panania.
+
+    The 20 more are Central's Platforms 24 & 25, under the Chalmers Street light rail stop (below). Every closed
+    station's paid side is exactly as measured: 1,310 links, 10.44 km in Sydney; 372 links, 2.66 km in Melbourne.
+- **The eight detours:**
+  - **Watsonia (+417 m) and Eastwood (+321 m) are public ways across the line,** drawn through a platform's outline.
+  - **The other six are walks along a platform between two doors.**
+  - **The same search found two more such ways:** Denistone and Merrylands.
+  - **The seed rule is tightened:** on a platform at the street, a way that crosses a ground track is not one of the
+    platform's own ways.
+- **Doors:** none of the nodes stations.json lists in city12 is cut off, in either city; the baked tiles were checked again
+  as the `stations` command reads them.
+  - **Sydney: 36 station nodes were cut off, at 25 stations.** 35 moved, walking 4.1 to 83.0 m (Victoria Cross the
+    furthest). One was dropped: Medlow Bath's, 186 m from any way out, while the station keeps its other node.
+  - **Melbourne: 4 station nodes were cut off, at 4 stations, and all 4 moved,** walking 3.1 to 60.3 m.
+  - **Five stops took other nodes:**
+    - the Central Chalmers Street light rail stop;
+    - the Wynyard and Redfern bus stop groups;
+    - two tram stops: Flagstaff Station/La Trobe St and RMIT University/Swanston St.
+- **The corridors are recorded as a known gap,** to be measured in a later round.
+
+### What the bake does (6d08238)
+
+- **`paths.paid_mark(tiles)`** runs after `finish` and before `push_gaps`. It is round 25's rule as decided, with the
+  tightened seed rule. It takes each platform from `paid_sides`, which now also returns, for every platform, its
+  station's name, whether it is light rail's, whether the map's walk walked it, and whether the map closes it. What
+  `BURIED_PAID` reads from it is unchanged. Light rail's platforms are known by their tags (`light_rail=yes`, or a
+  network named Light Rail): 85 in Sydney, none in Melbourne.
+- **`paid_cut`** builds the walking network twice, with and without the paid links, and finds the nodes not on their
+  part's main piece. A node only paid links meet is a piece of its own, so it is cut off too.
+  - **`paid_doors`** moves each station node there along the network to the nearest node on the main piece, through
+    the paid side. One with none within 150 m (`PAID_DOOR_MOVE`) is dropped where the station keeps another node, and
+    moves anyway where it does not.
+  - **`place_stations`** gives a stop's or a wharf's entry no cut-off node.
+  - **`push_gaps`** opens no paid link.
+- **`ptile`** packs `paid` as byte 2's bit 7 and reads it back only where it is set. It refuses `paid` on a riding link,
+  or on a link nobody walks.
+- **ARCHITECTURE.md** has the table's line, a paragraph on the bit, and the door rule in the stations.json paragraph.
+- **Tests:** `test_paid.py` (10 tests) builds a made-up closed station, an open one with a footbridge through its
+  platform, a light rail platform, a riding link on a platform, a door that walks out or is dropped, a stop beside a
+  platform, and a paid link between two cycleways. `test_ptile.py` gains the bit's round trip and its refusals. All 384
+  of the bake's tests pass.
+
+### city12 against city11, link by link
+
+`n25/cmp25.py` read every p tile of both bakes by id, and both stations.json files.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| p tiles | 4,364 | 3,769 |
+| the same byte for byte | 4,236 | 3,714 |
+| links, both bakes | 2,328,137 | 3,880,846 |
+| links in one bake only | 0 | 0 |
+| links with bit 7 | 2,235 (18.30 km) | 706 (6.17 km) |
+| of them steps | 356 | 142 |
+| bit 7 on a riding link | 0 | 0 |
+| byte 7 not 0 | 0 | 0 |
+| links whose node marks (byte 6) changed | 122 | 13 |
+| links no longer opened to riders (`push`) | 10 (58 m) | 19 (59 m) |
+| stations.json entries changed | 28 of 364 | 6 of 1,327 |
+
+No other field of any link changed.
+
+**Central's Platforms 24 & 25 (way 132688026, level -3).** These are the 20 links the measure did not have. The
+platform lies under the Chalmers Street light rail stop. Its middle is 39 m from that stop's station outline, so the
+platform takes that name, "Central Chalmers Street". The measure left out any platform with a light rail platform's
+middle within 1 m. The light rail stop's three platforms lie above this one at level 0, and overlap it in plan, so the
+measure dropped it. The bake reads light rail by the platform's own tags, so it keeps it: a train platform (no
+`light_rail` tag). Its flood runs out without meeting a gate, and the map's own walk does not close it, so it is open:
+its own 20 walked links are marked (158 m, the two flights of steps from it among them). The light rail stop had taken
+three nodes on this platform, below it; it now keeps the fourth, which is not cut off.
+
+**The doors (tables at the end).** Every station node the mark cut off is handled, and none is left cut off:
+
+- **Sydney:** 36 nodes at 25 stations. 35 moved, walking 4.1 to 83.0 m, with a median of 23.3 m. Where two or three
+  nodes of a station walk out to the same node, the station lists it once:
+  - Sydenham, 3 nodes → 2;
+  - Gymea, 2 → 1;
+  - Rouse Hill, 3 → 2;
+  - Marrickville, 4 → 2;
+  - Olympic Park, 13 → 12.
+
+  Medlow Bath's node 305385665 is dropped. It is 186.4 m from the main piece, and the station keeps node 1857754378.
+- **Melbourne:** 4 nodes at Ginifer, Hawkstowe, Kananook and Werribee, all moved, walking 3.1, 4.4, 60.3 and 11.7 m.
+- **These are close to round 25's count.** It found 18 + 4 doors inside the mark and 22 + 2 in pieces it cut off. Five
+  of the 22 were stops', and a door listed twice counted twice. Round 25 found the pieces in a box about each station;
+  the bake finds them across the whole network.
+- **The stops that took other nodes:**
+
+| entry | city11 | city12 |
+|---|---|---|
+| 2000447, Central Chalmers Street Light Rail (stop) | 1164724013, 1445981359, 229675830, 238857616 | 238857616 |
+| bus:2000142, Wynyard Station (bus stops) | … 1209747742, 1472746598 … (17) | … 1051381827 … (16) |
+| bus:201622, Redfern Station (bus stops) | 106482834, 1346807703, 1215234586 | 106482834, 586777813, 1215234586 |
+| tram:18033, Flagstaff Station/La Trobe St (stop 3) | 1633711744, 166402441 | 1587212488, 166402441 |
+| tram:19494, RMIT University/Swanston St (stop 7) | 138643138, 395393112 | 138643138, 180132763 |
+
+**The node marks.** The 122 + 13 links whose byte 6 changed all meet a node that stations.json lists in one bake and not
+in the other, so its mark came or went with it. Nodes the network marked itself keep their marks, including those a
+paid side cuts off. These are 50 station nodes and 8 stop nodes in Sydney, and 13 and 2 in Melbourne. stations.json
+lists none of them, so no walk starts there.
+
+**The links no longer opened to riders.** `push_gaps` opened them in city11, each on a walk of at most 30 m between two
+riding links:
+
+| city | station | links (kind, paid, m) |
+|---|---|---|
+| Sydney | Beverly Hills | steps, paid, 14.7 |
+| Sydney | Campsie | path, paid, 5.4 |
+| Sydney | Lewisham | 2 paths, paid, 3.7 and 3.2 |
+| Sydney | Padstow | path, paid, 4.3 |
+| Sydney | Panania | steps, paid, 10.3; path, not paid, 3.7 |
+| Sydney | Wentworthville | 3 paths, paid, 3.6, 5.2 and 3.9 |
+| Melbourne | Bonbeach | path, paid, 3.1 |
+| Melbourne | Hawthorn | path, paid, 3.8 |
+| Melbourne | Hughesdale | 5 paths, paid (10.7 m); 3 paths and a flight of steps, not paid (8.7 m) |
+| Melbourne | Lilydale | 3 paths, paid, 3.1, 1.0 and 4.8 |
+| Melbourne | Oakleigh | 3 paths, paid, 4.8, 1.3 and 1.0 |
+| Melbourne | South Yarra | path, paid, 1.7 |
+| Melbourne | Williams Landing | steps, paid, 14.4 |
+
+They are named by the nearest platform. Panania's and Padstow's riding links are the footways open to bicycles on their
+platforms. They stay riding links and are not marked. The walk-only links beside them, which city11 opened, are now
+paid.
+
+### The eight detours, on the map and the aerial
+
+Asked: before baking, check the eight largest detours at open stations against the map and the aerial, and say whether
+any marked platform way is really a public way across the line. NSW's and Victoria's aerial tiles (zoom 19) were drawn
+under the platforms' outlines, the marked ways and the tracks on the ground.
+
+- **Two of the eight are public ways across the line, drawn through a platform's outline:**
+  - **Watsonia (+417 m): way 206514230**, a footway at level 0, 42 m, crossing the cutting from the station building
+    on the west to the road on the east. The aerial shows a band across the cutting there, like a footbridge.
+  - **Eastwood (+321 m): way 217703882**, "Eastwood station", level -1;0, layer -1, `tunnel=yes`, 47 m: an underpass
+    from the west side across both island platforms to the east side.
+- **The other six are not.** Ringwood East, Town Hall (Melbourne), Olympic Park, Redfern, Oakleigh and South Yarra have
+  no marked way that crosses a track. Their detours are walks along a platform between two doors: steps, ramps or
+  escalators up to a concourse at each end, some of them reached by corridors the bake lacks.
+- **The same search over every open station found two more:**
+  - **Denistone: way 1072168879**, level 0, layer 1, 18 m: the footbridge at the platforms' west end, beside the road
+    bridge.
+  - **Merrylands: way 193413398**, layer 1, 18.7 m, at the platforms' end, where the aerial shows a roof across the
+    tracks.
+- **Central's ways that cross tracks are kept.** They are level -2 ways of its underground platforms, which lie under
+  the tracks rather than across them at the street.
+
+**The seed rule, tightened.** On a platform at the street (no level tag, or no level below 0), a way that crosses a
+railway track on the ground in plan is not one of the platform's own ways. It is not a seed, though the platform's
+outline swallows its end. A tram's track does not count, since trams run in the street. The flood may still walk
+along such a way. At an open station that is how it reaches the street, and only the seeds are marked. At a closed
+station the flood walks it as before. Nothing else in the rule changed.
+
+**What the tightening changed.** It took 10 links out of the mark:
+- Sydney: Eastwood 4, Denistone 2, Merrylands 2;
+- Melbourne: Watsonia 2.
+
+No platform's outcome changed. Every platform comes out closed or open as round 25 measured, in both cities. The one
+platform more in Sydney's count is Central's Platforms 24 & 25 (above).
+
+### The corridors: a known gap, recorded
+
+The bake has no `highway=corridor`, elevator or `highway=platform` way: `osm_extract.ROAD` gives them no class, so the
+state never holds them. Round 25 counted 508 corridors within 600 m of Sydney's walked platforms and 803 of
+Melbourne's, none of them in the state. Where a station's corridors lead from its platforms to its gates, the platform's
+ways stop short of the gates, and the map's own walk from the platform decides whether the gates close it (Parramatta,
+Bondi Junction and Green Square in Sydney). The same gap leaves out the corridors of shopping centres and arcades, which
+the map draws the same way.
+
+**Not built this round.** In a later round: measure what adding corridors would add in each city, split into those
+inside stations (on a paid side, or reached from a platform before the street) and those elsewhere (malls, arcades,
+hospitals, office lobbies). Count ways, links and km, and the pieces and doors they would join.
+
+### For the orchestrator
+
+- **city12 is ready to look at:** Sydney db77a01c7a and Melbourne 5c488cf714, in `web/public/<city>/city12`. It is not
+  pinned, packed or uploaded. Whether it replaces city11 anywhere is yours.
+- **Beyond bit 7 and stations.json, city12 changes one more thing, which follows from "refused together with
+  riding":** 29 links that `push_gaps` opened to riders walking their bicycles stay walk-only (117 m in all). 24 of
+  them lie on a paid side, and 5 were opened only by a walk across one. If the plan's line on `push` (8 December)
+  should say so, a few words would do: "never across a station's paid side".
+- **Central's Platforms 24 & 25 are now marked, open, on the platform alone.** Central is closed by its gates
+  elsewhere. This platform is open only because the bake has no corridors to its gates and the map's own walk from it
+  does not close it. The corridor round would show whether corridors close it.
+- **The door rule as baked:** a station's node that the mark leaves with no way out walks through the paid side to
+  the nearest node outside it. "No way out" means only marked links meet it, or the mark cuts it off from the main
+  piece of its part of the network. One with none within 150 m is dropped where the station keeps another. Only
+  Medlow Bath's was dropped; no station lost its last node.
+- **Nodes the network marked itself keep their marks inside a paid side:** 50 station and 8 stop nodes in Sydney, 13
+  and 2 in Melbourne. stations.json lists none of them. If M reads byte 6 alone, without stations.json, they would
+  need clearing, and that would be a change to byte 6.
+- **Not done, as asked:** corridors.
+
+### Tables
+
+Each station of city12 with a paid side is listed below, named as `paid_walk` names it, with its platforms' outcomes and its links with the bit (from the tiles).
+
+#### Sydney: 128 stations, 2,235 links, 18.30 km
+
+| station | its platforms | links | km |
+|---|---|---:|---:|
+| Arncliffe | 2 open: reaches the street | 12 | 0.092 |
+| Artarmon | 1 open: reaches the street | 7 | 0.039 |
+| Ashfield | 2 closed by its gates; 1 no seed | 33 | 0.169 |
+| Banksia | 2 no seed; 1 open: reaches the street | 7 | 0.041 |
+| Bardwell Park | 1 open: reaches the street | 6 | 0.038 |
+| Belmore | 1 open: reaches the street | 6 | 0.033 |
+| Berala | 1 open: reaches the street | 7 | 0.040 |
+| Beverly Hills | 1 open: reaches the street | 9 | 0.056 |
+| Bexley North | 1 open: reaches the street | 8 | 0.036 |
+| Blacktown | 3 closed by its gates | 70 | 0.422 |
+| Bondi Junction | 1 closed by the map's gates | 27 | 0.220 |
+| Burwood | 3 closed by its gates; 1 no seed | 36 | 0.257 |
+| Cabramatta | 1 open: reaches the street; 1 no seed | 3 | 0.013 |
+| Campbelltown | 1 closed by its gates; 1 no seed | 8 | 0.048 |
+| Campsie | 2 no seed; 1 closed by its gates | 14 | 0.109 |
+| Carlton | 3 no seed; 1 open: reaches the street | 7 | 0.026 |
+| Carramar | 1 open: reaches the street | 3 | 0.012 |
+| Central | 1 open: reaches the street; 7 no seed; 2 open: ran out | 48 | 0.751 |
+| Central Chalmers Street | 1 open: ran out | 20 | 0.158 |
+| Cheltenham | 1 no seed; 1 open: reaches the street | 4 | 0.040 |
+| Chester Hill | 1 open: reaches the street | 6 | 0.053 |
+| Clyde | 3 open: reaches the street | 12 | 0.094 |
+| Concord West | 2 open: reaches the street | 20 | 0.133 |
+| Crows Nest | 1 closed by its gates | 46 | 0.324 |
+| Croydon | 2 open: reaches the street; 1 no seed | 6 | 0.033 |
+| Denistone | 2 open: reaches the street | 4 | 0.043 |
+| Domestic Airport | 2 closed by its gates | 40 | 0.201 |
+| Doonside | 2 open: reaches the street | 9 | 0.063 |
+| Dulwich Hill | 1 open: reaches the street | 11 | 0.063 |
+| East Hills | 1 open: reaches the street; 1 no seed | 12 | 0.111 |
+| Eastwood | 2 open: reaches the street | 12 | 0.070 |
+| Edgecliff | 1 closed by its gates | 25 | 0.118 |
+| Edmondson Park | 1 closed by its gates | 16 | 0.090 |
+| Epping | 2 open: reaches the street | 38 | 0.225 |
+| Erskineville | 2 open: reaches the street; 1 no seed | 6 | 0.037 |
+| Flemington | 2 open: reaches the street | 12 | 0.080 |
+| Gadigal | 2 closed by its gates | 84 | 0.999 |
+| Gordon | 1 open: reaches the street; 1 no seed | 6 | 0.042 |
+| Granville | 2 closed by its gates | 29 | 0.233 |
+| Green Square | 2 closed by the map's gates | 13 | 0.102 |
+| Gymea | 1 open: reaches the street | 5 | 0.028 |
+| Harris Park | 1 no seed; 1 open: reaches the street | 3 | 0.013 |
+| Holsworthy | 1 open: reaches the street | 8 | 0.107 |
+| Homebush | 2 no seed; 2 open: reaches the street | 8 | 0.051 |
+| Hornsby | 3 closed by its gates | 48 | 0.757 |
+| Hurlstone Park | 2 open: reaches the street | 4 | 0.034 |
+| Hurstville | 2 open: ran out | 4 | 0.038 |
+| Katoomba | 1 open: ran out | 3 | 0.022 |
+| Kellyville | 2 closed by its gates | 39 | 0.255 |
+| Killara | 1 open: reaches the street | 8 | 0.042 |
+| Kings Cross | 1 closed by its gates | 30 | 0.205 |
+| Kingsgrove | 1 open: reaches the street | 12 | 0.064 |
+| Kirrawee | 1 open: reaches the street | 12 | 0.065 |
+| Lakemba | 1 open: reaches the street | 7 | 0.040 |
+| Lawson | 1 open: reaches the street | 5 | 0.025 |
+| Leppington | 2 closed by its gates | 32 | 0.254 |
+| Leumeah | 1 open: reaches the street; 1 no seed | 7 | 0.028 |
+| Lewisham | 2 open: reaches the street | 6 | 0.042 |
+| Lidcombe | 3 closed by its gates; 1 no seed | 52 | 0.514 |
+| Linden | 1 open: reaches the street | 4 | 0.022 |
+| Lindfield | 2 open: reaches the street | 10 | 0.064 |
+| Liverpool | 3 closed by its gates | 40 | 0.357 |
+| Macarthur | 2 open: ran out | 6 | 0.139 |
+| Macdonaldtown | 1 open: reaches the street; 17 no seed | 3 | 0.014 |
+| Macquarie Fields | 1 no seed; 1 open: reaches the street | 9 | 0.061 |
+| Marayong | 1 open: reaches the street | 3 | 0.011 |
+| Marrickville | 2 open: ran out | 9 | 0.053 |
+| Martin Place | 1 no seed; 1 open: ran out; 1 open: reaches the street | 20 | 0.223 |
+| Medlow Bath | 1 open: reaches the street | 14 | 0.394 |
+| Merrylands | 2 open: reaches the street | 6 | 0.053 |
+| Minto | 1 open: reaches the street; 1 no seed | 9 | 0.037 |
+| Miranda | 1 open: reaches the street | 5 | 0.048 |
+| Mount Colah | 1 open: reaches the street | 6 | 0.050 |
+| Mount Druitt | 2 closed by its gates | 33 | 0.259 |
+| Mount Kuring-gai | 1 open: reaches the street | 4 | 0.029 |
+| Mulgrave | 1 open: reaches the street | 4 | 0.029 |
+| Narwee | 1 open: reaches the street | 3 | 0.021 |
+| North Strathfield | 3 no seed; 1 open: reaches the street | 10 | 0.056 |
+| Oatley | 1 open: reaches the street; 1 no seed | 5 | 0.036 |
+| Olympic Park | 2 open: reaches the street; 5 no seed | 33 | 0.228 |
+| Padstow | 1 open: reaches the street | 6 | 0.030 |
+| Panania | 1 open: reaches the street | 1 | 0.010 |
+| Parramatta | 3 closed by the map's gates | 61 | 0.495 |
+| Pendle Hill | 2 open: reaches the street | 14 | 0.094 |
+| Pennant Hills | 1 open: reaches the street; 1 no seed | 6 | 0.037 |
+| Penrith | 2 closed by its gates | 36 | 0.211 |
+| Punchbowl | 1 open: reaches the street | 4 | 0.035 |
+| Pymble | 1 open: reaches the street | 7 | 0.044 |
+| Quakers Hill | 1 open: reaches the street | 7 | 0.040 |
+| Redfern | 6 open: reaches the street | 45 | 0.360 |
+| Revesby | 2 open: reaches the street | 14 | 0.072 |
+| Rhodes | 1 open: reaches the street; 1 no seed | 5 | 0.033 |
+| Riverwood | 1 open: reaches the street | 6 | 0.020 |
+| Rockdale | 2 closed by its gates; 1 no seed | 25 | 0.174 |
+| Rooty Hill | 2 open: reaches the street | 14 | 0.097 |
+| Roseville | 1 open: reaches the street | 7 | 0.039 |
+| Rouse Hill | 2 closed by its gates | 55 | 0.361 |
+| Scenic Railway Valley Station | 2 open: 400 m out | 4 | 0.030 |
+| Schofields | 1 open: reaches the street | 12 | 0.078 |
+| Sefton | 1 open: reaches the street | 7 | 0.039 |
+| Seven Hills | 2 open: reaches the street | 11 | 0.069 |
+| St James | 1 closed by its gates | 21 | 0.166 |
+| St Leonards | 2 open: reaches the street | 16 | 0.130 |
+| St Marys | 2 closed by its gates | 28 | 0.157 |
+| St Peters | 2 open: reaches the street | 7 | 0.054 |
+| Stanmore | 1 open: reaches the street; 1 no seed | 8 | 0.046 |
+| Strathfield | 4 open: reaches the street | 69 | 1.262 |
+| Sydenham | 4 closed by its gates; 1 no seed | 81 | 1.069 |
+| Tallawong | 1 closed by its gates | 28 | 0.201 |
+| Thornleigh | 1 open: reaches the street; 1 no seed | 7 | 0.041 |
+| Toongabbie | 2 open: reaches the street | 12 | 0.058 |
+| Turramurra | 1 open: reaches the street | 6 | 0.036 |
+| Turrella | 1 open: reaches the street | 3 | 0.024 |
+| Victoria Cross | 1 closed by its gates | 105 | 0.814 |
+| Wahroonga | 1 open: reaches the street | 6 | 0.067 |
+| Waitara | 1 open: reaches the street | 9 | 0.043 |
+| Warrawee | 1 open: reaches the street | 8 | 0.043 |
+| Waterloo | 1 closed by its gates | 45 | 0.284 |
+| Wentworth Falls | 1 open: reaches the street | 7 | 0.032 |
+| Wentworthville | 2 open: reaches the street | 10 | 0.069 |
+| West Ryde | 2 closed by its gates | 19 | 0.114 |
+| Westmead | 2 closed by its gates | 21 | 0.122 |
+| Wolli Creek | 1 open: reaches the street; 7 no seed | 9 | 0.060 |
+| Woolooware | 1 open: reaches the street | 6 | 0.040 |
+| Wynyard | 2 no seed; 2 closed by its gates | 70 | 0.374 |
+| Yagoona | 1 open: reaches the street | 6 | 0.030 |
+| a platform named for no station, at -43354, 3292 (east, north in the bake's metres) | 1 open: ran out | 4 | 0.056 |
+| a platform named for no station, at -43376, 3296 (east, north in the bake's metres) | 1 open: ran out | 6 | 0.058 |
+
+#### Sydney's station nodes the mark cuts off: 36
+
+| station | node | at | what was done | walked, m | to node | at |
+|---|---:|---|---|---:|---:|---|
+| Beverly Hills Station | 617427218 | -33.949087, 151.081021 | moved | 18.0 | 853680000 | -33.949138, 151.08084 |
+| Burwood Station | 1442495843 | -33.877144, 151.104038 | moved | 13.4 | 1531279208 | -33.87721, 151.103968 |
+| Dulwich Hill Station | 1917394191 | -33.911009, 151.140913 | moved | 23.3 | 1365323757 | -33.911061, 151.141149 |
+| Edmondson Park Station | 1205122008 | -33.969267, 150.858609 | moved | 12.2 | 439794970 | -33.969308, 150.858707 |
+| Epping Station | 1805229299 | -33.772863, 151.08209 | moved | 11.4 | 1139356795 | -33.772876, 151.082022 |
+| Gymea Station | 1290839668 | -34.034873, 151.085171 | moved | 4.9 | 1110735004 | -34.034866, 151.085119 |
+| Gymea Station | 177222770 | -34.034903, 151.085199 | moved | 11.0 | 1110735004 | -34.034866, 151.085119 |
+| Kingsgrove Station | 591302555 | -33.940568, 151.100633 | moved | 29.2 | 1995266510 | -33.94044, 151.10087 |
+| Lawson Station | 689712065 | -33.719021, 150.429967 | moved | 24.5 | 2029173380 | -33.719138, 150.429743 |
+| Leppington Station | 1981551340 | -33.954329, 150.807892 | moved | 24.3 | 945711278 | -33.954446, 150.808077 |
+| Lidcombe Station | 385675816 | -33.863834, 151.0447 | moved | 16.8 | 1090477495 | -33.86373, 151.044766 |
+| Marrickville Station | 2057373157 | -33.913816, 151.153174 | moved | 29.2 | 280083613 | -33.913955, 151.153321 |
+| Marrickville Station | 980089545 | -33.913756, 151.153213 | moved | 37.9 | 280083613 | -33.913955, 151.153321 |
+| Marrickville Station | 181212937 | -33.913858, 151.153148 | moved | 22.6 | 280083613 | -33.913955, 151.153321 |
+| Medlow Bath Station | 305385665 | -33.674558, 150.281102 | dropped: no node within 150 m, and the station keeps another | 186.4 |  |  |
+| Olympic Park Station | 1638929261 | -33.846198, 151.069929 | moved | 54.0 | 991021539 | -33.846354, 151.069981 |
+| Olympic Park Station | 412629317 | -33.846674, 151.069662 | moved | 36.6 | 2041890430 | -33.846448, 151.069752 |
+| Olympic Park Station | 1903764756 | -33.846515, 151.070097 | moved | 53.7 | 1533139336 | -33.846376, 151.069993 |
+| Olympic Park Station | 1420578456 | -33.846506, 151.069095 | moved | 34.7 | 1458364945 | -33.846595, 151.069337 |
+| Olympic Park Station | 1780899105 | -33.846617, 151.068793 | moved | 55.5 | 1004054208 | -33.846753, 151.068861 |
+| Olympic Park Station | 1158366664 | -33.84693, 151.068965 | moved | 57.4 | 1586824267 | -33.846777, 151.068872 |
+| Olympic Park Station | 1658067400 | -33.846818, 151.069269 | moved | 36.6 | 1458364945 | -33.846595, 151.069337 |
+| Padstow Station | 101373753 | -33.951903, 151.032331 | moved | 22.8 | 878760677 | -33.951911, 151.032086 |
+| Parramatta Station | 214149104 | -33.81753, 151.005063 | moved | 11.4 | 1599572465 | -33.817599, 151.005084 |
+| Penrith Station | 1481873349 | -33.75025, 150.696445 | moved | 24.7 | 687082107 | -33.750161, 150.696613 |
+| Rouse Hill Station | 51416804 | -33.691639, 150.924077 | moved | 4.1 | 440343938 | -33.69166, 150.924041 |
+| Rouse Hill Station | 1094226995 | -33.691741, 150.923969 | moved | 14.0 | 440343938 | -33.69166, 150.924041 |
+| Schofields Station | 2027653017 | -33.704335, 150.873755 | moved | 6.3 | 1911841159 | -33.704389, 150.873775 |
+| Sefton Station | 1268334033 | -33.885255, 151.011484 | moved | 14.6 | 518552414 | -33.885212, 151.011589 |
+| Seven Hills Station | 745684921 | -33.774367, 150.936261 | moved | 26.5 | 1246538826 | -33.774433, 150.936141 |
+| St Marys Station | 1504021115 | -33.762094, 150.775162 | moved | 23.5 | 1418739600 | -33.762116, 150.775246 |
+| Sydenham Station | 985722017 | -33.914828, 151.166049 | moved | 6.7 | 1311958743 | -33.914785, 151.166051 |
+| Sydenham Station | 950136390 | -33.914893, 151.166085 | moved | 15.8 | 1311958743 | -33.914785, 151.166051 |
+| Thornleigh Station | 196121493 | -33.731822, 151.078386 | moved | 28.8 | 1993724610 | -33.732012, 151.078217 |
+| Victoria Cross Station | 1517194373 | -33.836475, 151.207376 | moved | 83.0 | 962620893 | -33.83713, 151.207597 |
+| West Ryde Station | 1662999986 | -33.807038, 151.09029 | moved | 14.4 | 64409151 | -33.806987, 151.090146 |
+
+#### Melbourne: 56 stations, 706 links, 6.17 km
+
+| station | its platforms | links | km |
+|---|---|---:|---:|
+| Anzac | 1 open: reaches the street | 30 | 0.197 |
+| Arden | 1 open: ran out | 9 | 0.085 |
+| Bonbeach | 1 open: reaches the street; 1 no seed | 1 | 0.003 |
+| Carnegie | 1 open: reaches the street | 12 | 0.116 |
+| Cheltenham | 1 no seed; 2 open: reaches the street | 9 | 0.072 |
+| Clayton | 1 open: reaches the street | 14 | 0.154 |
+| Cobblebank | 2 open: reaches the street | 2 | 0.007 |
+| Craigieburn | 1 open: reaches the street; 1 no seed | 2 | 0.027 |
+| Dandenong | 1 open: ran out; 1 no seed | 1 | 0.015 |
+| Flagstaff | 2 open: ran out; 2 no seed | 4 | 0.092 |
+| Flinders Street | 2 closed by its gates; 10 no seed | 92 | 0.757 |
+| Footscray | 5 no seed; 1 open: reaches the street | 10 | 0.120 |
+| Frankston | 2 no seed; 1 open: reaches the street | 2 | 0.017 |
+| Ginifer | 2 open: reaches the street | 6 | 0.052 |
+| Glen Huntly | 2 open: reaches the street; 1 no seed | 3 | 0.027 |
+| Glen Iris | 1 open: reaches the street | 3 | 0.050 |
+| Glenferrie | 1 open: reaches the street; 2 no seed | 3 | 0.035 |
+| Glenroy | 2 open: reaches the street; 2 no seed | 4 | 0.020 |
+| Greensborough | 1 open: reaches the street | 5 | 0.038 |
+| Hampton | 1 open: reaches the street; 1 no seed | 1 | 0.011 |
+| Hawkstowe | 1 open: reaches the street | 6 | 0.043 |
+| Hawthorn | 2 no seed; 1 open: reaches the street | 3 | 0.036 |
+| Heatherdale | 1 no seed; 1 open: reaches the street | 1 | 0.003 |
+| Heidelberg | 1 no seed; 1 open: reaches the street | 2 | 0.024 |
+| Heyington | 1 no seed; 1 open: reaches the street | 2 | 0.011 |
+| Holmesglen | 1 open: reaches the street | 2 | 0.010 |
+| Hughesdale | 1 closed by its gates | 34 | 0.259 |
+| Huntingdale | 1 open: reaches the street | 3 | 0.035 |
+| Jordanville | 1 open: reaches the street | 3 | 0.049 |
+| Kananook | 1 open: reaches the street | 3 | 0.055 |
+| Lilydale | 1 open: reaches the street; 2 no seed | 9 | 0.042 |
+| Melbourne Central | 3 no seed; 1 open: ran out | 1 | 0.010 |
+| Mernda | 1 open: reaches the street | 5 | 0.046 |
+| Mitcham | 2 open: ran out | 4 | 0.310 |
+| Mordialloc | 1 open: reaches the street; 1 no seed | 6 | 0.033 |
+| Murrumbeena | 1 open: reaches the street | 19 | 0.125 |
+| Noble Park | 1 open: reaches the street | 14 | 0.146 |
+| North Melbourne | 2 closed by its gates; 4 no seed | 51 | 0.385 |
+| Oakleigh | 1 open: reaches the street; 1 no seed | 15 | 0.132 |
+| Parkville | 1 closed by the map's gates | 26 | 0.203 |
+| Preston | 2 open: reaches the street | 8 | 0.163 |
+| Ringwood East | 2 open: reaches the street | 7 | 0.030 |
+| Sandown Park | 1 open: reaches the street | 2 | 0.011 |
+| South Yarra | 4 no seed; 2 open: reaches the street | 6 | 0.089 |
+| Southern Cross | 7 closed by its gates; 5 no seed | 169 | 1.060 |
+| St Albans | 2 open: reaches the street | 4 | 0.040 |
+| State Library | 1 open: ran out | 22 | 0.219 |
+| Sunshine | 1 open: reaches the street; 3 no seed | 3 | 0.111 |
+| Tarneit | 2 no seed; 2 open: reaches the street | 4 | 0.048 |
+| Town Hall | 1 no seed; 1 open: reaches the street | 41 | 0.308 |
+| Watsonia | 2 open: reaches the street | 4 | 0.063 |
+| Werribee | 2 no seed; 1 open: reaches the street | 2 | 0.046 |
+| Williams Landing | 1 open: reaches the street; 1 no seed | 1 | 0.014 |
+| Wyndham Vale | 2 open: reaches the street | 8 | 0.064 |
+| Yarraman | 1 open: reaches the street | 2 | 0.010 |
+| a platform named for no station, at 15756, 8891 (east, north in the bake's metres) | 1 open: reaches the street | 1 | 0.043 |
+
+#### Melbourne's station nodes the mark cuts off: 4
+
+| station | node | at | what was done | walked, m | to node | at |
+|---|---:|---|---|---:|---:|---|
+| Ginifer Station | 489567986 | -37.759998, 144.811235 | moved | 3.1 | 831484316 | -37.760012, 144.811205 |
+| Hawkstowe Station | 421485652 | -37.622633, 145.097414 | moved | 4.4 | 1573969188 | -37.622594, 145.097416 |
+| Kananook Station | 60421841 | -38.121571, 145.135387 | moved | 60.3 | 1574753839 | -38.121247, 145.135565 |
+| Werribee Station | 2089075415 | -37.89949, 144.660897 | moved | 11.7 | 1612587108 | -37.899442, 144.661015 |
+
+### Reproduce
+
+The scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n25/`.
+
+- **The bake:** `n25/bake12.sh CITY 6d08238` copies `web/public/<city>/city11` to `city12` (`cp -cR`) and runs
+  `paths.py tiles n14/state2-<city>.pkl web/public/<city>/city12` at normal priority. It logs to
+  `n25/bake12-<city>.log`, with the time taken and the peak memory.
+- **The comparison:** `.geo/venv/bin/python -I n25/cmp25.py tools/bake web/public/<city>/city11 web/public/<city>/city12 <city>`
+  compares every p tile by id and both stations.json files. It names each marked link by its nearest platform's station
+  and sets the bit against round 25's measure (`n24/pd-<city>-*.pkl`). Its output is in `n25/cmp-<city>.txt` and
+  `n25/cmp-<city>.pkl`.
+- **The boxed check before the bake:** `paths.py tiles n14/state2-sydney.pkl n25/boxE -33.81,151.07,-33.78,151.10`.
+  It bakes Eastwood, Denistone and West Ryde. Their marks were set against round 25's by tile and id: West Ryde's 19 are
+  the same, and Eastwood and Denistone lose only their crossing ways' 4 and 2 links.
+- **The aerial check:** `n25/aerial-<city>.json` holds the four crossing ways, the platforms and the tracks in zoom-19
+  tile pixels, and `n25/inj2-<station>.js` draws them over the State's aerial tiles in a browser tab.
+- **The tests:** `.geo/venv/bin/python -m unittest discover -s tools/bake/tests` runs 384 tests, 10 of them new in
+  `test_paid.py` and 1 new in `test_ptile.py`.

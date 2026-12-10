@@ -73,7 +73,7 @@ class PTile(unittest.TestCase):
                dict(base, beside={'class': 5, 'side': 'left'}), dict(base, walk=False), dict(base, ends=[1, ptile.KEY_LIMIT]),
                dict(base, id=ptile.KEY_LIMIT), dict(base, line=[(10, 0, -10), (520, 0, -10)]), dict(base, line=[(10, 0, 10), (20, 0, 10)]),
                dict(base, line=[(10, 0, -10)]), dict(base, push=True), dict(base, walk=False, ride=True, push=True),
-               dict(base, tunnel=True, covered=True)]
+               dict(base, tunnel=True, covered=True), dict(base, ride=True, paid=True), dict(base, walk=False, ride=True, paid=True)]
         with s.assertRaises(ValueError, msg='an id twice in one tile'): ptile.sections(0, 0, [base, dict(base, ends=[3, 4])])
         for b in bad:
             with s.assertRaises(ValueError, msg=str(b)): ptile.sections(0, 0, [b])
@@ -91,6 +91,18 @@ class PTile(unittest.TestCase):
         s.assertIs(a['covered'], True); s.assertFalse(a['tunnel']); s.assertNotIn('covered', b)
         s.assertEqual(int(D[0, 2]), int(D[1, 2]) | 64); s.assertEqual(D[0, 1], D[1, 1])
         s.assertEqual({k: v for k, v in a.items() if k not in ('id', 'ends', 'line', 'covered', 'grade')},
+                      {k: v for k, v in b.items() if k not in ('id', 'ends', 'line', 'grade')})
+
+    def test_inside_the_fare_gates(s):
+        """Byte 2's bit 7 (11 December 2026): read back as `paid` where set, and only there; the byte's other fields, and
+        byte 1, are as for the same link without it, so a reader that ignores the bit sees a walking link as before."""
+        base = dict(id=1, kind='path', walk=True, mapped=2, ends=[1, 2], line=[(10, 0, -10), (20, 0, -10)])
+        with tempfile.TemporaryDirectory() as d:
+            ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, [dict(base, paid=True, covered=True), dict(base, id=2, ends=[2, 3], line=[(20, 0, -10), (30, 0, -10)])])
+            a, b = ptile.unpack(os.path.join(d, '0_0.bin.gz')); D = ptile.read(os.path.join(d, '0_0.bin.gz'))[1]['d']
+        s.assertIs(a['paid'], True); s.assertIs(a['covered'], True); s.assertNotIn('paid', b)
+        s.assertEqual(int(D[0, 2]), int(D[1, 2]) | 128 | 64); s.assertEqual(D[0, 1], D[1, 1])
+        s.assertEqual({k: v for k, v in a.items() if k not in ('id', 'ends', 'line', 'covered', 'paid', 'grade')},
                       {k: v for k, v in b.items() if k not in ('id', 'ends', 'line', 'grade')})
 
     def test_one_node_is_one_key_at_one_point(s):
