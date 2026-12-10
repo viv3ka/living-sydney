@@ -309,7 +309,7 @@ def calibrate_stops(inp, comp, target, what, sample=400, seed=3):
     sel = sel[inb]
     if len(sel) > sample: sel = np.random.default_rng(seed).choice(sel, sample, replace=False)
     O_xy = S.xy[sel]; O = (S.day('alight') + S.day('board'))[sel][:, None]
-    O_att = _stop_attach(inp, comp, O_xy)
+    O_att = _stop_attach(inp, comp, sel)
     Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
     D_att = join_ends(inp, G, D_xy, 100)
     mids = (A.BINS[:-1] + A.BINS[1:]) / 2
@@ -398,14 +398,14 @@ def stop_shares(inp, comp, beta, idx, a):
     walks). Cached beside the loads, keyed as a load is."""
     G = inp.graph(comp.mode); dr = draws(inp, comp); k = int(dr['k']); S = inp.stops; e = inp.ends
     a = np.asarray(a, np.float64)
-    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, dr, np.asarray(idx, np.int64), np.round(a, 6), SET_DOWN, 's1')
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, dr, np.asarray(idx, np.int64), np.round(a, 6), SET_DOWN, 's1', *joins_key(inp, comp))
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}.setdown-{key}.npz')
     if os.path.exists(path):
         z = np.load(path); return z['placed'], z['kept']
     t0 = time.time()
     D_xy, D, D_att = destinations(inp, comp, G)
-    O_xy = S.xy[idx]; O_att = _stop_attach(inp, comp, O_xy); O = a[:, None]
+    O_xy = S.xy[idx]; O_att = _stop_attach(inp, comp, idx); O = a[:, None]
     cell = np.floor((D_xy[:, 1] - e.n0) / e.cell).astype(np.int64) * e.w + np.floor((D_xy[:, 0] - e.x0) / e.cell).astype(np.int64)
     Dw = np.asarray(D[:, 0], np.float32).astype(np.float64)          # the weights as run reads them
     placed = np.zeros(e.h * e.w); kept = np.zeros(len(a))
@@ -426,20 +426,80 @@ def stop_shares(inp, comp, beta, idx, a):
     return placed, kept
 
 
-def _stop_attach(inp, comp, xy):
-    return stop_joins(inp, comp.cls, xy)
+def _stop_attach(inp, comp, idx):
+    """Where the stops `idx` (indices into inp.stops) of a component's class join the walking network (stop_joins)."""
+    idx = np.asarray(idx, np.int64); return stop_joins(inp, comp.cls, inp.stops.xy[idx], idx)
 
 
-def stop_joins(inp, cls, xy):
-    """Where a stop of a class joins the walking network: a station's or a wharf's marked nodes within 400 m, at any level
-    (round fifteen, mend 2), a tram or bus stop's within 40 m with a link out of a tunnel (attach_marked), else as a cell
-    joins nearby."""
+def stop_joins(inp, cls, xy, idx=None):
+    """Where stops of a class at `xy` join the walking network: a train station's or a wharf's own doors, the nodes the bake
+    lists for its entry (station_doors; `idx`, the stops' indices into inp.stops, names them), whatever their distance or
+    level (round nineteen, item 1); one without them, the marked nodes within 400 m, at any level (round fifteen, mend 2); a
+    tram or bus stop, its marked nodes within 40 m with a link out of a tunnel (attach_marked); else as a cell joins nearby.
+    Every door is free."""
     G = inp.graph('walk'); net = inp.net
     on = getattr(inp, 'ends_at_doors', False)                     # the joins rule: the main piece and the places, for the marked nodes and the fall-back
     fb = dict(k=4, reach=60.0) | ({'among': 'reached'} if on else {}); kw = {'among': 'reached'} if on else {}
-    if cls == 'rail':
-        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, any_level=True, **kw)
-    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb, **kw)
+    if cls != 'rail':
+        marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb, **kw)
+    marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; res = G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, any_level=True, **kw)
+    d = station_doors(inp) if idx is not None else {}; own = [(r, d[int(i)]) for r, i in enumerate(idx) if int(i) in d] if d else []
+    if not own: return res
+    nodes, cost = res; K = max([nodes.shape[1]] + [len(n) for _, n in own])
+    nodes = np.pad(nodes, ((0, 0), (0, K - nodes.shape[1])), constant_values=-1); cost = np.pad(cost, ((0, 0), (0, K - cost.shape[1])), constant_values=np.inf)
+    for r, n in own:
+        nodes[r], cost[r] = (a[0] for a in G.attach_marked(xy[r:r + 1], n, np.inf, k=K, fallback=fb, any_level=True, **kw))
+    return nodes, cost
+
+
+DOORS = 'own1'      # a station's riders leave by its own doors (round nineteen, item 1)
+
+
+def station_doors(inp):
+    """Each rail stop's own doors, the nodes the bake lists for its entry in city/stations.json (round nineteen, item 1: the
+    orchestrator's decision on the review of bake24, 11 December 2026; the 400 m rule had sent a third of Flinders Street's
+    riders out of Town Hall Station's Swanston Street entrance): {stop index: walking nodes}. A stop's entry is the one of
+    its id, else the one whose feeds list it (S's shared/movement/CITY/stations.json: Sydney's wharves are the timetable's
+    stops, each wharf one entry). A stop without an entry, or whose entry's nodes the walking network lacks, is left out: it
+    joins by the 400 m rule and is named in the report (without_doors)."""
+    got = getattr(inp, '_station_doors', None)
+    if got is not None: return got
+    out = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
+    baked = {}
+    if getattr(inp, 'net_path', None) and os.path.exists(path):
+        with open(path, encoding='utf-8') as f: baked = {str(e['id']): [int(k) for k in e.get('nodes') or []] for e in json.load(f)}
+    if baked:
+        feeds = {}; src = os.path.join(getattr(inp, 'root', None) or N.ROOT, 'shared', 'movement', inp.city, 'stations.json')
+        if os.path.exists(src):
+            with open(src, encoding='utf-8') as f: entries = json.load(f).get('stations') or []
+            for s in entries:
+                for fd in s.get('feeds') or []:
+                    for i in fd.get('ids') or []: feeds.setdefault(str(i), set()).add(str(s['id']))
+        S = inp.stops; walk = inp.graph('walk').nodes; order = np.argsort(np.asarray(inp.net.nkey), kind='stable'); keys = np.asarray(inp.net.nkey)[order]
+        for i in np.nonzero(np.asarray(S.cls) == 'rail')[0]:
+            sid = str(S.id[i]); e = baked.get(sid)
+            if e is None:
+                cand = sorted(x for x in feeds.get(sid, ()) if x in baked)
+                e = baked[cand[0]] if len(cand) == 1 else None
+            if not e: continue
+            e = np.array(sorted(set(e)), np.int64); lo, hi = np.searchsorted(keys, e, 'left'), np.searchsorted(keys, e, 'right')
+            n = np.unique(np.concatenate([order[a:b] for a, b in zip(lo, hi)])).astype(np.int64); n = n[np.isin(n, walk)]
+            if len(n): out[int(i)] = n
+    inp._station_doors = out
+    return out
+
+
+def without_doors(inp, idx):
+    """The names of the rail stops among `idx` that join by the 400 m rule, the bake listing no doors for them."""
+    S = inp.stops; d = station_doors(inp)
+    return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if S.cls[i] == 'rail' and int(i) not in d})
+
+
+def joins_key(inp, comp):
+    """What a stops component's joins rest on beyond the network and the stops: each rail stop's own doors, by its id."""
+    if getattr(comp, 'cls', None) != 'rail': return []
+    S = inp.stops; k = np.asarray(inp.net.nkey)
+    return [DOORS, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n])] for i, n in sorted(station_doors(inp).items())])]
 
 
 def inputs_key(inp, mode):
@@ -469,7 +529,8 @@ def load(inp, comp, beta=None, force=False):
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
                    *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []),
                    *([SET_DOWN] if getattr(comp, 'origin', None) == 'centre' else []),      # round sixteen, item 1 (round fifteen's mend 1 before)
-                   *(['unjoined1'] if comp.balanced else []))      # the record counts the origins joining nothing (round twelve)
+                   *(['unjoined1'] if comp.balanced else []),      # the record counts the origins joining nothing (round twelve)
+                   *(joins_key(inp, comp) if comp.kind == 'stops' else []))     # a rail stop's own doors (round nineteen)
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:
@@ -489,7 +550,10 @@ def load(inp, comp, beta=None, force=False):
         r = np.clip(((S.xy[:, 1] - inp.ends.n0) // 100).astype(int), 0, inp.ends.h - 1); c = np.clip(((S.xy[:, 0] - inp.ends.x0) // 100).astype(int), 0, inp.ends.w - 1)
         sel &= inp.inner[r, c] & (O.sum(1) > 0)
         O_xy, O = S.xy[sel], O[sel]
-        O_att = _stop_attach(inp, comp, O_xy)
+        O_att = _stop_attach(inp, comp, np.nonzero(sel)[0])
+        if comp.cls == 'rail':           # round nineteen, item 1: the stations the bake lists no doors for, named
+            info['withoutDoors'] = without_doors(inp, np.nonzero(sel)[0])
+            if info['withoutDoors']: N.log(f"{comp.key}: by the 400 m rule, the bake listing no doors for them: {', '.join(info['withoutDoors'])}")
         info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]
         info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
         block = 1500

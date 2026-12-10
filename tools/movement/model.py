@@ -46,6 +46,7 @@ def calibrations(inp, comps, root=N.ROOT):
         if not calibrated(c): continue       # its key would read its mass: the walks about a centre's rests on the stops' decays
         held = T.get(c.cls) if c.kind == 'stops' else None
         key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), Ld.mass_key(inp, c), Ld.draws(inp, c)] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
+        key += Ld.joins_key(inp, c) if c.kind == 'stops' else []        # a rail stop's own doors (round nineteen, item 1)
         path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(*key) + '.json')
         if os.path.exists(path):
             with open(path) as f: out |= json.load(f)
@@ -163,7 +164,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'unjoined', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'setDown': getattr(inp, 'set_down_rec', None), 'countLines': lines, 'stationsMissing': missing, 'modes': {},
            'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
@@ -488,7 +489,7 @@ PARAMETER_SEEDS = (Ld.SEED, Ld.SEED + 1)     # the seeds whose bakes parameters.
 CODE_ROOTS = ('movement', 'bake')       # under tools/: the model's modules, and the bake's tiles' reader and codec
 C_SOURCES = ('modellib/_accum.c',)      # the draws and sums assign.py compiles and loads
 WORDS = ('why', 'src', 'unit', 'note')  # the words of a parameters.json line
-PAIR_FILES = ('counts.json', 'count-sections.json', 'count-lines.json', W.KEPT, 'totals.json', 'visitors.json', 'ends.manifest.json', 'ends.stops.manifest.json')
+PAIR_FILES = ('stations.json', 'counts.json', 'count-sections.json', 'count-lines.json', W.KEPT, 'totals.json', 'visitors.json', 'ends.manifest.json', 'ends.stops.manifest.json')
 # The files of shared/movement every city's run reads, whichever city they belong to (round seventeen, mend 2): Melbourne's
 # totals.json (VISTA's rhythms and purposes, components.vista) and counts.json (the count lines' share of riders on
 # scooters, scooter_shares, which every city's riding classes take)

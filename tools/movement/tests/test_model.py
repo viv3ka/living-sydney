@@ -3434,8 +3434,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         seen = []
         Gf = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(kw.get('among')) or 'ok')
         for flag in (False, True):
-            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
-            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag, stops=NS(xy=p))
+            Ld._stop_attach(inp, NS(cls='bus'), np.arange(len(p))); Ld._stop_attach(inp, NS(cls='rail'), np.arange(len(p)))
         self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
         self.assertEqual(Dr.RULE, 'doors-7'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
@@ -3489,8 +3489,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         net = self.shore(); G = A.Graph(net, 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
         nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
         self.assertEqual(sorted(int(n) for n in nodes[0] if n >= 0), [12]); self.assertAlmostEqual(float(cost[0, 0]), 330.0)
-        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
-        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))       # the island's wharf lies within its reach
+        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=NS(xy=np.array([[310.0, 335.0]])))
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0])       # the island's wharf lies within its reach (the bake listing no doors for it)
         self.assertEqual([int(x) for x in n[0] if x >= 0][:1], [12]); self.assertAlmostEqual(float(c[0, 0]), float(np.hypot(10.0, 335.0)))
         self.assertFalse(bool(G.places()[n[0][n[0] >= 0]].any()))
 
@@ -3515,7 +3515,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
             self.assertEqual([int(n) for n in nodes[0] if n >= 0], cell)
             inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
-            n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))
+            n, c = Ld.stop_joins(inp, 'rail', np.array([[310.0, 335.0]]))
             self.assertEqual(int(n[0, 0]), stop); self.assertEqual(float(c[0, 0]) == 0.0, stop == 31)
         self.assertIsNone(A.Graph(self.shore(), 'walk', 'metric').water)
 
@@ -3607,13 +3607,13 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         from modellib import loads as Ld
         from types import SimpleNamespace as NS
         net = self.shore(); G = A.Graph(net, 'walk', 'metric'); inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
-        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[125.0, 405.0], [300.0, 40.0]]))
+        n, c = Ld.stop_joins(inp, 'rail', np.array([[125.0, 405.0], [300.0, 40.0]]))
         self.assertEqual([int(x) for x in n[0] if x >= 0], [18]); self.assertEqual(float(c[0, 0]), 0.0)      # the island's wharf
         self.assertTrue(bool(G.main()[n[1][n[1] >= 0]].all())); self.assertEqual(int(n[1, 0]), 12)          # the jetty's: ashore
         self.assertAlmostEqual(float(c[1, 0]), 40.0)
-        n, c = Ld._stop_attach(inp, NS(cls='bus'), np.array([[200.0, 2005.0]]))
+        n, c = Ld.stop_joins(inp, 'bus', np.array([[200.0, 2005.0]]))
         self.assertEqual(int(n[0, 0]), 29); self.assertEqual(float(c[0, 0]), 0.0)                           # 2 km off: as before
-        n, c = Ld._stop_attach(NS(**{**vars(inp), 'ends_at_doors': False}), NS(cls='rail'), np.array([[300.0, 40.0]]))
+        n, c = Ld.stop_joins(NS(**{**vars(inp), 'ends_at_doors': False}), 'rail', np.array([[300.0, 40.0]]))
         self.assertEqual(int(n[0, 0]), 20)                                                                  # without the rule
 
     def test_a_large_buildings_ends_come_out_at_its_doors(self):
@@ -3757,8 +3757,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         seen = []
         G = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(fallback) or 'ok')
         for flag in (False, True):
-            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
-            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag, stops=NS(xy=p))
+            Ld._stop_attach(inp, NS(cls='bus'), np.arange(len(p))); Ld._stop_attach(inp, NS(cls='rail'), np.arange(len(p)))
         self.assertEqual([f.get('among') for f in seen], [None, None, 'reached', 'reached'])
 
     def test_the_rule_is_recorded_beside_the_models_other_choices(self):
@@ -5057,7 +5057,7 @@ class RoundSixteen(unittest.TestCase):
         for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
             comp, beta = inp.stop_walks[cls]
             D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
-            _, st = A.run(G, xy, Ld._stop_attach(inp, comp, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+            _, st = A.run(G, xy, Ld.stop_joins(inp, comp.cls, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
                           seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
             r = (D_xy[:, 1] // 100).astype(int); c = (D_xy[:, 0] // 100).astype(int)
             wants.append(np.zeros((10, 10))); np.add.at(wants[-1], (r, c), st['arrive'][0])     # where run lays each stop's walks from the stop
@@ -5396,7 +5396,7 @@ class RoundSeventeen(unittest.TestCase):
         for i, (cls, a) in enumerate((('bus', 500.0), ('bus', 300.0), ('tram', 200.0))):
             comp, beta = inp.stop_walks[cls]
             D_xy, D, D_att = Ld.destinations(inp, comp, G); xy = inp.stops.xy[i:i + 1]
-            _, st = A.run(G, xy, Ld._stop_attach(inp, comp, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
+            _, st = A.run(G, xy, Ld.stop_joins(inp, comp.cls, xy), np.array([[a]]), D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], procs=1,
                           seed=1, group=Ld.draw_group(comp), draws=inp.k[comp.key], arrivals=True)
             np.add.at(want, ((D_xy[:, 1] // 100).astype(int), (D_xy[:, 0] // 100).astype(int)), st['arrive'][0])
         np.testing.assert_allclose(got, want, rtol=2e-6, atol=1e-6)
@@ -5707,3 +5707,118 @@ class RoundNineteen(unittest.TestCase):
             self.assertEqual(M.inputs_version(city, ROOT), 'sha256:' + h.hexdigest()[:12], city)
             self.assertIn('melbourne/counts.json', names); self.assertEqual(len(set(names)), len(names))
         self.assertIn('sydney/counts.json', names)
+
+    def doors_city(self, entries=None, feeds=None, net_path=True):
+        """A 1 km grid (21 x 21 nodes, 50 m apart, a node's key its number) with five rail stops and a bus stop. A (500, 500)
+        has three doors, one 707 m off at (0, 0); Town Hall's door, of an entry no stop has, lies 212 m from A at (650, 350).
+        W is a wharf's timetable stop, its entry (a wharf group's) found by S's feeds; C has no entry; Big has 13 doors; Gone's
+        entry lists a key the network lacks. Marks: every door, a node beside C and one at Gone, the bus stop's."""
+        from types import SimpleNamespace as NS
+        net = grid_net(n=21, step=50.0); net.ntype = np.zeros(len(net.nx), np.uint8)
+        net.ntype[[216, 262, 0, 160, 359, 270] + list(range(428, 441))] = 1; net.ntype[81] = 3; net.ntype[110] = 2
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); bake = os.path.join(tmp, 'city'); os.makedirs(bake)
+        os.makedirs(os.path.join(tmp, 'shared', 'movement', 'melbourne'))
+        entries = entries if entries is not None else [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
+                                                         {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999]}]
+        json.dump(entries, open(os.path.join(bake, 'stations.json'), 'w'))
+        json.dump({'stations': [{'id': 'grp', 'feeds': feeds if feeds is not None else [{'ids': ['2000212', '2000215']}]}]}, open(os.path.join(tmp, 'shared', 'movement', 'melbourne', 'stations.json'), 'w'))
+        S = NS(id=np.array(['vic:rail:AAA', '2000212', 'vic:rail:CCC', 'vic:rail:BIG', 'vic:rail:GON', 'b1']), name=np.array(['A', 'W', 'C', 'Big', 'Gone', 'b']),
+               cls=np.array(['rail'] * 5 + ['bus']), xy=np.array([[500.0, 500.0], [900.0, 100.0], [100.0, 900.0], [700.0, 1000.0], [900.0, 600.0], [250.0, 250.0]]))
+        G = A.Graph(net, 'walk', 'metric')
+        return NS(graph=lambda mode: G, net=net, ends_at_doors=True, stops=S, net_path=bake if net_path else None, root=tmp, city='melbourne')
+
+    def test_a_station_joins_at_its_own_doors(self):
+        """Item 1: loads.stop_joins joined a rail stop at up to twelve nodes marked as any station's within 400 m; on city10 a
+        third of Flinders Street's riders started at Town Hall Station's entrance, which the model has no station for. A
+        station joins at the nodes the bake's stations.json lists for its entry, whatever their distance, and at no other: A
+        leaves by its three doors and never by Town Hall's, 212 m off; a wharf's timetable stop by its wharf's entry, found by
+        S's feeds; Big by all 13 of its doors. A station without an entry, or whose entry's nodes the network lacks, joins by
+        the 400 m rule and is named (without_doors). A bus stop joins as before."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.doors_city()
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [0, 1, 2, 3, 4]); got = [sorted(int(x) for x in r if x >= 0) for r in n]
+        self.assertEqual(got, [[0, 216, 262], [81], [359], list(range(428, 441)), [270]])
+        self.assertEqual(n.shape[1], 13); self.assertTrue(np.all(c[n >= 0] == 0.0)); self.assertTrue(np.all(np.isinf(c[n < 0])))
+        self.assertEqual(Ld.without_doors(inp, range(6)), ['C', 'Gone'])
+        self.assertEqual([int(x) for x in Ld._stop_attach(inp, NS(cls='bus'), [5])[0][0] if x >= 0], [110])
+        old = self.doors_city(net_path=False)                    # the bake listing no doors: every station by the 400 m rule
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(old, NS(cls='rail'), [0])[0][0] if x >= 0), [160, 216, 262])
+        self.assertEqual(Ld.without_doors(old, range(6)), ['A', 'Big', 'C', 'Gone', 'W'])
+        one = self.doors_city(); self.assertEqual(sorted(int(x) for x in Ld._stop_attach(one, NS(cls='rail'), [0])[0][0] if x >= 0), [0, 216, 262])     # alone, as among others
+        amb = self.doors_city(entries=[{'id': 'grp', 'nodes': [81]}, {'id': 'grp2', 'nodes': [80]}], feeds=[{'ids': ['2000212']}])
+        self.assertEqual(sorted(int(x) for x in Ld._stop_attach(amb, NS(cls='rail'), [1])[0][0] if x >= 0), [81])
+
+    def test_the_doors_are_keyed(self):
+        """Item 1: a stops component's loads, the people its stops set down and its decay rest on the doors: joins_key moves
+        when a stop's entry lists other nodes, and stands when an entry no stop has changes; a bus or tram component's
+        is empty. S's stations.json, which the run now reads for a wharf's entry, is among the files the pair's key reads."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        M = importlib.import_module('model')
+        rail, bus = NS(cls='rail', kind='stops'), NS(cls='bus', kind='stops')
+        k0 = Ld.joins_key(self.doors_city(), rail); self.assertEqual(Ld.joins_key(self.doors_city(), bus), [])
+        base = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
+                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999]}]
+        self.assertEqual(Ld.joins_key(self.doors_city(entries=base), rail), k0)
+        self.assertEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [161]} if e['id'] == 'vic:rail:TTT' else {}) for e in base]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.doors_city(entries=[e | ({'nodes': [216, 262]} if e['id'] == 'vic:rail:AAA' else {}) for e in base]), rail), k0)
+        self.assertNotEqual(Ld.joins_key(self.doors_city(feeds=[{'ids': ['2000215']}]), rail), k0)       # the wharf's stop no longer in its feeds
+        self.assertIn(('melbourne', 'stations.json'), M.pair_files('melbourne')); self.assertIn(('sydney', 'stations.json'), M.pair_files('sydney'))
+        # the decays: model.calibrations finds a rail decay afresh when the doors move, and reads it again when they stand
+        calls = []; tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        comp = NS(key='walk.rail', kind='stops', cls='rail', mode='walk', describe=lambda: {'key': 'walk.rail'})
+        fakes = [(M.Ld, 'inputs_key', lambda inp, mode: 'i'), (M.Ld, 'mass_key', lambda inp, c: 'm'), (M.Ld, 'draws', lambda inp, c: 'd'),
+                 (M.Lg, 'targets', lambda inp, P, root: {}), (M.N, 'work_dir', lambda city, root=None: tmp),
+                 (M, 'calibrate', lambda inp, c, P, root, T=None: calls.append(1) or {'walk.rail': 4.0})]
+        saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
+        try:
+            for o, n, f in fakes: setattr(o, n, f)
+            for entries in (base, base, [e | ({'nodes': [216]} if e['id'] == 'vic:rail:AAA' else {}) for e in base]):
+                inp = self.doors_city(entries=entries); inp.stamp = lambda: ['s']; M.calibrations(inp, [comp])
+        finally:
+            for o, n, f in saved: setattr(o, n, f)
+        self.assertEqual(len(calls), 2)
+
+    def rail_city(self, root, doors):
+        """RoundSixteen's city of stops with a rail station at (200, 200) and Town Hall's door, of an entry no stop has, 71 m
+        from it at (150, 150); the station's own door at (400, 400), 283 m off, or none (doors None: the 400 m rule)."""
+        from types import SimpleNamespace as NS
+        from modellib import components as Cm
+        inp = RoundSixteen.stop_city(root); S = inp.stops
+        inp.net.ntype = np.zeros(len(inp.net.nx), np.uint8); inp.net.ntype[[30, 80]] = 1
+        xy = np.vstack([S.xy, [[200.0, 200.0]]]); day = S.day
+        inp.stops = NS(xy=xy, cls=np.append(S.cls, 'rail'), id=np.array(['b1', 'b2', 't1', 'b3', 'vic:rail:RRR']), name=np.array(['b1', 'b2', 't1', 'b3', 'R']),
+                       day=lambda what: np.append(day(what), 900.0 if what == 'alight' else 600.0),
+                       band=lambda what, b: np.append(day(what), 900.0 if what == 'alight' else 600.0) / 10.0)
+        bake = os.path.join(root, 'city'); os.makedirs(bake, exist_ok=True); inp.net_path = bake
+        json.dump([{'id': 'vic:rail:TTT', 'nodes': [30]}] + ([{'id': 'vic:rail:RRR', 'nodes': doors}] if doors else []), open(os.path.join(bake, 'stations.json'), 'w'))
+        comps = {c.key: c for c in Cm.components('sydney')}
+        inp.stop_walks = {'bus': (comps['walk.bus'], 4.0), 'tram': (comps['walk.tram'], 3.0), 'rail': (comps['walk.rail'], 2.0)}
+        inp.k = {'walk.bus': 2, 'walk.tram': 1, 'walk.rail': 1}
+        return inp, comps['walk.rail']
+
+    def test_the_people_set_down_and_the_walks_leave_by_the_stations_doors(self):
+        """Item 1, in the pieces that join stops: the people a station sets down are placed from its own door (set_down,
+        stop_shares), its walks to and from trains begin there (load), and both are laid afresh when the bake lists other
+        doors for it and read from the cache when it lists the same; the report names a station joined by the 400 m rule."""
+        from unittest import mock
+        from modellib import loads as Ld
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        own, rc = self.rail_city(root, [80]); placed = own.set_down()
+        rule, _ = self.rail_city(tempfile.mkdtemp(dir=root), None); by_rule = rule.set_down()
+        self.assertGreater(float(placed[3, 3]), float(by_rule[3, 3])); self.assertLess(float(placed[1, 1]), float(by_rule[1, 1]))
+        again, _ = self.rail_city(root, [80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): np.testing.assert_array_equal(again.set_down(), placed)
+        other, _ = self.rail_city(root, [30, 80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): other.set_down()
+        L, info = Ld.load(own, rc, beta=2.0); self.assertEqual(info['withoutDoors'], [])
+        a = np.asarray(L, np.float64).sum(2); out80 = a[(own.net.a == 80), 0].sum() + a[(own.net.b == 80), 1].sum()
+        out30 = a[(own.net.a == 30), 0].sum() + a[(own.net.b == 30), 1].sum()
+        self.assertEqual(out30, 0.0)
+        again, _ = self.rail_city(root, [80])
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')): Ld.load(again, rc, beta=2.0)
+        with mock.patch.object(Ld.A, 'run', side_effect=AssertionError('laid afresh')), self.assertRaises(AssertionError): Ld.load(self.rail_city(root, [30, 80])[0], rc, beta=2.0)
+        self.assertEqual(Ld.load(rule, rc, beta=2.0)[1]['withoutDoors'], ['R'])
+        self.assertGreater(out80, 1000.0)      # every walk to and from its trains, 150 a band on seven bands
