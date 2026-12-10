@@ -224,20 +224,21 @@ def _figures(root, city, entry):
     _entry(root, 'sentenceFigure', city, entry)
 
 
-def seeds_with(city, seed, own, bake, root=N.ROOT, first=1):
-    """The seeds' own figures as record_seed would record them, parameters.json unchanged."""
+def seeds_with(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
+    """The seeds' own figures as record_seed would record them, parameters.json unchanged; each with its written form's
+    centre scale (`scale`, to four places), on whose mean the clause is judged (round twenty, item 3)."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
-    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
+    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | ({'centreScale': round(float(scale), 4)} if scale is not None else {}) | dict(bake)
     return dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
 
 
-def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
-    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) beside the city's sentence figure, the
-    kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the
-    same key, any other dropped. Returns the seeds recorded."""
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
+    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) and its centre scale (`scale`) beside
+    the city's sentence figure, the kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed
+    joins those recorded with the same key, any other dropped. Returns the seeds recorded."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
-    seeds = seeds_with(city, seed, own, bake, root, first)
+    seeds = seeds_with(city, seed, own, bake, root, first, scale)
     kept = old.get('value') is not None          # a city's first figure waits for the second seed as the contract's pending value (round eighteen)
     _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed' if kept else 'pending'}
              | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})

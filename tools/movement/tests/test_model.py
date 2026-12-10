@@ -3041,7 +3041,7 @@ class TheBakesPieces(unittest.TestCase):
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         code = M.code_version()
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
@@ -4334,7 +4334,7 @@ class RoundFourteen(unittest.TestCase):
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['beyondKept'], cr(rep)['judged']), (1.73, 1.6, True, False))
         rep, _ = run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp, more=more)      # the first seed records, judges nothing
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged']), (1.73, 1.6, False))
-        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}}))
+        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}}))
         code[0] = 'sha256:000000000000'                                           # the second seed on other code: no pair
         got, seen = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)
         self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
@@ -6371,3 +6371,71 @@ class RoundTwentyPrice(unittest.TestCase):
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); P = json.load(open(self.pj)); P['model']['doorPrice'] = c
         p = os.path.join(tmp, 'parameters.json'); json.dump(P, open(p, 'w'), indent=1)
         self.assertEqual(Pm.contract_breaches(p), [])
+
+
+class RoundTwentyClause(unittest.TestCase):
+    """The orchestrator's decision on the review of bake25 (11 December 2026), item 3: "it lays fewer where fewer are about"
+    is judged on the mean of the two seeds' centre scales, as the figure is; with one seed only, its own scale decides. On
+    bake25 Sydney's seeds had 1.2471 and 1.2610, either side of the line at 1.25, and the written page (seed 1) lacked the
+    clause its pair's had; their mean, 1.254, gives it to both."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)
+
+    def scratch(self, kept=0.7):
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        P = json.load(open(self.pj)); P['model']['sentenceFigure']['sydney'] = {'value': kept}
+        json.dump(P, open(os.path.join(tmp, 'shared', 'movement', 'parameters.json'), 'w'), indent=1)
+        return tmp
+
+    def figures(self, root, bake):
+        """sentence_figure on the scratch root for a pair keyed `bake`: fig(seed, own figure, centre scale, move) -> the rate."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        def fig(seed, own, scale, move):
+            with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake)):
+                out, put = M.sentence_figure('sydney', {'walksAPerson': own, 'scale': scale}, NS(seed=seed, root=root), move, record=False)
+                if put: put()
+            return out
+        return fig
+
+    @staticmethod
+    def page(s, rate):
+        import importlib
+        M = importlib.import_module('model')
+        return M.centre_words({'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': s}}}}, 'fitCouncils': [{'name': 'Sydney', 'sites': 90}],
+                               'km': {'ratio': 1.6}, 'centreRate': rate}, 'sydney')
+
+    def test_the_clause_is_judged_on_the_seeds_mean_scale(self):
+        """Each seed records its centre scale beside its figure; the first seed's run, with one seed recorded, judges on its own
+        scale; the second's, and the first's written from its loads, on the pair's mean; the page says the clause on the
+        scale the report gives for it."""
+        from modellib import params as Pm
+        root = self.scratch(); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}; fig = self.figures(root, bake)
+        one = fig(1, 0.819, 1.2471, True)
+        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.2471, "this seed's own scale"))
+        two = fig(2, 0.8273, 1.2610, True)
+        self.assertAlmostEqual(two['clauseScale'], (1.2471 + 1.2610) / 2, 9); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
+        self.assertEqual({k: v['centreScale'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.2471, '2': 1.261})
+        written = fig(1, 0.819, 1.2471, False)
+        self.assertAlmostEqual(written['clauseScale'], (1.2471 + 1.2610) / 2, 9)
+        says = 'it lays fewer where fewer are about, and'
+        self.assertIn(says, self.page(1.2471, {'walksAPerson': 0.819, 'written': 0.8, 'clauseScale': written['clauseScale']}))
+        self.assertNotIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8, 'clauseScale': 1.2471}))
+        self.assertIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8}))           # a report without it: the form's own scale
+        self.assertIn('it lays more where fewer are about', self.page(1.0, {'walksAPerson': 0.8, 'written': 0.8, 'clauseScale': 0.79}))
+
+    def test_with_one_seed_its_own_scale_decides(self):
+        """A seed of another bake, or one recorded before its scale was, makes no pair for the clause: the run's own scale
+        decides."""
+        root = self.scratch(); fig = self.figures(root, {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'})
+        fig(1, 0.819, 1.2471, True); fig(2, 0.8273, 1.2610, True)
+        other = self.figures(root, {'network': 'n2', 'city': 'c', 'code': 'x', 'inputs': 'y'})(1, 0.819, 1.2471, False)
+        self.assertEqual((other['clauseScale'], other['clauseFrom']), (1.2471, "this seed's own scale"))
+        p = os.path.join(root, 'shared', 'movement', 'parameters.json'); P = json.load(open(p)); P['model']['sentenceFigure']['sydney']['seeds']['1'].pop('centreScale')
+        json.dump(P, open(p, 'w'), indent=1)
+        old = fig(1, 0.819, 1.2471, False); self.assertEqual((old['clauseScale'], old['clauseFrom']), (1.2471, "this seed's own scale"))
