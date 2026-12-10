@@ -3236,6 +3236,59 @@ Next: N's city13, with the doors' list mended and the platforms in `stations.jso
 clause, the stations on fragments named, and the two measures. Bake26 is round twenty on city13, once city13 is
 confirmed here.
 
+**City13 and round twenty, and city14 decided** (11 December 2026, 9:50 am).
+
+N baked city13 (code 35bdacb, hand-over ba5c632: Sydney d7dee65e03, Melbourne 26c93b1079). I reran its 401 tests from an
+archive, and they pass.
+- **The doors.** A station's doors are the entrances of its own stop area. Gadigal keeps its own two and loses the seven
+  of Town Hall's and Museum's. The same rule takes one door each from Wynyard, Martin Place, Olympic Park and Westmead.
+  Wynyard's and Martin Place's were the tunnels to Hunter Street, and Olympic Park's was one of Sydney Olympic Park
+  Metro's. The map tags all three as entrances under construction for Metro West, so they are rightly gone. Westmead's
+  was the light rail stop's. No node is on two stations' lists in either city.
+- **The platforms.** Every train station's row in `stations.json` lists its platforms as lines in the bake's metres: 200
+  stations in Sydney, 215 in Melbourne.
+- **Doors on fragments.** Dandenong's and Flemington Racecourse's are joined along the map's parking aisles and
+  driveways, which the bake did not walk. Box Hill's and Hurstville's stay cut off because the bake has no corridors, and
+  Banksia's because the map lacks about 20 m of way.
+- Against city12 by id, nothing moved beyond the doors, the joins and `stations.json`. The new joins are one link at
+  Tempe and two runs in Melbourne, whose cuts renumber two links.
+
+M built round twenty (365b2f3, 73cf59d, a0740e1, 16bcc47, and d0f44ac to read city13's platforms; hand-overs 6b37070,
+d899c1c). I reran the 329 tests from an archive, and they pass.
+- **The measure on bake25's loads**, with stand-in platforms from the map's stop areas:
+  - Parliament's far door takes 21% of the station's walks, and Collins Place (North) rises from 2,200 to 5,038 against
+    6,648 counted.
+  - Melbourne Central's La Trobe Street doors fall from 29.5% to 11.5%. La Trobe St (North) goes from 9,539 to 4,503
+    against 6,936.
+  - Four of Flinders Street's five counts come nearer, and its underpass doors take 13,513 walks against 10,734 counted
+    at the gates.
+  - In Sydney three of five counts move by 1% or less. Druitt and Margaret Streets move 11% and 12% further from theirs.
+- **Southern Cross's Docklands Stadium door** keeps 21.7%. 95% of its walks cross the Bourke Street Footbridge to the
+  jobs within 500 m west, and the model's riders alone outnumber the 17,033 counted there. Recorded as a known miss, to
+  measure later against the trams' share of those jobs.
+- **A door inside a platform's outline costs nothing.** M keeps the area, as the decision words it. The edge would move a
+  door's price by 7.4 m at most.
+
+Checking city13's platforms against the stand-ins, M found three faults in what city13 lists:
+- For an open platform it gives the walked ways on it, not its outline. Central's Elizabeth Street stairs then lie 43 m
+  from a platform rather than 13 m.
+- It lacks Flinders Street's Platform 14, 3.3 m from the door under the clocks.
+- It lacks Martin Place's metro platform 3.
+
+**Decided, city14:**
+1. A platform's line is its outline, or its line where the map draws one, whether it is open or closed. Its walked ways
+   stand in only where the map draws neither.
+2. N finds why Platform 14 and Martin Place's metro platform 3 dropped out, mends the cause, and lists every train
+   platform a station's stop area holds.
+3. A station's doors also include its own stop area's entrances that S's list lacks, taken where the entrance's way meets
+   the walking network. This covers Wynyard's three MetCentre entrances, Melbourne Central's Swanston Street entrance, and
+   Martin Place's metro entrances at Hunter Street and on Castlereagh and Elizabeth Streets.
+4. An entrance tagged as under construction, disused or proposed is no door, whoever's list it is on.
+5. Museum's two doors nearer Gadigal's platforms stay with Museum, as the map gives them. Flemington Racecourse's join
+   through a gate stands, as the bake reads any mapped way.
+
+Bake26 is round twenty on city14, once city14 is confirmed here. City13 is rebaking here from an archive of 35bdacb.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
