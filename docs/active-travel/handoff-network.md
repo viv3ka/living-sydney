@@ -6681,3 +6681,113 @@ Scratch, in `/private/tmp/claude-501/s/061021500201/scratchpad/n23/`:
 - `cnt23.py`: the counted sites.
 - `lv23.py`: the bit's ways on the state, by level.
 - `count23.py`: the tile counts.
+
+## 11 December 2026, round 24: city11 baked; the whole bake against city10, link by link
+
+City11 is baked in both cities from 354e14c (the tools at c987583 are the same), with `COVER_INSIDE`, `PASSAGE_STREET` and
+`COVERED_BIT` on. It changes exactly what round 23 measured, and nothing else.
+
+- Every link of city10 has its twin in city11 by id, and every link of city11 has one in city10. That holds on every tile,
+  in both cities.
+- No field but the tunnel flag and the covered bit changes on any link.
+- The flag is cleared on 672 links (14.81 km) in Sydney and 252 (5.74 km) in Melbourne. These are the very links round 23
+  measured, and no link gains the flag.
+- The bit goes on 4,859 links (84.24 km) and 3,389 (61.52 km). These too are exactly round 23's links, and none of them has
+  the flag.
+- Trip ends may join 255 more walking nodes in Sydney and 68 more in Melbourne.
+- No counted site's nearest link changes.
+
+Nothing is pinned, packed, pushed or merged, and nothing is committed into `web/public`.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| city11: version (pin) | **56e2861ddf** | **b38f12ed80** |
+| time, peak resident memory | 30 min 24 s, 13.5 GB | 45 min 7 s, 22.5 GB |
+| city10 (for comparison) | 1883280511; 34 min 26 s, 13.9 GB | ccf3fb00d6; 60 min 47 s, 21.8 GB |
+
+### How it was baked
+
+I copied city10 to `web/public/<city>/city11` with `cp -cR` and ran the committed `paths.py tiles` into the copy, from
+`n14/state2-<city>.pkl`, the state city8 to city10 were baked from. The two cities baked side by side at normal priority,
+as you said (`n24/bake11.sh`, logs `n24/bake11-<city>.log`). The rules that are on are city10's, with the three added.
+
+### The whole bake against city10 (`n24/run24.sh`, `n24/cmp24.py`)
+
+Every file and every p tile was compared, not a box.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| files outside `p`, and on one side only | 18,131; none | 14,413; none |
+| files outside `p` that differ | `meta.json` and `.gz`, only its `v` | the same |
+| `stations.json` | the same, byte for byte | the same |
+| p tiles; the same byte for byte | 4,364; 3,956 (408 differ) | 3,769; 3,408 (361 differ) |
+| links | 2,328,137 on both sides | 3,880,846 on both sides |
+| links without a twin by id: only in city10; only in city11 | **0; 0** | **0; 0** |
+| matched links whose fields, besides the flag and the bit, differ | **none** | **none** |
+
+So the 945 and 981 links round 23's measure could not match were its boxes' edges, as you thought. The whole bake has none.
+
+### The flag and the bit against round 23's measure
+
+| | Sydney | Melbourne |
+|---|---|---|
+| flag cleared | 672, 14.81 km (walked 615, 13.24 km) | 252, 5.74 km (walked 223, 4.52 km) |
+| by cause: a building's passage at the street | 608, 13.74 km | 212, 5.28 km |
+| by cause: a covered way out of a building (`COVER_INSIDE`) | 61, 1.06 km | 39, 0.45 km |
+| by cause: a join | 3, 0.01 km | 1, 0.01 km |
+| by cause: other | 0 | 0 |
+| cleared as round 23 measured, link by link; measured but not cleared | 672 of 672; 0 | 252 of 252; 0 |
+| flag set | 0 | 0 |
+| the bit | 4,859, 84.24 km | 3,389, 61.52 km |
+| by tag: passage, covered, indoor, taken from a dropped twin | 608, 2,591, 1,635, 25 | 212, 2,363, 787, 27 |
+| the bit as round 23 measured, link by link; measured but not in the bake | 4,859 of 4,859; 0 | 3,389 of 3,389; 0 |
+| the bit with the flag | 0 | 0 |
+| the bit on links walked | 4,443, 74.59 km | 3,137, 51.63 km |
+| the bit on links ridden | 1,322, 26.30 km | 858, 19.01 km |
+
+The ridden figure is the one place the tables differ from round 23's, which gave 1,009 and 664. Round 23 built each tile
+only as far as `finish`, but `tiles` goes on to open short gaps between riding links for riders walking their bicycles
+(`push`). That step puts riding on 313 more of the bit's links in Sydney and 194 in Melbourne, all of them with `push`. The
+links and their bits are the same. Round 23's "ridden" left the pushing out, so the figure here is the right one.
+
+### The nodes where a trip end may join
+
+These are walking nodes that a walking link without the flag meets, over the whole city.
+
+| | Sydney, city10 | Sydney, city11 | Melbourne, city10 | Melbourne, city11 |
+|---|---:|---:|---:|---:|
+| walking nodes | 1,485,306 | 1,485,306 | 2,429,189 | 2,429,189 |
+| where a trip end may join | 1,482,508 | 1,482,763 (**+255**) | 2,428,289 | 2,428,357 (**+68**) |
+| met only by flagged walking links | 2,798 | 2,543 | 900 | 832 |
+| a cleared link meets | 936 | 936 | 377 | 377 |
+| a cleared link meets, and a trip end may join | 681 | 936 | 309 | 377 |
+
+The gains, 255 and 68, are round 23's figures on matched links, unchanged. Every node a cleared link meets is now open to
+a trip end.
+
+### The counted sites' nearest links (`n24/cnt24.py`)
+
+For each counted site I took the nearest link of its mode (walking or riding, crossings aside, within 40 m) without the
+flag. M's `match` takes no flagged link. I compared that link in city10 and city11.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| counted sites | 322 | 537 |
+| whose nearest link changes | **0** | **0** |
+| within 15 m of a cleared link | 3 | 1 |
+
+- Two of those sites are round 23's City of Sydney surveys, 29 (Argyle Street) and 38 (George Street). The Melbourne one
+  is counter 66 (QV2 Apartments, 300 Swanston Street).
+- The third in Sydney is TfNSW's bike shed at Edgecliff Station. The cleared link there is a covered walking path, 10.3 m
+  away, that riders can't use (2_-2:442246450, 35.9 m). Round 23 counted only links of the site's own mode, so it did not
+  list the shed. The shed's nearest riding link is unchanged.
+
+### Where things are
+
+- city11: `web/public/sydney/city11` and `web/public/melbourne/city11` in this worktree, beside city7 to city10. None of
+  them is committed; `web/public` is not tracked.
+- Scratch, in `/private/tmp/claude-501/s/061021500201/scratchpad/n24/`:
+  - `bake11.sh` and its logs, `bake11-<city>.log`;
+  - `run24.sh`, which runs the comparison: the files outside p (`files-<city>.txt`), `cmp24.py` (`cmp-<city>.txt` and
+    `cmp-<city>.pkl`) and `cnt24.py` (`cnt-<city>.txt`).
+- `cmp24.py` was first run on city9 against city10 as a check. Every id matched there, and only the flag moved.
