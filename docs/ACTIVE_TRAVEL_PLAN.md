@@ -2769,6 +2769,37 @@ byte for byte).
 - To N: bake city9, check it against city8, and send pictures of the corners before and after: places at random,
   Oxford Street, and two corners the guard keeps.
 
+**M's round thirteen and bake23 on city8, received and checked** (3:20 pm). M built round twelve's four mends and ran
+them on city8, two seeds in both cities (hand-over 3c640a5, code 7bf1f07, 236 tests).
+- I checked: the reviewer's write check passes all four writes; the tests pass from an archive; the network written
+  into is N's city8, byte for byte; Melbourne's counts with no link are the reader's 18 and the two withdrawn second
+  counts.
+- **Melbourne's figure is 1.5** (seeds 1.479 and 1.500, mean 1.4895), and Sydney's 0.7 (0.7195). It moves only a few
+  hundredths at a time, but which side of a margin it falls on turns on single counts:
+  - City Square's steps enter the fit for the first time, at ×5.5 their count, and lower the mean by 0.049; without
+    them 1.6 would stand.
+  - Grattan Street's path, back in the fit, raises it by 0.018.
+  Since bake20 Melbourne has read 1.5, 1.6 and 1.5. The figure the model can support is "about one and a half", the
+  wording Viveka drafted. That goes to her with the sentence sheet.
+- **The fade-in mended Craigend Road and Arden's steps, but 37 labels still turn on the seed.** They are links near a
+  count whose pull lies inside the band. M's candidate ties a link by counts at full pull alone; it makes no label
+  differ and moves no volume. Waiting on the review.
+- **Two loads on city8 look wrong.** A 6 m tunnel link at Flinders Street station's Swanston Street corner carries
+  51,164 walks a weekday. City Square's steps carry 10,468 against 1,901 counted. Both follow the passages laid below
+  the street. To the reviewer: trace those walks. To N: is the link on a station's paid side, and did a join of city8's
+  lay it? If it is the paid side, item d of 3:56 am comes back.
+- **The Metro Tunnel measure.** Leaving out every fit site within 400 m of the five stations' entrances takes 63 of
+  136 sites, 12 of the 13 busiest, and brings the figure to 1.1. That cannot tell missing stations from the CBD's core:
+  before the Big Switch, the riders now at Town Hall and State Library walked from Flinders Street and Melbourne
+  Central, which the model has. To M: leave out only the sites near Parkville, Arden and Anzac, the new catchments.
+- Decided:
+  - The 14 riding counts on crossings whose nearest crossing is walked lose their links, as La Trobe Street East did.
+    They were out of the fit already.
+  - Count lines do not take the lines down pedestrian areas, so four of the 18 stay out: a middle line is drawn
+    where the area's shape puts it.
+  - To C: check the Southern Cross Bridge riding count's record, which says crossing though its name says path.
+- Round thirteen is to the reviewer. M's branch is not merged yet.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
