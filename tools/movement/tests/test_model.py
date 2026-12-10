@@ -5236,3 +5236,69 @@ class RoundSixteen(unittest.TestCase):
         root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); os.makedirs(os.path.join(root, 'shared', 'movement'))
         shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
         self.assertEqual(M.figure_bake(NS(net=NS(version='n', bake='c'), root=root, ends_at_doors=True), 'melbourne')['environment'], base)
+
+    def test_a_tram_or_bus_stops_mark_joins_only_out_of_a_tunnel(self):
+        """Item 5, survivor L2: a tram or bus stop's mark joining at any level passed, the test reading attach_marked and not the
+        class. stop_joins asks any level of a station's marks alone; a tram or bus stop's mark in a tunnel is passed by for the
+        street, whichever rule joins the ends."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        for cls, mark, want in (('rail', 1, True), ('tram', 2, False), ('bus', 2, False)):
+            for on in (False, True):
+                seen = []
+                G = NS(attach_marked=lambda xy, marked, reach, k=12, fallback=None, **kw: seen.append(kw) or 'joins')
+                net = NS(ntype=np.array([0, mark, 0], np.uint8))
+                inp = NS(graph=lambda mode: G, net=net, ends_at_doors=on)
+                self.assertEqual(Ld.stop_joins(inp, cls, np.zeros((1, 2))), 'joins')
+                self.assertIs(seen[0].get('any_level', False), want, (cls, on))
+        for cls in ('tram', 'bus'):                          # and on a network: the stop's mark in the tunnel 22 m off is not its join
+            inp = RoundFifteen.station_inputs([11], cls=cls)
+            self.assertNotIn(11, Ld.stop_joins(inp, cls, np.array([[160.0, 10.0]]))[0][0].tolist(), cls)
+        inp = RoundFifteen.station_inputs([11]); self.assertIn(11, Ld.stop_joins(inp, 'rail', np.array([[160.0, 10.0]]))[0][0].tolist())
+
+    def test_sydneys_key_reads_melbournes_totals_and_a_module_text_is_words(self):
+        """Item 5, survivors K14 and K16: Sydney borrows VISTA from Melbourne's totals.json, which its key must read; and a
+        module's text named *_SRC or *_UNIT (the words of a parameters.json line) leaves the code's key alone, while a number
+        beside it moves it."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = RoundFifteen.scratch_tree(); self.addCleanup(shutil.rmtree, tmp)
+        base = M.inputs_version('sydney', tmp); p = os.path.join(tmp, 'shared', 'movement', 'melbourne', 'totals.json'); d = json.load(open(p))
+        d['x'] = 1; json.dump(d, open(p, 'w')); self.assertNotEqual(M.inputs_version('sydney', tmp), base)
+        here = os.path.join(tmp, 'tools', 'movement'); code = M.code_version(here); q = os.path.join(here, 'modellib', 'params.py'); old = open(q).read()
+        for a, b in (("FIGURE_SRC = (\"computed by workstream M", "FIGURE_SRC = (\"computed again by workstream M"),
+                     ("FIGURE_UNIT = 'walks a day", "FIGURE_UNIT = 'short walks a day"), ("UNDER_SRC = (\"computed by", "UNDER_SRC = (\"made by")):
+            self.assertEqual(old.count(a), 1, a)
+            with open(q, 'w') as f: f.write(old.replace(a, b))
+            self.assertEqual(M.code_version(here), code, a)
+        with open(q, 'w') as f: f.write(old.replace('UNDER_CAP = ', 'UNDER_CAP = 1 + '))
+        self.assertNotEqual(M.code_version(here), code)
+        with open(q, 'w') as f: f.write(old)
+
+    def test_a_write_marks_only_the_pair_of_its_own_key(self):
+        """Item 5, survivor W6: mark_written's check of the bake's key against the seeds recorded could go and every test pass.
+        A write on another key than the pair's recorded seeds is refused, the file as it was; on the pair's own it marks it."""
+        from modellib import params as Pm
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json')); pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json')
+        k = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y', 'geo': 'g', 'environment': 'e', 'endsAtDoors': True}
+        for s in (1, 2): Pm.record_under('melbourne', s, {'walk': [('a', 0.5)]}, k, tmp)
+        before = open(pj).read()
+        for other in (dict(k, code='z'), dict(k, endsAtDoors=False), dict(k, geo='h')):
+            with self.assertRaises(SystemExit): Pm.mark_written('melbourne', 1, other, tmp)
+            self.assertEqual(open(pj).read(), before)
+        self.assertFalse(Pm.pair_written('melbourne', tmp))
+        Pm.mark_written('melbourne', 1, k, tmp); self.assertEqual(Pm.pair_written('melbourne', tmp), [1])
+
+    def test_a_line_held_with_another_takes_the_nearest_lines_station(self):
+        """Item 5, survivor H8: a line held with another took the farthest of its sensor's lines within 100 m and passed. Two
+        of a sensor's lines lie within the reach of two stations, P's and R's, and a third beyond both lies 25 m from P's line
+        and 45 m from R's: it is held with P's line, for P."""
+        from types import SimpleNamespace as NS
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        two = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'R', 'reason': 'r', 'entrances': [[0.0, 860.0]]}]
+        S = [NS(id=i, name=f'{i}, path', mode='walk', lon=x, lat=0.0, sensor='V') for i, x in (('a', 395.0), ('b', 465.0), ('c', 420.0))]
+        got = {r['id']: (r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)}
+        self.assertEqual(got, {'a': ('P', None), 'b': ('R', None), 'c': ('P', 'a')})
+        S[2].lon = 440.0                                      # now 45 m from P's line and 25 m from R's
+        self.assertEqual({r['id']: (r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)}['c'], ('R', 'b'))
