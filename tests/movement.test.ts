@@ -41,6 +41,14 @@ describe('p tiles', () => {
     expect(() => readPTile({ ...tile.s, d: (tile.s.d as Uint8Array).subarray(8) }, 0, 0)).toThrow(/disagree/);
     const d = (tile.s.d as Uint8Array).slice(); d[0] = 0; expect(() => readPTile({ ...tile.s, d }, 0, 0)).toThrow(/kind 0/);
   });
+  it('read a link covered at the street (byte 2, bit 6) as a link at the street', () => {
+    // the bit's meaning is the bake's (tools/bake/ptile.py); the page's decoder does not read it yet, and it changes nothing it reads
+    const d = (tile.s.d as Uint8Array).slice();
+    for (let i = 0; i < d.length; i += 8) if (!(d[i + 1] & 64)) d[i + 2] |= 64;
+    const got = readPTile({ ...tile.s, d }, ...expected.tile).links();
+    expect(got).toEqual(expected.links);
+    expect(got.filter((l) => !l.tunnel).length).toBeGreaterThan(10);
+  });
   it('join two link ends only where the key and the point are both the same', () => {
     let shared = 0;
     for (const a of links) for (const b of links) for (const ea of [0, 1] as const) for (const eb of [0, 1] as const)
