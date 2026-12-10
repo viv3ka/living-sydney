@@ -2831,6 +2831,26 @@ review-m3/r13. I reran its look at the joins and the trip ends' joins, and got t
   of the count. M is measuring the fit without those 13 sites.
 - Bake24 runs on the corrected city9 with round fourteen's code.
 
+**Round fourteen received; city9 rebaking with its two mends** (4:35 pm).
+- M built the five mends (code a231e23 to 7cde91d, hand-over 0aada15, 247 tests). On city8, the rule that trip ends
+  join the street changes 44 of Melbourne's origins and 140 of Sydney's, at stations with passages below the street:
+  Central, Wynyard, Chatswood, Strathfield, Redfern and others. Sydney had the fault too.
+- **Parkville and Arden.** Leaving out only the 13 fit sites near Parkville and Arden (none near Anzac was in the fit)
+  moves the figure on bake23's loads from 1.49 to 1.43, and leaves the other 123 sites' score as it was. Decided:
+  a site within 400 m of an entrance of a station the model lacks stays out of the fit, under a rule naming the
+  stations (Parkville, Arden, Anzac) in parameters.json. Town Hall and State Library are not named: their riders were
+  at Flinders Street and Melbourne Central, which the model has.
+- The pair's code is keyed by a digest of the model's code, which identifies what ran even from an archive.
+- Round fourteen is with the reviewer.
+- N's city9 (ab65d14, 358 tests) carries the corner rule and the two mends:
+  - every join from a passage to an entrance has the tunnel flag;
+  - no join goes to a piece on a station's paid side closed by the map's gates, which covers 35 of Sydney's stations
+    and 6 of Melbourne's, Flinders Street and Southern Cross among them.
+  I am rebaking it here from an archive.
+- C found why the Southern Cross Bridge count read as a crossing: any line name containing "cross" was taken for a
+  crossing (ef96940). The live map's adapter has the same rule, so the live counter's panel says crossing too. To C:
+  mend the adapter's copy. That is a visible change, to be told to Viveka before it is deployed.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
