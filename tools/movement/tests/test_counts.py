@@ -93,5 +93,22 @@ class CountsTest(unittest.TestCase):
         self.assertEqual(C.week_means(plain)[0], plain['weekday'])
 
 
+class LineKind(unittest.TestCase):
+    """What a count line is drawn across, read from the City's CountLineName."""
+
+    def setUp(self):
+        import counts_melbourne as M
+        self.kind = M.line_kind
+
+    def test_southern_cross_is_a_place_not_a_crossing(self):
+        # countlineid 49131, sensor 943: the City names it a path; its year has no car, van, bus or truck
+        self.assertEqual(self.kind('S11_SouthernCrossBridge_path_bn003'), 'path')
+
+    def test_crossings_are_still_crossings(self):
+        self.assertEqual(self.kind('S28_FlindersSt_crossing_LHS_bn003'), 'crossing')
+        self.assertEqual(self.kind('S27_AlbertSt_corssing_west_bn003'), 'crossing')
+        self.assertEqual(self.kind('S26_SwanstonSt_road_crossing_bn003'), 'crossing')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -208,6 +208,13 @@ describe('count lines, by name and place', () => {
     expect(lineKind('s1_SouthbankPromenade_bn001')).toBe('path');
     expect(lineKind('S3_RoyalPark_North_bn003')).toBe('other');
   });
+  it("keeps the Southern Cross Bridge line on the path the City's CountLineName gives it, not on a crossing", () => {
+    // countlineid 49131, sensor 943, 'S11_SouthernCrossBridge_path_bn003': Southern Cross is the bridge's name
+    const t = table('melbourne').sites.filter((s) => s.id.startsWith('com-transport-activity-counts:49131:'));
+    expect(t.map((s) => [s.mode, s.on])).toEqual([['ride', 'path'], ['walk', 'path']]);
+    const lines = table('melbourne').sites.filter((s) => s.id.startsWith('com-transport-activity-counts:'));
+    expect(lines.filter((s) => s.on === 'crossing' && /cross/i.test(s.name) && !/crossing|corssing/i.test(s.name)).map((s) => s.id)).toEqual([]);
+  });
   it('writes the name as words', () => {
     expect(lineName('S30_SwanstonSt_path_LHS_bn003')).toBe('Swanston St, path, LHS');
     expect(lineName('S07_LaTrobeSt_East_Crossing_bn003')).toBe('La Trobe St, East, Crossing');
