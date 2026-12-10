@@ -3045,6 +3045,41 @@ Melbourne's riding, which stands as laid. I reran the 294 tests from an archive 
 finds its parameters.json good. The reviewer has it after bake24 (review-m3/r18), first to find any input on which the
 Python copy and checkParameters disagree.
 
+**The review of round seventeen, bake24 and round eighteen, decided** (11 December 2026, 12:34 am). The findings are in
+review-m3/r17/findings-round17.txt and r18/findings-round18.txt.
+
+- **A third of Flinders Street's riders start at Town Hall Station's entrance.** The model joins a train station at up to
+  twelve nodes marked as any station's within 400 m (`loads.stop_joins`), not at the doors the bake lists for that station
+  in stations.json. The model has none of the Metro Tunnel's stations, so Town Hall's Swanston Street entrance, 77 m north
+  of the station across Flinders Street, takes 42,266 walks a weekday (33.5%), and Federation Square's entrance 4.7%. Each
+  door is free to start from, so the main entrance under the clocks carries none: every destination is nearer some other
+  door. The Elizabeth Street end has no door at all, though its subway's gates count 10,734 a weekday. 83% of the riders
+  begin north of Flinders Street without crossing it, so Flinders St (South), the station's own footpath, has 74 of them
+  against 11,514 counted. The station's patronage is from 2024–25, before the tunnel opened, so its riders used its own
+  doors. I confirmed the rule in the code and that the model has no Town Hall Station.
+  **Decided:** a station's riders leave by its own doors, the nodes stations.json lists for it. The 400 m rule stays only
+  for a station with no entry, named in the report. A door is not free: a rider pays for the walk from the platforms to
+  it. M proposes how, and measures the split on bake24's loads against the counts at the doors before anything is baked.
+  N lists Flinders Street's doors against the 22 entrances they come from, and says why the Elizabeth Street end has none.
+- **Walks that are not a station's riders cross gated paid sides (item d).** Parramatta's paid side carries 8,367 a
+  weekday, 7,670 of them bus riders; Blacktown's 5,268; Flinders Street's Elizabeth Street Subway 4,608, while the public
+  walkway beside it has 108 of its 15,785 counted; West Ryde's concourse 2,329; Southern Cross's 1,357. Wynyard's carries
+  2,053 of Circular Quay's riders.
+  **Decided:** no routed walk crosses a paid side. Riders begin and end at doors outside the gates, so nobody needs those
+  links. N proposes how the tile marks a paid side's links, for closed and open stations alike, and measures it on city11.
+  M's walking graph then leaves the marked links out. This is a change to the contract, so it is recorded here when made.
+- **Bake24's numbers reproduce:** the figures, the kept rule's verdicts, the tied counts and the commuters' 16.7% (good to
+  about 0.6 points on VISTA's 813 records).
+- **The bound's tenth holds.** It stops only Melbourne's riding, on both seeds; from 5% up the seeds agree, and at 1% they
+  split. Running round eighteen's fit stage on bake24's loads changes nothing else.
+- **Round seventeen's key is sound.** Two of 22 mutants survive (V7, E5); M adds tests for them.
+- **Round eighteen's Python copy of checkParameters disagrees with it on 31 of 70 odd inputs**, none of them in the file:
+  NaN and Infinity, a byte-order mark, weather as an object, shares as strings. **Decided:** the run checks a parameters
+  file with the contract's own validate.ts. It writes to a temporary file with NaN refused, has validate.ts read it, and
+  only then puts it in place. One checker, so the two can't drift apart.
+- Bake25 waits for these mends. City11 is still baking; the paid sides' mark will make a twelfth network, and bake25 runs
+  on it.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
