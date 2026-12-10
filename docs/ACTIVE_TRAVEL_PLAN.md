@@ -3008,6 +3008,34 @@ tests from an archive of 354e14c: 373 bake tests and the page's 24 movement test
   city10 by id and traces any that still differ.
 - City11 bakes after bake24.
 
+**Bake24, checked** (10 December 2026, 11:53 pm). M wrote round sixteen (9c4337a) on city10, both seeds afresh in both cities (hand-over e8bdb7a). I reran check_write on all four writes and they pass.
+- **The figures hold.** Melbourne's seeds find 1.585 and 1.588 walks a person, and the kept 1.6 stays (bake23 wrote 1.5).
+  Sydney's find 0.782 and 0.772, and 0.7 stays, 0.006 inside the kept rule's band.
+- The seeds tie the same links in both cities and both modes.
+- **Flinders Street's corner and City Square are mended.** On city10 the tunnel link at the station's Swanston Street
+  corner carries nothing (51,164 on bake23), and City Square's steps carry only their count. But Flinders St (South),
+  counted at 11,514, falls from 12,423 to 4,649. The station's 12 doors carry 124,047 walks to trains a weekday, 42,375 of
+  them at a node about 80 m north of the station across Flinders Street. The reviewer is to place each door on the map.
+- **Commuters counted twice** are 16.7% of the people present. Counted once, Melbourne's rate would read 1.90 rather than
+  1.585. This goes to Viveka with the sentence sheet.
+- **A breach of the contract, never merged.** Since round fourteen (352158e) the model's branch writes
+  `model.stationsMissing.melbourne` as an assumed value that is not null. validate.ts refuses it, and the page's
+  `parameters()` would throw, so the walking and riding layers would fail to start. The plan branch's and `sydney`'s
+  parameters files validate. **Decided:** M mends it as proposed, with the value null and the stations and reach as the
+  fallback. Every run now validates the parameters.json it writes and fails on a breach, and my checks of a write
+  include it.
+- **Decided: a scale within 10% of its bound stands at it** (BOUND_EPS = log 1.1; it was a millionth in logs). Bake24 wrote
+  Melbourne's riding fitted because recreation lay 0.1% inside four times its laid level. Work lay just inside a quarter
+  too (×0.252 and ×0.262), and recreation ×3.996 and ×3.930. The two seeds differ by up to 4.7% in a scale that near its
+  bound, so a narrower margin lets the seed choose the form. The laid model also does better at the 82 sites held out of
+  riding's fit (rms log 1.196 against 1.329). Under the margin Melbourne's riding stands as laid, at 1.41 times the
+  survey's kilometres rather than 2.36, as on bake23. M lists every fitted scale's distance from its bound first, and
+  stops if the margin would stop any other form.
+- The branch carries the next bake's parameters.json once mended; bake23's stays in M's notes.
+- Round eighteen is those two mends. Bake25 is rounds seventeen and eighteen on city11, after city11 is merged and the
+  reviewer's findings on bake24 are in. N began baking city11 at the end of bake24. The reviewer has round seventeen and
+  bake24 (review-m3/r17), with the doors, the paid sides' through walks (item d) and the margin to judge.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
