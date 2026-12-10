@@ -85,11 +85,16 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    within 150 m is dropped where the station keeps another; a stop's or wharf's never lies there. A station's doors are the
    entrances of its own stop area in the map (`public_transport=stop_area`, its own where one of the area's names agrees
    with the station's): an entrance of the list that the map's stop areas give only to another station (or to one being
-   built) is left out, and the station takes no node standing on one. A node stays on two stations' lists only where the
+   built) is left out, and the station takes no node standing on one. Its own stop area's entrances that the list lacks
+   are doors too, each at its own node where that is on the walking network, else where its way meets the network (not
+   one a corridor alone reaches, from inside a building). An entrance the map tags as under construction, disused or
+   proposed (`construction:railway=subway_entrance`, `railway=proposed` with `proposed=subway_entrance`, ...) is no door,
+   whoever's list it is on. A node stays on two stations' lists only where the
    map gives it to both; where it gives it to neither, on the list of the station whose platforms lie nearest. A train
    station's entry also carries `"platforms"`, a list of lines `[[east, north], ...]` in the tiles' metres (east as the
-   tiles' east, north as minus their south), to a tenth of a metre: the platforms of its paid side, each an open
-   platform's own walked ways or else the map's outline (or line) of the platform. Light rail's platforms are no
+   tiles' east, north as minus their south), to a tenth of a metre: each of its platforms as the map draws it, its outline
+   (closed: the first point repeated last) or its line, a platform its own stop area holds, or else one named for it; the
+   walked ways on a platform stand in only where the map draws neither. Light rail's platforms are no
    station's, and a stop or wharf has none. A reader that ignores it sees the entry as before. Every node it lists is
    marked in the tiles as its entry's kind (a station's entrance, a stop, a wharf) unless the network had marked it
    already, so a pulse may start at any marked node an entry lists. Where a piece of the network holding a station's door

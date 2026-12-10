@@ -1,11 +1,15 @@
-"""STOP_AREAS, PLATFORM_LINES and STATION_AISLE (tools/bake/paths.py, 11 December 2026, round 27) on made-up stations.
+"""STOP_AREAS, PLATFORM_LINES and STATION_AISLE (tools/bake/paths.py, 11 December 2026, round 27), and round 28's AREA_DOORS
+and DEAD_DOORS, on made-up stations.
 
 A station's doors are the entrances of its own stop area: Gadigal's list in S names an entrance the map's stop areas give
 Town Hall alone, so Gadigal leaves it out, and takes no node standing on it. A node on two stations' lists stays only on the
 lists of those the map gives it to; where it gives it to none, on the list of the station whose platforms lie nearest. Each
-train station's platforms go into stations.json as lines: an open platform as its own walked ways, any other as drawn; light
-rail's as no station's. A piece of the walking network holding a station's door, cut off but for a parking aisle and a
-driveway, is joined along them. Needs numpy, shapely and scipy (the bake's Python)."""
+train station's platforms go into stations.json as lines, as the map draws them, open or closed (round 28), the walked ways
+on one only where it has no drawing; light rail's as no station's; a platform a stop area holds is its station's, and a
+station's own stop area adds the platforms the mark does not read. A piece of the walking network holding a station's
+door, cut off but for a parking aisle and a driveway, is joined along them. A station's own stop area's entrance that S's
+list lacks is a door, at the node where its way meets the walking network; an entrance the map tags as under construction,
+disused or proposed is none. Needs numpy, shapely and scipy (the bake's Python)."""
 import os, sys, unittest
 from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -36,7 +40,7 @@ def quiet(): return mock.patch.object(paths, 'log', lambda *a: None)
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Names(unittest.TestCase):
-    def test_the_bake_has_them_on(s): s.assertTrue(paths.STOP_AREAS and paths.PLATFORM_LINES and paths.STATION_AISLE)
+    def test_the_bake_has_them_on(s): s.assertTrue(paths.STOP_AREAS and paths.PLATFORM_LINES and paths.STATION_AISLE and paths.AREA_DOORS and paths.DEAD_DOORS)
 
     def test_station_name(s):
         s.assertEqual(paths.station_name('Caulfield railway station, Sir John Monash Drive, Caulfield East'), 'caulfield')
@@ -86,7 +90,7 @@ class Doors(unittest.TestCase):
         _, (at, held, _) = s.owners()
         with quiet(): rows, rep, _ = paths.place_stations(s.entries, s.keys, s.xy, s.kind, {}, owners_at=at, held=held)
         s.assertEqual(rows[0]['nodes'], [1, 4])
-        s.assertGreaterEqual(rep['nodes passed over: on an entrance the map gives another stop area'], 1)
+        s.assertGreaterEqual(rep['nodes passed over: on an entrance of another stop area, or one not open'], 1)
 
     def test_without_the_map_as_before(s):
         with quiet(): rows, _, _ = paths.place_stations(s.entries, s.keys, s.xy, s.kind, {})
@@ -130,17 +134,18 @@ class Platforms(unittest.TestCase):
                    platforms=[(box(*P(0, 0), *P(100, 8)), None, 'Alpha', False, True, False, [P(0, 0), P(100, 0), P(100, 8), P(0, 8), P(0, 0)]),
                               (box(*P(0, 100), *P(100, 108)), '0', 'Beta', False, True, False, None),
                               (box(*P(200, 0), *P(300, 8)), None, 'Gamma', True, True, False, None),
-                              (box(*P(120, 100), *P(180, 108)), None, 'Delta', False, True, False, None)])
+                              (box(*P(120, 100), *P(180, 108)), None, 'Delta', False, True, False, [P(120, 100), P(180, 100), P(180, 108), P(120, 108), P(120, 100)])])
         s.ways = {0: ('gates', None), 1: ('street', [[(*P(10, 104),), (*P(50, 104),)]]), 3: ('no seed', None)}
 
-    def lines(s, extra=()):
-        with mock.patch.dict(paths.PLATFORM_WAYS, s.ways, clear=True): return paths.platform_lines(s.entries, s.P, extra)
+    def lines(s, extra=(), own=None, held=None):
+        with mock.patch.dict(paths.PLATFORM_WAYS, s.ways, clear=True): return paths.platform_lines(s.entries, s.P, extra, own, held)
 
-    def test_closed_as_drawn_open_as_walked(s):
+    def test_as_drawn_open_or_closed_walked_only_where_not_drawn(s):
         out, rep = s.lines()
-        s.assertEqual(out['a'][0], [[500.0, 500.0], [600.0, 500.0], [600.0, 508.0], [500.0, 508.0], [500.0, 500.0]])
-        s.assertEqual(out['b'][0], [[510.0, 604.0], [550.0, 604.0]])   # Beta's open platform: its walked way
-        s.assertEqual(rep['platforms: their own walked ways (open)'], 1)
+        s.assertEqual(out['a'][0], [[500.0, 500.0], [600.0, 500.0], [600.0, 508.0], [500.0, 508.0], [500.0, 500.0]])   # open, as drawn
+        s.assertEqual(out['b'][0], [[510.0, 604.0], [550.0, 604.0]])   # Beta's, with no drawing: its walked way
+        s.assertEqual(rep['platform lines: the walked ways on them, the map drawing neither'], 1)
+        s.assertEqual(rep['platform lines: as the map draws them'], 2)
 
     def test_light_rail_none_a_train_platform_named_for_a_stop_goes_to_the_station(s):
         out, rep = s.lines()
@@ -149,9 +154,98 @@ class Platforms(unittest.TestCase):
         s.assertNotIn('w', out); s.assertEqual(sum(len(v) for v in out.values()), 3)   # Gamma's light rail platform no one's
 
     def test_drawn_as_a_relation(s):
-        rel = (box(*P(0, 10), *P(100, 18)), None, 'Alpha', False, False, False, [P(0, 10), P(100, 10), P(100, 18), P(0, 10)])
-        out, rep = s.lines([rel])
-        s.assertEqual(len(out['a']), 2); s.assertEqual(rep['stations with platforms drawn as relations, which the mark does not read'], ['Alpha Station'])
+        rel = (box(*P(0, 10), *P(100, 18)), None, 'Alpha', False, False, False, [P(0, 10), P(100, 10), P(100, 18), P(0, 10)], ('r', 9))
+        out, rep = s.lines([rel, rel])   # two parts of one relation: both lines
+        s.assertEqual(len(out['a']), 3); s.assertEqual(rep['stations with platforms drawn as relations, which the mark does not read'], ['Alpha Station'])
+
+    def test_a_stop_area_decides(s):   # Delta's platform, held by Alpha's area: Alpha's; Alpha's, held by an area of no station: none's
+        s.P['platforms'] = [pl + (('w', i),) for i, pl in enumerate(s.P['platforms'])]
+        out, rep = s.lines(held={('w', 3): 'a', ('w', 0): None})
+        s.assertEqual(len(out['a']), 1); s.assertEqual(out['a'][0][0], [620.0, 600.0])
+        s.assertEqual(rep["platforms: a stop area of no listed station holds them"], 1)
+
+    def test_a_stations_own_area_adds_what_the_mark_does_not_read_once(s):
+        s.P['platforms'] = [pl + (('w', i),) for i, pl in enumerate(s.P['platforms'])]
+        own = {'a': [(('w', 0), [[P(0, 0), P(100, 0)]]), (('w', 7), [[P(0, 20), P(100, 20)]])]}
+        out, rep = s.lines(own=own)
+        s.assertEqual(len(out['a']), 2); s.assertEqual(out['a'][1], [[500.0, 520.0], [600.0, 520.0]])
+        s.assertEqual(rep["platform lines: from the station's own stop area alone"], 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class NotOpen(unittest.TestCase):
+    def test_entrance_dead(s):
+        d = paths.entrance_dead
+        s.assertEqual(d({'railway': 'train_station_entrance', 'construction:railway': 'subway_entrance'}), 'construction:railway=subway_entrance')
+        s.assertIsNone(d({'railway': 'subway_entrance', 'construction:railway': 'subway_entrance'}))   # built, the prefix left over
+        s.assertEqual(d({'railway': 'proposed', 'proposed': 'subway_entrance'}), 'railway=proposed')
+        s.assertIsNone(d({'railway': 'proposed', 'proposed': 'station', 'name': 'Mulgrave'}))   # a station, not an entrance
+        s.assertEqual(d({'was:railway': 'subway_entrance'}), 'was:railway=subway_entrance')
+        s.assertEqual(d({'disused:entrance': 'main'}), 'disused:entrance=main')
+        s.assertIsNone(d({'railway': 'subway_entrance', 'entrance': 'main'}))
+
+    def test_left_out_whoever_lists_it_and_no_node_on_it(s):
+        entries = [station('M', 'Martin Place Station', 0, 10, [(0, 0), (100, 0)])]
+        keys = np.array([1, 2, 3], np.int64); xy = np.array([P(0, 0), P(100, 0), P(102, 0)], float); kind = np.array(['station', 'station', None], dtype=object)
+        dead = [(*P(100, 0), 14244763943, 'construction:railway=subway_entrance', 'Tunnel')]
+        with quiet(): rows, rep, _ = paths.place_stations(entries, keys, xy, kind, {}, dead=dead)
+        s.assertEqual(rows[0]['nodes'], [1]); s.assertEqual(rep['entrances left out: the map tags them not open'], 1)
+        entries[0]['entrances'][1] = ll(103, 4)   # S's entrance 5 m off it: kept, but neither node within 3.5 m of it taken
+        with quiet(): rows, rep, _ = paths.place_stations(entries, keys, xy, kind, {}, dead=dead)
+        s.assertEqual(rows[0]['nodes'], [1])
+
+    def test_rail_platform(s):
+        r = paths.is_rail_platform
+        s.assertTrue(r({'railway': 'platform', 'train': 'yes'})); s.assertTrue(r({'public_transport': 'platform', 'subway': 'yes'}))
+        s.assertFalse(r({'railway': 'platform', 'light_rail': 'yes'})); s.assertFalse(r({'public_transport': 'platform', 'highway': 'bus_stop', 'bus': 'yes'}))
+        s.assertFalse(r({'railway': 'platform', 'tram': 'yes'})); s.assertFalse(r({'public_transport': 'platform'}))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class AreaDoors(unittest.TestCase):
+    """Wynyard at (0, 10), S listing its entrance at (0, 0), node 1 on it. Its stop area also holds entrances 101 at (200, 0),
+    reached along the map's way 101 - 102 (200, 20) - 103 (230, 20), node 2 at (230, 20); and 104 at (400, 0), on no way."""
+    def setUp(s):
+        from scipy.spatial import cKDTree  # noqa: F401
+        s.entries = [station('W', 'Wynyard Station', 0, 10, [(0, 0)])]
+        s.areas = [(9, ['Wynyard'], {'train'}, [P(0, 0), P(200, 0), P(400, 0)], [100, 101, 104], [])]
+        s.keys = np.array([1, 2], np.int64); s.xy = np.array([P(0, 0), P(230, 20)], float)
+        pos = {101: P(200, 0), 102: P(200, 20), 103: P(230, 20)}
+        s.ways = ({101: [(102, 20.0)], 102: [(101, 20.0), (103, 30.0)], 103: [(102, 30.0)]}, pos)
+        s.rows = [{'id': 'W', 'nodes': [1]}]; s.at = [('station', [0])]
+
+    def test_door_along(s):
+        from scipy.spatial import cKDTree
+        adj, pos = s.ways
+        s.assertEqual(paths.door_along(101, adj, pos, cKDTree(s.xy)), (1, 50.0, [101, 102, 103]))
+        s.assertIsNone(paths.door_along(101, adj, pos, cKDTree(s.xy), reach=40.0))
+        s.assertIsNone(paths.door_along(101, adj, pos, cKDTree(s.xy), ok=lambda j: j != 1))
+
+    def test_added_where_its_way_meets_the_network(s):
+        own = paths.area_owners(s.areas, s.entries); s.assertEqual(own, ['W'])
+        with quiet(): rep = paths.area_doors(s.entries, s.rows, s.at, s.keys, s.xy, s.areas, own, ways=s.ways)
+        s.assertEqual(s.rows[0]['nodes'], [1, 2]); s.assertEqual(s.at[0], ('station', [0, 1]))
+        r = rep["stations' own stop areas' entrances S lacks"]
+        s.assertEqual(r["stop areas' entrances S lacks: added as doors"], 1)
+        s.assertEqual(r["stop areas' entrances S lacks: no walking node along the map's ways (a corridor's, or none)"], 1)
+        one = rep["stations' own stop areas' entrances S lacks, one by one"]
+        s.assertEqual([(d['entrance'], d['node'], d.get('m')) for d in one], [('n101', 2, 50.0), ('n104', None, None)])
+
+    def test_not_an_entrance_on_a_corridor_alone(s):
+        own = paths.area_owners(s.areas, s.entries)
+        with quiet(): rep = paths.area_doors(s.entries, s.rows, s.at, s.keys, s.xy, s.areas, own, ways=s.ways + ({101},))
+        s.assertEqual(s.rows[0]['nodes'], [1])
+        s.assertEqual(rep["stations' own stop areas' entrances S lacks"]["stop areas' entrances S lacks: on a corridor alone, not added"], 1)
+
+    def test_never_a_node_a_paid_side_cuts_off(s):
+        own = paths.area_owners(s.areas, s.entries)
+        with quiet(): paths.area_doors(s.entries, s.rows, s.at, s.keys, s.xy, s.areas, own, ways=s.ways, avoid=np.array([False, True]))
+        s.assertEqual(s.rows[0]['nodes'], [1])
+
+    def test_an_area_of_platforms_alone_placed_by_them(s):
+        areas = [(9, ['Wynyard'], {'train'}, [], [], [('w', 5)])]
+        s.assertEqual(paths.area_owners(areas, s.entries), [None])
+        s.assertEqual(paths.area_owners(areas, s.entries, {9: P(0, 30)}), ['W'])
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
