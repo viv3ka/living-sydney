@@ -2860,6 +2860,35 @@ review-m3/r13. I reran its look at the joins and the trip ends' joins, and got t
   test, and still corrects the week, since its count is an observation. 252 tests. The rule and the merge are added
   to round fourteen's review.
 
+**Round fourteen reviewed: the joins' mend falls short; city10 to come** (5:00 pm). The reviewer's findings are in
+review-m3/r14. I reran the joins in Melbourne, the order of runs and the digest, and got the same results.
+- **The trip-end mend cures neither load.** It reads the tunnel flag, and links the bake laid below the street carry
+  none: Town Hall's 2 to 3 m connectors at the foot of its escalators, and city8's joins from a passage to an entrance.
+  Their nodes pass as the street's. There is a second cause at Flinders Street: the model adds each stop's alightings to
+  its cell, so the station's 63,679 riders start at the corner cell's nearest nodes. One of those is the buried end of
+  the 32 m join, which still carries 72,147 a weekday at bake23's scale. City Square's steps still carry their ×5.5.
+- To M (round fifteen):
+  - a stop's riders start their walks about a centre at the stop's own joins: a station's marks, a tram or bus stop's
+    join;
+  - a station's marks, which are entrances, keep their joins at any level. The mend had dropped Edmondson Park's and
+    Mount Kuring-gai's;
+  - a camera is held out whole if any of its lines is within the reach;
+  - tests for the eleven surviving mutants.
+- To N: the tunnel flag says a link is below the street. Every walking link with both ends below carries it, whether
+  mapped or laid by the bake. Steps and lifts up to the street carry none. Measured first, then baked as city10.
+  City9 is kept to compare against. Bake24 runs on city10.
+- **The order of runs holds in ten of twelve orders.** It fails two ways, both through inputs the code's digest does not
+  see. Decided:
+  - the pair's key reads the code as syntax without comments or docstrings, plus the compiled sums, the tiles' reader,
+    the city's frame, the count files and parameters.json's settings;
+  - a pair is closed once written;
+  - seed 2 records the figure and pulls together or not at all.
+- **The rule for stations the model lacks is sound.** Its 38 entrances are all within 1 m of a mapped or timetabled one.
+  Holding a site out touches only the fit, the knots and the tests. The 25 held-out walking counts still correct the
+  week, putting back about 0.9 million walks a weekday where the model has no station.
+- The Southern Cross Bridge's riding count stays out of the fit (it is matched in part to a street) and changes nothing
+  there.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
