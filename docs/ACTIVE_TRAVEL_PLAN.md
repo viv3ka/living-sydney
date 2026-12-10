@@ -3143,7 +3143,8 @@ M built C2 (98b1cdd, tests 1671b34, hand-over ca324ca): each door costs the stra
 I reran the 310 tests from an archive and they pass. M's item 5, leaving marked links out of the walking graph, waits for
 city12. Bake25 is rounds seventeen to nineteen with item 5, on city12.
 
-Sydney's city11 rebaked here from the archive matches N's byte for byte (56e2861ddf); Melbourne's is still baking.
+City11 rebaked here from an archive of 354e14c matches N's byte for byte in both cities (Sydney 56e2861ddf,
+Melbourne b38f12ed80), and is merged at d28c007.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
