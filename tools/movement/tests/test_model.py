@@ -5498,6 +5498,11 @@ class RoundEighteen(unittest.TestCase):
                  'value and fallback': lambda d: at(d, leaf).__setitem__('fallback', 1.3),
                  'rhythm': lambda d: d['rhythms']['commuter']['weekday'].__setitem__('value', [1 / 23] * 23),
                  'rhythm sum': lambda d: d['rhythms']['retail']['weekend'].__setitem__('value', [0.05] * 24),
+                 'rhythm sum near': lambda d: d['rhythms']['retail']['weekend']['value'].__setitem__(0, d['rhythms']['retail']['weekend']['value'][0] + 0.005),
+                 'pending, no fitBy': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w'}),
+                 'pending as asked': lambda d: at(d, leaf).update({'standing': 'pending', 'value': None, 'why': 'w', 'fitBy': 'M'}),
+                 'null, fallback null': lambda d: at(d, leaf).update({'value': None, 'why': 'w', 'fallback': None}),
+                 'value, fallback null': lambda d: at(d, leaf).__setitem__('fallback', None),
                  'weather': lambda d: d['weather'][0].__setitem__('mode', 'drive'), 'weather rows': lambda d: d['weather'][1].__setitem__('rows', []),
                  'weather when': lambda d: d['weather'][2].pop('when'),
                  'section': lambda d: d.pop('arrival'), 'section empty': lambda d: d.__setitem__('week', {}),
@@ -5515,7 +5520,7 @@ class RoundEighteen(unittest.TestCase):
             if msg != 'a good parameters file': got[p].append(msg)
         self.assertEqual(r.returncode, 1, r.stderr)
         for name, (p, d) in files.items(): self.assertEqual(Pm.breaches(d), got[p], name)
-        self.assertEqual(sorted(n for n, (p, _) in files.items() if not got[p]), ['F, no value', 'as it is', 'section empty', 'standings kept apart'])     # an empty object is truthy
+        self.assertEqual(sorted(n for n, (p, _) in files.items() if not got[p]), ['F, no value', 'as it is', 'null, fallback null', 'pending as asked', 'section empty', 'standings kept apart'])     # an empty object is truthy, a null fallback defined
 
     def test_the_stations_missing_are_read_as_the_contract_uses_a_value(self):
         """params.stations_missing reads the value where there is one and the fallback where the value is null, as the
@@ -5531,6 +5536,8 @@ class RoundEighteen(unittest.TestCase):
         self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [x], 'reach': 250}}), (([x], 250), ([], None)))
         self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S'}), (([y], 300), ([], None)))
         self.assertEqual(put(base | {'value': None, 'standing': 'assumed', 'fallback': {'stations': [], 'reach': 250}}), (([], None), ([], None)))
+        self.assertEqual((Pm.use({'value': 2, 'fallback': 3}), Pm.use({'value': None, 'fallback': 3}), Pm.use({'value': 0, 'fallback': 3}), Pm.use({'value': None})), (2, 3, 0, None))     # value ?? fallback ?? null
+        self.assertEqual(put(base | {'value': {'stations': [y], 'reach': 300}, 'standing': 'S', 'fallback': {'stations': [x], 'reach': 250}}), (([y], 300), ([], None)))     # a file the contract refuses, read as use reads it
 
     def test_a_write_that_would_break_the_contract_is_refused(self):
         """Item 1: a run that writes parameters.json checks what it would write by the contract's rules and stops on a
