@@ -164,6 +164,19 @@ BELOW_FLAG = True              # on (10 December, round 21): the tunnel flag say
                                # does a way under cover on a negative layer with no tunnel tag and no level tag (a road or path
                                # under a building). A way up (a level from below to 0 or over) and a join from below to the street
                                # carry none. Flags the map gives a way already are kept
+COVER_INSIDE = True            # on (10 December, round 22, for city11): for BELOW_FLAG a `covered` tag puts a way under cover only
+                               # where COVER_SHARE or more of it lies inside a building's outline (S['COVER_IN'], `covered_inside`).
+                               # A way tagged covered under a bridge, a viaduct or a higher way is at the street (city10 flagged 30
+                               # such ways in Sydney, the Western Distributor's ramp under its viaducts among them). `indoor` puts
+                               # a way under cover wherever it lies
+COVER_SHARE = 0.5              # the share of a covered way's length that lies inside buildings' outlines for COVER_INSIDE to keep it
+PASSAGE_STREET = True          # on (10 December, round 23, for city11): a building's passage at the street (`street_passage`:
+                               # tunnel=building_passage with no level tag or one wholly 0 or over) carries no tunnel flag, whatever
+                               # its layer: the flag says only that a link is below the street. In city10 it had the flag from its
+                               # tag: 470 links in Sydney (9.35 km), 112 in Melbourne (2.43 km)
+COVERED_BIT = True             # on (10 December, round 23, for city11): byte 2's bit 6, "covered at the street" (`covered_street`),
+                               # on every link without the tunnel flag of a way under cover: a building's passage at the street, or
+                               # a way tagged covered or indoor. Nothing on the page or in the model reads it yet
 BELOW_JOINS = ('l', 'k', 's', 'b', 'm', 'a')   # the bake's joins and connectors (sources), which take their level from their ends
 PAID_WALK = ('footway', 'steps', 'corridor', 'pedestrian', 'path', 'elevator', 'platform', 'cycleway', 'living_street')
 PAID_NEAR = 600.0              # metres about a train's platform within which the map's walked ways are read for the walk
@@ -330,10 +343,97 @@ def negative(v):
 def under_cover(t): return t.get('indoor') not in (None, 'no') or t.get('covered') not in (None, 'no')
 
 
+def cover_below(t, oid):
+    """Whether a way (its tags, t, and id) is under cover for BELOW_FLAG: indoor, or covered and, with COVER_INSIDE, one of
+    the ways `covered_inside` found half or more inside a building's outline (S['COVER_IN'])."""
+    if t.get('indoor') not in (None, 'no'): return True
+    if t.get('covered') in (None, 'no'): return False
+    return not COVER_INSIDE or oid in (S.get('COVER_IN') or ())
+
+
+def street_passage(t):
+    """A building's passage at the street: tunnel=building_passage with no level tag or one wholly 0 or over (PASSAGE_STREET)."""
+    if t.get('tunnel') != 'building_passage': return False
+    lv = levels_of(t.get('level'))
+    return lv is None or min(lv) >= 0
+
+
+def under_roof(t):
+    """A way under cover by its tags, for COVERED_BIT: a building's passage at the street, or covered or indoor."""
+    return street_passage(t) or t.get('covered') not in (None, 'no') or t.get('indoor') not in (None, 'no')
+
+
+def covered_street(tiles):
+    """COVERED_BIT: `covered` on every link of {tile: [link]} (after `below_street`, before twins are dropped) of a way under
+    cover by its tags (`under_roof`) that carries no tunnel flag; a flagged link is below the street, not covered at it.
+    -> a report: links and km by kind"""
+    TL = {r[16][0]: r[16][1] for r in S['road']}; rep = collections.Counter()
+    for ls in tiles.values():
+        for a in ls:
+            a['covered'] = False
+            if a['tunnel'] or a['src'][0] not in ('f', 'r', 'x', 'j', 'c', 'w'): continue
+            t = TL.get(a['src'][1])
+            if t is None or not under_roof(t): continue
+            a['covered'] = True; q = np.asarray(a['line'], float)
+            k = 'a passage' if street_passage(t) else 'indoor' if t.get('indoor') not in (None, 'no') else 'covered'
+            rep[f"covered at the street, {k}, {a['kind']}"] += 1
+            rep[f"covered at the street, {k}, {a['kind']}, km"] += float(np.hypot(np.diff(q[:, 0]), np.diff(q[:, 2])).sum()) / 1000
+    rep = {k: round(v, 3) if isinstance(v, float) else v for k, v in sorted(rep.items())}
+    log('covered at the street:', rep); return rep
+
+
+def covered_only(t, ly):
+    """A way that only its covered tag can put below the street: covered and not indoor, on a negative layer, with no tunnel
+    tag and no level tag."""
+    return (t.get('covered') not in (None, 'no') and t.get('indoor') in (None, 'no') and t.get('tunnel') in (None, 'no')
+            and levels_of(t.get('level')) is None and negative(ly))
+
+
+def covered_inside(GEO, road):
+    """COVER_INSIDE: the ids of the ways of road (S['road']) that `covered_only` takes and that lie COVER_SHARE or more inside
+    buildings' outlines: the areas of the city's OpenStreetMap extract (GEO/osm/city.osm.pbf) tagged building, but
+    building=roof (a roof with no walls: an awning or a canopy over a way at the street). -> set"""
+    cand = [(r[16][0], r[0]) for r in road if covered_only(r[16][1], r[5])]
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not cand: return set()
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, '- no covered way is inside a building'); return set()
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    T = STRtree([g for _, g in cand]); near = set()   # cells of 0.005 degrees within two of a candidate's: a building's
+    for _, g in cand:                                     # first node there may reach it
+        lo, la = G_.inv(*shapely.get_coordinates(g).T)
+        for i in range(int(math.floor(np.min(lo) / 0.005)) - 2, int(math.floor(np.max(lo) / 0.005)) + 3):
+            for j in range(int(math.floor(np.min(la) / 0.005)) - 2, int(math.floor(np.max(la) / 0.005)) + 3): near.add((i, j))
+    fab = osmium.geom.WKBFactory(); bl = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if not o.is_area() or o.tags.get('building') in (None, 'no', 'roof'): continue
+        try:
+            n = next(iter(next(iter(o.outer_rings()))))
+            if (math.floor(n.lon / 0.005), math.floor(n.lat / 0.005)) not in near: continue
+            g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
+        except Exception: continue
+        if not g.is_valid: g = g.buffer(0)
+        if not g.is_empty and len(T.query(g, predicate='intersects')): bl.append(g)
+    out = inside_ways(cand, bl)
+    log('covered ways on a negative layer:', len(cand), '; half or more inside a building:', len(out)); return out
+
+
+def inside_ways(cand, bl):
+    """The ids of the ways of cand ([(id, line)]) whose length lies COVER_SHARE or more inside the outlines bl."""
+    if not bl: return set()
+    BT = STRtree(bl); out = set()
+    for oid, g in cand:
+        k = BT.query(g, predicate='intersects')
+        if len(k) and g.length and g.intersection(shapely.union_all([bl[i] for i in k])).length >= COVER_SHARE * g.length: out.add(oid)
+    return out
+
+
 def below_street(tiles):
     """BELOW_FLAG: the tunnel flag on every link below the street, in {tile: [link]} as `finish` makes them, before twins
     are dropped. A way is below the street by its levels: a level tag wholly under 0 (`below`), or, where it has no level
-    tag, a negative layer with a tunnel tag or under cover (indoor or covered); a level tag of 0 or over puts it at the
+    tag, a negative layer with a tunnel tag or under cover (`cover_below`: indoor, or covered and inside a building); a
+    level tag of 0 or over puts it at the
     street, whatever its layer. (1) The links of a way under cover on a negative layer, with no tunnel tag and no level tag,
     take the flag. (2) Each walking link is then one of: below (flagged, of a way below by its levels, or
     one of BURIED_UP's joins, or flagged with no way to read); a way up (unflagged, of a way whose level runs from under 0 to
@@ -341,10 +441,11 @@ def below_street(tiles):
     a flagged way that is below by its tunnel tag alone, as a building's passage at the street, counts here). A node is at
     the street if a link at the street meets it, else below if a link below meets it. A node that only joins and ways up
     meet is below where the joins through such nodes reach a node below and none at the street. (3) A join between two
-    nodes below takes the flag; one between a node below and the street is a way up and takes none.
+    nodes below takes the flag; one between a node below and the street is a way up and takes none. First, (0) with
+    PASSAGE_STREET a building's passage at the street (`street_passage`) loses the flag its tag gave it.
     -> a report (counts and km, by what changed; and the nodes where a flagged walking link meets only unflagged links the
     bake laid, before and after)"""
-    TL = {r[16][0]: (r[16][1], r[5]) for r in S['road']}
+    TL = {r[16][0]: (r[16][1], r[5], r[16][0]) for r in S['road']}
     def way(a): return TL.get(a['src'][1]) if a['src'][0] in ('f', 'r', 'x', 'j', 'c', 'w') else None
     def km(a): q = np.asarray(a['line'], float); return float(np.hypot(np.diff(q[:, 0]), np.diff(q[:, 2])).sum()) / 1000
     rep = collections.Counter(); A = [a for ls in tiles.values() for a in ls]
@@ -356,11 +457,17 @@ def below_street(tiles):
         return sum(1 for ls in at.values() if any(a['tunnel'] for a in ls) and any(not a['tunnel'] for a in ls)
                    and all(a['tunnel'] or not a['mapped'] for a in ls))
     rep['nodes where a tunnel link meets only unflagged links the bake laid, before'] = lone()
+    if PASSAGE_STREET:   # (0)
+        for a in A:
+            w = way(a)
+            if w is None or not a['tunnel'] or not street_passage(w[0]): continue
+            a['tunnel'] = False; rep[f"cleared: a building's passage at the street, {a['kind']}"] += 1
+            rep[f"cleared: a building's passage at the street, {a['kind']}, km"] += km(a)
     for a in A:   # (1)
         w = way(a)
         if w is None or a['tunnel']: continue
-        t, ly = w
-        if t.get('tunnel') in (None, 'no') and levels_of(t.get('level')) is None and negative(ly) and under_cover(t):
+        t, ly, oid = w
+        if t.get('tunnel') in (None, 'no') and levels_of(t.get('level')) is None and negative(ly) and cover_below(t, oid):
             a['tunnel'] = True; rep[f"flagged: a way under cover on a negative layer, {a['kind']}"] += 1
             rep[f"flagged: a way under cover on a negative layer, {a['kind']}, km"] += km(a)
     cls = {}
@@ -370,8 +477,8 @@ def below_street(tiles):
         if s[0] == 's' and len(s) > 2 and s[2] == 12: c = 'B'
         elif s[0] in BELOW_JOINS and not a['tunnel']: c = 'J'
         elif w is not None:
-            t, ly = w; lv = levels_of(t.get('level'))   # the set of levels its tag names, or None
-            if a['tunnel']: c = 'B' if (max(lv) < 0 if lv else negative(ly) and (t.get('tunnel') not in (None, 'no') or under_cover(t))) else 'S'
+            t, ly, oid = w; lv = levels_of(t.get('level'))   # the set of levels its tag names, or None
+            if a['tunnel']: c = 'B' if (max(lv) < 0 if lv else negative(ly) and (t.get('tunnel') not in (None, 'no') or cover_below(t, oid))) else 'S'
             else: c = 'U' if lv and min(lv) < 0 <= max(lv) else 'S'
         else: c = 'B' if a['tunnel'] else 'S'
         cls[i] = c
@@ -762,7 +869,7 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
+                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
 
 
@@ -2849,6 +2956,8 @@ def finish(net, inside=None):
         chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
     if BELOW_FLAG and 'road' in S:
         net.report['below'] = below_street(tiles); net.stats.update({f'below: {k}': v for k, v in net.report['below'].items()})
+    if COVERED_BIT and 'road' in S:
+        net.report['covered'] = covered_street(tiles); net.stats.update({f'covered: {k}': v for k, v in net.report['covered'].items()})
     if TWINS: net.report['twins'] = drop_twins(tiles); net.stats.update({f'twins: {k}': v for k, v in net.report['twins'].items()})
     # an id is unique within its tile
     clash = 0
@@ -2876,7 +2985,7 @@ def drop_twins(tiles):
     id, is kept and the others dropped, their facts carried onto it: riding (with its week and its direction) where the kept
     link has none; both directions where either is two-way (a walk-only twin riders would walk across, `pushed`, is) or the
     two run opposite ways; the higher of mapped, lit and
-    sealed; the higher kind of crossing; a mapped way's width. -> a report, counted by what was carried"""
+    sealed; covered at the street, where the kept link has no tunnel flag; the higher kind of crossing; a mapped way's width. -> a report, counted by what was carried"""
     rep = collections.Counter()
     def rank(a): return (KIND_ORDER.index(a['kind']) if a['kind'] in KIND_ORDER else len(KIND_ORDER), a['id'])
     for t, ls in list(tiles.items()):
@@ -2928,6 +3037,7 @@ def carry_twin(K, D, rep):
         K['oneway'] = False; rep['both directions carried'] += 1
     for f in ('lit', 'sealed'):
         if D.get(f) and not K.get(f): K[f] = True; rep[f'{f} carried'] += 1
+    if D.get('covered') and not K.get('covered') and not K['tunnel']: K['covered'] = True; rep['covered carried'] += 1
     if D['mapped'] > K['mapped']: K['mapped'] = D['mapped']; rep['mapped carried'] += 1
     if K['kind'] == 'crossing' and CROSSING_ORDER.index(D.get('crossing')) > CROSSING_ORDER.index(K.get('crossing')):
         K['crossing'] = D['crossing']; rep['kind of crossing carried'] += 1
@@ -4109,6 +4219,7 @@ if __name__ == '__main__':
         S = pickle.load(open(ST, 'rb')); box = inside = None
         if PLAZA_SPINE and 'PLAZA_TAGS' not in S: S['PLAZA_TAGS'] = plaza_tags(S['GEO'])   # a state written before they were kept
         if BURIED_UP and BURIED_PAID and 'PAID' not in S: S['PAID'] = paid_sides(S['GEO'])
+        if BELOW_FLAG and COVER_INSIDE and 'COVER_IN' not in S: S['COVER_IN'] = covered_inside(S['GEO'], S['road'])
         if len(sys.argv) > 4:
             from geo import fwd
             s_, w_, n_, e_ = map(float, sys.argv[4].split(','))

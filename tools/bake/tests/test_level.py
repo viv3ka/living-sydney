@@ -145,14 +145,20 @@ class BelowStreet(unittest.TestCase):
     (way 7, covered, no tunnel tag); a building's passage at the street (way 8, tunnel=building_passage, flagged), with a
     join at its end (nodes 9, 10) to another; a stop's connector to the passage (node 12); a covered path on layer -1 tagged
     level 0 (way 14), which its level tag puts at the street; a join from the foot of the steps up (node 4) to another
-    passage (node 16)."""
+    passage (node 16); a covered path on layer -1 out of any building (way 18: under a bridge, say), which COVER_INSIDE
+    puts at the street, and an indoor path on layer -1 out of any building (way 19), which it keeps below. Way 7 is the
+    one covered way inside a building (S['COVER_IN']). PASSAGE_STREET clears the flag on way 8 and on a building's passage
+    on layer -1 with no level tag (way 22), and keeps it on one tagged level -1 (way 23)."""
     ROAD = {2: {'highway': 'footway', 'level': '-3', 'indoor': 'yes'}, 3: {'highway': 'steps', 'level': '-3;-2', 'tunnel': 'yes'},
             5: {'highway': 'steps', 'level': '-2;0'}, 6: {'highway': 'footway'}, 7: {'highway': 'footway', 'covered': 'yes'},
-            8: {'highway': 'footway', 'tunnel': 'building_passage'}, 14: {'highway': 'footway', 'covered': 'yes', 'level': '0'}}
-    LAYER = {7: '-1', 14: '-1'}
+            8: {'highway': 'footway', 'tunnel': 'building_passage'}, 14: {'highway': 'footway', 'covered': 'yes', 'level': '0'},
+            18: {'highway': 'footway', 'covered': 'yes'}, 19: {'highway': 'footway', 'indoor': 'yes'},
+            22: {'highway': 'footway', 'tunnel': 'building_passage'}, 23: {'highway': 'footway', 'tunnel': 'building_passage', 'level': '-1'}}
+    LAYER = {7: '-1', 14: '-1', 18: '-1', 19: '-1', 22: '-1'}
 
-    def run_(s):
-        paths.S = {'road': [(None,) * 5 + (s.LAYER.get(o, '0'),) + (None,) * 10 + ((o, t),) for o, t in s.ROAD.items()]}
+    def run_(s, inside=True, passage=True):
+        paths.S = {'road': [(None,) * 5 + (s.LAYER.get(o, '0'),) + (None,) * 10 + ((o, t),) for o, t in s.ROAD.items()], 'COVER_IN': {7}}
+        was = paths.COVER_INSIDE, paths.PASSAGE_STREET; paths.COVER_INSIDE, paths.PASSAGE_STREET = inside, passage
         def L(src, ends, tunnel=False, mapped=0, kind='path'):
             return dict(src=src, ends=list(ends), tunnel=tunnel, walk=True, mapped=mapped, kind=kind,
                         line=np.array([[0, 0, 0], [2, 0, 0]], float))
@@ -163,18 +169,99 @@ class BelowStreet(unittest.TestCase):
                'covered': L(('w', 7, 0, 0), (7, 8), False, 2, 'footway'), 'passage at grade': L(('w', 8, 0, 0), (8, 9), True, 2, 'footway'),
                'join at grade': L(('l', (1, 4), 9, 0), (9, 10)), 'passage at grade 2': L(('w', 8, 0, 0), (10, 13), True, 2, 'footway'),
                'stop': L(('s', 'n5', 10, 0), (12, 0)), 'covered at level 0': L(('w', 14, 0, 0), (7, 15), False, 2, 'footway'),
-               'join at the foot of the way up': L(('l', (1, 5), 9, 0), (4, 16)), 'passage 3': L(('w', 2, 0, 0), (16, 17), True, 2, 'footway')}
-        return paths.below_street({(0, 0): list(s.A.values())})
+               'join at the foot of the way up': L(('l', (1, 5), 9, 0), (4, 16)), 'passage 3': L(('w', 2, 0, 0), (16, 17), True, 2, 'footway'),
+               'covered out of a building': L(('w', 18, 0, 0), (18, 19), False, 2, 'footway'), 'indoor': L(('w', 19, 0, 0), (20, 21), False, 2, 'footway'),
+               'passage on layer -1': L(('w', 22, 0, 0), (22, 23), True, 2, 'footway'), 'passage at level -1': L(('w', 23, 0, 0), (24, 25), True, 2, 'footway')}
+        try: return paths.below_street({(0, 0): list(s.A.values())})
+        finally: paths.COVER_INSIDE, paths.PASSAGE_STREET = was
 
     def test_flags(s):
         rep = s.run_(); A = s.A
-        for k in ('join foot', 'join steps', 'covered', 'stop', 'passage', 'steps', 'steps 2', 'join at the foot of the way up'): s.assertTrue(A[k]['tunnel'], k)
-        for k in ('up', 'join top', 'footpath', 'join at grade', 'covered at level 0'): s.assertFalse(A[k]['tunnel'], k)
-        # before: nodes 0 to 3, 16, and 9 and 10 at the building's passage; after, those two, as the passage at the street is no node below
+        for k in ('join foot', 'join steps', 'covered', 'stop', 'passage', 'steps', 'steps 2', 'join at the foot of the way up', 'indoor',
+                  'passage at level -1'): s.assertTrue(A[k]['tunnel'], k)
+        for k in ('up', 'join top', 'footpath', 'join at grade', 'covered at level 0', 'covered out of a building', 'passage at grade',
+                  'passage at grade 2', 'passage on layer -1'): s.assertFalse(A[k]['tunnel'], k)
+        # before: nodes 0 to 3, 16, and 9 and 10 at the building's passage; after, none, as the passage at the street has no flag
         s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, before'], 7)
-        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, after'], 2)
+        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, after'], 0)
+        s.assertEqual(rep["cleared: a building's passage at the street, footway"], 3)
         s.assertEqual(rep['flagged: a join between two nodes below, source l'], 3); s.assertEqual(rep['flagged: a join between two nodes below, source s10'], 1)
-        s.assertEqual(rep['flagged: a way under cover on a negative layer, footway'], 1)
+        s.assertEqual(rep['flagged: a way under cover on a negative layer, footway'], 2)
+
+    def test_passages_at_the_street_with_passage_street_off(s):
+        rep = s.run_(passage=False); A = s.A
+        for k in ('passage at grade', 'passage at grade 2', 'passage on layer -1', 'passage at level -1'): s.assertTrue(A[k]['tunnel'], k)
+        s.assertEqual(rep['nodes where a tunnel link meets only unflagged links the bake laid, after'], 2)
+        s.assertFalse([k for k in rep if k.startswith('cleared')])
+
+    def test_covered_out_of_a_building_with_cover_inside_off(s):
+        rep = s.run_(inside=False)
+        s.assertTrue(s.A['covered out of a building']['tunnel']); s.assertEqual(rep['flagged: a way under cover on a negative layer, footway'], 3)
+
+    def test_covered_at_the_street(s):
+        s.run_(); A = s.A; rep = paths.covered_street({(0, 0): list(A.values())})
+        on = ('passage at grade', 'passage at grade 2', 'passage on layer -1', 'covered at level 0', 'covered out of a building')
+        for k in on: s.assertTrue(A[k]['covered'], k)
+        for k in set(A) - set(on): s.assertFalse(A[k]['covered'], k)   # 'covered', 'indoor', 'passage at level -1' are below
+        s.assertEqual(rep['covered at the street, a passage, footway'], 3); s.assertEqual(rep['covered at the street, covered, footway'], 2)
+
+    def test_the_bake_has_cover_inside_on(s): s.assertTrue(paths.COVER_INSIDE)
+
+    def test_the_bake_has_passage_street_and_covered_bit_on(s): s.assertTrue(paths.PASSAGE_STREET and paths.COVERED_BIT)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class CoveredInTheTile(unittest.TestCase):
+    """PASSAGE_STREET and COVERED_BIT through the bake to a written tile: a building's passage at the street (way 30) and a
+    covered path out of any building (way 31) south of the street read back from their p tile with byte 2's bit 6 and no
+    tunnel flag; the street's footpaths carry neither."""
+    @classmethod
+    def setUpClass(c):
+        import ptile
+        paths.S = made_up(extra=((30, [(100, -40), (100, -80)], 8, 'footway', {'tunnel': 'building_passage'}),
+                                 (31, [(-100, -40), (-100, -80)], 8, 'footway', {'covered': 'yes'})))
+        net = paths.build(); tiles = paths.finish(net); out = tempfile.mkdtemp(); os.makedirs(out + '/p')
+        for (tx, ty), ls in tiles.items(): ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, ls)
+        c.got = [L for f in sorted(os.listdir(out + '/p')) for L in ptile.unpack(f'{out}/p/{f}')]
+        c.raw = [ptile.read(f'{out}/p/{f}')[1]['d'] for f in sorted(os.listdir(out + '/p'))]
+
+    def on(s, east): return [L for L in s.got if all(abs(p[0] - east) < 0.1 and -p[2] < -39 for p in L['line'])]
+
+    def test_read_back_covered_and_not_in_a_tunnel(s):
+        for east in (100, -100):
+            W = s.on(east); s.assertTrue(W, east)
+            for L in W: s.assertTrue(L.get('covered'), east); s.assertFalse(L['tunnel'], east); s.assertTrue(L['walk'])
+
+    def test_the_rest_carry_no_bit(s):
+        rest = [L for L in s.got if not s.on(100).count(L) and not s.on(-100).count(L)]
+        s.assertTrue(rest); s.assertFalse([L for L in rest if 'covered' in L])
+        s.assertEqual(sum(int((d[:, 2] >> 6 & 1).sum()) for d in s.raw), len(s.on(100)) + len(s.on(-100)))
+        s.assertFalse(any((d[:, 2] >> 7).any() for d in s.raw))   # bit 7 of byte 2 stays 0
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class CoveredInside(unittest.TestCase):
+    """`covered_only`, `inside_ways` and `cover_below`: which ways only a covered tag can put below the street, and which of
+    them lie half or more inside buildings' outlines (two outlines that together hold 6 m of a 10 m way count as one)."""
+    def test_covered_only(s):
+        s.assertTrue(paths.covered_only({'covered': 'yes'}, '-1'))
+        for t, ly in (({'covered': 'yes'}, '0'), ({'covered': 'yes', 'indoor': 'yes'}, '-1'), ({'covered': 'yes', 'tunnel': 'yes'}, '-1'),
+                      ({'covered': 'yes', 'level': '0'}, '-1'), ({'covered': 'no'}, '-1'), ({}, '-1')):
+            s.assertFalse(paths.covered_only(t, ly), (t, ly))
+
+    def test_inside_ways(s):
+        cand = [(1, LineString([(0, 0), (10, 0)])), (2, LineString([(0, 5), (10, 5)])), (3, LineString([(0, 9), (10, 9)])), (4, LineString([(0, 20), (10, 20)]))]
+        bl = [box(0, -1, 3, 1), box(3, -1, 6, 1), box(0, 4, 4, 6), box(0, 8, 5, 10)]
+        s.assertEqual(paths.inside_ways(cand, bl), {1, 3}); s.assertEqual(paths.inside_ways(cand, []), set())
+
+    def test_cover_below(s):
+        was = paths.S, paths.COVER_INSIDE; paths.S = {'COVER_IN': {7}}
+        try:
+            paths.COVER_INSIDE = True
+            s.assertTrue(paths.cover_below({'covered': 'yes'}, 7)); s.assertFalse(paths.cover_below({'covered': 'yes'}, 8))
+            s.assertTrue(paths.cover_below({'indoor': 'yes'}, 8)); s.assertFalse(paths.cover_below({}, 7))
+            paths.COVER_INSIDE = False; s.assertTrue(paths.cover_below({'covered': 'yes'}, 8))
+        finally: paths.S, paths.COVER_INSIDE = was
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')

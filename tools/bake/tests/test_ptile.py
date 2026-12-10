@@ -72,12 +72,26 @@ class PTile(unittest.TestCase):
         bad = [dict(base, kind='alley'), dict(base, mapped=3), dict(base, crossing='marked'), dict(base, kind='crossing'),
                dict(base, beside={'class': 5, 'side': 'left'}), dict(base, walk=False), dict(base, ends=[1, ptile.KEY_LIMIT]),
                dict(base, id=ptile.KEY_LIMIT), dict(base, line=[(10, 0, -10), (520, 0, -10)]), dict(base, line=[(10, 0, 10), (20, 0, 10)]),
-               dict(base, line=[(10, 0, -10)]), dict(base, push=True), dict(base, walk=False, ride=True, push=True)]
+               dict(base, line=[(10, 0, -10)]), dict(base, push=True), dict(base, walk=False, ride=True, push=True),
+               dict(base, tunnel=True, covered=True)]
         with s.assertRaises(ValueError, msg='an id twice in one tile'): ptile.sections(0, 0, [base, dict(base, ends=[3, 4])])
         for b in bad:
             with s.assertRaises(ValueError, msg=str(b)): ptile.sections(0, 0, [b])
         with s.assertRaises(ValueError): ptile.sections(0, 0, [])
         with s.assertRaises(ValueError): ptile.sections(0, 0, [dict(base, walkWeek=ptile_fixture.NONE), base])
+
+    def test_covered_at_the_street(s):
+        """Byte 2's bit 6 (10 December 2026): read back as `covered` where set, and only there; the byte's other fields and
+        byte 1's tunnel bit are as for the same link without it, so a reader that ignores the bit sees a link at the street."""
+        base = dict(id=1, kind='footpath', walk=True, ride=True, mapped=1, beside={'class': 5, 'side': 'right'}, ends=[1, 2],
+                    line=[(10, 0, -10), (20, 0, -10)])
+        with tempfile.TemporaryDirectory() as d:
+            ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, [dict(base, covered=True), dict(base, id=2, ends=[2, 3], line=[(20, 0, -10), (30, 0, -10)])])
+            a, b = ptile.unpack(os.path.join(d, '0_0.bin.gz')); D = ptile.read(os.path.join(d, '0_0.bin.gz'))[1]['d']
+        s.assertIs(a['covered'], True); s.assertFalse(a['tunnel']); s.assertNotIn('covered', b)
+        s.assertEqual(int(D[0, 2]), int(D[1, 2]) | 64); s.assertEqual(D[0, 1], D[1, 1])
+        s.assertEqual({k: v for k, v in a.items() if k not in ('id', 'ends', 'line', 'covered', 'grade')},
+                      {k: v for k, v in b.items() if k not in ('id', 'ends', 'line', 'grade')})
 
     def test_one_node_is_one_key_at_one_point(s):
         """Every key the fixture shares between link ends is one point; the same key somewhere else is another node."""
