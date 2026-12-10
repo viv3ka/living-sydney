@@ -116,6 +116,7 @@ def load(city, root=N.ROOT):
         with open(lines, encoding='utf-8') as f: L = json.load(f)
         for s in sites:
             if s.src == L['source']['id'] and s.mode == 'walk' and s.id.split(':')[1] in L['lines']: s.line = L['lines'][s.id.split(':')[1]]
+            if s.src == L['source']['id'] and s.id.split(':')[1] in (L.get('sensors') or {}): s.sensor = f"{s.src}:sensor:{L['sensors'][s.id.split(':')[1]]}"
     kept = os.path.join(root, 'shared', 'movement', city, 'count-sections.json')
     if os.path.exists(kept):
         with open(kept, encoding='utf-8') as f: KK = json.load(f)

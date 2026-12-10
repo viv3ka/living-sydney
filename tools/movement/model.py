@@ -119,12 +119,14 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     # the sites first: the walks about a centre's scale reaches as far as the fit's sites do (decision 10), and its knots
     # are read from them before any load is laid
     sites, _ = Cn.load(city)
+    from modellib import params as Pm
+    stations, reach = Pm.stations_missing(city, getattr(inp, 'root', None) or N.ROOT)     # held out of the fit and the knots
+    held = F.near_missing(sites, stations, E.grid, reach) if stations else []          # each count line by its own point, a sensor whole
     ways = Wy.section_ways(city, [x['way'] for s in sites if s.sections for x in s.sections['sections']], getattr(inp, 'root', None) or N.ROOT)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines, ways=ways)
     Cn.sections_or_stop(city, sites, getattr(inp, 'root', None) or N.ROOT)    # a section's way missing stops the run
-    from modellib import params as Pm
-    stations, reach = Pm.stations_missing(city, getattr(inp, 'root', None) or N.ROOT)     # held out of the fit and the knots
-    missing = {'reach': reach, 'stations': [s['station'] for s in stations], 'sites': F.near_missing(sites, stations, E.grid, reach)} if stations else None
+    F.hold_sections(sites, held)
+    missing = {'reach': reach, 'stations': [s['station'] for s in stations], 'sites': held} if stations else None
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)

@@ -4630,7 +4630,8 @@ class RoundFourteen(unittest.TestCase):
         more = [(M.Cn, 'load', lambda city: ([near, far], None)), (M.Cn, '@match', match),
                 (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
         rep, seen = bp.fake_run('fit', more=more)
-        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0}]})
+        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0,
+                                                                                               'sensor': 'com-pedestrian-hourly:9'}]})
         self.assertEqual(F.held_out(near, 'melbourne', np.zeros(2)), F.MISSING_WHY); self.assertIsNone(F.held_out(far, 'melbourne', np.zeros(2)))
 
 
@@ -4738,3 +4739,59 @@ class RoundFifteen(unittest.TestCase):
         _, _, (nodes, _) = Ld.centre_origins(rail, comp, rail.graph('walk'))                       # the walks about a centre too
         self.assertEqual([int(n) for n in nodes[1] if n >= 0], [11])
         self.assertIn('at any level', A.JOINS); self.assertIn('out of a tunnel', A.JOINS)          # in every load's cache key
+
+    def test_a_sensor_is_held_out_whole(self):
+        """Mend 5 (the review of round fourteen, the second message's finding 1): the reach cut Grattan Street's camera at
+        Swanston Street in two, its lines at 399.94 m (in), 400.05 m and 400.22 m (out). A sensor is held out whole where any
+        of its lines lies within the reach, each of its sites marked with the station of its nearest line; a site of no
+        sensor is its own. A section of count lines matched as one site is held where any of its lines is."""
+        from types import SimpleNamespace as NS
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        def site(sid, x, sensor=None, mode='walk'):
+            s = NS(id=sid, name=f'{sid}, path', mode=mode, lon=x, lat=0.0)
+            if sensor: s.sensor = sensor
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[0.0, 5000.0]]}]
+        S = [site('x1', 399.94, 'X', 'ride'), site('x2', 400.05, 'X'), site('x3', 400.22, 'X', 'ride'), site('y', 400.05, 'Y'), site('z', 400.05),
+             site('q1', 4900.0, 'W'), site('q2', 4300.0, 'W')]
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['station'], r['metres'], r['sensor']) for r in got],
+                         [('x1', 'P', 399.9, 'X'), ('x2', 'P', 400.1, 'X'), ('x3', 'P', 400.2, 'X'), ('q1', 'Q', 100.0, 'W'), ('q2', 'Q', 700.0, 'W')])
+        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', 'P', None, None, 'Q', 'Q'])          # the mark names the station
+        sec = [NS(id='x2+y', members=['y', 'x2']), NS(id='y'), NS(id='z', missing=None)]
+        F.hold_sections(sec, got)
+        self.assertEqual([getattr(s, 'missing', None) for s in sec], ['P', None, None])
+
+    def test_grattan_streets_camera_is_held_out_whole(self):
+        """Mend 5 on Melbourne's counts: count-lines.json gives each count line its sensor (the archive's SensorId), and
+        sensor 11219, the camera at Grattan and Swanston Streets (twelve lines), is held out whole, its lines at 399.9, 400.0 and 400.2 m
+        among them."""
+        from modellib import counts as Cn, params as Pm
+        from endslib.grid import Grid
+        sites, _ = Cn.load('melbourne', ROOT)
+        cam = [s for s in sites if getattr(s, 'sensor', None) == 'com-transport-activity-counts:sensor:11219']
+        self.assertEqual(sorted({s.id.split(':')[1] for s in cam}), [str(i) for i in range(59658, 59670)])
+        self.assertFalse(any(hasattr(s, 'sensor') for s in sites if s.src != 'com-transport-activity-counts'))
+        stations, reach = Pm.stations_missing('melbourne', ROOT)
+        got = {r['id']: r for r in F.near_missing(sites, stations, Grid('melbourne'), reach)}
+        self.assertTrue(all(s.id in got and s.missing == 'Parkville' for s in cam))
+        self.assertEqual([got[f'com-transport-activity-counts:{i}'].get('metres') for i in ('59667:ride', '59669:walk', '59668:ride')], [399.9, 400.0, 400.2])
+
+    def test_run_holds_out_a_section_where_any_of_its_lines_is_near(self):
+        """Mend 5 in run: the lines are measured as loaded, each by its own point, before matching joins them into sections;
+        a section whose first line lies beyond the reach and another within it is held out."""
+        import importlib
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        far = cs.site('com-pedestrian-hourly:10', on=None, src='com-pedestrian-hourly', name='Y, path', x=900.0, y=0.0)
+        near = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Y, path', x=125.0, y=0.0)
+        def match(seen, net):
+            def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                far.members = [far.id, near.id]; return [far]
+            return f
+        more = [(M.Cn, 'load', lambda city: ([far, near], None)), (M.Cn, '@match', match),
+                (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
+        rep, seen = bp.fake_run('fit', more=more)
+        self.assertEqual([r['id'] for r in rep['stationsMissing']['sites']], ['com-pedestrian-hourly:9'])
+        self.assertEqual(F.held_out(far, 'melbourne', np.zeros(2)), F.MISSING_WHY)

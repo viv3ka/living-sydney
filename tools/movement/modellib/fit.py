@@ -69,18 +69,39 @@ def near_missing(sites, stations, grid, reach):
     that `held_out` holds it out of the fit and the knots (MISSING_WHY), a reason chosen before it standing (the
     orchestrator's word after round fourteen, 10 December 2026: Parkville's, Arden's and Anzac's riders are in the counts
     round them, and the model, which lacks the stations, laid a median of 0.37 of those counts). It is tested as its own
-    set and corrects the week as any count. Returns every site within reach: [{id, name, mode, station, metres}]."""
+    set and corrects the week as any count. A sensor is held out whole where any of its lines lies within reach (round
+    fifteen, mend 5: Grattan Street's camera at Swanston Street has lines at 399.94, 400.05 and 400.22 m), each of its
+    sites marked with the station of its nearest line (`sensor`, else each site its own). Run on the count lines as
+    loaded, each by its own point and line, before matching joins lines into sections (hold_sections). Returns every site
+    held: [{id, name, mode, station, metres (its own), sensor}]."""
     ent = [(st['station'], np.array(grid.fwd(lon, lat), float)) for st in stations for lat, lon in st['entrances']]
-    if not ent: return []
+    if not ent or not sites: return []
     names = [n for n, _ in ent]; P = np.stack([p for _, p in ent])
-    out = []
+    dist, near = [], []
     for s in sites:
         pts = np.array([grid.fwd(s.lon, s.lat)] + [grid.fwd(lo, la) for lo, la in (getattr(s, 'line', None) or [])], float)
         d = np.hypot(pts[:, None, 0] - P[None, :, 0], pts[:, None, 1] - P[None, :, 1]).min(0)
-        k = int(np.argmin(d))
-        if d[k] <= reach:
-            s.missing = names[k]; out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': names[k], 'metres': round(float(d[k]), 1)})
+        k = int(np.argmin(d)); dist.append(float(d[k])); near.append(names[k])
+    sensor = [getattr(s, 'sensor', None) or s.id for s in sites]
+    best = {}                       # each sensor's nearest line within reach
+    for i, q in enumerate(sensor):
+        if dist[i] <= reach and (q not in best or dist[i] < dist[best[q]]): best[q] = i
+    out = []
+    for i, s in enumerate(sites):
+        if sensor[i] in best:
+            s.missing = near[best[sensor[i]]]
+            out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': s.missing, 'metres': round(dist[i], 1), 'sensor': sensor[i]})
     return out
+
+
+def hold_sections(sites, held):
+    """A section of count lines matched as one site (counts.match: `members`) is held where any of its lines is (`held`,
+    near_missing's rows)."""
+    by = {r['id']: r['station'] for r in held}
+    for s in sites:
+        if getattr(s, 'missing', None): continue
+        hit = [by[i] for i in (getattr(s, 'members', None) or []) if i in by]
+        if hit: s.missing = hit[0]
 
 
 def dead(site):
