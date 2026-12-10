@@ -3036,14 +3036,15 @@ class TheBakesPieces(unittest.TestCase):
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         code = M.code_version()
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code}}))
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code,
+                                                                                                   'inputs': M.inputs_version('melbourne', tmp)}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1610.0, 1000.0), root=tmp)
         self.assertNotIn('record', seen)
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.67, "the mean of the first two seeds' own figures", 1.6, False))
-        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'code': code, 'seeds': [1, 2]}, {'1', '2'}))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'code': code, 'inputs': M.inputs_version('melbourne', tmp), 'seeds': [1, 2]}, {'1', '2'}))
         # the first seed again, read after the second without --parameters, finds the mean
         rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.67, 1.6))
@@ -4329,7 +4330,8 @@ class RoundFourteen(unittest.TestCase):
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['beyondKept'], cr(rep)['judged']), (1.73, 1.6, True, False))
         rep, _ = run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp, more=more)      # the first seed records, judges nothing
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged']), (1.73, 1.6, False))
-        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code[0]}}))
+        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code[0],
+                                                                        'inputs': M.inputs_version('melbourne', tmp)}}))
         code[0] = 'sha256:000000000000'                                           # the second seed on other code: no pair
         got, seen = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)
         self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
@@ -4374,7 +4376,8 @@ class RoundFourteen(unittest.TestCase):
         run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))
         r = rec(); s1 = r['seeds']['1']; ids = Pm.site_key(['s:0', 's:1', 's:2'])
         self.assertEqual((r['standing'], r['atLeast'], set(r['seeds'])), ('computed', 4.0, {'1'}))
-        self.assertEqual(s1, {'network': 'test', 'city': 'test', 'code': code[0], 'walk': {'counts': 3, 'sites': ids, 'below': {'s:0': 0.4, 's:1': 1.66}}})
+        key = lambda: {'network': 'test', 'city': 'test', 'code': code[0], 'inputs': M.inputs_version('melbourne', tmp)}
+        self.assertEqual(s1, key() | {'walk': {'counts': 3, 'sites': ids, 'below': {'s:0': 0.4, 's:1': 1.66}}})
         for stage in ('write', 'all'):                                           # a write with one seed recorded stops before the week
             got, seen = run(stage, seed=1, modes=('walk', 'ride'), root=tmp, stop=ok, centre=c, more=more(1))
             self.assertIsInstance(got, SystemExit, stage); self.assertIn("first two seeds' model under it", str(got)); self.assertNotIn('under', seen)
@@ -4394,11 +4397,11 @@ class RoundFourteen(unittest.TestCase):
         got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1)); self.assertEqual(seen['under'], [None])
         # the pair's counts must be this run's: another count list, or a count not listed by either, finds no pair
         run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
-        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1'], tmp))
-        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1', 's:9'], tmp))
-        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:1', 's:0', 's:2'], tmp))
-        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'ride', ['s:0', 's:1', 's:2'], tmp))
-        np.testing.assert_allclose(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1', 's:2'], tmp), pair)
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1', 's:9'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'walk', ['s:1', 's:0', 's:2'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', key(), 'ride', ['s:0', 's:1', 's:2'], tmp))
+        np.testing.assert_allclose(Pm.under_pair('melbourne', key(), 'walk', ['s:0', 's:1', 's:2'], tmp), pair)
 
     def line_week(self, specs, under=None):
         """make_week on a straight path of 80 links, each 100 a weekday at scale one but for links 30 to 50 (2) and two
@@ -4795,3 +4798,95 @@ class RoundFifteen(unittest.TestCase):
         rep, seen = bp.fake_run('fit', more=more)
         self.assertEqual([r['id'] for r in rep['stationsMissing']['sites']], ['com-pedestrian-hourly:9'])
         self.assertEqual(F.held_out(far, 'melbourne', np.zeros(2)), F.MISSING_WHY)
+
+    @staticmethod
+    def scratch_tree():
+        """A copy of tools/ and shared/ in a folder of its own, for changing the code and the inputs the pair's key reads."""
+        tmp = tempfile.mkdtemp()
+        shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(tmp, 'tools'), ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'traces'))
+        shutil.copytree(os.path.join(ROOT, 'shared'), os.path.join(tmp, 'shared'))
+        return tmp
+
+    def test_the_pairs_key_reads_the_code_not_its_text(self):
+        """Mend 3 (the review of round fourteen, finding 3): round fourteen's digest of model.py's and modellib's bytes changed
+        with a comment, a blank line, a docstring's word, a stray file or a parameters.json line's words, and missed the C the
+        model compiles, the grid, the tiles' reader. The code is now read as each module's syntax tree without docstrings
+        and without a parameters.json line's words, over the modules the run imports and the C it compiles. Each of the
+        reviewer's six changes that cannot change a result leaves the key alone; a change of code in each file a run reads
+        changes it."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = self.scratch_tree(); self.addCleanup(shutil.rmtree, tmp); here = os.path.join(tmp, 'tools', 'movement'); base = M.code_version(here)
+        self.assertEqual(base, M.code_version())                                     # the copy reads as the worktree
+        def change(rel, how):
+            p = os.path.join(tmp, 'tools', rel); old = open(p, encoding='utf-8').read() if os.path.exists(p) else None
+            with open(p, 'w', encoding='utf-8') as f: f.write(how(old))
+            try: return M.code_version(here)
+            finally:
+                if old is None: os.remove(p)
+                else:
+                    with open(p, 'w', encoding='utf-8') as f: f.write(old)
+        same = [('movement/modellib/week.py', lambda s: s + '\n# a remark\n'), ('movement/model.py', lambda s: s + '\n'),
+                ('movement/modellib/report.py', lambda s: s.replace('"""', '""" ', 1)), ('movement/modellib/notes_scratch.py', lambda s: '# a note left in the folder\n'),
+                ('movement/modellib/params.py', lambda s: s.replace("the orchestrator's choice, 10 December 2026", "the orchestrator's choice of 10 December 2026", 1)),
+                ('movement/tests/test_model.py', lambda s: s + '\n# a remark\n'), ('movement/modellib/_accum.c', lambda s: s + '\n/* a remark */\n// another\n')]
+        for rel, how in same: self.assertEqual(change(rel, how), base, rel)
+        moved = [('movement/model.py', lambda s: s.replace('CLEAR_OF_ONE = 1.25', 'CLEAR_OF_ONE = 1.3', 1)),
+                 ('movement/modellib/week.py', lambda s: s + '\nX = 1\n'),
+                 ('movement/modellib/_accum.c', lambda s: s.replace('z ^= z >> 31; return z;', 'z ^= z >> 32; return z;', 1)),
+                 ('movement/endslib/grid.py', lambda s: s.replace('TILE = 1000', 'TILE = 1001', 1)),
+                 ('bake/ptile.py', lambda s: s + '\nX = 1\n'), ('bake/codec.py', lambda s: s + '\nX = 1\n')]
+        for rel, how in moved: self.assertNotEqual(change(rel, how), base, rel)
+        files = [os.path.relpath(f, os.path.join(tmp, 'tools')) for f in M.code_files(here)]
+        self.assertEqual(files, sorted(files))                                       # in one order whatever the folder's
+        self.assertLessEqual({'movement/model.py', 'movement/modellib/loads.py', 'movement/modellib/params.py', 'movement/modellib/_accum.c',
+                              'movement/endslib/grid.py', 'bake/ptile.py'}, set(files))
+        self.assertFalse([f for f in files if '/tests/' in f or f.endswith('notes_scratch.py')])
+
+    def test_the_pairs_key_reads_the_inputs(self):
+        """Mend 3: the key adds the city's frame, the city's files in shared/movement the run reads and parameters.json's
+        settings, each by its content: a change to any changes the key, a change of layout does not, and nor does a record
+        the pair writes (the decays, the figure, the pulls, the choices)."""
+        import importlib
+        M = importlib.import_module('model')
+        tmp = self.scratch_tree(); self.addCleanup(shutil.rmtree, tmp); base = M.inputs_version('melbourne', tmp)
+        self.assertEqual(base, M.inputs_version('melbourne', ROOT)); self.assertNotEqual(base, M.inputs_version('sydney', tmp))
+        def change(rel, how):
+            p = os.path.join(tmp, 'shared', rel); old = open(p, encoding='utf-8').read()
+            d = json.loads(old); how(d)
+            with open(p, 'w', encoding='utf-8') as f: json.dump(d, f, indent=3)
+            try: return M.inputs_version('melbourne', tmp)
+            finally:
+                with open(p, 'w', encoding='utf-8') as f: f.write(old)
+        self.assertEqual(change('movement/melbourne/counts.json', lambda d: None), base)                      # laid out anew, the same
+        def site(d): d['sites'][0]['weekday'][12] = (d['sites'][0]['weekday'][12] or 0) + 1
+        def first(key): return lambda d: d[key].__setitem__(next(iter(d[key])), None)
+        moved = [('movement/melbourne/counts.json', site), ('movement/melbourne/count-sections.json', lambda d: d.__setitem__('by', 'x')),
+                 ('movement/melbourne/count-lines.json', first('lines')), ('movement/melbourne/count-lines.json', first('sensors')),
+                 ('movement/melbourne/classes.json', lambda d: d.__setitem__('reason', 'x')), ('movement/melbourne/totals.json', lambda d: d.__setitem__('x', 1)),
+                 ('movement/melbourne/visitors.json', lambda d: d.__setitem__('x', 1)), ('movement/melbourne/ends.manifest.json', lambda d: d.__setitem__('x', 1)),
+                 ('movement/parameters.json', lambda d: d['reach'].__setitem__('x', 1)),
+                 ('movement/parameters.json', lambda d: d['model']['stationsMissing']['melbourne'].__setitem__('reach', 300)),
+                 ('cities/melbourne.json', lambda d: d['center'].__setitem__('lat', d['center']['lat'] + 1e-4))]
+        for rel, how in moved: self.assertNotEqual(change(rel, how), base, rel)
+        for k in ('stopDecay', 'sentenceFigure', 'routeNoise'):                       # the pair's and the code's records
+            self.assertEqual(change('movement/parameters.json', lambda d: d['model'].__setitem__(k, {'melbourne': {'value': 9}})), base, k)
+        self.assertEqual(change('movement/parameters.json', lambda d: d['model'].__setitem__('pullUnder', {'melbourne': {}})), base)
+
+    def test_the_pair_is_matched_by_code_and_inputs(self):
+        """Mend 3: a seed's figure and its pulls are recorded with the network, the city, the code and the inputs, and a
+        second seed's join only a first recorded with all four (the review's U6 and G10)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        inp = NS(net=NS(version='n', bake='c'), root=tmp)
+        k = M.figure_bake(inp, 'melbourne')
+        self.assertEqual(sorted(k), ['city', 'code', 'inputs', 'network']); self.assertEqual(k['inputs'], M.inputs_version('melbourne', tmp))
+        other = dict(k, inputs='sha256:000000000000')
+        Pm.record_seed('melbourne', 1, 1.5, k, tmp); self.assertEqual(sorted(Pm.record_seed('melbourne', 2, 1.6, other, tmp)), ['2'])
+        Pm.record_under('melbourne', 1, {'walk': [('a', 0.5)]}, k, tmp)
+        self.assertEqual(sorted(Pm.record_under('melbourne', 2, {'walk': [('a', 0.7)]}, other, tmp)), ['2'])
+        self.assertIsNone(Pm.under_pair('melbourne', k, 'walk', ['a'], tmp))

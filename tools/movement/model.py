@@ -110,9 +110,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if parameters and seed != Ld.SEED:          # the second seed completes the first's: its own figure must be recorded
         from modellib import params as Pm
         s1 = Pm.figure_seeds(city, getattr(inp, 'root', None) or N.ROOT).get(str(Ld.SEED)) or {}
-        if {k: s1.get(k) for k in figure_bake(inp)} != figure_bake(inp):
-            raise SystemExit(f"parameters.json holds no figure of the first seed on network {inp.net.version} (city {inp.net.bake}) with this code "
-                             f"({code_version()}): run seed {Ld.SEED} with --parameters first")
+        if {k: s1.get(k) for k in figure_bake(inp, city)} != figure_bake(inp, city):
+            raise SystemExit(f"parameters.json holds no figure of the first seed on {pair_words(figure_bake(inp, city))}: run seed {Ld.SEED} with --parameters first")
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
@@ -212,16 +211,16 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                       f'{city} within 4 km of the centre, {mode}: the model over the count at each site it was not shown')
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
-    if under: Pm.record_under(city, inp.seed, under, figure_bake(inp), root, first=Ld.SEED)
+    if under: Pm.record_under(city, inp.seed, under, figure_bake(inp, city), root, first=Ld.SEED)
     with open(os.path.join(wd, f'fit-{tag}.json'), 'w') as f:
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
     # every count's pull from the first two seeds' model under it, so that the seeds written take the same pulls
-    pairs = {m: Pm.under_pair(city, figure_bake(inp), m, [s.id for s in fits[m][0].sites], root) for m in modes}
+    pairs = {m: Pm.under_pair(city, figure_bake(inp, city), m, [s.id for s in fits[m][0].sites], root) for m in modes}
     if stage in ('write', 'all') and not box_only and any(p is None for p in pairs.values()):
-        raise SystemExit(f"a write takes each count's pull from the first two seeds' model under it, and parameters.json holds no pair on network "
-                         f"{inp.net.version} (city {inp.net.bake}) with this code ({code_version()}): run seed {PARAMETER_SEEDS[0]} with --parameters "
+        raise SystemExit(f"a write takes each count's pull from the first two seeds' model under it, and parameters.json holds no pair on "
+                         f"{pair_words(figure_bake(inp, city))}: run seed {PARAMETER_SEEDS[0]} with --parameters "
                          f"--stage fit, then seed {PARAMETER_SEEDS[1]} with --parameters")
     sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}; refitted = {}
     paths_src = sources.paths(city, rep['modes']['walk'].get('apart')) if 'walk' in fits else None
@@ -452,22 +451,139 @@ FIGURE_SLACK = 1 / 3
 PARAMETER_SEEDS = (Ld.SEED, Ld.SEED + 1)     # the seeds whose bakes parameters.json records: the decays the first's alone
 
 
-def code_version():
-    """The model's code, for the pair of seeds that judges the sentence's figure (round fourteen, mend 3): a digest of
-    model.py and modellib's modules, each by its name and bytes. A bake runs from a git archive, which keeps no record of
-    its commit; one commit always gives one digest."""
+# The pair's key (the orchestrator's round fifteen, mend 3, 10 December 2026): what the seeds ran, read from the code's and
+# the inputs' content, not their text. Round fourteen's digest of model.py's and modellib's bytes changed with a comment, a
+# blank line, a docstring or a stray file, and missed the compiled sums, the grid, the tiles' reader, the counts, the kept
+# classes, the totals, parameters.json and the city's frame.
+CODE_ROOTS = ('movement', 'bake')       # under tools/: the model's modules, and the bake's tiles' reader and codec
+C_SOURCES = ('modellib/_accum.c',)      # the draws and sums assign.py compiles and loads
+WORDS = ('why', 'src', 'unit', 'note')  # the words of a parameters.json line
+PAIR_FILES = ('counts.json', 'count-sections.json', 'count-lines.json', W.KEPT, 'totals.json', 'visitors.json', 'ends.manifest.json', 'ends.stops.manifest.json')
+
+
+def code_files(here=HERE):
+    """The model's code: model.py and every module it imports, at any depth (an import inside a function counts, since a run
+    may take it), found under tools/movement and tools/bake, with each package's __init__; and the C the model compiles
+    (C_SOURCES). Sorted by path. A file no module imports (a note left in modellib, a test) is not among them."""
+    import ast
+    roots = [os.path.join(os.path.dirname(here), r) for r in CODE_ROOTS]
+
+    def find(mod):
+        for r in roots:
+            for f in (os.path.join(r, *mod.split('.')) + '.py', os.path.join(r, *mod.split('.'), '__init__.py')):
+                if os.path.isfile(f): return f
+        return None
+    seen = {}; todo = [('model', os.path.join(here, 'model.py'))]
+    while todo:
+        name, path = todo.pop()
+        if path in seen: continue
+        seen[path] = name
+        with open(path, encoding='utf-8') as fh: tree = ast.parse(fh.read())
+        pkg = name if path.endswith('__init__.py') else name.rpartition('.')[0]
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import): mods = [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                base = (pkg.split('.')[:len(pkg.split('.')) - (n.level - 1)] if pkg else []) if n.level else []
+                b = '.'.join(base + ([n.module] if n.module else []))
+                mods = [b] + [f'{b}.{a.name}' if b else a.name for a in n.names]
+            else: continue
+            for m in mods:
+                parts = m.split('.')
+                for i in range(1, len(parts) + 1):
+                    f = find('.'.join(parts[:i]))
+                    if f and f not in seen: todo.append(('.'.join(parts[:i]), f))
+    return sorted(list(seen) + [os.path.join(here, c) for c in C_SOURCES if os.path.isfile(os.path.join(here, c))])
+
+
+def code_text(path, text):
+    """A file of the code as the key reads it. A Python module: its syntax tree, without docstrings, and with the words of
+    a parameters.json line left out (params.assumed's why and src and its unit and note, a dict's value under WORDS, and a
+    module text named *_SRC or *_UNIT), so that a comment, a blank line, a docstring or a line's words change nothing. C:
+    without its comments and blank lines, each line's spaces run together."""
+    import ast
+    if path.endswith('.c'):
+        text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S); text = re.sub(r'//[^\n]*', '', text)
+        return '\n'.join(' '.join(line.split()) for line in text.splitlines() if line.strip())
+    words = lambda v: ast.Constant('words') if isinstance(v, ast.JoinedStr) or (isinstance(v, ast.Constant) and isinstance(v.value, str)) else v
+
+    class Plain(ast.NodeTransformer):
+        def generic_visit(self, n):
+            body = getattr(n, 'body', None)
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and body and isinstance(body[0], ast.Expr) \
+                    and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+                n.body = body[1:] or [ast.Pass()]
+            return super().generic_visit(n)
+
+        def visit_Call(self, n):
+            self.generic_visit(n)
+            f = n.func; name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            if name == 'assumed':
+                n.args = n.args[:1] + [words(a) for a in n.args[1:]]
+                for k in n.keywords:
+                    if k.arg in WORDS: k.value = words(k.value)
+            return n
+
+        def visit_Dict(self, n):
+            self.generic_visit(n)
+            n.values = [words(v) if isinstance(k, ast.Constant) and k.value in WORDS else v for k, v in zip(n.keys, n.values)]
+            return n
+
+        def visit_Assign(self, n):
+            self.generic_visit(n)
+            if len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and n.targets[0].id.endswith(('_SRC', '_UNIT')): n.value = words(n.value)
+            return n
+    return ast.dump(Plain().visit(ast.parse(text)))
+
+
+def code_version(here=HERE):
+    """The model's code, for the pair of seeds (round fifteen, mend 3): a digest of each of its files (code_files), by its
+    path under tools/ and as code_text reads it, and of the Python that reads them (a syntax tree's form is its version's).
+    A bake runs from a git archive, which keeps no record of its commit."""
     import hashlib
-    h = hashlib.sha256(); lib = os.path.join(HERE, 'modellib')
-    for f in ['model.py'] + sorted(os.path.join('modellib', x) for x in os.listdir(lib) if x.endswith('.py')):
-        h.update(f.encode()); h.update(b'\0')
-        with open(os.path.join(HERE, f), 'rb') as fh: h.update(fh.read())
-        h.update(b'\0')
+    h = hashlib.sha256(); h.update(f'python {sys.version_info[0]}.{sys.version_info[1]}'.encode()); tools = os.path.dirname(here)
+    for f in code_files(here):
+        with open(f, encoding='utf-8') as fh: body = code_text(f, fh.read())
+        h.update(os.path.relpath(f, tools).replace(os.sep, '/').encode()); h.update(b'\0'); h.update(body.encode()); h.update(b'\0')
     return 'sha256:' + h.hexdigest()[:12]
 
 
-def figure_bake(inp):
-    """What a seed's figure is recorded with and its pair matched by: the network, the city and the model's code."""
-    return {'network': inp.net.version, 'city': inp.net.bake, 'code': code_version()}
+def inputs_version(city, root=None):
+    """The inputs the pair is read on beside the network (round fifteen, mend 3): the city's frame (shared/cities/CITY.json's
+    centre and bounds, from which the cells are laid), the city's files in shared/movement the run reads (PAIR_FILES, and
+    Melbourne's totals, whose survey Sydney borrows), each by its content (None where it is not there), and parameters.json's
+    settings (params.settings), not the records the pair writes. A digest."""
+    import hashlib
+    from modellib import params as Pm
+    root = root or N.ROOT; h = hashlib.sha256()
+
+    def put(name, obj): h.update(name.encode()); h.update(b'\0'); h.update(json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()); h.update(b'\0')
+
+    def read(*p):
+        f = os.path.join(root, 'shared', *p)
+        if not os.path.exists(f): return None
+        with open(f, encoding='utf-8') as fh: return json.load(fh)
+    c = read('cities', city + '.json') or {}
+    put('frame', {'center': c.get('center'), 'bounds': c.get('bounds')})
+    for cc, f in sorted({(city, f) for f in PAIR_FILES} | {('melbourne', 'totals.json')}): put(f'{cc}/{f}', read('movement', cc, f))
+    put('parameters.json', Pm.settings(root))
+    return 'sha256:' + h.hexdigest()[:12]
+
+
+def figure_bake(inp, city=None):
+    """What a seed's figure and its pulls are recorded with and the pair matched by: the network, the city, the model's code
+    (code_version) and its inputs (inputs_version), read once a run."""
+    k = getattr(inp, '_pair_key', None)
+    if k is None:
+        k = {'network': inp.net.version, 'city': inp.net.bake, 'code': code_version(),
+             'inputs': inputs_version(city or getattr(inp, 'city', None), getattr(inp, 'root', None) or N.ROOT)}
+        try: inp._pair_key = k
+        except AttributeError: pass
+    return dict(k)
+
+
+def pair_words(k):
+    """The pair's key in a message."""
+    return f"network {k['network']} (city {k['city']}), code {k['code']} and inputs {k['inputs']}"
 
 
 def kept_figure(own, kept):
@@ -490,7 +606,7 @@ def sentence_figure(city, rate, inp, move):
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
     kept = Pm.kept_figure(city, root); own = rate['walksAPerson']
-    bake = figure_bake(inp); seed = int(getattr(inp, 'seed', Ld.SEED))
+    bake = figure_bake(inp, city); seed = int(getattr(inp, 'seed', Ld.SEED))
     seeds = Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED) if move else Pm.figure_seeds(city, root)
     pair = [float(seeds[str(q)]['figure']) for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
     two = len(pair) == len(PARAMETER_SEEDS)

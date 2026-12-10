@@ -171,8 +171,8 @@ FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): 
               "is the mean of its first two seeds' own figures, each seed run with --parameters (the orchestrator's round thirteen, 10 "
               "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); from round fourteen the first "
               "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
-              "matched by network, city and the model's code (10 December 2026); seeds holds each seed's own figure on the latest network, "
-              "lastBake the figure that last judged the kept one")
+              "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content; "
+              "seeds holds each seed's own figure on the latest network, lastBake the figure that last judged the kept one")
 
 
 def figure_seeds(city, root=N.ROOT):
@@ -226,7 +226,7 @@ UNDER_UNIT = "walks (or rides) a weekday on a count's links at scale one, as the
 UNDER_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the model under each count, by which its pull on the "
              "links round it fades in (week.pull_weight) and below which it carries only itself, recorded by each of the first two "
              "seeds' --parameters runs; every week takes each count's pull from the mean of the two seeds' figures recorded with "
-             "the same network, city and code, so that the seeds written take the same pulls (the orchestrator's round fourteen, 10 "
+             "the same network, city, code and inputs, so that the seeds written take the same pulls (the orchestrator's round fourteen, 10 "
              "December 2026); a count is listed under `below` only where its figure is below atLeast, twice the full pull's size, "
              "which a count not listed reaches; sites is a digest of the mode's counts in order")
 
@@ -266,6 +266,17 @@ def under_pair(city, bake, mode, ids, root=N.ROOT, seeds=(1, 2)):
         if m.get('counts') != len(ids) or m.get('sites') != site_key(ids): return None
         got.append([float(m['below'].get(i, UNDER_CAP)) for i in ids])
     return [sum(v) / len(v) for v in zip(*got)]
+
+
+HAND_KEPT = ('stationsMissing',)       # the model section's lines kept by hand, which a run reads and never writes
+
+
+def settings(root=N.ROOT):
+    """parameters.json's settings, for the pair's key (model.inputs_version): every section but the model's, and the model's
+    lines kept by hand (HAND_KEPT); not the records the pair writes (the decays, the shop visits, the knots, the figure, the
+    pulls) nor the choices the code writes."""
+    P = Cm.parameters(root); m = P.get('model') or {}
+    return {k: v for k, v in P.items() if k != 'model'} | {'model': {k: m[k] for k in HAND_KEPT if k in m}}
 
 
 def stations_missing(city, root=N.ROOT):
