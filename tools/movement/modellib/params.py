@@ -168,8 +168,10 @@ FIGURE_UNIT = 'walks a day about a centre a person present, as the walking sente
 FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the figure the walking sentence writes, kept until the "
               "figure a bake finds lies beyond the kept figure's tenth by more than a third of a tenth; from bake23 the figure a bake finds "
               "is the mean of its first two seeds' own figures, each seed run with --parameters (the orchestrator's round thirteen, 10 "
-              "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); seeds holds each seed's own "
-              "figure on the latest network, lastBake the figure that last judged the kept one")
+              "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); from round fourteen the first "
+              "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
+              "matched by network, city and the model's code (10 December 2026); seeds holds each seed's own figure on the latest network, "
+              "lastBake the figure that last judged the kept one")
 
 
 def figure_seeds(city, root=N.ROOT):
@@ -189,11 +191,11 @@ def _figures(root, city, entry):
 
 
 def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
-    """Record a seed's own figure (`own`; `bake`: its network and city) beside the city's sentence figure, the kept figure
-    unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded on its network and
-    city, any other dropped. Returns the seeds recorded."""
+    """Record a seed's own figure (`own`; `bake`: its network, city and code) beside the city's sentence figure, the kept
+    figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the same
+    network, city and code, any other dropped. Returns the seeds recorded."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
-    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in ('network', 'city')} == dict(bake)}
+    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
     seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
     seeds = dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
     _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed'}

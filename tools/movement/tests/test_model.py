@@ -2997,7 +2997,8 @@ class TheBakesPieces(unittest.TestCase):
         rounding cell (a tenth) by more than a third of the cell; the report and parameters.json give both. Round thirteen:
         the figure a bake finds is the mean of its first two seeds' own figures, each run with --parameters, and only the
         run that completes the two moves the kept figure (bake22's seeds found 1.603 and 1.534 in Melbourne, as far apart
-        as the slack); the decays are the first seed's alone."""
+        as the slack); the decays are the first seed's alone. Round fourteen (mend 3): only that run judges; every other
+        run's words take the kept figure, and the pair is matched by the model's code as well."""
         import importlib, tempfile
         from modellib import params as Pm
         M = importlib.import_module('model')
@@ -3022,21 +3023,22 @@ class TheBakesPieces(unittest.TestCase):
         before = open(pj, encoding='utf-8').read()
         fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
         cr = lambda rep: rep['modes']['walk']['centreRate']
-        for seed, laid, written, beyond in ((2, 1548.0, 1.6, False), (1, 1400.0, 1.4, True), (1, 1669.0, 1.6, False)):
+        for seed, laid, written, beyond in ((2, 1548.0, 1.6, False), (1, 1400.0, 1.6, True), (1, 1669.0, 1.6, False)):   # the kept 1.6 each time
             rep, seen = self.fake_run('fit', seed=seed, parameters=False, centre=(laid, 1000.0), root=tmp)
             self.assertEqual((cr(rep)['walksAPerson'], cr(rep)['found'], cr(rep)['kept'], cr(rep)['written'], cr(rep)['beyondKept']), (laid / 1000.0, laid / 1000.0, 1.6, written, beyond))
         self.assertEqual(open(pj, encoding='utf-8').read(), before)                               # none of those moves it
         # the first seed with --parameters records its own figure and the decays, and moves nothing
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'}}))
-        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.7, True))
+        code = M.code_version()
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code}}))
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1610.0, 1000.0), root=tmp)
         self.assertNotIn('record', seen)
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.67, "the mean of the first two seeds' own figures", 1.6, False))
-        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'seeds': [1, 2]}, {'1', '2'}))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'code': code, 'seeds': [1, 2]}, {'1', '2'}))
         # the first seed again, read after the second without --parameters, finds the mean
         rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.67, 1.6))
@@ -3044,7 +3046,7 @@ class TheBakesPieces(unittest.TestCase):
         P = json.load(open(pj)); keep = json.dumps(P)
         for q in P['model']['sentenceFigure']['melbourne']['seeds'].values(): q['network'] = 'another'
         json.dump(P, open(pj, 'w')); rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
-        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written']), (1.73, "this seed's own figure", 1.7))
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written']), (1.73, "this seed's own figure", 1.6))
         open(pj, 'w').write(keep)
         # a pair beyond the slack moves it, to the figure written, not either seed's own rounded (round twelve: a mutant passed)
         self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
@@ -4288,3 +4290,54 @@ class RoundFourteen(unittest.TestCase):
         # a street is no tunnel: with nothing in a tunnel, the cell takes the passage's nodes as before
         net.d[:, 1] &= ~np.uint8(N.TUNNEL); G2 = A.Graph(net, 'walk', 'metric')
         self.assertEqual(int(G2.attach(p, k=6, reach=150.0)[0][0, 0]), 11)
+
+    def test_the_words_always_take_the_kept_figure(self):
+        """Mend 3 (the review of round thirteen, finding 3): a first seed run as a write with --parameters wrote words on its
+        own figure (1.62 against a kept 1.5 gave 1.6) while parameters.json kept 1.5; a first seed run again began the pair
+        afresh, after which any write judged its own figure alone; and a first seed recorded by older code on the same network
+        was paired with a new second seed. Now the first seed with --parameters only fits; only the second seed's
+        --parameters run judges and moves the kept figure; every other run's words take the kept figure; and the pair is
+        matched by network, city and the model's code."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model'); run = lambda *a, **k: TheBakesPieces.fake_run(self, *a, **k)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        before = open(pj, encoding='utf-8').read()
+        for stage in ('week', 'write', 'all'):                                   # the first seed with --parameters only fits
+            got, seen = run(stage, seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn('only fits', str(got)); self.assertNotIn('seed', seen)
+        self.assertEqual(open(pj, encoding='utf-8').read(), before)
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        cr = lambda rep: rep['modes']['walk']['centreRate']
+        code = [M.code_version()]; more = [(M, 'code_version', lambda: code[0])]
+        self.assertRegex(code[0], r'^sha256:[0-9a-f]{12}$')
+        rep, _ = run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp, more=more)     # a write's fit: the kept figure
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['beyondKept'], cr(rep)['judged']), (1.73, 1.6, True, False))
+        rep, _ = run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp, more=more)      # the first seed records, judges nothing
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged']), (1.73, 1.6, False))
+        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code[0]}}))
+        code[0] = 'sha256:000000000000'                                           # the second seed on other code: no pair
+        got, seen = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
+        code[0] = M.code_version()
+        rep, _ = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)      # the second judges the mean, 1.78
+        self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged'], fig()['value']), (1.78, 1.8, True, 1.8))
+        for own in (1.5, 1.83):                                                  # every later run writes the kept 1.8
+            rep, _ = run('fit', seed=1, parameters=False, centre=(own * 1000.0, 1000.0), root=tmp, more=more)
+            self.assertEqual((cr(rep)['written'], cr(rep)['judged']), (1.8, False), own)
+        run('fit', seed=1, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)              # the pair begun afresh
+        self.assertEqual((fig()['value'], set(fig()['seeds'])), (1.8, {'1'}))
+        rep, _ = run('fit', seed=2, parameters=False, centre=(1500.0, 1000.0), root=tmp, more=more)     # a write after it: still 1.8
+        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.5, 1.8))
+        # the second seed asks the first's network, city and code alike
+        P = json.load(open(pj)); P['model']['sentenceFigure']['melbourne']['seeds']['1']['city'] = 'another'; json.dump(P, open(pj, 'w'))
+        got, seen = run('fit', seed=2, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertNotIn('fit', seen)
+        # a city with no kept figure: a write's words have none to take and it stops before the week; the second seed sets one
+        P = json.load(open(pj)); P['model']['sentenceFigure'].pop('melbourne'); json.dump(P, open(pj, 'w'))
+        got, seen = run('week', seed=1, parameters=False, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertIsInstance(got, SystemExit); self.assertIn('kept figure', str(got)); self.assertNotIn('figures', seen)
+        run('fit', seed=1, parameters=True, centre=(1460.0, 1000.0), root=tmp, more=more)
+        rep, _ = run('fit', seed=2, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)
+        self.assertEqual((cr(rep)['written'], fig()['value']), (1.5, 1.5))
