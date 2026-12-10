@@ -6274,14 +6274,41 @@ class RoundTwentyPrice(unittest.TestCase):
     LINE = [[0.0045, 0.005], [0.0065, 0.005]]                                                           # (450, 500) to (650, 500)
     RING = [[0.005, 0.0038], [0.006, 0.0038], [0.006, 0.0042], [0.005, 0.0042], [0.005, 0.0038]]           # 500 to 600 east, 380 to 420 north
 
-    def city(self, a=None, big=None, **kw):
-        """RoundNineteen's doors_city, A's and Big's entries carrying the platforms given (lists of [lon, lat])."""
+    BOX = [[0.0069, 0.0099], [0.0081, 0.0099], [0.0081, 0.0101], [0.0069, 0.0101], [0.0069, 0.0099]]       # 690 to 810 east, 990 to 1,010 north
+
+    def city(self, a=None, big=None, grp=None, **kw):
+        """RoundNineteen's doors_city, A's, Big's and the wharf group's entries carrying the platforms given (lists of [lon,
+        lat])."""
         from modellib import loads as Ld
         ent = [{'id': 'vic:rail:AAA', 'nodes': [216, 262, 0]}, {'id': 'vic:rail:TTT', 'nodes': [160]}, {'id': 'grp', 'nodes': [81]},
                {'id': 'vic:rail:BIG', 'nodes': list(range(428, 441))}, {'id': 'vic:rail:GON', 'nodes': [99999, 20]}]
         if a is not None: ent[0][Ld.PLATFORMS_FIELD] = a
         if big is not None: ent[3][Ld.PLATFORMS_FIELD] = big
+        if grp is not None: ent[2][Ld.PLATFORMS_FIELD] = grp
         return RoundNineteen.doors_city(self, entries=ent, **kw)
+
+    def test_a_door_within_a_platforms_outline_costs_nothing(self):
+        """A closed list is the platform's outline, its area: Big's doors within it cost nothing, and one beside it the line
+        to its edge; the same points left open are a line round it, from which a door within costs the way to the nearest
+        edge."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        def costs(inp):
+            n, c = Ld._stop_attach(inp, NS(cls='rail'), [3]); return {int(x): float(y) for x, y in zip(n[0], c[0]) if x >= 0}
+        got = costs(self.city(big=[self.BOX]))
+        for x in (434, 435, 436): self.assertEqual(got[x], 0.0, x)
+        self.assertAlmostEqual(got[433], 1.075 * 40.0, 9); self.assertAlmostEqual(got[437], 1.075 * 40.0, 9)
+        self.assertAlmostEqual(costs(self.city(big=[self.BOX[:-1]]))[435], 1.075 * 10.0, 9)
+
+    def test_a_stop_found_by_its_feeds_takes_its_entrys_platforms(self):
+        """W, a wharf's timetable stop, finds its entry (a wharf group's) by S's feeds, and the platforms the bake lists for
+        that entry price its door: 50 m from W's point, 71 m from the platform at (950, 100)."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = self.city(grp=[[[0.0095, 0.001]]]); net = inp.net
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), [1]); k = n[0] >= 0
+        np.testing.assert_allclose(c[0, k], 1.075 * np.hypot(net.nx[n[0, k]] - 950.0, net.ny[n[0, k]] - 100.0), rtol=1e-12)
+        self.assertEqual(Ld.from_point(inp, range(6)), ['Big']); self.assertEqual(Ld.from_middle(inp, range(6)), ['A'])
 
     def test_a_door_costs_the_walk_from_the_nearest_platform(self):
         """A's doors cost 1.075 times the straight line to the nearest point of its platforms, a line and an outline (door
@@ -6416,18 +6443,18 @@ class RoundTwentyClause(unittest.TestCase):
         scale the report gives for it."""
         from modellib import params as Pm
         root = self.scratch(); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}; fig = self.figures(root, bake)
-        one = fig(1, 0.819, 1.2471, True)
-        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.2471, "this seed's own scale"))
-        two = fig(2, 0.8273, 1.2610, True)
-        self.assertAlmostEqual(two['clauseScale'], (1.2471 + 1.2610) / 2, 9); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
-        self.assertEqual({k: v['centreScale'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.2471, '2': 1.261})
-        written = fig(1, 0.819, 1.2471, False)
+        one = fig(1, 0.819, 1.24714, True)
+        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.24714, "this seed's own scale"))
+        two = fig(2, 0.8273, 1.26098, True)
+        self.assertAlmostEqual(two['clauseScale'], (1.2471 + 1.2610) / 2, 12); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
+        self.assertEqual({k: v['centreScale'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.2471, '2': 1.261})     # to four places, as the report gives it
+        written = fig(1, 0.819, 1.24714, False)
         self.assertAlmostEqual(written['clauseScale'], (1.2471 + 1.2610) / 2, 9)
         says = 'it lays fewer where fewer are about, and'
         self.assertIn(says, self.page(1.2471, {'walksAPerson': 0.819, 'written': 0.8, 'clauseScale': written['clauseScale']}))
         self.assertNotIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8, 'clauseScale': 1.2471}))
         self.assertIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8}))           # a report without it: the form's own scale
-        self.assertIn('it lays more where fewer are about', self.page(1.0, {'walksAPerson': 0.8, 'written': 0.8, 'clauseScale': 0.79}))
+        self.assertIn('it lays more where fewer are about', self.page(1.3, {'walksAPerson': 0.8, 'written': 0.8, 'clauseScale': 0.79}))     # the pair's scale says which way
 
     def test_with_one_seed_its_own_scale_decides(self):
         """A seed of another bake, or one recorded before its scale was, makes no pair for the clause: the run's own scale
