@@ -3287,7 +3287,8 @@ Checking city13's platforms against the stand-ins, M found three faults in what 
 5. Museum's two doors nearer Gadigal's platforms stay with Museum, as the map gives them. Flemington Racecourse's join
    through a gate stands, as the bake reads any mapped way.
 
-Bake26 is round twenty on city14, once city14 is confirmed here. City13 is rebaking here from an archive of 35bdacb.
+Bake26 is round twenty on city14, once city14 is confirmed here. City13 rebaked here from an archive of 35bdacb matches
+N's byte for byte in both cities (Sydney d7dee65e03, Melbourne 26c93b1079), and is merged.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
