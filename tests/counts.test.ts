@@ -208,6 +208,13 @@ describe('count lines, by name and place', () => {
     expect(lineKind('s1_SouthbankPromenade_bn001')).toBe('path');
     expect(lineKind('S3_RoyalPark_North_bn003')).toBe('other');
   });
+  it("reads Southern Cross as the bridge's name, not a crossing, and real crossings still as crossings", () => {
+    // countlineid 49131, sensor 943: the City's countlinename says path; the counts table says the same (ef96940)
+    expect(lineKind('S11_SouthernCrossBridge_path_bn003')).toBe('path');
+    expect(lineKind('S27_AlbertSt_corssing_west_bn003')).toBe('crossing');
+    expect(lineKind('S26_SwanstonSt_road_crossing_bn003')).toBe('crossing');
+    expect(lineKind('S07_LaTrobeSt_East_Crossing_bn003')).toBe('crossing');
+  });
   it("keeps the Southern Cross Bridge line on the path the City's CountLineName gives it, not on a crossing", () => {
     // countlineid 49131, sensor 943, 'S11_SouthernCrossBridge_path_bn003': Southern Cross is the bridge's name
     const t = table('melbourne').sites.filter((s) => s.id.startsWith('com-transport-activity-counts:49131:'));

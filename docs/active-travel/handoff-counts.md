@@ -333,8 +333,11 @@ minibus. `line_kind` in `counts_melbourne.py` took the "Cross" of Southern Cross
 "Southern Cross" before reading the name. Of the archive's 224 lines, this one alone changes. The rebuilt table equals
 the old one except for `on` on those two counts.
 
-The live adapter has its own `lineKind` (`server/src/adapters/roads/melbourne-counts.ts`), with the same rule, and C
-leaves it alone. Until it is mended, the live line's `on` and its status say crossing.
+The live adapter's own `lineKind` (`server/src/adapters/roads/melbourne-counts.ts`) had the same rule. At the
+orchestrating session's word it is mended in the same way, and the two now agree on all 224 lines. On the line's panel
+the row "On: crossing" becomes "On: path". When the line is counted, its status becomes "Counted by computer vision
+across a line on a path, …" in place of "… on a crossing, …". Shown as its usual, as while the feed is at a twelfth,
+its status names no kind and does not change.
 
 ## What the feed can say
 
