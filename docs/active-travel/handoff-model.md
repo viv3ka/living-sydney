@@ -19,10 +19,23 @@ joins as they stand and the twins by kind, `bake20-city5` and `bake20-city5-seed
 (`.geo/<city>/movement/city7-pristine`, Melbourne 961d66dc70, Sydney e57c8acd7c; with round twelve's code,
 `bake22-city7` and `bake22-city7-seed2`) and of N's eighth (`.geo/<city>/movement/city8-pristine`, Melbourne
 ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake23-city8-seed2` and
-`bake23-city8-fit`). The results are round thirteen's code (7bf1f07) on N's eighth bakes; the earlier runs' are kept
-below for the record.
+`bake23-city8-fit`). The bakes' results are round thirteen's code (7bf1f07) on N's eighth network; round fourteen's code
+(7cde91d) waits for N's ninth, and the earlier runs' results are kept below for the record.
 
 ## In short
+
+Round fourteen builds the orchestrator's five mends on the review of round thirteen, unbaked until N's ninth network is
+confirmed. A trip end joins only nodes with a link out of a tunnel: on `city8` 44 of Melbourne's origins of the walks
+about a centre change their joins (mass 143,716, as the review counts), Flinders Street's corner and City Square
+among them, and 140 of Sydney's (670,189), at Central, Wynyard, Chatswood and its other stations with passages below the
+street. Each count's pull, and whether it carries only itself, comes from the mean of the first two seeds' model under
+it, recorded in `parameters.json` as the sentence's figure is, so the seeds written take the same pulls; a write stops
+without the pair. Seed 1 with `--parameters` only fits, only seed 2's run judges the figure, every other write takes the
+kept figure, and the pair is matched by network, city and a digest of the model's code. The review's eight surviving
+mutants now fail, a kept section with no link within 2 m stops the run, and the fade's sizes stand in
+`parameters.json`. Leaving out the fit's sites within 400 m of Parkville, Arden and Anzac takes 13 walking sites, all by
+Parkville and Arden, and moves `bake23`'s mean from 1.4895 to 1.4295, which the kept rule writes as 1.4 over a kept 1.6;
+the score on the 123 that stay does not move. Four things are the orchestrator's (the section's last list).
 
 Round thirteen builds the orchestrator's four items on the review of round twelve, measures them on `bake22`'s cached
 loads and on `city7`, and writes them on N's eighth network as `bake23-city8`, on two seeds in both cities, proved by the
@@ -240,6 +253,125 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round fourteen
+
+The orchestrator's five mends on the review of round thirteen (10 December 2026), built in a231e23, 807f164, ff81d26 and
+7cde91d, with the Parkville, Arden and Anzac measure from `d27`. 247 tests pass at 7cde91d. Each change's tests failed
+on the code before it, and each mutant's test on its mutant. No network was baked: `bake24` waits for N's ninth network
+and the orchestrator's word. Nothing was pushed.
+
+### 1. Trip ends join the street (a231e23)
+
+A cell, a stop or any trip end joins the six nearest nodes with at least one link out of a tunnel (`Graph.street`); a
+node every link of which is in a tunnel is joined by none. A station's entrance nodes lie at the street already. The
+passages still carry the walks that pass through them. `assign.JOINS` names the rule, and every load's cache key holds
+it, so every load is laid afresh. The test sets a cell 2 m from a passage in a tunnel: it joins the footpath 32 m off,
+as a door beside the passage does, and a stop's marked node in the tunnel is passed over.
+
+The count, on `city8-pristine` with the joins rule on as the bakes run it (`d27/j14.py`, `j14cmp.py`): each component's
+origins and destination cells joined under 7bf1f07 and under a231e23, the same points.
+
+| Component | Melbourne: origins that change (mass) | Sydney: origins that change (mass) |
+|---|---|---|
+| walks about a centre | 44 of 57,715 (143,716 of 5,147,181) | 140 of 61,490 (670,189 of 6,907,937) |
+| to school, errands, work | 40 | 145 |
+| lunch; amenity; recreation; visitors | 37; 30; 19; 3 | 116; 110; 50; 12 |
+| walks to rail, tram, bus (stops) | 10 of 216; 2 of 1,617; 1 of 17,151 | 18 of 253; 8 of 58; 21 of 25,548 |
+| riding | 9 or 10 | 7 |
+
+The destination cells that change number 53 in Melbourne's walking and 159 in Sydney's (70 and 75 riding). No trip end
+joins nothing that joined before. Melbourne's 44 and 143,716 are the review's count. Its heaviest is Flinders Street's
+corner (64,108, at -37.81856, 144.96707); City Square's cell (5,024) is among them. Sydney's heaviest lie at
+-33.88368, 151.20552 (87,073, Central), -33.86564, 151.20552 (71,305, Wynyard), -33.79713, 151.18066 (36,690,
+Chatswood), -33.87196, 151.09420 (23,393, Strathfield) and -33.89269, 151.19795 (21,130, Redfern), then Gadigal,
+Victoria Cross, Mascot, Epping, Macquarie Park and Hornsby (`d27/j14top.out`): stations whose concourses and platform
+passages `city8` lays below the street.
+
+### 2. One set of pulls for both written seeds (807f164)
+
+Each seed's `--parameters` run records the model under every count of both modes (its links' whole weekday at scale
+one, `site_day_one`) in `parameters.json`'s `model.pullUnder`, with its network, city and code, as the sentence's
+figure is recorded; the first seed begins the record afresh. Every week takes each count's pull, and whether it
+carries only itself, from the mean of the two seeds' figures (`params.under_pair`), read only for the counts they were
+recorded for (their number and a digest of their ids in order). A count is listed only below twice the full pull's
+size, 4, which a count not listed reaches: the mean is then full pull whatever the other seed's. Seed 2's week reads
+the record after writing its figures into it, so both seeds' writes read the same numbers. A write stops before the
+week without the pair; a week that writes nothing takes its seed's figures, and the report says which
+(`pullFading.modelUnder`), the seed's figure for each count beside the pair's (`thisSeed`). The fade stays as it was; the
+candidate tie rule is not committed; `correct` returns the share, as it did, and no module global is set.
+
+What can still turn a label on the seed: a count one seed lays nothing on over the hours it counted, while the pair's
+mean is a walk or more, carries itself in that seed and pulls in the other. On `bake23` each count a seed laid nothing
+on over its hours had nothing under it at scale one in that seed either, and its mean lies under one walk.
+
+### 3. Words always take the kept figure (ff81d26)
+
+- Seed 1 with `--parameters` refuses every stage but `fit`.
+- Only seed 2's `--parameters` run judges and moves the kept figure (`centreRate.judged`); seed 1 begins the pair
+  afresh, so only seed 2's run can complete it.
+- Every other run's words take the kept figure; a week stops before it is made where the city has none.
+- The pair is matched by network, city and the model's code. A bake runs from a `git archive`, which keeps no record
+  of its commit, so the code is a digest of `model.py` and `modellib`'s modules (`code_version`, `sha256:` and twelve
+  hex digits), which one commit always gives. The second seed stops unless the first is recorded with all three.
+
+With mend 2 the order of runs is enforced: seed 1 `--parameters --stage fit`; seed 2 `--parameters`, which judges the
+figure and completes the pulls' pair; then seed 1 written without `--parameters`. Seed 1 written before seed 2's run
+stops for want of the pair.
+
+### 4. The review's surviving mutants and its two gaps (7cde91d)
+
+| Mutant | Test |
+|---|---|
+| P7: a day lent by another day's counts takes no pull | the weekend's factor is the weekday's, for pulls of 1, 0.5 and 0 |
+| P13: the model under a count read on a Saturday | a component whose Saturday is twice its weekday gives the weekday's |
+| P20, P21: the pull and the counts that carry only themselves read from the model over the hours counted | a count of twelve hours on a link of 1.5 a weekday takes half its pull and is not alone |
+| R5, R7: a crossing in a tunnel, or a link of any kind, taken as the nearest crossing | the reason names the walked crossing out of the tunnel, and a footpath gives none |
+| F3: the second seed asks the first's network, not its city | mend 3's test (a first seed of another city stops the second) |
+| X4: the balanced loads' cache key without the mark of the unjoined count | the key holds it for a balanced component, not for another |
+
+`sections_or_stop` now stops, naming the section, where a kept section's way is found but no walking link along it lies
+within 2 m of its point. `parameters.json`'s `correctionPull` holds the fade's two sizes (one walk, two walks a weekday
+at scale one), src "the orchestrator's choice, 10 December 2026", beside the correction's other sizes. `d27/mut14.py`
+applies each mutant alone, written against today's code: the review's eight (P20 and P21 each in two forms), the two
+gaps undone and eleven of mends 1 to 3, 23 in all, and each fails a test.
+
+### 5. Parkville, Arden and Anzac
+
+`d27/fitrun28.py`'s rule `newthree`, as the Metro Tunnel measure ran: the fit stage alone of 7bf1f07 on `bake23`'s
+cached loads and `city8-pristine`, in scratch roots, with no `--parameters`. A site leaves when its point or any end of
+its count line lies within 400 m of an entrance of Parkville, Arden or Anzac. The walks about a centre's knots move with
+the fit's sites, so each seed laid eight loads afresh: 4,063 s and 4,059 s, the two seeds at once with nine processes
+each while other sessions held the load average at 50 to 60.
+
+Walking: 13 of the fit's 136 sites leave, Parkville's 10 (Grattan Street's three paths, its two crossings, its path by
+the entrance, Grattan St–Swanston St (West), Gratton St's west path, Pelham St (South) and Swanston St's crossing) and
+Arden's 3 (Arden Station's split1 and steps, Abbotsford St's north crossing). Anzac's 25 walking sites within 400 m,
+the Shrine's and Kings Domain's paths, lie outside the fit as built: 14 are the block of Kings Domain and St Kilda Road
+held out before fitting, 5 were counted on too few days and 6 have no link. Riding: 6 of 50 leave, Arden's 3 and
+Parkville's 3.
+
+| Seed | Scale | Figure | As built |
+|---|---|---|---|
+| 1 | 2.4543 | 1.420 | 2.5399, 1.479 |
+| 2 | 2.4871 | 1.439 | 2.5773, 1.500 |
+| Mean | | 1.4295 | 1.4895 |
+
+Over the kept 1.6 the kept rule writes 1.4 (as built 1.5); over 1.5 it keeps 1.5. The left-out score on the 123 that
+stay: 84 (103) and 84 (104) within ×2 (×3), rms log 0.7315 and 0.7405, against 84 (103), 83 (104), 0.7318 and 0.7411
+as built. The 13 that leave scored 4 (6) as built, their median model over count 0.373 and 0.386: the review's sites
+near Parkville or Arden with no station of the model near. Riding on the 44 that stay: 19 (27) both ways on seed 1,
+19 (26) against 17 (27) on seed 2. These are 7bf1f07's joins; mend 1 moves the joins under City Square's steps, which
+lowered `bake23`'s mean by 0.049.
+
+### For the orchestrator, after round fourteen
+
+1. **`bake24` on N's ninth network.** It runs in the order of item 3 and waits for your word on `city9`.
+2. **The code's commit is a digest.** A `git archive` carries no commit; `code_version` stands for it. If the commit
+   itself is wanted, the bake's command must hand it in.
+3. **The three new stations.** Leaving out their 13 walking sites moves the figure to 1.43 and the score on the rest by
+   nothing. Whether they stay out until N's network holds the stations is yours; nothing was changed.
+4. Still open: C's Southern Cross Bridge, which you send.
 
 ## Round thirteen
 
