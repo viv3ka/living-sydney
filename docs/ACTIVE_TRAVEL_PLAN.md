@@ -3194,6 +3194,48 @@ matches N's city12 and mine, and the fit's folder is as it found it.
 
 Bake25 goes to the reviewer with round nineteen, C2 and item 5. The clause and Ulster Lane wait for its findings.
 
+**The review of bake25, and round twenty** (11 December 2026, 8:03 am). The reviewer read round nineteen, C2, item 5 and
+bake25 (M's fab7de1 to e23c2fc). The code does what it says. The parameters gate closes the gap round eighteen's review
+found, and no walk or ride is laid inside a station's fare gates in any of the four written cities. The platforms'
+middles are where the platforms are. Sydney's figure is 0.823, and the rule sends it to 0.8. I reran the reviewer's
+measures of the figure, Gadigal and the doors' prices, and they give its numbers. Two findings change what bake25 wrote,
+and two more are smaller.
+- **No far door can win.** A door costs 1.15 times the straight line from the platforms' middle. A street's metre costs
+  1.075 on average, so a door that lies beyond a nearer one, in line from the middle, never wins. Parliament's door at
+  Collins and Spring Streets (the hand-over's "Ulster Lane") takes none of 49,414 walks, and Collins Place (North) falls
+  to 2,200 against 6,648 counted. A single middle also makes a door above it nearly free, though the escalators stand at
+  the platforms' ends. Melbourne Central's La Trobe Street doors take 29.5% of its walks, and La Trobe St (North) reads
+  9,539 against 6,936 counted.
+  **Decided:** a door costs the straight line from the nearest point of its station's platforms, since riders choose the
+  carriage nearest their way out. The factor is 1.075, a street's average metre, so the walk inside a station is neither
+  dearer nor cheaper than the street beside it. The platforms are the ones N's bake marks as the paid side, written into
+  `stations.json` for each train station. A station without them is priced from its middle, as now. M measures the price
+  on bake25's loads before it is baked. The reviewer's indication, at 1.15 from the nearest point: Parliament's far door
+  13.8%, Melbourne Central's La Trobe Street doors 12.8%.
+- **Gadigal's doors.** The bake's `stations.json` gives Gadigal seven entrances that the map gives Town Hall and Museum,
+  and 54% of Gadigal's 35,972 walks a weekday begin at them. No other station in either city has a door nearer another
+  station's platforms than its own. **Decided:** N mends the list. A station's doors are the entrances of its own stop
+  area, and a door is on two stations' lists only where the map gives it to both.
+- **Sydney's clause.** "It lays fewer where fewer are about" is decided on the written seed's own centre scale: 1.2471 on
+  seed 1, under the line at 1.25, and 1.2610 on seed 2. **Decided:** the clause is judged on the two seeds' mean scale,
+  as the figure is. On bake25 that is 1.254, and both pages carry it.
+- **Doors on fragments.** Five stations have listed doors on pieces cut off from the network: Box Hill, Dandenong,
+  Flemington Racecourse, Hurstville and Banksia. Box Hill has no other door, so its walks begin at three ordinary nodes
+  beside it, and the report neither names it nor labels its split for what it is. **Decided:** M names such stations in
+  the report. N finds why each door is cut off and joins it where the map has the way. Box Hill's lies inside the
+  shopping centre, where the bake has no corridors.
+- **For N to look at, not mend:** entrances of a station's own stop area with no door near them. They are Wynyard's three
+  MetCentre entrances, Southern Cross's two on the Bourke Street Footbridge, Melbourne Central's Swanston Street entrance
+  and Parramatta's Westfield Mall exit.
+- **Southern Cross's Docklands Stadium door** keeps a quarter of the station's walks under every price tried. The model
+  at the Southern Cross Bridge path, 30 m from it, reads 37,276 against 17,033 counted. M measures where those walks go.
+- Left as they are: one Sydney cell whose only join is a scrap the marks cut off a fragment, from which nothing can be
+  laid; and a parameters leaf with no `src` key at all, which the contract passes unseen (the contract's to mend later).
+
+Next: N's city13, with the doors' list mended and the platforms in `stations.json`; M's round twenty, with the price, the
+clause, the stations on fragments named, and the two measures. Bake26 is round twenty on city13, once city13 is
+confirmed here.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
