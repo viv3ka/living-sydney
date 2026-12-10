@@ -88,8 +88,9 @@ class Up(unittest.TestCase):
     """BURIED_UP, with LEVEL_BURIED: the passage, cut off from the street once laid as in a tunnel, is joined to the main
     piece at the station's entrance on the street's north footpath, 20 m east, by a link laid in a tunnel."""
     @staticmethod
-    def run_(up):
+    def run_(up, paid=None):
         paths.S = made_up([('entrance', 20.0, 8.0, None, 501, {'railway': 'subway_entrance'})])
+        if paid is not None: paths.S['PAID'] = paid
         was = paths.LEVEL_BURIED, paths.BURIED_UP; paths.LEVEL_BURIED, paths.BURIED_UP = True, up
         try: net = paths.build(); return net, net.lines
         finally: paths.LEVEL_BURIED, paths.BURIED_UP = was
@@ -121,6 +122,69 @@ class Up(unittest.TestCase):
         P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1); s.assertFalse(any(x[0] == 'f' for x in P[0]))
 
     def test_the_bake_has_it_on(s): s.assertTrue(paths.BURIED_UP)
+
+    def test_a_piece_on_a_paid_side_closed_by_its_gates_is_left_apart(s):
+        net, Ls = s.run_(True, dict(gates=[], stations=[('Made-up Central', (0.0, 0.0), True, frozenset({2}))]))
+        s.assertFalse([L for L in Ls if L.src[0] == 's' and L.src[2] == 12])
+        s.assertEqual(net.stats["pieces below the street left apart on a station's paid side"], 1)
+        P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1); s.assertFalse(any(x[0] == 'f' for x in P[0]))
+
+    def test_a_paid_side_its_walk_gets_out_of_is_joined(s):
+        net, Ls = s.run_(True, dict(gates=[], stations=[('Made-up Central', (0.0, 0.0), False, frozenset({2}))]))
+        s.assertEqual(len([L for L in Ls if L.src[0] == 's' and L.src[2] == 12]), 1)
+
+    def test_the_bake_has_buried_paid_on(s): s.assertTrue(paths.BURIED_PAID)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class PaidSide(unittest.TestCase):
+    """`paid_walk` and `paid_sides`: a platform (0..100 by 0..10 m, level -1), its footway along it (way 10), a corridor from its
+    east end north through the gate line at (90, 20) (way 11) to a street's footway (way 12, footway=sidewalk), and a footway at
+    level 0 that crosses the platform in plan and runs to the same footway (way 13), so is no way off it."""
+    PTS = {1: (10, 5), 2: (50, 5), 3: (90, 5), 4: (90, 20), 5: (90, 40), 6: (150, 40), 7: (20, 6), 8: (20, 60)}
+    WAYS = {10: ([1, 2, 3], {'highway': 'footway', 'level': '-1'}), 11: ([3, 4, 5], {'highway': 'corridor', 'level': '-1'}),
+            12: ([5, 6], {'highway': 'footway', 'footway': 'sidewalk'}), 13: ([7, 8, 6], {'highway': 'footway', 'level': '0'})}
+
+    def walk(s, gate, ways=None, lines=()):
+        walked = {w: (ns, {k: s.PTS[k] for k in ns}, t) for w, (ns, t) in (ways or s.WAYS).items()}
+        return paths.paid_walk(gate, [(box(0, 0, 100, 10), '-1')], [('Made-up Central', (50.0, 20.0))], walked, lines)
+
+    def test_closed_by_a_gate_line_crossed_with_no_node(s):
+        ways = dict(s.WAYS); ways[11] = ([3, 5], {'highway': 'corridor'})   # straight from the platform to the street's footway
+        line = LineString([(80, 20), (110, 20)])
+        [(name, xy, closed, ws)] = s.walk(set(), ways, [(line, '0')]); s.assertTrue(closed); s.assertEqual(ws, {10, 11})
+        [(name, xy, closed, ws)] = s.walk(set(), ways); s.assertFalse(closed)
+        ways[11] = ([3, 5], {'highway': 'corridor', 'level': '-1'})        # a corridor below the gate line's level passes under it
+        [(name, xy, closed, ws)] = s.walk(set(), ways, [(line, '0')]); s.assertFalse(closed)
+
+    def test_closed_by_its_gate(s):
+        [(name, xy, closed, ws)] = s.walk({4})
+        s.assertEqual(name, 'Made-up Central'); s.assertTrue(closed); s.assertEqual(ws, {10, 11})
+
+    def test_no_gate_gets_out(s):
+        [(name, xy, closed, ws)] = s.walk(set()); s.assertFalse(closed)
+
+    def test_read_from_the_extract_with_the_gate_line(s):
+        """The same, written as an OpenStreetMap extract: the corridor passes the gate line (a wall, level -1) at node 4, a plain
+        node of it, and the line carries a turnstile (node 22) 20 m east."""
+        try: import osmium
+        except ImportError: s.skipTest('needs osmium')
+        import geo
+        GEO = tempfile.mkdtemp(); os.makedirs(GEO + '/osm'); f = GEO + '/osm/city.osm.pbf'
+        pts = dict(s.PTS); pts.update({20: (80, 20), 21: (100, 20), 22: (110, 20), 30: (0, 0), 31: (100, 0), 32: (100, 10), 33: (0, 10),
+                                       40: (50, 20)})
+        tags = {22: {'barrier': 'turnstile'}, 40: {'railway': 'station', 'name': 'Made-up Central'}}
+        ways = dict(s.WAYS); ways.update({20: ([20, 4, 21, 22], {'barrier': 'wall', 'level': '-1'}),
+                                          30: ([30, 31, 32, 33, 30], {'railway': 'platform', 'level': '-1'})})
+        w = osmium.SimpleWriter(f)
+        for k in sorted(pts):
+            lo, la = geo.inv(*pts[k]); w.add_node(osmium.osm.mutable.Node(id=k, location=osmium.osm.Location(float(lo), float(la)), tags=tags.get(k, {})))
+        for i in sorted(ways): w.add_way(osmium.osm.mutable.Way(id=i, nodes=ways[i][0], tags=ways[i][1]))
+        w.close()
+        R = paths.paid_sides(GEO)
+        [(name, xy, closed, ws)] = R['stations']
+        s.assertEqual(name, 'Made-up Central'); s.assertTrue(closed); s.assertEqual(ws, {10, 11})
+        s.assertEqual(sorted((round(x), round(y), lv) for x, y, lv in R['gates']), [(80, 20, '-1'), (90, 20, '-1'), (100, 20, '-1'), (110, 20, '-1')])
 
 
 
