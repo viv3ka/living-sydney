@@ -61,6 +61,7 @@ def held_out(site, city, xy):
 
 
 MISSING_WHY = 'near a station the model lacks'
+SENSOR_M = 100.0        # a sensor's line within this of one of its lines within the reach is held with it (the orchestrator's word on round fifteen)
 
 
 def near_missing(sites, stations, grid, reach):
@@ -69,28 +70,38 @@ def near_missing(sites, stations, grid, reach):
     that `held_out` holds it out of the fit and the knots (MISSING_WHY), a reason chosen before it standing (the
     orchestrator's word after round fourteen, 10 December 2026: Parkville's, Arden's and Anzac's riders are in the counts
     round them, and the model, which lacks the stations, laid a median of 0.37 of those counts). It is tested as its own
-    set and corrects the week as any count. A sensor is held out whole where any of its lines lies within reach (round
-    fifteen, mend 5: Grattan Street's camera at Swanston Street has lines at 399.94, 400.05 and 400.22 m), each of its
-    sites marked with the station of its nearest line (`sensor`, else each site its own). Run on the count lines as
-    loaded, each by its own point and line, before matching joins lines into sections (hold_sections). Returns every site
-    held: [{id, name, mode, station, metres (its own), sensor}]."""
+    set and corrects the week as any count. A sensor's line within SENSOR_M of one of its lines within the reach is held
+    with it, marked with that line's station (round fifteen, mend 5: Grattan Street's camera at Swanston Street has lines
+    at 399.94, 400.05 and 400.22 m); a line of the sensor farther off is another place, judged on its own (the
+    orchestrator's word on round fifteen: sensor 10720 counted Grattan Street and, in the same month, a line 1.5 km off).
+    Lines are measured between their points and count lines; a line held only with another holds none. Run on the count
+    lines as loaded, each by its own point and line, before matching joins lines into sections (hold_sections). Returns
+    every site held: [{id, name, mode, station, metres (its own), sensor, heldWith (the line within reach it is held
+    with, None for one within reach)}]."""
     ent = [(st['station'], np.array(grid.fwd(lon, lat), float)) for st in stations for lat, lon in st['entrances']]
     if not ent or not sites: return []
     names = [n for n, _ in ent]; P = np.stack([p for _, p in ent])
-    dist, near = [], []
+    dist, near, pts = [], [], []
     for s in sites:
-        pts = np.array([grid.fwd(s.lon, s.lat)] + [grid.fwd(lo, la) for lo, la in (getattr(s, 'line', None) or [])], float)
-        d = np.hypot(pts[:, None, 0] - P[None, :, 0], pts[:, None, 1] - P[None, :, 1]).min(0)
-        k = int(np.argmin(d)); dist.append(float(d[k])); near.append(names[k])
+        q = np.array([grid.fwd(s.lon, s.lat)] + [grid.fwd(lo, la) for lo, la in (getattr(s, 'line', None) or [])], float)
+        d = np.hypot(q[:, None, 0] - P[None, :, 0], q[:, None, 1] - P[None, :, 1]).min(0)
+        k = int(np.argmin(d)); dist.append(float(d[k])); near.append(names[k]); pts.append(q)
     sensor = [getattr(s, 'sensor', None) or s.id for s in sites]
-    best = {}                       # each sensor's nearest line within reach
+    within = {}                     # each sensor's lines within reach
     for i, q in enumerate(sensor):
-        if dist[i] <= reach and (q not in best or dist[i] < dist[best[q]]): best[q] = i
+        if dist[i] <= reach: within.setdefault(q, []).append(i)
+    apart = lambda i, j: float(np.hypot(pts[i][:, None, 0] - pts[j][None, :, 0], pts[i][:, None, 1] - pts[j][None, :, 1]).min())
     out = []
     for i, s in enumerate(sites):
-        if sensor[i] in best:
-            s.missing = near[best[sensor[i]]]
-            out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': s.missing, 'metres': round(dist[i], 1), 'sensor': sensor[i]})
+        if dist[i] <= reach: by = None
+        else:
+            d = [(apart(i, j), j) for j in within.get(sensor[i], [])]
+            d = [x for x in d if x[0] <= SENSOR_M]
+            if not d: continue
+            by = min(d)[1]
+        s.missing = near[i if by is None else by]
+        out.append({'id': s.id, 'name': s.name, 'mode': s.mode, 'station': s.missing, 'metres': round(dist[i], 1), 'sensor': sensor[i],
+                    'heldWith': None if by is None else sites[by].id})
     return out
 
 

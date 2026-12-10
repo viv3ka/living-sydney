@@ -4634,8 +4634,8 @@ class RoundFourteen(unittest.TestCase):
         more = [(M.Cn, 'load', lambda city: ([near, far], None)), (M.Cn, '@match', match),
                 (Pm, 'stations_missing', lambda city, root=None: ([{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 100.0]]}], 400.0))]
         rep, seen = bp.fake_run('fit', more=more)
-        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0,
-                                                                                               'sensor': 'com-pedestrian-hourly:9'}]})
+        self.assertEqual(rep['stationsMissing'], {'reach': 400.0, 'sensorWithin': 100.0, 'stations': ['P'], 'sites': [{'id': 'com-pedestrian-hourly:9', 'name': 'Z, path', 'mode': 'walk', 'station': 'P', 'metres': 25.0,
+                                                                                               'sensor': 'com-pedestrian-hourly:9', 'heldWith': None}]})
         self.assertEqual(F.held_out(near, 'melbourne', np.zeros(2)), F.MISSING_WHY); self.assertIsNone(F.held_out(far, 'melbourne', np.zeros(2)))
 
 
@@ -4759,9 +4759,9 @@ class RoundFifteen(unittest.TestCase):
         S = [site('x1', 399.94, 'X', 'ride'), site('x2', 400.05, 'X'), site('x3', 400.22, 'X', 'ride'), site('y', 400.05, 'Y'), site('z', 400.05),
              site('q1', 4900.0, 'W'), site('q2', 4300.0, 'W')]
         got = F.near_missing(S, stations, grid, 400.0)
-        self.assertEqual([(r['id'], r['station'], r['metres'], r['sensor']) for r in got],
-                         [('x1', 'P', 399.9, 'X'), ('x2', 'P', 400.1, 'X'), ('x3', 'P', 400.2, 'X'), ('q1', 'Q', 100.0, 'W'), ('q2', 'Q', 700.0, 'W')])
-        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', 'P', None, None, 'Q', 'Q'])          # the mark names the station
+        self.assertEqual([(r['id'], r['station'], r['metres'], r['sensor'], r['heldWith']) for r in got],
+                         [('x1', 'P', 399.9, 'X', None), ('x2', 'P', 400.1, 'X', 'x1'), ('x3', 'P', 400.2, 'X', 'x1'), ('q1', 'Q', 100.0, 'W', None)])
+        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', 'P', None, None, 'Q', None])          # q2 lies 600 m from q1
         sec = [NS(id='x2+y', members=['y', 'x2']), NS(id='y'), NS(id='z', missing=None)]
         F.hold_sections(sec, got)
         self.assertEqual([getattr(s, 'missing', None) for s in sec], ['P', None, None])
@@ -4780,6 +4780,11 @@ class RoundFifteen(unittest.TestCase):
         got = {r['id']: r for r in F.near_missing(sites, stations, Grid('melbourne'), reach)}
         self.assertTrue(all(s.id in got and s.missing == 'Parkville' for s in cam))
         self.assertEqual([got[f'com-transport-activity-counts:{i}'].get('metres') for i in ('59667:ride', '59669:walk', '59668:ride')], [399.9, 400.0, 400.2])
+        # the orchestrator's word on round fifteen: sensor 10720 counted Grattan Street's paths and, 1.5 km off, Countline 1
+        # (55532), another place, judged on its own; Abbotsford Street's east crossing (405 and 407 m) is held with its camera
+        self.assertTrue(all(f'com-transport-activity-counts:{i}' in got for i in ('61216:walk', '61217:walk', '59441:walk', '59441:ride')))
+        self.assertFalse([i for i in got if ':55532:' in i])
+        self.assertEqual({got['com-transport-activity-counts:59441:walk']['station'], got['com-transport-activity-counts:59441:walk']['heldWith'] is not None}, {'Arden', True})
 
     def test_run_holds_out_a_section_where_any_of_its_lines_is_near(self):
         """Mend 5 in run: the lines are measured as loaded, each by its own point, before matching joins them into sections;
@@ -5004,3 +5009,32 @@ class RoundFifteen(unittest.TestCase):
             return seen[0]
         self.assertEqual(key_of('centre')[-1], 'stopsAtTheirJoins'); self.assertNotIn('stopsAtTheirJoins', key_of('cells'))
         self.assertEqual(key_of('centre')[:-1], key_of('cells'))
+
+    def test_a_sensor_counted_at_two_places_is_two_sites(self):
+        """The orchestrator's word on round fifteen (10 December 2026): sensor 10720 counted Grattan Street's paths and, in the
+        same month, Countline 1 1.5 km off, and holding a sensor whole held both. A sensor's line is held with it only within
+        SENSOR_M (100 m) of one of its lines within the reach, measured between their points and count lines, and marked with
+        that line's station (heldWith); a line farther off is another site, judged on its own place."""
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        self.assertEqual(F.SENSOR_M, 100.0); self.assertEqual(Pm.choices()['heldSensorWithin']['fallback'], 100)
+        grid = NS(fwd=lambda lon, lat: (lon, lat))
+        def site(sid, x, sensor, line=None):
+            s = NS(id=sid, name=f'{sid}, path', mode='walk', lon=x, lat=0.0, sensor=sensor)
+            if line: s.line = line
+            return s
+        stations = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'Q', 'reason': 'r', 'entrances': [[0.0, 5000.0]]}]
+        S = [site('v1', 390.0, 'V'), site('v2', 480.0, 'V'), site('v3', 491.0, 'V'), site('v4', 1900.0, 'V'),
+             site('v5', 600.0, 'V', line=[[600.0, 0.0], [490.0, 0.0]]), site('v6', 560.0, 'V', line=[[560.0, 0.0], [575.0, 0.0]]),
+             site('u1', 300.0, 'U'), site('u2', 4800.0, 'U'), site('u3', 2500.0, 'U')]
+        got = F.near_missing(S, stations, grid, 400.0)
+        self.assertEqual([(r['id'], r['station'], r['heldWith']) for r in got],
+                         [('v1', 'P', None), ('v2', 'P', 'v1'), ('v5', 'P', 'v1'), ('u1', 'P', None), ('u2', 'Q', None)])
+        self.assertEqual([getattr(s, 'missing', None) for s in S], ['P', 'P', None, None, 'P', None, 'P', 'Q', None])
+        # a line within 100 m of a line held only with it is not held: the chain stops at the lines within reach
+        S = [site('w1', 395.0, 'W'), site('w2', 480.0, 'W'), site('w3', 570.0, 'W')]
+        self.assertEqual([r['id'] for r in F.near_missing(S, stations, grid, 400.0)], ['w1', 'w2'])
+        # a line held with another takes that line's station, though another's entrance lies nearer it
+        S = [site('t1', 395.0, 'T'), site('t2', 440.0, 'T')]
+        two = [{'station': 'P', 'reason': 'r', 'entrances': [[0.0, 0.0]]}, {'station': 'R', 'reason': 'r', 'entrances': [[0.0, 860.0]]}]
+        self.assertEqual([(r['id'], r['station'], r['heldWith']) for r in F.near_missing(S, two, grid, 400.0)], [('t1', 'P', None), ('t2', 'P', 't1')])

@@ -129,7 +129,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root), lines=lines, ways=ways)
     Cn.sections_or_stop(city, sites, getattr(inp, 'root', None) or N.ROOT)    # a section's way missing stops the run
     F.hold_sections(sites, held)
-    missing = {'reach': reach, 'stations': [s['station'] for s in stations], 'sites': held} if stations else None
+    missing = {'reach': reach, 'sensorWithin': F.SENSOR_M, 'stations': [s['station'] for s in stations], 'sites': held} if stations else None
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     if any(c.part for c in comps):          # first from the rules' paths, again from the walked set once the loads are laid
         inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)

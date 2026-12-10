@@ -57,6 +57,10 @@ def choices(ends_at_doors=False):
         'notCounting': assumed(F.DEAD_WALK, 'a pedestrian counter recording fewer people than this on an average weekday is taken for one that was not counting, and is out of the fit, the test and the correction; the threshold is assumed',
                                f'{M}/fit.py (DEAD_WALK)', unit='people a weekday'),
         'tiedAt': assumed(W.TIED_AT, 'decided by the orchestrator on the review of e749ea1 (8 December 2026), for the plan\'s rule that a figure is shown as tied to a count only near one: a link is tied where the counts\' share of its correction is at least a half, and estimated under it, its figure keeping whatever light correction it has; a decision, not a measurement', f'{M}/week.py (TIED_AT, basis)', unit='share of the correction'),
+        'heldSensorWithin': assumed(int(F.SENSOR_M), 'a count line within this distance of a line held out near a station the model lacks, '
+                                    'counted by the same sensor, is held out with it; a sensor moved farther counts another place, judged '
+                                    'on where it stands', "the orchestrator's choice, 10 December 2026", unit='m',
+                                    note=f'{M}/fit.py (SENSOR_M, near_missing)'),
         'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together: each site is predicted by a fit that left out every site within this distance of it; the distance is assumed',
                                     f'{M}/fit.py (CLUSTER_M)', unit='m'),
         'fitScaleWithin': assumed(int(F.RATIO_LIMIT), 'each component the counts may scale takes one scale over the whole week, between a quarter and four times its laid level, its hours its rhythm\'s; the walks to stops stand at their laid level; the limits are assumed',
