@@ -84,7 +84,8 @@ CORNER_GUARD = False           # measured, off: a corner across a street's own m
                                # laid, compared as the reader's check does near each); then built a third time
 CORNER_PROBE = False           # set by `build` for CORNER_GUARD's second build: the corners 'mapped' would leave out laid, marked
 CORNER_NEAR = 40.0             # the guard measures from the places the two builds differ within this far of a corner left out
-CORNER_WALK = 120.0            # to every node within this walk, before
+CORNER_WALK = 250.0            # to every node within this walk, before: as far as the reader's check reaches (at 120 m, three pairs
+                               # of dead ends in Melbourne, 159-182 m apart by city8's walk, were cut apart unmeasured)
 CORNER_DETOUR = 30.0
 CORNER_KEPT = set()            # the corners `corner_guard` keeps (the junction's middle and the arm's angle), for the second build
 MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
@@ -1906,7 +1907,9 @@ def corner_guard(gi, go, out):
     corner left out (the nearest is its corner) gives its places: its ends found in both (matched by where they lie, to the
     tiles' 1/16 m). A place on gi's main walking piece and off go's keeps its corner; so does one from which a walk to a node
     within CORNER_WALK in gi is more than CORNER_DETOUR metres longer in go, or no longer reached. -> ({key}, a report: for
-    each kept, ((latitude, longitude) of the place, metres longer or None where cut off, why))"""
+    each kept, ((latitude, longitude) of the place, metres longer or None, why: 'cut off' where a place or a node it
+    reaches is on gi's main piece and off go's, 'not reached within CORNER_DETOUR more' where a node is beyond that in go, or
+    'a longer walk')))"""
     from scipy.spatial import cKDTree
     import geo as G_
     if not out: return set(), []
@@ -1936,18 +1939,19 @@ def corner_guard(gi, go, out):
     for q, (_, j) in sorted(best.items()):
         key = out[j][1]
         if key in keep: continue
-        if li[ki[q]] == mi and lo_[ko[q]] != mo: worst = math.inf
+        if li[ki[q]] == mi and lo_[ko[q]] != mo: worst, why = math.inf, 'cut off'
         else:
-            worst = None; din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR)
+            worst = None; cut = False; din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR)
             for v, dv in din.items():
                 w = ko.get(ki_[v])
                 if w is None: continue
                 more = dout.get(w, math.inf) - dv
                 if more > CORNER_DETOUR and (worst is None or more > worst): worst = more
+                if more == math.inf and li[v] == mi and lo_[w] != mo: cut = True
+            why = 'cut off' if cut else 'not reached within CORNER_DETOUR more' if worst == math.inf else 'a longer walk'
         if worst is not None:
             keep.add(key); lo, la = G_.inv(q[0] / 16, q[1] / 16)
-            rep.append(((round(float(la), 5), round(float(lo), 5)), None if worst == math.inf else round(worst, 1),
-                        'cut off' if worst == math.inf else 'a longer walk'))
+            rep.append(((round(float(la), 5), round(float(lo), 5)), None if worst == math.inf else round(worst, 1), why))
     log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(out), 'from', len(best), 'places',
         collections.Counter(r[2] for r in rep))
     return keep, rep

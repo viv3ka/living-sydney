@@ -227,6 +227,18 @@ class Guard(unittest.TestCase):
                                        walk_graph([[(0, -3), (0, -300)]] + side + main), [((5.0, 0.0), 'k')])
         s.assertEqual(keep, {'k'}); s.assertEqual([r[2] for r in rep], ['cut off'])
 
+    def test_kept_where_the_longer_walk_ends_beyond_120_m(s):
+        # as at -37.92219, 145.02334: without the corner both sides are cut back 3 m from it, so the places are where the
+        # sides' changed pieces end, 60 m and 80 m from it, and the walk between them, 150 m with the corner, is 670 m without
+        both = [[(10, -80), (1000, -80)], [(10, -80), (10, -400)], [(0, -400), (10, -400)], [(0, -60), (0, -400)]]
+        gi = walk_graph([[(0, 0), (0, -60)], [(0, 0), (10, 0)], [(10, 0), (10, -80)]] + both)
+        go = walk_graph([[(0, -3), (0, -60)], [(10, -3), (10, -80)]] + both)
+        keep, rep = paths.corner_guard(gi, go, [((5.0, 0.0), 'k')])
+        s.assertEqual(keep, {'k'}); s.assertEqual({(r[1], r[2]) for r in rep}, {(None, 'not reached within CORNER_DETOUR more')})
+        was = paths.CORNER_WALK; paths.CORNER_WALK = 120.0
+        try: s.assertEqual(paths.corner_guard(gi, go, [((5.0, 0.0), 'k')])[0], set())
+        finally: paths.CORNER_WALK = was
+
     def test_not_measured_beyond_its_reach(s):
         keep, rep = paths.corner_guard(walk_graph(s.SIDES + s.CORNER), walk_graph(s.SIDES), [((5.0, 0.0 + paths.CORNER_NEAR + 60), 'k')])
         s.assertEqual(keep, set())
