@@ -175,8 +175,9 @@ FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): 
               "is the mean of its first two seeds' own figures, each seed run with --parameters (the orchestrator's round thirteen, 10 "
               "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); from round fourteen the first "
               "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
-              "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content; "
-              "seeds holds each seed's own figure on the latest network, lastBake the figure that last judged the kept one")
+              "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content, "
+              "from round sixteen with the files of .geo the run reads, the environment and the joins rule; seeds holds each seed's own "
+              "figure on the latest network, lastBake the figure that last judged the kept one")
 
 
 def figure_seeds(city, root=N.ROOT):

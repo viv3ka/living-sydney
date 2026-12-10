@@ -2943,11 +2943,11 @@ class TheBakesPieces(unittest.TestCase):
         self.assertIn('first two seeds (1 and 2)', str(got))
 
     def test_run_hands_on_the_joins_rule_and_names_it(self):
-        """The review of round ten (J11, J15): with --ends-at-doors run builds its inputs with the joins rule on, and the
-        report's draws name the rule that ran; without it, neither."""
-        rep, seen = self.fake_run('fit', ends_at_doors=True)
-        self.assertIs(seen['ends_at_doors'], True); self.assertEqual(rep['draws']['ends'], 'doors-fake')
+        """The review of round ten (J11, J15): with the joins rule on (from round sixteen unless --no-ends-at-doors) run builds
+        its inputs with it, and the report's draws name the rule that ran; with it off, neither."""
         rep, seen = self.fake_run('fit')
+        self.assertIs(seen['ends_at_doors'], True); self.assertEqual(rep['draws']['ends'], 'doors-fake')
+        rep, seen = self.fake_run('fit', ends_at_doors=False)
         self.assertIs(seen['ends_at_doors'], False); self.assertNotIn('ends', rep['draws'])
 
     def test_a_refit_says_why_and_keeps_what_it_fitted(self):
@@ -3041,15 +3041,14 @@ class TheBakesPieces(unittest.TestCase):
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         code = M.code_version()
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code,
-                                                                                                   'inputs': M.inputs_version('melbourne', tmp)}}))
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1610.0, 1000.0), root=tmp)
         self.assertNotIn('record', seen)
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.67, "the mean of the first two seeds' own figures", 1.6, False))
-        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'code': code, 'inputs': M.inputs_version('melbourne', tmp), 'seeds': [1, 2]}, {'1', '2'}))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code, 'seeds': [1, 2]}, {'1', '2'}))
         # the first seed again, read after the second without --parameters, finds the mean
         rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.67, 1.6))
@@ -3750,7 +3749,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(int(Ld.join_ends(on, Gw, p, 100)[0][0, 0]), 7)
         self.assertFalse(Ld.Inputs.ends_at_doors)
         self.assertIs(inspect.signature(Ld.Inputs.__init__).parameters['ends_at_doors'].default, False)
-        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, False)
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, True)       # round sixteen, item 3: every bake runs with it
         self.assertIn('--ends-at-doors', inspect.getsource(M.main))
         self.assertNotIn('walkEndsAtDoors', Pm.choices()); self.assertIn('walkEndsAtDoors', Pm.choices(ends_at_doors=True))
         self.assertIn('ends_at_doors', inspect.signature(Pm.record).parameters)
@@ -4335,8 +4334,7 @@ class RoundFourteen(unittest.TestCase):
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['beyondKept'], cr(rep)['judged']), (1.73, 1.6, True, False))
         rep, _ = run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp, more=more)      # the first seed records, judges nothing
         self.assertEqual((cr(rep)['found'], cr(rep)['written'], cr(rep)['judged']), (1.73, 1.6, False))
-        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test', 'code': code[0],
-                                                                        'inputs': M.inputs_version('melbourne', tmp)}}))
+        self.assertEqual((fig()['value'], fig()['seeds']), (1.6, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}}))
         code[0] = 'sha256:000000000000'                                           # the second seed on other code: no pair
         got, seen = run('fit', seed=2, parameters=True, centre=(1830.0, 1000.0), root=tmp, more=more)
         self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
@@ -4381,7 +4379,7 @@ class RoundFourteen(unittest.TestCase):
         run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))
         r = rec(); s1 = r['seeds']['1']; ids = Pm.site_key(['s:0', 's:1', 's:2'])
         self.assertEqual((r['standing'], r['atLeast'], set(r['seeds'])), ('computed', 4.0, {'1'}))
-        key = lambda: {'network': 'test', 'city': 'test', 'code': code[0], 'inputs': M.inputs_version('melbourne', tmp)}
+        key = lambda: {'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code[0]}       # run reads the key first (round sixteen)
         self.assertEqual(s1, key() | {'walk': {'counts': 3, 'sites': ids, 'below': {'s:0': 0.4, 's:1': 1.66}}})
         for stage in ('write', 'all'):                                           # a write with one seed recorded stops before the week
             got, seen = run(stage, seed=1, modes=('walk', 'ride'), root=tmp, stop=ok, centre=c, more=more(1))
@@ -4849,7 +4847,7 @@ class RoundFifteen(unittest.TestCase):
         shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
         inp = NS(net=NS(version='n', bake='c'), root=tmp)
         k = M.figure_bake(inp, 'melbourne')
-        self.assertEqual(sorted(k), ['city', 'code', 'inputs', 'network']); self.assertEqual(k['inputs'], M.inputs_version('melbourne', tmp))
+        self.assertEqual(sorted(k), ['city', 'code', 'endsAtDoors', 'environment', 'geo', 'inputs', 'network']); self.assertEqual(k['inputs'], M.inputs_version('melbourne', tmp))
         other = dict(k, inputs='sha256:000000000000')
         Pm.record_seed('melbourne', 1, 1.5, k, tmp); self.assertEqual(sorted(Pm.record_seed('melbourne', 2, 1.6, other, tmp)), ['2'])
         Pm.record_under('melbourne', 1, {'walk': [('a', 0.5)]}, k, tmp)
@@ -5128,3 +5126,113 @@ class RoundSixteen(unittest.TestCase):
             seen16['walks'] = getattr(inp, 'stop_walks', None); raise SystemExit('stop')
         bp.fake_run('loads', more=[(M.Cm, 'components', lambda city: [bus, amen]), (M, 'calibrations', lambda inp, c: {'walk.bus': 3.5}), (M, 'run_loads', run_loads)])
         self.assertEqual(seen16['walks'], {'bus': (bus, 3.5)})
+
+    def test_the_joins_rule_is_on_unless_turned_off_and_in_the_key(self):
+        """Item 3 (the review of round fifteen, finding 2a): the joins rule's flag was off by default and outside the key, so a
+        seed fitted with it paired with a seed run without it, and the pair was judged and written (order15's case 14). Every
+        bake runs with it: it is on unless --no-ends-at-doors turns it off, and the key records it."""
+        import argparse, importlib, inspect
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, True)
+        got = {}
+        with unittest.mock.patch.object(M, 'run', lambda *a, **k: got.update(k)):
+            for argv, want in ((['melbourne'], True), (['melbourne', '--ends-at-doors'], True), (['melbourne', '--no-ends-at-doors'], False)):
+                with unittest.mock.patch.object(sys, 'argv', ['model.py'] + argv): M.main()
+                self.assertIs(got['ends_at_doors'], want, argv)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); os.makedirs(os.path.join(root, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        on, off = (M.figure_bake(NS(net=NS(version='n', bake='c'), root=root, ends_at_doors=e), 'melbourne') for e in (True, False))
+        self.assertEqual((on['endsAtDoors'], off['endsAtDoors']), (True, False)); self.assertNotEqual(on, off)
+        self.assertIn('the joins rule on', M.pair_words(on)); self.assertIn('the joins rule off', M.pair_words(off))
+        # order15's case 14: seed 1 fitted with the rule, seed 2 with --parameters without it: refused before it fits
+        run, pj = RoundFifteen.pair_runs(self, kept=1.5)
+        rep, seen = run(1, 'fit', True, 1.479, [0.4, 1.2, 3.0])
+        before = open(pj).read()
+        got, seen = TheBakesPieces.fake_run(self, 'all', seed=2, parameters=True, centre=(1500.0, 1000.0), root=os.path.dirname(os.path.dirname(os.path.dirname(pj))),
+                                            stop=lambda *a, **k: None, modes=('walk', 'ride'), ends_at_doors=False)
+        self.assertIsInstance(got, SystemExit); self.assertIn('the joins rule off', str(got)); self.assertNotIn('fit', seen); self.assertEqual(open(pj).read(), before)
+
+    def test_the_key_is_read_before_anything_the_run_reads(self):
+        """Item 3 (finding 2b): seed 1 with --parameters, and every run without it, read the key in sentence_figure, after the
+        loads and the fit, so a file changed during the run gave the record the changed file's key (late15.py). run reads the
+        key before it reads the network, the trip ends or the counts, and records that key."""
+        import importlib
+        M = importlib.import_module('model')
+        order = []
+        real = M.pair_key
+        def key(city, ends_at_doors, root=None): order.append('key'); return real(city, ends_at_doors, root)
+        from types import SimpleNamespace as NS
+        from modellib import trips as Tr
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        rep, seen = bp.fake_run('fit', more=[(M, 'pair_key', key), (M.Cn, 'load', lambda city: order.append('counts') or ([], None)),
+                                             (Tr, 'Ends', lambda city: order.append('ends') or NS(grid=NS(fwd=lambda lon, lat: (lon, lat))))])
+        self.assertEqual(order, ['key', 'ends', 'counts']); self.assertIsInstance(rep, dict)
+
+    @staticmethod
+    def geo_tree(root, city='melbourne'):
+        """The files of .geo a run reads, small, in a root of its own: the trip ends (grid.json, an array, an od matrix, a
+        survey's table, the stops), the bake's layers, the extract, Overture's water, the councils' outlines and VISTA's
+        records; and two it does not read (a cache in model/, a file of another tool)."""
+        g = os.path.join(root, '.geo'); mv = os.path.join(g, city, 'movement')
+        files = {f'{city}/movement/grid.json': '{"cell": 100}', f'{city}/movement/jobs.npy': 'a', f'{city}/movement/od_walk_500m.npz': 'b',
+                 f'{city}/movement/journeys_walk_sa2.csv': 'c', f'{city}/movement/stops.npz': 'd', f'{city}/osm/layers.pkl': 'e',
+                 f'{city}/osm/city.osm.pbf': 'f', f'{city}/overture/water.parquet': 'g', 'dl/ends/LGA_2021_AUST_GDA2020_SHP.zip': 'h',
+                 'dl/ends/vista/person_vista_2024_2025.csv': 'i', f'{city}/movement/model/loads/walk.x-1.npy': 'j', f'{city}/movement/fullness-kept.json': 'k'}
+        for rel, body in files.items():
+            os.makedirs(os.path.dirname(os.path.join(g, rel)), exist_ok=True)
+            with open(os.path.join(g, rel), 'w') as f: f.write(body)
+        return g, files
+
+    def test_the_key_reads_the_files_of_geo_by_their_content(self):
+        """Item 3 (finding 2c): the trip ends' arrays and stops.npz (their manifests hold no hashes), layers.pkl, the extract
+        and the water could change and the key stand. The key reads each file of .geo a run reads by its content, and the
+        councils' outlines and VISTA's records with them: a change to any moves it; a file touched, a cache the run writes
+        and a file it does not read leave it."""
+        import importlib
+        M = importlib.import_module('model')
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); g, files = self.geo_tree(root)
+        os.makedirs(os.path.join(root, 'shared', 'movement')); shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        base = M.geo_version('melbourne', root); self.assertTrue(base.startswith('sha256:'))
+        self.assertNotEqual(base, M.geo_version('sydney', root))
+        def change(rel, body):
+            p = os.path.join(g, rel); old = open(p).read()
+            with open(p, 'w') as f: f.write(body)
+            try: return M.geo_version('melbourne', root)
+            finally:
+                with open(p, 'w') as f: f.write(old)
+        for rel in files:
+            moved = change(rel, files[rel] + 'x')
+            if rel.endswith(('walk.x-1.npy', 'fullness-kept.json')): self.assertEqual(moved, base, rel)
+            else: self.assertNotEqual(moved, base, rel)
+        p = os.path.join(g, 'melbourne/osm/city.osm.pbf'); st = os.stat(p); os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 10))
+        self.assertEqual(M.geo_version('melbourne', root), base)                          # touched, the same
+        os.remove(os.path.join(g, 'melbourne/overture/water.parquet')); self.assertNotEqual(M.geo_version('melbourne', root), base)
+        k = M.figure_bake(type('I', (), {'net': type('n', (), {'version': 'n', 'bake': 'c'})(), 'root': root, 'ends_at_doors': True})(), 'melbourne')
+        self.assertEqual(k['geo'], M.geo_version('melbourne', root))
+
+    def test_the_key_reads_the_environment(self):
+        """Item 3 (finding 2d; survivor K5): NumPy's and SciPy's versions and the C compiler (assign.py takes CC) stood outside
+        the key. The key records Python's, NumPy's and SciPy's versions and the compiler's own version string; and the code's
+        digest reads the Python whose syntax trees it compares."""
+        import importlib, platform, scipy, subprocess
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        base = M.environment()
+        for part in (f'Python {platform.python_version()}', f'NumPy {np.__version__}', f'SciPy {scipy.__version__}'): self.assertIn(part, base)
+        real = subprocess.run
+        def cc(args, **kw):
+            if args[1:] == ['--version']: return NS(stdout=f'{args[0]} version 99.1\nTarget: x\n', returncode=0)
+            return real(args, **kw)
+        with unittest.mock.patch.object(subprocess, 'run', cc), unittest.mock.patch.dict(os.environ, {'CC': 'gcc-99'}):
+            self.assertIn('gcc-99: gcc-99 version 99.1', M.environment()); self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(platform, 'python_version', lambda: '3.99.0'): self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(np, '__version__', '9.9.9'): self.assertNotEqual(M.environment(), base)
+        with unittest.mock.patch.object(scipy, '__version__', '9.9.9'): self.assertNotEqual(M.environment(), base)
+        def none(args, **kw): raise FileNotFoundError(args[0])
+        with unittest.mock.patch.object(subprocess, 'run', none): self.assertIn('no compiler', M.environment())
+        code = M.code_version()
+        with unittest.mock.patch.object(M, 'sys', NS(version_info=(3, 99, 0))): self.assertNotEqual(M.code_version(), code)      # K5
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root); os.makedirs(os.path.join(root, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(root, 'shared', 'movement', 'parameters.json'))
+        self.assertEqual(M.figure_bake(NS(net=NS(version='n', bake='c'), root=root, ends_at_doors=True), 'melbourne')['environment'], base)

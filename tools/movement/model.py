@@ -85,7 +85,8 @@ def main():
     ap.add_argument('--procs', type=int, default=10); ap.add_argument('--mode', default='walk,ride')
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
     ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
-    ap.add_argument('--ends-at-doors', action='store_true', help="the joins rule (modellib/doors.py): a walk's ends join where people come out")
+    ap.add_argument('--ends-at-doors', action=argparse.BooleanOptionalAction, default=True,
+                    help="the joins rule (modellib/doors.py): a walk's ends join where people come out; on unless --no-ends-at-doors (every bake runs with it)")
     ap.add_argument('--count-lines', metavar='KINDS,METRES', help="a variant of the count lines' rule (counts.LINES, any,1.5), held for scoring: 'any' walking kind or only the 'record''s, and the stretch at each end, e.g. record,3")
     ap.add_argument('--refit-classes', metavar='REASON', help="fit the week's classes afresh on this bake and keep them (shared/movement/CITY/classes.json); the reason goes into the file")
     a = ap.parse_args()
@@ -95,7 +96,7 @@ def main():
     run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors, refit=a.refit_classes, count_lines=lines)
 
 
-def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False, refit=None, count_lines=None):
+def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=True, refit=None, count_lines=None):
     if parameters and seed not in PARAMETER_SEEDS:
         raise SystemExit(f'parameters.json records the bakes of the first two seeds ({PARAMETER_SEEDS[0]} and {PARAMETER_SEEDS[1]})')
     if parameters and seed == PARAMETER_SEEDS[0] and stage != 'fit':      # round fourteen, mend 3: its words would judge its own figure
@@ -108,12 +109,14 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         raise SystemExit('a refit of the kept classes says why, and runs both modes to the week on the whole city')
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
+    key = pair_key(city, ends_at_doors)          # round sixteen, item 3: read before anything the run reads, the key of what it reads
     from modellib.trips import Ends
     from modellib import report as R
     t0 = time.time()
     E = Ends(city)
     inner, box = centre_box(city, E.grid) if box_only else (None, None)
     inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs, seed=seed, **({'ends_at_doors': True} if ends_at_doors else {}))
+    inp._pair_key = {'network': inp.net.version, 'city': inp.net.bake} | key
     if parameters and seed != Ld.SEED:          # the second seed completes the first's: its own figure must be recorded
         from modellib import params as Pm
         s1 = Pm.figure_seeds(city, getattr(inp, 'root', None) or N.ROOT).get(str(Ld.SEED)) or {}
@@ -593,13 +596,73 @@ def inputs_version(city, root=None):
     return 'sha256:' + h.hexdigest()[:12]
 
 
+# The files of .geo a run reads beside the network and the trip ends' folder (round sixteen, item 3): under .geo/CITY the
+# bake's OpenStreetMap layers, the city's extract and Overture's water; under .geo/dl the councils' outlines and VISTA's records
+GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
+DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip', 'ends/vista')
+ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)
+_DIGESTS = {}           # a file's content digest, kept for this process by its path, size and times
+
+
+def file_digest(path):
+    """A file's content, as a sha256 digest (None where it is not there); a folder, each file under it by its path within."""
+    import hashlib
+    if os.path.isdir(path):
+        h = hashlib.sha256()
+        for d, _, fs in sorted(os.walk(path)):
+            for f in sorted(fs):
+                q = os.path.join(d, f); h.update(os.path.relpath(q, path).replace(os.sep, '/').encode()); h.update(b'\0'); h.update((file_digest(q) or '').encode()); h.update(b'\0')
+        return h.hexdigest()
+    if not os.path.isfile(path): return None
+    st = os.stat(path); tag = (path, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
+    if tag not in _DIGESTS:
+        h = hashlib.sha256()
+        with open(path, 'rb') as f:
+            for b in iter(lambda: f.read(1 << 22), b''): h.update(b)
+        _DIGESTS[tag] = h.hexdigest()
+    return _DIGESTS[tag]
+
+
+def geo_version(city, root=None):
+    """The files of .geo a run reads beside the network (round sixteen, item 3), each by its content: the trip ends' arrays
+    and S's stops (grid.json and every .npy, .npz and .csv in .geo/CITY/movement, which Ends and Stops read; their
+    manifests hold no hashes), the bake's OpenStreetMap layers, the extract and Overture's water (GEO_FILES), and the
+    councils' outlines and VISTA's records (DL_FILES). A file not there counts as such; the caches the run writes (in
+    model/) and the files it does not read are not read. A digest."""
+    import hashlib
+    root = root or N.ROOT; g = os.path.join(root, '.geo'); mv = os.path.join(g, city, 'movement'); h = hashlib.sha256()
+    ends = sorted(f for f in os.listdir(mv) if f == 'grid.json' or f.endswith(ENDS_FILES)) if os.path.isdir(mv) else []
+    for rel in [f'{city}/movement/{f}' for f in ends] + [f'{city}/{f}' for f in GEO_FILES] + [f'dl/{f}' for f in DL_FILES]:
+        h.update(rel.encode()); h.update(b'\0'); h.update((file_digest(os.path.join(g, rel)) or 'none').encode()); h.update(b'\0')
+    return 'sha256:' + h.hexdigest()[:12]
+
+
+def environment():
+    """What the code runs on (round sixteen, item 3): Python's, NumPy's and SciPy's versions, and the C compiler assign.py
+    compiles the draws and sums with (CC, else cc), by the first line of its --version ('no compiler' where it does not
+    run: the sums are then numpy's)."""
+    import platform, subprocess, scipy
+    cc = os.environ.get('CC', 'cc')
+    try: v = (subprocess.run([cc, '--version'], capture_output=True, text=True, timeout=60).stdout or '').strip().splitlines()[0].strip()
+    except Exception: v = 'no compiler'        # noqa: BLE001
+    return f'Python {platform.python_version()}, NumPy {np.__version__}, SciPy {scipy.__version__}, {cc}: {v}'
+
+
+def pair_key(city, ends_at_doors, root=None):
+    """The pair's key but the network (figure_bake): the model's code (code_version), its inputs in shared/ (inputs_version)
+    and in .geo (geo_version), the environment and the joins rule (round sixteen, item 3: every bake runs with it on)."""
+    root = root or N.ROOT
+    return {'code': code_version(), 'inputs': inputs_version(city, root), 'geo': geo_version(city, root), 'environment': environment(),
+            'endsAtDoors': bool(ends_at_doors)}
+
+
 def figure_bake(inp, city=None):
-    """What a seed's figure and its pulls are recorded with and the pair matched by: the network, the city, the model's code
-    (code_version) and its inputs (inputs_version), read once a run."""
+    """What a seed's figure and its pulls are recorded with and the pair matched by: the network, the city and pair_key's
+    (the code, the inputs, the files of .geo, the environment and the joins rule), read once a run, which run reads first."""
     k = getattr(inp, '_pair_key', None)
     if k is None:
-        k = {'network': inp.net.version, 'city': inp.net.bake, 'code': code_version(),
-             'inputs': inputs_version(city or getattr(inp, 'city', None), getattr(inp, 'root', None) or N.ROOT)}
+        k = {'network': inp.net.version, 'city': inp.net.bake} | pair_key(city or getattr(inp, 'city', None), getattr(inp, 'ends_at_doors', False),
+                                                                           getattr(inp, 'root', None) or N.ROOT)
         try: inp._pair_key = k
         except AttributeError: pass
     return dict(k)
@@ -607,7 +670,8 @@ def figure_bake(inp, city=None):
 
 def pair_words(k):
     """The pair's key in a message."""
-    return f"network {k['network']} (city {k['city']}), code {k['code']} and inputs {k['inputs']}"
+    return (f"network {k['network']} (city {k['city']}), code {k['code']}, inputs {k['inputs']} and {k.get('geo')} in .geo, "
+            f"{k.get('environment')}, the joins rule {'on' if k.get('endsAtDoors') else 'off'}")
 
 
 def kept_figure(own, kept):
