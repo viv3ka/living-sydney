@@ -5534,3 +5534,755 @@ and beyond 120 m of any place near it. d001671 takes a changed link by either en
 it the guard alone in Melbourne left three pairs of dead ends cut apart (-37.92219, 145.02334; -37.92207, 145.02201;
 -37.89765, 145.34978), 152–182 m apart by city8's walk, beyond the guard's 120 m; 4243d58 reaches 250 m. Each mend has a test
 the code before it fails.
+
+## 10 December 2026: city10, the tunnel flag on every link below the street; city9 again, with BURIED_UP's two mends; each gated station's paid side; `ENDS_ON_LINE`; Flinders Street
+
+City10 is baked in both cities from c3da257 with a clean tree, from the state city8 and city9 were baked from. Its only change
+from city9 is the tunnel flag: no link is added, removed or moved, and the flag is newly set on 597 links (6.05 km) in Sydney and 331 (3.93 km) in Melbourne. The rule is the contract you set: the flag
+says a link is below the street. Nodes where a link with the flag meets only unflagged links the bake laid fall from 898 to
+185 in Sydney and from 357 to 64 in Melbourne. Those left are the mouths of streets' tunnels, and joins from a node below to a node at the
+street, which the contract leaves unflagged as ways up. Against city9 the reader's check finds no link closed, no piece cut,
+no mark lost and no walk longer. Against city8 it finds what city9 does, and nothing more.
+
+City9 is baked again, from ab65d14, with BURIED_UP's two mends, and is kept as it is for your comparison. Its joins carry the
+tunnel flag. No join is laid onto a station's paid side where the map's gates close it: Sydney's 18 joined pieces are all at
+stations whose walk gets out (Central, Redfern, Martin Place) and none is left apart. In Melbourne 10 pieces are left apart,
+7 at Flinders Street and 3 at Parkville. They are cut from the main walking piece (0.602 km) and hold no station or stop
+mark; every walk over 30.5 m longer against city8 (4,660 pairs at 19 places) ends on one of them.
+
+Each gated station's paid side on city10, walked from its platforms and from the map's paid ways and stopped at the map's
+gates: in Sydney 14 of 35 stations stay closed, 19 get out with no gate and 2 meet neither. In Melbourne North Melbourne
+and Southern Cross stay closed, and Flinders Street's platforms do too; Hughesdale, the platform at -37.73350, 145.14203, and
+the corner's part of Flinders Street's paid side get out. Nearly every way out is a short join the bake laid. A shortest
+walk runs from one gate line to another through a closed paid side at West Ryde, Southern Cross and Flinders Street.
+
+At Flinders Street the map's walk reaches the Swanston Street corner along indoor corridors, which the bake does not hold.
+So on the bake the corner's escalators are not joined to the platforms, and two laid joins of 1.3 and 1.4 m join them to
+the street. The lift's link is on a piece left apart, with no mark.
+
+`ENDS_ON_LINE` fails its measure and stays off. Your four Flinders Street questions are answered below, with what city9 and
+city10 do there.
+
+Nothing is committed into `web/public`, and nothing is packed, pinned, pushed or merged.
+
+| Commit | What |
+|---|---|
+| 38803c3 | `BELOW_PATHS` with the lane rule: a street wholly below ground stays laid below where it shares a node with a way laid below (`laid_below`), still off; tests on a made-up lane meeting a passage |
+| 64732e4 | the corner rule as decided, on: `CORNER_OWN = 'mapped'`, `CORNER_SEP_FOOT`, `CORNER_MEDIAN`, `CORNER_GUARD` |
+| b1598db | `ENDS_ON_LINE`, off: `attach_ends` joins an end lying on another walking line, within 1e-6 m, where that line has no end or cut |
+| 61fb4ff | `laid_below`'s and `BELOW_PATHS`' comments put right on Wynyard Lane |
+| fbf7a4e | BURIED_UP's joins carry the tunnel flag, tested in the written tile |
+| ab65d14 | `BURIED_PAID`, on: no BURIED_UP join to a piece holding a way of a station's paid side closed by the map's gates |
+| c240f0e | `BELOW_FLAG`, on: the tunnel flag on every link below the street (its first form, never baked; mended next) |
+| c3da257 | `below_street` mended: it read a way's levels with the wrong function, so no way counted as a way up |
+| (last) | this note |
+
+The tests: 362 in `tools/bake/tests`, all pass.
+
+### The tunnel flag below the street (`BELOW_FLAG`, c240f0e, mended c3da257)
+
+`below_street` runs in `finish`, on the links as made and before twins are dropped, so it sees every link of the bake
+whatever laid it. It reads the levels the state already keeps: each way's level tag and layer.
+
+- **Below by its levels.** A way is below the street where its level tag is wholly under 0 (`below`, what `LEVEL_BURIED`
+  lays as in a tunnel). Where it has no level tag, it is below where its layer is negative and it has a tunnel tag or is under
+  cover (`indoor` or `covered`). A level tag of 0 or over puts a way at the street whatever its layer.
+- **(1) Ways under cover on a negative layer.** A way with no tunnel tag and no level tag, on a negative layer, indoor or
+  covered, now takes the flag: 111 ways (4.64 km) in Sydney's extract, 168 (5.12 km) in Melbourne's. They are laid where
+  they were; only the flag is new.
+- **(2) Every walking link is one of four.**
+  - Below: it has the flag, and its way is below by its levels; or it is one of BURIED_UP's joins; or it has the flag and
+    no way to read the levels of.
+  - A way up: it has no flag, and its way's level tag runs from under 0 to 0 or over (`-1;0`), as stairs, escalators and
+    ramps up to the street are mapped.
+  - One of the bake's joins (`BELOW_JOINS`: loose joins `l`, a path's connector to the street `k`, a stop's connector `s`,
+    and the joins `b`, `m` and `a`), with no flag.
+  - At the street: any other. A link flagged by its tunnel tag alone counts here, as a building's passage at the street
+    (`tunnel=building_passage` with no level, or level 0) is.
+- **Nodes.** A node is at the street if a link at the street meets it, else below if a link below meets it. A node that
+  only joins and ways up meet is below where the joins through such nodes reach a node below and none at the street.
+- **(3) The joins.** A join between two nodes below takes the flag. A join from a node below to one at the street is a way
+  up and takes none.
+- **Kept as they were.** Every flag the map gives a way (its tunnel tag, or `LEVEL_BURIED`) is kept, and BURIED_UP's joins
+  keep theirs, though one end of each is at the street.
+
+The first form (c240f0e) named its function for a way's levels `levels_of`, a name `paths.py` already had lower down, for a
+level tag's value. The later definition replaced mine, so no way counted as a way up. The tests passed, as none of them had
+a join at the foot of a way up. I found it in the census of the ways rule (1) flags: it flagged ways tagged level 0. I
+stopped Sydney's city10 bake after about ten minutes, deleted that partial city10, and mended the rule (c3da257) with a
+test that has such a join. Nothing was baked from c240f0e.
+
+The tests (`test_level.py`):
+
+- `BelowStreet`, the rule on made-up links: a passage; three flights of steps in a tunnel with 2 m joins at their feet;
+  stairs up to the street with a join at each end; a covered path on layer -1, and one tagged level 0; a building's passage
+  at the street with a join; a stop's connector.
+- `BelowStreetBaked`, a made-up bake written with `ptile.pack` and read back with `ptile.unpack`. The 2 m loose join at the
+  foot of steps in a tunnel carries the flag; the stairs up and the join at their top carry none. With the switch off, the
+  join carries none.
+
+**What changes, city9 to city10** (`n21/flag21.py`, link by link, by tile and id; every link is in both):
+
+| Links whose flag changes (all to flagged), count and km | Sydney | Melbourne |
+|---|---:|---:|
+| path, laid | 433, 2.13 km | 176, 0.91 km |
+| path, mapped | 58, 1.51 km | 84, 1.41 km |
+| street, mapped | 37, 1.35 km | 18, 0.35 km |
+| street, mapped, not walked | 19, 0.51 km | 26, 0.95 km |
+| footpath, mapped | 10, 0.19 km | 5, 0.14 km |
+| footpath, laid | 17, 0.13 km | 5, 0.03 km |
+| shared, mapped | 4, 0.09 km | 0 |
+| cycleway, mapped, not walked | 5, 0.08 km | 0 |
+| crossing, mapped | 7, 0.01 km | 8, 0.06 km |
+| steps, mapped | 6, 0.05 km | 5, 0.02 km |
+| mall, mapped | 0 | 4, 0.06 km |
+| track, mapped | 1, 0.01 km | 0 |
+| all | 597, 6.05 km | 331, 3.93 km |
+
+The laid links are the bake's loose joins and stops' connectors between two nodes below. The bake's log counts them as it
+flags them, before twins are dropped: Sydney 470 loose joins (2.28 km) and 36 stops' connectors (0.29 km); Melbourne 256
+(1.32 km) and 7 (0.07 km). In the tiles 450 laid links change in Sydney and 181 in Melbourne. The mapped links are rule (1)'s ways. Sydney's bake log counts 90 joins left unflagged as ways up, from
+a node below to one at the street (79 loose joins, 6 stops' connectors, 3 paths' connectors, one each of `a` and `b`);
+Melbourne's 34 (23 loose joins, 6 stops' connectors, 2 paths' connectors, 2 of `b`, one of `a`).
+
+**Nodes where a link with the flag meets only unflagged links the bake laid** (`flag21.py`, from the tiles; the bake's
+`below:` stats give the same counts):
+
+| | Sydney, city9 | Sydney, city10 | Melbourne, city9 | Melbourne, city10 |
+|---|---:|---:|---:|---:|
+| all such nodes | 898 | 185 | 357 | 64 |
+| at a join (a laid path), which leads on to an unflagged link | 193 | 81 | 78 | 24 |
+| at a join (a laid path), which leads only to tunnel links or ends | 658 | 62 | 236 | 3 |
+| at a street's crossing, which leads on to an unflagged link | 0 | 1 | 0 | 0 |
+| at a street's footpath, which leads on to an unflagged link | 27 | 27 | 32 | 28 |
+| at a street's footpath, which leads only to tunnel links or ends | 13 | 7 | 9 | 6 |
+| at a street's street, which leads on to an unflagged link | 5 | 5 | 2 | 3 |
+| at a street's track, which leads only to tunnel links or ends | 2 | 2 | 0 | 0 |
+
+What is left is what the contract leaves:
+
+- At a tunnel's mouth, a street's own links (its footpaths, edges, a track) in the tunnel meet those of its open stretch:
+  42 nodes in Sydney, 37 in Melbourne.
+- A join runs from a node below to a node at the street: 143 in Sydney, 27 in Melbourne. Where both of a join's ends
+  meet only flagged links (62 and 3), the end at the street is on a link flagged by its tunnel tag alone, as a building's passage at the street is.
+
+One I traced, at Wynyard
+(-33.86562, 151.20522), is a 0.4 m loose join from passage 824845511 (`level=-2`, `tunnel=yes`) to building passage
+570117344 (`level=0`, `tunnel=building_passage`). By the contract it is a way up and has no flag; on the map nothing climbs
+there, and the loose join steps two levels in 0.4 m. I have not looked at the other 89 such joins in Sydney.
+
+At City Square, Melbourne, 46 such nodes within 150 m in city9 and none in city10. The five links you named there now carry
+the flag (under "Flinders Street and City Square" below).
+
+**What the page draws differently for a newly flagged link.** The page reads the flag in three places, and nothing else
+changes:
+
+- no flow ribbon is drawn along it (`web/src/engine/people.ts:419`);
+- no walker or rider is drawn on it: the plan of figures skips a link with the flag (`people-plan.ts:249`), so a stream along
+  it is not drawn there;
+- its line in the info panel says "in a tunnel" (`people-plan.ts:432`).
+
+Its line and heights are city9's. The p tiles differ from city9's in the tunnel bit of 597 links in Sydney and 331 in
+Melbourne, and in no other byte (`beside_check18.py`'s count); `stations.json` is the same.
+
+**Above the street.** What the rule might flag that is open to the sky (`n21/above21.py`, on the map: a way half or more
+inside a building's outline; else crossed in plan by a bridge or by a way on a higher layer; else neither):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| rule (1)'s ways, inside a building | 61, 2.34 km (36 service ways) | 134, 4.02 km (78 service ways) |
+| under a bridge or a higher way | 30, 1.15 km: footways 6, cycleways 6, motorway 5, service 3, motorway links 2 | 6, 0.13 km |
+| neither | 20, 1.15 km (the longest 261 m, w41694975, -33.76740, 151.26654) | 28, 0.96 km (the longest 233 m, w1240068925, -37.59981, 145.09423) |
+
+The "under a bridge" ways are covered on the map, by `covered=yes`, and on a negative layer: a footway under a bridge so
+tagged now takes the flag. Sydney's longest are w551565371 (223 m, -33.76648, 151.26536), w356256683 (172 m, -33.77761,
+151.12088) and w196842707 (148 m, -33.87219, 151.20271). I have not looked at the places. Paths on a negative layer in the
+open, with no cover and no tunnel tag, take no flag: 92 km in Sydney and 129 km in Melbourne.
+
+Already flagged since city8, and not changed by city10: the ways `LEVEL_BURIED` lays below by their level that have no tunnel
+tag and no cover. Sydney has 549 (6.33 km): 213 inside a building, 78 crossed by a bridge or a higher way (the longest
+w77085571, 209 m, -33.83605, 150.99255), and 258 neither (w292994263, 86 m, -33.91040, 151.14021). Melbourne has 306 (3.10
+km): 138, 21 and 147 (w131317554, 155 m, -37.81672, 144.98435). Such a way may be a sunken court or a cutting, or a passage
+mapped without an indoor tag.
+
+Buildings' passages at the street (`tunnel=building_passage`, level 0 or none) keep the flag their tag gives them (about 15
+km in Sydney). By your contract they are at the street; I have left their flags, and they count as at the street for the
+joins.
+
+**The reader's check, city10** (`n18/beside_check18.py`, every place a changed link met the rest, to every node within 250 m):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| against city9: links whose bytes differ | 597, the tunnel bit alone | 331, the tunnel bit alone |
+| against city9: links closed; pieces cut; marks lost; walks longer | 0; 0; 0; none (no place to measure from) | 0; 0; 0; none |
+| against city8: links closed | 26,618, 219.19 km, as city9 | 201,331, 1,120.15 km, as city9 |
+| against city8: pieces cut | 0 | 10, 0.602 km, as city9 (the pieces left apart) |
+| against city8: pairs measured; over 30.5 m longer | 2,622,973; 0 | 22,629,005; 4,660, as city9 |
+| against city8: marked nodes with no walked link after | 4, as city9 | 30, as city9 |
+| against city8: links in both whose tunnel bit differs | 615 (city9: 18) | 354 (city9: 23) |
+| marked nodes on a piece off the main one: city9; city10 | 51; 51, the same nodes | 34; 34, the same nodes |
+
+Against city8, every figure is city9's but the tunnel bit, which differs on 597 and 331 more links. `beside_check18.py`
+stops with a traceback after its summary when no link is closed (an empty list's quantile); the summary is whole.
+
+### City9 again: BURIED_UP's two mends
+
+City9 was baked again, from ab65d14 with a clean tree, into `web/public/<city>/city9` (round 19's city9 moved to
+`n19/city9r19-<city>`): Sydney 023a29b8b1 (33 min 53 s, 13.4 GB), Melbourne de3925762c (65 min 56 s, 21.8 GB). It differs
+from round 19's in 4 p tiles in Sydney and 5 in Melbourne, those of BURIED_UP's joins; `stations.json` is the same. The corner
+rule's measures below are round 19's and hold for it.
+
+**The tunnel flag (fbf7a4e).** BURIED_UP laid its joins with `zmode` `('t',)` but with `attrs(..., tunnel=False)`, so the
+tiles wrote flags 17 (walk and sealed). My round 17 note said they were laid as a lift's shaft, in the tunnel; their heights
+were, their flag was not. Every join now carries the tunnel flag. The test (`test_level.py`,
+`Up.test_the_join_carries_the_tunnel_flag_in_the_written_tile`) bakes the made-up passage, writes its p tiles with `ptile.pack`,
+reads them back with `ptile.unpack`, and finds the join there by its ends: walked, tunnel flag set, not mapped.
+
+**No join onto a gated paid side (`BURIED_PAID`, on, ab65d14).** BURIED_UP lays no join to a piece that holds a way of a
+train platform's paid side where the map's gates close it. Such a piece is left apart, as it was before BURIED_UP. Where no
+gate is mapped, or the walk from the platform gets out, the piece is joined as before.
+
+- *The gates* (`paid_sides`), read from the city's extract (`.geo/<city>/osm/city.osm.pbf`) as `plaza_tags` reads the
+  pedestrian areas' tags, so the state city8 was baked from serves and `osm_extract.py`'s layers are unchanged. A gate is a
+  `barrier=turnstile` node, a `barrier=gate` with `fee=yes`, or any node of a barrier way that carries one (the gate line).
+  Each is kept with its level (the node's, else its line's), and the gate lines are kept too, with theirs: 222 gate nodes
+  in Sydney, 146 in Melbourne. They go into the state as `S['PAID']`; nothing is written into the tiles.
+- *The walk* (`paid_walk`) is round 16's, one platform at a time. A platform is a `railway=platform` way of a train's,
+  its outline if closed, else 3 m about its line. The walk starts from the nodes, 2 m or more inside it, of the walked
+  ways on it at its level. It goes node by node along the map's walked ways (footways, steps, corridors, paths, lifts,
+  platforms, cycleways, pedestrian and living streets). A gate is reached but not passed. A gate line is not passed either,
+  where a way crosses it in plan with no node shared, at a level both may share. It gets out where it passes along a
+  street's footway or crossing (`footway=sidewalk` or `crossing`), or a named pedestrian street or living street, to a node
+  that is not a gate, or reaches a node 400 m from the platform. A platform whose walk does not get out is closed by its
+  gates, and every way its walk reached is on its paid side.
+- Two things the first try got wrong, both at Flinders Street. Walked per station, its platforms were walked together with
+  Town Hall's (Town Hall is drawn as an outline, which the try did not read, so its platform went with Flinders Street's).
+  Town Hall has no gate, so that walk got out. Walked per platform, it still got out: the corridors from the platforms to
+  the Swanston Street entrance cross the fences that carry its turnstiles between two of them, with no node shared (as my
+  round 19 answer found). Hence the gate line rule. A crossing whose first stretch ends at a gate node no longer counts as
+  getting out either.
+
+| The walk from the platforms | Sydney | Melbourne |
+|---|---:|---:|
+| platforms walked (a walked way on them at their level) | 215 | 92 |
+| closed by their gates | 66, at 35 stations | 14, at 6 stations |
+| gate nodes | 222 | 146 |
+
+- **Sydney's closed stations**: Ashfield, Blacktown, Bondi Junction, Burwood, Campbelltown (1 of 2 platforms), Campsie, Crows
+  Nest, Denistone, Domestic Airport, Edgecliff, Edmondson Park, Gadigal, Granville, Green Square, Hornsby, Hurstville,
+  Kellyville, Kings Cross, Leppington, Liverpool, Mount Druitt, Parramatta, Penrith, Rockdale, Rouse Hill, St James, St
+  Marys, Sydenham, Victoria Cross, Warrawee, Waterloo, West Ryde, Westmead, Wynyard (2 of 4), and a platform at -33.83909,
+  150.74051 with no station named within 400 m. Open, as their walk gets out: Central, Martin Place and Redfern among them.
+  Town Hall, Museum and Circular Quay have no platform the walk can start on (no walked way on it at its level).
+- **Melbourne's closed stations**: Flinders Street (2 of 2 platforms walked, 135 ways reached), Southern Cross (7 of 7),
+  Hughesdale, North Melbourne, Parkville, and a platform at -37.73350, 145.14203. Open: Town Hall, Melbourne Central,
+  Parliament, Flagstaff, State Library.
+
+**Which pieces it leaves unjoined.** Sydney: none. BURIED_UP joins 18 pieces, as in city8: 4 at Central, 2 at Redfern, 11 at
+Martin Place (by the station nearest their entrance), and one at -33.92309, 151.18740 with no walked platform within 1.3 km.
+None of those stations is closed by its gates. Melbourne: 10, at two stations.
+
+| Piece left apart (m) | Station | Near |
+|---:|---|---|
+| 46.9, 9.6, 59.2, 133.4 | Flinders Street | the Swanston Street entrance, -37.81844, 144.96757 |
+| 43.8, 75.5 | Flinders Street | -37.81772, 144.96703 |
+| 58.4 | Flinders Street | -37.81801, 144.96738 |
+| 77.7, 56.3 | Parkville | -37.79972, 144.95901 |
+| 77.5 | Parkville | -37.79987, 144.95967 |
+
+Parkville's three are its passages at level -2 and the escalators between -2 and -1 (ways 1426778508, 1426778510,
+1427004236, 1453794784 to 1453794792, 1453794796), every one reached by the walk from its platform, with the bake's loose
+joins between them.
+
+**Measured against city8, round 19's city9 and city7** (the reader's check; `cut19.py`, pieces cut found by where nodes lie;
+`marks21.py`, marked nodes off the main piece):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| p tiles that differ: from city8; from round 19's city9 | 932; 4 | 1,773; 5 |
+| links whose bytes differ from round 19's | 18, the tunnel bit | 23, the tunnel bit; 10 links gone (the joins not laid, 0.32 km) |
+| against city8: pieces cut; marks lost; pairs over 30.5 m longer | 0; 0; 0 | 10, 0.602 km; 0; 4,660 at 19 places, every one not reached within 300 m more |
+| against city7: pieces cut; pairs over 30.5 m longer | 6, 0.170 km (as city8 against city7); 30,131 | 3, 0.203 km, Parkville's; 31,617 |
+| marked nodes on a piece off the main one: city8; city9 | 51; 51, the same | 34; 34, the same |
+
+Against city7 only Parkville's pieces count as cut: city7 walked them on the main piece. Flinders Street's were apart from
+it in city7 too. The 34 marked nodes off Melbourne's main piece are the
+same nodes in city8 and city9, none on the pieces left apart. So no station's or stop's mark is left on an island by the
+mend; the pieces are passages that no walk can now enter.
+
+### Each gated station's paid side on city10 (measured only)
+
+For each platform the map's gates close, as `BURIED_PAID` reads them, `n21/paidnet21.py` walks again on city10's own walking
+links:
+
+- **Gate links.** The map's gates are laid onto the links. A link is a gate link if it has a vertex within 0.3 m of a gate
+  node, or if it crosses a gate line in plan at a level the line may share. The walk does not pass a gate link.
+- **The walk.** It starts from the links at the seed nodes of the map's walk, and from every link lying on a way the map's
+  walk reached, but not on one that passes a gate or crosses a gate line (the map's walk counts such a way reached, though
+  its far end is beyond the gate). So a part of the map's paid side that the bake does not join to the platforms is walked
+  too. It stops at a gate link, or at a link at the street: a footpath, a street's edge or a crossing, without the tunnel
+  flag. Where it gets out, it runs on to the street, so an open station's count includes the paths beyond.
+- **The paid side on the bake** is the links the walk passes. A **gate door** is a gate link it reaches, grouped by place
+  within 15 m. A **gateless door** is a link at the street it reaches.
+- **Where it gets out.** For each gateless door, the walk is traced back to the first link that leaves the ways the map's
+  walk reached. That link is where the bake joins the paid side to the rest.
+- **Through walks.** For pairs of doors at different places, the shortest walk between them on the bake's links, with the
+  paid side and without it. Gate links are walkable here, as the bake has no gates. A pair counts where the walk is shorter
+  through the paid side.
+
+**Sydney: of 35 stations the map's gates close, 14 stay closed on city10, 19 get out with no gate, and 2 meet neither.**
+
+- *Closed:* Ashfield, Burwood, Edmondson Park, Gadigal, Granville, Hornsby, Kings Cross, Leppington, Penrith, Rockdale,
+  Rouse Hill, St Marys, West Ryde and Westmead. The paid side meets the rest only at gate links. Only West Ryde has a pair
+  of gate places whose shortest walk runs through it, 50 m shorter: a walk can go in at one gate line and out at another
+  there.
+- *Open:* at 16 of the 19 every first link off the map's paid side is one the bake laid. At Kellyville most doors are
+  reached by a mapped path, -26_17:653857412 (11 m, 28 doors), and 4 by a laid join. At Denistone and Warrawee mapped
+  streets and crossings, and the map's own ways, reach a street too. There are 52 such links in all:
+  - 36 joins of 1.1 to 10 m, laid as paths;
+  - 11 footpaths laid beside streets, at Denistone and Warrawee, platforms whose paths meet a street;
+  - 5 mapped links: two streets at Denistone, two crossings at Warrawee, and Kellyville's path.
+
+  The map's walk gets out only along a way
+  tagged as a footway beside a street or a crossing, and it steps onto no road. So the map's paid side there may be open
+  by the map too; I have not looked at the places.
+- *Neither:* Hurstville (6 links) and the platform at -33.83909, 150.74051 (12 links). The walk ends with no door, gated or
+  not.
+
+The busiest, where one laid join opens most of the doors:
+
+- Wynyard: two joins with the tunnel flag, by its gates, open 35 doors each of 74: -1_0:537306575 (6.7 m, -33.86574,
+  151.20555) and -1_0:1282033453 (6.1 m, -33.86570, 151.20598). A third, of 5.0 m, opens 4.
+- St James: one of 7.0 m (0_-1:705135247, -33.87053, 151.21164) opens 45.
+- Domestic Airport: one of 8.9 m (-3_-8:476741834, -33.93355, 151.18059) opens 61.
+- Mount Druitt: one of 5.8 m opens 53.
+
+None of these joins touches a gate node or crosses a gate line in plan. Each joins a path of the paid side to a passage
+or path the map's walk did not reach, and from there the walk comes to the street without a gate.
+
+**Melbourne: of 6 stations the map's gates close, North Melbourne and Southern Cross stay closed. Flinders Street's platforms
+stay closed, but a part of its paid side at the Swanston Street corner gets out. Hughesdale and the platform at -37.73350,
+145.14203 get out, and Parkville meets neither.**
+
+- *Closed:* North Melbourne (1 gate place) and Southern Cross (3 platforms, 6 gate places).
+  - At Southern Cross one pair of gate places runs through the paid side, 44 m through against 50 m around (-37.81773,
+    144.95142 to -37.81785, 144.95110).
+  - Its other pairs go to the gate place at -37.81761, 144.95175. There the gate link, `-2_-1:598241080` (laid, 11.6 m),
+    ends with nothing beyond it, so no walk around reaches it.
+- *Flinders Street.* Walked from the platforms alone (this walk's first form, run on city9, whose links city10 shares), the paid side meets the rest only at gate
+  links, at the Elizabeth Street end. The second platform's walk (33 links) has 4 gate places and 4 pairs through it, the
+  most 8 m shorter.
+  - The walk from the map's paid ways also takes in the corner's escalators and footway, which no link of the bake joins to
+    the platforms.
+  - From there it gets out by two laid joins, `0_-1:1485854223` (1.4 m, 123 doors) and `0_-1:203999975` (1.3 m, 7 doors),
+    and runs on to 52 places at the street. Its count, 1,053 links, is mostly those paths beyond.
+- *Hughesdale:* one laid join of 1.0 m, `9_-9:1694896029` (-37.89407, 145.07584), opens 172 of its doors.
+- *The platform at -37.73350, 145.14203* meets no gate on the bake. It gets out by a mapped path (`15_8:283619287`, 3.3 m,
+  62 doors), two mapped streets, a laid street link and the map's own ways. I have not looked at the place.
+- *Parkville:* its walk holds 26 links, all with the flag, and no door. These are the pieces `BURIED_PAID` left apart.
+
+**Can a walk go in at one gate line and out at another, or out by the entrance it came in?** On the bake, yes to both
+wherever the walk can reach the paid side: nothing in the network stops a walk at a gate.
+
+- *By one entrance.* Going in and out by one entrance is never shorter than not going in, so no shortest walk does it.
+- *Between two gate lines of a closed station.* A shortest walk runs through the paid side at West Ryde (Sydney, 50 m
+  shorter), Southern Cross (6 m) and Flinders Street (8 m).
+- *Through an open station.* Where a laid join lets it in or out, the pairs run to hundreds (the last column of the
+  tables), some not reached within 1.5 km any other way. The walk there runs on past the join to the street, so these
+  pairs include walks over paths beyond the paid side. They show that a walk can pass, not how much of it lies inside the
+  gates.
+
+The tables (`n21/paidtab10-<city>.md`; the whole walk, door by door, in `n21/paidnet10-<city>.txt`). One row is a
+station: the largest of its platforms' walks, and the most pairs any one of them has. "Some not reached around" marks a
+pair with no walk around within 1.5 km, which the most-saved figure cannot give.
+
+Sydney:
+
+| Station | The paid side on the bake | Gate places | Places it gets out with no gate | Where it first leaves the map's paid side (the most used) | Pairs of doors whose shortest walk crosses it |
+|---|---|---:|---:|---|---|
+| Sydenham | 84 links, 1.08 km | 3 | 3 | -4_-6:555565456 (laid path, 7.2 m, at -33.91493, 151.16645); -4_-6:311898270 (laid path, 3.2 m, at -33.91424, 151.16738); and 1 more | 7, the most 271 m shorter through it |
+| Burwood | 38 links, 0.27 km | 2 | 0 | — | 0 |
+| Granville | 29 links, 0.23 km | 1 | 0 | — | 0 |
+| Westmead | 21 links, 0.12 km | 1 | 0 | — | 0 |
+| Parramatta | 296 links, 3.55 km | 6 | 27 | -19_5:1398538844 (laid path, 2.2 m, at -33.81701, 151.00484); -19_5:425102301 (laid path, 4.2 m, at -33.81763, 151.00506); and 4 more | 629, some not reached around within 1.5 km |
+| Blacktown | 204 links, 2.01 km | 3 | 12 | -28_11:914056685 (laid path, 3.5 m, at -33.76841, 150.90754) | 313, some not reached around within 1.5 km |
+| Hornsby | 49 links, 0.76 km | 1 | 0 | — | 0 |
+| Rockdale | 26 links, 0.20 km | 1 | 0 | — | 0 |
+| Hurstville | 6 links, 0.06 km | 0 | 0 | — | 0 |
+| St James | 247 links, 5.46 km | 2 | 21 | 0_-1:705135247 (laid path, 7.0 m, flagged, at -33.87053, 151.21164); 0_-1:1577162803 (laid path, 2.3 m, flagged, at -33.87071, 151.21166) | 640, some not reached around within 1.5 km |
+| Green Square | 58 links, 0.49 km | 0 | 3 | -1_-5:953237043 (laid path, 4.1 m, flagged, at -33.90602, 151.20265) | 2, the most 16 m shorter through it |
+| Campbelltown | 60 links, 1.17 km | 3 | 13 | -37_-22:682021412 (laid path, 1.1 m, at -34.06368, 150.81462); -37_-22:545957012 (laid path, 2.1 m, at -34.06375, 150.81454) | 248, some not reached around within 1.5 km |
+| Leppington | 32 links, 0.25 km | 1 | 0 | — | 0 |
+| West Ryde | 20 links, 0.12 km | 2 | 0 | — | 1, the most 50 m shorter through it |
+| Edmondson Park | 16 links, 0.09 km | 1 | 0 | — | 0 |
+| Denistone | 32 links, 0.41 km | 0 | 2 | -12_7:1889697670 (laid path, 4.5 m, at -33.79846, 151.08895); -12_7:938254946 (mapped street, 50.7 m, at -33.79927, 151.08710); and 7 more; the map's own ways | 9, the most 258 m shorter through it |
+| St Marys | 30 links, 0.17 km | 1 | 0 | — | 0 |
+| Campsie | 15 links, 0.11 km | 1 | 1 | -10_-5:1236452422 (laid path, 5.5 m, at -33.91063, 151.10330) | 1, the most 1 m shorter through it |
+| Ashfield | 33 links, 0.17 km | 1 | 0 | — | 0 |
+| Mount Druitt | 201 links, 3.62 km | 1 | 22 | -37_10:1600330826 (laid path, 5.8 m, at -33.76974, 150.82003); -37_10:1320514127 (laid path, 5.9 m, at -33.76972, 150.81990); and 1 more | 643, some not reached around within 1.5 km |
+| Penrith | 36 links, 0.21 km | 1 | 0 | — | 0 |
+| Warrawee | 29 links, 0.58 km | 0 | 5 | -9_16:733016965 (laid path, 2.0 m, at -33.72431, 151.12081); -9_16:698229171 (laid path, 4.1 m, at -33.72435, 151.12219); and 9 more; the map's own ways | 78, some not reached around within 1.5 km |
+| Kellyville | 250 links, 4.43 km | 1 | 20 | -26_17:653857412 (mapped path, 11.0 m, at -33.71345, 150.93520); -26_17:420250663 (laid path, 5.3 m, at -33.71337, 150.93538) | 511, some not reached around within 1.5 km |
+| Rouse Hill | 55 links, 0.36 km | 1 | 0 | — | 0 |
+| Liverpool | 42 links, 0.38 km | 1 | 1 | -27_-7:1502394433 (laid path, 10.0 m, at -33.92510, 150.92687) | 0 |
+| Edgecliff | 130 links, 1.23 km | 2 | 10 | 2_-2:137459027 (laid path, 7.5 m, at -33.87923, 151.23625); 2_-2:1985798070 (laid path, 4.9 m, at -33.87924, 151.23632) | 150, some not reached around within 1.5 km |
+| Bondi Junction | 105 links, 0.96 km | 0 | 2 | 3_-3:1029082643 (laid path, 9.7 m, flagged, at -33.89123, 151.24810) | 0 |
+| Kings Cross | 30 links, 0.20 km | 1 | 0 | — | 0 |
+| Domestic Airport | 376 links, 4.68 km | 1 | 22 | -3_-8:476741834 (laid path, 8.9 m, at -33.93355, 151.18059) | 481, some not reached around within 1.5 km |
+| Gadigal | 84 links, 1.00 km | 2 | 0 | — | 0 |
+| Crows Nest | 63 links, 0.47 km | 2 | 1 | -1_4:2001088736 (laid path, 1.5 m, at -33.82542, 151.19887) | 8, some not reached around within 1.5 km |
+| Waterloo | 80 links, 0.62 km | 2 | 2 | -1_-4:65274658 (laid path, 2.8 m, flagged, at -33.89742, 151.20027) | 18, some not reached around within 1.5 km |
+| Victoria Cross | 159 links, 1.41 km | 2 | 3 | -1_3:1042270289 (laid path, 7.7 m, flagged, at -33.83727, 151.20748) | 24, some not reached around within 1.5 km |
+| a platform | 12 links, 0.07 km | 0 | 0 | — | 0 |
+| Wynyard | 405 links, 4.43 km | 4 | 36 | -1_0:537306575 (laid path, 6.7 m, flagged, at -33.86574, 151.20555); -1_0:1282033453 (laid path, 6.1 m, flagged, at -33.86570, 151.20598); and 1 more | 595, some not reached around within 1.5 km |
+
+Melbourne:
+
+| Station | The paid side on the bake | Gate places | Places it gets out with no gate | Where it first leaves the map's paid side (the most used) | Pairs of doors whose shortest walk crosses it |
+|---|---|---:|---:|---|---|
+| Flinders Street | 1053 links, 11.25 km | 7 | 52 | 0_-1:1485854223 (laid path, 1.4 m, at -37.81862, 144.96772); 0_-1:203999975 (laid path, 1.3 m, at -37.81852, 144.96768) | 732, some not reached around within 1.5 km |
+| North Melbourne | 57 links, 0.41 km | 1 | 0 | — | 0 |
+| Southern Cross | 169 links, 1.06 km | 6 | 0 | — | 16, some not reached around within 1.5 km |
+| Hughesdale | 278 links, 6.95 km | 2 | 39 | 9_-9:1694896029 (laid path, 1.0 m, at -37.89407, 145.07584) | 724, some not reached around within 1.5 km |
+| a platform | 101 links, 3.66 km | 0 | 23 | 15_8:283619287 (mapped path, 3.3 m, at -37.73354, 145.14217); 15_8:674646300 (mapped street, 32.8 m, at -37.73383, 145.14251); and 2 more; the map's own ways | 687, some not reached around within 1.5 km |
+| Parkville | 26 links, 0.20 km | 0 | 0 | — | 0 |
+
+### Flinders Street and City Square on city9 and city10 (your round 21 findings; measured only)
+
+Round 19's answers, on city8, follow this section unchanged. What the two new bakes do there:
+
+- **The lift's link.** `0_-1:1324514198` is no longer on the main piece in city9 and city10 (`n21/pieceof21.py`). It is on
+  a piece of 7 links, 39.9 m in plan: the crossway's piece of round 19 (answer 1 below) with the link. BURIED_PAID refused
+  the lift's 32.0 m join (`0_-1:702010686`) because the piece holds a way of Flinders Street's paid side. The log lists the
+  piece as left apart, as `(46.9, (-37.81844, 144.96757), 'Flinders Street')`: the same length and entrance city8's log
+  gave for the joined piece. In city9 six of its links carry the flag. In city10 all seven do, as its loose join runs
+  between two nodes below. It holds no marked node, so no walk the model starts or ends at a mark can reach it.
+- **The corner's paid side on the map runs along corridors the bake does not hold.** I traced the map's walk from Flinders
+  Street's level -1 platform (`n21/fsscorner.py`). It reaches the Swanston Street corner along corridors 1420649118,
+  1420649119, 1388936528 and 1388936531, then escalator 1388936532 (`highway=steps`, `conveying=yes`, `layer=-1`,
+  `tunnel=yes`, with its twin 1388936529), then footway 1388936530 at the street's height inside the gates. No gate stands
+  on the way. All four corridors are `highway=corridor` (`tunnel=building_passage`, no level), which the extract does not
+  take.
+  - So on the bake the two escalators, `0_-1:1176108540` and `0_-1:1279671847`, end at their feet with nothing beyond. A
+    0.8 m join, `0_-1:247530155`, runs between the two feet. It has no flag in city8 and city9; in city10 it has the flag,
+    being a join between two nodes below.
+  - The escalators carry the flag in city8, city9 and city10, though they rise to the street. The map gives them no level
+    tag, only `layer=-1` and `tunnel=yes`, so by the levels the bake keeps they are below. The bake lays them nearly flat
+    (5.4 to 6.4 m over 16.4 m).
+  - The bake's walk from the platforms, stopping at gate links, never reaches the corner. It meets gate links at four
+    places at the Elizabeth Street end and nothing else: 92 links, 0.757 km, from the level -1 platform.
+- **What joins the corner to the rest.** The escalators and the footway are on the map's paid side. On the bake that
+  pocket is joined to the paths beyond by two laid joins: `0_-1:1485854223` (1.4 m, at -37.81862, 144.96772) and
+  `0_-1:203999975` (1.3 m, at -37.81852, 144.96768). A walk from there reaches the street with no gate. Your node 2002348,
+  where `0_-1:380658459` meets `0_-1:1542857732`, lies further on, at the entrance, at the street's height (7.7 to 8.5 m).
+  - Corridor 1420649158 is counted reached by the map's walk only because it crosses the gate line ("reached as far as the
+    line"). On the map it runs on, beyond the fence, to the entrance, on the side that is not paid. It is not in the bake,
+    and `0_-1:380658459` (5.7 m, laid) only runs beside its line.
+  - So on the bake the platforms' paid side meets the main piece only at gate links. The corner's part of the paid side
+    meets it by those two joins, and leads to no platform: its escalators end at their feet.
+- **The pieces `BURIED_PAID` left apart** (46.9, 9.6, 59.2 and 133.4 m at the entrance; 43.8 and 75.5 m at -37.81772,
+  144.96703; 58.4 m at -37.81801, 144.96738) are cut from the main piece in city9 and city10, as they were in city7. They hold
+  no marked node.
+- **City Square** (-37.81585, 144.96707). Within 150 m of it, city9 has 46 nodes where a link with the flag meets only
+  unflagged links the bake laid; city10 has none (`flag21.py`, both ways). They are the ends of stairs and passages below,
+  joined by loose joins of 0.3 to 10 m. The five links you named, `0_-1:1684580040`, `86814132`, `1074336001`,
+  `1060981327` and `1059637303` (1.5 to 3.2 m), carry the flag in city10 and none in city8 or city9 (`n21/linkat.py`). The
+  28.6 m join beside them, `0_-1:421502104`, has carried it since city9, as BURIED_UP's joins do (fbf7a4e). All are on the
+  main piece in city8, city9 and city10. Within 150 m of the Flinders Street corner (-37.81855, 144.96750), city9 has 24 such nodes and
+  city10 none. In the pictures, `mel-city-square-city10.jpg` draws 25 newly flagged stretches in yellow and
+  `mel-fss-corner-city10.jpg` 3.
+
+### Flinders Street's lift link and City Square's footway (your questions from the model's run on city8; measured only)
+
+**1. What `0_-1:1324514198` is.** OpenStreetMap way 1166108781 (`highway=footway`, `indoor=yes`, `level=-1`, `layer=-1`,
+`wheelchair=yes`), two nodes long. One end is node 5856680745, a lift (`highway=elevator`, `level=-1;0`) at -37.81850,
+144.96722. The other is the middle node of way 1166108780, a 9.4 m footway at level -1 from platform 8's edge to platform 9's
+("Platform 8", way 113689449; "Platform 9", way 1476663841). The link is the 5.5 m from that crossway to the lift: kind path,
+1.75 m wide, falling 9%. City8 gives it the tunnel flag (`LEVEL_BURIED`); city7 did not.
+
+On the map the lift goes up to corridor 1420649139 and on by corridors 1388145058, 1420649157 and 1420649158 to the subway
+entrances 13306187130 and 13306187131 ("Swanston Street", ref 2). All four are `highway=corridor`, a class the extract does
+not take (`osm_extract.py`, line 36). So in neither bake does a mapped way go on from the lift.
+
+- **city7:** the link was a dead end off a piece of 180 m apart from the main piece. The piece held the crossway, the stairs
+  down to the platforms and the paths at their level: 27 links held together by 8 of the bake's loose joins.
+- **city8:** `LEVEL_BURIED` lays those ways as in a tunnel, joined and noded only with lines underground. The crossway's piece
+  is left with 6 links (34 m: five of the map's ways and one loose join). BURIED_UP joins the lift to the Swanston Street
+  entrance on the main piece (3 below). So the link joins the crossway's piece to the lift, and through the lift's join to the
+  main piece. The crossway's piece holds no marked node and no `stations.json` node. Every walk that ends in it crosses the link.
+
+**2. Whose paid side: Flinders Street's.** Town Hall station is way 485973852 (`railway=station`, ref THL). Its one platform,
+"Platform 1 & 2" (way 1423460844, level -4), runs under Swanston Street from -37.81731 to -37.81544, north of Flinders
+Street's. Round 16's walk on the map, from Flinders Street's level -1 platforms and stopping at gates, reaches both of the
+link's nodes. The lift's corridors are where that walk got out: they cross the Swanston Street gate line in plan with no node
+shared, 5.2 and 6.5 m from the nearest turnstile.
+
+The same walk on the bakes (`fl/flood19.py`). The map's gates (turnstiles, fee gates, and every node of a barrier line that
+carries one) are placed on the links, and a link with a vertex within 0.3 m of one is not passed. The seeds are the map's
+platform ways as round 16 took them, found in the bake as link vertices. The walk stops at a street's link: a footpath, a
+street's edge or a crossing, not in a tunnel.
+
+| From the platforms, stopping at gates | city7 | city8 |
+|---|---|---|
+| Flinders Street, level -1 (13 seed nodes of the map, 27 in the bake) | 59 links (0.49 km) and no street reached; the link not reached | the link reached; 158 ways out, every one through BURIED_UP's join `0_-1:335396176` (39.0 m, from -37.81865, 144.96721 to the Swanston Street entrance) |
+| Town Hall, level -4 (21 seed nodes of the map, 40 in the bake) | 172 ways out, as no gate is mapped there; the link not reached | 162 ways out; the link reached only by Swanston Street's paths above, coming in again at the entrance |
+
+So city8 opens Flinders Street's paid side at the Swanston Street entrance. Four of BURIED_UP's joins cross the gate line to
+that entrance (`fss-lift-city8.jpg`):
+
+- `0_-1:702010686`, 32.0 m, from the lift;
+- `0_-1:335396176`, 39.0 m;
+- `0_-1:1612950120`, 45.0 m, from -37.81854, 144.96708;
+- `0_-1:1892379011`, 55.2 m, from -37.81871, 144.96705.
+
+In city7 the same walk reached no street.
+
+**3. BURIED_UP's join in that piece: one.** `0_-1:702010686`, source `('s', 'n13306187130', 12, 0)`, from city9's run report,
+whose link has the same id and ends as city8's. It is 32.0 m, kind path, not mapped, without the tunnel flag. It runs from the
+lift node (-37.81850, 144.96722) to the subway entrance n13306187130, "Swanston Street", ref 2 (-37.81844, 144.96757). City8's
+log lists it as `(46.9, 31.9, (-37.81844, 144.96757))`. The log prints 20 of the 33 joins, which go to 15 entrances; this
+entrance has four.
+
+**4. Walks from Swanston Street to City Square or Flinders Lane: none goes underground in city8 where city7's kept to the
+street** (`fl/walk19.py`). The walks start from the 64 nodes found in both bakes on Swanston Street's footpaths, street edges
+and crossings between -37.8186 and -37.8150. They go to three places:
+
+- City Square (`place=square`, way 13858289, on Swanston Street's east side between Collins Street and Flinders Lane), at its
+  nodes above ground;
+- the two ends of footway 1427026308;
+- Flinders Lane, within 150 m of Swanston Street.
+
+In city8, none of these shortest walks runs over a link with the tunnel flag or a BURIED_UP join where city7's walk ran over
+neither. The change runs the other way: 3 walks to City Square and 15 to Flinders Lane ran over ways mapped below ground in
+city7, which laid them at the street (38 and 17 m of them). In city8 those walks keep to the street; the six I printed are
+0 to 2 m longer. So there is no walk of the kind you asked for to draw.
+
+The walks that do go underground start inside Town Hall station. Its passage ends by the Swanston Street entrance
+(n13316343403) were joined to the street by loose joins in city7. Take the node at -37.81699, 144.96734: in city7 the loose
+join from its end (source `('l', (5971, -6014), 9, 0)`) runs 1.8 m onto Swanston Street's east footpath (`0_-1:1003883690`).
+In city8 the join from the same end runs 7.0 m to another passage (`0_-1:1959013134`), as `LEVEL_BURIED` joins lines
+underground only to lines underground. The walk from that node to City Square is now 238 m, 121 m of it underground, against
+70 m along the footpath (`townhall-citysquare-78.jpg`). From the 113 nodes above ground near Swanston Street found in both
+bakes, passage ends included, 7 such walks go to City Square, 7 to the footway and 5 to Flinders Lane.
+
+**City Square's footway.** Footway 1427026308 is `0_-1:610413085` in both bakes: 14.8 m long, 5 m wide, in the square's
+north-west corner. It runs beside Town Hall station's City Square Entrance (way 1290599790, `railway=subway_entrance`).
+City8 has four BURIED_UP joins to that entrance, of 10.5, 28.5, 32.2 and 36.0 m. The table counts pairs of the main piece's
+nodes within 250 m, passages included, whose shortest walk runs over the footway:
+
+| | city7 | city8 |
+|---|---:|---:|
+| nodes within 250 m | 684 | 701 |
+| pairs over the footway | 2,442 | 23,838 |
+| of them with an end in a piece off the main one once BURIED_UP's joins are taken out (209 such nodes) | | 18,112 |
+| pairs over it among Swanston Street's footpath, street and crossing nodes within 200 m | 0 | 0 |
+
+`citysquare-footway-city8.jpg` draws one of them: from a node at -37.81586, 144.96708, up a join, across the footway to
+Swanston Street, 454 m in all. These are pairs of nodes, not the model's walks. Which of them the model's trips use is for
+the reviewer to trace.
+
+### The corner rule, as decided (round 19's city9, 64732e4; city9 and city10 the same there)
+
+Round 19's `n19/bake9.sh` copied city8 to `web/public/<city>/city9` with `cp -cR` and ran `paths.py tiles` into it from
+`n14/state2-<city>.pkl` (the state city8 was baked from), at 64732e4 with a clean tree; both cities at once.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| city9's version (`meta.json` v) | 26d7b62d44 | 3710a36abc |
+| city8's | 9d1556aeba | ea750b0a52 |
+| p tiles that differ from city8's | 932 of 4,364 | 1,773 of 3,769 |
+| other files that differ | `meta.json` and its `.gz` (`stations.json` the same) | `meta.json`, `stations.json` and their `.gz` |
+| the bake's time, peak memory | 43 min 31 s, 13.4 GB | 67 min 26 s, 22.1 GB |
+| "pedestrian areas' tags" | 999 | 741 |
+| corners across a street's own mouth `'mapped'` leaves out | 3,190 | 21,444 |
+| kept by the guard: cut off; not reached within 30 m more; a longer walk | 42: 19, 17, 6 | 222: 56, 104, 62 |
+| left out | 3,148 | 21,222 |
+| p tiles and `stations.json` against round 18's run of all four | the same, every file | the same, every file |
+
+The guard's third build of the network makes the bake longer: 43 and 67 minutes against city8's 24 and 35, both cities at
+once each time.
+
+### The reader's check, city8 to round 19's city9 (the corner rule alone)
+
+`n18/beside_check18.py` (by `n19/check19.sh`), from every place a closed link met the rest to every node within 250 m before.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| walking links closed | 26,618, 219.19 km | 201,321, 1,119.83 km |
+| walked, km; the main walking piece, km | 51,357.8 to 51,304.3; 50,392.6 to 50,339.2 | 63,942.4 to 63,586.4; 62,890.5 to 62,535.9 |
+| pieces cut from the main one | 0 | 0 |
+| marked nodes with no walked link after (each moved to a node nearby: below) | 4 | 30 |
+| pairs measured; over 30.5 m longer; not reached within 300 m more | 2,622,973; 0; 0 | 22,621,848; 0; 0 |
+| the worst pair from each place: median; nine in ten within | 1.2 m; 7.5 m | 2.2 m; 7.8 m |
+| new dead ends, the check's (places with two or more walked links before and one after) | 38, 0.0 km | 146, 0.2 km |
+| new dead ends by where their tips lie (`deadends19.py`); their spurs; over 50 m | 577; 2.4 km; 3 | 1,380; 7.2 km; 10 |
+| dead ends gone by where their tips lay | 26 | 115 |
+
+The check's output is the same, line for line, as for round 18's run of all four.
+
+Of the new dead ends by where their tips lie, the median spur is 2.8 m in Sydney and 3.0 m in Melbourne. The longest are
+the crossings that stop short, below.
+
+### Crossings that stop 1 m short (`ENDS_ON_LINE`, b1598db, off: its measure)
+
+Where a corner across a street's own mouth is left out, the side street's footpaths no longer meet another at the junction,
+so `lay_streets` stops them where the main street's own footpaths begin. The arm's implied crossing stands `CROSS_BEYOND`
+(1 m) beyond that, at a point `kerb_point` puts on the footpath's line by interpolation. The point lies 7e-13 m off the line
+(measured on a box at Florence Street). `node_crossings` tests by exact arithmetic and does not cut the footpath there;
+`attach_ends` takes an end within 1e-6 m for one already on the line and leaves it. So the crossing ends 1 m from the
+footpath's end, on its line, and the two do not meet. `join_loose` sometimes joins one end of such a crossing (at Florence
+Street each of two crossings is joined at one end only); sometimes neither.
+
+Neither the guard nor the reader's check sees it. Both measure from nodes found before and after, and here every node near
+the mouth is new: the footpath's cut-back end, the crossing's ends. Counted by where things lie instead
+(`n19/onl19.py`: walked dead ends within 0.3 m of another walked line, at a height within 1 m, with no node there):
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| such ends in city8 | 3,349 | 5,781 |
+| in city9 | 3,378 | 5,874 |
+| new in city9 (none in city8 within 1 m) | 33 | 132 |
+| of them, the walk to the line it lies on (to that line's nearer end) over 30 m; over 100 m | 9; 7 | 33; 16 |
+| crossings joined at neither end (a piece of 9–11 m apart) | 0 | 5 |
+| pieces cut from the main piece, found by where nodes lie (`n19/cut19.py`) | 0 | 0 |
+
+I have not sorted city8's 3,349 and 5,781. `cut19.py` finds no piece cut: a node of city9 off its main piece that lies
+within 1 m, height too, of a node on city8's main piece, with no node of city9's main piece within 1 m. (On city7 to city8 it
+finds 6 small pieces in Sydney, 0.17 km, and none in Melbourne.)
+
+The worst:
+
+- **Duntroon Avenue at Babbage Road** (-33.78028, 151.19544, `syd9-duntroon.jpg`). City8 walked the mouth on the corner.
+  City9's north footpath, 311 m, ends 1 m from the crossing's north end: a dead end. From the crossing's end to the
+  footpath's end 1 m away is 642 m by the walk.
+- Sydney's others over 30 m: -34.05796, 150.72301 (151 m to the line's nearer end); -33.85018, 151.01177 (132 m);
+  -33.92640, 150.89879 (56 m); -33.82086, 151.03223 (40 m). At -33.98254, 151.14760 and -33.98909, 151.14632 (Florence
+  Street) a piece already apart in city8, 92.5 m, is cut in two.
+- Melbourne's five crossings joined at neither end: -37.93045, 145.05708; -37.91120, 145.10691 (`mel9-island.jpg`);
+  -37.76082, 144.76607; -37.86030, 144.81926; -37.90040, 145.02957. Each is a piece of 9 to 11 m on its own; the footpaths
+  either side end 1 m from it, dead ends of 207 to 244 m at two of them.
+- Melbourne's worst walks: -37.85731, 144.81963 (665 m); -37.78963, 145.15663 (359 m, a new dead end of 338 m);
+  -37.90965, 145.10719 (264 m); -37.81834, 145.12677 (111 m); -37.71996, 145.13715 (110 m).
+
+`ENDS_ON_LINE` (b1598db) makes `attach_ends` join an end that lies within 1e-6 m of another walking line between its ends,
+where that line has no end or cut within 0.05 m: the line is cut there and the end moved onto it, as for an end 0.1 mm off
+or more. Mapped paths still meet each other only where OpenStreetMap joins them, as before. The test is a crossing whose end
+the bake's own interpolation puts on a slanted footpath; on, the footpath is cut there once; off, as before, it is not.
+On a box at Florence Street both crossings then meet both footpaths.
+
+**Measured, it fails, and stays off.** `n19/run.sh <city> eol ON=eol` ran city9's rules with `ENDS_ON_LINE` on, from the
+same state. In Sydney, against city9 (the reader's check, `n19/check-eol9-sydney.txt`):
+
+| `ENDS_ON_LINE` against city9, Sydney | |
+|---|---:|
+| ends `attach_ends` moves onto a line | 238,429 (city9 120,367) |
+| loose ends `join_loose` joins | 248,166 (city9 363,948) |
+| links; walked km; the main piece, km | 2,310,275 (2,328,137); 51,046.6 (51,304.3); 50,102.0 (50,339.2) |
+| p tiles that differ from city9's | 3,087 of 4,364 (`stations.json` the same) |
+| pieces cut from the main one | 30, 1.877 km (the largest 475 m, at -33.93328, 151.16420) |
+| marked nodes with no walked link after | 6 |
+| pairs measured; over 30.5 m longer; not reached within 300 m more | 26,302,398; 42,172; 17,150 |
+| pairs shorter by more than 15 m; by more than 100 m | 234,449; 14,918 |
+| dead ends on another walked line with no node (`onl19.py`; city8 3,349) | 1,150; new against city8 33, one of them a walk over 30 m |
+| dead ends by where their tips lie, against city9: new; gone | 133 (0.7 km); 1,853 (26.7 km, the longest 1,178 m at -33.63249, 151.03693) |
+
+It does what it was written for: at Duntroon Avenue the crossing now meets the footpath, leaving a 1.0 m stub beyond it,
+and the walks that shorten most run between points 1 m apart, about 245 m shorter, as at -33.85018, 151.01177, one of the
+crossings above. But ends lying on a line within 1e-6 m are far more common than the corner rule's crossings: with the
+switch, 118,062 more ends are moved onto a line, and `join_loose` makes 115,782 fewer joins, as those ends are no longer
+loose. It also cuts 30 pieces, and that decides it. The one I traced is at -33.61515, 150.74770: a pedestrian area's middle
+line (76 m) met a node at its far end in city9. With the switch the lines meeting there move about 1.5 m, and the middle
+line's end meets nothing, so the line is a piece of its own. I have not traced why it does not follow them. One new dead end on a line costs a walk 34 m round (-33.91875, 151.12151): a 6.5 m footpath that met its
+continuation is left on its own node there.
+
+In Melbourne, measured by place only (`cut19.py` against city9; `onl19.py`), as Sydney decides it: 104,536 more ends moved
+onto a line (390,774 against 286,238) and 100,989 fewer loose joins; 3,366 of 3,769 p tiles differ from city9's (`stations.json`
+the same); the main piece 62,535.9 km to 62,341.2 km; 14 pieces cut, 1.128 km (the largest 357 m, at -37.58133, 144.73648).
+Dead ends on another walked line with no node fall from city8's 5,781 to 2,382; 122 are new, 2 of them a walk over 30 m.
+
+A narrower rule would join only the case the corner rule makes: an implied crossing's end lying on a laid footpath's line.
+I have not written or measured it.
+
+### `stations.json`, and the stops whose node moves
+
+`n18/stations18.py` compares the entries' nodes. In Sydney no entry changes. In Melbourne four do, each by one node:
+
+| Entry | Node moved | From | To |
+|---|---:|---|---|
+| bus:16226 Highview Ave/Camms Rd (stop) | 6.4 m | -38.09767, 145.27984 | -38.09772, 145.27987 |
+| tram:18567 Dight Ave/Doncaster Rd (stop 50) | 0.1 m | -37.79439, 145.08093 | -37.79439, 145.08093 |
+| tram:4145 Leicester St/Brunswick St (stop 17) | 8.3 m | -37.79533, 144.97909 | -37.79534, 144.97900 |
+| tram:46893 Smithfield Rd/Racecourse Rd (stop 28) | 2.6 m | -37.78745, 144.92345 | -37.78747, 144.92345 |
+
+The 4 stops in Sydney and 30 in Melbourne are the marked nodes the check counts: a stop's node in the p tiles, made where
+the stop stands on a walking line (`attach_stops`). Sydney's four are not in `stations.json`. `n19/stops19.py` names each
+by the stop it was made for and finds the node marked in its place:
+
+- Sydney, 0.7 to 2.8 m: Doonmore St opp Penrith Public School (2.8 m), Cartwright Public School, Cartwright Av (0.8 m),
+  Narwee Park, Mountview Av (0.7 m), Regent St at Princes Hwy (0.8 m).
+- Melbourne, 30, median 2.0 m, the most 6.4 m (Highview Ave/Camms Rd); 23 of them named as tram stops are ("Stop 28:
+  Smithfield Road"), 7 by two streets. The list is in `n19/stops98-melbourne.txt`.
+
+Each is on a node nearby, as round 18 found: the count of marked nodes on a walked link is unchanged.
+
+### Pictures
+
+In `/private/tmp/claude-501/s/061021500201/scratchpad/n21/pics/`, drawn one at a time by `n21/pics21.sh` (`n21/pic21.py`,
+round 17's picture with the new flag added):
+
+- city10's walked links cyan, off its main piece magenta, with the tunnel flag grey;
+- city8's stretches that city10 lacks red, and city10's that city8 lacks green;
+- links with the tunnel flag where city8 had none at that place yellow.
+
+- **Flinders Street's corner and City Square, before and after:** `mel-fss-corner-city8.jpg` and
+  `mel-fss-corner-city10.jpg`, `mel-city-square-city8.jpg` and `mel-city-square-city10.jpg`. The "before" pictures are city8
+  drawn against itself. Also `mel-fss-west-city10.jpg`, the Elizabeth Street end, where the platforms' paid side meets its
+  gate links, and `mel-parkville-city10.jpg`, Parkville's pieces left apart (magenta).
+- **The corner rule's places, city8 to city10** (city10 is city9 there, but for the flag):
+  - six places at random in each city, `syd-random1.jpg` to `syd-random7.jpg` and `mel-random1.jpg` to `mel-random6.jpg`.
+    Sydney's first is drawn on grey, as the aerial server sent nothing for it; its seventh stands beside it.
+  - `syd-rosebud-lane.jpg`;
+  - `mel-junction.jpg`;
+  - the guard's corners, `syd-guard-cut.jpg`, `syd-guard-longer.jpg`, `mel-guard-cut.jpg` and `mel-guard-longer.jpg`;
+  - the crossings that stop short, `syd-duntroon.jpg` and `mel-island.jpg`.
+- Round 19's Flinders Street pictures, on city8, are in `n19/pics9/`.
+
+### Where the bakes are
+
+city9 and city10 are in `web/public/<city>/` of this worktree, beside city7 and city8; none is committed (`web/public` is
+not tracked).
+
+| | Sydney | Melbourne |
+|---|---|---|
+| city9 (ab65d14): version; time, peak memory | 023a29b8b1; 33 min 53 s, 13.4 GB | de3925762c; 65 min 56 s, 21.8 GB |
+| city10 (c3da257): version; time, peak memory | 1883280511; 34 min 26 s, 13.9 GB | ccf3fb00d6; 60 min 47 s, 21.8 GB |
+
+Both were baked by copying city9 (or city8) with `cp -cR` and running `paths.py tiles` into the copy, from
+`n14/state2-<city>.pkl`, the state city8 was baked from.
+
+The rules on: city8's, with `CORNER_OWN = 'mapped'`, `CORNER_SEP_FOOT`, `CORNER_MEDIAN`, `CORNER_GUARD`, `BURIED_PAID`, and
+in city10 `BELOW_FLAG`. Off: `BELOW_PATHS`, `LOOSE_TWICE`, `ENDS_ON_LINE`. Nothing is packed, pinned, pushed or merged.
+
+### Where things are
+
+In `/private/tmp/claude-501/s/061021500201/scratchpad/` (scratch, cleared by a reboot):
+
+- `n21/` (the flag, city10):
+  - the bake: `bake10.sh`, `bake10-<city>.log`; `measure21.sh` and `m21-<city>.txt`;
+  - the flag and the census: `flag21.py`, with `flag910-<city>.txt`, `flag810-<city>.txt` and `flag910j-sydney.txt`
+    (the joins left, listed); `ruleb21.py` and `ruleb21.txt` (the ways rule (1) flags, and `LEVEL_BURIED`'s open ways);
+    `above21.py` and `above21.txt` (what lies over them);
+  - the pieces and marks: `cut910-<city>.txt`, `cut810-<city>.txt`, `marks21.py`, `marks10-<city>.txt`,
+    `stations910-<city>.txt`;
+  - the reader's check: `check-c910-<city>.txt` and `check-c810-<city>.txt`;
+  - the paid sides: `paidnet21.py`, `paidnet10-<city>.txt`, `paidtab21.py` and `paidtab10-<city>.md`;
+  - single places: `box21.py` (a box built as committed, its links with their sources and ways), `linkat.py` (links by
+    id and what meets their ends), `fsscorner.py` (the map's walk at Flinders Street's corner);
+  - the pictures: `pic21.py`, `pics21.sh`, `pics/`.
+- `n20/` (BURIED_UP's mends, city9):
+  - the bake: `bake9b.sh`, `bake9-<city>.log`;
+  - the measures: `measure20.sh`, with `m20-<city>.txt`, `cut89-`, `cutr9-` and `cut79-<city>.txt`,
+    `check-{r19,c89,c79}-<city>.txt`, `deadends89-`, `onl89-`, `stops89-` and `stations89-<city>.txt`;
+  - the paid sides as `paid_sides` reads them: `paid20.py`, `paid-<city>.pkl` and `.txt`; `why20.py`, `piece20.py` and
+    `parkville-pieces.txt`.
+- `n19/` (round 19): as its note listed, with round 19's city9 moved to `n19/city9r19-<city>`.
