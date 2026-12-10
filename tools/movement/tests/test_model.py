@@ -2869,7 +2869,7 @@ class TheBakesPieces(unittest.TestCase):
                 seen['seed'] = seed; seen['ends_at_doors'] = self.ends_at_doors = ends_at_doors
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
                 self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), root, None
-                self.joins_rule = lambda: 'doors-fake'
+                self.joins_rule, self.profiles = (lambda: 'doors-fake'), (lambda: {})
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
@@ -2879,14 +2879,14 @@ class TheBakesPieces(unittest.TestCase):
 
         T = TheDecisionsOfRoundEight.table(self, n=3)
         T.fitted = comps; T.comps = comps; T.X = T.X[:, :, :1]; T.Xf = T.Xf[:, :, :1]; T.apart = np.zeros(3, bool)
-        for k, st in enumerate(T.sites): st.on, st.dist, st.links = 'footpath', 1.0, [(k, 1.0)]
+        for k, st in enumerate(T.sites): st.on, st.dist, st.links, st.id = 'footpath', 1.0, [(k, 1.0)], f's:{k}'
 
         def fit_mode(city, mode, comps_, loads, infos, inp, sites, E, verbose=True):
             seen['fit'] = loads
             return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {'walk.centre': 1.0} if centre else {}}}, 'chosen': 'laid', 'underAFiftieth': []}
 
         y = np.array([100.0, 200.0, 300.0])
-        week = lambda *a, **k: (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
+        week = lambda *a, **k: seen.setdefault('under', []).append(k.get('under')) or (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
                                 {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}
                                 | ({'_kept': {'centroids': np.ones((1, 74)), 'meanSquare': 0.5}} if k.get('refit') else {}), np.zeros(L), np.zeros(L, int),
                                 {'sum': np.zeros(L), 'log': np.zeros(L)}, ([], []))
@@ -2904,7 +2904,8 @@ class TheBakesPieces(unittest.TestCase):
                  (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
                  (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped),
                  (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec)),
-                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {})] + [(o, n, f(seen, net) if n.startswith('@') else f) for o, n, f in more]
+                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {}),
+                 (M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array([0.4, 1.66, 9.0]))] + [(o, n, f(seen, net) if n.startswith('@') else f) for o, n, f in more]
         fakes = [(o, n.lstrip('@'), f) for o, n, f in fakes]
         saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
         try:
@@ -2948,15 +2949,17 @@ class TheBakesPieces(unittest.TestCase):
         for why in ('', '   '):
             got, seen = self.fake_run('all', modes=('walk', 'ride'), refit=why)
             self.assertIsInstance(got, SystemExit); self.assertIn('says why', str(got)); self.assertNotIn('seed', seen)
-        got, seen = self.fake_run('all', modes=('walk', 'ride'), refit='a test of the refit')
+        from modellib import params as Pm
+        pair = [(Pm, 'under_pair', lambda *a, **k: [1.0, 1.0, 1.0])]          # the two seeds' model under the counts (mend 2)
+        got, seen = self.fake_run('all', modes=('walk', 'ride'), refit='a test of the refit', more=pair)
         self.assertIsInstance(got, SystemExit); self.assertTrue(seen.get('figures'))                  # on to the figures' check
         k = seen['kept']
         self.assertEqual((k['reason'], k['fittedOn']['seed'], k['fittedOn']['city']), ('a test of the refit', 1, 'test'))
         for m in ('walk', 'ride'):
             self.assertEqual(k[m]['meanSquare'], 0.5); self.assertEqual(np.asarray(k[m]['centroids']).shape, (1, 74))
             self.assertEqual([c['key'] for c in k[m]['classes']], ['walk.x.01'])
-        got, seen = self.fake_run('all', modes=('walk', 'ride'))
-        self.assertNotIn('kept', seen)                                                                 # a bake without a refit keeps nothing
+        got, seen = self.fake_run('all', modes=('walk', 'ride'), more=pair)
+        self.assertTrue(seen.get('figures')); self.assertNotIn('kept', seen)                           # a bake without a refit keeps nothing
 
     def test_a_bake_writes_the_kept_classes_and_clusters_nothing(self):
         """The review of round ten (KC2, KC7): a bake not asked to refit clusters nothing afresh, gives each link the
@@ -4251,6 +4254,13 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
 class RoundFourteen(unittest.TestCase):
     """The orchestrator's five mends on the review of round thirteen (10 December 2026)."""
 
+    def setUp(self):            # a test of a --parameters run writes only in a root of its own
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json')
+        with open(self.pj, 'rb') as f: self.pj_bytes = f.read()
+
+    def tearDown(self):
+        with open(self.pj, 'rb') as f: self.assertEqual(f.read(), self.pj_bytes, "a test wrote the worktree's parameters.json")
+
     @staticmethod
     def passage():
         """A footpath along north 0, a node every 25 m from east 0 to 200 (nodes 0 to 8), and a passage in a tunnel 30 m north
@@ -4341,3 +4351,86 @@ class RoundFourteen(unittest.TestCase):
         run('fit', seed=1, parameters=True, centre=(1460.0, 1000.0), root=tmp, more=more)
         rep, _ = run('fit', seed=2, parameters=True, centre=(1500.0, 1000.0), root=tmp, more=more)
         self.assertEqual((cr(rep)['written'], fig()['value']), (1.5, 1.5))
+
+    def test_both_seeds_written_take_one_set_of_pulls(self):
+        """Mend 2 (the review of round thirteen, finding 2): each seed read the model under a count from its own loads, so a
+        count whose model crossed one walk between the seeds turned every link it ties at once (Arden Station's steps, 1.66
+        and 1.31 a weekday at scale one). Each seed's --parameters run records the model under every count with its network,
+        city and code; every week takes each count's pull from the mean of the first two seeds' (a count at or above twice
+        the full pull's size reaches full pull whatever the other's, and is not listed); a write stops without the pair."""
+        import importlib, tempfile
+        from modellib import params as Pm
+        M = importlib.import_module('model'); run = lambda *a, **k: TheBakesPieces.fake_run(self, *a, **k)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(self.pj, pj)
+        under = {1: [0.4, 1.66, 9.0], 2: [0.0, 1.31, 3.0]}; code = [M.code_version()]
+        more = lambda s: [(M, 'site_day_one', lambda T_, cm, loads, infos, S, profiles: np.array(under[s])), (M, 'code_version', lambda: code[0])]
+        ok = lambda *a, **k: None; c = (1600.0, 1000.0)          # the walks about a centre, 1.6 a person: the kept figure
+        rec = lambda: json.load(open(pj))['model']['pullUnder']['melbourne']
+        self.assertEqual(Pm.UNDER_CAP, 2 * W.PULL_FULL)
+        run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))
+        r = rec(); s1 = r['seeds']['1']; ids = Pm.site_key(['s:0', 's:1', 's:2'])
+        self.assertEqual((r['standing'], r['atLeast'], set(r['seeds'])), ('computed', 4.0, {'1'}))
+        self.assertEqual(s1, {'network': 'test', 'city': 'test', 'code': code[0], 'walk': {'counts': 3, 'sites': ids, 'below': {'s:0': 0.4, 's:1': 1.66}}})
+        for stage in ('write', 'all'):                                           # a write with one seed recorded stops before the week
+            got, seen = run(stage, seed=1, modes=('walk', 'ride'), root=tmp, stop=ok, centre=c, more=more(1))
+            self.assertIsInstance(got, SystemExit, stage); self.assertIn("first two seeds' model under it", str(got)); self.assertNotIn('under', seen)
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1))         # a week that writes nothing takes its own, and says so
+        self.assertEqual(seen['under'], [None])
+        got, seen = run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
+        self.assertEqual(set(rec()['seeds']), {'1', '2'})
+        pair = [0.2, 1.485, 3.5]                                                 # s:2: (9 read as 4, and 3) / 2
+        np.testing.assert_allclose(seen['under'][0], pair)
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1))          # the first seed's week: the same pulls
+        np.testing.assert_allclose(seen['under'][0], pair)
+        code[0] = 'sha256:000000000000'                                           # other code: no pair
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1)); self.assertEqual(seen['under'], [None])
+        code[0] = M.code_version()
+        run('fit', seed=1, parameters=True, root=tmp, centre=c, more=more(1))               # the first seed begins the pair afresh
+        self.assertEqual(set(rec()['seeds']), {'1'})
+        got, seen = run('week', seed=1, root=tmp, stop=ok, centre=c, more=more(1)); self.assertEqual(seen['under'], [None])
+        # the pair's counts must be this run's: another count list, or a count not listed by either, finds no pair
+        run('week', seed=2, parameters=True, root=tmp, stop=ok, centre=c, more=more(2))
+        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1'], tmp))
+        self.assertIsNone(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'ride', ['s:0', 's:1', 's:2'], tmp))
+        np.testing.assert_allclose(Pm.under_pair('melbourne', {'network': 'test', 'city': 'test', 'code': code[0]}, 'walk', ['s:0', 's:1', 's:2'], tmp), pair)
+
+    def test_the_week_takes_its_pulls_from_the_pair(self):
+        """make_week given the pair's model under each count (`under`) takes each count's pull and whether it carries only
+        itself from it, not from the seed's own loads; the report gives both."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        ld = np.full((L, 2, 1), 50.0, np.float32); ld[30:51] = 1.0; ld[5] = 0.2; ld[40] = 0.75
+        loads = {'walk.recreation': ld}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
+        def site(sid, link, weekday):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.full(24, weekday / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        sites = [site('a', 5, 300.0), site('b', 40, 12.0), site('c', 75, 300.0)]; B = len(F.BAND_KEYS); n = len(sites)
+        T = F.Table.__new__(F.Table)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+        T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+        T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+        T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+        pulls, cd = [], W.correct_days
+        def spy(*a, **k): pulls.append(k.get('pull')); return cd(*a, **k)
+        from unittest import mock
+        with mock.patch.object(W, 'correct_days', spy):     # the seeds' mean: a 1.5, b 0.4 (its own loads 0.4 and 1.5)
+            out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                                                     NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own', under=np.array([1.5, 0.4, 100.0]))[:4]
+        for p in pulls: np.testing.assert_allclose(p, [0.5, 0.0, 1.0])
+        self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne'], c['thisSeed']) for c in summary['countOnly']], [('b, path', M.ONLY_UNDER, 0.4, 1.5)])
+        self.assertEqual(summary['pullFading']['counts'], [{'id': 'a', 'name': 'a, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'thisSeed': 0.4, 'pull': 0.5}])
+        self.assertEqual(summary['pullFading']['modelUnder'], M.UNDER_PAIR)
+        vb = W.volume_byte
+        self.assertEqual(out[40, 0], vb(np.array([12.0]))[0]); self.assertEqual(out[40, 3] & 3, 3)  # b's link: its count, observed
+        self.assertTrue((out[[39, 41], 0] == vb(np.array([2.0]))[0]).all())                       # round b: the model's alone
+        self.assertEqual(out[5, 0], vb(np.array([300.0]))[0])                                    # a's own link: its count

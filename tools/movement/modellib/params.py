@@ -3,7 +3,7 @@ and the choices it makes that no source supports (null, with why and the fallbac
 model rests on. Written by `python tools/movement/model.py CITY --parameters`; the stops' decays change with the network, so
 rerun it after a rebake.
 """
-import json, os
+import hashlib, json, os
 
 from . import network as N
 from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr, water as Wt
@@ -143,7 +143,7 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=Fa
             m.setdefault('centreKnots', {})[city] = {'value': {'least': K['least'], 'quartile': K['quartile']}, 'unit': 'people present within 800 m a weekday',
                                                      'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K.get("places", K["sites"])} places of the {K["sites"]} walking sites in {city.capitalize()}\'s fit (each cell of 100 m once), at the least of them and at the lower quartile of a log-normal fitted to their logarithms, exp(mean - 0.6745 sd) (their plain lower quartile {K.get("placesQuartile", K["quartile"]):,.0f}, their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
                                                      'standing': 'computed'}
-    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | {k: m[k] for k in ('shopVisits', 'centreKnots', 'sentenceFigure') if k in m}
+    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | {k: m[k] for k in ('shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder') if k in m}
          | choices(ends_at_doors))
     _write(path, text, P, m)
     return dec
@@ -179,15 +179,22 @@ def figure_seeds(city, root=N.ROOT):
     return dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city) or {}).get('seeds') or {})
 
 
-def _figures(root, city, entry):
-    """parameters.json with the city's sentence figure's entry replaced by `entry`, every other line as it was."""
+ORDER = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure', 'pullUnder')     # the model section's first lines
+
+
+def _entry(root, key, city, entry):
+    """parameters.json with the city's entry under the model section's `key` replaced by `entry`, every other line as it was."""
     path = os.path.join(root, 'shared', 'movement', 'parameters.json')
     with open(path, encoding='utf-8') as f: text = f.read()
     P = json.loads(text); m = dict(P.get('model', {}))
-    figs = dict(m.get('sentenceFigure') or {}); figs[city] = entry
-    first = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots')
-    m = {k: m[k] for k in first if k in m} | {'sentenceFigure': dict(sorted(figs.items()))} | {k: v for k, v in m.items() if k not in first + ('sentenceFigure',)}
+    e = dict(m.get(key) or {}); e[city] = entry; m[key] = dict(sorted(e.items()))
+    m = {k: m[k] for k in ORDER if k in m} | {k: v for k, v in m.items() if k not in ORDER}
     _write(path, text, P, m)
+
+
+def _figures(root, city, entry):
+    """parameters.json with the city's sentence figure's entry replaced by `entry`, every other line as it was."""
+    _entry(root, 'sentenceFigure', city, entry)
 
 
 def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
@@ -210,3 +217,51 @@ def record_figure(city, figure, found, bake, root=N.ROOT):
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     _figures(root, city, {'value': round(float(figure), 1), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed',
                           'lastBake': {'figure': round(float(found), 3)} | dict(bake)} | ({'seeds': old['seeds']} if old.get('seeds') else {}))
+
+
+# The model under each count, by which its pull fades in (the orchestrator's round fourteen, mend 2, 10 December 2026)
+UNDER_CAP = 2 * W.PULL_FULL      # a seed's figure at or above this gives the pair's mean full pull whatever the other's
+UNDER_UNIT = "walks (or rides) a weekday on a count's links at scale one, as the count weighs them"
+UNDER_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the model under each count, by which its pull on the "
+             "links round it fades in (week.pull_weight) and below which it carries only itself, recorded by each of the first two "
+             "seeds' --parameters runs; every week takes each count's pull from the mean of the two seeds' figures recorded with "
+             "the same network, city and code, so that the seeds written take the same pulls (the orchestrator's round fourteen, 10 "
+             "December 2026); a count is listed under `below` only where its figure is below atLeast, twice the full pull's size, "
+             "which a count not listed reaches; sites is a digest of the mode's counts in order")
+
+
+def site_key(ids):
+    """A digest of a mode's counts, in their order: the pair's figures are read only for the counts they were recorded for."""
+    return 'sha256:' + hashlib.sha256('\n'.join(ids).encode()).hexdigest()[:12]
+
+
+def record_under(city, seed, under, bake, root=N.ROOT, first=1):
+    """Record a seed's model under each count (`under`: {mode: [(count id, walks a weekday at scale one)]}; `bake`: its
+    network, city and code) in parameters.json's model.pullUnder. The first seed (`first`) begins a bake's seeds afresh;
+    another joins those recorded with the same network, city and code, any other dropped. Returns the seeds recorded."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {})
+    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
+    rec = dict(bake)
+    for mode, rows in sorted(under.items()):
+        ids = [str(i) for i, _ in rows]
+        if len(set(ids)) != len(ids): raise SystemExit(f'{city}: two {mode} counts share an id, and a count\'s pull is recorded by its id')
+        rec[mode] = {'counts': len(ids), 'sites': site_key(ids), 'below': {i: round(float(v), 4) for i, (_, v) in zip(ids, rows) if float(v) < UNDER_CAP}}
+    seeds[str(int(seed))] = rec
+    _entry(root, 'pullUnder', city, {'unit': UNDER_UNIT, 'src': UNDER_SRC, 'standing': 'computed', 'atLeast': UNDER_CAP,
+                                     'seeds': dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))})
+    return seeds
+
+
+def under_pair(city, bake, mode, ids, root=N.ROOT, seeds=(1, 2)):
+    """The mean of the first two seeds' model under each of a mode's counts (`ids`, in the run's order), each seed's read
+    from parameters.json where recorded with `bake` (network, city and code) for these very counts; None where either is
+    not. A count a seed did not list reached UNDER_CAP."""
+    rec = ((((Cm.parameters(root).get('model') or {}).get('pullUnder') or {}).get(city)) or {}).get('seeds') or {}
+    ids = [str(i) for i in ids]; got = []
+    for q in seeds:
+        r = rec.get(str(q)) or {}
+        if {k: r.get(k) for k in bake} != dict(bake) or not isinstance(r.get(mode), dict): return None
+        m = r[mode]
+        if m.get('counts') != len(ids) or m.get('sites') != site_key(ids): return None
+        got.append([float(m['below'].get(i, UNDER_CAP)) for i in ids])
+    return [sum(v) / len(v) for v in zip(*got)]

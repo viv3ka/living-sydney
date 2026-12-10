@@ -18,7 +18,9 @@ to the ratio held between a quarter and four and moved toward the count and neve
 share is at least 0.1). The pulls of several counts blend as odds against the model's one, whatever their order: the
 newer and nearer weigh more, and the correction runs on without a jump from one counter to the next. A count's pull on the
 links round it fades in with the model under it (`pull_weight`): nothing below one walk (or ride) a weekday at scale one,
-its full weight at two; below one the count carries only itself on its own links (`lay`). A count says how many
+its full weight at two; below one the count carries only itself on its own links (`lay`). The model under a count is the
+mean of the first two seeds' (parameters.json, model.pullUnder), so that the seeds written take the same pulls (the
+orchestrator's round fourteen, 10 December 2026); a week that writes nothing and finds no pair takes its seed's own. A count says how many
 pass it, not that every way near it is as far off (the fault of 8 December: a counter on the Captain Cook Bridge's
 cycleway, where the routes keep to the shared path beside it, counted 24 times the model, and the shared path was raised
 four times to 2,496 a day past a count of 144). A site whose links the model laid nothing on carries its count all the

@@ -149,7 +149,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         rep['malls'] = Ml.record(city, inp.root)
         N.log(f"{city}: shops under one roof: {rep['malls']['roofs']:,} roofs, {rep['malls']['roofsWithACell']:,} holding a cell's middle, in "
               f"{rep['malls']['centres']:,} centres ({rep['malls']['outlines']:,} outlines, {rep['malls']['buildings']:,} of them buildings)")
-    fits = {}
+    fits = {}; under = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
         fc = fit_councils(inp, T.xy[F.in_scale(T, fitset)])
@@ -158,6 +158,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
         carried = carried_over(city, mode, T, comps, seed)
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu, lo, um)
+        if parameters and not box_only:         # the model under each count, recorded for the pair (round fourteen, mend 2)
+            under[mode] = list(zip([s.id for s in T.sites], site_day_one(T, [c for c in comps if c.mode == mode], loads, infos, S, inp.profiles()).tolist()))
         if T.apart.any():
             ya, pa = T.weekday(*T.lo_apart); unseen = np.where(T.apart, ya, unseen); pu = np.where(T.apart, pa, pu)
         rep['modes'][mode] = {'form': chosen, 'formWords': F.form_words(T, chosen), 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
@@ -203,17 +205,26 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         if near.sum() < near.size:
             R.svg_map(os.path.join(wd, f'worst-{mode}-centre-{tag}.svg'), inp.net, T.sites, T.xy, np.where(near, ratio, np.nan),
                       f'{city} within 4 km of the centre, {mode}: the model over the count at each site it was not shown')
+    from modellib import params as Pm
+    root = getattr(inp, 'root', None) or N.ROOT
+    if under: Pm.record_under(city, inp.seed, under, figure_bake(inp), root, first=Ld.SEED)
     with open(os.path.join(wd, f'fit-{tag}.json'), 'w') as f:
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
+    # every count's pull from the first two seeds' model under it, so that the seeds written take the same pulls
+    pairs = {m: Pm.under_pair(city, figure_bake(inp), m, [s.id for s in fits[m][0].sites], root) for m in modes}
+    if stage in ('write', 'all') and not box_only and any(p is None for p in pairs.values()):
+        raise SystemExit(f"a write takes each count's pull from the first two seeds' model under it, and parameters.json holds no pair on network "
+                         f"{inp.net.version} (city {inp.net.bake}) with this code ({code_version()}): run seed {PARAMETER_SEEDS[0]} with --parameters "
+                         f"--stage fit, then seed {PARAMETER_SEEDS[1]} with --parameters")
     sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}; refitted = {}
     paths_src = sources.paths(city, rep['modes']['walk'].get('apart')) if 'walk' in fits else None
     shares = scooter_shares()
     for mode in modes:
         T, S, LG, form, fitset, why, thin, unseen, pu, lo, um = fits[mode]
         out, idx_all, cls, summary, vol, lab, before, waiting[mode] = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1,
-                                                                              paths_src if mode == 'walk' else None, refit=refit)
+                                                                              paths_src if mode == 'walk' else None, refit=refit, under=pairs[mode])
         first = len(classes)
         for c, kinds in cls:
             if mode == 'ride' and kinds is not None: c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)     # a kept class has its own
@@ -983,12 +994,16 @@ def unmatched_counts(sites, mode, city, grid):
 
 ONLY_NOTHING = 'the model laid nothing over the hours it counted'
 ONLY_UNDER = f'under {W.PULL_FROM:g} a weekday of the model at scale one'
+UNDER_PAIR = "the mean of the first two seeds' model under each count (parameters.json, model.pullUnder)"
+UNDER_OWN = "this seed's own model under each count"
 
 
-def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None, refit=None):
+def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None, refit=None, under=None):
     """Every link's four bytes for the mode, and the mode's classes. Returns (bytes (nlinks, 4) uint8 for the links the mode
     may use, mask of them, classes, summary). A link tied to a count or observed names the count's source; a walking link of
-    the paths walked for their own sake names `paths_src` (Sources.paths); every other link names the model."""
+    the paths walked for their own sake names `paths_src` (Sources.paths); every other link names the model. `under`, the
+    first two seeds' mean model under each count (params.under_pair), gives each count's pull and whether it carries only
+    itself; without it, the seed's own (round fourteen, mend 2)."""
     net = inp.net; profiles = inp.profiles(); cm = [c for c in comps if c.mode == mode]
     allowed = net.walk if mode == 'walk' else net.ride
     idx_all = np.nonzero(allowed)[0]; n = len(idx_all)
@@ -1002,8 +1017,9 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     weight = np.array([(1 - F.AGE_WEIGHT) ** F.age_years(s, asof) for s in T.sites])   # the fit's weight by age: ties on a link
     # the model under each count at scale one: under week.PULL_FROM a count carries only itself (W.lay, below), and its pull
     # on the links round it fades in up to week.PULL_FULL (the orchestrator's mend 1 on the review of round twelve)
-    one = site_day_one(T, cm, loads, infos, S, profiles); pull = W.pull_weight(one)
-    alone = W.alone(one)
+    own = site_day_one(T, cm, loads, infos, S, profiles); one = own if under is None else np.asarray(under, float)
+    pull = W.pull_weight(one); alone = W.alone(one)
+    mine = (lambda k: {}) if under is None else (lambda k: {'thisSeed': sig_figures(own[k])})
     y3 = np.where(alone[:, None], np.nan, y3)               # no ratio for a count that carries only itself
     G = inp.graph(mode)
     pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if st[k] > 0 and (np.isfinite(y3[k]) & (y3[k] > 0) & (pm3[k] > 0)).any()])
@@ -1105,11 +1121,11 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float(people.sum()),
-               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1), 'modelAtScaleOne': sig_figures(one[k]),
-                              'why': ONLY_NOTHING if not pm[k] > 0 else ONLY_UNDER} for k in zero],
-               'pullFading': {'from': W.PULL_FROM, 'full': W.PULL_FULL,
-                              'counts': [{'id': T.sites[k].id, 'name': T.sites[k].name, 'src': T.sites[k].src, 'modelAtScaleOne': sig_figures(one[k]),
-                                          'pull': round(float(pull[k]), 4)} for k in sorted(set(pairs[0].tolist())) if pull[k] < 1.0]},
+               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1), 'modelAtScaleOne': sig_figures(one[k])} | mine(k)
+                             | {'why': ONLY_NOTHING if not pm[k] > 0 else ONLY_UNDER} for k in zero],
+               'pullFading': {'from': W.PULL_FROM, 'full': W.PULL_FULL, 'modelUnder': UNDER_OWN if under is None else UNDER_PAIR,
+                              'counts': [{'id': T.sites[k].id, 'name': T.sites[k].name, 'src': T.sites[k].src, 'modelAtScaleOne': sig_figures(one[k])} | mine(k)
+                                         | {'pull': round(float(pull[k]), 4)} for k in sorted(set(pairs[0].tolist())) if pull[k] < 1.0]},
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked, '_seen': seen,
                'classesKept': ({'fittedOn': allk.get('fittedOn'), 'reason': allk.get('reason'), 'meanSquare': {'fitted': kept['meanSquare'], 'thisBake': round(msq, 6)}}
                                if kept is not None else {'refit': refit, 'meanSquare': {'fitted': round(msq, 6), 'thisBake': round(msq, 6)}})}
