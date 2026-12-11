@@ -780,7 +780,7 @@ class Observed(unittest.TestCase):
         np.testing.assert_allclose(O.page_day(Vs[0], new[0], 1)[10:16], 400.0, rtol=1e-3)
         self.assertIsNone(O.own_classes([one], room=0)[1][0][0])               # no room: it will be written tied
         # in the week's bytes: kept, put in another class, or tied where a site gives only daily means (no hours to hold)
-        T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]))
+        T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]), sites=[NS(src='s', name='a'), NS(src='s', name='b')])
         out = np.zeros((3, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 100.0, 50.0])); out[:, 3] = 3
         Hc = {0: np.ones((3, 24)), 1: 3 * np.ones((3, 24)), 2: np.ones((3, 24))}
         waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1]), 1: np.array([2])}, Hc, np.zeros(3, int), out, [self.C(peak), self.C(flat)], 0)
@@ -1045,7 +1045,7 @@ class TheGroupingMended(unittest.TestCase):
         peak = np.zeros(24); peak[[8, 17]] = 0.5; flat = np.zeros(24); flat[8:20] = 1 / 12
         y2 = np.full((3, 24), np.nan); y2[0, 6:22] = np.linspace(50, 200, 16); y2[1, 10:16] = 400.0
         y = np.full((3, 24), np.nan); y[0, 8:20] = 100.0
-        T = NS(hours=np.stack([y, y2]))
+        T = NS(hours=np.stack([y, y2]), sites=[NS(src='s', name='a'), NS(src='s', name='b')])        # a Table's sites (round twenty-one, item 3)
         out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 2000.0])); out[:, 3] = 3
         Hc = {0: np.ones((3, 24)), 1: np.ones((3, 24))}
         waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1])}, Hc, np.zeros(2, int), out, [Observed.C(peak), Observed.C(flat)], 0)
@@ -6645,3 +6645,74 @@ class RoundTwentyOne(unittest.TestCase):
         old = fig(1, 0.794, 1.2108, 1.004, False); self.assertEqual((old['surveyMedian'], old['surveyMedianFrom']), (1.004, "this seed's own median"))
         self.assertEqual(old['clauseScale'], 1.2014)                                             # the scales' pair stands
         self.assertIn("its laid form's median", Pm.FIGURE_SRC)
+
+    @staticmethod
+    def kept():
+        """Four kept walking classes: a morning peak, a midday hump, an evening peak, and the midday hump again busier at the
+        weekend (level 1.4 against 0.5)."""
+        h = np.arange(24); g = lambda c, w: np.exp(-0.5 * ((h - c) / w) ** 2) + 0.02
+        C = lambda s, key, w, sat=0.5: Observed.C(s / s.sum(), sat) | {'key': key, 'weather': w}
+        return [C(g(8, 1.5), 'walk.commute.01', 'commute'), C(g(13, 3.0), 'walk.utility.02', 'utility'),
+                C(g(17, 1.5), 'walk.recreation.03', 'recreation'), C(g(13, 3.0), 'walk.utility.04', 'utility', sat=1.4)]
+
+    def test_a_counted_class_takes_the_kept_class_nearest_its_counted_hours(self):
+        """Item 3 (the review's 7e): a class of its own takes its tidal, daylight, weather and children from the kept class
+        nearest the site's counted hours, compared on those hours alone: the shares of the hours counted on each kind of
+        day, and a weekend day counted over the weekday. A single hour on one kind of day tells no class apart."""
+        from modellib import observed as O
+        K = self.kept(); mine = list(enumerate(K)); h = np.arange(24)
+        y = np.full((3, 24), np.nan); y[0, 6:11] = 900.0 * np.exp(-0.5 * ((h[6:11] - 8) / 1.5) ** 2)       # a morning counted from 6 to 10
+        self.assertEqual(O.nearest_class(y, mine), 0)
+        hump = np.exp(-0.5 * ((h[10:17] - 13) / 3.0) ** 2)
+        busy = np.full((3, 24), np.nan); busy[0, 10:17] = 500.0 * hump; busy[1, 10:17] = 1.4 * busy[0, 10:17]
+        quiet = busy.copy(); quiet[1, 10:17] = 0.5 * busy[0, 10:17]
+        self.assertEqual((O.nearest_class(busy, mine), O.nearest_class(quiet, mine)), (3, 1))     # one shape, told apart by the weekend
+        late = np.full((3, 24), np.nan); late[0, 8] = 50.0; late[1, 17] = 400.0                 # an hour each, at different hours: the weekend's ratio
+        self.assertEqual(O.nearest_class(late, mine), 2 if O.counted_distance(late, K[2]) < O.counted_distance(late, K[3]) else 3)
+        one = np.full((3, 24), np.nan); one[0, 8] = 120.0
+        self.assertIsNone(O.counted_distance(one, K[0])); self.assertIsNone(O.nearest_class(one, mine))
+        zero = np.full((3, 24), np.nan); zero[0, 6:11] = 0.0; self.assertIsNone(O.nearest_class(zero, mine))
+
+    def test_two_seeds_give_a_counted_site_the_same_base(self):
+        """The base moved with the seed: it was the kept class the site's first link fell nearest on that seed's week. Two
+        seeds whose weeks put the first link in different kept classes now give the site the same base, the one nearest
+        its counted hours, which the report names (observedCheck.ownBases)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        K = self.kept()
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0        # like no kept class: it waits
+        T = NS(hours=y[None], sites=[NS(src='com-pedestrian-hourly', name='Swanston St')])
+        got = []
+        for lab, model_week in ((np.array([1, 2]), 1.0), (np.array([2, 1]), 3.0)):          # two seeds: their links' classes and weeks
+            out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1])}, {0: model_week * np.ones((3, 24)), 1: np.ones((3, 24))}, lab, out, K, 0)
+            self.assertEqual(ck['waiting'], 1)
+            got.append((waiting[0]['base']['key'], waiting[0]['baseHow']))
+            self.assertEqual(K[int(lab[0])]['key'], ['walk.utility.02', 'walk.recreation.03'][len(got) - 1])     # the first link's: the old rule's base
+        self.assertEqual(got[0], got[1])
+        from modellib import observed as O
+        self.assertEqual(got[0], (K[O.nearest_class(y, list(enumerate(K)))]['key'], 'counted hours'))
+        # place_own makes the class from it and names it in the report
+        classes = [None] + K; summ = {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}}
+        out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = 1; out[:, 3] = 3
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1])}, {0: np.ones((3, 24)), 1: np.ones((3, 24))}, np.array([0, 0]), out, K, 0)
+        self.assertEqual(M.place_own({'walk': (np.arange(2), out)}, classes, {'walk': (waiting, every)}, summ), 1)
+        base = K[O.nearest_class(y, list(enumerate(K)))]
+        self.assertEqual({k: classes[-1][k] for k in ('tidal', 'daylight', 'weather')}, {k: base[k] for k in ('tidal', 'daylight', 'weather')})
+        self.assertEqual(summ['walk']['observedCheck']['ownBases'], [{'class': 'walk.counted.01', 'base': base['key'], 'how': 'counted hours', 'site': 'Swanston St'}])
+
+    def test_a_site_whose_hours_tell_none_apart_takes_its_sources_commonest(self):
+        """A waiting site whose hours tell no kept class apart takes the kept class nearest most often among the counted
+        sites of its mode and source, the lower index on a tie; with none, the mode's first."""
+        from modellib import observed as O
+        K = self.kept(); mine = list(enumerate(K)); h = np.arange(24)
+        def site(c, src, n=1.0):
+            y = np.full((3, 24), np.nan); y[0, 6:20] = n * 1000.0 * np.asarray(K[c]['weekday'])[6:20]; return {'y': y, 'mode': 'walk', 'src': src}
+        one = np.full((3, 24), np.nan); one[0, 8] = 120.0
+        w = {'y': one, 'mode': 'walk', 'src': 'a'}
+        pool = [site(2, 'a'), site(2, 'a', 2.0), site(0, 'a'), site(1, 'b'), site(1, 'b'), site(1, 'b'), w]
+        self.assertEqual(O.bases([w], mine, pool), [(2, "its source's")])
+        self.assertEqual(O.bases([w], mine, [site(0, 'a'), site(2, 'a'), w]), [(0, "its source's")])          # a tie: the lower
+        self.assertEqual(O.bases([dict(w, src='c')], mine, pool), [(0, "its source's")])                     # none of its source
+        self.assertEqual(O.bases([site(1, 'a')], mine, pool), [(1, 'counted hours')])

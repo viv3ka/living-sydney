@@ -131,6 +131,58 @@ def profile(y, H):
     return np.maximum(out, 0.0)
 
 
+def counted_distance(y, c):
+    """How far class c lies from a site's counted hours y (3, 24; NaN where nobody counted), on those hours alone: on each
+    kind of day with two or more hours counted, the class's shares of those hours against the count's, weighed as the
+    clustering weighs shares (four times: week.features); and on each weekend day counted with the weekday, the class's
+    weekend day over its weekday, each summed over the hours counted on it and the weekend's times its level, against the
+    count's, as half the log (features' weight, clipped at three), the ratio that decides whether a weekday's volume holds
+    the weekend's count. None where the hours tell no class from another: one hour on one kind of day, or none above
+    nought (round twenty-one, item 3)."""
+    tot, n = 0.0, 0
+    for d in range(3):
+        k = np.isfinite(y[d]); yk = y[d][k]
+        if k.sum() < 2 or yk.sum() <= 0: continue
+        sk = np.asarray(c[DAYS[d]], float)[k]; b = sk / sk.sum() if sk.sum() > 0 else np.full(len(sk), 1.0 / len(sk))
+        tot += float(((4.0 * (yk / yk.sum() - b)) ** 2).sum()); n += 1
+    k0 = np.isfinite(y[0])
+    for d in (1, 2):
+        kd = np.isfinite(y[d])
+        if not (k0.any() and kd.any()): continue
+        y0, yd = float(y[0][k0].sum()), float(y[d][kd].sum())
+        s0 = float(np.asarray(c['weekday'], float)[k0].sum()); sd = float(c['level'][DAYS[d]]) * float(np.asarray(c[DAYS[d]], float)[kd].sum())
+        if min(y0, yd) <= 0: continue
+        r = lambda a, b: float(np.clip(np.log(max(a, 1e-9) / max(b, 1e-9)), -3, 3))
+        tot += (0.5 * (r(yd, y0) - r(sd, s0))) ** 2; n += 1
+    return tot if n else None
+
+
+def nearest_class(y, classes):
+    """The class of `classes` ([(index, class dict)], the mode's kept classes) nearest a site's counted hours
+    (counted_distance), the lower index on a tie; None where its hours tell none apart. It depends on the counts and the
+    kept classes alone, so every seed gives a site the same (round twenty-one, item 3)."""
+    d = [(x, gi) for gi, c in classes if (x := counted_distance(y, c)) is not None]
+    return min(d)[1] if d else None
+
+
+def bases(waiting, classes, every=None):
+    """The class each waiting site's class of its own takes its tidal, daylight, weather, children and scooter from
+    (class_from's `base`): the kept class nearest its counted hours (nearest_class); for a site whose hours tell none apart,
+    the kept class nearest most often among the counted sites of its mode and source (`every`, else the waiting), the
+    lower index on a tie, else the mode's first. Returns [(index, how)], how 'counted hours' or 'its source's'."""
+    pool = every if every is not None else waiting
+    near = {}
+    for e in pool:
+        g = nearest_class(e['y'], classes)
+        if g is not None: near.setdefault((e['mode'], e.get('src')), []).append(g)
+    out = []
+    for w in waiting:
+        g = nearest_class(w['y'], classes)
+        if g is not None: out.append((g, 'counted hours')); continue
+        got = near.get((w['mode'], w.get('src'))) or []
+        out.append((min(set(got), key=lambda x: (-got.count(x), x)) if got else classes[0][0], "its source's"))
+    return out
+
 def class_from(P, base):
     """A class from week profiles P (n, 3, 24), each weighing alike: their shares averaged, their levels averaged in logs.
     The other fields (tidal, daylight, weather, children, scooter) are its first member's original class's (`base`)."""
@@ -196,13 +248,14 @@ def groups_of(every, room, need=None):
     return np.array(root, int), P
 
 
-def own_classes(waiting, room, every=None):
+def own_classes(waiting, room, every=None, took=None):
     """Step 3. waiting: [{'y': (3, 24), 'H': (3, 24), 'vol', 'base': class dict, 'mode', 'key'}], room: classes that may
     be added, every: each counted site with hours, waiting or not ({'y', 'H', 'mode', 'key'}; the waiting alone if None).
     The sites that share a class are found from every one's counts (`groups_of`); each group with a waiting member gets
-    a class from all its members' profiles, and each waiting site is judged by its group's class as written. Returns (new
-    classes [dict], for each waiting site (its class's index or None if it fails, its links' volumes, weekday (tested,
-    within)))."""
+    a class from all its members' profiles, its other fields from the first waiting member's base (`bases`), and each
+    waiting site is judged by its group's class as written. Returns (new classes [dict], for each waiting site (its
+    class's index or None if it fails, its links' volumes, weekday (tested, within))); `took`, a list, gets each new
+    class's {base, how, site}: the base's key, how it was found and the waiting site it was found for."""
     if not waiting or room <= 0: return [], [(None, None, None)] * len(waiting)
     if every is None: every = [dict(w, key=q) for q, w in enumerate(waiting)]; keys = list(range(len(waiting)))
     else: keys = [w['key'] for w in waiting]
@@ -214,6 +267,7 @@ def own_classes(waiting, room, every=None):
         if g not in of:
             if len(new) >= room: out.append((None, None, None)); continue
             of[g] = len(new); new.append(class_from(P[lab == g], w['base']))
+            if took is not None: took.append({'base': w['base'].get('key'), 'how': w.get('baseHow'), 'site': w.get('name')})
         c = new[of[g]]; V = site_volume(w['y'], P[q], c)
         ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
         out.append((of[g] if ok else None, split(V, w['vol']), wd))

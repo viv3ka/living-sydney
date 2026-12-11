@@ -1415,10 +1415,10 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         _tally(check['hoursBefore'], y[0], p0)
         if not np.isfinite(y).any():
             out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); check['dailyOnly'] += 1; continue
-        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows)})
+        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'src': T.sites[k].src, 'name': T.sites[k].name})
         res = O.try_classes(y, [cls[int(lab[r])] for r in rows], vol, mine)
         if res is None:
-            waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol, 'base': cls[int(lab[rows[0]])]})
+            waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol})
             check['waiting'] += 1; continue
         how, gi, Vs, _, _ = res
         out[rows, 0] = W.volume_byte(Vs)
@@ -1427,6 +1427,11 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         V1 = 2 ** (out[rows, 0] / 14.0) - 1
         for d, key in ((0, 'hoursAfter'), (1, 'weekendAfter'), (2, 'weekendAfter')):
             _tally(check[key], y[d], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset], d) for v, r in zip(V1, rows)))
+    # a class of its own takes its tidal, daylight, weather, children and scooter from the kept class nearest the site's
+    # counted hours, which no seed moves; its first link's class did, and four of Melbourne's classes and six of Sydney's
+    # took another word on each of bake26's seeds (round twenty-one, item 3: the orchestrator's decision on the review of
+    # bake26, 11 December 2026)
+    for w, (g, how) in zip(waiting, O.bases(waiting, mine, every)): w['base'] = cls[g]; w['baseHow'] = how
     return waiting, check, every
 
 
@@ -1452,16 +1457,17 @@ def observed_rows(T, seen, out, classes):
 def place_own(weeks, classes, waiting, summaries):
     """Step 3 of observed.py over both modes (`waiting`: mode -> (the waiting sites, every site with hours), as observe
     returns them): the waiting sites' classes of their own, in the room left under 256, the sites that share one found
-    from every site's counts; a site its class still fails is written tied. Changes the weeks' bytes and the classes in
-    place."""
+    from every site's counts, each taking its other fields from the base observe found its first waiting member (the kept
+    class nearest its counted hours), which the report names (observedCheck.ownBases); a site its class still fails is
+    written tied. Changes the weeks' bytes, the classes and the summaries in place."""
     from modellib import observed as O
     room = 255 - (len(classes) - 1)
     allw = [w for m in waiting for w in waiting[m][0]]; every = [e for m in waiting for e in waiting[m][1]]
-    for w in allw:
-        w['base'] = classes[int(weeks[w['mode']][1][w['rows'][0], 1])]
-    new, res = O.own_classes(allw, room, every=every)
+    took = []; new, res = O.own_classes(allw, room, every=every, took=took)       # each waiting site's base: observe's (O.bases)
     first = len(classes)
     for c in new: classes.append(c | {'key': f"{c['mode']}.counted.{len(classes) - first + 1:02d}"})
+    for c, t in zip(classes[first:], took):          # each class of its own's base, in the report (observedCheck.ownBases)
+        summaries[c['mode']]['observedCheck'].setdefault('ownBases', []).append({'class': c['key']} | t)
     for w, (g, Vs, _) in zip(allw, res):
         out = weeks[w['mode']][1]; rows = w['rows']; ck = summaries[w['mode']]['observedCheck']
         if g is None:
