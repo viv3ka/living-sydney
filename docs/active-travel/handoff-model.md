@@ -23,13 +23,25 @@ ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake
 1883280511; with round sixteen's code, `bake24-city10`, `bake24-city10-seed2` and `bake24-city10-fit`) and of N's
 twelfth (`.geo/<city>/movement/city12-pristine`, Melbourne 5c488cf714, Sydney db77a01c7a; with 83d9190, `bake25-city12`,
 `bake25-city12-seed2` and `bake25-city12-fit`) and of N's fourteenth (`.geo/<city>/movement/city14-pristine`, Melbourne
-9524d42afd, Sydney 82dc5813c1; with d899c1c, `bake26-city14`, `bake26-city14-seed2` and `bake26-city14-fit`). The
-bakes' results are d899c1c (round twenty) on N's fourteenth network, and the earlier runs' results are kept below for
-the record.
+9524d42afd, Sydney 82dc5813c1; with d899c1c, `bake26-city14`, `bake26-city14-seed2` and `bake26-city14-fit`) and of
+N's fifteenth (`.geo/<city>/movement/city15-pristine`, Melbourne 55a0f2fec5, Sydney 1159b7e5e3; with 67544d4,
+`bake27-city15`, `bake27-city15-seed2`, `bake27-city15-seed2-first` and `bake27-city15-fit`, superseded) and of N's
+sixteenth (`.geo/<city>/movement/city16-pristine`, Melbourne 3a97f8e353, Sydney 5a704689a1; with 67544d4,
+`bake28-city16`, `bake28-city16-seed2`, `bake28-city16-seed2-first` and `bake28-city16-fit`). The bakes' results are
+67544d4 (round twenty-one) on N's sixteenth network, and the earlier runs' results are kept below for the record.
 
 ## In short
 
-Round twenty-one is built on the branch, nothing baked. `bake26`'s `parameters.json` keeps Sydney at 0.8. "More" or
+`bake28` is the last model round before Viveka's sheets (the orchestrator's freeze, plan 6071a05): 67544d4 (round
+twenty-one) written on N's sixteenth network, both seeds afresh in both cities, no code changed. Melbourne keeps 1.6
+walks a person (1.6025 on the seeds' mean) and its clause, and its kilometres turn from "twice" to "2.1 times" (2.053);
+Sydney keeps 0.8 (0.7915) without its clause, at 1.6 times the survey's kilometres. Every write passes the review's
+check. Melbourne's fit improves on `bake26`'s and Sydney's holds; no station's riders move, and the corridors and new
+entrances move the doors of 18.4% of Melbourne's walks to trains and 7.6% of Sydney's. Walking in shopping centres'
+corridors comes to 15,478 people-km a weekday in Melbourne and 5,197 in Sydney, 478 and 158 an hour at 9 pm. Seven
+items go on the after-launch list, among them the written version, which leaves out `corridors.json`.
+
+Round twenty-one is built on the branch; `bake28` writes it. `bake26`'s `parameters.json` keeps Sydney at 0.8. "More" or
 "fewer" than the survey and the kilometres' words now take the two seeds' means, the kilometres by a fourth step in a
 bake's chain: seed 2 written again from its cached loads, without `--parameters`. A class of its own for a counted site
 takes its tidal, daylight and children from the kept class nearest its counted hours, and its weather word too, but for
@@ -408,6 +420,157 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## `bake28-city16`: round twenty-one on N's sixteenth network, the last round before the sheets
+
+The orchestrator's freeze (plan 6071a05): no new code, doors priced by the straight line, corridors open at every hour.
+Written from a git archive of 67544d4 (round twenty-one; the branch's head, 83cd007, adds only `bake27`'s note) on
+`city16-pristine` (N's `city16`, hand-over dd2ea45, baked from 6ab09fa, cloned with `cp -cR`: Melbourne 3a97f8e353,
+network adc4923379; Sydney 5a704689a1, network b4db286ab4) by the four-step chain (`d46/chain46.sh`): seed 1 with
+`--stage fit --parameters` (`bake28-city16-fit`), seed 2 with `--parameters` (`bake28-city16-seed2-first`), seed 1
+(`bake28-city16`) and seed 2 (`bake28-city16-seed2`) again from their cached loads, both seeds afresh, the code copy's
+`parameters.json` the branch's at the start. No run stopped and no write failed the check, so no code changed.
+
+What `city16` changes, against `city14` (`net46.py`, which takes in `city15`'s storey rule too): Melbourne 1,926 links
+(32.4 km) only in `city14` and 5,921 (110.2 km) only in `city16`, in 330 tiles; Sydney 1,321 (17.4 km) and 6,113
+(66.6 km), in 289 tiles. Most are N's corridors, lifts and platform walkways, walked as paths; `corridors.json` names
+each corridor's place (Melbourne 247 places, 99 of them shopping centres; Sydney 195, 40). `stations.json` gives each
+door's walked metres beside its straight line, which the model does not read, and an entrance replaces the station's own
+point at 188 entries in Melbourne and 116 in Sydney (N's PLACE_NOT_ENTRANCE).
+
+**1. The commit, the versions and the parameters.** 67544d4. Written versions: Melbourne 36ac523336 (seed 1) and
+8be9d8ee47 (seed 2, both its writes); Sydney 7946b4262e and 5fa553e171. The code copy's `parameters.json` at the end has
+sha256 8a1b5c4c…52b8; the whole file is in the notes folder (`model-M-parameters-bake28.json`), and the branch's is
+still `bake26`'s with round twenty-one's source strings. The pair each city's words rest on is matched by the code's
+content, sha256:ab09c084e09c in both, the inputs', sha256:88742e82a66b (Melbourne) and sha256:93e7ccc46d42 (Sydney),
+and the files of `.geo` read, sha256:7b2d7ecdc558 and sha256:ef587d17eccd. The walks to trains keep `bake26`'s decays,
+2.378/km and 1.861/km.
+
+**2. The figures, on the two seeds' means.**
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Walks a person, seeds 1 and 2; their mean | 1.607, 1.598; 1.6025 | 0.787, 0.796; 0.7915 |
+| The figure the sentence writes | 1.6, kept | 0.8, kept |
+| The clause's scale, seeds 1 and 2; their mean | 2.8057, 2.7904; 2.798: "it lays fewer where fewer are about" | 1.1993, 1.2145; 1.2069: no clause |
+| The laid median, seeds 1 and 2; their mean | 0.464, 0.457; 0.4605 | 0.697, 0.689; 0.693 |
+| The kilometres to the survey's, seeds 1 and 2; their mean | 2.052, 2.054; 2.053: "2.1 times" | 1.611, 1.612; 1.6115: "1.6 times" |
+| `bake26`'s mean figure; scale; kilometres | 1.5365; 2.6824; 2.035 and 2.038, "twice" | 0.788; 1.2014; 1.615 and 1.612, "1.6 times" |
+
+Melbourne's kilometres cross 2.05 on both seeds, so its last sentence reads "2.1 times" where `bake26`'s read "twice".
+Melbourne's centre's scale and its figure each rise 4%; Sydney's each rise under 1%.
+
+**3. The counted sites' fit against `bake26`** (seed against seed: `bake26` seeds 1 and 2, then `bake28` seeds 1 and 2).
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Walking, left out: within ×2 (×3) | 85 (104), 86 (104) → 87 (104), 91 (105) of 121 | 83 (101), 83 (101) of 115 → 82 (101) of 114, 83 (101) of 115 |
+| median; rms log | 0.921, 0.935 → 0.951, 0.958; 0.9749, 0.9800 → 0.9638, 0.9669 | 1.127, 1.121 → 1.121, 1.123; 0.8802, 0.8978 → 0.8742, 0.8998 |
+| Every walking site the fit was not shown: within ×2 (×3) | 99 (121), 99 (121) → 101 (122), 104 (123) of 154 | 86 (106), 86 (106) → 85 (106) of 123, 86 (106) of 124 |
+| rms log | 1.4674, 1.4724 → 1.4595, 1.4662 | 0.9901, 1.0016 → 0.9855, 1.0031 |
+| Riding, left out: within ×2 (×3) | 19 (27), 17 (27) of 50, the same | 67 (86), 68 (85) of 110, the same |
+| Every riding site the fit was not shown: within ×2 (×3) | 71 (90), 69 (90) of 139, the same | 76 (101) of 145, the same |
+| Walking sites moving: none, under 1%, 1–5%, more | 19, 31, 76, 53 of 179 | 4, 69, 49, 5 of 127 |
+| Riding sites moving: none, under 1%, 1–5%, more | 106, 20, 0, 0 of 126 | 102, 34, 5, 1 of 142 |
+
+All but four of Melbourne's moving walking sites, which move by the scales alone, and all of Sydney's move by the
+loads at them, each within 2 km of a link `city16` changed. In Melbourne the largest moves are in the centre: Swanston
+St, path, RHS (counted 17,437) from 5,824 to 10,208 on seed 1, Town Hall (West) (35,699) from 21,946 to 29,132, the
+Arts Centre's path (2,041) from 948 to 2,274, and Southern Cross's Bourke Street entrance, north (11,795) from 8,582 to
+3,755. In Sydney, George Street between Market and Park Streets (59,966) falls from 40,339 to 35,758, its walks to
+trains and about the centre 1,903 and 1,807 fewer at scale one, and George Street between King and Market (56,796) and
+Pitt Street Mall (50,835) fall 7% and 6%. The riding site that moves most is Pyrmont Bridge Road at Harris Street (596),
+from 43 to 51. One site changes its set on one seed (item 6 below). Every counted site's class of its own
+(Melbourne 183, Sydney 114) takes on `bake28`'s loads the base, word and class it takes on `bake26`'s, on both seeds
+(`classes46.py`).
+
+**4. The check.** All six writes pass the review's check (`check_write.py`: all checks pass) and `validate.ts` finds a
+good movement file in each and a good parameters file in each of the eight copies the chain kept and in the code copy's.
+`bake28-city16-fit` differs from `city16-pristine` in no file, and `city16-pristine` from N's `city16` in no file after
+the chain, in either city (`d46/proof46.sh`, `proof46-*.out`).
+
+**5. The stations** (`door46.py`). No station's riders move: every station's walks to and from trains are `bake26`'s
+within 0.1% on both seeds (216 in Melbourne, 253 in Sydney). The doors' walks move: 214,148 of Melbourne's 1,163,489
+walks a weekday change door (18.4%), at 122 stations, and 171,146 of Sydney's 2,238,743 (7.6%), at 100. Where most do:
+
+| City | Station | Walks a weekday | Changing door | Doors | Cause |
+|---|---|---:|---:|---|---|
+| Melbourne | Parliament | 49,414 | 19,542 (40%) | 6 → 5 | `city16`'s list: n543609278 leaves, n1681676725 joins; 0.94 km of corridors within 400 m |
+| Melbourne | Box Hill | 17,232 | 17,232 (100%) | 3 → 1 | `bake26` fell back to three nodes, its one door on a fragment; `city16` lists one door, n679966167, reached by Box Hill Central's corridors |
+| Melbourne | Tarneit | 11,450 | 11,075 (97%) | 2, the same | 1.79 km of walking links `city16` adds within 400 m (shared 56, mall 45, path 39); not traced further |
+| Melbourne | Glenferrie | 14,146 | 7,186 (51%) | 2 → 2 | `city16`'s list: one door for another |
+| Melbourne | Dandenong | 12,614 | 4,760 (38%) | 3 → 3 | `city16`'s list: one door for another |
+| Melbourne | Melbourne Central | 74,982 | 3,414 (5%) | 7, the same | the station's and the centre's corridors, 3.61 km within 400 m |
+| Sydney | Burwood | 32,942 | 32,942 (100%) | 1 → 2 | `city16`'s list: the station's point gives way to two entrances |
+| Sydney | Sutherland | 11,313 | 9,620 (85%) | 2 → 3 | `city16`'s list |
+| Sydney | Fairfield | 9,739 | 9,739 (100%) | 2 → 3 | `city16`'s list |
+| Sydney | Penrith | 13,058 | 8,361 (64%) | 3 → 2 | PLACE_NOT_ENTRANCE (N names it); Westfield Penrith's corridors, 1.10 km within 400 m |
+| Sydney | Hurstville | 36,166 | 5,988 (17%) | 3 → 5 | two doors rejoin the main piece by the station's corridors (N) |
+| Sydney | Newtown | 20,709 | 5,305 (26%) | 2 → 2 | `city16`'s list: one door for another |
+
+The median walk to or from a train is 584 m in Melbourne (590 m on `bake26`) and 597 m in Sydney (598.5 m). A door on
+a fragment remains at Banksia alone (N's one door with no walk); Box Hill's one and Hurstville's two are reached.
+
+**6. Walking inside shopping centres** (`corridors46.py`, from the written tiles alone). The links `corridors.json`
+places in a centre, each in a walking class (utility, commute, a few recreation): their people a weekday times their
+length, the two seeds' mean; at 9 pm, times their class's weekday rate as the page reads it:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Corridor links in shopping centres | 939, 37.5 km, in 99 centres | 332, 11.0 km, in 40 centres |
+| Walking a weekday | 15,478 people-km (0.30% of the city's 5.22 million) | 5,197 people-km (0.07% of 6.98 million) |
+| At 9 pm | 478 people-km an hour | 158 people-km an hour |
+| The busiest centre: a weekday; at 9 pm | Melbourne Central: 3,644; 113 | Macquarie Centre: 1,049; 33 |
+
+`corridors.json` gives opening hours for 15 of Melbourne's 99 centres and 16 of Sydney's 40. Corridors of every kind
+carry Melbourne 31,973 people-km a weekday and 982 an hour at 9 pm, Sydney 13,874 and 420.
+
+**7. The tests**, from a git archive of 83cd007 (`d42/suite.sh`, `d46/tests46.sh`): the model's 343 pass; the bake's
+187 pass, 1 skipped; the page's 412 pass, 104 skipped, in 27 files (2 skipped); `tsc` is clean.
+
+The chain's times were not measured alone (N's rebake and the tests ran beside it): Melbourne's steps 3,186 s (33 GB at
+the peak), 3,910 s (31 GB), 370 s and 369 s; Sydney's 1,668 s (22 GB), 1,656 s (21 GB), 188 s and 192 s.
+
+**For the after-launch list.**
+
+1. The written version leaves out `corridors.json`. `write.version` hashes the tiles, `trees.json` and `stations.json`;
+   N's `codec.py` adds `corridors.json` from 419c63d, and so do N's versions of `city16` (Melbourne's pristine hashes to
+   4408df3746 by the model's rule against 3a97f8e353 in its meta). A change to `corridors.json` alone leaves a written
+   version as it was. `check_write.py` hashes as the model does, so it passes.
+2. Centres shut at night (deferred). Section 6's figures at 9 pm are what that rule would act on, in part: Melbourne
+   Central closes at 9 pm on Thursdays and Fridays, 7 pm otherwise.
+3. Doors priced by walked metres (deferred). `stations.json` gives them beside the straight line.
+4. Box Hill's walks to trains all take one door, the only one `city16` lists for it.
+5. Tarneit's doors are the same and 97% of its walks change door; the cause is not traced.
+6. One Sydney site's set turns on the seed. Hyde Park, near Park and Elizabeth Streets (counted 3,784), has more than
+   half its link walked for its own sake on seed 1 (`onPaths` 1.0) and less on seed 2 (0.0), so seed 1 tests it apart
+   and seed 2 left out. Neither set enters the fit; the tallies above differ by that site.
+7. Melbourne's centre: Swanston Street, the Arts Centre, Southern Cross and Town Hall move by 30% to 140% (section 3),
+   and the centre's scale rises 4%, near the corridors and walkways `city15` and `city16` add at Melbourne Central,
+   Southern Cross and Flinders Street; not traced site by site.
+
+## `bake27-city15`: round twenty-one on N's fifteenth network, superseded
+
+`bake28` supersedes it and it will not be reviewed (the orchestrator, plan 6071a05), so its final figures alone. Written
+from a git archive of 67544d4 on `city15-pristine` (N's `city15` cloned with `cp -cR`, 0 files differing; network
+Melbourne 3964bacf6e, Sydney 5c2c934ff1) by the four-step chain (`d45/chain45.sh`, `d42/chain42.sh` writing under
+`d45`), both seeds afresh, `parameters.json` the branch's at the start. Every write passes the review's check
+(`check_write.py`: all checks pass, six writes), and `validate.ts` passes each `movement.json` and each
+`parameters.json`. Written versions: Melbourne b1d77ea46a (seed 1) and 104aae14b8 (seed 2, both its writes),
+Sydney dbd47c3366 and 2186bcd4cf; the code copy's `parameters.json` at the end has sha256 57bc3515…9810.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Walks a person, seeds 1 and 2; their mean | 1.535, 1.539; 1.537 | 0.794, 0.782; 0.788 |
+| The figure the sentence writes | 1.6, kept | 0.8, kept |
+| The clause's scale, the seeds' mean | 2.6834: "it lays fewer where fewer are about" | 1.201: no clause |
+| The laid median, the seeds' mean | 0.451 | 0.699 |
+| The kilometres to the survey's, the seeds' mean | 2.0365: "twice" | 1.613: "1.6 times" |
+
+Against `bake26` in Melbourne, no station's walks or doors move, no riding site moves, and no walking site moves by more
+than 1.1% (Lonsdale St (South), 102 m from a join the storey rule laid again at Melbourne Central); every counted class
+is the one 67544d4 gives on `bake26`'s loads. The model, bake and page tests pass from an archive of 67544d4: 343, 187
+(1 skipped) and 412 (104 skipped), with `tsc` clean.
 
 ## Round twenty-one: `bake26`'s figure kept, the pair's median and kilometres, a counted class's base from its counts
 
