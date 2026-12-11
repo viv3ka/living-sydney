@@ -1,12 +1,13 @@
 """STOP_AREAS, PLATFORM_LINES and STATION_AISLE (tools/bake/paths.py, 11 December 2026, round 27), and round 28's AREA_DOORS
-and DEAD_DOORS, on made-up stations.
+and DEAD_DOORS (and, after it, STRAY_PLATFORMS), on made-up stations.
 
 A station's doors are the entrances of its own stop area: Gadigal's list in S names an entrance the map's stop areas give
 Town Hall alone, so Gadigal leaves it out, and takes no node standing on it. A node on two stations' lists stays only on the
 lists of those the map gives it to; where it gives it to none, on the list of the station whose platforms lie nearest. Each
 train station's platforms go into stations.json as lines, as the map draws them, open or closed (round 28), the walked ways
 on one only where it has no drawing; light rail's as no station's; a platform a stop area holds is its station's, and a
-station's own stop area adds the platforms the mark does not read. A piece of the walking network holding a station's
+station's own stop area adds the platforms the mark does not read; a platform that serves no station's riders (tagged
+private, train=no, disused, a tourist railway's, or a piece under 20 m long) is no station's. A piece of the walking network holding a station's
 door, cut off but for a parking aisle and a driveway, is joined along them. A station's own stop area's entrance that S's
 list lacks is a door, at the node where its way meets the walking network; an entrance the map tags as under construction,
 disused or proposed is none. Needs numpy, shapely and scipy (the bake's Python)."""
@@ -137,8 +138,8 @@ class Platforms(unittest.TestCase):
                               (box(*P(120, 100), *P(180, 108)), None, 'Delta', False, True, False, [P(120, 100), P(180, 100), P(180, 108), P(120, 108), P(120, 100)])])
         s.ways = {0: ('gates', None), 1: ('street', [[(*P(10, 104),), (*P(50, 104),)]]), 3: ('no seed', None)}
 
-    def lines(s, extra=(), own=None, held=None):
-        with mock.patch.dict(paths.PLATFORM_WAYS, s.ways, clear=True): return paths.platform_lines(s.entries, s.P, extra, own, held)
+    def lines(s, extra=(), own=None, held=None, stray=None):
+        with mock.patch.dict(paths.PLATFORM_WAYS, s.ways, clear=True): return paths.platform_lines(s.entries, s.P, extra, own, held, stray)
 
     def test_as_drawn_open_or_closed_walked_only_where_not_drawn(s):
         out, rep = s.lines()
@@ -163,6 +164,38 @@ class Platforms(unittest.TestCase):
         out, rep = s.lines(held={('w', 3): 'a', ('w', 0): None})
         s.assertEqual(len(out['a']), 1); s.assertEqual(out['a'][0][0], [620.0, 600.0])
         s.assertEqual(rep["platforms: a stop area of no listed station holds them"], 1)
+
+    def test_the_tags_that_say_a_platform_serves_no_one(s):
+        f = paths.stray_platform
+        s.assertEqual(f({'access': 'private', 'train': 'yes'}), 'access=private'); s.assertEqual(f({'access': 'no'}), 'access=no')
+        s.assertEqual(f({'train': 'no'}), 'train=no'); s.assertIsNone(f({'train': 'no', 'subway': 'yes'}))   # a metro's
+        s.assertEqual(f({'railway': 'platform', 'disused:railway': 'platform'}), 'disused or abandoned')
+        s.assertEqual(f({'tourism': 'yes', 'train': 'yes'}), 'heritage or tourist'); s.assertEqual(f({'railway:preserved': 'yes'}), 'heritage or tourist')
+        s.assertIsNone(f({'heritage': '2', 'train': 'yes'}))   # a listed station's platform serves its riders
+        s.assertIsNone(f({'access': 'yes', 'train': 'yes', 'tourism': 'no'}))
+        s.assertAlmostEqual(paths.drawn_long([[P(0, 0), P(9, 0), P(9, 3), P(0, 3), P(0, 0)]]), 9.0)
+        s.assertAlmostEqual(paths.drawn_long([[P(0, 0), P(30, 40)], [P(30, 40), P(60, 80)]]), 100.0)   # a line drawn straight
+
+    def test_left_out_by_its_tags_or_its_length(s):   # Alpha's, tagged private; Delta's (Beta's), drawn 9 m long
+        s.P['platforms'] = [pl + (('w', i),) for i, pl in enumerate(s.P['platforms'])]
+        s.P['platforms'][3] = s.P['platforms'][3][:6] + ([P(120, 100), P(129, 100), P(129, 104), P(120, 104), P(120, 100)], ('w', 3))
+        out, rep = s.lines(stray={('w', 0): 'access=private', ('w', 2): 'train=no'})
+        s.assertNotIn('a', out); s.assertEqual(out['b'], [[[510.0, 604.0], [550.0, 604.0]]])   # Beta's own, its walked way
+        s.assertEqual(rep["platforms left out, serving no station's riders: access=private"], 1)
+        s.assertEqual(rep["platforms left out, serving no station's riders: drawn under 20 m long"], 1)
+        s.assertNotIn("platforms left out, serving no station's riders: train=no", rep)   # Gamma's, light rail's: no station's anyway
+        s.assertEqual(rep["platforms left out, serving no station's riders, one by one (station, way or relation, why)"],
+                      [('Alpha Station', ('w', 0), 'access=private'), ('Beta Station', ('w', 3), 'drawn under 20 m long')])
+        with mock.patch.object(paths, 'STRAY_PLATFORMS', False): out, rep = s.lines(stray={('w', 0): 'access=private'})
+        s.assertEqual(len(out['a']), 1); s.assertEqual(len(out['b']), 2)
+
+    def test_a_stations_own_area_adds_no_stray_platform(s):
+        s.P['platforms'] = [pl + (('w', i),) for i, pl in enumerate(s.P['platforms'])]
+        own = {'a': [(('w', 7), [[P(0, 20), P(100, 20)]]), (('w', 8), [[P(0, 30), P(5, 30)]]), (('w', 9), [[P(0, 40), P(100, 40)]])]}
+        out, rep = s.lines(own=own, stray={('w', 7): 'train=no'})
+        s.assertEqual(len(out['a']), 2); s.assertEqual(out['a'][1], [[500.0, 540.0], [600.0, 540.0]])   # the mark's, and w9
+        s.assertEqual([g[1:] for g in rep["platforms left out, serving no station's riders, one by one (station, way or relation, why)"]],
+                      [(('w', 7), 'train=no'), (('w', 8), 'drawn under 20 m long')])
 
     def test_a_stations_own_area_adds_what_the_mark_does_not_read_once(s):
         s.P['platforms'] = [pl + (('w', i),) for i, pl in enumerate(s.P['platforms'])]

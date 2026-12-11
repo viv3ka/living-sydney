@@ -8621,3 +8621,123 @@ Scratch (`$SP/n29/`):
 - `ask29.py` reads the map;
 - `cls29.py` gives each line its sources, in `cls-<city>.md`;
 - `ver29.py` applies the rule, in `ver-<city>.md`.
+
+### Round 28, after: Domestic Airport's doors, and the platforms that serve no rider (plan 8b1464f)
+
+The orchestrator asked two things from the review of bake26: how riders really leave Domestic Airport (read only), and,
+for the next city, to drop 23 platform lines that serve no rider. Nothing was baked.
+
+#### Item 1: how riders leave Domestic Airport (read only)
+
+Read from the map, city14's p tiles, and NSW's aerial tiles (z19 and z21 mosaics, `$SP/n30/aerial/`).
+
+| door | node | entrance | M's metres in plan | bake26's share |
+|---|---|---|---|---|
+| P1 east | 782127235 | n9383629247 "Parking (P1)", the station's stop area (round 28) | 2.9 m | 65.3% |
+| P1 west | 1875291387 | TfNSW's list: stairs and a lift | 0 m | 1.9% |
+| Terminal 2 | 356949088 | TfNSW's list: a lift, escalators and stairs | 38 m | 16.8% |
+| Terminal 3 | 373736309 | n10167839175, the station's stop area (round 28) | 91 m | 16.0% |
+
+**How riders leave.**
+- The platforms lie at level -3 (w1110944270, w1110944271). Escalators and stairs from both ends and the middle, and
+  two lifts, rise to the concourse at -2.
+- From the concourse's west end, escalators (w1110944279, w1110944280) and stairs (w1110944281) rise to a passage at
+  -1 (w1110944286). It is 122 m long and runs north and south under the car park and the roads.
+- At the passage's south end, stairs and escalators rise into the front of Terminal 2, under its canopy. At the north
+  end they rise in two flights, -1 to -0.5 to 0, into the front of Terminal 3.
+- A lift (n10167839121, "Lift to Station Concourse") joins -2, -1 and 0. Its way at level 0 (w1441567941) leads to P1
+  west.
+- P1 east is a stair under a glass roof (w1441567946, tunnel=yes, 12 m) between two white buildings. In the map it
+  stops 11.8 m short of the concourse, so no way joins it to the station.
+
+**The P1 doors are places inside the car park, not the street.**
+- P1 west is the station's head-house, a small white building (building=train_station, w396647886, 242 m²). It stands
+  among the bays of the open-air P1 car park (w1424692650). The car park's own access road runs south of it. A footway
+  (w1441567942) leads north to a covered walkway (w366754581, 149 m) along the car park.
+- P1 east opens onto the car park's east end. Rideshare bays painted "Uber" lie just east of it, and a zebra crossing
+  leads south to the road.
+
+**The station's own passages are on the walking network.** City14's walking links lie along every one of the station's
+ways: the platforms, the concourse, the escalators, stairs and lifts, the passage at -1, and the flights to both
+terminals. The network is flat (its heights there are 2 to 3 m), so in plan the levels lie on top of one another.
+
+Walks from the platforms in city14:
+
+| door | along the network | along the station's own ways |
+|---|---|---|
+| P1 west | 11.2 m, by a join the bake laid | 43.3 m, by the lift |
+| P1 east | 97.6 m, over the surface by way of P1 west | none: its stair is not joined |
+| Terminal 2 | 84.1 m | 84.1 m |
+| Terminal 3 | 161.6 m, over the surface | 176.3 m |
+
+The laid join is `-3_-8:476741834`: a path of 9.0 m, mapped=0, from a stub at level -3 (w1111214364) to P1 west's way
+at level 0 (w1441567941). It drops three storeys without a stair or lift. An earlier round found that this one join
+opens 61 of the paid side's doors here. The joiner let it through because it compares only ground, tunnel and deck (`level()`). Every
+tunnel way is one class, whatever the map's `level` tag says.
+
+**Why the car park takes two thirds.** M prices a door by its distance in plan from the platforms. Both P1 doors stand
+over or beside the platforms, so they cost almost nothing. The terminals' doors cost 38 m and 91 m in plan, though the walks there
+are 84 m and 176 m. The station's passages are on the network; they are unpriced only because the price is a straight
+line.
+
+**What I would change.**
+1. **Mine, for the next city:** the joiner refuses a laid join between flat ways (no stair, escalator, ramp or lift at
+   either end) whose map `level` tags share no level and lie two or more storeys apart. In city14 such joins number:
+   - Sydney: 58 in 19 places. Fourteen of the places are stations: Chatswood 10, Town Hall 9, Waterloo 7, Rouse Hill 6,
+     Crows Nest 5, Barangaroo 3, Edgecliff 3, Central 2, Kellyville 2, Wynyard 2, Domestic Airport 1, Green Square 1,
+     Milsons Point 1, Victoria Cross 1.
+   - Melbourne: 12 in 4 places. Southern Cross has 9 and Chatham 2.
+   - Another 157 joins in Sydney and 57 in Melbourne join flat ways one storey apart. I would leave those until I have
+     looked at them.
+   - Each refused join must be screened for pieces it strands, so this needs a bake. It waits for the next city. At
+     Domestic Airport it would put P1 west about 43 m from the platforms, by its lift, not 11 m.
+2. **M's, or a contract change:** price doors along the network, which holds the station's passages: Terminal 2 84 m,
+   Terminal 3 176 m, P1 west 43 m once the join goes. P1 east is then reached only over the surface. Or stations.json
+   could carry each door's metres along the network. That is a contract change, for the orchestrator to decide.
+3. **Keep both P1 doors.** TfNSW lists P1 west's stairs and lift. P1 east is the map's entrance in the station's stop
+   area, and the photograph shows a covered stair. The 11.8 m gap under P1 east is the map's. I would not lay a join
+   underground where the photograph cannot see.
+
+Scratch (`$SP/n30/`):
+- `dom30.py` reads the map within 450 m;
+- `net30.py` reads city14's links within 160 m;
+- `air30.py` fetches and draws the aerial tiles;
+- `xlev30.py`, `xlev30b.py` and `xlev30c.py` count the joins across levels.
+
+#### Item 2: the platforms that serve no rider (written; waits for the next city)
+
+`STRAY_PLATFORMS` (on) leaves a platform out of stations.json when it serves no station's riders:
+- **By its tags (`stray_platform`):**
+  - access=no or private;
+  - train=no, unless subway=yes;
+  - a disused: or abandoned: key, or either word as a value;
+  - railway:preserved or tourism, other than no, or usage=tourism.
+- **By its drawing (`drawn_long`):** the longest side of the smallest rectangle round its lines is under `STRAY_SHORT`
+  (20 m).
+
+`relation_platforms` reads the tags in its pass over the map, from every way and multipolygon relation tagged railway
+or public_transport=platform. `platform_lines` judges each platform once it knows the station, so a platform that is no
+station's is not counted. The report lists each one left out, with its station and the reason.
+
+`heritage=*` is not read. It lists a structure, and a listed station's platforms serve its riders. Neither city has a
+platform so tagged today.
+
+**Dry run on city14.** The station step alone ran on city14's p tiles, with round 28's paid sides (`$SP/n30/dry30.py`).
+Exactly the reviewer's 23 lines drop:
+
+| city | station | lines | ways | why |
+|---|---|---|---|---|
+| Sydney | Macdonaldtown | 18 → 1 | w1442970899, and w1442970902 to w1442970932 by twos (17) | access=private, each 3 m long |
+| Sydney | Central | 20 → 19 | r17012476 "Central Station, Platform 14" | access=no |
+| Sydney | Campsie | 3 → 2 | w401702029 (an excursion platform, by its note) | access=no |
+| Sydney | Wolli Creek | 8 → 7 | w1234769337 | drawn 9 m long |
+| Melbourne | Lilydale | 3 → 1 | w1006355697, w1176527716 | train=no |
+| Melbourne | Belgrave | 3 → 2 | w37784310 (The Emerald Tourist Railway Board) | tourism=yes |
+
+- No station loses all its platforms.
+- No node moves. The same step run with the rule off gives the same nodes for every entry and city14's platform lines
+  exactly.
+- Both runs differ from city14's stations.json by one node at 9 Sydney and 7 Melbourne entries, with the rule on or
+  off. I have not traced it; the rule plays no part.
+- Tests: four more in `test_stop_areas.py` (the tags, both reasons and the switch, a station's own stop area). All 415
+  of the bake's tests pass.

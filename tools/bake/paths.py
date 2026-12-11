@@ -220,6 +220,12 @@ AREA_LACK = 10.0               # metres: S's list lacks a stop area's entrance w
 AREA_WALK = 100.0              # metres: the furthest along the map's ways from such an entrance to the walking network
 PLATFORM_LINES = True          # on (round 27, for city13; round 28: each platform as the map draws it): each train station's platforms in stations.json (`platform_lines`),
                                # as lines, for the model to price a door from their nearest point
+STRAY_PLATFORMS = True         # on (round 28, after; the review of bake26): a platform the map gives no station's riders is no line in
+                               # stations.json (`stray_platform`, `drawn_long`): tagged access=no or private, train=no (not a metro's),
+                               # disused or abandoned, a heritage or tourist railway's, or drawn under STRAY_SHORT long. On city14 that is
+                               # Sydney's 20 (Macdonaldtown's 17 private 3 m platforms, Central's Platform 14, Campsie's excursion
+                               # platform, a 9 m piece at Wolli Creek) and Melbourne's 3 (Lilydale's two, Belgrave's tourist railway's)
+STRAY_SHORT = 20.0             # metres: the longest side of the smallest rectangle round a platform's drawing, under which it is a piece
 PLAT_NEAR = 250.0              # metres: a platform the bake names for a light rail stop goes to the train station named nearest
                                # it, if that station's point is this near (Central's Platforms 24 & 25, under Chalmers Street's
                                # stop, 164 m; Lewisham West's light rail platforms, 323 m from Lewisham, go to none)
@@ -4070,7 +4076,7 @@ def station_nodes(tiles, out, GEO):
     if STOP_AREAS: areas, dead = stop_areas(GEO)
     P = S.get('PAID') or {}
     want = [k for a in areas for k in a[5]] if PLATFORM_LINES else []
-    rel, got = relation_platforms(GEO, P.get('named') or [], want) if PLATFORM_LINES and (P.get('platforms') or want) else ([], {})
+    rel, got, stray = relation_platforms(GEO, P.get('named') or [], want) if PLATFORM_LINES and (P.get('platforms') or want) else ([], {}, {})
     if STOP_AREAS:
         centres = {}
         for a in areas:   # an area of platforms alone is placed at their middle
@@ -4091,7 +4097,7 @@ def station_nodes(tiles, out, GEO):
                 if k in got and is_rail_platform(got[k][0]):
                     if hold.get(k) is None: hold[k] = o
                     if o is not None: own[o].append((k, got[k][1]))
-        lines, prep = platform_lines(entries, P, rel, own, hold); rep.update(prep)
+        lines, prep = platform_lines(entries, P, rel, own, hold, stray); rep.update(prep)
         rep["platforms: the stations' own stop areas hold"] = sum(len(v) for v in own.values())
     if STOP_AREAS: rep.update(shared_doors(entries, rows, at, keys, xy, owners_at or {}, lines))
     for r in rows:
@@ -4479,23 +4485,49 @@ def entrance_owners(areas, owners, xy):
     return at, (cKDTree(E), sets, [sorted(nms[k]) for k in K]), rep
 
 
+def stray_platform(t):
+    """STRAY_PLATFORMS: why a platform's tags (t) say it serves no station's riders, or None: access=no or private; train=no,
+    unless a metro's (subway=yes); disused or abandoned (a disused: or abandoned: key, or either as a value); a heritage or
+    tourist railway's (railway:preserved or tourism, other than no; usage=tourism; not heritage=*, a listing of the structure:
+    a heritage-listed station's platforms serve its riders)."""
+    t = dict(t)
+    if t.get('access') in ('no', 'private'): return 'access=' + t['access']
+    if t.get('train') == 'no' and t.get('subway') != 'yes': return 'train=no'
+    if any(k.startswith(('disused:', 'abandoned:')) or v in ('disused', 'abandoned') for k, v in t.items()): return 'disused or abandoned'
+    if any(t.get(k, 'no') != 'no' for k in ('railway:preserved', 'tourism')) or t.get('usage') == 'tourism': return 'heritage or tourist'
+    return None
+
+
+def drawn_long(lines):
+    """STRAY_PLATFORMS: the longest side of the smallest rectangle round a platform's lines (metres)."""
+    pts = [tuple(q[:2]) for ln in lines for q in ln]
+    if len(set(pts)) < 2: return 0.0
+    with np.errstate(invalid='ignore'): c = shapely.get_coordinates(shapely.oriented_envelope(shapely.multipoints(pts)))   # a line's: a line
+    return float(np.hypot(*np.diff(c, axis=0).T).max()) if len(c) > 1 else 0.0
+
+
 def relation_platforms(GEO, named, want=()):
     """PLATFORM_LINES: the train platforms the map draws as multipolygon relations (railway=platform, `paid_train`, not light
     rail's: light_rail=yes or a network named Light Rail), which paid_sides reads no more than any relation, so the paid mark
     does not see them (among Sydney's, Central's numbered platforms, Town Hall's, Chatswood's): in paid_sides' platforms'
     form, each part of the outline one platform, [(outline, level, the nearest named station's name within PAID_OUT or None,
     False, False, False, its outer ring's points, ('r', the relation's id))], in the bake's metres. named: paid_sides' named
-    stations. want: ('w' or 'r', id) of the stop areas' platforms (`stop_areas`), whose drawings are read in the same pass:
-    -> (that list, {key: (its tags, [each line's or outer ring's points])})."""
+    stations. want: ('w' or 'r', id) of the stop areas' platforms (`stop_areas`), whose drawings are read in the same pass;
+    and, with STRAY_PLATFORMS, each platform (a way or relation, railway or public_transport=platform) whose tags say it serves
+    no station's riders (`stray_platform`): -> (that list, {key: (its tags, [each line's or outer ring's points])},
+    {key: why it serves none})."""
     pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
-    if not os.path.exists(pbf): return [], {}
+    if not os.path.exists(pbf): return [], {}, {}
     import osmium
     from shapely import wkb
     from scipy.spatial import cKDTree
     import geo as G_
-    fab = osmium.geom.WKBFactory(); out, got = [], {}; want = set(want)
+    fab = osmium.geom.WKBFactory(); out, got, stray = [], {}, {}; want = set(want)
     sk = cKDTree(np.array([p for _, p, _ in named], float)) if named else None
     for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if STRAY_PLATFORMS and (o.is_way() or o.is_area() and not o.from_way()) and (o.tags.get('railway') == 'platform' or o.tags.get('public_transport') == 'platform'):
+            why = stray_platform(o.tags)
+            if why: stray[('w', o.id) if o.is_way() else ('r', o.orig_id())] = why
         if o.is_way() and ('w', o.id) in want:
             try: got[('w', o.id)] = (dict(o.tags), [[tuple(float(v) for v in G_.fwd(n.location.lon, n.location.lat)) for n in o.nodes]])
             except osmium.InvalidLocationError: pass
@@ -4513,11 +4545,12 @@ def relation_platforms(GEO, named, want=()):
         for part in parts:
             c = part.centroid; d, q = sk.query((c.x, c.y)) if sk is not None else (math.inf, -1)
             out.append((part, t.get('level'), named[q][0] if d <= PAID_OUT else None, False, False, False, [tuple(v) for v in part.exterior.coords], key))
-    log('platforms drawn as relations, read for their lines alone', len(out), "; the stop areas' platforms read", len(got), 'of', len(want))
-    return out, got
+    log('platforms drawn as relations, read for their lines alone', len(out), "; the stop areas' platforms read", len(got), 'of', len(want),
+        "; platforms whose tags say they serve no station's riders", len(stray))
+    return out, got, stray
 
 
-def platform_lines(entries, P, extra=(), own=None, held=None):
+def platform_lines(entries, P, extra=(), own=None, held=None, stray=None):
     """PLATFORM_LINES: each train station's platforms, for stations.json: {entry id: [line, ...]}, each line [[east, north],
     ...] in the bake's metres (the p tiles' east and north, in which the nodes stations.json names stand), to a tenth of a
     metre. A platform's line is the map's drawing of it (round 28): its outline, closed, or its line where the map draws
@@ -4528,9 +4561,17 @@ def platform_lines(entries, P, extra=(), own=None, held=None):
     station's whose name names the station the bake names it for (the nearest named station within PAID_OUT, name_agree),
     within 1 km; one named for a light rail stop is the train station's named nearest it within PAID_OUT, if that station's
     point lies within PLAT_NEAR. Light rail's are no station's. A platform is given once to a station, by its way or
-    relation (each part of a relation's outline a line). -> ({id: lines}, a report)"""
+    relation (each part of a relation's outline a line). STRAY_PLATFORMS: one that serves no station's riders is no one's,
+    by its tags (stray: {key: why}, `relation_platforms`) or its drawing, under STRAY_SHORT long (`drawn_long`). -> ({id:
+    lines}, a report)"""
     import geo as G_
     plats = P.get('platforms') or []; named = P.get('named') or []; rep = collections.Counter(); own = own or {}; held = held or {}
+    stray = stray or {}; left, gone = set(), []   # the platforms left out so: their keys, and each with its station and why
+    names = {e['id']: e.get('name') for e in entries}
+    def strays(key, lines):   # why a platform serves no one's riders, or None
+        if not STRAY_PLATFORMS: return None
+        if key is not None and key in stray: return stray[key]
+        return f'drawn under {STRAY_SHORT:.0f} m long' if drawn_long(lines) < STRAY_SHORT else None
     st = [(e['id'], station_name(e.get('name')), np.array(G_.fwd(e['lon'], e['lat']), float)) for e in entries
           if e.get('kind') == 'station' and e.get('lat') is not None]
     light = {n for n, _, lr in named if lr}; trains = [(n, np.array(p, float)) for n, p, lr in named if not lr]
@@ -4568,18 +4609,25 @@ def platform_lines(entries, P, extra=(), own=None, held=None):
                     if sid is not None: rep["platforms: named for a light rail stop, given to the train station nearest"] += 1
             if sid is None: rep['platforms: no station of S'] += 1; continue
         drawn = rest[0] if rest and rest[0] else None   # paid_sides and relation_platforms give every platform's drawing
-        if drawn: lines = [drawn]; rep['platform lines: as the map draws them, a relation the mark does not read' if rel else 'platform lines: as the map draws them'] += 1
+        if drawn: lines = [drawn]; how = 'platform lines: as the map draws them, a relation the mark does not read' if rel else 'platform lines: as the map draws them'
         else:
             how, ways = PLATFORM_WAYS.get(k, (None, None)) if not rel else (None, None)
             if not ways: rep['platforms: no line'] += 1; continue
-            lines = ways; rep['platform lines: the walked ways on them, the map drawing neither'] += 1
+            lines = ways; how = 'platform lines: the walked ways on them, the map drawing neither'
+        why = strays(key, lines)
+        if why: rep[f"platforms left out, serving no station's riders: {why}"] += 1; left.add(key); gone.append((names.get(sid), key, why)); continue
+        rep[how] += 1
         if put(sid, key, lines) and rel: rep_rel.add(sid)
     for sid, ps in sorted(own.items()):
         for key, lines in ps:
+            why = strays(key, lines)
+            if why:
+                if key not in left: rep[f"platforms left out, serving no station's riders: {why}"] += 1; left.add(key); gone.append((names.get(sid), key, why))
+                continue
             if put(sid, key, lines, again=False): rep["platform lines: from the station's own stop area alone"] += 1
     rep['stations with platforms'] = len([i for i in out if out[i]])
-    names = {e['id']: e.get('name') for e in entries}
     rep = {k: rep[k] for k in sorted(rep)}; rep['stations with platforms drawn as relations, which the mark does not read'] = sorted(names.get(i) for i in rep_rel)
+    if gone: rep["platforms left out, serving no station's riders, one by one (station, way or relation, why)"] = sorted(gone, key=str)
     return {i: v for i, v in out.items() if v}, rep
 
 
