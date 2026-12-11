@@ -1887,3 +1887,37 @@ forward; it already held 5a1d4ce and 12315cc). Nothing under `web/` changed for 
 - `verify28.sh` reads the old list's figures on the new bake.
 - A dry run on N's city15 (Sydney) and city16 trial (Melbourne) gave 63 shots, the page with 121 pictures, none missing,
   and nothing in the console.
+
+## The sheets from bake28 on city16 (12 December 2026)
+
+Rendered from M's seed 1 (Sydney `v` 7946b4262e, Melbourne 36ac523336), copied into the scratchpad; nothing written in
+M's worktree. The page is `sheets-R/walking-bake28/index.html` in the notes folder, its source in
+`sheets-R/walking-bake28-src/`.
+
+- 63 new shots beside 58 of bake17's: 121 pictures, none missing, every one 1,440 by 900, nothing in the console.
+- The render harness's `look.mjs` had gone from the scratchpad; the copy in the source folder was put back.
+- **Doncaster's panel.** The nearest corridor in the open carried no walk ("Nobody is drawn here"). `corrpick.mts` now
+  wants a walk, and with `BUSY=<m>` takes the busiest corridor in the open within that reach. The panel is of
+  p14_2:2017, 4,521 people a weekday, Steady at 9 pm, rendered alone (`w28c-mel-only.json`).
+- **Changed scenes,** each with a line above its pictures:
+  - Parramatta Square's path: 28,000 people a weekday, where it was 38,000. Its note now says seven to 14 people at a
+    time on the 28 m the panel describes.
+  - The Opera House forecourt: bake17's busiest way, 56,489 a weekday under the podium, now carries nothing. The ways
+    under the podium carry 180 a day at most, and the busiest path in the open (the panel's) about 42,000.
+  - Fitzroy's panel: Melbourne's walks now come to "2.1 times" the survey's kilometres, where bake17 said "twice". Box
+    Hill's and Doncaster's panels show it too; the line is given once.
+- **The list,** the plan's items and bake17's, with bake28's figures:
+  - Mended and dropped: Aird Street (no walk on the lane), the service lanes' edges (rule 1), the width line (12315cc).
+  - Parliament, Campbelltown and Box Hill are dropped on N's dd2ea45. Parramatta's platform 4 has its own line.
+  - Doors: Parliament's n1128383762 is 6.6 m from its platforms in a straight line and 161.5 m by its escalators. 120
+    doors in Sydney and 133 in Melbourne walk 50 m or more beyond their straight line (`stations.json`).
+  - Own-sake paths at 3,000 or more a day: Sydney 1.75 km, Melbourne 0.54 km (bake17: 1.14 and 0.87). Orrs Walk
+    4,095 a day.
+  - Corso 2,151 against the wharf's 14,122. St Kilda's path 688, the Bay Trail 104. Olympic Drive's two stretches still
+    differ (1,679 own-sake against 2,622).
+  - Councils: the counts named by the bake's own sentence ("the City of Sydney and two other councils"), not counted.
+  - Metro Tunnel and West Tarneit: `stations.json` has the same 1,327 entries and ids as bake17.
+  - Words between seeds (`flip28.mts`, Melbourne's seed 1 against seed 2, the page's thresholds at 12:30 pm): 4.3% of
+    Steady or Busy footpaths read another word, "about one in 25". Sydney's seed 2 was still being written.
+  - The Docklands door: no figure. City16 gives Southern Cross four more doors (0 to 9 m from its platforms), and
+    M's 21.7% predates them.
