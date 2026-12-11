@@ -217,14 +217,15 @@ SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4,
 # centres 100' behind the bearing pins, rising from one abutment whose sides run up unbroken into the towers' outer faces.
 # Side-on (F938) the abutment is not symmetric: its landward face is near upright with a terrace at RL 117'6", and its
 # harbour face batters out about 1 in 4 from RL 157'4" to a plinth at 40'6", under which an inclined skewback, square to the
-# arch's thrust, takes the bearing, its face 14'9" from the pin. End-on (harbour elevation) its top is cut down between the
-# towers to RL 143', and the road crosses that gap on steel girders; on the harbour face, under each tower's inner half, a
-# buttress stands out from RL 138'8" and runs down into the face. At deck level each tower is open both ways: the railway
-# and footway pass through an arch along the bridge, and a narrower arch crosses it. Above the arches the shaft rises to a
-# cornice at RL 243'9", then steps in four times to a parapet with a low hipped capping at RL 291'8". Not read: the shaft's
-# change of batter at about RL 214' (too slight to measure), the balconies and lamps over the cross arches, the rock-faced
-# panels, the buttresses' stepped tops, and the north pylon, taken as the south one's mirror. Not modelled: the plinth steps
-# and low walls at the abutment's outer corners, shown only in the harbour elevation.
+# arch's thrust, takes the bearing: a bedplate, a cast shoe fanning up from it and a knuckle round the pin. End-on (harbour
+# elevation) its top is cut down between the towers to RL 143', and the road crosses that gap on steel girders; on the
+# harbour face, under each tower's inner half, a buttress stands out from RL 138'8" and runs down into the face. At deck
+# level each tower is open both ways: the railway and footway pass through an arch along the bridge, and a narrower arch
+# crosses it. Above the arches the shaft rises to a cornice at RL 243'9", then steps in four times to a parapet with a low
+# hipped capping at RL 291'8". Not read: the shaft's change of batter at about RL 214' (too slight to measure), the
+# balconies and lamps over the cross arches, the rock-faced panels, the buttresses' stepped tops, and the north pylon, taken
+# as the south one's mirror. Not modelled: the plinth steps and low walls at the abutment's outer corners, shown only in the
+# harbour elevation.
 FT = 0.3048
 TOWER = 20.37                                       # each tower's centre from the axis
 BLOCK = (47.96, 43.6, 12.0, 55.5, 0.0214)           # abutment: top, the top between the towers and its half width, across at the
@@ -239,6 +240,15 @@ BUTTRESS = ((12.1, 19.3), [(50, 138.7), (66.1, 138.7), (68, 81), (50, 81)])
                                                     # metres off the axis (harbour elevation), and side-on in feet as PROFILE (F938:
                                                     # 8' proud at its top, battered 1 in 30 down into the face)
 SKEW = ((-6.40, -0.29), (-0.30, -5.81))             # the skewback's incline, metres harbourward of and above the pin (F938)
+PIN = (0.184, 4.2, 0.52, 4.0)                       # the bearing pin's radius and length, 14 1/2" by 13'8" (Engineers Australia,
+                                                    # "Fabricating and Transporting the Bearings"); the radius of the knuckle round it
+                                                    # (F938) and the width of the shoe across (not drawn; taken as the pin's length
+                                                    # less its ends)
+SHOE = [(-5.38, -0.80), (-4.39, -0.49), (-3.20, -0.85), (-0.50, -0.10), (0.35, -0.40), (-0.22, -1.07), (-0.67, -2.85),
+        (-0.89, -3.23), (-0.55, -4.04), (-0.45, -5.25)]
+                                                    # the cast shoe side-on, metres from the pin (F938): a fan from the pin down to
+                                                    # its base on the bedplate, 13'9" from the pin, its upper edge curled at the top
+BEDPLATE = [(-5.64, -0.56), (-0.15, -5.53), (-0.36, -5.76), (-5.84, -0.79)]   # the bedplate between it and the skewback
 SHAFT = (47.96, 74.30, (25.8, 14.8), (24.4, 13.7))  # each tower's shaft: bottom, top, (along, across) at each
 FLOOR, CHAMBER = 52.2, 64.5                         # rail level through the towers; the flat ceiling where the two arches cross
 PORTAL, CROSS = (4.0, 64.3), (3.05, 62.7)           # half width and crown of the arch along the bridge (Bradfield; the harbour
@@ -316,7 +326,6 @@ def harbour_bridge():
         for i in range(PANELS + 1):
             arch.beam(at(s[i], t, bot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                         # verticals
             if bot[i] > DECK + 3: arch.beam(at(s[i], t, DECK - 1), at(s[i], t, bot[i]), lat, 0.7, 0.7)  # hangers
-        arch.beam(at(-half, t, HINGE - 2), at(-half, t, HINGE + 1), lat, 4.5, 4.5); arch.beam(at(half, t, HINGE - 2), at(half, t, HINGE + 1), lat, 4.5, 4.5)
     for i in range(PANELS + 1):                                                                         # wind bracing between the trusses
         for z in (top, bot):
             arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i], TRUSS_GAP / 2, z[i]), ax, 1.0, 1.2)
@@ -329,17 +338,20 @@ def harbour_bridge():
     # the towers and in two pieces above it; the buttresses; the bearing shoes on the skewbacks; the road's girders over the
     # cut; two towers
     zt, zn, hn, wa, bw = BLOCK; w = lambda z: wa / 2 + bw * (zt - z); pin = L / 2 - half              # pin: harbourward of the towers
-    dk = unit(np.subtract(*SKEW[::-1])); n = np.array([-dk[1], dk[0]]); foot = (np.array(SKEW[0]) @ n) * n   # the shoe, square to the incline
     prof = np.array([*np.array(PROFILE) * FT, *(np.array(SKEW) + [pin, HINGE]), (pin + SKEW[1][0], PROFILE[0][1] * FT)])
     for e in (-1, 1):
         c0 = L / 2 * e; A = lambda a, t, z: at(c0 - e * a, t, z)                                       # a: harbourward of the towers
-        def slab(piece, t0, t1):
-            ends = [[A(a, f(z), z) for a, z in piece] for f in (t0, t1)]; stone.loft(*ends)
-            for k in (0, 1): stone.face(piece, lambda i: ends[k][i])
+        def slab(piece, t0, t1, m=stone):
+            ends = [[A(a, f(z), z) for a, z in piece] for f in (t0, t1)]; m.loft(*ends)
+            for k in (0, 1): m.face(piece, lambda i: ends[k][i])
         slab(clip(prof, zn, False), lambda z: -w(z), w)
         for g in (-1, 1): slab(clip(prof, zn, True), lambda z: g * hn, lambda z: g * w(z))
         for g in (-1, 1): slab(np.array(BUTTRESS[1]) * FT, lambda z: g * BUTTRESS[0][0], lambda z: g * BUTTRESS[0][1])
-        for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2): arch.beam(A(pin + foot[0], t, HINGE + foot[1]), A(pin, t, HINGE), lat, 3.0, 4.5)
+        # each truss's bearing: the bedplate on the skewback, the shoe on it, the knuckle round the pin and the pin through it
+        rp, lp, rk, ws = PIN; ring = lambda r: np.column_stack([r * np.cos(th), r * np.sin(th)]); th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
+            for piece, wd in ((BEDPLATE, ws + 0.4), (SHOE, ws), (ring(rk), ws), (ring(rp), lp)):
+                slab(np.array(piece) + [pin, HINGE], lambda z: t - wd / 2, lambda z: t + wd / 2, arch)
         a0, a1 = PROFILE[9][0] * FT, PROFILE[10][0] * FT
         for a in np.linspace(a0 + 1, a1 - 1, 7): arch.beam(A(a, -hn - 0.4, DECK - 3), A(a, hn + 0.4, DECK - 3), ax, 1.2, 4.0)
         for t in (-hn - 0.4, hn + 0.4): arch.beam(A(a0, t, DECK - 3), A(a1, t, DECK - 3), lat, 0.6, 4.0)
