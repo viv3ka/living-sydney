@@ -9317,3 +9317,322 @@ Scratch (`$SP/n32/`):
 - `a30ecc65/`, `full30ecc65/`: the archives.
 
 The corridors and the platforms' walkways, asked for after city15, follow in the next section.
+
+## 11 December 2026, round 28, after (plan 0fb3d1a): the map's corridors and lifts walked, and a walkway along each platform (two measures, read only)
+
+Both measures were made after city15 and on it. Nothing is baked into `web/public`, committed or pinned: the corridors'
+bakes are in the scratchpad, and the code change behind them is a patch to a copy of 30ecc65.
+
+### In short
+
+- **Corridors and lifts.**
+  - The bake walks 25.2 km of the map's corridors and lifts in Sydney and 60.1 km in Melbourne, with 11.8 and 19.6 km of
+    lines cut again and joins around them. The main piece grows by 24.0 km in Sydney and 69.9 km in Melbourne.
+  - Every door that had no path to its platforms because of the corridors gap now has one:
+    - Sydney 10 → 2; the two left are Banksia (the missing way) and Linden (the platform's walkway);
+    - Melbourne stays at 0.
+  - Hurstville's two doors and Box Hill's one come onto the main piece. Banksia's stays off it.
+  - On its own, the walk settles the doors that meet only far away at:
+    - Hurstville (12 pairs), Martin Place and Redfern in Sydney;
+    - Dandenong (9), Richmond (4) and Victoria Park (2) in Melbourne.
+  - 16 doors in Sydney and 14 in Melbourne walk **further**. city15 reached their underground platforms by a short laid
+    join or from a street link above them; the corridors' walk follows the map's passages down, as at Martin Place
+    (4 → 118 m) and Melbourne Central (6 → 92 m).
+- **The hours.** The map gives hours for 16 of the 38 shopping centres the corridors reach in Sydney (6.3 of 10.9 km),
+  16 of 92 in Melbourne (5.8 of 37.2 km), and none for any station. What I'd do at night is at the end of item 1.
+- **A walkway along each platform.**
+  - Linden's two doors are joined: no path → 56 m, and 158 m between them.
+  - Bonbeach's and Edithvale's doors walk 11–48 m instead of 131–154 m. Their two sides still meet only round the end of
+    the trench: the map draws no crossing within 80 m.
+- **With both together, the pairs that meet only far away fall:**
+  - Sydney, 23 at 6 stations → 8 at 2: Banksia 3 and Campbelltown 5;
+  - Melbourne, 25 at 10 → 7 at 6: Bonbeach, Edithvale, Broadmeadows 2, Flemington Racecourse, Gardiner and Riversdale.
+
+### 1. Walking the map's corridors and lifts
+
+**How it was built** (`$SP/n33/`):
+- `code/` is a copy of the archive of 30ecc65 with one change in `tools/bake/osm_extract.py`: `highway=corridor` and
+  `highway=elevator` go into the road layer with the footways' class, unless the way is also a railway.
+  - Sydney's map has 67 `highway=elevator` ways that are also `railway=rail` (private yard tracks). The first extract
+    moved them out of the rail layer; the guard keeps them there.
+- The layers match city15's but for the added ways (`samelayers-<city>.txt`):
+  - Sydney: 668 corridors (25.1 km) and 90 lifts;
+  - Melbourne: 1,256 corridors (60.9 km) and 32 lifts.
+- The state and the tiles were built from those layers (`corr33.sh`), then compared with city15:
+  - the walking network, by link id (`corrm33.py`);
+  - each door's walk to its platforms, by meas31 on each bake, with the doors matched by station and place (`doorm33.py`).
+    A door's walking node changes where its entrance now meets a corridor: 4 in Sydney, 3 in Melbourne, 0–9.5 m apart.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| meta "v" (city15 → with corridors) | 1159b7e5e3 → e5654bb916 | 55a0f2fec5 → 0b039d69e6 |
+| p tiles that differ | 168 of 4,364 | 223 of 3,769 |
+| the map's corridors and lifts (in the bake's window) | 769, 29.2 km | 1,300, 62.3 km |
+| walked on them | 1,217 corridor links 24.8 km, 42 lift links 0.4 km | 2,299 links 59.8 km, 43 links 0.4 km |
+| other new walking links (lines cut again, joins) | 641, 11.8 km (258 laid) | 1,040, 19.6 km (413 laid) |
+| city15's walking links gone | 816, 12.9 km | 1,294, 21.6 km |
+| the main piece | +24.0 km | +69.9 km |
+| pieces joined to it | 50, 1.2 km | 91, 13.5 km |
+| not walked: access private or no | 79 | 15 |
+| not walked: areas (`area=yes`) | 7 | 8 |
+| not walked: open, short pieces not traced | 7, 238 m | 27, 977 m |
+| station step's join-ups from below the street | 18 → 1 (Martin Place's 85 m) | 23 → 0 |
+| stops unreached | 34 → 34 | 49 → 43 |
+| paid sides, links marked inside | 1,137 → 1,202 (9.6 → 10.1 km) | 321 → 473 (2.5 → 3.5 km) |
+| doors with a path to their platforms (of 648 / 640) | 638 → 646 | 640 → 640 |
+| doors whose walk changes | 47: 8 newly joined, 23 shorter (15 by more than 10 m), 16 longer (10) | 32: 18 shorter (17), 14 longer (12) |
+| walks over 1.5 times the straight line and 10 m more | 387 → 395 | 273 → 273 |
+| station doors off the main piece | 3 → 1 (Banksia) | 1 → 0 |
+| pairs of a station's doors meeting only far away | 23 at 6 stations → 9 at 3 | 25 at 10 → 10 at 7 |
+
+**The places they reach.** Each walked corridor or lift link is credited to the first of these that holds its middle:
+- a station: within 40 m of a platform line, marked paid, or inside a station's area;
+- a shopping centre (`shop=mall`);
+- a hospital;
+- a school or university;
+- any other named building.
+
+- **Sydney:**
+  - centres 10.9 km in 38;
+  - stations 5.1 km in 20;
+  - other buildings 4.6 km in 57;
+  - learning 0.5 km in 13;
+  - hospitals 0.2 km in 5;
+  - in no mapped area 4.0 km.
+- **Melbourne:**
+  - centres 37.2 km in 92;
+  - other buildings 8.7 km in 48;
+  - stations 7.0 km in 19;
+  - learning 1.5 km in 31;
+  - a hospital 0.04 km;
+  - in no mapped area 5.6 km.
+- **Sydney's stations, by metres walked:**
+  - Martin Place 1,610, Central 1,499, Hurstville 637, Bondi Junction 288, Redfern 225;
+  - Mascot 196, Green Square 128, Chatswood 98, Parramatta 94, Katoomba 80;
+  - Town Hall 45, Macarthur 45, Gadigal 41, Asquith 40, Mount Druitt 33;
+  - St Marys, Mount Colah, Waitara, Killara and Wentworthville under 20 each.
+- **Melbourne's stations:**
+  - Melbourne Central 2,292, Flinders Street 1,218, Southern Cross 1,015, Box Hill 754;
+  - North Melbourne 422, Parliament 390, Flagstaff 249, Dandenong 167, Bayswater 130;
+  - Richmond, Rosanna, Tarneit, Ormond and McKinnon 32–68;
+  - Hallam, Victoria Park, Glenferrie, Newmarket and North Brighton under 25.
+- **The largest centres and buildings:**
+  - Sydney: Westfield Mt Druitt 1,236 m, Westfield Penrith 1,119, Macquarie Centre 795, Rouse Hill Town Centre 749, The
+    Star 620, Westfield Parramatta 426, Katoomba Village 289, Eastgate Bondi Junction 97;
+  - Melbourne: Westfield Doncaster 2,821 m, Westfield Southland 2,107, Pacific Werribee 1,654, Chadstone 1,556,
+    Fountain Gate 1,483, Northland 1,482, Eastland 1,430, Highpoint 1,247, Melbourne Central 1,224;
+  - Melbourne Airport's terminals (T1, T2, T4: 2.5 km of corridors) are the three largest pieces joined: 4.2, 2.6 and
+    2.5 km.
+- **Two access tags the extract lets through, as it does for footways:**
+  - 14 corridors at Sydney Airport's Terminal 1 tagged `access=permit` (68 m walked; the side beyond passport control);
+  - one at Woolloomooloo Finger Wharf tagged `access=residents`.
+  - If corridors are walked, I'd refuse both values. I'd keep `access=customers`, which 49 of Central's corridors carry.
+
+**The doors named:**
+
+| station | door | straight | walk, city15 → with corridors |
+|---|---|---|---|
+| Hurstville | n927457649 | 16 m | no path → 21 m |
+| Hurstville | n1289985884 (now n1359975384, 9.5 m away) | 16 m | no path → 17 m |
+| Hurstville | n1053043962 | 34 m | no path → 40 m |
+| Hurstville | n1528101888 | 60 m | no path → 131 m |
+| Hurstville | n1242180410, n554531203 (the corridor-only entrances) | 6 m | 12 → 8 m, 10.5 → 6 m |
+| Katoomba | n575168115, n474129339, n1232814674, n754001853 | 12–20 m | no path → 26, 31, 39, 43 m |
+| Bondi Junction | n1979480214, n1786392379, n1245553189 (now n691217796, same place) | 4–15 m | 184 → 10, 132 → 25, 326 → 60 m |
+| Bondi Junction | n1562467289, n1481371517 | 27, 70 m | 170 → 107, 382 → 119 m |
+| Green Square | n1818342952 | 16 m | 205 → 29 m (the other two: 66, 76 m, unchanged) |
+| Box Hill | n408503148 | 1.6 m | 8.8 → 46 m (city15's was a laid link; now the centre's mapped passages) |
+| Dandenong | n1229998470 (now n1255291078, same place), n969196175, n541994449 | 20–34 m | 723 → 23, 690 → 57, 661 → 86 m |
+| Dandenong | n448566206 (now n1947769535, same place), n761846091 | 29, 60 m | 116 → 28, 79 → 65 m |
+| Dandenong | n889894236 | 1.3 m | 1.3 → 22 m (city15 started from nodes near a platform line with no link on it; now a link lies on the line) |
+
+**The corridor-only entrances.** These are the map's entrances within 600 m of a station that stand on a corridor or
+lift alone: 55 in Sydney and 38 in Melbourne. Most belong to centres and buildings. The station entrances among them:
+- **Sydney:**
+  - Hurstville's two (level 1), each a door: 12 → 8 m and 10.5 → 6 m.
+  - Parramatta's "Exit 3: Westfield Mall" is not a door in stations.json; the nearest door is 66 m away.
+- **Melbourne:**
+  - Parliament's "Lonsdale St" (level -1) is door n543609278, now n1681676725 (2 m away): 102 → 64 m.
+  - Flinders Street's "Flinders Street" is door n186799121: 68 → 41 m.
+  - Flinders Street's "Swanston Street": door n1589426241 is unchanged at its walk; its twin is 8 m away.
+  - Melbourne Central's "Elizabeth Street" and "Shopping Centre" are not doors; the nearest doors are 41 and 26 m away.
+
+**Why 16 + 14 doors walk further.** Traced on both bakes (`trace33.py`):
+- **Martin Place n1275921255, 4 → 118 m.** city15 started from a street link over the platform ("every link") and took a
+  4 m laid join. With the corridors, the platform has links at its own level, and the walk climbs levels -5, -3 and 0 on
+  mapped passages.
+- **Central n537554147, 32 → 51 m.** A 32 m laid join through the ground (a station join-up) becomes the mapped passage.
+- **Mascot n1580297405, 7 → 68 m.** 48 m of passages and 20 m of stairs, from level -2 to 0.
+- **Melbourne Central n1937125282, 6 → 92 m; Flagstaff n554453258, 5 → 40 m.** Down through the station's levels.
+- **Parliament n1128383762, 0 → 71 m.** The walk now leaves by another door and goes along the street (footpath and
+  crossings). This door's own escalator passage is still not joined. Not traced further.
+- **Parramatta n439917918, 9.5 → 33 m, and n1182056326, 6.5 → 27.5 m.** city15's 7 m passage at level -1 is not on
+  the new walk, which stays at level 0. Not traced to its cause.
+- So these are the measure the orchestrator expected: "far out at the largest stations until the bake walks the map's
+  corridors". Most of the longer walks are the truer ones.
+
+**What the map says of when each centre is shut:**
+- **Sydney.** 16 of the 38 centres carry `opening_hours` (6.3 of their 10.9 km).
+  - Most open 09:00–09:30 (Sunday 10:00) and shut 17:00–18:00, with Thursday to 21:00.
+  - Macquarie Centre runs to 23:00 on Fridays and Saturdays. Nepean Village says 24/7.
+  - These 22 carry none: Rouse Hill Town Centre, Penrith Homemaker Centre, Katoomba Village, St Clair, Carnes Hill,
+    Plumpton, St Marys Village, Ashfield Mall, Oran Park Podium, two HomeCo centres, Lennox Village, Mount Druitt Central,
+    Winmalee, Emerton, Eastgate Bondi Junction, Leppington, Mayfair Plaza, East Killara, Bankstown Central and two unnamed
+    ones.
+  - Of the 57 other buildings, 5 carry hours. One entrance in Sydney carries hours. No station does.
+- **Melbourne.** 16 of 92 (5.8 of 37.2 km) carry hours.
+  - Mostly 09:00–17:30, Thursday and Friday to 21:00.
+  - Melbourne Central: 10:00–19:00, Thursday and Friday to 21:00.
+  - Vermont South opens at 07:00; Langwarrin runs 07:00–22:00; the Jam Factory runs to midnight.
+  - The Gateway's value is not hours ("Shopping AREA").
+  - The 76 without hours include Doncaster, Southland, Chadstone, Highpoint, Fountain Gate, Northland, Box Hill Central
+    North and South, Dandenong Square, QV, Southgate and Spencer Outlet Centre.
+  - No station's corridors carry hours.
+
+**What I'd do at night:**
+1. **The bake writes each walked corridor's place:** the station, centre or building whose hours it keeps. It writes those
+   hours once per place in a small table, not on every link.
+2. **Stations come first.** A corridor that a station's door uses to reach its platforms keeps the station's hours, even
+   inside a centre: Box Hill, Bondi Junction, Parramatta's Westfield exit, Melbourne Central. The same holds for a
+   corridor in a station's area or on its paid side.
+   - The station's hours come from the timetable: from its first train to its last.
+   - Melbourne's Friday and Saturday night trains keep its corridors open all night.
+3. **A centre keeps its mapped hours.** Where none are mapped, it keeps the city's commonest mapped pattern, marked as
+   assumed. In both cities that pattern is Monday to Wednesday and Friday 09:00–17:30, Thursday to 21:00, Saturday
+   09:00–17:00 and Sunday 10:00–17:00.
+4. **Other places.**
+   - Airports and hospitals stay open.
+   - Other buildings keep their mapped hours, or else close from 22:00 to 06:00.
+   - Passages in no mapped area stay open.
+5. **A closed corridor is not walked.** The walk goes round by the streets, and a door whose only way is a closed centre
+   corridor is closed with it.
+6. **Measure again at night.** Measure the doors' walks at 23:00 and 03:00 as well as by day. That shows which stations
+   lose a door or a short way at night.
+7. **Leave the riding network alone.** No corridor is ridden.
+
+Scratch (`$SP/n33/`):
+- `code/`: the patched copy;
+- `corr33.sh` and `corr33-<city>.log`, `samelayers-<city>.txt`, `samestate-<city>.txt`, `tiles-<city>.log`,
+  `logdiff-<city>.txt`: the build;
+- `corr-<city>/`: the bakes;
+- `meas-<city>-{c15,corr}.pkl`: the door walks;
+- `corrm33.py`, `corrm-<city>.out`/`.pkl`: the comparison;
+- `doorm33.py`, `doorm-<city>.out`: the doors matched;
+- `trace33.py`, `tr-{syd,mel}-{c15,corr}.out`: the traced walks.
+
+### 2. A walkway along each platform (read only, on city15, and again with the corridors)
+
+**Method** (`$SP/n33/plat33.py`). It takes meas31's network and start nodes on city15 as baked, then for each platform
+line of a train station in stations.json:
+- **The walkway.** A drawn line is its own walkway. An outline's walkway is its middle line: the midpoints of
+  cross-sections along the long side of its smallest rectangle.
+- **The nodes it joins.** Every walking node within the platform (an outline grown 1.5 m; a line, 3 m) that a link meets
+  at the platform's level: the map way's level against the platform's, and not on a bridge, as meas31 tests it.
+  - Where the platform's own-level nodes give a height, the node must be within 2 m of it. That keeps a stair's top, or
+    a footbridge over the platform, off it.
+- **The edges.** Between each two joined nodes: the straight line, where it stays on the platform; else round by the
+  walkway.
+- **Measured both ways on the same network.** The pieces the walkways join to the main one; each door's walk from its
+  platforms (meas31's measure, with the joined nodes as starts too); and each pair of a station's doors.
+- **"Meet only far away"** means no walk within 3 km, or a walk over 3 times the straight line and 200 m more.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| platform lines | 404 | 494 |
+| a walkway joining two nodes or more | 377 (65.3 km) | 371 (62.0 km) |
+| joining one node / none | 17 / 10 | 106 / 17 |
+| nodes joined (left out for their height) | 3,475 (155) | 2,021 (64) |
+| pieces joined to the main one | 7, 154 m | 11, 900 m |
+| doors whose walk changes (all shorter) | 63 (1 newly joined) | 84 |
+| … by more than 10 m / 50 m | 25 / 4 | 53 / 12 |
+| walks over 1.5 times the straight line and 10 m more | 387 → 366 | 273 → 238 |
+| pairs of a station's doors | 1,332 | 1,117 |
+| … meeting only far away | 23 at 6 stations → 21 | 25 at 10 stations → 22 |
+
+**What it joins at the three stations named:**
+- **Linden.** The island platform's walkway (132 m) joins seven nodes:
+  - the door's ramp (w1078123019) at the platform's west end;
+  - the stairs down from the footbridge (w55672632, w55672633);
+  - the platform's own path (w841334614).
+  - The door n1375069665, which had no path, walks 56 m (45 m straight). Linden's two doors, which met only by a
+    20.6 km road round, now meet in 158 m (116 m straight).
+- **Bonbeach.** Each side platform's walkway (159 and 160 m, level -1) joins its door's ramp to the platform's
+  walkways at the north end: w1390259637 on one side, w1390259636 on the other.
+  - The doors' walks: n794680700 145 → 11 m; n454255708 145 → 48 m.
+  - **The two doors still meet only far away:** 24 m apart on opposite sides of the trench, they walk 326 → 290 m, round
+    by the north end. The map draws no bridge or subway within 80 m of the pair.
+- **Edithvale.** The same: each platform's walkway (192 and 187 m) joins its door's ramp (w1378217146, w1378225245).
+  - The doors' walks: n866362881 131 → 24 m; n62110154 154 → 47 m.
+  - The two doors, 29 m apart across the tracks, still walk 298 → 255 m. No bridge or subway is mapped within 80 m.
+
+**Sydney's other doors whose walk shortens most:**
+- Penrith n898806689: 141 → 0 m. The door stands on the platform at its level.
+- Rhodes n812778072: 75 → 0 m.
+- Ashfield n1685773484: 70 → 0 m.
+- Erskineville n2113782203: 50 → 0 m.
+- Mortdale n730593407: 48 → 0 m; n539275482: 114 → 87 m.
+- Lindfield n181557520: 55 → 14 m.
+- Museum's three: each shortens by 32 m.
+
+**Melbourne's:**
+- Huntingdale n1515032290: 79 → 0 m.
+- Diggers Rest: 82 → 6 m and 62 → 12 m.
+- Prahran n1093505650: 76 → 0 m.
+- Chelsea: 124 → 54 m and 115 → 54 m.
+- Brighton Beach: 73 → 10 m and 60 → 10 m.
+- Flinders Street n1822154002: 86 → 30 m.
+
+**The pieces joined** are platforms' own walkways that met the rest only through the platform:
+- Sydney: Granville 82 m, St Peters 32 m, Lidcombe 14 m, Erskineville three pieces (17 m), Turrella 8 m.
+- Melbourne:
+  - North Melbourne 231 m;
+  - Flemington Racecourse 154 m;
+  - Flinders Street eight pieces, 437 m in all;
+  - Bayswater 54 m.
+
+**Where the two sides of a station still meet only far away, with the walkways:**
+
+| city | station | pairs | straight → walked | what the walk does | the map near the pair |
+|---|---|---|---|---|---|
+| Sydney | Hurstville | 12 (8 with no path) | 36–137 m → 501–607 m or none | round by the streets, 214–222 m off the line | 25–34 corridors within 30 m: the corridors gap |
+| Sydney | Campbelltown | 5 | 59–128 m → 348–448 m | 40–82 m over a bridge, 134 m off the line | footbridge w1007515100 (level 1) 5 m off; door n1217564149's side meets it only far round |
+| Sydney | Banksia | 3 | 52–65 m → no path | none | the door off the main piece: the map lacks about 20 m of way (round 27) |
+| Sydney | Martin Place | 1 | 51 → 255 m | 102 m in tunnels, 74 m off the line | 29 corridors within 30 m: the corridors gap |
+| Melbourne | Dandenong | 9 | 45–115 m → 616–765 m | 213 m along a street, 207–231 m off the line | 13–21 corridors within 30 m: the corridors gap |
+| Melbourne | Richmond | 4 | 96–112 m → 324–363 m | 91 m of tunnels, 103–163 m off the line | the "Richmond Station East Subway" (corridor w24531343) 6 m off: the corridors gap |
+| Melbourne | Victoria Park | 2 | 25–27 m → 232–240 m | 177 m over a bridge, or round, 86–102 m off | corridors w1314977143/4 (layer 1) 28–34 m off |
+| Melbourne | Broadmeadows | 2 | 68 → 340–345 m | 32 m in a subway, 139–141 m off | the Pascoe Vale Road Overpass footways 61–64 m off |
+| Melbourne | Bonbeach | 1 | 24 → 290 m | round by the north end, 137 m off | no bridge or subway within 80 m |
+| Melbourne | Edithvale | 1 | 29 → 255 m | round by the north end, 113 m off | no bridge or subway within 80 m |
+| Melbourne | Flemington Racecourse | 1 | 46 → 320 m | 224 m along a street | no bridge or subway within 80 m |
+| Melbourne | Gardiner | 1 | 18 → 310 m | 307 m of footpath, 142 m off | street crossings 23–27 m off, no bridge or subway |
+| Melbourne | Riversdale | 1 | 29 → 309 m | 136 m off the line | no bridge or subway within 80 m |
+
+- **The walkways settle Linden (Sydney) and Brighton Beach (Melbourne, 3 pairs)**, and they bring Redfern's pair
+  (326 → 278 m) under the line.
+- **The corridors gap is the cause at Hurstville, Martin Place, Dandenong, Richmond and Victoria Park.** Measured again
+  on the corridors' bakes (`platc-<city>.log`):
+  - The corridors alone settle Hurstville (12 pairs), Martin Place and Redfern in Sydney, and Dandenong (9), Richmond
+    (4) and Victoria Park (2) in Melbourne.
+  - With the walkways as well, Sydney keeps 8 pairs at 2 stations: Banksia 3 (the missing way) and Campbelltown 5.
+  - Melbourne keeps 7 at 6: Bonbeach, Edithvale, Broadmeadows 2, Flemington Racecourse, Gardiner and Riversdale.
+  - Doors whose walk the walkways shorten, measured on the corridors' bakes: Sydney 63 (28 by more than 10 m), Melbourne
+    89 (54). With both, every Sydney door but Banksia's has a path (647 of 648).
+- **Campbelltown's five pairs** all meet door n1217564149's side. A footbridge (w1007515100, level 1) passes 5 m from
+  the pair's line, but the walk takes 40–82 m of another bridge and strays 134 m. Not traced further.
+- **At Bonbeach, Edithvale, Flemington Racecourse, Gardiner and Riversdale** the map draws no crossing of the tracks
+  near the doors. Whether these are the walk as built (a trench crossed only at the streets), or crossings the map
+  lacks, needs the aerial tiles. I have not looked.
+- **A caution on doors that stand on the platform.** A node within the platform, met by an unmapped (laid) link at
+  ground, counts as on the platform at its level (the height test still applies). Penrith's, Rhodes', Ashfield's,
+  Erskineville's, Huntingdale's and Prahran's doors walk 0 m so. That is right if the door is on the platform, as
+  round 28's reading of Penrith said.
+
+Scratch (`$SP/n33/`):
+- `plat33.py`: the walkways;
+- `plat-<city>.log`/`.pkl`: on city15;
+- `platc-<city>.log`/`.pkl`: on the corridors' bakes;
+- `platrep33.py`, `platrep-<city>.out`: the summaries and the stations named.
+
+Nothing pushed, pinned or uploaded. Nothing in `web/public` is committed; city15 stays there as baked, and the corridors'
+bakes stay in the scratchpad.
