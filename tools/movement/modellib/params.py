@@ -193,7 +193,9 @@ FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): 
               "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
               "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content, "
               "from round sixteen with the files of .geo the run reads, the environment and the joins rule; seeds holds each seed's own "
-              "figure on the latest network, lastBake the figure that last judged the kept one")
+              "figure on the latest network, with its centre scale (from round twenty) and its laid form's median (from round twenty-one), "
+              "on whose means the clause and \"more\" or \"fewer\" than the survey are judged; lastBake the figure that last judged the "
+              "kept one")
 
 
 def figure_seeds(city, root=N.ROOT):
@@ -224,21 +226,25 @@ def _figures(root, city, entry):
     _entry(root, 'sentenceFigure', city, entry)
 
 
-def seeds_with(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
+def seeds_with(city, seed, own, bake, root=N.ROOT, first=1, scale=None, median=None):
     """The seeds' own figures as record_seed would record them, parameters.json unchanged; each with its written form's
-    centre scale (`scale`, to four places), on whose mean the clause is judged (round twenty, item 3)."""
+    centre scale (`scale`, to four places), on whose mean the clause is judged (round twenty, item 3), and its laid form's
+    median ratio at the sites left out (`median`, to three places, as the fit gives it), on whose mean "more" or "fewer"
+    than the survey is (round twenty-one, item 2)."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
-    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | ({'centreScale': round(float(scale), 4)} if scale is not None else {}) | dict(bake)
+    seeds[str(int(seed))] = ({'figure': round(float(own), 3)} | ({'centreScale': round(float(scale), 4)} if scale is not None else {})
+                             | ({'laidMedian': round(float(median), 3)} if median is not None else {}) | dict(bake))
     return dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
 
 
-def record_seed(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
-    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) and its centre scale (`scale`) beside
-    the city's sentence figure, the kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed
-    joins those recorded with the same key, any other dropped. Returns the seeds recorded."""
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1, scale=None, median=None):
+    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs), its centre scale (`scale`) and its
+    laid form's median (`median`) beside the city's sentence figure, the kept figure unmoved. The first seed (`first`)
+    begins a bake's seeds afresh; another seed joins those recorded with the same key, any other dropped. Returns the seeds
+    recorded."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
-    seeds = seeds_with(city, seed, own, bake, root, first, scale)
+    seeds = seeds_with(city, seed, own, bake, root, first, scale, median)
     kept = old.get('value') is not None          # a city's first figure waits for the second seed as the contract's pending value (round eighteen)
     _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed' if kept else 'pending'}
              | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})

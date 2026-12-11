@@ -421,7 +421,8 @@ def centre_rate(forms, info):
     form = (forms.get('forms') or {}).get(forms.get('chosen')) or {}
     s = (form.get('scales') or {}).get('walk.centre'); r = info.get('rate')
     if not s or not r or not r.get('present'): return None
-    return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s,
+    med = (((forms.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')       # "more" or "fewer" than the survey (centre_words)
+    return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s, 'laidMedian': med,
             'cells': r['cells'], 'present': r['present'], 'laidAtOne': r['laid'], 'sentAtOne': r['sent'],
             'what': 'the walks about a centre laid a person present a weekday where the counts\' scale holds in full: the scale times the walks laid '
                     'there on the network (not those made inside a shopping centre), over the people present there; sentAPerson, the walks the balance sends a person there'}
@@ -707,25 +708,29 @@ def kept_figure(own, kept):
 
 def sentence_figure(city, rate, inp, move, record=True):
     """The walks about a centre's rate (centre_rate) with the figure the sentence writes beside the bake's own: the kept
-    figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two seeds'
-    own figures where both are recorded on this network and city with this code, else this seed's own), whether the figure
-    found lies beyond the kept one (`beyondKept`), whether this run judged the kept figure (`judged`) and the figure the
-    words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's own figure is
-    recorded, with its centre scale. The clause on where fewer are about is judged on the scale beside them (`clauseScale`):
-    the mean of the first two seeds' centre scales where both are recorded for this bake, else this seed's own (round
-    twenty, item 3: the orchestrator's decision on the review of bake25, 11 December 2026). Only the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it
-    (kept_figure), and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the
-    kept figure, None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the
-    caller: returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
+    figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two
+    seeds' own figures where both are recorded on this network and city with this code, else this seed's own), whether
+    the figure found lies beyond the kept one (`beyondKept`), whether this run judged the kept figure (`judged`) and the
+    figure the words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's
+    own figure is recorded, with its centre scale and its laid form's median. The clause on where fewer are about is
+    judged on the scale beside them (`clauseScale`, to four places): the mean of the first two seeds' centre scales
+    where both are recorded for this bake, else this seed's own (round twenty, item 3: the orchestrator's decision on
+    the review of bake25, 11 December 2026). "More" or "fewer" people than the survey records is judged on
+    `surveyMedian`, the laid form's median ratio at the sites left out, the mean of the first two seeds' where both are
+    recorded, else this seed's own (round twenty-one, item 2: the orchestrator's decision on the review of bake26). Only
+    the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it (kept_figure),
+    and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the kept figure,
+    None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the caller:
+    returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
     pulls together (round fifteen, mend 4)."""
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
-    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']; scale = rate.get('scale')
+    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']; scale = rate.get('scale'); med = rate.get('laidMedian')
     bake = figure_bake(inp, city); seed = int(getattr(inp, 'seed', Ld.SEED))
-    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED, scale=scale) if move else Pm.figure_seeds(city, root)
+    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED, scale=scale, median=med) if move else Pm.figure_seeds(city, root)
     match = [seeds[str(q)] for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
-    pair = [float(s['figure']) for s in match]; scales = [s.get('centreScale') for s in match]
-    two = len(pair) == len(PARAMETER_SEEDS); both = two and all(x is not None for x in scales)
+    pair = [float(s['figure']) for s in match]; scales = [s.get('centreScale') for s in match]; meds = [s.get('laidMedian') for s in match]
+    two = len(pair) == len(PARAMETER_SEEDS); both = two and all(x is not None for x in scales); bothm = two and all(x is not None for x in meds)
     found = float(np.mean(pair)) if two else float(own)
     judged = bool(move and two)          # only the second seed's run can complete the pair: the first begins it afresh
     figure, beyond = kept_figure(found, kept)
@@ -733,10 +738,12 @@ def sentence_figure(city, rate, inp, move, record=True):
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
                   'written': written, 'beyondKept': beyond, 'judged': judged,
                   'clauseScale': round(float(np.mean(scales) if both else scale), 4) if both or scale is not None else None,     # to four places, as each seed's is recorded (round twenty-one, item 6)
-                  'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale"}
+                  'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale",
+                  'surveyMedian': round(float(np.mean(meds)), 4) if bothm else med,          # "more" or "fewer" than the survey (round twenty-one, item 2)
+                  'surveyMedianFrom': "the mean of the first two seeds' medians" if bothm else "this seed's own median"}
 
     def put():
-        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED, scale=scale)
+        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED, scale=scale, median=med)
         if judged:
             Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
             N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
@@ -768,7 +775,7 @@ def centre_words(m, city):
     c = (m.get('centreRate') or {}).get('clauseScale') or s          # the clause's scale: the seeds' mean, as the figure (round twenty, item 3)
     cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = (m.get('km') or {}).get('ratio')
     if not s or not where or x is None: return None
-    laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
+    laid = cr['surveyMedian'] if 'surveyMedian' in cr else (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')     # the pair's, as the figure (round twenty-one, item 2)
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
     shift = f"it lays {'fewer' if c > 1 else 'more'} where fewer are about, and " if c >= CLEAR_OF_ONE - 1e-9 or c <= 1 / CLEAR_OF_ONE + 1e-9 else ''

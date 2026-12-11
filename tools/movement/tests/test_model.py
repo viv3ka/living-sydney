@@ -6606,3 +6606,42 @@ class RoundTwentyOne(unittest.TestCase):
         self.assertNotIn("the regional and metropolitan trains' platforms by their codes", src)
         for w in ("the platforms by their codes, which only its metropolitan trains' feed gives", 'a station only V/Line serves has none', 'CC BY 4.0'): self.assertIn(w, src)
         for doc in (Pf.__doc__, Pf.read_ptv.__doc__): self.assertIn('only the metropolitan', ' '.join(doc.lower().split()))
+
+    def test_more_or_fewer_is_judged_on_the_seeds_mean_median(self):
+        """Item 2 (the review's finding 6): "more" or "fewer" people on foot than the survey records is judged on the laid
+        form's median ratio at the sites left out, the mean of the first two seeds' where both are recorded, as the figure
+        and the clause are. Each seed records its median beside its figure and scale, to three places as the fit gives it;
+        with one seed, or a seed recorded without its median (bake26's), the run's own decides. On bake26 Sydney's seeds
+        found 0.702 and 0.696, Melbourne's 0.45 and 0.452, the words turning at 1."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        forms = lambda med: {'chosen': 'centre', 'forms': {'laid': {'scales': {'walk.centre': 0.0}, 'leftOut': {'medianRatio': med}}, 'centre': {'scales': {'walk.centre': 2.0}}}}
+        info = {'rate': {'cells': 3, 'present': 100.0, 'sent': 80.0, 'laid': 70.0}}
+        self.assertEqual(M.centre_rate(forms(0.702), info)['laidMedian'], 0.702)
+        self.assertIsNone(M.centre_rate({'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 2.0}}}}, info)['laidMedian'])
+        self.assertEqual(Pm.seeds_with('sydney', 1, 0.794, {'network': 'n'}, RoundTwentyClause.scratch(self), scale=1.21, median=0.70249)['1']['laidMedian'], 0.702)
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        def fig(seed, own, scale, med, move):
+            with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake)):
+                out, put = M.sentence_figure('sydney', {'walksAPerson': own, 'scale': scale, 'laidMedian': med}, NS(seed=seed, root=root), move, record=False)
+                if put: put()
+            return out
+        one = fig(1, 0.794, 1.2108, 1.004, True)
+        self.assertEqual((one['surveyMedian'], one['surveyMedianFrom']), (1.004, "this seed's own median"))
+        two = fig(2, 0.782, 1.1919, 0.99, True)
+        self.assertEqual((two['surveyMedian'], two['surveyMedianFrom']), (0.997, "the mean of the first two seeds' medians"))
+        self.assertEqual({k: v.get('laidMedian') for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.004, '2': 0.99})
+        self.assertEqual(fig(1, 0.794, 1.2108, 1.004, False)['surveyMedian'], 0.997)         # the first seed written from its loads
+        page = lambda own, cr: M.centre_words({'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.2}}, 'laid': {'leftOut': {'medianRatio': own}}}},
+                                               'fitCouncils': [{'name': 'Sydney', 'sites': 90}], 'km': {'ratio': 1.6}, 'centreRate': cr}, 'sydney')
+        base = {'walksAPerson': 0.79, 'written': 0.8, 'clauseScale': 1.2}
+        self.assertIn('the counts find more people on foot', page(1.004, base | {'surveyMedian': 0.997}))
+        self.assertIn('the counts find fewer people on foot', page(0.99, base | {'surveyMedian': 1.002}))
+        self.assertIn('the counts find fewer people on foot', page(1.004, base))                # a report without it: the form's own
+        p = os.path.join(root, 'shared', 'movement', 'parameters.json'); P = json.load(open(p)); P['model']['sentenceFigure']['sydney']['seeds']['1'].pop('laidMedian')
+        json.dump(P, open(p, 'w'), indent=1)
+        old = fig(1, 0.794, 1.2108, 1.004, False); self.assertEqual((old['surveyMedian'], old['surveyMedianFrom']), (1.004, "this seed's own median"))
+        self.assertEqual(old['clauseScale'], 1.2014)                                             # the scales' pair stands
+        self.assertIn("its laid form's median", Pm.FIGURE_SRC)
