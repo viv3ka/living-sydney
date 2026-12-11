@@ -940,14 +940,16 @@ def sites_on_paths(T, inp, mode):
 PARK_SHARE = 0.5
 
 
-def sites_in_parks(T, inp):
+def sites_in_parks(T, inp, mode='walk'):
     """Each site's share of its links in a park, garden or reserve: the park rule's links (leisure.py, rule 1: a way of its
     own, a path, shared path, cycleway, track, steps or mall that walking may use, whose middle lies in the bake's areas
     `park`, `reserve` or `beach`, from OpenStreetMap's leisure=park, garden, dog_park and nature_reserve,
     landuse=recreation_ground and village_green, and natural=beach, sand and shingle; and a street's footpath along a drive
-    through ten hectares of parkland). It reads the network and the bake's layers alone, never a seed's loads, as
-    sites_on_paths does through the paths walked."""
+    through ten hectares of parkland), and for riding also a riding link on such a drive's carriageway (leisure.drives,
+    inp.drives; the orchestrator's decision, plan f1841c9). It reads the network and the bake's layers alone, never a
+    seed's loads, as sites_on_paths does through the paths walked."""
     park = np.asarray(inp.leisure()[1]['park'], bool)
+    if mode == 'ride': park = park | np.asarray(inp.drives(), bool)
     return np.array([np.mean([park[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
 
 
@@ -1412,7 +1414,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     if kept is not None:      # the named bake's classes as it wrote them: their hours, levels and the rest
         classes = [(dict(c), None) for c in kept['classes']]
         if len(classes) != K: raise SystemExit(f'{city}: {len(classes)} kept {mode} classes for {K} centroids')
-    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset, parks=sites_in_parks(T, inp))
+    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset, parks=sites_in_parks(T, inp, mode))
     baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),

@@ -151,6 +151,13 @@ class Inputs:
             elif name != 'paths': D += w * self.ends.a(name)
         return np.where(self.outer, D, 0)
 
+    def drives(self):
+        """The riding links on a drive through a parkland (leisure.drives), which put a riding count in a park."""
+        if not hasattr(self, '_drives'):
+            from . import leisure as Le
+            self._drives = Le.drives(self.net, self.city, self.root)
+        return self._drives
+
     def leisure(self):
         """The paths walked for their own sake (leisure.py): (mask over links, each rule's mask, the points' xy, their metres
         of path, the paths' nodes)."""

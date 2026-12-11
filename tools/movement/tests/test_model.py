@@ -6890,3 +6890,42 @@ class RoundTwentyOne(unittest.TestCase):
                 got.append(lab.tolist())
         self.assertEqual(got[:2], got[2:])
         self.assertEqual(got[0][0], got[0][1]); self.assertEqual(got[0][4], got[0][5])        # the next closest join instead
+
+    def test_a_riding_site_on_a_drive_through_a_park_is_in_the_park(self):
+        """The orchestrator's decision on the park rule (plan f1841c9), 2: Boathouse Drive's riders lie on the drive's
+        carriageway in Alexandra Gardens, links only riding uses, which the park rule never took. The drive test walking
+        uses, applied to the riding link on the carriageway: its middle and both ends in one parkland of DRIVE_PARK_M2 or
+        more, the nearest carriageway in it too; not in a tunnel, nor in a pocket park. Riding's parks take them; walking's
+        do not; two seeds give the site recreation's row."""
+        import importlib, shapely
+        from types import SimpleNamespace as NS
+        from modellib import leisure as Le
+        M = importlib.import_module('model')
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        drive = [at(50, 200), at(150, 200), at(250, 200), at(350, 200)]
+        net.d[drive, 0] = N.K['street']; net.d[drive, 1] = N.RIDE | N.SEALED                   # riding on the carriageway
+        net.d[at(50, 300), 0] = N.K['lane']; net.d[at(50, 300), 1] = N.RIDE | N.SEALED | N.TUNNEL
+        net.d[at(50, 100), 0] = N.K['street']; net.d[at(50, 100), 1] = N.RIDE | N.SEALED
+        road = [shapely.linestrings([[0, 200], [400, 200]]), shapely.linestrings([[0, 100], [400, 100]])]
+        big = shapely.box(-50, 150, 450, 450)                                                    # 15 ha, holding the drive
+        self.assertGreaterEqual(big.area, Le.DRIVE_PARK_M2)
+        R = Le.ride_drives(net, [big], road)
+        self.assertEqual(np.nonzero(R)[0].tolist(), sorted(drive))                              # not the tunnel, nor the street outside
+        self.assertFalse(Le.ride_drives(net, [shapely.box(-10, 150, 210, 260)], road).any())      # a pocket park: a street
+        self.assertFalse(Le.ride_drives(net, [big], []).any())                                   # no carriageway: no drive
+        self.assertFalse(Le.choose(net, [big], [], [], road)[0][drive].any())                    # walking's rule never takes them
+        np.testing.assert_array_equal(Le.ride_drives(net, [big], road), R)
+        # a riding site on the drive is in a park; a walking site on the same links is not
+        T = NS(sites=[NS(links=[(drive[0], 1.0), (drive[1], 1.0)], src='s', name='Boathouse Dr, 2 count lines (road, path)', mode='ride')])
+        inp = NS(leisure=lambda: (None, {'park': np.zeros(len(net.id), bool)}), drives=lambda: R)
+        self.assertEqual((M.sites_in_parks(T, inp, 'ride').tolist(), M.sites_in_parks(T, inp, 'walk').tolist()), ([1.0], [0.0]))
+        K = [dict(c, key=c['key'].replace('walk', 'ride'), mode='ride') for c in self.kept()]
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0
+        T.hours = y[None]; words = []
+        for lab in (np.array([0, 1]), np.array([2, 0])):                                         # two seeds
+            out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, _, _ = M.observe(T, 'ride', {0: np.array([0, 1])}, {0: np.ones((3, 24)), 1: np.ones((3, 24))}, lab, out, K, 0,
+                                      parks=M.sites_in_parks(T, inp, 'ride'))
+            words.append((waiting[0]['park'], waiting[0]['weather']))
+        self.assertEqual(words, [(True, 'recreation')] * 2)
