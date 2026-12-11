@@ -8471,3 +8471,40 @@ Each door stands at the entrance's own node unless a distance is given. The name
 - The stations step alone, on a baked city's tiles: `$SP/n28/dry28.py`.
 - The Melbourne check of the two commits: `dry-melbourne-84` and `dry-melbourne-a3`.
 - `$SP` is `/private/tmp/claude-501/s/061021500201/scratchpad`.
+
+### Round 28, after: the stop areas of stations S does not list (plan 9748641)
+
+The orchestrator settled the four questions: North Sydney keeps "Greenwood Plaza"; corridor-only entrances and bare
+doors with no entrance role stay out; Gadigal's two entrances read as open. It then asked whether each stop area that no
+station on S's list owns lies beyond the bake's edge, or inside it and missing from S's list. Metro West, the Western
+Sydney Airport line and the Metro Tunnel are left out. Nothing was baked for this.
+
+The bake's edge is the box in `shared/cities/<city>.json` (`geo.py`'s W, S, E, N). S keeps a station only if its point
+lies inside the same box (`in_box` in `tools/movement/stops.py`). Distances are from the map's `railway=station` node,
+or, where the map gives the station no such node, from the middle of its stop area's platforms.
+
+| city | stop area | where | beyond the edge |
+|---|---|---|---|
+| Sydney | Richmond (r7014196) | station node n26621575 | 129 m north |
+| Sydney | Cowan (r9820551) | its platforms' middle | about 750 m north |
+| Sydney | Menangle Park (r12621149) | station node n792201303 | 407 m south |
+| Sydney | Menangle (r17100777) | station node n634102924 | 2.8 km south |
+| Sydney | Mount Victoria (r16759677) | station node n1886255313 | 1.4 km north and 1.2 km west |
+| Melbourne | Officer (r14097973) | its platforms' middle | about 1.0 km east |
+| Melbourne | Sunbury (r18179792) | station node n5139485727 | 96 m north |
+| Melbourne | West Tarneit (r20232084) | station node n13569235448 | inside, 5 km from the west edge |
+
+- **Seven lie beyond the edge.** Richmond and Sunbury are near misses, about 100 m out. S's points for them were not
+  read here (S's work files are not in this worktree), but S drops a station only for lying outside the box, so its
+  points must lie outside too.
+- **West Tarneit is open and inside the bake, and S's Melbourne list lacks it.**
+  - It opened on 13 September 2026 on V/Line's Geelong line, between Tarneit and Wyndham Vale (Big Build's project
+    page, bigbuild.vic.gov.au/projects/tarneit-west).
+  - The map draws it as a working station: `railway=station`, operator V/Line, two platforms with realtime departure
+    boards, stop positions and a stop area.
+  - The list it is missing from is S's Melbourne station list, `shared/movement/melbourne/stations.json`. `mel_build`
+    takes its stations from the Department of Transport and Planning's Train Service Passenger Counts for 2024-25, which
+    end in June 2025, before the station opened. The December 2026 timetable S reads for trams and buses is not where
+    the train stations come from.
+  - In city14 its two platforms are no station's, and it has no doors. Mending the list is S's.
+- No open station inside the bake is missing from Sydney's list among these five.
