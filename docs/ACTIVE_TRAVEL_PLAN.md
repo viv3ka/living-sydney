@@ -3457,6 +3457,25 @@ Decided:
    many doors the network joins to their platforms through the paid side, and how far each walk differs from the
    straight line. Then I decide whether stations.json carries each door's walked metres.
 
+**Round twenty-one, checked** (11 December 2026, 4:58 pm). M built it (d0580ad to 3a0164d, hand-over d1593f7), with
+nothing baked. From an archive of d1593f7, 339 model tests and 23 page tests pass, and validate.ts passes
+parameters.json. That file now keeps Sydney at 0.8 and differs from bake26's only in three source strings and the
+pair's record.
+- "More" or "fewer" than the survey, and the kilometres' words, take the two seeds' means. A bake's chain gains a fourth
+  step, seed 2 rewritten from its cached loads, so both pages are the pair's.
+- A counted site's own class now takes its base from the kept class nearest its counted hours, the same on both seeds.
+  On bake26's loads that changes the base of 131 of Melbourne's 183 such classes and 75 of Sydney's 114, and the weather
+  word of 51 in each.
+- Most moves are between commute and utility, which share their rain multipliers and differ only in runners, 0.03
+  against 0.02. But some paths in parks lose recreation's word and with it their runners, 0.12 down to 0.02: Royal Park
+  East and West, the Garden of Appreciation in Kings Domain, beside the Tan, and Rozelle Bay's path at Jubilee Park.
+  Runners come early and after work, as commuters do, so a week's shape cannot tell them apart.
+
+Decided: a counted site whose links the map puts in a park, garden or reserve takes recreation's weather and runners.
+Every other site takes its word from the nearest class, and its tide, daylight, children and scooters from the nearest
+class everywhere. Round twenty-one is merged once that is built and the list of sites it changes is checked. It is
+baked with city15.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
