@@ -31,12 +31,14 @@ the record.
 
 Round twenty-one is built on the branch, nothing baked. `bake26`'s `parameters.json` keeps Sydney at 0.8. "More" or
 "fewer" than the survey and the kilometres' words now take the two seeds' means, the kilometres by a fourth step in a
-bake's chain: seed 2 written again from its cached loads, without `--parameters`. A class of its own for a counted
-site takes its weather, tidal, daylight and children from the kept class nearest its counted hours; on `bake26`'s loads
-that gives every site the same base on both seeds, and another base to 131 of Melbourne's 183 such classes and 75 of
-Sydney's 114, another weather word to 51 in each. `platform_shape` refuses a platform it cannot read, naming the
-station; the middle's reader says only the metropolitan trains' feed gives platform codes; the report's clause scale is
-to four places. `parameters.json` differs from `bake26`'s in three source strings.
+bake's chain: seed 2 written again from its cached loads, without `--parameters`. A class of its own for a counted site
+takes its tidal, daylight and children from the kept class nearest its counted hours, and its weather word too, but for
+a site in a park, garden or reserve, which takes recreation's (the orchestrator's amendment). On `bake26`'s loads every
+site takes the same base and word on both seeds; against `bake26`'s seed 1, 135 of Melbourne's 183 such classes and 76
+of Sydney's 114 take another base or word, 61 and 52 another word, and the park rule touches 32 sites in Melbourne and 5
+in Sydney. `platform_shape` refuses a platform it cannot read, naming the station; the middle's reader says only the
+metropolitan trains' feed gives platform codes; the report's clause scale is to four places. `parameters.json` differs
+from `bake26`'s in three source strings.
 
 The rule for an entry holding two feeds (plan 45b5b76) is measured on `bake26`'s loads, nothing built. Melbourne's
 riders split by feed, its counts giving each train's mode; Sydney's do not, Transport for NSW counting each shared
@@ -503,13 +505,131 @@ What a visitor's browser then reads, by the word: walking's commute and utility 
 for 0.12; the one entering it the reverse. Riding's rain is the same in every row (0.79 light, 0.54 heavy); its word
 changes its wind (commute and utility 0.79 to 0.89, recreation 0.71 to 0.84) and holiday multipliers (commute 0.25,
 recreation 1.37). Every class that takes another base takes that base's tidal, daylight and children (walking) or
-scooter (riding), whether its word changes or not. The table of every class that takes another base closes this
-section.
+scooter (riding), whether its word changes or not. These are the nearest class's words; the amendment below gives a site
+in a park recreation's.
 
 These are far more than the ten classes whose word differed between the seeds: the old rule's base was the class the
 model's week put the first link in, and the new one is the class the counts look like, which in Sydney is decided mostly
 by the weekend (its commute and utility classes differ chiefly in their weekend levels: `walk.commute.08`, a
 commute-shaped weekday with a weekend level near one, is now the base of 31 Sydney sites).
+
+**3, amended (ef5702a): a counted site in a park takes recreation's weather row.** The orchestrator's amendment (plan
+8ff0846): the nearest class gave Royal Park East and West, the Legacy Garden of Appreciation and Rozelle Bay's path at
+Jubilee Park commute or utility, and their runners fell from 0.12 to 0.02; runners come early and after work, as
+commuters do, so the week's shape cannot tell a park's path from a street. A waiting site with half or more of its links
+(`PARK_SHARE`) in a park takes recreation's weather row, its rain multipliers and runners; every other site takes the
+nearest class's word; every site keeps the nearest class's tidal, daylight, children and scooter.
+
+A link is in a park by the park rule of the paths walked for their own sake (`leisure.py`, rule 1;
+`model.sites_in_parks`), which the bake already carries: N's areas in `layers.pkl` of class `park` (OpenStreetMap's
+leisure=park, garden and dog_park, landuse=recreation_ground and village_green), `reserve` (leisure=nature_reserve) and
+`beach` (natural=beach, sand and shingle). A link is the park's when it is a way of its own that walking may use (a
+path, shared path, cycleway, track, steps or mall) whose middle lies in such an area, or a street's footpath along a
+drive through ten hectares of parkland or more; a street along a park's edge or through a small park is a street (the
+review of e749ea1). Beaches come with the rule; no counted site is in a park by a beach alone. The rule reads the
+network and the layers, never a seed's loads, so it is seed-free; nothing was asked of N or written into the tiles. The
+report gives each class's park and word (`observedCheck.ownBases`) and lists a site in a park that a kept class holds,
+which keeps that class's word (`observedCheck.parksKept`): Melbourne's "Birrarung Marr East - Batman Ave Bridge Entry"
+(one of two sites of that name), in `walk.recreation.03` already. A test runs the rule on two seeds.
+
+Measured on `bake26`'s loads as before (`d42/measure43.sh`, `d42/py/base43.py`, read by `base43report.py`, at ef5702a;
+190 s a seed in Sydney, 375 s in Melbourne): 33 of Melbourne's 217 counted sites with hours are in a park (32 waiting)
+and 5 of Sydney's 114. On both seeds every counted site is in a park or not alike (217 in Melbourne, 114 in Sydney),
+every waiting site takes the same word (210, 114), and every class of its own the same base, word and park (183, 114).
+
+Two cases the rule does not settle:
+
+- **A group joining a park and a street.** Melbourne's classes are used up, so sites whose counts are alike share a
+  class, which takes its first waiting member's base and word. Two groups join a riding site in a park with one that is
+  not: Royal Park's three count lines with Exhibition Street's (cycle lane, road, cycle lane), and Princes Walk's path
+  with Yarra Promenade West's. Each group's first member is the park's, so Exhibition Street and Yarra Promenade West
+  take recreation's row, against "every other site takes the word from the nearest class"; giving such a group the
+  nearest class's word instead would take recreation from Royal Park's and Princes Walk's riders. For riding the row
+  changes no rain multiplier (0.79 light, 0.54 heavy in every row) and no runners, only wind (recreation 0.71 to 0.84,
+  commute 0.79 to 0.89) and holidays (recreation 1.37, commute 0.25). Built: the first member's.
+- **A riding site on a drive through a park.** Boathouse Drive's two riding sites lie on the drive's carriageway in
+  Alexandra Gardens, links that only riding uses, which the rule never takes; the one with two count lines leaves
+  recreation for commute, the one with three keeps recreation from its nearest class. The rule's drive test applied to a
+  riding link on the carriageway itself would take both. Not built.
+
+Every counted site the park rule touches, with the park its links lie in (the area's name in N's layers; "park" where
+the area has none), its share of links in a park, the nearest class and its word, the word it now takes, and its word
+on `bake26`'s seed 1:
+
+*Melbourne* (32 sites; the nearest class is not recreation at 26)
+
+| site | mode | park | share of links | nearest class (word) | word now | bake26 seed 1 |
+|---|---|---|---|---|---|---|
+| ICR Trail, 4 count lines (path, path, path, path) | ride | Princes Park | 0.50 | ride.commute.05 (commute) | recreation | commute |
+| Princes Walk, path | ride | Birrarung Marr | 1.00 | ride.commute.05 (commute) | recreation | commute |
+| Royal Park, 3 count lines (path, path, path) | ride | Royal Park | 1.00 | ride.commute.05 (commute) | recreation | commute |
+| Birrarung Marr - COM - Pole 1109 | walk | Birrarung Marr | 1.00 | walk.commute.16 (commute) | recreation | utility |
+| Birrarung Marr East - Batman Ave Bridge Entry | walk | Birrarung Marr | 1.00 | walk.utility.25 (utility) | recreation | utility |
+| Boathouse Dr, path | walk | Alexandra Gardens | 1.00 | walk.recreation.48 (recreation) | recreation | commute |
+| Boathouse Dr, path | walk | Alexandra Gardens | 1.00 | walk.utility.09 (utility) | recreation | recreation |
+| COM Pole 1120 - Towards the City, Near Federation Square Bridge | walk | Birrarung Marr | 1.00 | walk.utility.25 (utility) | recreation | utility |
+| COM Pole 2837 - Boyd Park | walk | Boyd Community Park | 1.00 | walk.utility.25 (utility) | recreation | utility |
+| Docklands, path | walk | Docklands Park | 1.00 | walk.commute.34 (commute) | recreation | utility |
+| Garden Courtyard, path, LHS | walk | park | 1.00 | walk.utility.12 (utility) | recreation | utility |
+| Garden Courtyard, path, north | walk | park | 1.00 | walk.utility.14 (utility) | recreation | utility |
+| Garden Courtyard, path, northwest | walk | park | 1.00 | walk.utility.12 (utility) | recreation | utility |
+| ICR Trail, path, north, arm | walk | Princes Park | 1.00 | walk.recreation.03 (recreation) | recreation | recreation |
+| ICR Trail, path, south, arm | walk | Princes Park | 1.00 | walk.recreation.03 (recreation) | recreation | recreation |
+| Legacy Garden Of Aprecciation, path, LHS | walk | park | 1.00 | walk.utility.12 (utility) | recreation | utility |
+| Legacy Garden Of Aprecciation, path, RHS | walk | park | 1.00 | walk.utility.02 (utility) | recreation | utility |
+| Legacy Garden Of Aprecciation, path, northeast | walk | park | 1.00 | walk.utility.02 (utility) | recreation | recreation |
+| Legacy Garden Of Aprecciation, path, northwest | walk | park | 1.00 | walk.utility.02 (utility) | recreation | recreation |
+| Man With The Donkey, path, entrance | walk | park | 1.00 | walk.utility.14 (utility) | recreation | utility |
+| Man With The Donkey, path, north | walk | park | 1.00 | walk.utility.09 (utility) | recreation | utility |
+| Princes Walk, path | walk | Birrarung Marr | 1.00 | walk.utility.40 (utility) | recreation | utility |
+| Royal Parade, path, LHS | walk | Princes Park | 1.00 | walk.recreation.03 (recreation) | recreation | recreation |
+| Royal Parade, path, RHS | walk | Princes Park | 1.00 | walk.recreation.03 (recreation) | recreation | recreation |
+| Royal Park, East | walk | Royal Park | 1.00 | walk.utility.02 (utility) | recreation | recreation |
+| Royal Park, West | walk | Royal Park | 1.00 | walk.utility.09 (utility) | recreation | recreation |
+| Royal Park, path, 1 | walk | Royal Park | 1.00 | walk.commute.32 (commute) | recreation | commute |
+| Royal Park, path, 2and4 | walk | Royal Park | 1.00 | walk.commute.33 (commute) | recreation | commute |
+| Royal Park, path, 3 | walk | Royal Park | 1.00 | walk.recreation.42 (recreation) | recreation | recreation |
+| Shrine Of Remembrance, path, LHS | walk | park | 1.00 | walk.utility.02 (utility) | recreation | recreation |
+| Shrine Of Remembrance, path, south | walk | park | 1.00 | walk.utility.14 (utility) | recreation | utility |
+| Shrine Of Remembrance, path, southwest | walk | park | 1.00 | walk.utility.09 (utility) | recreation | recreation |
+
+*Sydney* (5 sites; the nearest class is not recreation at 4)
+
+| site | mode | park | share of links | nearest class (word) | word now | bake26 seed 1 |
+|---|---|---|---|---|---|---|
+| Glebe Foreshore Walk, East side, opposite Griffith Place | walk | Blackwattle Bay Park | 1.00 | walk.commute.32 (commute) | recreation | utility |
+| Hyde Park, Near corner of Park Street and Elizabeth Street | walk | Hyde Park | 1.00 | walk.utility.25 (utility) | recreation | utility |
+| Prince Alfred Park, Along main pedestrian path by tennis courts | walk | Prince Alfred Park | 1.00 | walk.commute.29 (commute) | recreation | commute |
+| Rozelle Bay, Walking path at Jubilee Park | walk | Bicentennial Park | 1.00 | walk.commute.16 (commute) | recreation | recreation |
+| Sydney Park, Sydney Park | walk | Sydney Park | 1.00 | walk.recreation.12 (recreation) | recreation | recreation |
+
+Every waiting site that leaves recreation, its word on `bake26`'s seed 1, without being in a park:
+
+*Melbourne* (6)
+
+| site | mode | bake26 seed 1 base (word) | nearest class (word) | word now | links in a park area |
+|---|---|---|---|---|---|
+| Boathouse Dr, 2 count lines (road, path) | ride | ride.recreation.02 (recreation) | ride.commute.05 (commute) | commute | 2 of 2: Alexandra Gardens |
+| Macaulay St, 2 count lines (cycle lane, road) | ride | ride.recreation.10 (recreation) | ride.commute.05 (commute) | commute | 0 of 2: – |
+| Spencer St, 2 count lines (road, road) | ride | ride.recreation.16 (recreation) | ride.commute.08 (commute) | commute | 0 of 2: – |
+| Swanston St, 2 count lines (road, cycle lane) | ride | ride.recreation.22 (recreation) | ride.commute.05 (commute) | commute | 0 of 2: – |
+| QVM-Franklin St (North) | walk | walk.recreation.48 (recreation) | walk.utility.40 (utility) | utility | 0 of 1: – |
+| Swanston St, crossing, bot | walk | walk.recreation.03 (recreation) | walk.utility.02 (utility) | utility | 0 of 1: – |
+
+*Sydney* (1)
+
+| site | mode | bake26 seed 1 base (word) | nearest class (word) | word now | links in a park area |
+|---|---|---|---|---|---|
+| Princess Highway, Between Goodsell and May Street | walk | walk.recreation.12 (recreation) | walk.commute.08 (commute) | commute | 0 of 2: – |
+
+Against `bake26`'s seed 1, with the park rule, 135 of Melbourne's 183 classes of their own take another base or word, 61
+another word (walking: utility to commute 24, utility to recreation 12, commute to utility 10, commute to recreation 3,
+recreation to utility 2; riding: commute to recreation 4, utility to commute 3, recreation to commute 3), and 76 of
+Sydney's 114, 52 another word (utility to commute 34, commute to utility 14, utility to recreation 2, commute to
+recreation 1, recreation to commute 1). What a visitor's browser then reads, over both cities: 82 walking classes move
+between commute and utility, and change only their runners' share (58 from 0.02 to 0.03, 24 from 0.03 to 0.02); 18 take
+recreation's rain multipliers (0.87, 0.58, 0.41 for 0.93, 0.77, 0.65) and runners (0.12 for 0.02 or 0.03); 3 leave it.
+The table that closes this section gives every class that takes another base or word.
 
 **4. The middle's reader says what it reads (ae8199e).** The timetable's regional feed (folder 1 of `ptv-gtfs.zip`) has
 no `platform_code` column, so every platform's middle in Melbourne is the metropolitan trains' (750 coded stops of
@@ -538,18 +658,20 @@ survey and the kilometres' words are judged; lastBake the figure that last judge
 (digest ace653cfef28 on both): the branch's inputs digests are those `bake26`'s seeds recorded (Melbourne 88742e82a66b,
 Sydney 93e7ccc46d42). `validate.ts` passes the file.
 
-**The tests.** 339 pass from a `git archive` of 3a0164d, the last code commit (`d42/suite-code21.out`, 93 s): the ten
-of `RoundTwentyOne` are new, and the pins that read the branch's figures now read `bake26`'s. Each item's tests failed
-on the commit before it: item 1's pins on d554345 (`red21-1.out`), item 5's on d0580ad (`red21-5.out`), item 6's on
-f154e0f (`red21-6.out`), item 4's on 4ad491a (`red21-4.out`), the median's on ae8199e (`red21-2m.out`), and item 3's
-and the kilometres' on f808f54 (`red21-3.out`, `red21-2km.out`). Item 3 gave two older tests of `observe` a Table's
-sites, which it now reads for each site's source and name.
+**The tests.** 341 pass from a `git archive` of ef5702a, the last code commit (`d42/suite-amend.out`): the twelve of
+`RoundTwentyOne` are new, and the pins that read the branch's figures now read `bake26`'s. Each item's tests failed on
+the commit before it: item 1's pins on d554345 (`red21-1.out`), item 5's on d0580ad (`red21-5.out`), item 6's on f154e0f
+(`red21-6.out`), item 4's on 4ad491a (`red21-4.out`), the median's on ae8199e (`red21-2m.out`), and item 3's and the
+kilometres' on f808f54 (`red21-3.out`, `red21-2km.out`), and the park rule's on d1593f7 (`red21-park.out`). Item 3 gave
+two older tests of `observe` a Table's sites, which it now reads for each site's source and name.
 
-**The classes that take another base** (item 3; `d42/base42-table.md`; the rain multipliers and the runners' share as
-`bake26`'s base gives them, then the new base's where they differ; runners are walking's alone).
+**The classes that take another base or word** (item 3 as amended; `d42/base43-table.md`; the rain multipliers and the
+runners' share by `bake26`'s word, then by the word each now takes where they differ; runners are walking's alone; a
+class whose site is in a park takes recreation's row).
 
-**Melbourne.** 131 of 183 classes of their own take another base; the weather word commute → recreation 2; commute →
-utility 10; recreation → commute 3; recreation → utility 7; utility → commute 29; unchanged in 80.
+**Melbourne.** 135 of 183 classes of their own take another base or word; the weather word commute → recreation 7;
+commute → utility 10; recreation → commute 3; recreation → utility 2; utility → commute 27; utility → recreation 12;
+unchanged in 74.
 
 | class | counted site | base, bake26 seed 1 | base, new | rain multipliers (walking: 0.1–0.5, 0.5–2, over 2 mm an hour; riding: light, heavy) | runners |
 |---|---|---|---|---|---|
@@ -558,20 +680,20 @@ utility 10; recreation → commute 3; recreation → utility 7; utility → comm
 | walk.counted.06 | Docklands Waterfront City Building Side | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.07 | 114 Flinders Street Car Park Footpath | walk.utility.37 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.08 | New Quay | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.09 | Birrarung Marr East - Batman Ave Bridge Entry | walk.utility.12 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.09 | Birrarung Marr East - Batman Ave Bridge Entry | walk.utility.12 | walk.utility.25 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.10 | I-Hub 892 Bourke Street | walk.utility.37 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.11 | I-Hub Corner of King Street and Flinders Street (2-6 King) | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.12 | I-Hub Corner of King Street and Latrobe Street (317-335 King) | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.13 | I-Hub Southern Cross Station - Lonsdale Street Entrance - South | walk.utility.37 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.14 | I-Hub Southern Cross Station - Bourke Street Entrance - North | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.15 | I-Hub Southern Cross Station - Bourke Street Entrance - South | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.16 | COM Pole 1120 - Towards the City, Near Federation Square Bridge | walk.utility.09 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.16 | COM Pole 1120 - Towards the City, Near Federation Square Bridge | walk.utility.09 | walk.utility.25 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.17 | COM Pole 2353 - Towards the city, NAB Building | walk.utility.04 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.18 | COM Pole 1647 - Sandridge Bridge Signal Box | walk.utility.25 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
-| walk.counted.20 | COM Pole 2837 - Boyd Park | walk.utility.12 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.20 | COM Pole 2837 - Boyd Park | walk.utility.12 | walk.utility.25 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.21 | Awning of Nationwide Parking 474 Flinders Street | walk.utility.01 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.22 | Hamer Hall Entrance (COM Pole 1584) | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.24 | Birrarung Marr - COM - Pole 1109 | walk.utility.25 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.24 | Birrarung Marr - COM - Pole 1109 | walk.utility.25 | walk.commute.16 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.26 | I-Hub 526 La Trobe Street (Footpath) | walk.commute.18 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 | walk.counted.27 | 475 Spencer Street | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.28 | 484 Spencer Street | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
@@ -620,27 +742,27 @@ utility 10; recreation → commute 3; recreation → utility 7; utility → comm
 | walk.counted.84 | Queensberry St - Errol St (South) | walk.utility.40 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.85 | Errol St (West) | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.87 | Southbank Promenade | walk.utility.14 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.89 | Royal Park, East | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
-| walk.counted.90 | Royal Park, West | walk.recreation.48 | walk.utility.09 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.89 | Royal Park, East | walk.recreation.03 | walk.utility.02 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.90 | Royal Park, West | walk.recreation.48 | walk.utility.09 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
 | walk.counted.91 | Queens Bridge St, Path | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.92 | Royal Park, path, 1 | walk.commute.38 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.03 |
-| walk.counted.93 | Royal Park, path, 3 | walk.recreation.03 | walk.recreation.42 | 0.87, 0.58, 0.41 | 0.12 |
-| walk.counted.94 | Royal Park, path, 2and4 | walk.commute.34 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.92 | Royal Park, path, 1 | walk.commute.38 | walk.commute.32 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
+| walk.counted.93 | Royal Park, path, 3 | walk.recreation.03 | walk.recreation.42 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.94 | Royal Park, path, 2and4 | walk.commute.34 | walk.commute.33 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
 | walk.counted.95 | William St, Crossing | walk.commute.33 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
-| walk.counted.96 | ICR Trail, path, north, arm | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.96 | ICR Trail, path, north, arm | walk.recreation.48 | walk.recreation.03 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
 | walk.counted.97 | Vic Harbour Promenade, path | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.99 | Yarra Promenade East, Path | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.100 | Grattan St, path | walk.commute.29 | walk.commute.27 | 0.93, 0.77, 0.65 | 0.03 |
-| walk.counted.101 | Boathouse Dr, path | walk.commute.34 | walk.recreation.48 | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
-| walk.counted.102 | Boathouse Dr, path | walk.recreation.03 | walk.utility.09 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
-| walk.counted.103 | Docklands, path | walk.utility.04 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.101 | Boathouse Dr, path | walk.commute.34 | walk.recreation.48 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
+| walk.counted.102 | Boathouse Dr, path | walk.recreation.03 | walk.utility.09 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.103 | Docklands, path | walk.utility.04 | walk.commute.34 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.104 | Swanston St, path, LHS | walk.utility.37 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.105 | Swanston St, path, steps | walk.utility.01 | walk.commute.15 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.106 | Swanston St, path, RHS | walk.utility.04 | walk.commute.15 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.107 | Arden Station, path, split1 | walk.commute.10 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.03 |
 | walk.counted.108 | Arden Station, path, steps | walk.utility.01 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
-| walk.counted.109 | Royal Parade, path, LHS | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
-| walk.counted.110 | Royal Parade, path, RHS | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.109 | Royal Parade, path, LHS | walk.recreation.48 | walk.recreation.03 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.110 | Royal Parade, path, RHS | walk.recreation.48 | walk.recreation.03 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
 | walk.counted.111 | Albert St, corssing, west | walk.utility.02 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.112 | Claredon St, crossing, north | walk.utility.04 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.113 | Albert St, corssing, west | walk.utility.04 | walk.commute.43 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
@@ -653,14 +775,15 @@ utility 10; recreation → commute 3; recreation → utility 7; utility → comm
 | walk.counted.123 | Arts Centre, path | walk.utility.40 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.124 | Swanston St, crossing, south | walk.utility.26 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.125 | Franklin St, crossing, west | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.126 | Man With The Donkey, path, north | walk.utility.12 | walk.utility.09 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.127 | Garden Courtyard, path, LHS | walk.utility.25 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.128 | Garden Courtyard, path, northwest | walk.utility.01 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.129 | Garden Courtyard, path, north | walk.utility.25 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.130 | Legacy Garden Of Aprecciation, path, northwest | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
-| walk.counted.131 | Legacy Garden Of Aprecciation, path, northeast | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
-| walk.counted.132 | Legacy Garden Of Aprecciation, path, LHS | walk.utility.25 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
-| walk.counted.134 | Man With The Donkey, path, entrance | walk.utility.01 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.126 | Man With The Donkey, path, north | walk.utility.12 | walk.utility.09 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.127 | Garden Courtyard, path, LHS | walk.utility.25 | walk.utility.12 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.128 | Garden Courtyard, path, northwest | walk.utility.01 | walk.utility.12 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.129 | Garden Courtyard, path, north | walk.utility.25 | walk.utility.14 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.130 | Legacy Garden Of Aprecciation, path, northwest | walk.recreation.03 | walk.utility.02 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.131 | Legacy Garden Of Aprecciation, path, northeast | walk.recreation.03 | walk.utility.02 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.132 | Legacy Garden Of Aprecciation, path, LHS | walk.utility.25 | walk.utility.12 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.133 | Shrine Of Remembrance, path, south | walk.utility.14 | walk.utility.14 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
+| walk.counted.134 | Man With The Donkey, path, entrance | walk.utility.01 | walk.utility.14 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.136 | Rathdowne St, path, LHS, bn003 1 | walk.commute.29 | walk.utility.05 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 | walk.counted.137 | Rathdowne St, path, RHS | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
 | walk.counted.138 | Victoria St, crossing | walk.utility.37 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
@@ -676,6 +799,9 @@ utility 10; recreation → commute 3; recreation → utility 7; utility → comm
 | walk.counted.151 | Berwick Village, Middle of High Street North (Comm Bank): Middle of High Street North | walk.utility.37 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.152 | Narre Warren Village, Rebound Ct South Side: People moving from Rebound Ct toward Webb street | walk.utility.05 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
 | ride.counted.155 | Queens Bridge St, 3 count lines (road, cycle lane, path) | ride.utility.24 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.156 | Royal Park, 3 count lines (path, path, path) | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
+| ride.counted.157 | ICR Trail, 4 count lines (path, path, path, path) | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
+| ride.counted.158 | Princes Walk, path | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
 | ride.counted.160 | Boathouse Dr, 2 count lines (road, path) | ride.recreation.02 | ride.commute.05 | 0.79, 0.54 | – |
 | ride.counted.161 | Boathouse Dr, 3 count lines (road, path, road) | ride.recreation.02 | ride.recreation.16 | 0.79, 0.54 | – |
 | ride.counted.166 | Spencer St, 2 count lines (road, road) | ride.recreation.16 | ride.commute.08 | 0.79, 0.54 | – |
@@ -685,8 +811,8 @@ utility 10; recreation → commute 3; recreation → utility 7; utility → comm
 | ride.counted.178 | Cycle Ln | ride.commute.08 | ride.recreation.18 | 0.79, 0.54 | – |
 | ride.counted.179 | Domain Rd, 2 count lines (path, road) | ride.recreation.16 | ride.recreation.15 | 0.79, 0.54 | – |
 
-**Sydney.** 75 of 114 classes of their own take another base; the weather word commute → utility 14; recreation →
-commute 2; utility → commute 35; unchanged in 24.
+**Sydney.** 76 of 114 classes of their own take another base or word; the weather word commute → recreation 1; commute →
+utility 14; recreation → commute 1; utility → commute 34; utility → recreation 2; unchanged in 24.
 
 | class | counted site | base, bake26 seed 1 | base, new | rain multipliers (walking: 0.1–0.5, 0.5–2, over 2 mm an hour; riding: light, heavy) | runners |
 |---|---|---|---|---|---|
@@ -701,14 +827,15 @@ commute 2; utility → commute 35; unchanged in 24.
 | walk.counted.11 | St James Road, North side, between Hospital Road and Macquarie Street | walk.commute.30 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 | walk.counted.12 | Elizabeth Street, West side, between Redfern Street and Phillip Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.13 | Craigend Road, South side, between Nimrod Street and Surry Street | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
-| walk.counted.14 | Sydney Park, Sydney Park | walk.recreation.10 | walk.recreation.12 | 0.87, 0.58, 0.41 | 0.12 |
-| walk.counted.15 | Hyde Park, Near corner of Park Street and Elizabeth Street | walk.utility.27 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.14 | Sydney Park, Sydney Park | walk.recreation.10 | walk.recreation.12 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.15 | Hyde Park, Near corner of Park Street and Elizabeth Street | walk.utility.27 | walk.utility.25 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.18 | Margaret Street, Between George Street and Carrington Street | walk.commute.21 | walk.commute.17 | 0.93, 0.77, 0.65 | 0.03 |
 | walk.counted.19 | Redfern Street, Between Pitt Street and Chalmers Street | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.21 | York Street, Between Barrack Street and King Street | walk.commute.17 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 | walk.counted.23 | Redfern Street, Between Renwick Street and Cope Street | walk.commute.30 | walk.utility.27 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 | walk.counted.24 | Redfern Street, Between George Street and Pitt Street | walk.utility.27 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.25 | Cleveland Street, Between Bourke Street and South Dowling Street | walk.utility.39 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.26 | Prince Alfred Park, Along main pedestrian path by tennis courts | walk.commute.29 | walk.commute.29 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
 | walk.counted.27 | Cleveland Street, Between Wilton Street and Riley Street | walk.utility.25 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.30 | Botany Road, Between Bourke Street and Hansard Street | walk.commute.30 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.03 |
 | walk.counted.32 | Darlinghust Road, Between Baroda Street and Barncleuth Square | walk.utility.47 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
@@ -758,8 +885,8 @@ commute 2; utility → commute 35; unchanged in 24.
 | walk.counted.102 | King Street, Between Bray Street and Concord Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.104 | Bourke Street, Between Portman Street and Botany Road | walk.utility.11 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.105 | Arundel Street, Between Derwent Street and Seamer Street | walk.commute.46 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
-| walk.counted.106 | Rozelle Bay, Walking path at Jubilee Park | walk.recreation.12 | walk.commute.16 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.03 |
-| walk.counted.107 | Glebe Foreshore Walk, East side, opposite Griffith Place | walk.utility.18 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.106 | Rozelle Bay, Walking path at Jubilee Park | walk.recreation.12 | walk.commute.16 (in a park: recreation) | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.107 | Glebe Foreshore Walk, East side, opposite Griffith Place | walk.utility.18 | walk.commute.32 (in a park: recreation) | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.02 → 0.12 |
 | walk.counted.108 | South Dowling Street, Between Crescent Street and Maddison Street | walk.utility.09 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.109 | South Downling Street, Between Nobbs Street and Arthur Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
 | walk.counted.110 | Moore Park Road, Between Greens Road and Driver Avenue | walk.commute.46 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.03 |
