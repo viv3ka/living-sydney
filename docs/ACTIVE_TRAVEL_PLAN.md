@@ -3633,6 +3633,27 @@ Decided:
 - the contract's missing-src leaf;
 - the covered bit, to Viveka first.
 
+**City16 handed over** (11 December 2026, 11:55 pm). N baked city16 from 6ab09fa (hand-over dd2ea45): Sydney 5a704689a1, Melbourne
+3a97f8e353.
+- **Two mends came before the bake,** each found by a first bake and each behind its own switch:
+  - the platforms' height test now follows a sloping platform (Victoria Cross's north door walked 536 m, now 149.5);
+  - a station whose platforms are tagged a storey up with paths to them untagged starts from the nodes near its
+    platforms (six Melbourne doors had no walk).
+- **Every door has a walk but Banksia's,** which the map leaves off the main piece: Sydney 696 of 697, Melbourne 712 of
+  712. The named doors walk the measure's figures within a few metres, or further where the measure started both ends
+  of a stair at 0 m. Parliament's escalator passage is now walked, 161.5 m.
+- **No visitor sees any of this until walking is live.** The tests pass from a full archive: 440, with one skipped.
+- **Switches off.** With every switch off, the code bakes city15's Olympic Park box byte for byte.
+
+My rebake of city16 from an archive runs now, alongside bake28, which M began at once. The after-launch list gains:
+- the stop step attaching a street stop to a corridor beneath it: Central's Chalmers Street light rail, and Southland's
+  Karen Street bus stop inside the centre;
+- Parramatta's laid 6.5 m join from the concourse to platform 4, which skips the stair, so a walker would rise through
+  the floor;
+- the 53 links the corridors bring inside Flinders Street's paid side, not yet traced;
+- Campbelltown's underpass, `highway=construction` until 14 December 2026, which the first bake after the map marks it
+  open will walk.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
