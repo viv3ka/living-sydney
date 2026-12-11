@@ -3654,6 +3654,10 @@ My rebake of city16 from an archive runs now, alongside bake28, which M began at
 - Campbelltown's underpass, `highway=construction` until 14 December 2026, which the first bake after the map marks it
   open will walk.
 
+**City16 confirmed and merged** (12 December 2026, 1:02 am). I rebaked city16 here from an archive of 6ab09fa, with the
+state made afresh, and it is N's byte for byte: 22,497 files in Sydney and 18,184 in Melbourne, none different (Sydney
+5a704689a1, Melbourne 3a97f8e353). N's branch is merged to dd2ea45.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
