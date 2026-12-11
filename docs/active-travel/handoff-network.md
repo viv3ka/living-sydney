@@ -9106,3 +9106,214 @@ Scratch (`$SP/n31/`):
 - `meas31.py`, `sum31.py`, `why_walk31.py`, `loc31.py`, `near31.py`, `ways31.py` (item 3);
 - builds `re-<city>/`, `stor-<city>/`; measurements `meas-<city>-c14.pkl` (city14 as baked) and `meas-<city>-stor.pkl`
   (with the rule).
+
+## 11 December 2026, round 28, after (plan 0fb3d1a): city15 baked: the storey rule and the stray platforms
+
+Asked (the orchestrator, plan 0fb3d1a): bake city15 in both cities from a commit on this branch: city14 with STOREY_JOINS
+and STRAY_PLATFORMS on, and nothing else. Doors stay priced by the straight line, so stations.json carries no walked
+metres. Hand over:
+- the commit and each city's meta `v`;
+- the refusals and stranded pieces as built, against the dry run;
+- the platforms left out;
+- tile by tile against city14 by id: which tiles differ and why, and whether any door, entry or paid mark moved;
+- the bake's tests from an archive.
+
+**The bake.** city15 is `paths.py tiles` run from `git archive 30ecc65` (tools and shared, in
+`$SP/n32/a30ecc65`), with the worktree clean at 30ecc65.
+- It ran on the state city7 to city14 were baked from (`n14/state2-<city>.pkl`), into a copy of city14, under nice.
+- The two cities baked side by side, so each took longer than city14 did.
+- `$SP/n32/bake15.sh` is the script, and `bake15-<city>.log` the logs.
+
+| city | city14 | city15 (meta `v`) | time | peak memory |
+|---|---|---|---|---|
+| Sydney | 82dc5813c1 | **1159b7e5e3** | 36 min 52 s | 11.9 GB |
+| Melbourne | 9524d42afd | **55a0f2fec5** | 56 min 10 s | 18.4 GB |
+
+city15 is in `web/public/<city>/city15`, which git ignores. Nothing was packed, pinned, uploaded, pushed or merged.
+
+**The bake's tests from an archive.** From a full `git archive 30ecc65`, unpacked in `$SP/n32/full30ecc65`:
+`python -m unittest tools/bake/tests/test_*.py` runs 421 tests, OK, with one skipped (`test_tree_pools_is_quick`: "no grid
+traced, or no numpy", as in the worktree). An archive of `tools` and `shared` alone fails 11 of `test_ptile.py`'s tests:
+they read `tests/fixtures/movement/expected.json` at the repository's root. Archive the whole commit for the tests.
+
+### In short
+
+- **city15 is the dry run, as built.** In both cities:
+  - the storey screen's counts are the dry run's in each of the build's three passes;
+  - the platforms left out are the dry run's, one by one;
+  - every link the dry run found out or in is out or in, by its two ends.
+- **No door, entry or paid mark moved in either city.** No matched link changes any field. stations.json keeps every
+  entry's nodes; only the platform lines STRAY_PLATFORMS drops are gone: Sydney 424 → 404 lines, Melbourne 497 → 494.
+- **The refusals change the tiles where they are:** 66 laid joins gone in Sydney and 10 in Melbourne, with the joins laid in
+  their place and the mapped lines cut again where those meet them.
+- **The pieces the rule "strands" were already off the main piece in city14.** That is Cronulla's two in Sydney and
+  Victoria Gardens' one in Melbourne.
+  - city14 never laid any of the three joins, and its tiles are the same as city15's there.
+  - The rule refuses them as storeys apart; city14's build had refused them, or laid another join, for another reason.
+  - So city15 strands nothing new.
+  - Round 28's hand-over was wrong twice. It said the joins were laid, and in Sydney it had the sides reversed: Cronulla's
+    pieces left off are level-0 footways, not the level-3 one.
+- **Some tiles change where nothing is refused.** These are knock-on effects of the build's order, not refusals there.
+  They are deterministic: the dry run gives the same.
+  - 7 tiles in Sydney and 9 in Melbourne hold the same links in another order: laid lines down pedestrian areas.
+  - 14 laid links in Sydney and 19 in Melbourne keep their ends and length but take a new id and kind.
+  - At a few places, pairs of short laid joins are re-paired: Sydney's Olympic Park and St James; Melbourne near
+    Tarneit, Coolaroo, Mooroolbark and Greensborough.
+  - A box built around Olympic Park alone gives city14's links with either code. I have not found which city-wide step
+    carries the change there.
+- **For your rebake:** compare by id as above. Expect the same versions, 1159b7e5e3 and 55a0f2fec5, if your archive is
+  of 30ecc65 and the state is `n14/state2`.
+
+### Sydney
+
+**As built against the dry run.** The bake's storey screen logs the same counts in each of the build's three passes as
+the dry run did (`stor31.py`): 73 refused, 2 leaving a piece off the main one, 199 laid one storey apart. The links
+city15 lacks and has against city14 hold every one the dry run found, link for link by their two ends: 162 out
+(69 laid, 93 mapped lines cut again) and 112 in. Beyond those, 14 laid links keep their two ends and their length but
+take another id and kind (below). The dry run's pre.pkl holds no ids or kinds, so it cannot show them.
+
+**The refusals in the tiles.** 66 of the 73 are laid joins city14 has; city15 lacks all 66. The other 7 are joins city14
+never laid: city14's tiles are the same as city15's at all seven. The rule refuses them as storeys apart, but city14 had
+already refused them, or laid another join, for some other reason. The two that "strand" a piece are among those 7:
+- **Cronulla (corrected from round 28):** the pieces left off are not the level-3 footway. They are two level-0
+  footways inside the multi-storey car park 358 m north of Cronulla Station:
+  - w1486473540, in a piece of 45.2 m (9 links);
+  - w1486473542, in a piece of 36.5 m (8 links).
+- The level-3 footway they were to join (w1486473527, 4 m) is on the main piece by another way. Round 28 had the sides
+  reversed, and wrongly said city14 had the joins.
+- **city14 has both pieces off the main one already.** Their nodes are on pieces of the same metres in city14's tiles,
+  and neither city has a link between the refused joins' ends. city15 changes nothing there.
+
+**The platforms left out** (the station step's list as baked, the same as the dry run's): 20, by STRAY_PLATFORMS:
+
+| station | platforms left out | why |
+|---|---|---|
+| Macdonaldtown | 17: w1442970899, and w1442970902 to w1442970932 (the even ids) | access=private |
+| Central | r17012476 | access=no |
+| Campsie | w401702029 | access=no |
+| Wolli Creek | w1234769337 | drawn under 20 m long |
+
+stations.json's lines go from 424 to 404, all at those four stations: Central 20 → 19, Macdonaldtown 18 → 1,
+Campsie 3 → 2, Wolli Creek 8 → 7. No line is added. Every station keeps at least one: 200 of 200.
+
+**Tile by tile, by id:**
+- 4,337 of the 4,364 p tiles are the same byte for byte; 27 differ.
+- Doors, entries and paid marks: none moved.
+  - No matched link changes any field: no node mark, no paid bit, nothing else.
+  - stations.json's 364 entries keep every node, in the same order.
+  - The only change in stations.json is the platform lines above.
+  - meta.json differs in `v` alone.
+- 20 tiles hold links on one side only:
+
+| tile | where | nearest station | refused joins (laid, gone) | other laid links out | laid links in | mapped lines cut again (out, in) | laid links with a new id and kind |
+|---|---|---|---|---|---|---|---|
+| -27_19 | -33.69168, 150.92400 | Rouse Hill 44 m | 6 | 0 | 4 | 9, 4 | 0 |
+| -26_17 | -33.71316, 150.93513 | Kellyville 43 m | 2 | 0 | 1 | 4, 2 | 0 |
+| -22_8 | -33.79206, 150.97392 | Wentworthville 1682 m | 0 | 0 | 0 | 0, 0 | 3 |
+| -13_2 | -33.84604, 151.07143 | Olympic Park 182 m | 0 | 1 | 5 | 0, 0 | 0 |
+| -3_-8 | -33.93355, 151.18059 | Domestic Airport 22 m | 1 | 0 | 1 | 3, 3 | 0 |
+| -3_7 | -33.79726, 151.18080 | Chatswood 14 m | 13 | 0 | 5 | 14, 7 | 1 |
+| -2_2 | -33.84506, 151.19367 | Waverton 849 m | 4 | 0 | 1 | 4, 2 | 0 |
+| -1_-4 | -33.89773, 151.20038 | Waterloo 34 m | 7 | 0 | 6 | 6, 5 | 0 |
+| -1_-2 | -33.88452, 151.20738 | Central 160 m | 2 | 0 | 2 | 2, 1 | 0 |
+| -1_-1 | -33.87312, 151.20709 | Town Hall 56 m | 13 | 0 | 10 | 28, 18 | 0 |
+| -1_0 | -33.86560, 151.20516 | Wynyard 67 m | 2 | 0 | 2 | 3, 3 | 0 |
+| -1_1 | -33.85967, 151.20270 | Barangaroo 58 m | 5 | 0 | 5 | 10, 8 | 0 |
+| -1_3 | -33.83539, 151.20767 | Victoria Cross 119 m | 2 | 0 | 1 | 3, 3 | 0 |
+| -1_4 | -33.82572, 151.19914 | Crows Nest 9 m | 5 | 0 | 5 | 7, 3 | 0 |
+| 0_-2 | -33.88003, 151.21726 | Kings Cross 769 m | 0 | 0 | 0 | 0, 0 | 3 |
+| 0_-1 | -33.87186, 151.21339 | St James 194 m | 0 | 2 | 2 | 0, 0 | 1 |
+| 0_0 | -33.86166, 151.21141 | Circular Quay 102 m | 0 | 0 | 0 | 0, 0 | 3 |
+| 0_2 | -33.84596, 151.21175 | Milsons Point 11 m | 1 | 0 | 0 | 0, 0 | 0 |
+| 2_-2 | -33.87923, 151.23625 | Edgecliff 8 m | 3 | 0 | 3 | 0, 0 | 0 |
+| 4_-6 | -33.91854, 151.25850 | Bondi Junction 3173 m | 0 | 0 | 0 | 0, 0 | 3 |
+
+- **7 tiles hold the same links with the same fields, in another order** (-14_2, -17_-6, -2_-4, -3_-3, 1_-1, 6_7, 7_7).
+  The only links that change place are 21 laid lines down pedestrian areas (`mall`, mapped 0). A tile's links are
+  written in the order the build lays them, and the refusals shift that order across the city.
+- **The 14 laid links with a new id and kind** are short joins (0.1 to 8.4 m) at six places:
+  - Wentworthville 1.7 km, Kings Cross 0.8 km, Circular Quay 0.1 km, St James 0.2 km and Chatswood;
+  - one 3.2 km from Bondi Junction.
+  - Each keeps its two ends and its length. A link's id is made from the line it is laid from and its points, so a new
+    id on the same points means it is now laid from another line.
+  - At three of the places three such joins meet at one point, and their kinds rotate among them (path, footpath,
+    mall).
+- **Two places change with no refusal near them.** Neither way at Olympic Park has a level tag, so the rule cannot
+  refuse anything there; the nearest refusals are 0.6 km from St James and over 5 km from Olympic Park.
+  - **Olympic Park** (-13_2, beside Dawn Fraser Avenue): city15 adds a second loose join, 6.75 m, beside city14's 7.0 m
+    join from footway w1338749542's end to w1338749548. The pedestrian area's middle line is re-laid through it: city14's
+    74.5 m line becomes 60.6, 14.0 and 14.3 m.
+  - **St James** (0_-1): two laid joins between the same four nodes are paired the other way: 5.9 and 4.5 m become 5.2
+    and 5.2 m.
+  - **A box built around Olympic Park alone** (`paths.py tiles` with a box, the same state) gives city14's links with
+    either code. So the change there comes from a step that reads the whole city, not from the rule acting there. I
+    have not found which step. The dry run gave the same change, so it reproduces.
+- Station doors off the main piece: the same in both cities, Banksia's one and two of Hurstville's six (the corridors
+  gap).
+
+### Melbourne
+
+**As built against the dry run.** The same counts in each pass as the dry run: 11 refused, 1 leaving a piece off the main
+one, 77 laid one storey apart. The links out and in hold every one the dry run found, by their two ends: 34 out (17 laid,
+17 mapped lines cut again) and 21 in. Beyond those, 19 laid links keep their two ends and length but take another id and
+kind.
+
+**The refusals in the tiles.** 10 of the 11 are laid joins city14 has; city15 lacks all 10.
+- **Victoria Gardens:** the one city14 never laid is the join from w1215912554, the level-3 footway inside the outline of
+  Victoria Gardens Shopping Centre, to the level-0 way w1179886711, 22 m away.
+- **Its piece is off the main one in city14 too:** 160.5 m in 5 links. Round 28 wrongly said city14 had this join.
+- city15 changes nothing there.
+
+**The platforms left out:** 3, the same as the dry run's:
+
+| station | platforms left out | why |
+|---|---|---|
+| Lilydale | w1006355697, w1176527716 | train=no |
+| Belgrave | w37784310 | heritage or tourist |
+
+Lines go from 497 to 494: Lilydale 3 → 1, Belgrave 3 → 2. Every station keeps at least one: 215 of 215.
+
+**Tile by tile, by id:**
+- 3,751 of the 3,769 p tiles are the same byte for byte; 18 differ.
+- Doors, entries and paid marks: none moved.
+  - No matched link changes any field.
+  - stations.json's 1,327 entries keep every node.
+  - meta.json differs in `v` alone.
+- 9 tiles hold links on one side only:
+
+| tile | where | nearest station | refused joins (laid, gone) | other laid links out | laid links in | mapped lines cut again (out, in) | laid links with a new id and kind |
+|---|---|---|---|---|---|---|---|
+| -27_-4 | -37.84218, 144.65652 | Tarneit 3523 m | 0 | 2 | 2 | 0, 0 | 3 |
+| -3_15 | -37.67260, 144.93121 | Coolaroo 1354 m | 0 | 2 | 2 | 0, 0 | 1 |
+| -1_-1 | -37.81918, 144.95187 | Southern Cross 99 m | 9 | 0 | 4 | 14, 6 | 0 |
+| 0_-2 | -37.83104, 144.97358 | Flinders Street 1528 m | 0 | 0 | 0 | 0, 0 | 3 |
+| 0_0 | -37.81088, 144.96545 | Melbourne Central 271 m | 1 | 0 | 0 | 2, 1 | 0 |
+| 12_-6 | -37.85969, 145.10979 | Jordanville 1558 m | 0 | 0 | 0 | 0, 0 | 3 |
+| 12_12 | -37.70444, 145.10548 | Greensborough 230 m | 0 | 1 | 2 | 1, 2 | 2 |
+| 33_-26 | -38.04286, 145.34321 | Berwick 374 m | 0 | 0 | 0 | 0, 0 | 6 |
+| 34_-2 | -37.82702, 145.35260 | Mooroolbark 5877 m | 0 | 2 | 2 | 0, 0 | 1 |
+
+- **9 tiles hold the same links with the same fields in another order** (0_1, 3_-2, 4_17, 7_11, 10_12, 14_-11, 15_-11,
+  17_-3, 33_5). As in Sydney, only laid lines down pedestrian areas move: 24 of them.
+- **Places that change with no refusal near them:**
+  - Pairs of laid joins between the same four nodes, paired the other way, as at Sydney's St James:
+    - 3.5 km from Tarneit: 8.9 and 3.2 m become 4.1 and 8.0 m;
+    - 1.4 km from Coolaroo: 1.9 and 1.9 m become 1.7 and 2.1 m;
+    - 5.9 km from Mooroolbark: 4.8 and 5.0 m become 5.4 and 4.3 m.
+  - **230 m from Greensborough:** a mapped footway is cut at a new point 1.7 m along, and the laid joins there are
+    re-laid to it.
+  - The links with a new id and kind only: 1.5 km from Flinders Street, 1.6 km from Jordanville, and 374 m from
+    Berwick (6 links).
+- Station doors off the main piece: the same, Box Hill's one (the corridors gap).
+
+Scratch (`$SP/n32/`):
+- `bake15.sh` and `bake15-<city>.log`: the bake;
+- `cmp32.py`, `cmp32-<city>.out`, `cmp-<city>.pkl`: city15 against city14 by id, and against the dry run;
+- `tiles32.py`, `tiles32-<city>.md`: the tile table;
+- `order32.py`: the tiles that only reorder;
+- `chk32.py`, `chk32-<city>-city1{4,5}.out`: the screen's counts, the platforms left out, and the stranded pieces in
+  city14 and city15;
+- `box-c14/`, `box-c15/`: the box at Olympic Park;
+- `a30ecc65/`, `full30ecc65/`: the archives.
+
+The corridors and the platforms' walkways, asked for after city15, follow in the next section.
