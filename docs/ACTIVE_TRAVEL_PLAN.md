@@ -3431,6 +3431,32 @@ On M's two questions about round twenty-one:
   multipliers. It now takes them from the kept class nearest the site's counted week, compared on the hours it counted,
   so the choice no longer depends on the seed.
 
+**Domestic Airport, read** (11 December 2026, 4:41 pm). N read the map and NSW's aerial tiles (333c5d9).
+- **How riders leave.** The platforms lie three storeys down. A passage one storey down, 122 m long, runs under the car
+  park to stairs and escalators rising into the fronts of Terminals 2 and 3. A lift rises to the station's small
+  head-house among the bays of the open-air P1 car park. P1 east is a covered stair at the car park's east end. All of
+  the station's own ways are on the walking network.
+- **The car park takes two thirds because the price is a straight line in plan.** Both P1 doors stand over the
+  platforms. The terminals' doors cost 38 m and 91 m, though the walks to them are 84 m and 176 m.
+- **The bake can drop walkers storeys at a time with no stair.** A join the bake laid drops three storeys in 9 m from a
+  stub at the platforms' level to P1's head-house. The joiner tells only ground, tunnel and deck apart, not the map's
+  levels. Laid joins between ways two or more storeys apart number 58 in Sydney, at 19 places, 14 of them stations, and
+  12 in Melbourne, nine of them at Southern Cross.
+- **The platforms that serve no rider** are left out by a new rule, STRAY_PLATFORMS. A dry run of the station step on
+  city14 drops exactly the reviewer's 23 and moves no node. But that run gives one node different from city14's
+  stations.json at nine Sydney entries and seven Melbourne ones, with the rule on or off.
+
+Decided:
+1. Both P1 doors stay: Transport for NSW lists the head-house's stairs and lift, and the photograph shows the east stair.
+2. City15 refuses a laid join between flat ways two or more storeys apart, and leaves out the platforms that serve no
+   rider. Joins one storey apart wait until N has looked at them.
+3. Before city15, N traces the one-node differences. A step that does not give back its own output is not yet a step to
+   build on.
+4. Whether a door is priced along the network, through the station's own passages, rather than by a straight line,
+   waits for a measure. On city14 with the cross-storey joins refused, N measures, at every station in both cities, how
+   many doors the network joins to their platforms through the paid side, and how far each walk differs from the
+   straight line. Then I decide whether stations.json carries each door's walked metres.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
