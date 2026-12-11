@@ -3290,6 +3290,36 @@ Checking city13's platforms against the stand-ins, M found three faults in what 
 Bake26 is round twenty on city14, once city14 is confirmed here. City13 rebaked here from an archive of 35bdacb matches
 N's byte for byte in both cities (Sydney d7dee65e03, Melbourne 26c93b1079), and is merged.
 
+**City14, checked** (11 December 2026, 11:19 am). N baked city14 (code 84067c7 and a339d4f, hand-over 4a4ed05: Sydney
+82dc5813c1, Melbourne 9524d42afd). I reran its 412 tests from an archive of a339d4f, and they pass.
+- **The platforms are as the map draws them**, outlines or lines, open or closed. Every train or metro platform a
+  station's own stop area holds is listed: 380 at 186 stations in Sydney, 299 at 127 in Melbourne.
+  - Flinders Street's Platform 14 had been named for the Metro Tunnel's Town Hall, which S does not list. It now goes to
+    Flinders Street, whose stop area holds it.
+  - Martin Place's platform 3 had been given as the walked ways crossing it. It is now its outline.
+  - Wynyard and Olympic Park lose the Metro West platforms that city13 had given them by name.
+- **Doors added:** 20 at 11 stations in Sydney and five at two in Melbourne, each an entrance the map gives a station's
+  own stop area and S's list lacked. They include Martin Place's metro entrances, Wynyard's MetCentre, Melbourne
+  Central's Swanston Street and Southern Cross's two on the Bourke Street Footbridge. Only entrances the map makes a
+  station's are added: lifts and bare doors are not.
+- **Entrances not open** (under construction, disused, proposed or razed) are no doors. On S's lists that is only the
+  three Metro West entrances that city13 had already dropped. Gadigal's two carry both the live tag and the construction
+  one, and are read as open: Gadigal has been open since 2024.
+- Against city13 by id, Sydney's tiles are the same byte for byte. In Melbourne, three link ends at Southern Cross's
+  added footbridge door are newly marked as a station's; nothing else moved.
+
+**Decided on N's questions:**
+- North Sydney's "Greenwood Plaza" entrance, 245 m from its platforms and 211 m from Victoria Cross's, stays with North
+  Sydney, whose stop area holds it. At that distance it will take few walks.
+- Entrances on corridors alone (Parramatta's Westfield exit, Melbourne Central's Elizabeth Street and Shopping Centre,
+  Parliament's Lonsdale St) stay out, with the corridors gap.
+- Bare doors the map gives no entrance's role stay out.
+- N says in its next hand-over whether each stop area that has no station on S's list lies beyond the bake's edge or is
+  missing from that list. Those areas are Richmond, Cowan, Menangle, Menangle Park and Mount Victoria in Sydney, and
+  Officer, Sunbury and West Tarneit in Melbourne. An open station inside the bake with no riders is a gap to mend.
+
+City14 is rebaking here from an archive of a339d4f. Bake26 starts once it is confirmed.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
