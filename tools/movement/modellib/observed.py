@@ -219,7 +219,8 @@ def holds(y, p, c, within=None):
 def groups_of(every, room, need=None):
     """The sites that share a class, from every counted site's profile (`every`: [{'y', 'H', 'mode'}]), at most `room`
     groups that need a class (a group needs one if a member does, `need`, each site's flag; every site if None): each its
-    own while there is room; else the closest pairs of one mode by their profiles (`features`; ties by their order) join
+    own while there is room; else the closest pairs of one mode and one kind, in a park or not (`park`, model.observe;
+    the orchestrator's decision on round twenty-one, plan f1841c9), by their profiles (`features`; ties by their order) join
     while the class their groups would share holds every member (`holds`), then, if there is still too little room, the
     closest join all the same; they stop as soon as the groups that need a class fit the room (the orchestrator's mend 3,
     9 December 2026: counted over every site's group, the joins went on past what the room asked). Returns (each site's
@@ -229,8 +230,8 @@ def groups_of(every, room, need=None):
     needs = {q: bool(v) for q, v in enumerate([True] * n if need is None else need)}
     count = sum(needs.values())
     if count > room:
-        F = features(P); mode = np.array([e['mode'] for e in every], object)
-        i, j = np.triu_indices(n, 1); same = mode[i] == mode[j]; i, j = i[same], j[same]
+        F = features(P); mode = np.array([e['mode'] for e in every], object); park = np.array([bool(e.get('park')) for e in every])
+        i, j = np.triu_indices(n, 1); same = (mode[i] == mode[j]) & (park[i] == park[j]); i, j = i[same], j[same]
         d = np.sqrt(((F[i] - F[j]) ** 2).sum(1)); o = np.lexsort((j, i, d)); i, j = i[o], j[o]
         for strict in (True, False):
             for a, b in zip(i.tolist(), j.tolist()):

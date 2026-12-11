@@ -6867,3 +6867,26 @@ class RoundTwentyOne(unittest.TestCase):
             M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
                         NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
         self.assertEqual(len(seen), 1); np.testing.assert_allclose(seen[0], [0.0, 1.0])
+
+    def test_a_site_in_a_park_never_shares_a_class_with_one_that_is_not(self):
+        """The orchestrator's decision on the park rule (plan f1841c9), 1: Melbourne's classes are used up, and Royal Park's
+        riders shared a class with Exhibition Street's, Princes Walk's with Yarra Promenade West's, each taking the park
+        site's word. The closest pairs join within each kind, in a park or not; two seeds, whose model hours differ, find
+        the same groups."""
+        from modellib import observed as O
+        every = Observed.sites(Observed('test_the_page_holds_the_count_or_the_link_is_tied'))           # three pairs alike: (0, 1), (2, 3), (4, 5)
+        for q, e in enumerate(every): e['park'] = q == 2
+        lab0, _ = O.groups_of([dict(e, park=False) for e in every], room=4)
+        self.assertEqual(lab0[2], lab0[3])                                                   # without the kinds, 2 and 3 are a pair
+        got = []
+        for seed in (1, 2):
+            H = np.random.default_rng(seed).uniform(0.5, 2.0, (6, 3, 24))
+            ev = [dict(e, H=H[q]) for q, e in enumerate(every)]
+            for room in (4, 3):
+                lab, _ = O.groups_of(ev, room=room)
+                self.assertEqual(len(set(lab.tolist())), room)
+                self.assertTrue(all(every[a]['park'] == every[b]['park'] for a in range(6) for b in range(6) if lab[a] == lab[b]))
+                self.assertEqual([q for q in range(6) if lab[q] == lab[2]], [2])          # the park's site keeps a class of its own
+                got.append(lab.tolist())
+        self.assertEqual(got[:2], got[2:])
+        self.assertEqual(got[0][0], got[0][1]); self.assertEqual(got[0][4], got[0][5])        # the next closest join instead
