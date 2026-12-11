@@ -3423,6 +3423,14 @@ Decided:
    where the station meets the street. In its next city N drops the platforms that serve no rider, with nothing baked
    for that alone.
 
+On M's two questions about round twenty-one:
+- The chain ends by rewriting seed 2 from its cached loads as well, so both seeds' pages take the pair's kilometres and
+  stay identical.
+- A counted site's own class took its weather, tide, daylight and children from the class its first link fell in on
+  that seed. That flipped four classes in Melbourne and six in Sydney, and a visitor's browser reads their rain
+  multipliers. It now takes them from the kept class nearest the site's counted week, compared on the hours it counted,
+  so the choice no longer depends on the seed.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
