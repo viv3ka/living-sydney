@@ -3540,6 +3540,64 @@ level, not its third.
 
 N's branch is merged to a978556. Bake27 starts now: round twenty-one on city15, both seeds afresh, in both cities.
 
+**The corridors and the platforms' walkways measured** (11 December 2026, 8:34 pm). N measured both on city15, read only
+(hand-over cecb95d). The corridors' bakes came from a copy of 30ecc65 changed in one line, which puts `highway=corridor`
+and `highway=elevator` into the walking network with the footways' class unless the way is also a railway. I read the
+change against the archive and the headline figures against N's scratch.
+- **Walking the map's corridors and lifts** adds 25.2 km in Sydney and 60.1 km in Melbourne, and the main piece grows
+  by 24.0 and 69.9 km.
+  - Every door the corridors gap kept from its platforms is joined: Sydney's doors with no path go from 10 to 2
+    (Banksia, the missing way; Linden, the platform's walkway).
+  - Hurstville's two doors and Box Hill's one come onto the main piece.
+  - Dandenong's doors walk 23, 57 and 86 m instead of 723, 690 and 661. Hurstville, Martin Place, Redfern, Richmond
+    and Victoria Park no longer have doors that meet only far away.
+  - 16 doors in Sydney and 14 in Melbourne walk further, mostly because the walk now goes down the mapped passages to
+    deep platforms instead of a laid join from the street above. Martin Place's walk becomes 118 m instead of 4 m, and
+    Melbourne Central's 92 m instead of 6 m. Most of these longer walks are the truer ones.
+  - Three cases are not yet explained: Parliament's door n1128383762, whose escalator passage is still not joined;
+    Parramatta's two doors, whose 7 m passage at level -1 drops off the walk; and Campbelltown, where a footbridge 5 m
+    off the line is not taken.
+- **Where the corridors lead.** In Sydney 10.9 km of them are in 38 shopping centres and 5.1 km in 20 stations; in
+  Melbourne 37.2 km in 92 centres and 7.0 km in 19 stations. The map gives hours for 16 centres in each city and for no
+  station.
+- **A walkway along each platform** joins Linden's door (56 m) and its two doors to each other (158 m instead of a
+  20.6 km road round). Bonbeach's and Edithvale's doors walk 11 to 48 m instead of 131 to 154. With both measures,
+  Sydney's pairs of doors that meet only far away fall from 23 to 8, and Melbourne's from 25 to 7. Six doors now walk
+  0 m because a laid link at ground meets the platform: Penrith, Rhodes, Ashfield, Erskineville, Huntingdale and Prahran.
+  That is right only if each door really is on its platform.
+- **Where the map draws no crossing.** Bonbeach, Edithvale, Flemington Racecourse, Gardiner and Riversdale have doors
+  either side of the tracks with no bridge or subway mapped within 80 m.
+
+Decided:
+1. City16 walks the map's corridors and lifts and a walkway along each platform, each built into the bake behind its
+   own switch with tests, as the storey rule was.
+   - Corridors and lifts that are also railways stay out.
+   - `access=permit` (Sydney Airport's side beyond passport control) and `access=residents` are refused;
+     `access=customers` and `access=permissive` are walked.
+   - The walkways keep the measure's height test, so a stair's top or a footbridge does not land on a platform.
+2. Before baking, N traces the cases that bear on a door's walk:
+   - Parliament n1128383762's escalator passage;
+   - Parramatta's two doors at level -1;
+   - Campbelltown's footbridge w1007515100;
+   - the six doors that walk 0 m.
+   N mends what the build gets wrong and reports what the map draws. Sydney's cases are read against NSW's aerial tiles,
+   Melbourne's against the map alone.
+3. The bake writes, for each walked corridor, the place it belongs to, one building to a place: three Bunnings buildings
+   are three places, not one name. It also writes a small table of each place's kind, its mapped hours where it has
+   them, and where it has none. The bake does not decide when a place shuts.
+4. Whether the walk shuts corridors at night waits for a measure. On city16's first bake, M measures, read only, how
+   much of each hour's walking crosses a corridor whose place would be shut under N's rules, and what a separate night
+   network would cost to run. Under those rules a station keeps its corridors open from first train to last, a centre
+   keeps its mapped hours or else the commonest mapped pattern (marked assumed), airports and hospitals stay open, and
+   other buildings shut from 10 pm to 6 am. Until I decide, city16's corridors are open at every hour. No walking tile
+   is live, so nobody sees them before then.
+5. The station step writes each door's walked metres beside its straight line in stations.json. Doors stay priced by
+   the straight line until M measures pricing by walked metres on city16 against the counts.
+6. Bonbeach, Edithvale, Flemington Racecourse, Gardiner and Riversdale are walked as the map draws them and stay on the
+   list of gaps. No open aerial source for Victoria is in hand to say whether a crossing is missing.
+7. Bake27 on city15 goes on and goes to review. City16 follows: N's bake, my rebake from an archive, then bake28 with
+   M's two measures.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
