@@ -29,6 +29,15 @@ the record.
 
 ## In short
 
+Round twenty-one is built on the branch, nothing baked. `bake26`'s `parameters.json` keeps Sydney at 0.8. "More" or
+"fewer" than the survey and the kilometres' words now take the two seeds' means, the kilometres by a fourth step in a
+bake's chain: seed 2 written again from its cached loads, without `--parameters`. A class of its own for a counted
+site takes its weather, tidal, daylight and children from the kept class nearest its counted hours; on `bake26`'s loads
+that gives every site the same base on both seeds, and another base to 131 of Melbourne's 183 such classes and 75 of
+Sydney's 114, another weather word to 51 in each. `platform_shape` refuses a platform it cannot read, naming the
+station; the middle's reader says only the metropolitan trains' feed gives platform codes; the report's clause scale is
+to four places. `parameters.json` differs from `bake26`'s in three source strings.
+
 The rule for an entry holding two feeds (plan 45b5b76) is measured on `bake26`'s loads, nothing built. Melbourne's
 riders split by feed, its counts giving each train's mode; Sydney's do not, Transport for NSW counting each shared
 station's gates once and the ROAM giving only loads in bands of twenty. Each line's platforms are the ROAM's in Sydney;
@@ -395,6 +404,367 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round twenty-one: `bake26`'s figure kept, the pair's median and kilometres, a counted class's base from its counts
+
+The orchestrator's round twenty-one (11 December 2026, after the review of round twenty and `bake26`, plan 2fc37f2:
+the review's findings 6 and 7, with its decisions on the kilometres and the weather word the same day), on the branch
+from d554345. Nothing is baked: item 3's measure runs the week from `bake26`'s cached loads and stops before anything is
+written. Each change came with its tests, which failed on the commit before it (`d42/red21-*.out`).
+
+**1. `bake26`'s `parameters.json` (d0580ad).** The code copy's file after `bake26`'s chain, so that Sydney's kept figure
+is 0.8 (the orchestrator's decision, plan 45b5b76): seed 2's but for `pullUnder`'s `written`, [1, 2] in each city, since
+seed 1's write closed the pair. Sydney's 0.8 stands on its seeds' 0.794 and 0.782 (mean 0.788), Melbourne's 1.6 on 1.534
+and 1.539; each seed's centre scale is beside its figure. The tests that read the branch's figures now read `bake26`'s.
+
+**2. "More" or "fewer" from the pair (f808f54).** Each seed records its laid form's median ratio at the sites left out
+beside its figure and centre scale (`laidMedian`, to three places, as the fit gives it), and the sentence judges "more"
+or "fewer" people on foot than the survey on the mean of the first two seeds' (`surveyMedian` in the report, beside
+`surveyMedianFrom`), as the figure and the clause are. With one seed, or one recorded without it, the run's own decides:
+`bake26`'s seeds were recorded before the median was, so the next bake's pair is the first to have it. On `bake26`
+Sydney's seeds found 0.702 and 0.696, Melbourne's 0.45 and 0.452, far from the turn at 1. `FIGURE_SRC` now says what
+the seeds hold.
+
+**2, continued: the kilometres from the pair (3a0164d), and the chain's fourth step.** The ratio of the model's walking
+kilometres to the survey's is made at the write, after both fits, so the second seed's first write cannot have the first
+seed's. Each write now records its own ratio, to three places, on its seed's record of the bake beside its figure
+(`kmRatio`, `params.record_km`, only where that record is on the same key), and takes the mean of its own and the other
+seed's where that is recorded (`model.km_pair`: the report's `km.sentenceRatio`, beside `sentenceRatioFrom`), else its
+own; the words and their check read it (`km_ratio`). On `bake26` Melbourne's seeds found 2.035 and 2.038 ("twice"; the
+words turn at 2.05) and Sydney's 1.615 and 1.612 ("1.6 times"), so the mean says what each said; two seeds astride a
+turn would now say the same.
+
+On the orchestrator's decision (a), a bake's chain now has four steps a city, and `d42/chain42.sh CODE BAKE PRISTINE
+"CITY ..."` runs them in this order, each into a fresh `cp -cR` clone of the city folder:
+
+1. seed 1 `--stage fit --parameters` (BAKE-fit): fits, and records seed 1's figure, scale, median and pulls;
+2. seed 2 `--stage all --parameters` (BAKE-seed2-first): judges the kept figure and writes; its page takes its own
+   kilometres, and records them;
+3. seed 1 `--stage all` without `--parameters` (BAKE), from its cached loads: its page takes the pair's kilometres, and
+   records its own;
+4. seed 2 `--stage all` without `--parameters` (BAKE-seed2), from its cached loads: its page takes the pair's
+   kilometres. This step is new; step 2's page is superseded by it.
+
+Pages 3 and 4 are the pair, identical in their words. Step 4 runs as step 3 does (on `bake26`, seed 1 from its cached
+loads took 355 s in Melbourne and 191 s in Sydney). The run names step 4 where it refuses seed 1 with `--parameters`
+past the fit.
+
+The councils stay each seed's own. They are the councils of the fit's sites that the scale is fitted to (`fit_councils`
+over `fit.in_scale`: the sites in the fit, less those where the whole model at scale one lays under a fiftieth of the
+count, `fitNextToNothing`). The fiftieth is judged on each seed's own loads, so a site near it may be in the fit on one
+seed and out on the other; a council whose every fit site is such a site would be named on one page and not the other.
+On `bake26` both seeds' fits hold the same councils: in Sydney the City of Sydney (109 sites), Inner West (4) and
+Woollahra (1), so that Woollahra's one site, or Inner West's four together, falling under the fiftieth on one seed would
+turn "two other councils" into "one other council" on that page; in Melbourne the City of Melbourne alone (120 sites).
+
+**3. A counted class's base (dfcb2b9).** A walking or riding class's `weather` is the row of the weather multipliers it
+takes (`commute`, `utility` or `recreation`; `parameters.json`'s `weather`), and the browser draws by it
+(`web/src/engine/people-plan.ts`): the people on the class's links in rain take the row's multiplier (recreation 0.87,
+0.58 and 0.41 from 0.1, 0.5 and 2 mm an hour, commute and utility 0.93, 0.77 and 0.65), and its runners' share is the
+row's (commute 0.03, utility 0.02, recreation 0.12). A class kept from the named bake (`week.KEPT`) keeps its word on
+every seed. A class of its own for a counted site took its weather, tidal, daylight, children and scooter from its first
+link's class on the seed's week, so four of Melbourne's classes and six of Sydney's differed in their word between
+`bake26`'s two seeds (`d42/weather42.out`).
+
+On the orchestrator's decision, the base is now the kept class of the mode nearest the site's counted hours, compared
+on those hours alone (`observed.counted_distance`, `nearest_class`): on each kind of day with two or more hours
+counted, the class's shares of those hours against the count's, weighed four times as the clustering weighs shares;
+and on each weekend day counted beside the weekday, the class's weekend over its weekday (its level times its shares of
+the hours counted) against the count's, as half the log, as the clustering weighs levels. The lower index wins a tie.
+It reads the counts and the kept classes alone, so every seed gives a site the same base, in both cities. A test runs
+`observe` on two seeds whose weeks put the site's first link in different kept classes and finds the same base; the
+report names each class's base, the site it was found for and how (`observedCheck.ownBases`).
+
+The distance needs two hours counted on one kind of day, or a weekend day beside the weekday, and a count above nought.
+On `bake26` no waiting site lacks them: each of Melbourne's 210 counted every hour of every kind of day, and each of
+Sydney's 114 counted 18 hours of each (the survey's 111) or all 24 (the three hourly counters). For a site that did
+lack them I would use, and the code now uses, the kept class nearest most often among the counted sites of its mode
+and source, the lower index on a tie, else the mode's first: it too reads only the counts and the kept classes.
+
+**Measured on `bake26`** (`d42/measure42.sh`, `d42/py/base42.py`, read by `base42report.py` and `base42table.py`): the
+week from `bake26`'s cached loads, in a measure root of its own (a git archive of dfcb2b9, its `.geo` set up as
+`bake26`'s code copy was, the model folder cloned from it), with the code digest set to `bake26`'s so that the run takes
+`bake26`'s pair, stopped at `place_own` before anything is written; 184 s a seed in Sydney, 345 s in Melbourne. The
+base each class took on `bake26`'s seed 1 page is the kept class whose tidal, daylight, weather, children and scooter
+it carries, one for every class; the measure's old rule gives the same base wherever a site's name tells its class
+(173 of Melbourne's 183 classes, all 114 of Sydney's), so the measure is `bake26`'s seed 1.
+
+- **Sydney:** 75 of 114 classes of their own take another base, and 51 another word: utility to commute 35, commute
+  to utility 14, recreation to commute 2. On both seeds each of the 114 sites takes the same base (by the old rule,
+  98 did), and so each class the same word.
+- **Melbourne:** 131 of 183 (152 walking, 31 riding) take another base, and 51 another word: utility to commute 29,
+  commute to utility 10, recreation to utility 7, recreation to commute 3, commute to recreation 2; seven of the 51 are
+  riding classes. On both seeds each of the 210 waiting sites takes the same base (by the old rule, 186 did), and each
+  of the 183 classes the same word.
+
+What a visitor's browser then reads, by the word: walking's commute and utility take the same rain multipliers (0.93,
+0.77, 0.65), so the 85 walking classes moving between them change only the runners' share (61 from 0.02 to 0.03, 24 from
+0.03 to 0.02); the nine leaving recreation take 0.93, 0.77 and 0.65 for 0.87, 0.58 and 0.41, and 0.03 or 0.02 runners
+for 0.12; the one entering it the reverse. Riding's rain is the same in every row (0.79 light, 0.54 heavy); its word
+changes its wind (commute and utility 0.79 to 0.89, recreation 0.71 to 0.84) and holiday multipliers (commute 0.25,
+recreation 1.37). Every class that takes another base takes that base's tidal, daylight and children (walking) or
+scooter (riding), whether its word changes or not. The table of every class that takes another base closes this
+section.
+
+These are far more than the ten classes whose word differed between the seeds: the old rule's base was the class the
+model's week put the first link in, and the new one is the class the counts look like, which in Sydney is decided mostly
+by the weekend (its commute and utility classes differ chiefly in their weekend levels: `walk.commute.08`, a
+commute-shaped weekday with a weekend level near one, is now the base of 31 Sydney sites).
+
+**4. The middle's reader says what it reads (ae8199e).** The timetable's regional feed (folder 1 of `ptv-gtfs.zip`) has
+no `platform_code` column, so every platform's middle in Melbourne is the metropolitan trains' (750 coded stops of
+2,873), and a station only V/Line serves has none. The reader is unchanged; its words, and the price's source in
+`parameters.json` (`model.doorPrice.src`), now say so:
+
+- old: (ptv-gtfs, the regional and metropolitan trains' platforms by their codes; CC BY 4.0)
+- new: (ptv-gtfs, the platforms by their codes, which only its metropolitan trains' feed gives, so that a station only
+  V/Line serves has none; CC BY 4.0)
+
+**5. `platform_shape` refuses, naming the station (f154e0f).** A platform it cannot read as [east, north] pairs (an odd
+count of numbers, a point of one number or of three), a number that is not finite (NaN, infinity, a null read as NaN),
+or an outline that crosses itself (a closed list whose ring is not simple) stops the run with the station's name and
+the stop's id, and which of its platforms. Every platform list of `city14`, 497 at 215 stations in Melbourne and 424 at
+200 in Sydney, reads to the same geometry as before, byte for byte (`d42/shapes42.out`).
+
+**6. The report's `clauseScale` to four places (4ad491a).** The pair's mean, and a seed's own where it has no pair, as
+each seed's scale is recorded: `bake26`'s Sydney would read 1.2014, not 1.2013500000000001.
+
+**`parameters.json` against `bake26`'s.** Three strings differ, and nothing else: `model.doorPrice.src` (item 4, as
+above) and `model.sentenceFigure.{melbourne,sydney}.src`, whose last clause now reads "seeds holds each seed's own
+figure on the latest network, with its centre scale (from round twenty), its laid form's median and, once it is written,
+its walking kilometres over the survey's (from round twenty-one), on whose means the clause, "more" or "fewer" than the
+survey and the kilometres' words are judged; lastBake the figure that last judged the kept one". No seed's record has a
+`kmRatio` yet: the next bake's steps 2 to 4 write them. The pair's key reads the file's settings, which are the same
+(digest ace653cfef28 on both): the branch's inputs digests are those `bake26`'s seeds recorded (Melbourne 88742e82a66b,
+Sydney 93e7ccc46d42). `validate.ts` passes the file.
+
+**The tests.** 339 pass from a `git archive` of 3a0164d, the last code commit (`d42/suite-code21.out`, 93 s): the ten
+of `RoundTwentyOne` are new, and the pins that read the branch's figures now read `bake26`'s. Each item's tests failed
+on the commit before it: item 1's pins on d554345 (`red21-1.out`), item 5's on d0580ad (`red21-5.out`), item 6's on
+f154e0f (`red21-6.out`), item 4's on 4ad491a (`red21-4.out`), the median's on ae8199e (`red21-2m.out`), and item 3's
+and the kilometres' on f808f54 (`red21-3.out`, `red21-2km.out`). Item 3 gave two older tests of `observe` a Table's
+sites, which it now reads for each site's source and name.
+
+**The classes that take another base** (item 3; `d42/base42-table.md`; the rain multipliers and the runners' share as
+`bake26`'s base gives them, then the new base's where they differ; runners are walking's alone).
+
+**Melbourne.** 131 of 183 classes of their own take another base; the weather word commute → recreation 2; commute →
+utility 10; recreation → commute 3; recreation → utility 7; utility → commute 29; unchanged in 80.
+
+| class | counted site | base, bake26 seed 1 | base, new | rain multipliers (walking: 0.1–0.5, 0.5–2, over 2 mm an hour; riding: light, heavy) | runners |
+|---|---|---|---|---|---|
+| walk.counted.02 | Victoria Point | walk.commute.10 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.05 | La Trobe St- William St (South) | walk.commute.10 | walk.commute.15 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.06 | Docklands Waterfront City Building Side | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.07 | 114 Flinders Street Car Park Footpath | walk.utility.37 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.08 | New Quay | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.09 | Birrarung Marr East - Batman Ave Bridge Entry | walk.utility.12 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.10 | I-Hub 892 Bourke Street | walk.utility.37 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.11 | I-Hub Corner of King Street and Flinders Street (2-6 King) | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.12 | I-Hub Corner of King Street and Latrobe Street (317-335 King) | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.13 | I-Hub Southern Cross Station - Lonsdale Street Entrance - South | walk.utility.37 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.14 | I-Hub Southern Cross Station - Bourke Street Entrance - North | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.15 | I-Hub Southern Cross Station - Bourke Street Entrance - South | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.16 | COM Pole 1120 - Towards the City, Near Federation Square Bridge | walk.utility.09 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.17 | COM Pole 2353 - Towards the city, NAB Building | walk.utility.04 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.18 | COM Pole 1647 - Sandridge Bridge Signal Box | walk.utility.25 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.20 | COM Pole 2837 - Boyd Park | walk.utility.12 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.21 | Awning of Nationwide Parking 474 Flinders Street | walk.utility.01 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.22 | Hamer Hall Entrance (COM Pole 1584) | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.24 | Birrarung Marr - COM - Pole 1109 | walk.utility.25 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.26 | I-Hub 526 La Trobe Street (Footpath) | walk.commute.18 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.27 | 475 Spencer Street | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.28 | 484 Spencer Street | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.29 | I-Hub 526 La Trobe Street (Crossing) | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.30 | Collins Place (South) | walk.commute.32 | walk.commute.29 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.32 | Pumping Station No.2, 330 Macaulay Road | walk.utility.01 | walk.commute.18 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.33 | 368 Elizabeth Street | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.34 | 163 King Street | walk.utility.02 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.35 | 124 Elizabeth Street | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.36 | 197 Elizabeth Street | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.37 | RMIT Building 22 - 330 Swanston Street | walk.commute.10 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.38 | RMIT Building 51 - 80-92 Victoria Street | walk.commute.29 | walk.commute.27 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.40 | Bourke Street Mall (South) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.41 | Chinatown-Lt Bourke St (South) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.42 | Flinders Underpass - Walkway | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.43 | 155-161 Russell Street | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.46 | Melbourne Convention Exhibition Centre | walk.utility.25 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.47 | QV Market-Peel St | walk.utility.02 | walk.utility.09 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.49 | Melbourne Central | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.50 | Lonsdale St (South) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.51 | Lygon St (West) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.52 | Southbank Promenade | walk.utility.14 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.53 | Queen St (West) | walk.utility.37 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.55 | Alfred Place | walk.utility.04 | walk.commute.29 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.56 | Town Hall (West) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.58 | Flinders La-Swanston St (West) | walk.commute.10 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.59 | Grattan St-Swanston St (West) | walk.commute.38 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.61 | Little Collins St-Swanston St (East) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.63 | QVM-Queen St (East) | walk.utility.02 | walk.utility.09 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.64 | Princes Bridge | walk.utility.37 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.65 | Faraday St-Lygon St (West) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.66 | QVM-Franklin St (North) | walk.recreation.48 | walk.utility.40 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.67 | Elizabeth St-Lonsdale St (South) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.69 | Lincoln-Swanston (West) | walk.commute.43 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.70 | Lonsdale St - Elizabeth St (North) | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.72 | Building 80 RMIT | walk.commute.10 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.74 | 231 Bourke St | walk.utility.02 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.75 | QV2 Apartments, 300 Swanston Street | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.76 | Flinders Ln -Degraves St (Crossing) | walk.utility.37 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.77 | Errol Street (East) | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.78 | Westwood Place | walk.utility.04 | walk.commute.38 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.80 | Spring St- Flinders st (West) | walk.commute.10 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.81 | Macaulay Rd- Bellair St | walk.utility.01 | walk.utility.46 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.82 | Harbour Esplanade (West) - Pedestrian path | walk.utility.46 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.83 | Webb Bridge | walk.utility.14 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.84 | Queensberry St - Errol St (South) | walk.utility.40 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.85 | Errol St (West) | walk.utility.02 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.87 | Southbank Promenade | walk.utility.14 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.89 | Royal Park, East | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.90 | Royal Park, West | walk.recreation.48 | walk.utility.09 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.91 | Queens Bridge St, Path | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.92 | Royal Park, path, 1 | walk.commute.38 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.93 | Royal Park, path, 3 | walk.recreation.03 | walk.recreation.42 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.94 | Royal Park, path, 2and4 | walk.commute.34 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.95 | William St, Crossing | walk.commute.33 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.96 | ICR Trail, path, north, arm | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.97 | Vic Harbour Promenade, path | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.99 | Yarra Promenade East, Path | walk.utility.02 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.100 | Grattan St, path | walk.commute.29 | walk.commute.27 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.101 | Boathouse Dr, path | walk.commute.34 | walk.recreation.48 | 0.93, 0.77, 0.65 → 0.87, 0.58, 0.41 | 0.03 → 0.12 |
+| walk.counted.102 | Boathouse Dr, path | walk.recreation.03 | walk.utility.09 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.103 | Docklands, path | walk.utility.04 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.104 | Swanston St, path, LHS | walk.utility.37 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.105 | Swanston St, path, steps | walk.utility.01 | walk.commute.15 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.106 | Swanston St, path, RHS | walk.utility.04 | walk.commute.15 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.107 | Arden Station, path, split1 | walk.commute.10 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.108 | Arden Station, path, steps | walk.utility.01 | walk.commute.10 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.109 | Royal Parade, path, LHS | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.110 | Royal Parade, path, RHS | walk.recreation.48 | walk.recreation.03 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.111 | Albert St, corssing, west | walk.utility.02 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.112 | Claredon St, crossing, north | walk.utility.04 | walk.commute.33 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.113 | Albert St, corssing, west | walk.utility.04 | walk.commute.43 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.114 | Swanston St, crossing, bot | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.115 | Flinders St, crossing, LHS | walk.utility.12 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.116 | Swanston St, crossing, top | walk.utility.02 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.117 | Flinders St, crossing, RHS | walk.utility.37 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.118 | Grattan St, crossing, LHS | walk.commute.38 | walk.commute.29 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.121 | Collins St, path | walk.utility.37 | walk.utility.26 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.123 | Arts Centre, path | walk.utility.40 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.124 | Swanston St, crossing, south | walk.utility.26 | walk.utility.04 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.125 | Franklin St, crossing, west | walk.utility.37 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.126 | Man With The Donkey, path, north | walk.utility.12 | walk.utility.09 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.127 | Garden Courtyard, path, LHS | walk.utility.25 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.128 | Garden Courtyard, path, northwest | walk.utility.01 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.129 | Garden Courtyard, path, north | walk.utility.25 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.130 | Legacy Garden Of Aprecciation, path, northwest | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.131 | Legacy Garden Of Aprecciation, path, northeast | walk.recreation.03 | walk.utility.02 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.02 |
+| walk.counted.132 | Legacy Garden Of Aprecciation, path, LHS | walk.utility.25 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.134 | Man With The Donkey, path, entrance | walk.utility.01 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.136 | Rathdowne St, path, LHS, bn003 1 | walk.commute.29 | walk.utility.05 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.137 | Rathdowne St, path, RHS | walk.utility.12 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.138 | Victoria St, crossing | walk.utility.37 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.140 | St Kilda Rd, path, north | walk.utility.40 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.141 | St Kilda Rd, path, south | walk.utility.40 | walk.commute.43 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.142 | Flinders Ln, crossing | walk.utility.37 | walk.utility.12 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.143 | Flinders Ln | walk.utility.37 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.144 | Leveson St, crossing | walk.utility.12 | walk.commute.45 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.145 | Leveson St, path, RHS | walk.utility.37 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.146 | Grattan St, path | walk.utility.04 | walk.commute.27 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.148 | Berwick Village, West End of Blackburne Square: West End of Blackburne Square | walk.commute.45 | walk.utility.14 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.150 | Berwick Village, Middle section of High Street North (Westpac Bank): Middle section of High Street (North) | walk.utility.37 | walk.utility.40 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.151 | Berwick Village, Middle of High Street North (Comm Bank): Middle of High Street North | walk.utility.37 | walk.commute.34 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.152 | Narre Warren Village, Rebound Ct South Side: People moving from Rebound Ct toward Webb street | walk.utility.05 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| ride.counted.155 | Queens Bridge St, 3 count lines (road, cycle lane, path) | ride.utility.24 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.160 | Boathouse Dr, 2 count lines (road, path) | ride.recreation.02 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.161 | Boathouse Dr, 3 count lines (road, path, road) | ride.recreation.02 | ride.recreation.16 | 0.79, 0.54 | – |
+| ride.counted.166 | Spencer St, 2 count lines (road, road) | ride.recreation.16 | ride.commute.08 | 0.79, 0.54 | – |
+| ride.counted.168 | Macaulay St, 2 count lines (cycle lane, road) | ride.recreation.10 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.169 | Stubbs St, road | ride.utility.03 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.172 | Elizabeth St, 2 count lines (path, road) | ride.utility.19 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.178 | Cycle Ln | ride.commute.08 | ride.recreation.18 | 0.79, 0.54 | – |
+| ride.counted.179 | Domain Rd, 2 count lines (path, road) | ride.recreation.16 | ride.recreation.15 | 0.79, 0.54 | – |
+
+**Sydney.** 75 of 114 classes of their own take another base; the weather word commute → utility 14; recreation →
+commute 2; utility → commute 35; unchanged in 24.
+
+| class | counted site | base, bake26 seed 1 | base, new | rain multipliers (walking: 0.1–0.5, 0.5–2, over 2 mm an hour; riding: light, heavy) | runners |
+|---|---|---|---|---|---|
+| walk.counted.01 | Harris Street, Between Allen Street and Fig Street | walk.utility.11 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.02 | O'Riordan Street, Between Johnson Street and Botany Road | walk.utility.02 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.03 | George Street, Between Market Street and Park Street | walk.commute.08 | walk.utility.39 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.05 | George Street, Intersection of George Street and Wynyard Street | walk.commute.17 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.07 | Martin Place, Between Castlereagh Street and Pitt Street | walk.commute.17 | walk.commute.48 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.08 | Cowper Wharf Road, Between Bourke Street and Dowling Street | walk.utility.39 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.09 | Bent Street, South side, between Macquarie Street and Phillip Street | walk.commute.17 | walk.commute.35 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.10 | Harris Street, Between John Street and Miller Street | walk.utility.24 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.11 | St James Road, North side, between Hospital Road and Macquarie Street | walk.commute.30 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.12 | Elizabeth Street, West side, between Redfern Street and Phillip Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.13 | Craigend Road, South side, between Nimrod Street and Surry Street | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.14 | Sydney Park, Sydney Park | walk.recreation.10 | walk.recreation.12 | 0.87, 0.58, 0.41 | 0.12 |
+| walk.counted.15 | Hyde Park, Near corner of Park Street and Elizabeth Street | walk.utility.27 | walk.utility.25 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.18 | Margaret Street, Between George Street and Carrington Street | walk.commute.21 | walk.commute.17 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.19 | Redfern Street, Between Pitt Street and Chalmers Street | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.21 | York Street, Between Barrack Street and King Street | walk.commute.17 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.23 | Redfern Street, Between Renwick Street and Cope Street | walk.commute.30 | walk.utility.27 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.24 | Redfern Street, Between George Street and Pitt Street | walk.utility.27 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.25 | Cleveland Street, Between Bourke Street and South Dowling Street | walk.utility.39 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.27 | Cleveland Street, Between Wilton Street and Riley Street | walk.utility.25 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.30 | Botany Road, Between Bourke Street and Hansard Street | walk.commute.30 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.32 | Darlinghust Road, Between Baroda Street and Barncleuth Square | walk.utility.47 | walk.utility.01 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.33 | Victoria Street, Between Challis Avenue and Hughes Street | walk.commute.35 | walk.utility.03 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.35 | Burton Street, Between Darley Street and Forbes Street | walk.utility.25 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.36 | Victoria Street, Between Craigend Street and Surrey Street | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.37 | Darlinghurst Road, Between Farrell Avenue and Tewkesbury Avenue | walk.utility.39 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.43 | George Street, Between Martin Place and King Street | walk.utility.27 | walk.utility.44 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.46 | King Street, Between George Street and Pitt Street Mall | walk.utility.27 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.49 | George Street, Between King Street and Market Street | walk.utility.27 | walk.utility.39 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.51 | William Street, Between Crown Street and Palmer Street | walk.commute.30 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.52 | Druitt Street, Between Clarence Street and York Street | walk.commute.29 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.56 | George Street, Between Barlow Street and Hay Street | walk.commute.08 | walk.utility.27 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.57 | Hay Street, Between Parker Lane and Parker Street | walk.utility.11 | walk.utility.27 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.58 | Pitt Street Mall, Between King Street and Market Street | walk.utility.27 | walk.utility.44 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.59 | Elizabeth Street, Between King Street and Market Street | walk.commute.17 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.60 | City Road, Between Carillon Avenue and Forbes Street | walk.utility.02 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.61 | Park Street, Between Castlereagh Street and Elizabeth Street | walk.commute.30 | walk.utility.27 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.62 | Elizabeth Street, Between Liverpool Street and Bathurst Street | walk.commute.29 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.63 | Glebe Point Road, Between Wigram Road and Hereford Street | walk.utility.47 | walk.utility.39 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.68 | City Road, Between Broadway and Myrtle Street | walk.commute.35 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.69 | Harbour Bridge, South end, pedestrian path | walk.commute.46 | walk.utility.38 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.70 | Broadway, Between Buckland Street and Abercrombie Street | walk.utility.02 | walk.utility.44 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.72 | George Street, Between Wells Street and Redfern Street | walk.utility.06 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.73 | George Street, Between Albert Street and Phillip Street | walk.utility.06 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.74 | Bourke Street, Between Elizabeth Street and George Street | walk.utility.06 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.75 | Baptist Street, Between Cleveland Street and Boronia Lane | walk.utility.11 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.78 | Oxford Street, Between Flinders Street and Darlinghurst Road | walk.utility.25 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.79 | Oxford Street, Between College Street and Brisbane Street | walk.utility.27 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.82 | William Street, Between College Street and Yurong Street | walk.utility.06 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.83 | William Street, Between Forbes Street and Dowling Street | walk.utility.27 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.84 | Kings Cross Road, Between Ward Avenue and Victoria Street | walk.commute.46 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.85 | Moore Park Road, Between Cook Road and Lang Road | walk.utility.47 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.88 | Harris Street, Between Miller Street and Pyrmont Bridge Road | walk.utility.06 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.89 | Miller Street, Between Miller Lane and Jones Street | walk.utility.02 | walk.utility.06 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.90 | Quarry Street, Between Harris Street and Kirk Street | walk.commute.46 | walk.utility.24 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.91 | Harris Street, Between Macarthur Street and Mary Ann Street | walk.commute.17 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.92 | Pyrmont Bridge Road, Between Harwood Street and Murray Street | walk.utility.24 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.93 | St Johns Road, Between Broughton Street and Colbourne Avenue | walk.utility.47 | walk.commute.16 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.94 | St Johns Road, Between Ross Street and Short Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.95 | Broadway, Between Mountain Street and Bay Street | walk.utility.27 | walk.utility.44 | 0.93, 0.77, 0.65 | 0.02 |
+| walk.counted.96 | Druitt Street, Between Sussex Street and Kent Street | walk.commute.37 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.97 | Elizabeth Street, Between Park Street and Bathurst Street | walk.commute.29 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.98 | Bayswater Road, Between Mclachlan Avenue and Neild Avenue | walk.utility.39 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.100 | Princess Highway, Between Goodsell and May Street | walk.recreation.12 | walk.commute.08 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.03 |
+| walk.counted.101 | Harris Street, Between Quarry Street and William Henry Street | walk.utility.47 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.102 | King Street, Between Bray Street and Concord Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.104 | Bourke Street, Between Portman Street and Botany Road | walk.utility.11 | walk.commute.30 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.105 | Arundel Street, Between Derwent Street and Seamer Street | walk.commute.46 | walk.utility.02 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
+| walk.counted.106 | Rozelle Bay, Walking path at Jubilee Park | walk.recreation.12 | walk.commute.16 | 0.87, 0.58, 0.41 → 0.93, 0.77, 0.65 | 0.12 → 0.03 |
+| walk.counted.107 | Glebe Foreshore Walk, East side, opposite Griffith Place | walk.utility.18 | walk.commute.32 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.108 | South Dowling Street, Between Crescent Street and Maddison Street | walk.utility.09 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.109 | South Downling Street, Between Nobbs Street and Arthur Street | walk.utility.18 | walk.commute.08 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.110 | Moore Park Road, Between Greens Road and Driver Avenue | walk.commute.46 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.03 |
+| walk.counted.111 | Moore Park Road, Between Regent Street and Poate Road | walk.utility.23 | walk.commute.28 | 0.93, 0.77, 0.65 | 0.02 → 0.03 |
+| walk.counted.113 | Elizabeth Street, Between Market Street and Park Street | walk.commute.29 | walk.utility.06 | 0.93, 0.77, 0.65 | 0.03 → 0.02 |
 
 ## An entry holding two feeds: the rule measured on `bake26`'s loads (plan 45b5b76)
 
