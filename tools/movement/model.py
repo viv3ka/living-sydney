@@ -935,6 +935,22 @@ def sites_on_paths(T, inp, mode):
     return np.array([np.mean([onp[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
 
 
+# a counted site is in a park where this share of its links or more are the park rule's (sites_in_parks; round
+# twenty-one, the orchestrator's amendment of 11 December 2026: plan 8ff0846)
+PARK_SHARE = 0.5
+
+
+def sites_in_parks(T, inp):
+    """Each site's share of its links in a park, garden or reserve: the park rule's links (leisure.py, rule 1: a way of its
+    own, a path, shared path, cycleway, track, steps or mall that walking may use, whose middle lies in the bake's areas
+    `park`, `reserve` or `beach`, from OpenStreetMap's leisure=park, garden, dog_park and nature_reserve,
+    landuse=recreation_ground and village_green, and natural=beach, sand and shingle; and a street's footpath along a drive
+    through ten hectares of parkland). It reads the network and the bake's layers alone, never a seed's loads, as
+    sites_on_paths does through the paths walked."""
+    park = np.asarray(inp.leisure()[1]['park'], bool)
+    return np.array([np.mean([park[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
+
+
 # the counts the report lists as near the half: their share of the walking on its way within this of leisure.ON_THE_WAY_AT,
 # where a draw may move a count between the fit and the paths' test (the orchestrator's decision 2 on round eight)
 NEAR_THE_HALF = 0.1
@@ -1396,7 +1412,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     if kept is not None:      # the named bake's classes as it wrote them: their hours, levels and the rest
         classes = [(dict(c), None) for c in kept['classes']]
         if len(classes) != K: raise SystemExit(f'{city}: {len(classes)} kept {mode} classes for {K} centroids')
-    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
+    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset, parks=sites_in_parks(T, inp))
     baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
@@ -1425,12 +1441,13 @@ def link_sources(basis, who, site_src, on_paths=None, paths_src=None):
     return np.where((basis < 2) & on_paths, paths_src, src) if paths_src else src
 
 
-def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
+def observe(T, mode, seen, Hc, lab, out, cls, cls_offset, parks=None):
     """Steps 1 and 2 of observed.py for each counted site whose links carry its count (`seen`: site -> rows): kept in the
     classes the clustering gave, or put in another of the mode's, its volumes scaled to its count over the hours it counted;
     a site that gives only daily means is written tied. Changes `out` in place. Returns the sites that wait for a class of
     their own (observed.own_classes), the counts of each outcome, with the page's weekday hours against the counted hours
-    before and after, and every site with hours, waiting or not, whose counts find the sites that share a class."""
+    before and after, and every site with hours, waiting or not, whose counts find the sites that share a class. `parks`,
+    each site's share of its links in a park (sites_in_parks), gives a waiting site in a park recreation's weather row."""
     from modellib import observed as O
     waiting = []; every = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
                            'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}   # hours tested, within 25%, within two
@@ -1443,12 +1460,16 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         _tally(check['hoursBefore'], y[0], p0)
         if not np.isfinite(y).any():
             out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); check['dailyOnly'] += 1; continue
-        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'src': T.sites[k].src, 'name': T.sites[k].name})
+        park = parks is not None and float(parks[k]) >= PARK_SHARE
+        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'src': T.sites[k].src, 'name': T.sites[k].name, 'park': park})
         res = O.try_classes(y, [cls[int(lab[r])] for r in rows], vol, mine)
         if res is None:
             waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol})
             check['waiting'] += 1; continue
         how, gi, Vs, _, _ = res
+        if park:            # a site in a park held by a kept class keeps that class's word (the report lists it)
+            kc = cls[gi] if how == 'reclassed' else cls[int(lab[rows[0]])]
+            check.setdefault('parksKept', []).append({'site': T.sites[k].name, 'class': kc.get('key'), 'weather': kc.get('weather')})
         out[rows, 0] = W.volume_byte(Vs)
         if how == 'reclassed': out[rows, 1] = np.uint8(gi + 1 + cls_offset)
         check[how] += 1
@@ -1459,7 +1480,11 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
     # counted hours, which no seed moves; its first link's class did, and four of Melbourne's classes and six of Sydney's
     # took another word on each of bake26's seeds (round twenty-one, item 3: the orchestrator's decision on the review of
     # bake26, 11 December 2026)
-    for w, (g, how) in zip(waiting, O.bases(waiting, mine, every)): w['base'] = cls[g]; w['baseHow'] = how
+    # its weather row, though, is recreation's where its links are in a park, garden or reserve (sites_in_parks): runners
+    # come early and after work, as commuters do, so the week's shape cannot tell a park's path from a street (the
+    # orchestrator's amendment, plan 8ff0846: Royal Park, the Garden of Appreciation and Jubilee Park lost recreation)
+    for w, (g, how) in zip(waiting, O.bases(waiting, mine, every)):
+        w['base'] = cls[g]; w['baseHow'] = how; w['weather'] = 'recreation' if w['park'] else cls[g]['weather']
     return waiting, check, every
 
 

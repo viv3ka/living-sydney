@@ -252,10 +252,12 @@ def own_classes(waiting, room, every=None, took=None):
     """Step 3. waiting: [{'y': (3, 24), 'H': (3, 24), 'vol', 'base': class dict, 'mode', 'key'}], room: classes that may
     be added, every: each counted site with hours, waiting or not ({'y', 'H', 'mode', 'key'}; the waiting alone if None).
     The sites that share a class are found from every one's counts (`groups_of`); each group with a waiting member gets
-    a class from all its members' profiles, its other fields from the first waiting member's base (`bases`), and each
-    waiting site is judged by its group's class as written. Returns (new classes [dict], for each waiting site (its
+    a class from all its members' profiles, its other fields from the first waiting member's base (`bases`) but its
+    weather row from that member's `weather` where it has one (model.observe: recreation's in a park), and each waiting
+    site is judged by its group's class as written. Returns (new classes [dict], for each waiting site (its
     class's index or None if it fails, its links' volumes, weekday (tested, within))); `took`, a list, gets each new
-    class's {base, how, site}: the base's key, how it was found and the waiting site it was found for."""
+    class's {base, how, site, park, weather}: the base's key, how it was found, the waiting site it was found for, whether
+    that site is in a park and the class's weather row."""
     if not waiting or room <= 0: return [], [(None, None, None)] * len(waiting)
     if every is None: every = [dict(w, key=q) for q, w in enumerate(waiting)]; keys = list(range(len(waiting)))
     else: keys = [w['key'] for w in waiting]
@@ -266,8 +268,9 @@ def own_classes(waiting, room, every=None, took=None):
         q = at[key]; g = int(lab[q])
         if g not in of:
             if len(new) >= room: out.append((None, None, None)); continue
-            of[g] = len(new); new.append(class_from(P[lab == g], w['base']))
-            if took is not None: took.append({'base': w['base'].get('key'), 'how': w.get('baseHow'), 'site': w.get('name')})
+            of[g] = len(new); new.append(class_from(P[lab == g], w['base']) | ({'weather': w['weather']} if w.get('weather') else {}))
+            if took is not None: took.append({'base': w['base'].get('key'), 'how': w.get('baseHow'), 'site': w.get('name'),
+                                              'park': bool(w.get('park')), 'weather': new[-1].get('weather')})
         c = new[of[g]]; V = site_volume(w['y'], P[q], c)
         ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
         out.append((of[g] if ok else None, split(V, w['vol']), wd))

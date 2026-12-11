@@ -6700,7 +6700,8 @@ class RoundTwentyOne(unittest.TestCase):
         self.assertEqual(M.place_own({'walk': (np.arange(2), out)}, classes, {'walk': (waiting, every)}, summ), 1)
         base = K[O.nearest_class(y, list(enumerate(K)))]
         self.assertEqual({k: classes[-1][k] for k in ('tidal', 'daylight', 'weather')}, {k: base[k] for k in ('tidal', 'daylight', 'weather')})
-        self.assertEqual(summ['walk']['observedCheck']['ownBases'], [{'class': 'walk.counted.01', 'base': base['key'], 'how': 'counted hours', 'site': 'Swanston St'}])
+        self.assertEqual(summ['walk']['observedCheck']['ownBases'], [{'class': 'walk.counted.01', 'base': base['key'], 'how': 'counted hours', 'site': 'Swanston St',
+                                                                       'park': False, 'weather': base['weather']}])
 
     def test_a_site_whose_hours_tell_none_apart_takes_its_sources_commonest(self):
         """A waiting site whose hours tell no kept class apart takes the kept class nearest most often among the counted
@@ -6775,3 +6776,94 @@ class RoundTwentyOne(unittest.TestCase):
         self.assertEqual({k: v.get('kmRatio') for k, v in Pm.figure_seeds('melbourne', tmp).items()}, {'1': 2.045, '2': 2.058})
         got, seen = bp.fake_run('all', seed=1, parameters=True)                     # the run gives the order when asked wrongly
         self.assertIn('then seed 2 again without --parameters', str(got)); self.assertNotIn('seed', seen)
+
+    def test_a_counted_site_in_a_park_takes_recreations_weather_row(self):
+        """The orchestrator's amendment (plan 8ff0846): runners come early and after work, as commuters do, so the nearest
+        class gave Royal Park, the Garden of Appreciation and Jubilee Park's path commute or utility and their runners fell
+        from 0.12 to 0.02. A waiting site with half or more of its links on the park rule's (leisure.py, rule 1: the bake's
+        areas park, reserve and beach) takes recreation's weather row; every other takes the nearest class's; every site
+        keeps the nearest class's tidal, daylight and children, on every seed alike. A site in a park that a kept class
+        holds keeps that class's word, and the report lists it (observedCheck.parksKept)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import observed as O
+        M = importlib.import_module('model')
+        K = [dict(c, tidal=[0.1 * i] * 24, daylight=0.1 * i) for i, c in enumerate(self.kept())]
+        mine = list(enumerate(K))
+        park = np.array([True, True, False, True, False, False])
+        T = NS(sites=[NS(links=[(0, 1.0), (1, 1.0)], src='s', name='Royal Park'), NS(links=[(1, 1.0), (2, 1.0)], src='s', name='half in'),
+                      NS(links=[(2, 1.0), (4, 1.0), (5, 0.5)], src='s', name='a street'), NS(links=[], src='s', name='no links')])
+        shares = M.sites_in_parks(T, NS(leisure=lambda: (None, {'park': park})))
+        np.testing.assert_allclose(shares, [1.0, 0.5, 0.0, 0.0])
+        self.assertEqual(M.PARK_SHARE, 0.5)
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0          # like no kept class
+        y1 = y.copy(); y1[1, 10:16] = 300.0
+        T.hours = np.stack([y, y1, y, y])
+        near = [O.nearest_class(h, mine) for h in (y, y1)]
+        self.assertTrue(all(K[g]['weather'] != 'recreation' for g in near))          # the week's shape says otherwise
+        got = []
+        for lab in (np.array([0, 1, 2, 3]), np.array([2, 3, 1, 0])):                     # two seeds
+            out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0, 90.0, 70.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1]), 2: np.array([2, 3])}, {r: np.ones((3, 24)) for r in range(4)},
+                                           lab, out, K, 0, parks=shares)
+            self.assertEqual(ck['waiting'], 3)
+            got.append([(w['name'], w['park'], w['weather'], w['base']['key']) for w in waiting])
+        self.assertEqual(got[0], got[1])
+        self.assertEqual([g[:3] for g in got[0]], [('Royal Park', True, 'recreation'), ('half in', True, 'recreation'),
+                                                   ('a street', False, K[near[0]]['weather'])])
+        self.assertEqual([g[3] for g in got[0]], [K[near[0]]['key'], K[near[1]]['key'], K[near[0]]['key']])
+        # the classes as written: the park's weather row, the nearest class's tide and daylight; the report names both
+        classes = [None] + K; summ = {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}}
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0, 90.0, 70.0])); out[:, 1] = 1; out[:, 3] = 3
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1]), 2: np.array([2, 3])}, {r: np.ones((3, 24)) for r in range(4)},
+                                       np.zeros(4, int), out, K, 0, parks=shares)
+        self.assertEqual(M.place_own({'walk': (np.arange(4), out)}, classes, {'walk': (waiting, every)}, summ), 3)
+        own = {c['key']: c for c in classes[len(K) + 1:]}
+        ob = summ['walk']['observedCheck']['ownBases']
+        self.assertEqual([(o['site'], o['park'], o['weather']) for o in ob], [(g[0], g[1], g[2]) for g in got[0]])
+        for o in ob:
+            c, b = own[o['class']], K[[k['key'] for k in K].index(o['base'])]
+            self.assertEqual((c['weather'], c['tidal'], c['daylight']), (o['weather'], b['tidal'], b['daylight']))
+        self.assertEqual(own[ob[0]['class']]['weather'], 'recreation'); self.assertNotEqual(K[near[0]]['weather'], 'recreation')
+        # without the parks (a run that gives none), every site takes the nearest class's word
+        waiting, _, _ = M.observe(T, 'walk', {0: np.array([0])}, {0: np.ones((3, 24))}, np.zeros(4, int), out.copy(), K, 0)
+        self.assertEqual((waiting[0]['park'], waiting[0]['weather']), (False, K[near[0]]['weather']))
+        # a site in a park that a kept class holds keeps its word, listed
+        flat = np.zeros(24); flat[8:20] = 1 / 12; Kf = K + [Observed.C(flat) | {'key': 'walk.utility.05'}]
+        yf = np.full((3, 24), np.nan); yf[0, 8:20] = 100.0
+        Tf = NS(sites=T.sites, hours=np.stack([yf, y, y, y]))
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 80.0, 90.0, 70.0])); out[:, 3] = 3
+        waiting, ck, every = M.observe(Tf, 'walk', {0: np.array([0])}, {r: np.ones((3, 24)) for r in range(4)}, np.zeros(4, int), out, Kf, 0, parks=shares)
+        self.assertEqual((ck['reclassed'], waiting), (1, []))
+        self.assertEqual(ck['parksKept'], [{'site': 'Royal Park', 'class': 'walk.utility.05', 'weather': 'utility'}])
+
+    def test_the_week_hands_observe_each_sites_share_in_a_park(self):
+        """make_week reads the parks from the inputs' park rule (inp.leisure()'s `park`) and hands observe each site's share."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        loads = {'walk.recreation': np.full((L, 2, 1), 50.0, np.float32)}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool); park = np.zeros(L, bool); park[75] = True
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': park}))
+        def site(sid, link):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.full(24, 300.0 / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        sites = [site('a', 5), site('c', 75)]
+        T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS); n = len(sites)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+        T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+        T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+        T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+        seen, real = [], M.observe
+        def spy(*a, **k): seen.append(k.get('parks')); return real(*a, **k)
+        with mock.patch.object(M, 'observe', spy):
+            M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                        NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
+        self.assertEqual(len(seen), 1); np.testing.assert_allclose(seen[0], [0.0, 1.0])
