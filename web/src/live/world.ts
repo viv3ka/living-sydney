@@ -94,8 +94,9 @@ export class World {
       p.set(m.x, m.y, m.z); if (!want && m.a <= 0.01) continue; if (!fr.containsPoint(p)) { m.a = want; m.d = dw; continue; }
       m.d = Math.abs(dw - m.d) < 0.01 ? dw : m.d + (dw - m.d) * Math.min(1, dt * 8); const big = m.id === this.selected || m.id === this.hover;
       if (m.d < 1) {
-        // four-fifths beyond three-fifths of the layer's reach, and past its reach (live ones are drawn further) smaller still, down to about half that
-        const reach = m.far ?? m.layer.far; let size = m.size * (big ? 1.35 : mpp > reach * 0.6 ? 0.8 * Math.min(1, Math.max(0.55, (reach / mpp) ** 0.7)) : 1), lift = (size * 1.1 + 5) * mpp * m.lift; p.y += lift; const q = p.clone().project(cam), sx = ((q.x + 1) / 2) * W, sy = ((1 - q.y) / 2) * H; const key = Math.round(sx / (size * 1.9)) * 4096 + Math.round(sy / (size * 1.9)); let a = want; const o = occ.get(key); if (o && !big) { a = 0; o.n++; } else { occ.set(key, m); m.n = 1; } m.a += (a - m.a) * Math.min(1, dt * 8);
+        // four-fifths beyond three-fifths of the layer's reach, and past its reach (live ones are drawn further) smaller still, down to about half that;
+        // the hovered or selected one a fifth larger about its own centre, its stem as long as before
+        const reach = m.far ?? m.layer.far; const base = m.size * (mpp > reach * 0.6 ? 0.8 * Math.min(1, Math.max(0.55, (reach / mpp) ** 0.7)) : 1), size = base * (big ? 1.2 : 1), lift = (base * 1.1 + 5) * mpp * m.lift; p.y += lift; const q = p.clone().project(cam), sx = ((q.x + 1) / 2) * W, sy = ((1 - q.y) / 2) * H; const key = Math.round(sx / (base * 1.9)) * 4096 + Math.round(sy / (base * 1.9)); let a = want; const o = occ.get(key); if (o && !big) { a = 0; o.n++; } else { occ.set(key, m); m.n = 1; } m.a += (a - m.a) * Math.min(1, dt * 8);
         if (m.a >= 0.02 && n < MAX) { const k = m.a * (1 - m.d); A.setXYZW(n, p.x, p.y, p.z, size); B.setXYZW(n, m.color.r, m.color.g, m.color.b, k); I.setXYZW(n, m.icon, m.fill, big ? 1 : 0, m.state); L.setX(n, lift); sp.setXYZ(n * 2, m.x, m.y, m.z); sp.setXYZ(n * 2 + 1, p.x, p.y, p.z); sc.setXYZW(n * 2, m.color.r, m.color.g, m.color.b, 0); sc.setXYZW(n * 2 + 1, 0.9, 0.88, 0.84, k * 0.6); n++; m.sx = sx; m.sy = sy; }
       } else m.a += (want - m.a) * Math.min(1, dt * 8);
       if (m.d > 0 && m.a >= 0.02 && nd < MAX) {
