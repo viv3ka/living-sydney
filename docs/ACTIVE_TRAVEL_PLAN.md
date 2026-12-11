@@ -3658,6 +3658,21 @@ My rebake of city16 from an archive runs now, alongside bake28, which M began at
 state made afresh, and it is N's byte for byte: 22,497 files in Sydney and 18,184 in Melbourne, none different (Sydney
 5a704689a1, Melbourne 3a97f8e353). N's branch is merged to dd2ea45.
 
+**Bake28 written; the sheets are with Viveka** (12 December 2026, 3:16 am).
+- **Bake28.** M wrote round twenty-one (67544d4) on city16, both seeds afresh in both cities (hand-over 6714e83). All six
+  writes pass check_write.
+  - Melbourne: 1.6025 walks a person (kept at 1.6), and walking fits its counts better than on bake26. The kilometres
+    come to 2.053 times the survey's on both seeds, so the page now says "2.1 times" where it said "twice".
+  - Sydney: 0.792 (kept at 0.8), with the kilometres still 1.6 times the survey's.
+- **The sheets.** R rendered them from seed 1's writes (hand-over 63f4e8a): 121 pictures, 63 new beside 58 from bake17.
+  Four scenes are new: Victoria Cross's north entrance, Westfield Mt Druitt at 9 pm, Dandenong's doors, and Westfield
+  Doncaster at 9 pm, whose west half the city draws as open car park.
+  - The list of what is known to be wrong carries the after-launch list. The four questions are unchanged.
+  - I opened the page in a browser first: every picture loads, nothing is in the console, and the text is checked
+    against the hand-overs.
+  - Sent as one file at 3:16 am: `scratchpad/sheets-walking/walking-sheets-bake28.html`.
+- **Still before any deploy:** the review of bake28 and the deploy checks. Walking goes live only on her verdict.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
