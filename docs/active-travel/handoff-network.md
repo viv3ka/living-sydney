@@ -8221,3 +8221,290 @@ The scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n27/`.
   - `n27/near27.py` lists the links by a point in a baked city.
 - **The tests:** `.geo/venv/bin/python -m unittest discover -s tools/bake/tests` runs 401 tests, 17 of them new in
   `test_stop_areas.py`. All pass at 35bdacb.
+
+## 11 December 2026, round 28: city14 baked: platforms as the map draws them, the stop areas' own platforms and entrances, entrances not open dropped
+
+Asked (the orchestrator, decided in the plan at 7e36dd7, from M's reading of city13's platforms in d899c1c):
+
+1. A platform's line is the map's drawing of it, its outline (closed) or its line, whether the mark leaves it open or
+   closes it. The walked ways on it stand in only where the map draws neither.
+2. Find why Flinders Street's Platform 14 (w292444942) and Martin Place's metro platform 3 (w1243180119) dropped out,
+   mend the cause, and list every train or metro platform a listed station's stop area holds. Report how many stations
+   gain or lose a platform line, in both cities.
+3. A station's doors also include its own stop area's open entrances that S's list lacks, taken at the node where the
+   entrance's way meets the walking network if the entrance node is not on it (Wynyard's MetCentre, Melbourne Central's
+   Swanston Street, Martin Place's metro entrances; not Parramatta's Westfield exit, which is on a corridor). List every
+   door added.
+4. An entrance tagged under construction, disused or proposed is no door, whoever's list it is on. List what it removes.
+
+Then bake city14 (city13 with 1 to 4), compare it with city13 by id on every tile, and keep the field's name and form.
+Also settled by the orchestrator: Museum's two doors stay with Museum; Flemington Racecourse's join through the gate
+stands; the Hunter Street tunnels are rightly gone.
+
+The code is 84067c7 and a339d4f. city14 was baked in both cities from the same state as city13 (`n14/state2-<city>.pkl`),
+under nice, beside M's measure:
+
+| city | city13 | city14 | baked at | time | peak memory |
+|---|---|---|---|---|---|
+| Sydney | d7dee65e03 | 82dc5813c1 | a339d4f | 30 min 31 s | 11.6 GB |
+| Melbourne | 26c93b1079 | 9524d42afd | 84067c7 | 48 min 17 s | 18.7 GB |
+
+- **Melbourne's city14 is also a339d4f's.** a339d4f changes only which entrances `area_doors` may add.
+  - Run on Melbourne's city13 tiles, the stations step at 84067c7 and at a339d4f writes a byte-identical stations.json
+    and the same report.
+  - All nine Melbourne entrances it considers are tagged as station entrances.
+- **Sydney's first city14, baked at 84067c7 (282f8ce43a), was thrown away.** It had added Macarthur's two lifts, and five
+  doors from six bare door nodes (see the code below).
+- city14 is in `web/public/<city>/city14`, which is not committed. Nothing was packed, pinned, pushed or merged.
+- The scratch is in `/private/tmp/claude-501/s/061021500201/scratchpad/n28/`.
+- 412 tests pass (401 before, 11 new in `tools/bake/tests/test_stop_areas.py`).
+
+### In short
+
+- **The field is unchanged in name and form:** `"platforms"`, a list of lines `[[east, north], ...]` in the bake's metres,
+  to 0.1 m.
+- **What changed is what the lines are (item 1).**
+  - Every line is now a platform as the map draws it: a closed outline (first point repeated last) or a drawn line.
+  - No line is a walked way any more.
+  - Lines go from 1,215 to 424 in Sydney and from 669 to 497 in Melbourne. stations.json is 188 KB in Sydney (181 KB in
+    city13) and 216 KB in Melbourne (211 KB).
+  - **M's `platform_shape` polygonizes closed lines, so a door inside a platform's outline now prices at 0 m.** Many
+    more lines are closed rings now.
+- **The two missing platforms (item 2):**
+  - **Platform 14 (w292444942)** was named for Melbourne's Town Hall. That is the Metro Tunnel station, which S does not
+    list. Its `railway=station` point lies 87 m from the platform's middle, against Flinders Street's 140 m. The
+    platform had no station of S, so it went nowhere.
+    - It now goes to Flinders Street, because Flinders Street's own stop area (r5823718) holds it.
+    - Its outline is Flinders Street's fourth line.
+  - **Martin Place's platform 3 (w1243180119)** was open in the paid mark.
+    - city13 therefore gave the three walked ways its walk seeded (12.6, 16.2 and 16.1 m long). They cross its edge
+      and none lies inside it.
+    - Platform 4 had no walked way on it, so city13 gave its outline.
+    - Now all three of Martin Place's platforms are its outlines: 3, 4, and 1;2.
+- **The stop areas' platforms (item 2):**
+  - Every train or metro platform a listed station's own stop area holds is in the field: 380 in 186 stations in
+    Sydney, and 299 in 127 stations in Melbourne.
+  - The full list, one line each, is in the notes folder: `network-N-round28-platforms.md`.
+- **How many stations gain or lose a platform:**
+  - Sydney: 92 stations' lines change.
+    - 2 gain a platform no old line lay within: Martin Place's platform 3, and Macarthur, whose two outlines replace
+      walked ways that lay off them.
+    - 2 lose drawn platforms: Wynyard loses 2 and Olympic Park 4. These are Metro West's, held by the stop areas
+      "Hunter Street" (w1234194302, w1241836635) and "Sydney Olympic Park Metro" (w1241836624, w1241836625,
+      w1286801564, w1286801565). S lists no station for either area, so they are now no station's. city13 had given
+      them by name to the nearest station.
+  - Melbourne: 47 stations' lines change.
+    - 4 gain a platform: Flinders Street's Platform 14, and 1 or 2 each at Hampton, Cobblebank and Tarneit, where
+      drawn lines replace walked ways that lay more than 3 m off them.
+    - None loses a drawn platform.
+  - Apart from Wynyard's and Olympic Park's drawings, the old lines that no new drawing holds are walked ways: 26
+    lines at 16 stations in Sydney, and 24 at 14 in Melbourne. Every train station still has platforms: 200 of 200 in
+    Sydney and 215 of 215 in Melbourne.
+- **Doors added (item 3):** 20 nodes at 11 Sydney stations, and 5 at 2 Melbourne stations. All are listed below.
+  - They include Wynyard's three MetCentre entrances, Melbourne Central's Swanston Street entrance, and Martin Place's
+    "Hunter Street" (both) and "Castlereagh Street South".
+  - Martin Place's "Elizabath Street South" was on its list already, as node 466087977.
+- **Entrances not open (item 4): it removes nothing that round 27 had not removed already.**
+  - The only not-open entrances on S's lists are Metro West's "Hunter Street-Martin Place Tunnel" (n14244763943),
+    "Hunter Street-Wynyard Tunnel" (n14244763945) and Sydney Olympic Park Metro's n14244846343. city13 had already
+    left them out, because the map's stop areas give them to stations S does not list. Now this rule leaves them out
+    first.
+  - No other door within 3.5 m of a not-open entrance was on any list.
+- **city14 against city13: nothing moved but the doors' lists and the platforms field.**
+  - Sydney: all 4,364 p tiles are the same byte for byte. Each added door stands on a node the network already marks
+    as a station's entrance.
+  - Melbourne: 3,767 of 3,769 are the same. The other two hold three link ends newly marked `station`, all at one
+    node: 1486614007, Southern Cross's added door, 15.8 m along the footbridge from the entrance n2442297413. Every
+    other added door stands on a node already marked.
+  - No link is added or removed in either city, and no matched link changes any field but those three marks.
+- **The screen, rerun:**
+  - No node is on two stations' lists in either city.
+  - Melbourne has no door nearer another station's platforms than its own.
+  - Sydney has three: Museum's two (as decided, they stay with Museum), and **one new one: North Sydney's added
+    "Greenwood Plaza" entrance** (n11505699517, node 2004528286).
+    - It lies 244.8 m from North Sydney's platforms and 211.3 m from Victoria Cross's.
+    - The map's stop area "North Sydney Train Station" (r7387676) holds it, so the rule gives it to North Sydney. It
+      stands on the "Greenwood Plaza Walkway" steps (w1238554968).
+    - This is yours to look at.
+
+### What the code does (84067c7, a339d4f)
+
+Two new switches, both on: `AREA_DOORS` and `DEAD_DOORS`. `PLATFORM_LINES` changes what it writes, not its field.
+
+- **`PLATFORM_LINES`: each platform is the map's drawing of it.**
+  - `platform_lines` now writes each platform's points as drawn: a closed outline (the first point repeated last), or
+    the line where the map draws a line. The paid mark's open or closed verdict no longer matters.
+  - The walked ways on a platform stand in only where there is no drawing. `paid_sides` and `relation_platforms` give
+    every platform its drawing, so in practice this never happens.
+  - **A platform's station is now decided by its stop area first.**
+    - `stop_areas` also reads each area's members in the role `platform` (ways and multipolygons).
+    - `relation_platforms` reads their drawings in the same pass over the map.
+    - A platform that a stop area holds belongs to that area's station, or to none if S lists no station for the area.
+    - Any other platform is decided by name as before: it goes to the station named for the nearest named
+      `railway=station` within PAID_OUT.
+  - A station's own stop areas also add the train and metro platforms that the mark does not read (`is_rail_platform`:
+    `railway=platform`, or `public_transport=platform` with `train` or `subway=yes`; not light rail's, a tram's or a bus's).
+  - A platform is written once per station, keyed by its way or relation. Each part of a multipolygon's outline is a line.
+  - An area of platforms alone, with no open entrance, is placed at the middle of its platforms to find its station
+    (`area_owners`, as before: name agreement within 800 m).
+- **`AREA_DOORS`: a station's own stop area's entrances that S's list lacks become doors (`area_doors`).**
+  - S's list lacks an entrance when none of the station's listed entrances lies within 10 m of it (`AREA_LACK`).
+  - Each such entrance becomes a door at the walking node within 3.5 m of it. Failing that, the door goes where the
+    entrance's way meets the walking network, at the nearest walking node along the map's ways (`door_along`, any
+    `highway` way but a corridor, within 100 m, `AREA_WALK`).
+  - It is never a node that a paid side cuts off.
+  - **Only an entrance the map makes a station's is added (a339d4f):**
+    - It must be tagged `railway=subway_entrance` or `train_station_entrance`, or be held in the role `entrance`,
+      `subway_entrance` or `train_station_entrance`.
+    - The first Sydney bake at 84067c7 had added two lifts at Macarthur ("Lift 2 Concourse To Platform 3",
+      `highway=elevator`, `indoor=yes`, `entrance=yes`, with an empty role). It also added five doors from six bare
+      `door=yes entrance=yes` nodes with empty roles at Miranda, Kings Cross (two nodes, one walking node), Yagoona and
+      Edgecliff. a339d4f leaves all of these out.
+  - **An entrance on a corridor alone is not added.** This is Parramatta's Westfield Mall exit, which the orchestrator
+    left out. In Melbourne the same rule leaves out three more: Melbourne Central's "Elizabeth Street" and "Shopping Centre",
+    and Parliament's "Lonsdale St".
+- **`DEAD_DOORS`: an entrance the map tags as not open is no door (`entrance_dead`), whoever's list it is on.**
+  - An entrance is not open if it carries one of these tags:
+    - `railway=construction` (or disused, proposed, abandoned, ...) together with that key naming an entrance
+      (`proposed=subway_entrance`) or `entrance=*`. A proposed station's or stop position's node is not an entrance.
+    - A lifecycle-prefixed key on `entrance` (`disused:entrance=*`).
+    - A lifecycle-prefixed key whose value names an entrance (`construction:railway=subway_entrance`).
+  - **Gadigal's two entrances are kept on purpose.** They carry `railway=subway_entrance` and also
+    `construction:railway=subway_entrance`. Where the live key carries the same value, the node is built and the prefix
+    is left over (Gadigal has been open since 2024).
+  - `place_stations` leaves out an S entrance within 1 m of a not-open entrance, and takes no node within 3.5 m of one.
+
+### Item 3: every door added
+
+Each door stands at the entrance's own node unless a distance is given. The names are the map's.
+
+| city | station | entrance | its name | node added |
+|---|---|---|---|---|
+| Sydney | Martin Place | n11553917357 | Hunter Street | 484651037 |
+| Sydney | Martin Place | n11553917358 | Hunter Street | 1275921255 |
+| Sydney | Martin Place | n11553918375 | Castlereagh Street South | 606570409 |
+| Sydney | Barangaroo | n11445399049 | Hickson Road | 916982723 |
+| Sydney | Central | n4027062064 | Exit 2: Eddy Ave | 537554147 |
+| Sydney | Town Hall | n3093498722 | Town Hall (ref 2) | 1388084949 |
+| Sydney | Town Hall | n9789296201 | (ref 1, level -1) | 248705504 |
+| Sydney | Wynyard | n11524323764 | MetCentre | 184140554 |
+| Sydney | Wynyard | n11524323766 | MetCentre | 87356782 |
+| Sydney | Wynyard | n11524338693 | MetCentre | 379210223 |
+| Sydney | Kings Cross | n1499194252 | Darlinghurst Road | 135982286 |
+| Sydney | Domestic Airport | n9383629247 | Parking (P1) | 782127235 |
+| Sydney | Domestic Airport | n10167839175 | Terminal 3 | 373736309 |
+| Sydney | North Sydney | n4905373669 | (none) | 1698374806 |
+| Sydney | North Sydney | n11505699517 | Greenwood Plaza | 2004528286 |
+| Sydney | Victoria Cross | n11581307556 | Miller Street North Entrance | 1766974314 |
+| Sydney | Victoria Cross | n11581307557 | Miller St (South) entrance | 1518073863 |
+| Sydney | Victoria Cross | n11585723223 | Dension St Entrance | 809481006 |
+| Sydney | Parramatta | n11556227676 | Exit 4: Darcy Street | 1783762921 |
+| Sydney | Tallawong | n7624885513 | (none) | 383249322 |
+| Melbourne | Melbourne Central | n13313520958 | Swanston Street | 998939529 |
+| Melbourne | Southern Cross | n2442297413 | Bourke Street Footbridge | 1486614007, 15.8 m along |
+| Melbourne | Southern Cross | n2442297416 | Bourke Street Footbridge | 549300650 |
+| Melbourne | Southern Cross | n13333698715 | Collins Street | 1470756514 |
+| Melbourne | Southern Cross | n13333698716 | Spencer Street | 1919042697 |
+
+- **Town Hall's node 248705504 is one that round 27 took from Gadigal.** The map gives it to Town Hall's stop area, so
+  it now stands on Town Hall's list.
+- **Entrances the stations' own areas hold whose node was on the list already:** 20 in Sydney and 1 in Melbourne
+  (Parliament's "Macarthur St").
+- **Not added, because on a corridor alone:**
+  - Parramatta's "Exit 3: Westfield Mall" (n9198884806, as you decided);
+  - Melbourne Central's "Elizabeth Street" (n13315573116) and "Shopping Centre" (n13315573117);
+  - Parliament's "Lonsdale St" (n13189601113).
+  - Elizabeth Street and Lonsdale St are named for streets, so they may be street entrances that the map draws only
+    on corridors: the corridors gap again.
+- **Not added, because `entrance=*` alone with no entrance's role (a339d4f):**
+  - Macarthur's two lifts: n4698228586 "Lift 2 Concourse To Platform 3" and n6147013733 "Lift 1 Concourse To Platfom 1/2"
+    (the map's spelling), both `highway=elevator`.
+  - Six bare `door=yes entrance=yes` nodes: Miranda's n9797433697 and n9797433702; Kings Cross's n9840030267 and
+    n9840030268; Yagoona's n9849106961; and Edgecliff's n9784546406.
+
+### Item 4: the entrances not open
+
+- **Sydney: 17 entrances not open.**
+  - Hunter Street's nine (n10769919179, n14244763939 to n14244763946), `construction:railway=subway_entrance`, the
+    two "Tunnel" ones among them;
+  - Sydney Olympic Park Metro's two (n14244846343 and n14244846344), the same tag;
+  - n5994772058, `was:railway=subway_entrance` (its note says demolition started in June 2024);
+  - five `razed:entrance=main` nodes, n8914982744 to n8914982748.
+  - S lists three of them (the two tunnels and n14244846343). All three were already out of city13's lists, so no
+    entry changes.
+- **Melbourne: 3 entrances not open.**
+  - Two `railway=proposed` + `proposed=subway_entrance` nodes, n4786024509 and n4786024510;
+  - n11129026588, which carries `disused:entrance=yes` with `entrance=main`;
+  - S lists none of them, and no listed door lies within 3.5 m of one.
+- **Gadigal's two entrances are not counted as not open.** They carry both `railway=subway_entrance` and
+  `construction:railway=subway_entrance`. Reading them as not open would leave Gadigal without its own stop area's
+  doors. Say if you want them read the other way.
+
+### For the orchestrator
+
+- **North Sydney's "Greenwood Plaza" entrance** is the one door the screen flags that is not Museum's: 244.8 m from its
+  own platforms, 211.3 m from Victoria Cross's. The map puts it in North Sydney's stop area. Keep it there, or give it
+  to Victoria Cross?
+- **Corridor-only entrances.** Melbourne Central's "Elizabeth Street" and Parliament's "Lonsdale St" are left out under
+  the rule you set for Parramatta's Westfield exit. If the corridors are to be walked, they would come in with them.
+- **`entrance=*` alone.** The six bare doors at Miranda, Kings Cross, Yagoona and Edgecliff may be street doors the map
+  gives no entrance role. The narrowed rule leaves them out; say if any should come in.
+- **Areas of stations S does not list.** Their platforms are now no station's.
+  - Sydney: Richmond, Cowan, Menangle, Menangle Park, Mount Victoria, the Metro West stations (Hunter Street, Pyrmont,
+    The Bays, Sydney Olympic Park) and the Western Sydney Airport line's five.
+  - Melbourne: Officer, Sunbury, West Tarneit and the Metro Tunnel's five.
+  - Among drawn platforms, only Metro West's (at Wynyard and Olympic Park) had gone to a listed station before.
+
+### For M
+
+- The field's name and form are unchanged.
+- Closed rings are now the rule, not the exception. Your `platform_shape` reads a closed list as a polygon, so every
+  door inside a platform's outline prices at 0 m. Central's Elizabeth Street stairs, which you measured 13 m from a
+  platform's edge against 43 m from city13's lines, now measure to Platforms 24 & 25's and 26 & 27's outlines.
+
+### Reproduce
+
+- Bake: `$SP/n28/bake14.sh <city> <commit>`, with city13 copied to city14, then `paths.py tiles` from `n14/state2-<city>.pkl`.
+- Compare: `CITY=<city> .geo/venv/bin/python -I $SP/n28/cmp28.py tools/bake web/public/<city>/city13 web/public/<city>/city14 <city>`
+  (outputs `cmp28-<city>.out`).
+- The platform list: `$SP/n28/list28.py`.
+- The stations step alone, on a baked city's tiles: `$SP/n28/dry28.py`.
+- The Melbourne check of the two commits: `dry-melbourne-84` and `dry-melbourne-a3`.
+- `$SP` is `/private/tmp/claude-501/s/061021500201/scratchpad`.
+
+### Round 28, after: the stop areas of stations S does not list (plan 9748641)
+
+The orchestrator settled the four questions: North Sydney keeps "Greenwood Plaza"; corridor-only entrances and bare
+doors with no entrance role stay out; Gadigal's two entrances read as open. It then asked whether each stop area that no
+station on S's list owns lies beyond the bake's edge, or inside it and missing from S's list. Metro West, the Western
+Sydney Airport line and the Metro Tunnel are left out. Nothing was baked for this.
+
+The bake's edge is the box in `shared/cities/<city>.json` (`geo.py`'s W, S, E, N). S keeps a station only if its point
+lies inside the same box (`in_box` in `tools/movement/stops.py`). Distances are from the map's `railway=station` node,
+or, where the map gives the station no such node, from the middle of its stop area's platforms.
+
+| city | stop area | where | beyond the edge |
+|---|---|---|---|
+| Sydney | Richmond (r7014196) | station node n26621575 | 129 m north |
+| Sydney | Cowan (r9820551) | its platforms' middle | about 750 m north |
+| Sydney | Menangle Park (r12621149) | station node n792201303 | 407 m south |
+| Sydney | Menangle (r17100777) | station node n634102924 | 2.8 km south |
+| Sydney | Mount Victoria (r16759677) | station node n1886255313 | 1.4 km north and 1.2 km west |
+| Melbourne | Officer (r14097973) | its platforms' middle | about 1.0 km east |
+| Melbourne | Sunbury (r18179792) | station node n5139485727 | 96 m north |
+| Melbourne | West Tarneit (r20232084) | station node n13569235448 | inside, about 5.5 km from the west edge |
+
+- **Seven lie beyond the edge.** Richmond and Sunbury are near misses, about 100 m out. S's points for them were not
+  read here (S's work files are not in this worktree), but S drops a station only for lying outside the box, so its
+  points must lie outside too.
+- **West Tarneit is open and inside the bake, and S's Melbourne list lacks it.**
+  - It opened on 13 September 2026 on V/Line's Geelong line, between Tarneit and Wyndham Vale (Big Build's project
+    page, bigbuild.vic.gov.au/projects/tarneit-west).
+  - The map draws it as a working station: `railway=station`, operator V/Line, two platforms with realtime departure
+    boards, stop positions and a stop area.
+  - The list it is missing from is S's Melbourne station list, `shared/movement/melbourne/stations.json`. `mel_build`
+    takes its stations from the Department of Transport and Planning's Train Service Passenger Counts for 2024-25, which
+    end in June 2025, before the station opened. The December 2026 timetable S reads for trams and buses is not where
+    the train stations come from.
+  - In city14 its two platforms are no station's, and it has no doors. Mending the list is S's.
+- No open station inside the bake is missing from Sydney's list among these five.

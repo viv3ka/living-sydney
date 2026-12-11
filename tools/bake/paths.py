@@ -211,7 +211,14 @@ AISLE_SVC = ('parking_aisle', 'driveway')
 AISLE_TOUCH = 1.5              # metres: a point of such a way this near a walking line on the ground touches it (a narrow
                                # service way is walked 1.2 m off its middle)
 AISLE_MAX = 300.0              # metres: the longest run along them laid
-PLATFORM_LINES = True          # on (round 27, for city13): each train station's platforms in stations.json (`platform_lines`),
+DEAD_DOORS = True              # on (11 December, round 28, for city14): an entrance the map tags as under construction, disused
+                               # or proposed is no door (`entrance_dead`): Metro West's at Wynyard, Martin Place, Olympic Park
+AREA_DOORS = True              # on (11 December, round 28, for city14): a station's doors also include its own stop area's open
+                               # entrances that S's list lacks (`area_doors`): Wynyard's MetCentre entrances, Melbourne Central's
+                               # Swanston Street entrance, Martin Place's metro entrances
+AREA_LACK = 10.0               # metres: S's list lacks a stop area's entrance where none of the station's entrances lies this near it
+AREA_WALK = 100.0              # metres: the furthest along the map's ways from such an entrance to the walking network
+PLATFORM_LINES = True          # on (round 27, for city13; round 28: each platform as the map draws it): each train station's platforms in stations.json (`platform_lines`),
                                # as lines, for the model to price a door from their nearest point
 PLAT_NEAR = 250.0              # metres: a platform the bake names for a light rail stop goes to the train station named nearest
                                # it, if that station's point is this near (Central's Platforms 24 & 25, under Chalmers Street's
@@ -707,7 +714,7 @@ def paid_sides(GEO):
     in PAID_WALK, not areas, within PAID_NEAR of a platform. -> dict(gates=[(x, y, level)], gate_lines=[([(x, y)], level)],
     stations=[(station's name, (x, y)
     of the platform's middle, closed, frozenset of the way ids its walk reached)], one for each platform walked,
-    platforms=[(outline, level, station's name or None, light rail, walked, closed by the map, its points as drawn)], one for each platform, for
+    platforms=[(outline, level, station's name or None, light rail, walked, closed by the map, its points as drawn, ('w', its way's id))], one for each platform, for
     PAID_MARK: light rail's is tagged light_rail=yes or is of a network named Light Rail; walked, the walk above found ways on
     it; closed by the map, its walk does not get out, meets a gate (a node of a way it reached is a gate, or a way it reached
     crosses a gate line in plan at a level both may share), and reaches no node of a public way it does not walk (a highway
@@ -718,7 +725,7 @@ def paid_sides(GEO):
     import osmium
     import geo as G_
     def xy(loc): x, y = G_.fwd(loc.lon, loc.lat); return (float(x), float(y))
-    gate, turn, stn, plats, lines, light, drawn, named = {}, set(), [], [], [], [], [], []
+    gate, turn, stn, plats, lines, light, drawn, named, pkey = {}, set(), [], [], [], [], [], [], []
     def light_stn(t): return t.get('station') in ('light_rail', 'tram') or t.get('light_rail') == 'yes' or t.get('tram') == 'yes'
     for o in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter('barrier', 'railway')):
         t = o.tags
@@ -740,7 +747,7 @@ def paid_sides(GEO):
                 g = shapely.Polygon([p for _, p in ns]) if len(ns) > 3 and ns[0][0] == ns[-1][0] else shapely.LineString([p for _, p in ns]).buffer(3)
                 if not g.is_valid: g = g.buffer(0)
                 plats.append((g, t.get('level'))); light.append(t.get('light_rail') == 'yes' or 'Light Rail' in t.get('network', ''))
-                drawn.append([p for _, p in ns])
+                drawn.append([p for _, p in ns]); pkey.append(('w', o.id))
     G = [(p[0], p[1], lv) for p, lv in gate.values()]; GL = [(list(g.coords), lv) for g, lv in lines]
     if not plats: return dict(gates=G, gate_lines=GL, stations=[], platforms=[], named=named)
     near = shapely.union_all([g for g, _ in plats]).buffer(PAID_NEAR); shapely.prepare(near)
@@ -757,14 +764,14 @@ def paid_sides(GEO):
         if not on: road.update(k for k, _ in ns); continue
         walked[o.id] = ([k for k, _ in ns], dict(ns), {k: t.get(k) for k in ('highway', 'footway', 'name', 'level', 'layer') if k in t})
     out = paid_walk(set(gate), plats, stn, walked, lines)
-    return dict(gates=G, gate_lines=GL, stations=out, platforms=paid_platforms(plats, light, stn, out, walked, set(gate), lines, road, drawn),
+    return dict(gates=G, gate_lines=GL, stations=out, platforms=paid_platforms(plats, light, stn, out, walked, set(gate), lines, road, drawn, pkey),
                 named=named)
 
 
-def paid_platforms(plats, light, stn, walks, walked, gate, lines, road, drawn=None):
+def paid_platforms(plats, light, stn, walks, walked, gate, lines, road, drawn=None, pkey=None):
     """paid_sides' platforms (its docstring): each platform with its station's name (the nearest named station within
     PAID_OUT, else None), whether light rail's, whether `paid_walk` walked it, whether the map closes it, and its points as
-    drawn (`drawn`, in the platforms' order; None without). walks: paid_walk's result, one for each platform walked, in the
+    drawn (`drawn`, in the platforms' order; None without) and its way, ('w', id) (`pkey`; None without). walks: paid_walk's result, one for each platform walked, in the
     platforms' order; road: the public ways' nodes not walked."""
     from scipy.spatial import cKDTree
     def lv(v): return set(str(v).split(';')) if v is not None else None
@@ -786,7 +793,7 @@ def paid_platforms(plats, light, stn, walks, walked, gate, lines, road, drawn=No
                         sg = shapely.LineString([pts[a], pts[b]])
                         met += sum(1 for j in lt.query(sg, predicate='intersects').tolist() if lvok(t.get('level'), GL[j][1]))
             closed = bool(met) and not public
-        out.append((g0, l0, stn[q][0] if d <= PAID_OUT else None, lr, w is not None, closed, drawn[k] if drawn else None))
+        out.append((g0, l0, stn[q][0] if d <= PAID_OUT else None, lr, w is not None, closed, drawn[k] if drawn else None, pkey[k] if pkey else None))
     return out
 
 
@@ -4045,8 +4052,10 @@ def station_nodes(tiles, out, GEO):
     within the same reach. An entry none of whose places has a node within reach is left out. PAID_MARK: a stop or wharf
     takes no node a station's paid side cuts off (`paid_cut`), and a station's node there moves (`paid_doors`). STOP_AREAS: a
     station's doors are the entrances of its own stop area (`stop_areas`, `area_owners`, `place_stations`), and a door is on
-    two stations' lists only where the map gives it to both (`shared_doors`). PLATFORM_LINES: a train station's entry carries
-    "platforms", its platforms as lines (`platform_lines`). Every node
+    two stations' lists only where the map gives it to both (`shared_doors`). AREA_DOORS: its own stop area's entrances
+    that S's list lacks are doors too (`area_doors`). DEAD_DOORS: an entrance the map tags as not open is none
+    (`entrance_dead`). PLATFORM_LINES: a train station's entry carries "platforms", its platforms as lines, as the map draws
+    them (`platform_lines`), those its own stop areas hold among them. Every node
     listed that carries no mark is then marked in `tiles`, with its entry's kind (marks, mark), so call it before the tiles are written. Returns
     the file's name, or None where there is no such file for the city."""
     import geo as G_
@@ -4057,16 +4066,33 @@ def station_nodes(tiles, out, GEO):
     keys, xy, kind = walk_nodes(tiles)
     X = G1 = None
     if PAID_MARK: X, G1 = paid_cut(tiles, len(keys))
-    owners_at = held = None; arep = {}
+    owners_at = held = None; arep = {}; areas, dead, owners = [], [], []
+    if STOP_AREAS: areas, dead = stop_areas(GEO)
+    P = S.get('PAID') or {}
+    want = [k for a in areas for k in a[5]] if PLATFORM_LINES else []
+    rel, got = relation_platforms(GEO, P.get('named') or [], want) if PLATFORM_LINES and (P.get('platforms') or want) else ([], {})
     if STOP_AREAS:
-        areas = stop_areas(GEO); owners_at, held, arep = entrance_owners(areas, area_owners(areas, entries), xy)
-    rows, rep, at = place_stations(entries, keys, xy, kind, tt, S.get('LIMIT'), avoid=X, owners_at=owners_at, held=held)
+        centres = {}
+        for a in areas:   # an area of platforms alone is placed at their middle
+            pts = [q for k in a[5] if k in got for ln in got[k][1] for q in ln]
+            if pts: centres[a[0]] = tuple(float(v) for v in np.mean(np.array(pts, float), axis=0))
+        owners = area_owners(areas, entries, centres); owners_at, held, arep = entrance_owners(areas, owners, xy)
+    rows, rep, at = place_stations(entries, keys, xy, kind, tt, S.get('LIMIT'), avoid=X, owners_at=owners_at, held=held,
+                                   dead=dead if DEAD_DOORS else None)
     rep.update(arep)
+    if DEAD_DOORS: rep["entrances the map tags as not open"] = [f'n{d[2]} {d[3]}' + (f' "{d[4]}"' if d[4] else '') for d in dead]
     if X is not None: rep.update(paid_doors(entries, rows, at, keys, xy, X, G1))
+    if STOP_AREAS and AREA_DOORS: rep.update(area_doors(entries, rows, at, keys, xy, areas, owners, GEO, avoid=X))
     lines = {}
     if PLATFORM_LINES:
-        P = S.get('PAID') or {}
-        lines, prep = platform_lines(entries, P, relation_platforms(GEO, P.get('named') or []) if P.get('platforms') else ()); rep.update(prep)
+        own, hold = collections.defaultdict(list), {}
+        for a, o in zip(areas, owners):
+            for k in a[5]:
+                if k in got and is_rail_platform(got[k][0]):
+                    if hold.get(k) is None: hold[k] = o
+                    if o is not None: own[o].append((k, got[k][1]))
+        lines, prep = platform_lines(entries, P, rel, own, hold); rep.update(prep)
+        rep["platforms: the stations' own stop areas hold"] = sum(len(v) for v in own.values())
     if STOP_AREAS: rep.update(shared_doors(entries, rows, at, keys, xy, owners_at or {}, lines))
     for r in rows:
         if r['id'] in lines: r['platforms'] = lines[r['id']]
@@ -4209,13 +4235,15 @@ def paid_doors(entries, rows, at, keys, xy, X, G1):
     return {"stations' nodes a paid side cuts off": {k: rep[k] for k in sorted(rep)}, "stations' nodes a paid side cut off, one by one": done}
 
 
-def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_at=None, held=None):
+def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_at=None, held=None, dead=None):
     """station_nodes' rows for S's entries, from the walking network's nodes (walk_nodes) and the timetable's stops
     (timetable_stops), and what was found, for the log and the hand-over. avoid: a bool for each of walk_nodes' nodes, true
     where a stop's or wharf's entry may not take it (a station's paid side cuts it off, `paid_cut`), or None. STOP_AREAS
     (`entrance_owners`): owners_at, {node: the stations whose stop areas hold an entrance it stands on}, and held, the map's
     entrances the stop areas hold; a station's entrance in S's list that is one of those (within 1 m) and none of whose stop
-    areas is the station's own is left out, and its entry takes no node that stands on such an entrance."""
+    areas is the station's own is left out, and its entry takes no node that stands on such an entrance. dead: the entrances
+    the map tags as not open (`stop_areas`, `entrance_dead`), [(x, y, node id, the tag, name)]: a station's entrance in S's
+    list within 1 m of one is left out, whoever's list it is on, and no station takes a node within ENT_AT of one."""
     import geo as G_
     from scipy.spatial import cKDTree
     every = cKDTree(xy) if len(xy) else None
@@ -4234,7 +4262,7 @@ def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_a
         c = sorted((round(float(np.hypot(*(xy[ix[j]] - p))), 4), int(keys[ix[j]]), int(ix[j])) for j in js)
         if skip is not None:
             c2 = [x for x in c if not skip(x[2])]
-            if c and (not c2 or c2[0] != c[0]): rep['nodes passed over: on an entrance the map gives another stop area'] += 1
+            if c and (not c2 or c2[0] != c[0]): rep['nodes passed over: on an entrance of another stop area, or one not open'] += 1
             c = c2
         return [(k, d, n) for d, k, n in (c if every_one else c[:1])]
     def nearest(P, reach, nk, every_marked=False, skip=None):   # the nearest marked node of kind nk within reach of each point (or
@@ -4247,15 +4275,29 @@ def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_a
             got.append((a[0][0], a[0][1], False, a[0][2]) if a else None)
         return got
     rows, rep, ent_d, left, at, gone = [], collections.Counter(), [], [], [], []
+    dtree = cKDTree(np.array([d[:2] for d in dead], float)) if dead else None
+    dead_at = set(j for ns in (cKDTree(xy).query_ball_point(dtree.data, ENT_AT) if dtree is not None and len(xy) else []) for j in ns)
     for e in entries:
         nk = STATION_NODE.get(e.get('kind'), 'stop'); found, how = [], None
         ents = [(x['lon'], x['lat']) for x in e.get('entrances') or []]
         skip = None
-        if nk == 'station' and held is not None:
-            sid = e['id']; skip = (lambda n, sid=sid: n in owners_at and sid not in owners_at[n]) if owners_at else None
+        if nk == 'station' and dtree is not None:
+            if dead_at: skip = lambda n: n in dead_at
             if ents:
                 keep = []
                 for x, p in zip(e['entrances'], np.column_stack(G_.fwd(*np.array(ents).T))):
+                    js = dtree.query_ball_point(p, 1.0)
+                    if js:
+                        rep["entrances left out: the map tags them not open"] += 1
+                        gone.append((e['id'], e.get('name'), x.get('name') or '', [f'n{dead[j][2]} {dead[j][3]}' for j in js]))
+                    else: keep.append((x['lon'], x['lat']))
+                ents = keep
+        if nk == 'station' and held is not None:
+            sid = e['id']; sk_ = skip
+            skip = (lambda n, sid=sid, sk_=sk_: (n in owners_at and sid not in owners_at[n]) or bool(sk_ and sk_(n))) if owners_at else sk_
+            if ents:
+                keep = []
+                for x, p in zip([x for x in e['entrances'] if (x['lon'], x['lat']) in set(ents)], np.column_stack(G_.fwd(*np.array(ents).T))):
                     js = held[0].query_ball_point(p, 1.0)
                     o = frozenset().union(*(held[1][j] for j in js)) if js else None
                     if o is not None and sid not in o:
@@ -4321,45 +4363,89 @@ def _area_mode(t):   # the mode of a stop area's stop position or station, from 
     return None
 
 
+LIFECYCLE = ('construction', 'disused', 'proposed', 'abandoned', 'planned', 'demolished', 'razed', 'removed', 'was')
+
+
+def entrance_dead(t):
+    """An entrance the map tags as not open (round 28, item 4): under construction, disused or proposed, or another lifecycle
+    of LIFECYCLE: railway=construction (or disused, ...) on an entrance (the lifecycle's own key names one, construction=
+    subway_entrance, or the node carries entrance=*; a proposed station's or stop position's node is no entrance), or a key
+    with a lifecycle prefix on entrance (disused:entrance=*) or whose value names an entrance (construction:railway=
+    subway_entrance), that the live key does not carry too (a node tagged railway=subway_entrance and construction:railway=subway_entrance is built, its prefix left over:
+    Sydney's Gadigal, open since 2024). -> the tag that says so, or None. t: a mapping of the node's tags."""
+    t = dict(t)
+    if t.get('railway') in LIFECYCLE:
+        return f"railway={t['railway']}" if 'entrance' in (t.get(t['railway']) or '') or 'entrance' in t else None
+    for k, v in sorted(t.items()):
+        pre, _, base = k.partition(':')
+        if pre in LIFECYCLE and base and (base == 'entrance' or 'entrance' in (v or '')) and t.get(base) != v: return f'{k}={v}'
+    return None
+
+
+def is_rail_platform(t):
+    """A stop area's platform member that is a train's or a metro's: railway=platform, or public_transport=platform with
+    train or subway=yes; not light rail's, a tram's or a bus's (`paid_train`, light_rail=yes, a network named Light Rail)."""
+    t = dict(t)
+    if not (t.get('railway') == 'platform' or t.get('public_transport') == 'platform' and (t.get('train') == 'yes' or t.get('subway') == 'yes')): return False
+    if t.get('light_rail') == 'yes' or t.get('tram') == 'yes' or 'Light Rail' in t.get('network', '') or t.get('highway') in ('bus_stop', 'platform'): return False
+    return paid_train(t)
+
+
 def stop_areas(GEO):
     """STOP_AREAS: the map's stop areas (relations public_transport=stop_area of GEO/osm/city.osm.pbf) that hold entrances (a
-    member node tagged railway=subway_entrance or train_station_entrance, or entrance=*), in the bake's metres: [(relation id,
-    [its name and its stations' names], {its modes: 'light' (light rail or a tram), 'metro', 'train'}, [(x, y) of each
-    entrance])]. Its modes are its name's (light rail, tram, metro) and its stop positions' and stations' (`_area_mode`)."""
+    member node tagged railway=subway_entrance or train_station_entrance, or entrance=*) or platforms, in the bake's metres:
+    [(relation id, [its name and its stations' names], {its modes: 'light' (light rail or a tram), 'metro', 'train'}, [(x,
+    y) of each open entrance], [their node ids], [('w' or 'r', id) of each member in the role platform], {the node ids of
+    its entrances the map makes a station's: tagged railway=subway_entrance or train_station_entrance, or in the role
+    entrance, subway_entrance or train_station_entrance}), and the entrances
+    the map tags as not open (`entrance_dead`), whether a stop area holds them or not: [(x, y, node id, the tag, name)].
+    An area's modes are its name's (light rail, tram, metro) and its stop positions' and stations' (`_area_mode`)."""
     pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
-    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, '- no stop areas'); return []
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, '- no stop areas'); return [], []
     import osmium
     import geo as G_
-    ent, stn, out = {}, {}, []
-    for o in osmium.FileProcessor(pbf).with_filter(osmium.filter.KeyFilter('railway', 'public_transport', 'entrance')):
+    ent, stn, out, dead, left, rail = {}, {}, [], [], [], set()
+    lc = [f'{p}:{k}' for p in LIFECYCLE for k in ('railway', 'entrance')]
+    for o in osmium.FileProcessor(pbf).with_filter(osmium.filter.KeyFilter('railway', 'public_transport', 'entrance', *lc)):
         t = o.tags
         if o.is_node():
             if not o.location.valid(): continue
-            if t.get('railway') in ('subway_entrance', 'train_station_entrance') or 'entrance' in t:
-                x, y = G_.fwd(o.location.lon, o.location.lat); ent[o.id] = (float(x), float(y))
+            if t.get('railway') in ('subway_entrance', 'train_station_entrance') or 'entrance' in t or t.get('railway') in LIFECYCLE or any(k in t for k in lc):
+                why = entrance_dead(t)
+                x, y = G_.fwd(o.location.lon, o.location.lat)
+                if why: dead.append((float(x), float(y), o.id, why, t.get('name')))
+                elif t.get('railway') in ('subway_entrance', 'train_station_entrance') or 'entrance' in t: ent[o.id] = (float(x), float(y))
+                if not why and t.get('railway') in ('subway_entrance', 'train_station_entrance'): rail.add(o.id)
+                if not why and any(k.partition(':')[0] in LIFECYCLE and 'entrance' in k + (v or '') for k, v in t): left.append(o.id)
             if t.get('railway') in ('station', 'halt', 'stop', 'tram_stop') or t.get('public_transport') in ('station', 'stop_position'):
                 stn[o.id] = (t.get('name') if t.get('railway') in ('station', 'halt') or t.get('public_transport') == 'station' else None, _area_mode(t))
         elif o.is_relation() and t.get('public_transport') == 'stop_area':
-            ns = [m.ref for m in o.members if m.type == 'n']; e = [ent[r] for r in ns if r in ent]
-            if not e: continue
+            ns = [m.ref for m in o.members if m.type == 'n']; e = [r for r in ns if r in ent]
+            pl = [(m.type, m.ref) for m in o.members if m.role == 'platform' and m.type in ('w', 'r')]
+            if not e and not pl: continue
             nm = (t.get('name') or '').lower()
             modes = {stn[r][1] for r in ns if r in stn} | {'light' if 'light rail' in nm or 'tram' in nm else 'metro' if 'metro' in nm else None}
-            out.append((o.id, [n for n in [t.get('name')] + [stn[r][0] for r in ns if r in stn] if n], modes - {None}, e))
-    log('stop areas holding entrances', len(out)); return out
+            strong = {m.ref for m in o.members if m.type == 'n' and m.ref in ent and (m.ref in rail or m.role in ('entrance', 'subway_entrance', 'train_station_entrance'))}
+            out.append((o.id, [n for n in [t.get('name')] + [stn[r][0] for r in ns if r in stn] if n], modes - {None}, [ent[r] for r in e], e, pl, strong))
+    log('stop areas holding entrances or platforms', len(out), '; entrances the map tags as not open', len(dead),
+        '; built, their lifecycle tag left over', sorted(left)); return out, dead
 
 
-def area_owners(areas, entries):
+def area_owners(areas, entries, centres=None):
     """STOP_AREAS: each stop area's own station among S's entries (stop_areas): of the entries of kind station within
     AREA_NEAR of the middle of its entrances, one whose name one of the area's names names (name_agree), the best agreeing and
     then the nearest; none for an area of light rail or trams alone, or whose names name no station S lists (a station being
-    built: Sydney's Hunter Street, Sydney Olympic Park's metro; Melbourne's Metro Tunnel stations). -> [entry id or None], in
-    the areas' order"""
+    built: Sydney's Hunter Street, Sydney Olympic Park's metro; Melbourne's Metro Tunnel stations). An area holding no open
+    entrance is placed at the middle of its platforms (centres: {relation id: (x, y)}), or has none. -> [entry id or None],
+    in the areas' order"""
     import geo as G_
     st = [(e['id'], station_name(e.get('name')), np.array(G_.fwd(e['lon'], e['lat']), float)) for e in entries
           if e.get('kind') == 'station' and e.get('lat') is not None]
     out = []
-    for rid, names, modes, ents in areas:
-        c = np.mean(np.array(ents, float), axis=0); best = None
+    for rid, names, modes, ents, *_ in areas:
+        c = np.mean(np.array(ents, float), axis=0) if ents else (centres or {}).get(rid)   # an area of platforms alone: theirs
+        if c is None: out.append(None); continue
+        best = None
         if modes != {'light'}:
             for sid, sn, p in st:
                 d = float(np.hypot(*(p - c)))
@@ -4377,61 +4463,74 @@ def entrance_owners(areas, owners, xy):
     report)"""
     from scipy.spatial import cKDTree
     pts, own, nms = {}, collections.defaultdict(set), collections.defaultdict(set)
-    for (rid, names, modes, ents), o in zip(areas, owners):
+    for (rid, names, modes, ents, *_), o in zip(areas, owners):
         for p in ents:
             k = (round(p[0], 2), round(p[1], 2)); pts[k] = p; own[k].add(o); nms[k].add(names[0] if names else f'r{rid}')
-    if not pts: return {}, None, {'stop areas holding entrances': len(areas)}
+    if not pts: return {}, None, {'stop areas holding entrances': 0}
     K = list(pts); E = np.array([pts[k] for k in K], float); sets = [frozenset(own[k]) for k in K]
     at = {}
     if len(xy):
         for j, ns in enumerate(cKDTree(xy).query_ball_point(E, ENT_AT)):
             for n in ns: at[n] = at.get(n, frozenset()) | sets[j]
-    rep = {'stop areas holding entrances': len(areas), "stop areas holding entrances: a station's own": sum(o is not None for o in owners),
-           'stop areas holding entrances: no station S lists': sorted({a[1][0] if a[1] else f'r{a[0]}' for a, o in zip(areas, owners) if o is None}),
+    rep = {'stop areas holding entrances': sum(bool(a[3]) for a in areas),
+           "stop areas holding entrances: a station's own": sum(o is not None for a, o in zip(areas, owners) if a[3]),
+           'stop areas holding entrances: no station S lists': sorted({a[1][0] if a[1] else f'r{a[0]}' for a, o in zip(areas, owners) if o is None and a[3]}),
            "the stop areas' entrances": len(K), 'walking nodes standing on them': len(at)}
     return at, (cKDTree(E), sets, [sorted(nms[k]) for k in K]), rep
 
 
-def relation_platforms(GEO, named):
+def relation_platforms(GEO, named, want=()):
     """PLATFORM_LINES: the train platforms the map draws as multipolygon relations (railway=platform, `paid_train`, not light
     rail's: light_rail=yes or a network named Light Rail), which paid_sides reads no more than any relation, so the paid mark
-    does not see them (Sydney's Central, Platforms 4 to 23; Town Hall; Chatswood): in paid_sides' platforms' form, each part of
-    the outline one platform, [(outline, level, the nearest named station's name within PAID_OUT or None, False, False, False,
-    its outer ring's points)], in the bake's metres. named: paid_sides' named stations."""
+    does not see them (among Sydney's, Central's numbered platforms, Town Hall's, Chatswood's): in paid_sides' platforms'
+    form, each part of the outline one platform, [(outline, level, the nearest named station's name within PAID_OUT or None,
+    False, False, False, its outer ring's points, ('r', the relation's id))], in the bake's metres. named: paid_sides' named
+    stations. want: ('w' or 'r', id) of the stop areas' platforms (`stop_areas`), whose drawings are read in the same pass:
+    -> (that list, {key: (its tags, [each line's or outer ring's points])})."""
     pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
-    if not os.path.exists(pbf): return []
+    if not os.path.exists(pbf): return [], {}
     import osmium
     from shapely import wkb
     from scipy.spatial import cKDTree
     import geo as G_
-    fab = osmium.geom.WKBFactory(); out = []
+    fab = osmium.geom.WKBFactory(); out, got = [], {}; want = set(want)
     sk = cKDTree(np.array([p for _, p, _ in named], float)) if named else None
     for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if o.is_way() and ('w', o.id) in want:
+            try: got[('w', o.id)] = (dict(o.tags), [[tuple(float(v) for v in G_.fwd(n.location.lon, n.location.lat)) for n in o.nodes]])
+            except osmium.InvalidLocationError: pass
+            continue
         if not o.is_area() or o.from_way(): continue
-        t = o.tags
-        if t.get('railway') != 'platform' or not paid_train(t) or t.get('light_rail') == 'yes' or 'Light Rail' in t.get('network', ''): continue
+        t = o.tags; key = ('r', o.orig_id())
+        mine = t.get('railway') == 'platform' and paid_train(t) and t.get('light_rail') != 'yes' and 'Light Rail' not in t.get('network', '')
+        if not mine and key not in want: continue
         try: g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
         except Exception: continue
         if not g.is_valid: g = g.buffer(0)
-        for part in getattr(g, 'geoms', [g]):
-            if part.is_empty or part.geom_type != 'Polygon': continue
+        parts = [part for part in getattr(g, 'geoms', [g]) if not part.is_empty and part.geom_type == 'Polygon']
+        if key in want: got[key] = (dict(t), [[tuple(v) for v in part.exterior.coords] for part in parts])
+        if not mine: continue
+        for part in parts:
             c = part.centroid; d, q = sk.query((c.x, c.y)) if sk is not None else (math.inf, -1)
-            out.append((part, t.get('level'), named[q][0] if d <= PAID_OUT else None, False, False, False, [tuple(v) for v in part.exterior.coords]))
-    log('platforms drawn as relations, read for their lines alone', len(out)); return out
+            out.append((part, t.get('level'), named[q][0] if d <= PAID_OUT else None, False, False, False, [tuple(v) for v in part.exterior.coords], key))
+    log('platforms drawn as relations, read for their lines alone', len(out), "; the stop areas' platforms read", len(got), 'of', len(want))
+    return out, got
 
 
-def platform_lines(entries, P, extra=()):
-    """PLATFORM_LINES: each train station's platforms, as the paid mark reads them (S['PAID']'s platforms, `paid_mark`'s
-    PLATFORM_WAYS), for stations.json: {entry id: [line, ...]}, each line [[east, north], ...] in the bake's metres (the p
-    tiles' east and north, in which the nodes stations.json names stand), to a tenth of a metre. A platform the mark left open
-    is its own walked ways (its seeds), each link's line; any other (closed by its gates, or with no walked way on it, or of a
-    station no walk reached) is the map's platform: its outline, or its line where it is drawn as a line. A platform is the
+def platform_lines(entries, P, extra=(), own=None, held=None):
+    """PLATFORM_LINES: each train station's platforms, for stations.json: {entry id: [line, ...]}, each line [[east, north],
+    ...] in the bake's metres (the p tiles' east and north, in which the nodes stations.json names stand), to a tenth of a
+    metre. A platform's line is the map's drawing of it (round 28): its outline, closed, or its line where the map draws
+    one; the walked ways on it (`paid_mark`'s PLATFORM_WAYS) stand in only where the map draws neither. The platforms: those
+    the paid mark reads (S['PAID']'s, and extra: relation_platforms', which it does not read), and those the station's own
+    stop areas hold in the role platform (own: {entry id: [(key, [lines])]}, a train's or a metro's, `is_rail_platform`). A
+    platform a stop area holds (held: {key: the area's station or None}) is that station's, or none's; any other is the
     station's whose name names the station the bake names it for (the nearest named station within PAID_OUT, name_agree),
     within 1 km; one named for a light rail stop is the train station's named nearest it within PAID_OUT, if that station's
-    point lies within PLAT_NEAR. Light rail's are no station's. extra: platforms the mark does not read (relation_platforms),
-    each as drawn. -> ({id: lines}, a report)"""
+    point lies within PLAT_NEAR. Light rail's are no station's. A platform is given once to a station, by its way or
+    relation (each part of a relation's outline a line). -> ({id: lines}, a report)"""
     import geo as G_
-    plats = P.get('platforms') or []; named = P.get('named') or []; rep = collections.Counter()
+    plats = P.get('platforms') or []; named = P.get('named') or []; rep = collections.Counter(); own = own or {}; held = held or {}
     st = [(e['id'], station_name(e.get('name')), np.array(G_.fwd(e['lon'], e['lat']), float)) for e in entries
           if e.get('kind') == 'station' and e.get('lat') is not None]
     light = {n for n, _, lr in named if lr}; trains = [(n, np.array(p, float)) for n, p, lr in named if not lr]
@@ -4443,32 +4542,146 @@ def platform_lines(entries, P, extra=()):
             r = name_agree(station_name(name), sn)
             if r and (best is None or (r, -d) > best[0]): best = ((r, -d), sid)
         return best[1] if best else None
-    out, rep_rel = collections.defaultdict(list), set()
-    for k, (g0, l0, n, lr, w, mc, *rest) in enumerate(list(plats) + list(extra)):
-        if lr: continue
-        rel = k >= len(plats)
-        c = np.array(g0.centroid.coords[0], float); sid = owner(n, c, 1000.0) if n else None
-        if sid is None and n in light and trains:
-            d = [float(np.hypot(*(p - c))) for _, p in trains]; j = int(np.argmin(d))
-            if d[j] <= PAID_OUT:
-                sid = owner(trains[j][0], c, PLAT_NEAR)
-                if sid is not None: rep["platforms: named for a light rail stop, given to the train station nearest"] += 1
-        if sid is None: rep['platforms: no station of S'] += 1; continue
-        how, ways = PLATFORM_WAYS.get(k, (None, None)) if not rel else ('relation', None)
-        if ways: lines = ways; rep['platforms: their own walked ways (open)'] += 1
-        else:
-            drawn = rest[0] if rest and rest[0] else list(g0.exterior.coords)
-            lines = [drawn]; rep['platforms: as drawn, closed by gates' if how in ('gates', "map's gates") else 'platforms: as drawn, no walked way on them' if how == 'no seed'
-                                 else 'platforms: as drawn, a relation the mark does not read' if how == 'relation' else 'platforms: as drawn, of a station no walk reached'] += 1
-            if rel: rep_rel.add(sid)
+    out, seen, rep_rel = collections.defaultdict(list), collections.defaultdict(set), set()
+    def put(sid, key, lines, again=True):   # again: False where the key was put already (a relation's other part may follow)
+        if not again and key is not None and key in seen[sid]: return False
+        n0 = len(out[sid])
         for ln in lines:
             q = [[round(float(x), 1), round(float(y), 1)] for x, y in np.asarray(ln, float)[:, :2]]
             q = [v for i, v in enumerate(q) if i == 0 or v != q[i - 1]]
             if len(q) > 1: out[sid].append(q)
-    rep['stations with platforms'] = len(out)
+        if key is not None: seen[sid].add(key)
+        return len(out[sid]) > n0
+    for k, (g0, l0, n, lr, w, mc, *rest) in enumerate(list(plats) + list(extra)):
+        if lr: continue
+        rel = k >= len(plats); key = rest[1] if len(rest) > 1 else None
+        if key is not None and key in held:
+            sid = held[key]
+            if sid is None: rep["platforms: a stop area of no listed station holds them"] += 1; continue
+            rep["platforms: a station's own stop area holds them"] += 1
+        else:
+            c = np.array(g0.centroid.coords[0], float); sid = owner(n, c, 1000.0) if n else None
+            if sid is None and n in light and trains:
+                d = [float(np.hypot(*(p - c))) for _, p in trains]; j = int(np.argmin(d))
+                if d[j] <= PAID_OUT:
+                    sid = owner(trains[j][0], c, PLAT_NEAR)
+                    if sid is not None: rep["platforms: named for a light rail stop, given to the train station nearest"] += 1
+            if sid is None: rep['platforms: no station of S'] += 1; continue
+        drawn = rest[0] if rest and rest[0] else None   # paid_sides and relation_platforms give every platform's drawing
+        if drawn: lines = [drawn]; rep['platform lines: as the map draws them, a relation the mark does not read' if rel else 'platform lines: as the map draws them'] += 1
+        else:
+            how, ways = PLATFORM_WAYS.get(k, (None, None)) if not rel else (None, None)
+            if not ways: rep['platforms: no line'] += 1; continue
+            lines = ways; rep['platform lines: the walked ways on them, the map drawing neither'] += 1
+        if put(sid, key, lines) and rel: rep_rel.add(sid)
+    for sid, ps in sorted(own.items()):
+        for key, lines in ps:
+            if put(sid, key, lines, again=False): rep["platform lines: from the station's own stop area alone"] += 1
+    rep['stations with platforms'] = len([i for i in out if out[i]])
     names = {e['id']: e.get('name') for e in entries}
     rep = {k: rep[k] for k in sorted(rep)}; rep['stations with platforms drawn as relations, which the mark does not read'] = sorted(names.get(i) for i in rep_rel)
-    return dict(out), rep
+    return {i: v for i, v in out.items() if v}, rep
+
+
+def door_along(start, adj, pos, wtree, ok=None, reach=AREA_WALK):
+    """AREA_DOORS: from a map's node (start), along the map's ways (adj: {node: [(node, metres)]}, pos: {node: (x, y)}), the
+    nearest node by way that has a walking node within ENT_AT of it (wtree: a cKDTree of walk_nodes' xy; ok: whether a
+    walking node may be taken), within reach. -> (the walking node's index, metres along the ways, [the map's nodes passed])
+    or None"""
+    import heapq
+    dist, prev, h = {start: 0.0}, {}, [(0.0, start)]
+    while h:
+        d, u = heapq.heappop(h)
+        if d > dist.get(u, math.inf) or d > reach: continue
+        if u in pos:
+            js = sorted(wtree.query_ball_point(pos[u], ENT_AT), key=lambda j: float(np.hypot(*(wtree.data[j] - pos[u]))))
+            js = [j for j in js if ok is None or ok(j)]
+            if js:
+                path = [u]
+                while path[-1] in prev: path.append(prev[path[-1]])
+                return int(js[0]), round(d, 1), path[::-1]
+        for v, m in adj.get(u, ()):
+            if d + m < dist.get(v, math.inf): dist[v] = d + m; prev[v] = u; heapq.heappush(h, (d + m, v))
+    return None
+
+
+def area_doors(entries, rows, at, keys, xy, areas, owners, GEO=None, avoid=None, ways=None):
+    """AREA_DOORS: a station's doors also include its own stop area's open entrances (`stop_areas`, area_owners) that S's list
+    lacks (none of its entrances within AREA_LACK), each at the walking node within ENT_AT of it, else at the nearest, along
+    the map's ways (any highway way but a corridor, not an area; `door_along`, within AREA_WALK), where the entrance's way
+    meets the walking network; never a node a station's paid side cuts off (avoid). Only an entrance the map makes a
+    station's is added (`stop_areas`: tagged railway=subway_entrance or train_station_entrance, or in an entrance's role):
+    not a door the area holds with entrance=* alone and no role (Sydney's Macarthur: its lifts from the concourse to the
+    platforms). An entrance on a corridor alone (an indoor way, from a building into the station: Parramatta's Westfield
+    Mall exit) is not added. Changes rows and at in
+    place. ways: the map's ways as (adj, pos, {the nodes on a corridor alone}), else read from GEO's extract about the
+    entrances. -> a report, door by door"""
+    import geo as G_
+    from scipy.spatial import cKDTree
+    rep = collections.Counter(); done = []
+    if not len(xy): return {}
+    byid = {e['id']: e for e in entries}; row = {r['id']: i for i, r in enumerate(rows)}
+    cand = []   # (station id, entrance node id, (x, y))
+    weak = []
+    for (rid, names, modes, ents, eids, *more), o in zip(areas, owners):
+        if o is None or o not in row or byid[o].get('kind') != 'station': continue
+        strong = more[1] if len(more) > 1 else set(eids)
+        se = [x for x in byid[o].get('entrances') or []]
+        sp = np.column_stack(G_.fwd(*np.array([(x['lon'], x['lat']) for x in se], float).T)) if se else np.zeros((0, 2))
+        for p, n in zip(ents, eids):
+            if len(sp) and float(np.min(np.hypot(*(sp - np.array(p)).T))) <= AREA_LACK: continue
+            if n not in strong: weak.append((o, n)); continue
+            cand.append((o, n, (float(p[0]), float(p[1]))))
+    for sid, n in sorted(set(weak)):
+        rep["stop areas' entrances S lacks: a door with entrance=* alone and no entrance's role, not added"] += 1
+        done.append(dict(station=byid[sid].get('name'), entrance=f'n{n}', node=None, how="entrance=* alone, no entrance's role"))
+    if not cand: return {"stations' own stop areas' entrances S lacks": dict(rep), "stations' own stop areas' entrances S lacks, one by one": done}
+    if ways is None: ways = _ways_about(GEO, [c[2] for c in cand])
+    adj, pos, corr = (tuple(ways) + (set(),))[:3]; wtree = cKDTree(xy)
+    ok = (lambda j: not avoid[j]) if avoid is not None else None
+    for sid, n, p in sorted(set(cand), key=lambda c: (c[0], c[1])):
+        r = row[sid]; pos.setdefault(n, p)
+        if n in corr:
+            rep["stop areas' entrances S lacks: on a corridor alone, not added"] += 1
+            done.append(dict(station=byid[sid].get('name'), entrance=f'n{n}', node=None, how='on a corridor alone')); continue
+        got = door_along(n, adj, pos, wtree, ok)
+        if got is None: rep["stop areas' entrances S lacks: no walking node along the map's ways (a corridor's, or none)"] += 1
+        else:
+            j, m, path = got; k = int(keys[j]); new = k not in rows[r]['nodes']
+            if not new: rep["stop areas' entrances S lacks: their node listed already"] += 1
+            else:
+                rows[r]['nodes'].append(k); at[r] = (at[r][0], sorted(set(at[r][1]) | {j}))
+                rep["stop areas' entrances S lacks: added as doors"] += 1
+            lo, la = G_.inv(*xy[j])
+            done.append(dict(station=byid[sid].get('name'), entrance=f'n{n}', node=k, m=m, at=(round(float(la), 6), round(float(lo), 6)),
+                             how='at the entrance' if m == 0 and len(path) == 1 else f'{len(path)} map nodes along', added=new))
+            continue
+        done.append(dict(station=byid[sid].get('name'), entrance=f'n{n}', node=None))
+    rep = {k: rep[k] for k in sorted(rep)}
+    log("stations' own stop areas' entrances S lacks", rep)
+    for d in done: log('  area door:', d)
+    return {"stations' own stop areas' entrances S lacks": rep, "stations' own stop areas' entrances S lacks, one by one": done}
+
+
+def _ways_about(GEO, pts, reach=AREA_WALK + 50.0):
+    """The map's walkable ways about points (for door_along): every highway way but a corridor, not an area, with a node within
+    reach of one, as ({node: [(node, metres)]}, {node: (x, y)}, {the nodes on corridors and on no other such way}) in the
+    bake's metres."""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not pts or not os.path.exists(pbf): return {}, {}, set()
+    import osmium
+    import geo as G_
+    from scipy.spatial import cKDTree
+    tr = cKDTree(np.array(pts, float)); adj, pos, corr = collections.defaultdict(list), {}, set()
+    for o in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter('highway')):
+        if not o.is_way() or o.tags.get('area') == 'yes': continue
+        try: ns = [(n.ref, tuple(float(v) for v in G_.fwd(n.location.lon, n.location.lat))) for n in o.nodes]
+        except osmium.InvalidLocationError: continue
+        if len(ns) < 2 or not any(tr.query_ball_point(q, reach) for _, q in ns[::max(1, len(ns) // 8)] + [ns[-1]]): continue
+        if o.tags.get('highway') == 'corridor': corr.update(k for k, _ in ns); continue
+        for (a, pa), (b, pb) in zip(ns, ns[1:]):
+            m = float(np.hypot(pa[0] - pb[0], pa[1] - pb[1])); adj[a].append((b, m)); adj[b].append((a, m)); pos[a] = pa; pos[b] = pb
+    return dict(adj), pos, corr - set(adj)
 
 
 def shared_doors(entries, rows, at, keys, xy, owners_at, lines):
