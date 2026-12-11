@@ -3519,6 +3519,27 @@ Decided:
    the stations and centres it reaches, the doors it joins, and what to do when a centre is shut. It also measures what
    a walkway along each platform would join, at Linden, Bonbeach and Edithvale.
 
+**City15 confirmed and merged** (11 December 2026, 8:22 pm). N baked city15 from 30ecc65 (hand-over a978556): Sydney
+1159b7e5e3, Melbourne 55a0f2fec5. I rebaked both cities here from an archive of 30ecc65, the state made afresh and the
+tiles laid into a copy of city14, and the result is N's byte for byte: 22,495 files in Sydney and 18,182 in Melbourne,
+none different. The bake is as the dry run said:
+- the storey screen's counts are the dry run's in each of the build's three passes;
+- the platforms left out are the dry run's: 20 in Sydney (17 private ones at Macdonaldtown, one each at Central, Campsie
+  and Wolli Creek) and three in Melbourne (two at Lilydale, one at Belgrave); every station keeps at least one;
+- no door, entry or paid mark moves in either city, and stations.json changes only by the platform lines left out.
+
+The refusals take 66 laid joins out of Sydney's tiles and 10 out of Melbourne's, with other joins laid in their place.
+27 of Sydney's 4,364 walking tiles differ from city14, and 18 of Melbourne's 3,769. Some changes come with no refusal
+near them: links written in another order, short joins taking another id and kind on the same ends, and a few pairs of
+joins re-paired (Olympic Park, St James; near Tarneit, Coolaroo, Mooroolbark and Greensborough). They come from a step
+that reads the whole city, which N has not yet found, and they repeat exactly from run to run.
+
+A correction to the last section: the storey rule strands nothing new. The pieces at Cronulla and Victoria Gardens were
+already off the main piece in city14, which never laid those joins; and Cronulla's are footways on the car park's ground
+level, not its third.
+
+N's branch is merged to a978556. Bake27 starts now: round twenty-one on city15, both seeds afresh, in both cities.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
