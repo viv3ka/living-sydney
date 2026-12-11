@@ -3476,6 +3476,20 @@ Every other site takes its word from the nearest class, and its tide, daylight, 
 class everywhere. Round twenty-one is merged once that is built and the list of sites it changes is checked. It is
 baked with city15.
 
+**The park rule, checked** (11 December 2026, 5:28 pm). M built it (ef5702a, hand-over 5f7fb01), reading the park areas the
+bake already carries. 341 tests pass from an archive. It touches 32 counted sites in Melbourne and five in Sydney, the
+same on both seeds: Royal Park, Birrarung Marr, Kings Domain, the Shrine's paths, Hyde Park, Prince Alfred Park,
+Sydney Park and the Glebe and Rozelle Bay foreshores. Two riding cases were left to me. A public holiday matters here,
+taking riding's commute class to 0.25 and its recreation class to 1.37.
+
+Decided:
+1. A counted site in a park never shares a class with one that is not. Melbourne has run out of classes, so its sites
+   alike share one, and two such groups joined Royal Park's riders with Exhibition Street's and Princes Walk's with Yarra
+   Promenade West's, giving those streets a park's holidays. Grouping goes closer within each kind instead. If the
+   classes cannot then hold every site, M says how many it is short.
+2. A riding site on a drive through ten hectares of parkland or more is in a park, by the same test as walking's.
+   Boathouse Drive's two riding sites in Alexandra Gardens take recreation.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
