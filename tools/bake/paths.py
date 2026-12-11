@@ -103,6 +103,12 @@ CORNER_OWN = 'mapped'          # (round 18, the corner rule as decided, with COR
 CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
 CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
 LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
+STOREY_JOINS = True            # on (round 28, after, for city15): the bake lays no join between two mapped paths drawn flat (no stair,
+                               # escalator, lift or ramp: `storey_of`) whose level tags share no level and lie STOREY_APART or more
+                               # apart (`storey_gap`): city14's Domestic Airport join, 9 m from a stub at -3 to P1 at 0. Loose ends,
+                               # the cut-off and beside steps' joins (`joiner`) and join_apart's; each refusal screened at the end for
+                               # the piece it leaves off the main one, and the joins laid one storey apart listed (`storey_screen`)
+STOREY_APART = 2.0             # storeys
 WATER_NEAR = 10.0              # but across water (a waterway's line, a drain or ditch, a water area's edge) only where a bridge
                                # or culvert carrying a road or path over it, or a pier, lies this near where it crosses
                                # (`water_crossings`): of such joins in Sydney 47 of 104 have one within 5 m, 54 within 10, 57
@@ -1048,7 +1054,9 @@ class Line:
 
 
 class Net:
-    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}; s.beside = {}; s.was_walked = collections.defaultdict(list)
+    def __init__(s):
+        s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}; s.beside = {}; s.was_walked = collections.defaultdict(list)
+        s.mp_storey = None; s.storey_refused = []; s.storey_laid = []   # STOREY_JOINS: each mapped path's storeys; the joins noted
 
     def add(s, c, a, z, src, way=None):
         c = np.asarray(c, float)
@@ -1470,6 +1478,33 @@ def zmode(f, off):
 
 
 def level(L): return L.z[:2] if L.z[0] == 'd' else L.z[0]
+
+
+def storey_of(hw, t):
+    """STOREY_JOINS: a mapped path's storeys as its level tag names them (`levels_of`: a set, or None) and whether it is a
+    way between storeys (a stair, escalator, lift or ramp: highway steps or elevator, conveying=*, incline=*, ramp=yes)."""
+    return levels_of(t.get('level')), (hw in ('steps', 'elevator') or t.get('conveying') not in (None, 'no')
+                                       or t.get('incline') not in (None, 'no') or t.get('ramp') == 'yes')
+
+
+def storey_gap(net, a, b):
+    """STOREY_JOINS: how many storeys a join between lines a and b (Line objects) would step by the map: the least difference
+    between their level tags' levels; None where either is not a mapped path with a level tag, either is a way between storeys,
+    or the two share a level."""
+    if not STOREY_JOINS: return None
+    sa = net.mp_storey[a.way] if a.src[0] == 'w' and a.way is not None and getattr(net, 'mp_storey', None) else None
+    sb = net.mp_storey[b.way] if b.src[0] == 'w' and b.way is not None and getattr(net, 'mp_storey', None) else None
+    if not sa or not sb or sa[1] or sb[1] or not sa[0] or not sb[0] or sa[0] & sb[0]: return None
+    return min(abs(x - y) for x in sa[0] for y in sb[0])
+
+
+def storey_note(net, where, a, b, p, q, gap, instead=None):
+    """STOREY_JOINS: a join refused (instead given: whether another was laid in its place) or laid one storey apart, for
+    `storey_screen`."""
+    r = dict(where=where, a=a, b=b, p=(float(p[0]), float(p[1])), q=(float(q[0]), float(q[1])), gap=float(gap),
+             m=round(float(math.hypot(p[0] - q[0], p[1] - q[1])), 2))
+    if instead is None: net.storey_laid.append(r)
+    else: r['instead'] = bool(instead); net.storey_refused.append(r)
 
 
 def facts(box=None):
@@ -1951,7 +1986,7 @@ def build_once(box=None):
             if key is not None and li is not None: net.corner_cand.append((li, key))
     # mapped paths
     sign = {vk(x, y): tg for x, y, hw, tg in S['sign'] if hw in ('crossing', 'traffic_signals')}
-    MLI = {}
+    MLI = {}; net.mp_storey = [storey_of(m['hw'], m['t']) for m in MP]
     for mi, m in enumerate(MP):
         cr = None
         if m['kind'] == 'crossing':
@@ -2006,6 +2041,7 @@ def build_once(box=None):
     if getattr(net, 'rail_refused', None): net.report['rail, kept for a station'] = rail_stations(net, WalkGraph(net))
     if BURIED_UP: net.report['buried up'] = buried_up(net, WalkGraph(net))
     if STATION_AISLE: net.report['aisles'] = aisle_up(net, WalkGraph(net), box)
+    if STOREY_JOINS: net.report['storeys'] = storey_screen(net)
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -2125,14 +2161,14 @@ def join_loose(net, ways, CW):
     join would cross a carriageway (only a crossing's end may): the joins `loose_joins` chooses, laid."""
     new = loose_joins(net, ways, CW)
     for i, e, t, tp in new:
-        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
+        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp); loose_storey(net, L, net.lines[t], L.c[e], tp)
     log('loose ends joined', len(new)); net.stats['loose ends joined'] = len(new)
     if not LOOSE_TWICE: return
     # LOOSE_TWICE: the ends left loose, again, with the first pass's joins among the lines; its counts added to the first's
     first, keep, rail = net.stats, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across, net.kerb_guarded), net.report.get('rail')
     net.stats = collections.Counter(); two = loose_joins(net, ways, CW, by_node=True)
     for i, e, t, tp in two:
-        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
+        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp); loose_storey(net, L, net.lines[t], L.c[e], tp)
     second, net.stats = net.stats, first
     for k, v in second.items():
         if isinstance(v, (int, float)): net.stats[k] = net.stats.get(k, 0) + v
@@ -2140,6 +2176,11 @@ def join_loose(net, ways, CW):
         a + b for a, b in zip(keep, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across, net.kerb_guarded)))
     if rail is not None: net.report['rail'] = {k: rail.get(k, 0) + net.report['rail'].get(k, 0) for k in set(rail) | set(net.report['rail'])}
     log('loose ends joined, second pass', len(two)); net.stats['loose ends joined, second pass'] = len(two)
+
+
+def loose_storey(net, L, T, p, tp):   # STOREY_JOINS: a loose join laid between mapped paths one storey apart, noted
+    gp = storey_gap(net, L, T)
+    if gp is not None: storey_note(net, 'loose', L, T, p, tp, gp)
 
 
 def lay_loose(net, L, p, tp):
@@ -2229,12 +2270,19 @@ def loose_joins(net, ways, CW, by_node=False):
             if deg[vk(*p)] != 1: continue
             P = shapely.points(p)
             cand = tree.query(P, predicate='dwithin', distance=LOOSE)
-            best = None
+            best = sbest = None
             for g_ in cand:
                 if g_ == j or level(net.lines[idx[g_]]) != level(L): continue
                 dd = float(shapely.distance(G[g_], P))
                 if (best is None or dd < best[0]) and met(g_, j): continue   # met already
+                gp = storey_gap(net, L, net.lines[idx[g_]])   # STOREY_JOINS: not to a line drawn storeys away
+                if gp is not None and gp >= STOREY_APART:
+                    if sbest is None or dd < sbest[0]: sbest = (dd, g_, gp)
+                    continue
                 if best is None or dd < best[0]: best = (dd, g_)
+            if sbest is not None and (best is None or sbest[0] < best[0]) and (sbest[0] >= 1e-6 or by_node):
+                sq = shapely.get_coordinates(shapely.line_interpolate_point(G[sbest[1]], shapely.line_locate_point(G[sbest[1]], P)))[0]
+                storey_note(net, 'loose', L, net.lines[idx[sbest[1]]], p, sq, sbest[2], instead=best is not None)
             if best is None or (best[0] < 1e-6 and not by_node): continue   # by_node: on a line, not cut into it: cut it there
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
@@ -3393,7 +3441,7 @@ JOIN_TO = ('w', 'f', 'j', 'x', 'c')   # the lines a join may end on: mapped path
 JOIN_GRAZE = 2.5   # metres of a join that may lie inside a building: a corner it clips, the overhang over a passage's mouth
 
 
-def joiner(net, g, CW, ways, bld, nowalk=None):
+def joiner(net, g, CW, ways, bld, nowalk=None, where='joiner'):
     """A finder of joins, as `join_loose` joins a loose end: from a node of g to a walking line a walker would take there
     (JOIN_TO), at the level of the line the node is left on: the nearest within reach of it, or, beside a way (way: its
     middle line and half width), the nearest the footpath test's probe across the way at the node's place finds, from
@@ -3434,7 +3482,8 @@ def joiner(net, g, CW, ways, bld, nowalk=None):
                     for hp in shapely.get_coordinates(shapely.intersection(TG[gi], pr)):
                         cands.append((float(np.hypot(*(hp - up))), gi, hp))
         on = {g.LINE[k_] for k_ in g.at(u)}   # the lines u is on already, though their ends there be a few cm off it
-        far = np.asarray(g.xy(g.B[k] if g.A[k] == u else g.A[k]), float); res = no = None
+        far = np.asarray(g.xy(g.B[k] if g.A[k] == u else g.A[k]), float); res = no = sno = None
+        fl = net.lines[g.LINE[k]] if k < len(g.LINE) and g.LINE[k] >= 0 else None   # STOREY_JOINS: the line u is left on
         for dist_, gi, hp in sorted(cands, key=lambda c: (round(c[0], 4), c[1])):
             i = TI[gi]
             if i in on or level(net.lines[i]) != lvu or float(shapely.distance(TG[gi], P)) < 1e-6 or (only is not None and not only(i)): continue
@@ -3452,8 +3501,13 @@ def joiner(net, g, CW, ways, bld, nowalk=None):
                 if x:
                     if no is None: no = (tuple(up), tuple(fp), tuple(sorted({nowalk[h][1] for h in x})))
                     continue
+            gp = storey_gap(net, fl, net.lines[i]) if fl is not None else None
+            if gp is not None and gp >= STOREY_APART:   # STOREY_JOINS: not to a line drawn storeys away
+                if sno is None: sno = (i, fp, gp)
+                continue
             res = i, d, fp, float(np.hypot(*(fp - up))); break
         if no is not None: refused.append(no + (res is not None,))
+        if sno is not None: storey_note(net, where, fl, net.lines[sno[0]], up, sno[1], sno[2], instead=res is not None)
         return res
     join.refused = refused
     return join, lv
@@ -3495,7 +3549,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
         if L.src[0] == 'r' and L.src[1] in beside and L.a['walk']: sides[(L.src[1], L.src[2])].append(i)
     rep['sides tested'] = len(sides)
     if not sides: log('edges of service ways with a mapped path beside them: none'); return rep
-    join, lv = joiner(net, g, CW, ways, bld, nowalk)
+    join, lv = joiner(net, g, CW, ways, bld, nowalk, 'beside')
     WAY = {f['oid']: (shapely.linestrings(ways[i]), f['w'] / 2) for i, f in enumerate(CW) if f['oid'] in beside}
 
     def src(k): return net.lines[g.LINE[k]].src if g.LINE[k] >= 0 else g.SRC.get(k, ('b',))
@@ -3648,7 +3702,7 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None, nowalk=None):
     P = shapely.points(np.array([g.xy(u) for x in sorted(nodes) for u in nodes[x]]))
     own = np.array([x for x in sorted(nodes) for _ in nodes[x]])
     near = set(own[np.unique(et.query(P, predicate='dwithin', distance=LOOSE)[0])].tolist()) if len(P) else set()
-    join, lv = joiner(net, g, CW, ways, bld, nowalk)
+    join, lv = joiner(net, g, CW, ways, bld, nowalk, 'cut off')
     def on_main(i): return any(k not in g.gone and lab[g.A[k] if g.A[k] < len(lab) else g.B[k]] == main for k in g.of_line.get(i, ()))
     for x in sorted(near):
         if any(g.LINE[k] >= 0 and net.lines[g.LINE[k]].src[0] == 'r' and net.lines[g.LINE[k]].src[1] in svc for k in off[x]): continue
@@ -3665,12 +3719,69 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None, nowalk=None):
                 p = tuple(float(v) for v in g.xy(n))
                 if n >= g.nn: net.split(i, p)
                 net.add([g.xy(u), p], attrs('path', True, False, 0), z, ('m', vk(*g.xy(u)), 12, 0))
+                gp = storey_gap(net, net.lines[g.LINE[left[0]]], net.lines[i]) if g.LINE[left[0]] >= 0 else None
+                if gp is not None: storey_note(net, 'cut off', net.lines[g.LINE[left[0]]], net.lines[i], g.xy(u), p, gp)
             loose.append((tuple(np.round(g.xy(u), 2)), round(far[3], 1) if far is not None else None, j is not None))
         rep.append(dict(at=tuple(np.round(g.xy(nodes[x][0]), 2)), m=round(float(sum(g.LEN[k] for k in off[x])), 1), loose=loose,
                         refused=list(join.refused)))
         join.refused.clear()
     log('pieces the car park rule cuts off that are not its own ways:', len(rep), '; loose ends joined:', sum(e[2] for r in rep for e in r['loose']))
     return rep
+
+
+def storey_screen(net):
+    """STOREY_JOINS: the joins refused for stepping STOREY_APART storeys or more (net.storey_refused, each once: the second
+    loose pass may find one again), each with whether the line it would have joined from is now off the main walking piece
+    (stranded: that piece's metres, and whether a station, stop or wharf has a node on it, `station_pieces`); and the joins
+    laid between mapped paths fewer storeys apart (net.storey_laid). Points in latitude and longitude, the mapped paths by
+    their way ids. -> a report"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    import geo as G_
+    g = WalkGraph(net)
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live]); B_ = np.array([g.B[k] for k in live]); nn = g.nn + len(g.XYx)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(nn, nn)), directed=False)
+    km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    pos = {id(L): i for i, L in enumerate(net.lines)}
+
+    def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 6), round(float(lo), 6))
+    def way(L): return f'w{L.src[1]}' if L.src[0] == 'w' else L.src[0]
+    def lv(L):
+        s_ = net.mp_storey[L.way][0] if L.src[0] == 'w' and L.way is not None and net.mp_storey else None
+        return sorted(s_) if s_ else None
+    refused, seen, off = [], set(), {}
+    for r in net.storey_refused:
+        key = (vk(*r['p']), vk(*r['q']))
+        if key in seen: continue
+        seen.add(key)
+        e = dict(where=r['where'], at=ll(r['p']), to=ll(r['q']), m=r['m'], storeys=r['gap'], levels=(lv(r['a']), lv(r['b'])),
+                 ways=(way(r['a']), way(r['b'])), instead=r['instead'], stranded=None)
+        i = pos.get(id(r['a'])); ks = [k for k in g.of_line.get(i, ()) if k not in g.gone] if i is not None else []
+        xs = {int(lab[g.A[k]]) for k in ks}
+        if not ks: e['stranded'] = 'its line is gone'
+        elif main not in xs:
+            x = max(xs, key=lambda x_: km[x_]); off.setdefault(x, []).append(e)
+            e['stranded'] = dict(m=round(float(km[x]), 1), station=False)
+        refused.append(e)
+    if off:   # whether a station, stop or wharf has a node on a piece left off
+        nodes = [int(n) for n in np.flatnonzero(np.isin(lab[:g.nn], list(off)))]
+        for n in station_pieces(net, g, nodes):
+            for e in off.get(int(lab[n]), ()): e['stranded']['station'] = True
+    laid, seen = [], set()
+    for r in net.storey_laid:
+        key = (vk(*r['p']), vk(*r['q']))
+        if key in seen: continue
+        seen.add(key)
+        laid.append(dict(where=r['where'], at=ll(r['p']), to=ll(r['q']), m=r['m'], storeys=r['gap'], levels=(lv(r['a']), lv(r['b'])),
+                         ways=(way(r['a']), way(r['b']))))
+    n_off = sum(1 for e in refused if isinstance(e['stranded'], dict))
+    net.stats['joins refused, two storeys apart or more'] = len(refused)
+    net.stats['joins refused two storeys apart, leaving a piece off the main one'] = n_off
+    net.stats['joins laid between mapped paths fewer storeys apart'] = len(laid)
+    log('joins refused, storeys apart:', len(refused), '; leaving a piece off the main one:', n_off,
+        '; joins laid between mapped paths fewer storeys apart:', len(laid))
+    return {'refused': refused, 'laid, fewer storeys apart': laid}
 
 
 def station_pieces(net, g, nodes):
@@ -3749,6 +3860,8 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
         if li != lj:
             if 't' in (li, lj): return 'a tunnel'
             if abs(hgt(i, p) - hgt(j, q)) > APART_STEP: return 'two levels'
+        gp = storey_gap(net, net.lines[i], net.lines[j])   # STOREY_JOINS: nor, touching, cut to meet there
+        if gp is not None and gp >= STOREY_APART: return 'storeys apart'
         if d < SNAP: return None
         seg = shapely.linestrings([p, q])
         if ct is not None:   # crossed or touched: a join from a line that ends on the street's middle would cross half of it,
@@ -3779,7 +3892,7 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
         if not cands: continue
         cands.sort(key=lambda c: (round(c[0], 4), c[1], c[2]))
         p0 = shapely.get_coordinates(shapely.shortest_line(cands[0][3], MG[cands[0][2]]))[0]
-        why = collections.Counter(); best = None
+        why = collections.Counter(); best = sref = None
         for d, k, jj, G_ in cands:
             i, j = g.LINE[k], ML[jj]
             p, q = shapely.get_coordinates(shapely.shortest_line(G_, MG[jj]))
@@ -3787,8 +3900,10 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
             if not any(k2 not in g.gone and comp.get(k2) == main and g.LO[k2] - 1e-6 <= dq <= g.HI[k2] + 1e-6 for k2 in g.of_line.get(j, ())):
                 why['the main line is off the main piece there'] += 1; continue
             r = refuse(i, j, p, q, d)
+            if r == 'storeys apart' and sref is None: sref = (i, j, p, q, storey_gap(net, net.lines[i], net.lines[j]))
             if r: why[r] += 1; continue
             best = (d, k, i, j, p, q, dq); break
+        if sref is not None: storey_note(net, 'apart', net.lines[sref[0]], net.lines[sref[1]], sref[2], sref[3], sref[4], instead=best is not None)
         e = dict(at=tuple(np.round(p0, 2)), m=round(float(km[x]), 1), gap=round(cands[0][0], 2), refused=dict(why), join=None, station=st.get(x))
         if best is None: e['laid'] = 'refused'; rep.append(e); continue
         d, k, i, j, p, q, dq = best
@@ -3806,6 +3921,8 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
         if n1 >= g.nn: net.split(i, P1)
         if n2 >= g.nn: net.split(j, P2)
         dd = float(np.hypot(P1[0] - P2[0], P1[1] - P2[1]))
+        gp = storey_gap(net, net.lines[i], net.lines[j])
+        if gp is not None: storey_note(net, 'apart', net.lines[i], net.lines[j], P1, P2, gp)
         if dd >= SNAP:
             z = net.lines[i].z if level(net.lines[i]) == level(net.lines[j]) else ('g',)
             kj = g.add(n1, n2, dd); g.Z[kj] = z; g.SRC[kj] = ('a', vk(*P1), 13, 0)

@@ -8741,3 +8741,368 @@ Exactly the reviewer's 23 lines drop:
   off. I have not traced it; the rule plays no part.
 - Tests: four more in `test_stop_areas.py` (the tags, both reasons and the switch, a station's own stop area). All 415
   of the bake's tests pass.
+
+## 11 December 2026, round 28, after (plan 1c2834d): the one-node differences traced; the storey rule for city15; each door's walk to its platforms measured on city14
+
+Nothing is baked, packed, pinned, pushed or merged, and nothing is written to `web/public`. The scratch is in `$SP/n31/`.
+
+### Item 1: the one-node differences come from the dry run's input, not the step
+
+The dry run gave each city's station step city14's p tiles. Those tiles already carry the marks the step itself made when
+city14 was baked. Run on what the bake gave it, the step returns city14's stations.json byte for byte. Neither the step
+nor the bake needs a mend.
+
+**Three checks, each city at the commit it was baked from** (Sydney a339d4f, Melbourne 84067c7; `$SP/n31/code-*`):
+
+| check | input to the station step | Sydney | Melbourne |
+|---|---|---|---|
+| A | the whole p step rebuilt from the state city14 was baked from (`pre31.py`) | stations.json byte-identical to city14's | byte-identical |
+| B | city14's tiles, with the marks the step made taken off again (1,124 link ends in Sydney, 1,424 in Melbourne) | every entry as city14 | every entry as city14 |
+| C | city14's tiles as they are: the dry run | 9 entries lose one door; 3 more only list theirs in another order | 6 entries lose one door; a tram stop's node changes; 3 only reorder |
+
+- A shows the bake is deterministic. B shows that the marks are the whole difference: the tiles' positions, stored to
+  1/16 m, change nothing. C reproduces round 28's nine Sydney entries and seven Melbourne ones.
+- STRAY_PLATFORMS and a339d4f play no part. The step on the state before is the bake's own output.
+
+**How a mark moves a door.** An entrance takes the nearest node marked as its kind within 25 m, and only when there is
+none takes the nearest node of any walking link (`place_stations`). After the step, every listed node carries a mark. So
+on a second run an entrance can find a marked node it could not see the first time: another entrance's door, nearer than
+its own. The two entrances then share one node, and the duplicate goes. At Lindfield:
+- in the bake, the Pacific Hwy stairs took n1803374596 (marked station before the step, 16.5 m away). Another of its
+  entrances took n1088009811, which was unmarked;
+- the step then marked n1088009811;
+- on the second run the stairs see n1088009811 at 16.3 m, nearer than their own, and take it. Lindfield keeps five
+  doors, not six.
+
+Meadowbank, Eastwood, Lidcombe, Canley Vale, Carlton, Campbelltown, Emu Plains and St Marys go the same way in Sydney.
+In Melbourne it is Bonbeach, Dandenong, Merinda Park, Pascoe Vale, Ringwood and Williams Landing, and Moreland
+Station/Cameron St's tram stop. Each one is in `$SP/n31/why31.py`'s output.
+
+**What follows for city15.** A city baked once gets the step's own output. Running the step again on baked tiles does not
+give it back. The `stations` command does exactly that, and its own comment says so ("A mark an earlier placement made
+stays ... bake again for a clean slate"). If stations.json is to carry each door's walked metres, compute them in the
+bake's own station step, not by the `stations` command on city14. A way to make the command give back its own output:
+the step records the marks it makes, and a second run takes them off first, as check B did. It is not written. It would
+matter only if a city's stations are placed again without a bake.
+
+### Item 2: the storey rule (`STOREY_JOINS`), written for city15, not baked
+
+The bake lays no join between two mapped paths drawn flat whose map `level` tags share no level and lie `STOREY_APART`
+(2) or more storeys apart:
+- **Drawn flat:** not steps or a lift way, no conveying, incline or ramp=yes (`storey_of`).
+- **Joins it covers:** loose ends in both passes (`loose_joins`), the joiner's beside and cut-off joins (`joiner`), and
+  `join_apart`.
+- **Joins it leaves alone:** the tunnel climb (`buried_up`) and the aisles (`aisle_up`).
+- **When the nearest join is refused:** a loose end takes the nearest line it may join within LOOSE, if there is one
+  ("another laid instead" below).
+- **The screen:** `storey_screen` runs at the end of the build. For each refusal it finds whether the line it would have
+  joined is left on a piece off the main one, how long that piece is, and whether it holds a station's door. It also
+  lists the joins laid between mapped paths one storey apart, which are left as they are.
+- **The report:** in `report['storeys']`.
+
+**Run on the state city14 was baked from** (`$SP/n31/stor31.py`, the whole p step and the station step, no tile
+written):
+- **Sydney:** 73 joins refused in 19 places. In 52 another join was laid in its place. Two leave a piece off the main
+  one. 199 joins are laid one storey apart, in 58 places.
+- **Melbourne:** 11 refused in 3 places, 5 with another join laid in their place. One leaves a piece off the main one.
+  77 are laid one storey apart, in 32 places.
+- Neither city's stations.json moves a door. Only the platforms STRAY_PLATFORMS drops change: Macdonaldtown, Central,
+  Campsie and Wolli Creek in Sydney, Lilydale and Belgrave in Melbourne.
+- The bake's tests pass, 421 of them. The six new ones are in `test_storeys.py`.
+
+**The pieces it strands.** None holds a station's door:
+- **Sydney:** w1486473527, a footway at level 3 inside a multi-storey car park (w88187806, three levels), 358 m north of
+  Cronulla Station. It comes in two pieces, 45 m and 36 m. Its joins were laid by `join_apart` from footways at level 0,
+  22 and 23 m away. The map has no stair or lift to it.
+- **Melbourne:** w1215912554, a footway at level 3 inside the outline of Victoria Gardens Shopping Centre, 161 m long.
+  Its join was laid by `join_apart` from a level-0 way 22 m away. The map has no stair or lift to it.
+- Both look like car park decks reached by ramps or stairs the map does not draw. Refusing the joins leaves them off the
+  walk.
+
+**Sydney's refusals, by place** (73 in 19 places; 52 with another join laid in its place; 2 leaving a piece off):
+
+| place | refused | longest | levels (map) | by | another laid instead | a piece left off |
+|---|---|---|---|---|---|---|
+| Chatswood | 13 | 7.4 m | 0 and 2 (11), 0 and 3 (2) | loose | 8 | - |
+| Town Hall | 13 | 4.3 m | -1 and -3 | loose | 10 | - |
+| Waterloo | 7 | 5.1 m | -3 and -5 | loose | 7 | - |
+| Rouse Hill | 6 | 8.0 m | 0 and 2 | loose | 5 | - |
+| Crows Nest | 5 | 3.5 m | -3 and -5 (4), -5 and 0 (1) | loose | 5 | - |
+| Barangaroo | 4 | 3.0 m | -3 and -5 | loose | 4 | - |
+| Edgecliff | 3 | 7.5 m | 0 and 2 | loose | 3 | - |
+| Martin Place | 3 | 19.7 m | -1 and -3 (2), -3 and -5 (1) | apart | 0 | - |
+| Victoria Cross | 3 | 5.6 m | -2 and -5 (2), -3 and -5 (1) | loose | 1 | - |
+| -33.84347, 151.19403 (679 m from Waverton) | 2 | 4.8 m | 0 and 2 | loose | 1 | - |
+| -33.84507, 151.19367 (850 m from Waverton) | 2 | 4.0 m | 0 and 2 | loose | 0 | - |
+| -34.05304, 151.15188 (358 m from Cronulla) | 2 | 23.4 m | 0 and 3 | apart | 0 | 45 m; 36 m |
+| Central Chalmers Street Light Rail (stop) | 2 | 2.9 m | -1 and -3 | loose | 2 | - |
+| Kellyville | 2 | 0.5 m | 0 and 2 | loose | 2 | - |
+| Wynyard | 2 | 7.8 m | -2 and 0 (1), -1 and -3 (1) | loose | 2 | - |
+| -33.85818, 151.20822 (403 m from Circular Quay) | 1 | 7.2 m | 0 and 2 | loose | 1 | - |
+| Domestic Airport | 1 | 9.0 m | -3 and 0 | loose | 1 | - |
+| Mascot | 1 | 18.1 m | -1 and -3 | apart | 0 | - |
+| Milsons Point | 1 | 8.9 m | 0 and 2 | loose | 0 | - |
+
+**Melbourne's refusals, by place** (11 in 3 places; 5 with another join laid in its place; 1 leaving a piece off):
+
+| place | refused | longest | levels (map) | by | another laid instead | a piece left off |
+|---|---|---|---|---|---|---|
+| Southern Cross | 9 | 5.1 m | 0 and 2 | loose | 5 | - |
+| Melbourne Central/Lonsdale St (stop) | 1 | 7.3 m | 0 and 2 | loose | 0 | - |
+| Victoria Gardens/Victoria St (stop 24) (stop) | 1 | 22.3 m | 0 and 3 | apart | 0 | 161 m |
+
+**The joins one storey apart, left as they are.** Each place is the station within 150 m (else the nearest entry of S's
+list, else the point); joins within 60 m of each other are counted together:
+
+Sydney, 199 joins laid one storey apart, in 58 places:
+
+| place | joins | longest | levels (map) |
+|---|---|---|---|
+| Town Hall | 18 | 9.2 m | -2 and -3 (11), -1 and -2 (7) |
+| Central | 17 | 6.7 m | 0 and 1 (13), -1 and -2 (4) |
+| Wynyard | 17 | 9.0 m | -2 and -3 (11), -1 and -2 (6) |
+| Domestic Airport | 9 | 9.9 m | -2 and -3 |
+| Blacktown | 8 | 7.2 m | 0 and 1 |
+| Carlton | 6 | 6.7 m | 0 and 1 |
+| Ashfield | 5 | 4.4 m | 0 and 1 |
+| North Sydney | 5 | 6.9 m | -1 and -2 |
+| St James | 5 | 7.0 m | -1 and -2 |
+| -33.85818, 151.20822 (403 m from Circular Quay) | 4 | 9.1 m | 0 and 1 (3), 1 and 2 (1) |
+| Castle Hill | 4 | 1.2 m | -1 and -2 |
+| Granville | 4 | 8.3 m | 0 and 1 |
+| Hills Showground | 4 | 2.0 m | -1 and -2 |
+| International Airport | 4 | 3.6 m | -2 and -3 |
+| Liverpool | 4 | 9.3 m | 0 and 1 |
+| Macquarie University | 4 | 9.1 m | -2 and -3 |
+| Martin Place | 4 | 3.4 m | -2 and -3 (2), 0 and 1 (1), -1 and -2 (1) |
+| Penrith | 4 | 9.8 m | 0 and 1 |
+| St Leonards | 4 | 4.0 m | 0 and 1 |
+| Sydenham | 4 | 3.5 m | 0 and 1 |
+| Chatswood | 3 | 9.7 m | 2 and 3 (2), 1 and 2 (1) |
+| Doonside | 3 | 5.9 m | 0 and 1 |
+| Norwest | 3 | 3.1 m | -1 and -2 |
+| St Marys | 3 | 6.7 m | 0 and 1 |
+| West Ryde | 3 | 4.9 m | 0 and 1 |
+| -33.86838, 151.20641 (281 m from Wynyard) | 2 | 3.1 m | -1 and -2 |
+| -33.93674, 151.17003 (428 m from International Airport) | 2 | 9.2 m | 0 and 1 |
+| Berala | 2 | 6.9 m | 0 and 1 |
+| Bondi Junction | 2 | 9.7 m | -1 and -2 |
+| Central Grand Concourse Light Rail (stop) | 2 | 6.3 m | 0 and 1 |
+| Circular Quay | 2 | 1.9 m | 0.5 and 1 |
+| Killara | 2 | 1.5 m | 0 and 1 |
+| Kings Cross | 2 | 6.2 m | -1 and -2 |
+| Kingswood | 2 | 6.0 m | 0 and 1 |
+| Leumeah | 2 | 4.0 m | 0 and 1 |
+| Lidcombe | 2 | 6.0 m | 0 and 1 |
+| North Ryde | 2 | 9.6 m | -2 and -3 |
+| Quakers Hill | 2 | 7.8 m | 0 and 1 |
+| Rhodes | 2 | 5.1 m | 0 and 1 |
+| Rooty Hill | 2 | 6.9 m | 0 and 1 |
+| Thornleigh | 2 | 7.5 m | 0 and 1 |
+| Waterloo | 2 | 3.6 m | -2 and -3 |
+| -33.71407, 150.31064 (281 m from Katoomba) | 1 | 6.8 m | -1 and -2 |
+| -33.72964, 151.15827 (2241 m from Pymble) | 1 | 3.1 m | 1 and 2 |
+| -33.79501, 151.18806 (708 m from Chatswood) | 1 | 7.2 m | 0 and 1 |
+| -33.84349, 151.21736 (576 m from Milsons Point) | 1 | 7.3 m | -1 and 0 |
+| -33.93175, 151.17702 (406 m from Domestic Airport) | 1 | 2.4 m | 1 and 2 |
+| Artarmon | 1 | 8.3 m | 0 and 1 |
+| East Hills | 1 | 1.7 m | 0 and 1 |
+| Epping | 1 | 4.9 m | 0 and 1 |
+| Glenfield | 1 | 7.0 m | 0 and 1 |
+| Harris Park | 1 | 7.6 m | 0 and 1 |
+| Macquarie Park | 1 | 2.3 m | -2 and -3 |
+| Marayong | 1 | 9.1 m | 0 and 1 |
+| Panania | 1 | 9.8 m | 0 and 1 |
+| Roseville | 1 | 4.0 m | 0 and 1 |
+| Seven Hills | 1 | 7.8 m | 0 and 1 |
+| Warwick Farm | 1 | 8.6 m | 0 and 1 |
+
+Melbourne, 77 joins laid one storey apart, in 32 places:
+
+| place | joins | longest | levels (map) |
+|---|---|---|---|
+| Moreland | 6 | 5.3 m | 0 and 1 |
+| Southern Cross | 6 | 5.4 m | 0 and 1 |
+| Coburg | 5 | 5.6 m | 0 and 1 |
+| Croydon | 5 | 5.5 m | 0 and 1 |
+| Reservoir | 5 | 6.8 m | 0 and 1 |
+| Anzac Station/St Kilda Rd (stop 20) (stop) | 4 | 7.4 m | -1 and -2 |
+| RMIT University/Swanston St (stop 7) (stop) | 4 | 6.0 m | -2 and -3 |
+| -37.99207, 145.07506 (158 m from Parkdale) | 3 | 5.2 m | 0 and 1 |
+| Mernda | 3 | 7.7 m | 0 and 1 |
+| Parkdale | 3 | 5.1 m | 0 and 1 |
+| -37.81332, 145.00977 (1489 m from Hawthorn) | 2 | 1.9 m | 3 and 4 |
+| Canterbury | 2 | 2.0 m | 0 and 1 |
+| Collins St/Swanston St (stop 11) (stop) | 2 | 6.3 m | -2 and -3 |
+| Flinders Street Station/Flinders St (stop 4) (stop) | 2 | 9.0 m | -1 and -2 |
+| Flinders Street Station/Flinders St (stop 5) (stop) | 2 | 1.4 m | -3 and -4 |
+| Hawkstowe | 2 | 9.3 m | 0 and 1 |
+| Hughesdale | 2 | 6.3 m | 0 and 1 |
+| Lilydale | 2 | 9.8 m | 0 and 1 (1), 0.5 and 1 (1) |
+| Mentone | 2 | 2.5 m | 0 and 1 |
+| Narre Warren | 2 | 4.8 m | 0 and 1 |
+| Rosanna | 2 | 2.5 m | 0.5 and 1 |
+| -37.76552, 145.09173 (2881 m from Heidelberg) | 1 | 5.4 m | 0 and 1 |
+| -38.07829, 145.12318 (198 m from Carrum) | 1 | 7.0 m | 0 and 1 |
+| Carrum | 1 | 4.9 m | 0 and 1 |
+| Flinders Street | 1 | 2.2 m | -1 and -2 |
+| Greensborough | 1 | 0.9 m | 0 and 1 |
+| Melbourne Central/Lonsdale St (stop) | 1 | 3.1 m | 0 and 1 |
+| Middle Gorge | 1 | 8.1 m | 0 and 1 |
+| Mordialloc | 1 | 5.6 m | 0 and 1 |
+| Preston | 1 | 6.8 m | 0 and 1 |
+| St Albans Railway (St Albans) | 1 | 8.9 m | -0.5 and -1 |
+| West Footscray | 1 | 6.2 m | 0 and 1 |
+
+### Item 3: each door's walk to its platforms, on city14 with the storey rule's network (read only)
+
+**Method** (`$SP/n31/meas31.py`):
+- **The network.** City14's p tiles, every walking link, the paid side's among them. From them I took what the rule's
+  build lacks and added what it has that city14 lacks, by comparing the two builds link for link (`stor31.py`'s against
+  `pre31.py`'s). In Sydney that is 162 links out (69 laid joins, 93 mapped lines cut differently) and 112 in. In
+  Melbourne it is 34 out (17 laid, 17 mapped) and 21 in. 66 of Sydney's 73 refusals and 10 of Melbourne's 11 are joins
+  city14 has, matched end to end within 0.5 m; all of them are among the links taken out.
+- **Where a walk starts.** From each station's own platform lines in stations.json. On each line, the walking links lying
+  on it (an outline: half the link or more inside; a line: within 3 m) whose map way names the platform's own level (the
+  tiles carry no levels, so each link is matched to the map's way it lies along). A platform with no level tag, or level
+  0, takes the links whose way names none or 0 and is not a bridge. A platform where none qualifies starts from every
+  link on it.
+- **A platform with no walkway on it** starts from the nodes within 20 m of it, each at its straight distance.
+- **The walk.** The shortest walk from any start to the door's node, within 5 km. The straight line is from the door to
+  the nearest of the station's platform lines, in plan.
+- **A check.** It gives Domestic Airport's doors as I measured them by hand in round 28: Terminal 2 84 m, P1 west 11 m
+  on city14 and 43 m with the rule.
+
+**The counts:**
+
+| | Sydney | Melbourne |
+|---|---|---|
+| train stations, with platform lines in stations.json | 200 of 200 | 215 of 216 (Caroline Springs is not placed) |
+| doors | 648 | 640 |
+| joined to their platforms | 638 | 640 |
+| no path | 10, at 4 stations | 0 |
+| walks over 1.5 times the straight line | 463 | 331 |
+| of them more than 10 m over it | 388 | 273 |
+| … more than 50 m over it | 112 | 81 |
+| … more than 100 m over it | 17 | 13 |
+| median straight line, walk | 11.2 m, 34.5 m | 8.4 m, 23.4 m |
+| walks the storey rule changes | 30 (29 longer) | 2 (both shorter) |
+
+- A door standing on its platform has a straight line of 0, so any walk at all is more than 1.5 times it. Hence the
+  row after it, with 10 m over as well.
+- **Platforms with no walkway:** in Sydney 35 of 424 platform lines have no walking link on them; 18 of those have
+  nodes within 20 m, and 17 (Macdonaldtown's, which STRAY_PLATFORMS drops) have none. Such a line is the nearest platform
+  of 11 Sydney doors.
+- In Melbourne 134 of 497 lines have no walking link on them, all with nodes within 20 m. They are the nearest platform
+  of 178 of its 640 doors: Melbourne's platforms are mostly drawn as areas with no footway along them. For those doors
+  the walk is measured to the network beside the platform, not along it.
+
+**What the storey rule changes in Sydney.** The longest-growing walks:
+- Town Hall: n835478853 18 → 71 m, n1454211138 24 → 58 m, n1388084949 17 → 51 m.
+- Waterloo: n247213853 49 → 84 m.
+- Domestic Airport: P1 east (n782127235) 98 → 130 m, P1 west (n1875291387) 11 → 43 m.
+- Edgecliff: n1994444750 197 → 227 m.
+
+Each had a join across two storeys or more that the map draws no stair or lift for. Chatswood's n1510190004 shortens,
+17 → 10 m, by the join laid in place of a refused one. In Melbourne the rule changes two walks, both at Southern Cross
+and both shorter (n1284721096 52 → 30 m, n1629974719 44 → 14 m), by the joins laid in place of the refused ones.
+
+**The worst twenty, by metres beyond the straight line** (of the walks over 1.5 times it). "Leaves the platforms" is
+where the walk first leaves the platform it starts on:
+
+Sydney:
+
+| # | station | door | straight | walked | times | leaves the platforms | reason |
+|---|---|---|---|---|---|---|---|
+| 1 | Central | n1589477097 (-33.88401, 151.20432) | 38 m | 364 m | 9.7 | 221 m from the door | a long way round: the door is the Devonshire Street Pedestrian Tunnel's west end (level -1); the walk leaves the platforms at the north end of the terminal, not by the tunnel's stairs |
+| 2 | Bondi Junction | n1245553189 (-33.89143, 151.24842) | 11 m | 326 m | 28.6 | 65 m from the door | passages: 9 of the map's corridors and lifts within 30 m are not walked |
+| 3 | Bondi Junction | n1481371517 (-33.89196, 151.24836) | 70 m | 382 m | 5.5 | 96 m from the door | passages: 10 of the map's corridors and lifts within 30 m are not walked |
+| 4 | Campbelltown | n1217564149 (-34.06413, 150.81481) | 50 m | 280 m | 5.7 | 57 m from the door | a long way round: no stair or ramp mapped within 25 m of the door |
+| 5 | Chester Hill | n1085079556 (-33.88354, 150.99942) | 0 m | 198 m | 198.0 | 83 m from the door | levels: the platform lies below the street (level -1) and the door stands over it; the way down is 83 m off |
+| 6 | Green Square | n1818342952 (-33.90631, 151.20272) | 16 m | 205 m | 12.8 | 30 m from the door | passages: 18 of the map's corridors and lifts within 30 m are not walked |
+| 7 | Bondi Junction | n1979480214 (-33.89100, 151.24814) | 4 m | 184 m | 41.9 | 53 m from the door | passages: 5 of the map's corridors and lifts within 30 m are not walked |
+| 8 | Pendle Hill | n1179919349 (-33.80164, 150.95709) | 15 m | 177 m | 11.6 | 116 m from the door | a long way round, up and over (29 m on bridges, 16 m of steps) |
+| 9 | Edgecliff | n1994444750 (-33.88007, 151.23744) | 72 m | 226 m | 3.2 | 157 m from the door | levels: 0 to 2 by steps |
+| 10 | Bondi Junction | n1562467289 (-33.89134, 151.24960) | 26 m | 170 m | 6.4 | 45 m from the door | levels: -1 to 0 |
+| 11 | Penrith | n898806689 (-33.74999, 150.69609) | 0 m | 141 m | 140.8 | 53 m from the door | levels: over a footbridge (69 m on bridges); the door stands on the platform |
+| 12 | Domestic Airport | n782127235 (-33.93367, 151.18124) | 3 m | 130 m | 44.8 | 53 m from the door | the storey rule: the 9 m join from the stub at -3 to P1's way at 0 goes, and the walk comes round from level -2 to 0; the door stands on the platform |
+| 13 | Ingleburn | n1867154467 (-33.99737, 150.86426) | 26 m | 146 m | 5.6 | 51 m from the door | levels: over a footbridge (105 m on bridges) |
+| 14 | Bondi Junction | n1786392379 (-33.89101, 151.24860) | 15 m | 132 m | 8.9 | 20 m from the door | passages: 9 of the map's corridors and lifts within 30 m are not walked |
+| 15 | Edgecliff | n873220794 (-33.87908, 151.23665) | 24 m | 128 m | 5.2 | 64 m from the door | a long way round |
+| 16 | Mortdale | n539275482 (-33.97065, 151.08103) | 13 m | 114 m | 8.7 | 52 m from the door | a long way round (the platforms carry no level tag) |
+| 17 | Hazelbrook | n1669193585 (-33.72296, 150.45401) | 51 m | 152 m | 3.0 | 71 m from the door | levels: over a footbridge (46 m on bridges) |
+| 18 | Cherrybrook | n1866112581 (-33.73666, 151.03152) | 18 m | 115 m | 6.4 | 43 m from the door | levels: over a footbridge (41 m on bridges) |
+| 19 | Clyde | n907932797 (-33.83555, 151.01705) | 18 m | 114 m | 6.5 | 44 m from the door | levels: over a footbridge (114 m on bridges) |
+| 20 | Windsor | n2012983350 (-33.61295, 150.80903) | 128 m | 222 m | 1.7 | 201 m from the door | a long way round |
+
+Melbourne:
+
+| # | station | door | straight | walked | times | leaves the platforms | reason |
+|---|---|---|---|---|---|---|---|
+| 1 | Dandenong | n1229998470 (-37.99025, 145.20958) | 20 m | 723 m | 35.4 | 77 m from the door | passages: 20 of the map's corridors within 30 m are not walked; the platform has no walkway, so the walk starts from the nodes within 20 m of it |
+| 2 | Dandenong | n969196175 (-37.99042, 145.20965) | 34 m | 690 m | 20.2 | 75 m from the door | passages: 17 of the map's corridors within 30 m are not walked; the platform has no walkway |
+| 3 | Dandenong | n541994449 (-37.99055, 145.20993) | 34 m | 661 m | 19.3 | 62 m from the door | passages: 2 of the map's corridors within 30 m are not walked; the platform has no walkway |
+| 4 | Union | n549765665 (-37.82238, 145.10142) | 0 m | 197 m | 197.3 | 113 m from the door | levels: the platforms lie below (level -1) and the door stands over them; the walk leaves them 113 m off, 130 m of it on joins the bake laid |
+| 5 | Mernda | n442603877 (-37.60099, 145.10126) | 71 m | 242 m | 3.4 | 163 m from the door | a long way round: the stair to the footbridge 7 m from the door (w1311417979) is not on the walk |
+| 6 | Bonbeach | n794680700 (-38.06670, 145.12018) | 10 m | 145 m | 14.5 | 137 m from the door | a long way round: the door's ramp down (w1390259637, level 0;-1) does not meet the platform's walkway, which the walk leaves 137 m off |
+| 7 | Bonbeach | n454255708 (-38.06668, 145.12044) | 12 m | 144 m | 11.6 | 137 m from the door | a long way round, as the other Bonbeach door |
+| 8 | Sunshine | n1466866843 (-37.78850, 144.83342) | 28 m | 147 m | 5.3 | 74 m from the door | levels: over a footbridge (136 m on bridges) |
+| 9 | Edithvale | n62110154 (-38.03521, 145.10696) | 45 m | 154 m | 3.4 | 143 m from the door | a long way round: the door's ramp down (w1378217146, level 0;-1) does not meet the platform's walkway, which the walk leaves 143 m off |
+| 10 | Yarraman | n581803875 (-37.97792, 145.19163) | 12 m | 120 m | 9.8 | 20 m from the door | levels: up the EastLink Trail's ramp (w1517270529) and over the bridge (112 m at level 1) |
+| 11 | Edithvale | n866362881 (-38.03545, 145.10685) | 24 m | 131 m | 5.4 | 120 m from the door | a long way round, as the other Edithvale door (levels -1 to 0) |
+| 12 | Yarraman | n528123837 (-37.97814, 145.19144) | 7 m | 112 m | 16.5 | 16 m from the door | levels: as the other Yarraman door |
+| 13 | Flinders Street | n368780258 (-37.81776, 144.96718) | 3 m | 106 m | 32.2 | 75 m from the door | passages: 5 of the map's corridors and lifts within 30 m are not walked |
+| 14 | East Malvern | n876764764 (-37.87647, 145.07013) | 68 m | 166 m | 2.4 | 69 m from the door | levels: over a footbridge (163 m on bridges) |
+| 15 | Jacana | n1019563515 (-37.69474, 144.91605) | 12 m | 102 m | 8.6 | 16 m from the door | levels: over a footbridge (100 m on bridges) |
+| 16 | Roxburgh Park | n580551785 (-37.63875, 144.93509) | 14 m | 103 m | 7.3 | 64 m from the door | levels: over a footbridge (103 m on bridges) |
+| 17 | Richmond | n1730014036 (-37.82375, 144.99035) | 12 m | 100 m | 8.7 | 90 m from the door | passages: 1 of the map's corridors and lifts within 30 m are not walked |
+| 18 | Hoppers Crossing | n1916727145 (-37.88337, 144.70025) | 52 m | 140 m | 2.7 | 63 m from the door | levels: over the footbridge by its stairs (50 m of steps) |
+| 19 | Richmond | n216150893 (-37.82388, 144.99073) | 45 m | 134 m | 3.0 | 126 m from the door | passages: 1 of the map's corridors and lifts within 30 m are not walked |
+| 20 | Hartwell | n643956185 (-37.84472, 145.07588) | 21 m | 108 m | 5.2 | 69 m from the door | a long way round (the platforms carry no level tag) |
+
+The reasons fall into four kinds:
+- **Passages the bake does not walk:** the corridors gap of round 26. Bondi Junction's five walks and Green Square's
+  go round the map's corridors. So do Dandenong's three, the worst in either city (661 to 723 m), where the
+  platform has no walkway either. Flinders Street and Richmond in Melbourne are the same.
+- **Levels:** footbridges up and over the tracks: Penrith, Ingleburn, Hazelbrook, Cherrybrook, Clyde; Sunshine, East
+  Malvern, Jacana, Roxburgh Park, Hoppers Crossing, Yarraman. These are the walk as built. Also doors standing over a
+  platform below the street, whose way down is some way off: Chester Hill, Union.
+- **A long way round:** the platform's walkway meets the rest of the network only at one end, far from the door.
+  Central's western door at the Devonshire Street tunnel, Campbelltown, Pendle Hill, Edgecliff, Mortdale, Windsor;
+  Mernda, Bonbeach, Edithvale, Hartwell. At Bonbeach and Edithvale the door's ramp down to the platform meets no
+  walkway there: the same gap as Linden's. Some are the walk as built; some are a stair, ramp or platform walkway that
+  the map or the bake lacks.
+- **The storey rule:** Domestic Airport's P1 east, whose 9 m join from the stub at -3 to P1's way at 0 goes. The walk
+  then comes round from level -2 to 0.
+
+**The doors with no path, and why:**
+
+| city | station | doors | why |
+|---|---|---|---|
+| Sydney | Hurstville | 4 (n1528101888, n1053043962, n927457649, n1289985884) | the platforms' walkways are three small pieces (12, 5 and 3 nodes) that reach the concourse only by the map's corridors, which the bake does not walk: the corridors gap (round 27) |
+| Sydney | Katoomba | 4 (n1232814674, n474129339, n754001853, n575168115) | the island platform's walkways (two pieces, 6 and 4 nodes) reach the subway only by corridor w230895168 (level -1, a tunnel), which the bake does not walk |
+| Sydney | Linden | 1 (n1375069665) | the door's ramp (w1078123019) meets the island platform at its west end, 34 m from the stairs the footbridge comes down by (w55672632). The bake has no walkway along a platform drawn as `railway=platform`, so the two sides meet only 20.6 km away by road |
+| Sydney | Banksia | 1 (n144488595) | the door's own piece is 11 m (a 4 m path and a 7 m join), off the main one: the map lacks about 20 m of way (round 27) |
+
+Melbourne has no door without a path.
+
+**For your decision on stations.json carrying each door's walked metres:**
+- **Where the network holds the station's passages, the measure is sound.** Domestic Airport is an example. The walks
+  over footbridges and round the platforms' ends are the walk as built, as far as the map draws it.
+- **It is wrong in three ways the network cannot yet mend:**
+  - the corridors gap: Bondi Junction, Green Square, Hurstville and Katoomba in Sydney; Dandenong, Flinders Street
+    and Richmond in Melbourne;
+  - platforms with no walkway (Linden, and 134 platform lines in Melbourne): the walk cannot run along the
+    platform from where it meets it;
+  - a door off the main piece (Banksia).
+- **If stations.json carries the metres, compute them in the bake's station step** (item 1), from the same start rule.
+  For a door with no path, carry the straight line and a flag, not nothing.
+- **The corridors gap is the largest single cause.** Walking the map's corridors and lifts would change these numbers
+  more than anything else. It was set aside in round 26.
+
+Scratch (`$SP/n31/`):
+- `pre31.py`, `trace31.py`, `why31.py` (item 1);
+- `stor31.py`, `lst31.py`, `fmt31.py`, `tags31.py`, `encl31.py` (item 2);
+- `meas31.py`, `sum31.py`, `why_walk31.py`, `loc31.py`, `near31.py`, `ways31.py` (item 3);
+- builds `re-<city>/`, `stor-<city>/`; measurements `meas-<city>-c14.pkl` (city14 as baked) and `meas-<city>-stor.pkl`
+  (with the rule).
