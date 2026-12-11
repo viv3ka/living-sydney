@@ -6447,12 +6447,12 @@ class RoundTwentyClause(unittest.TestCase):
         from modellib import params as Pm
         root = self.scratch(); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}; fig = self.figures(root, bake)
         one = fig(1, 0.819, 1.24714, True)
-        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.24714, "this seed's own scale"))
+        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.2471, "this seed's own scale"))       # to four places (round twenty-one, item 6)
         two = fig(2, 0.8273, 1.26098, True)
-        self.assertAlmostEqual(two['clauseScale'], (1.2471 + 1.2610) / 2, 12); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
+        self.assertEqual(two['clauseScale'], round((1.2471 + 1.2610) / 2, 4)); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
         self.assertEqual({k: v['centreScale'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.2471, '2': 1.261})     # to four places, as the report gives it
         written = fig(1, 0.819, 1.24714, False)
-        self.assertAlmostEqual(written['clauseScale'], (1.2471 + 1.2610) / 2, 9)
+        self.assertEqual(written['clauseScale'], 1.254)
         says = 'it lays fewer where fewer are about, and'
         self.assertIn(says, self.page(1.2471, {'walksAPerson': 0.819, 'written': 0.8, 'clauseScale': written['clauseScale']}))
         self.assertNotIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8, 'clauseScale': 1.2471}))
@@ -6575,3 +6575,12 @@ class RoundTwentyOne(unittest.TestCase):
         inp = RoundTwentyPrice.city(self, a=[RoundTwentyPrice.LINE, self.BOWTIE])
         with self.assertRaises(SystemExit) as e: Ld._stop_attach(inp, NS(cls='rail'), [0])
         self.assertIn('A (vic:rail:AAA)', str(e.exception)); self.assertIn('crosses itself', str(e.exception))
+
+    def test_the_reports_clause_scale_is_to_four_places(self):
+        """Item 6 (the review's 7d): the report's clauseScale is the pair's mean to four places, as each seed's scale is
+        recorded (bake26's Sydney: 1.2108 and 1.1919, 1.2014 and not 1.2013500000000001), and a seed's own to four places."""
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        fig = RoundTwentyClause.figures(self, root, bake)
+        self.assertEqual(fig(1, 0.794, 1.210812, True)['clauseScale'], 1.2108)
+        two = fig(2, 0.782, 1.191949, True); self.assertEqual(two['clauseScale'], 1.2014); self.assertEqual(repr(two['clauseScale']), '1.2014')
+        self.assertEqual(fig(1, 0.794, 1.210812, False)['clauseScale'], 1.2014)

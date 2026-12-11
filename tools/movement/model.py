@@ -732,7 +732,7 @@ def sentence_figure(city, rate, inp, move, record=True):
     written = figure if judged else (float(kept) if kept is not None else None)
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
                   'written': written, 'beyondKept': beyond, 'judged': judged,
-                  'clauseScale': float(np.mean(scales)) if both else scale,
+                  'clauseScale': round(float(np.mean(scales) if both else scale), 4) if both or scale is not None else None,     # to four places, as each seed's is recorded (round twenty-one, item 6)
                   'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale"}
 
     def put():
