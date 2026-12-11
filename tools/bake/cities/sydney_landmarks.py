@@ -204,11 +204,24 @@ def opera_house():
 
 # ------------------------------------------------------------------ Sydney Harbour Bridge
 # Two-hinged steel arch, 503 m between the bearing pins, hinges 8.4 m and summit 134 m above mean sea level, trusses 57 m deep
-# at the ends and 18 m at the crown, 28 panels, the two trusses 30 m apart. The bake draws the deck's roads and rails from
-# OpenStreetMap at the height DECKS in cities/sydney.py gives, so only the steel under them is modelled here, at the same
+# at the ends and 60' (18.3 m) at the crown, 28 panels, the two trusses 30 m apart. The bake draws the deck's roads and rails
+# from OpenStreetMap at the height DECKS in cities/sydney.py gives, so only the steel under them is modelled here, at the same
 # height. The approach spans beyond the pylons are not modelled.
+# The chords follow Dorman Long's elevation "Sydney Harbour Bridge during construction, 1930" (scale 1:396), traced along their
+# centrelines and scaled by the 503 m between the pins (0.45 m a pixel on the copy used); s is metres from the crown, h = 251.5.
+#   bottom chord, the arch proper: one parabola through the pins, z = 115.7 - 107.3 (s/h)^2. It fits the tracing to 0.3 m rms.
+#     A parabola measured off a photograph, y = 118 - 0.00188 (x - 251.5)^2 from a pin, puts the crown 10 m higher (126 m
+#     above the sea); its baseline is the waterline rather than the pins and its scale is 0.81 m a pixel, and the drawing, the
+#     summit and the crown's depth all agree on 115.7, so the drawing is used.
+#   top chord: a flatter parabola over the middle, z = 134 - 75.8 (s/h)^2, which would end 75.8 m down at the pins. Over the
+#     last 62 m at each end it turns into a reverse curve, concave up, rising to the end post's head 57 m above the pin; at the
+#     join the two share height and slope (91.0 m, 1 in 2.2), and at the end post the chord climbs 1 in 2.7. It fits to 0.3
+#     m rms, against 0.9 m for the best single parabola; the one drawn before stood 4.5 m high 50 m in from each pin. The later
+#     general elevation (D. A. Henderson, top of arch 134 m) shows the same flare but is not to scale vertically, so it only
+#     confirms the shape.
 BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
-SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.0, 28, 30.0, 53.0
+SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.3, 28, 30.0, 53.0
+TOP_FALL, TOP_FLARE = 75.8, 62.0                    # the top chord's middle parabola's fall to the pins; each reverse curve's length
 # The pylons follow Bradfield's pylon sheet (University of Sydney Library, digital.library.sydney.edu.au/nodes/view/15445),
 # read off the scan at 1.635 px a foot, reduced levels in feet above mean sea level turned to metres. Each pylon is a pair of
 # granite towers 66'10" either side of the axis, their centres 100' behind the bearing pins, rising from one battered abutment
@@ -267,11 +280,19 @@ def bridge_frame():
     return np.array([(xs + xn) / 2, (ns + nn) / 2, 0.]), a, np.array([a[1], -a[0], 0.]), L
 
 
+def chords(s):
+    """Heights of the top and bottom chords' centrelines s metres along the bridge from the crown."""
+    half = SPAN / 2; s = np.abs(np.asarray(s, 'f8')); d = half - s                      # d: back from the nearer pin
+    bot = (SUMMIT - DEPTH_MID) - (SUMMIT - DEPTH_MID - HINGE) * (s / half) ** 2
+    a = TOP_FALL / half ** 2; sj = half - TOP_FLARE; zj = SUMMIT - a * sj ** 2; g = 2 * a * sj     # the join: height, slope
+    ze = HINGE + DEPTH_END; c = (g * TOP_FLARE - (zj - ze)) / TOP_FLARE ** 2; m0 = g - 2 * c * TOP_FLARE  # reverse curve
+    return np.where(s <= sj, SUMMIT - a * s ** 2, ze + m0 * d + c * d ** 2), bot
+
+
 def harbour_bridge():
     O, ax, lat, L = bridge_frame(); arch, stone = Mesh(), Mesh()
     def at(s, t, z): return O + ax * s + lat * t + UP * z
-    half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); k = (s / half) ** 2
-    top = SUMMIT - (SUMMIT - HINGE - DEPTH_END) * k; bot = (SUMMIT - DEPTH_MID) - (SUMMIT - DEPTH_MID - HINGE) * k
+    half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); top, bot = chords(s)
     for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
         for i in range(PANELS):
             arch.beam(at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]), lat, 3.4, 3.6)                 # bottom chord, the arch proper
