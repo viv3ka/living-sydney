@@ -240,10 +240,12 @@ BUTTRESS = ((12.1, 19.3), [(50, 138.7), (66.1, 138.7), (68, 81), (50, 81)])
                                                     # metres off the axis (harbour elevation), and side-on in feet as PROFILE (F938:
                                                     # 8' proud at its top, battered 1 in 30 down into the face)
 SKEW = ((-6.40, -0.29), (-0.30, -5.81))             # the skewback's incline, metres harbourward of and above the pin (F938)
-PIN = (0.184, 4.2, 0.52, 4.0)                       # the bearing pin's radius and length, 14 1/2" by 13'8" (Engineers Australia,
-                                                    # "Fabricating and Transporting the Bearings"); the radius of the knuckle round it
-                                                    # (F938) and the width of the shoe across (not drawn; taken as the pin's length
-                                                    # less its ends)
+PIN = (0.184, 4.2, 0.1, 0.52, 3.2)                  # the bearing pin's radius and length, 14 1/2" by 13'8" (Engineers Australia,
+                                                    # "Fabricating and Transporting the Bearings"), and how far its end and nut stand
+                                                    # out of the knuckle; the knuckle's radius (F938) and the shoe's width. In
+                                                    # photographs of a bearing the knuckle's ends stand about 0.5 m proud of the shoe's
+                                                    # side plates and the pin's end shows a third of the knuckle's diameter, which
+                                                    # agrees with F938's circle; the knuckle is as wide as the pin is long
 SHOE = [(-5.38, -0.80), (-4.39, -0.49), (-3.20, -0.85), (-0.50, -0.10), (0.35, -0.40), (-0.22, -1.07), (-0.67, -2.85),
         (-0.89, -3.23), (-0.55, -4.04), (-0.45, -5.25)]
                                                     # the cast shoe side-on, metres from the pin (F938): a fan from the pin down to
@@ -348,9 +350,9 @@ def harbour_bridge():
         for g in (-1, 1): slab(clip(prof, zn, True), lambda z: g * hn, lambda z: g * w(z))
         for g in (-1, 1): slab(np.array(BUTTRESS[1]) * FT, lambda z: g * BUTTRESS[0][0], lambda z: g * BUTTRESS[0][1])
         # each truss's bearing: the bedplate on the skewback, the shoe on it, the knuckle round the pin and the pin through it
-        rp, lp, rk, ws = PIN; ring = lambda r: np.column_stack([r * np.cos(th), r * np.sin(th)]); th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        rp, lp, ep, rk, ws = PIN; ring = lambda r: np.column_stack([r * np.cos(th), r * np.sin(th)]); th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
         for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
-            for piece, wd in ((BEDPLATE, ws + 0.4), (SHOE, ws), (ring(rk), ws), (ring(rp), lp)):
+            for piece, wd in ((BEDPLATE, ws + 0.4), (SHOE, ws), (ring(rk), lp), (ring(rp), lp + 2 * ep)):
                 slab(np.array(piece) + [pin, HINGE], lambda z: t - wd / 2, lambda z: t + wd / 2, arch)
         a0, a1 = PROFILE[9][0] * FT, PROFILE[10][0] * FT
         for a in np.linspace(a0 + 1, a1 - 1, 7): arch.beam(A(a, -hn - 0.4, DECK - 3), A(a, hn + 0.4, DECK - 3), ax, 1.2, 4.0)
