@@ -1611,7 +1611,7 @@ class Parameters(unittest.TestCase):
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
                 if k not in Pm.ORDER: self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
-            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.7})     # kept through a record
+            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.8})     # kept through a record
             self.assertEqual(P['model']['stationsMissing'], json.loads(before)['model']['stationsMissing'])
         finally:
             shutil.rmtree(d)
@@ -3016,9 +3016,13 @@ class TheBakesPieces(unittest.TestCase):
         cases = [(1.448, 1.5, (1.5, False)), (1.469, 1.5, (1.5, False)), (1.42, 1.5, (1.5, False)), (1.41, 1.5, (1.4, True)), (1.59, 1.5, (1.6, True)),
                  (1.58, 1.5, (1.5, False)), (0.692, 0.7, (0.7, False)), (0.62, 0.7, (0.7, False)), (0.61, 0.7, (0.6, True)), (1.448, None, (1.4, True))]
         for own, kept, want in cases: self.assertEqual(M.kept_figure(own, kept), want, (own, kept))
-        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.7, None))
+        # the branch's figures are bake26's (round twenty-one, item 1: the orchestrator's decision on its sentence, plan 45b5b76):
+        # Sydney 0.8, the mean of its seeds 0.794 and 0.782 lying beyond the kept 0.7's band; Melbourne 1.6 kept
+        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.8, None))
         P = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']
-        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.603), 'sydney': (Pm.FIGURE_SRC, 0.71)})
+        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.536), 'sydney': (Pm.FIGURE_SRC, 0.788)})
+        self.assertEqual({c: {k: (q['figure'], q.get('centreScale')) for k, q in v['seeds'].items()} for c, v in P.items()},
+                         {'melbourne': {'1': (1.534, 2.6782), '2': (1.539, 2.6866)}, 'sydney': {'1': (0.794, 1.2108), '2': (0.782, 1.1919)}})
         self.assertIn('from bake23 the figure a bake finds is the mean of its first two seeds', Pm.FIGURE_SRC)
         # the words a visitor reads, and their check, take the written figure
         fc = [{'code': '24600', 'name': 'Melbourne', 'sites': 30}, {'code': '20660', 'name': 'Darebin', 'sites': 2}]
@@ -3041,7 +3045,7 @@ class TheBakesPieces(unittest.TestCase):
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         code = M.code_version()
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.536, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
@@ -3062,7 +3066,7 @@ class TheBakesPieces(unittest.TestCase):
         self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1750.0, 1000.0), root=tmp)
         f = fig(); self.assertEqual((f['value'], f['lastBake']['figure'], cr(rep)['written'], cr(rep)['kept']), (1.8, 1.79, 1.8, 1.6))
-        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.7)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.8)
         P1 = json.load(open(pj)); P0 = json.loads(before); P1.pop('model'); P0.pop('model'); self.assertEqual(P1, P0)
         # the first seed begins its bake's seeds afresh; a second seed with no first recorded on its network stops at once
         seeds = Pm.record_seed('melbourne', 2, 1.5, {'network': 'other', 'city': 'other'}, tmp)
