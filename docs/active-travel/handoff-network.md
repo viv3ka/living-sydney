@@ -9636,3 +9636,144 @@ Scratch (`$SP/n33/`):
 
 Nothing pushed, pinned or uploaded. Nothing in `web/public` is committed; city15 stays there as baked, and the corridors'
 bakes stay in the scratchpad.
+
+## 11 December 2026, round 28, after (plan 690a29c, frozen at 6071a05): city16 baked from 6ab09fa
+
+**The bake.** Both cities are baked from `git archive 6ab09fa` (tools and shared), on city15's state (`$SP/n14/state2-<city>.pkl`), into a copy of city15 at `web/public/<city>/city16`, under nice. Nothing is pushed, pinned, packed or uploaded, and nothing in `web/public` is committed.
+
+| city | city15 (meta `v`) | city16 (meta `v`) | time | peak memory |
+|---|---|---|---|---|
+| Sydney | 1159b7e5e3 | **5a704689a1** | 39 min 54 s | 11.8 GB |
+| Melbourne | 55a0f2fec5 | **3a97f8e353** | 56 min 42 s | 18.1 GB |
+
+**What is in it.** Five switches, each on: CORRIDORS, PLATFORM_WALKS, CORRIDOR_PLACES, DOOR_WALKS and PLACE_NOT_ENTRANCE (419c63d). Two mends, each behind its own switch, came from the first bakes from 419c63d:
+- **PW_LOCAL (4e24a8a), Sydney's first bake.** The height test now follows a sloping platform. Victoria Cross's north door had walked 536 m round by Miller Street.
+- **PW_NEAR_ANY (6ab09fa), Melbourne's trial bake.** Six doors had no walk. Their stations' platforms are tagged layer 1, and the paths up to them carry no layer. Such a station now starts from the nodes at any storey within 20 m of its platforms, as the measure did.
+
+**The North Shore experiment** (Waverton to Chatswood, 42 doors) changes no code:
+- 22 doors walk the measure's figure, within 1 m.
+- 15 walk further because the measure started both ends of a stair or escalator over the platform at 0 m (Chatswood 6, St Leonards 5, Artarmon 2, Waverton 2). city16 walks down them.
+- 5, at Wollstonecraft, walk further because the measure gave doors near a platform with no link their straight line.
+
+**Switches off.** With all seven switches off, 6ab09fa bakes city15's Olympic Park box (tiles [-14, 0, -12, 4]) byte for byte: p tiles and stations.json (`$SP/n34/box-off6a`).
+
+**Tests.** From a full `git archive 6ab09fa`: 440 pass and 1 is skipped. The skipped one, `test_sydney_bush.test_tree_pools_is_quick`, needs a traced grid that git does not carry; it passes in the worktree.
+
+### Doors with no walk
+
+| | Sydney | Melbourne |
+|---|---|---|
+| the measure (corridors and walkways) | 1: Banksia | 0 |
+| the first bakes (419c63d) | 1: Banksia | 6: Deer Park, Seaholme 2, Tottenham 2, Westona |
+| city16 (6ab09fa) | **1: Banksia n393464315** | **0** |
+
+Banksia's door is off the main piece in city15 and in the measure too: the map. Doors with a walk: Sydney 696 of 697, Melbourne 712 of 712.
+
+### The named doors against the measure
+
+In metres. The last two columns are the measure with corridors and walkways (plat33), and with corridors only. Each door's row is in `docs/active-travel/city16/doors.tsv`.
+
+| station | door | straight | city16 walked | measure, with walkways | measure, corridors only |
+|---|---|---|---|---|---|
+| Hurstville | n554531203 | 5.6 | 6.1 | 6.3 | 6.3 |
+| Hurstville | n927457649 | 15.9 | 22.4 | 21.3 | 21.3 |
+| Hurstville | n1053043962 | 33.6 | 40.2 | 40.0 | 40.0 |
+| Hurstville | n1242180410 | 5.7 | 8.1 | 8.0 | 8.0 |
+| Hurstville | n1359975384 | 10.7 | 18.4 | 17.3 | 17.3 |
+| Hurstville | n1528101888 | 60.4 | 130.5 | 130.5 | 130.5 |
+| Linden | n1375069665 | 44.9 | 56.2 | 56.0 | none |
+| Linden | n1796217009 | 41.8 | 80.7 | 67.3 | 67.3 |
+| Martin Place | n273917248 | 19.3 | 82.1 | 77.8 | 77.8 |
+| Martin Place | n466087977 | 14.1 | 91.2 | 89.8 | 90.5 |
+| Martin Place | n484651037 | 7.9 | 87.2 | 87.3 | 87.3 |
+| Martin Place | n541647686 | 0.9 | 23.4 | 18.8 | 18.8 |
+| Martin Place | n606570409 | 13.9 | 93.5 | 91.8 | 92.5 |
+| Martin Place | n1035427871 | 5.5 | 63.1 | 36.0 | 36.0 |
+| Martin Place | n1226217457 | 0.0 | 3.3 | 2.8 | 2.8 |
+| Martin Place | n1275921255 | 8.0 | 121.6 | 118.3 | 118.3 |
+| Martin Place | n1879301156 | 5.6 | 50.6 | 23.5 | 23.5 |
+| Martin Place | n2030979668 | 18.5 | 28.5 | 23.5 | 23.5 |
+| Victoria Cross | n809481006 | 105.7 | 149.5 | 149.3 | 149.3 |
+| Victoria Cross | n962620893 | 31.5 | 47.0 | 47.0 | 47.0 |
+| Victoria Cross | n1518073863 | 85.3 | 119.0 | 119.0 | 119.0 |
+| Victoria Cross | n1766974314 | 77.2 | 140.8 | 140.8 | 140.8 |
+| Bonbeach | n454255708 | 12.5 | 48.1 | 48.0 | 144.5 |
+| Bonbeach | n667615727 | 42.1 | 42.2 | 42.3 | 67.3 |
+| Bonbeach | n735684264 | 0.0 | 11.9 | 2.5 | 2.5 |
+| Bonbeach | n794680700 | 10.0 | 10.9 | 11.0 | 144.8 |
+| Bonbeach | n811598145 | 0.0 | 11.4 | 3.0 | 3.0 |
+| Bonbeach | n1285268346 | 37.8 | 37.9 | 38.0 | 57.3 |
+| Dandenong | n448566206 (measure's n1947769535, 0.1 m off) | 29.4 | 38.1 | 28.0 | 28.0 |
+| Dandenong | n541994449 | 34.2 | 84.9 | 82.5 | 85.5 |
+| Dandenong | n761846091 | 60.3 | 75.0 | 64.8 | 64.8 |
+| Dandenong | n907893142 (measure's n889894236, 23.1 m off) | 9.8 | 9.8 | 0.0 | 22.3 |
+| Dandenong | n969196175 | 34.2 | 56.7 | 54.3 | 57.3 |
+| Dandenong | n1229998470 (measure's n1255291078, 0.0 m off) | 20.4 | 23.5 | 20.3 | 23.3 |
+| Edithvale | n62110154 | 45.2 | 46.9 | 47.0 | 153.8 |
+| Edithvale | n866362881 | 24.2 | 24.3 | 24.3 | 131.3 |
+| Edithvale | n1098914805 | 0.0 | 10.5 | 4.5 | 4.5 |
+| Edithvale | n1359869801 | 1.2 | 54.8 | 54.8 | 64.5 |
+| Edithvale | n1530638015 | 2.9 | 38.6 | 38.5 | 48.3 |
+| Edithvale | n1889779265 | 2.3 | 10.1 | 8.0 | 8.0 |
+| Edithvale | n2003206605 | 1.6 | 64.2 | 64.0 | 72.3 |
+| Parliament | n1128383762 | 6.6 | 161.5 | 71.3 | 71.3 |
+
+- **Victoria Cross** matches the measure since PW_LOCAL.
+- **Hurstville and Linden** are within 1.1 m of the measure, except Linden n1796217009 (80.7 against 67.3).
+- **Martin Place.** 7 of 10 doors are within 5.0 m of the measure. n541647686, n1879301156 and n1035427871 walk 4.6, 27.1 and 27.1 m further. Under the measure's start rule they would walk 3.1, 1.3 and 8.1 m, so the difference is that rule, as on the North Shore. They were not traced link by link.
+- **Bonbeach and Edithvale** are within 0.2 m of the measure with walkways, except four doors the map draws on a platform in plan: Bonbeach n735684264 (11.9 against 2.5) and n811598145 (11.4 against 3.0), and Edithvale n1098914805 (10.5 against 4.5) and n1889779265 (10.1 against 8.0). Those four were not traced.
+- **Dandenong** is within 3.2 m of the measure, except n761846091 (75.0 against 64.8) and n448566206 (38.1 against 28.0). n907893142 walks its straight line, 9.8 m; the measure matched another node 23 m off.
+- **Parliament** walks down its escalator passage, 161.5 m. The measure's 71.3 m started on Spring Street's footway at the surface.
+
+### Doors, entries and paid marks that moved
+
+The rows are in `docs/active-travel/city16/moves.tsv`.
+
+- **Sydney.** Entries 364, ids the same; platforms unchanged. Door lists change at 65 entries (63 stations, 2 stops): 64 doors leave and 112 join.
+  - Most moves are PLACE_NOT_ENTRANCE: 116 entrances that took a station's own point take another node.
+  - Hurstville's two doors rejoin the main piece by its corridors.
+  - Olympic Park's two doors move out of the paid side, through the paid walkway, to free nodes.
+  - Parramatta gains n435441802.
+  - The two stops are after-launch items 1 and 2.
+  - Paid marks: 16 links become paid, all in tile -19_5 at Parramatta, where the corridors close the paid side.
+- **Melbourne.** Entries 1,327, ids the same; platforms unchanged. Door lists change at 110 entries (107 stations, 3 stops): 111 doors leave and 183 join.
+  - Most moves are PLACE_NOT_ENTRANCE: 188 entrances that took a station's own point take another node.
+  - Box Hill's door rejoins the main piece: n408503148 becomes n679966167.
+  - The three stops are in after-launch item 1.
+  - Paid marks: 53 links become paid, all in tile 0_-1 at Flinders Street (-37.8179 to -37.8186, 144.9666 to 144.9677), where the corridors close the paid side. Not traced (item 9).
+
+### corridors.json and the tiles
+
+| city | corridors.json | gzipped | places | corridor links (no place) | p tiles differing / all | links in: corridor, walkway, other | links out |
+|---|---|---|---|---|---|---|---|
+| Sydney | 40,896 B | 12,216 B | 195 | 1,225 (35) | 316 / 4,364 | 1,225, 3,823, 609 | 815 |
+| Melbourne | 63,969 B | 20,758 B | 247 | 2,306 (37) | 355 / 3,769 | 2,306, 1,945, 1,042 | 1,285 | |
+
+Each tile that differs, by id, is in `docs/active-travel/city16/tiles.tsv`; every door's walk against the measure is in `doors.tsv`. Matched links: Sydney 307 node marks changed and 16 paid marks; Melbourne 534 and 53.
+
+### After-launch items
+
+None of these is visible to a visitor while no walking tile is live: doors stay priced by the straight line, and nothing reads the new keys.
+
+1. **Stops attached to an underground corridor: the build.** The stop step attaches a street stop to the nearest walking node within reach, whatever its storey, and city16's corridors now run beneath some stops.
+   - **Central's Chalmers Street light rail** (2000447): its node moves from its laid stop link n238857616 to n1038342571, on a walked corridor in a tunnel 0.6 m off in plan. Riders leaving the tram would start under the street.
+   - **Martin Place's buses** (bus:2000183): stop n29336160 attaches to n611015186, on Martin Place's walkway and corridor in the paid side, 2.9 m off in plan. The paid rule then drops it, so the group has 4 nodes, not 5.
+   - Visible once walking is drawn.
+2. **Parramatta n439917918 and n1182056326** walk 43.5 and 40.6 m; the measure gave 8.8 and 5.8.
+   - The walk climbs from the concourse to platform 4 by a 6.5 m join the build lays (city15 has it too), which skips stair w603264425.
+   - The map does the same 4 m away: its own join has no stair.
+   - Once walking is drawn, a walker would rise through the floor there.
+3. **Campbelltown n1217564149** walks 283.1 m round by the street.
+   - The reVITALise underpass (w1082472581, w1082472583, w1236752026) is `highway=construction` until its `opening_date`, 2026-12-14.
+   - The walk shortens at the first bake after the map marks it open. Not visible.
+4. **Parliament n1128383762** (Melbourne) walks its escalator passage, 161.5 m (the measure gave 71.3 m from the street above). Nothing left.
+5. **Deer Park, Seaholme, Tottenham and Westona** (PW_NEAR_ANY) walk from nodes at ground level near the raised platforms. Their walks skip a climb the map does not draw. Not visible.
+6. **Banksia n393464315**: off the main piece: the map.
+7. **The measure's start rule.** Where city16 walks further than the measure, the measure started both ends of a stair or escalator over the platform at 0 m. That is not a fault of city16. Sydney: 169 of 587 same-node doors walk more than 5 m further, by a median of 10.3 m. Melbourne: 217 of 531 same-node doors walk more than 5 m further, by a median of 24.6 m. Of all 281 matched doors more than 5 m longer:
+   - in 99 the measure's walk was the door's straight line (its start from nodes within 20 m, as at Wollstonecraft);
+   - in 37 the measure walked 0 m;
+   - 145 were not traced. A Melbourne box, like the North Shore's, would split them.
+8. **Melbourne's stops.**
+   - **Southland Shopping Centre/Karen St** (bus:20983): n964711955 becomes n1043621028, on Southland's indoor corridor. This is item 1's fault: riders would start inside the centre. Visible once walking is drawn.
+   - **RMIT University/Swanston St** (tram:19494) and **Collins St/Swanston St** (tram:19498) take the street's re-cut nodes: n138643138 becomes n174061132, and n2142857172 becomes n110350237. Not visible.
+9. **Flinders Street's 53 paid marks**: links the corridors bring inside the paid side. Not traced. Visible once walking is drawn, if a public passage is among them.
