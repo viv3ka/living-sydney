@@ -8551,8 +8551,8 @@ only, 9 metro only, and 2 both.
 
 - **Own tags alone would mislead.** Epping's 5 and 6 are tagged `train=yes`, but their stop positions are M1's and
   they lie at level -2. Ten lines carry no mode at all: Bankstown 1 and 2, Central 16 to 25, and Sydenham 1, 4;5 and 6.
-- **The tracks are no guide underground.** In plan, Martin Place's metro platforms (level -5) lie over the Eastern
-  Suburbs tracks, and Epping's lie under the Main North.
+- **The tracks are no guide underground.** In plan, Martin Place's metro platforms (level -5) lie within 3 m of the
+  Eastern Suburbs tracks, and Epping's (level -2) within 3 m of the Main North's.
 - **Chatswood: the map draws each island as one outline, with a trains face and a metro face.**
   - On "Platforms 1 & 2" (r6613542), stop 1 is the trains' (T1, T9, Central Coast) and stop 2 is M1's.
   - On "Platforms 3 & 4" (r6613543), stop 4 is the trains' and stop 3 is M1's.
@@ -8589,9 +8589,9 @@ Of the other eight:
 | Werribee | none | | 1, 2, 3 (3 by own tags) |
 
 Platforms are named here by their `name` tags. At Flinders Street several `local_ref`s disagree with the names: "Platform
-10" has 13, "8" has 9, "3" has 2, and "14" has 1. The routes holding those platforms settle them all the same.
+10" has 13, "8" has 9, "3" has 2, and "14" has 1. The routes holding 3, 8 and 10 settle those; no route holds 14.
 
-- **The map ties a line to one feed only at 8 of the 15 stations:** Broadmeadows, Caulfield, Flinders Street,
+- **The map tells the two feeds apart at 8 of the 15 stations:** Broadmeadows, Caulfield, Flinders Street,
   Footscray, North Melbourne, Richmond, Southern Cross and Sunshine.
   - At Southern Cross, "7A, 7B, 8A & 8B" is Metro's only through the Flemington Racecourse routes (RCE).
 - **At five, every line serves both feeds,** so pricing by line changes nothing: Berwick, Clayton, Craigieburn,
@@ -8609,7 +8609,7 @@ Platforms are named here by their `name` tags. At Flinders Street several `local
 - No line is left without a feed in either city.
 - **Lines that serve both feeds:**
   - Sydney: Chatswood's two islands.
-  - Melbourne: 18 lines, all of the five stations above and some lines at four others.
+  - Melbourne: 18 lines, all those of the five stations above and some at five others.
 - **Feeds with no platform:** V/Line at Watergardens and Werribee.
 - **Weakest ties:** the 7 Melbourne lines decided by own tags, and Flinders Street's "Platform 14" by the tracks.
 
