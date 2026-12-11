@@ -123,7 +123,7 @@ def key(c): return (round(c[0] * 4), round(c[1] * 4))
 def width_tag(v):
     try: return float(re.sub(r'\s*m$', '', v.strip()))
     except Exception: return None
-ROADS = []; JROADS = []; CROSS_DIR = {}
+ROADS = []; JROADS = []; CROSS_DIR = {}; JOK = []   # JOK: would join junctions were it not a bridge
 for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L['road']:
     x = more[0] if more else {}
     if c == 8 and x.get('footway') == 'crossing':   # which way a footway crosses the road, at each of its nodes
@@ -150,7 +150,7 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L[
     ROADS.append((g, c, MAT[mat], w, br, lyr, one, n, name, link))
     # junctions join carriageways at ground level; a bridge's deck, a driveway and a car park's aisle are not one of them
     drive = 1 if ow in ('yes', '1', 'true') or (ow != 'no' and (x.get('junction') in ('roundabout', 'circular') or hw == 'motorway')) else -1 if ow == '-1' else 0
-    JROADS.append(junctions.Road(g, w, c, drive, n, name, ok=not br and c <= 6 and svc not in ('driveway', 'parking_aisle', 'drive-through')))
+    JOK.append(c <= 6 and svc not in ('driveway', 'parking_aisle', 'drive-through')); JROADS.append(junctions.Road(g, w, c, drive, n, name, ok=not br and JOK[-1]))
 rd_tree = STRtree([r[0] for r in ROADS])
 RAILS = [(g, k, br, tn, n, s) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
 def layer(v):
@@ -299,6 +299,92 @@ for tag, idxs, arr in (('r', [i for i in BR if ROADS[i][1] <= 5], ROADS), ('t', 
 for k in TEES:
     for t, i, e in NODES[k]: settle(t, i)
 log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len(TEES))
+# OpenStreetMap draws a wide deck as carriageways side by side, each its own way: the Harbour Bridge's approaches are the
+# Bradfield Highway's two and the Cahill Expressway's, with the rails beside them. Each was given its own profile, up to 2 m
+# apart, and drawn at its mapped width, wider than the gap between their lines: where they overlapped the higher one showed
+# through the lower in patches (12 December 2026). Side by side and within 2.5 m of each other's height they are one deck:
+# each takes the mean of its own height and its neighbours', and where two overlap one lies a few centimetres over the other.
+# A deck that passes over another stays where it is: more than 2.5 m apart, or crossing at more than 20 degrees.
+WSC = {}
+def side_by_side():
+    from scipy.spatial import cKDTree
+    ks = [k for k in PROF if k[0] == 't' or ROADS[k[1]][1] <= 5]
+    if len(ks) < 2: return 0
+    hw = {k: (1.8 if k[0] == 't' else ROADS[k[1]][3] / 2) for k in ks}
+    own, P, H, W = [], [], [], []
+    for n, k in enumerate(ks):
+        s, p, z = PROF[k]; d = np.gradient(p, axis=0) if len(p) > 2 else np.broadcast_to(p[-1] - p[0], p.shape)
+        own += [n] * len(p); P.append(p); H.append(np.arctan2(d[:, 1], d[:, 0])); W.append(np.full(len(p), hw[k]))
+    own, P, H, W = np.array(own), np.vstack(P), np.concatenate(H), np.concatenate(W)
+    geo = [(ROADS if k[0] == 'r' else RAILS)[k[1]][0] for k in ks]; tree = cKDTree(P); wmax = W.max()
+    pairs = {}   # sample: {a way beside it: how far along that way the point level with the sample is}
+    for i, js in enumerate(tree.query_ball_point(P, W + wmax + 1)):
+        for j in js:
+            b = own[j]
+            if b == own[i] or abs(math.sin(H[i] - H[j])) > math.sin(math.radians(20)): continue
+            pairs.setdefault(i, {}).setdefault(b, []).append(j)
+    for i, nb in pairs.items():   # each way beside a sample is read at the point level with it, not at its own samples near it
+        for b in nb: nb[b] = float(shapely.line_locate_point(geo[b], shapely.points(P[i])))
+    off = np.cumsum([0] + [len(PROF[k][1]) for k in ks])
+    ends = collections.defaultdict(list)
+    for n, k in enumerate(ks):
+        p = PROF[k][1]; ends[key(p[0])].append((k, 0)); ends[key(p[-1])].append((k, -1))
+    for _ in range(4):
+        for _ in range(4):   # the mean of a way's own height and its neighbours', till a deck three or four abreast agrees
+            Z = np.concatenate([PROF[k][2] for k in ks]); Zn = Z.copy()
+            for i, nb in pairs.items():
+                zs = [Z[i]] + [zb for zb in (float(np.interp(at, PROF[ks[b]][0], PROF[ks[b]][2])) for b, at in nb.items()) if abs(zb - Z[i]) < 2.5]
+                Zn[i] = np.mean(zs)
+            for n, k in enumerate(ks): PROF[k][2] = Zn[off[n]:off[n + 1]]
+        # the ends where a deck meets the ground keep the ground's height, and a way's two ends at a shared node meet again
+        for c, es in ends.items():
+            z = float(height(c[0] / 4, c[1] / 4)) if c in ground_nodes else float(np.mean([PROF[k][2][e] for k, e in es]))
+            if c in TEES and c not in ground_nodes:   # a ramp that joins a deck partway along still meets it there
+                q = shapely.points(c[0] / 4, c[1] / 4)
+                z = max(float(np.interp(shapely.line_locate_point((ROADS if t == 'r' else RAILS)[j][0], q), PROF[(t, j)][0], PROF[(t, j)][2])) for t, j in TEES[c])
+            for k, e in es:
+                s, p, zz = PROF[k]; LN = max(s[-1], 1e-6); R = min(LN / 2, 60); d = z - zz[e]
+                if abs(d) > 1e-3: PROF[k][2] = zz + d * np.clip(1 - (s if e == 0 else LN - s) / R, 0, 1)
+    # which decks overlap or touch, and on which side of each; then each is given a step of 3 cm over those it overlaps, so on
+    # one height the same one is always on top (the widest, its lines unbroken) and the parapets between them go
+    over = collections.defaultdict(set); WALLS = {}
+    for n, k in enumerate(ks):
+        s, p, z = PROF[k]; side = np.zeros((2, len(p)), bool); h0 = hw[k]
+        for m in range(len(p)):
+            i = off[n] + m
+            for b, at in pairs.get(i, {}).items():
+                if abs(float(np.interp(at, PROF[ks[b]][0], PROF[ks[b]][2])) - z[m]) >= 2.5: continue
+                q = shapely.points(p[m]); gap = geo[b].distance(q)
+                if gap <= 1.0 or gap > h0 + hw[ks[b]] + 1.0: continue
+                over[n].add(b); over[b].add(n)
+                o = geo[b].interpolate(geo[b].project(q)); left = math.cos(H[i]) * (o.y - p[m][1]) - math.sin(H[i]) * (o.x - p[m][0]) > 0
+                side[0 if left else 1, m] = True
+        if side.any(): WALLS[n] = np.stack([ndimage.maximum_filter1d(r, 3, mode='nearest') for r in side])
+    colour = {}
+    for n in sorted(over, key=lambda n: (-hw[ks[n]], ks[n])):
+        used = {colour[b] for b in over[n] if b in colour}; colour[n] = next(c for c in range(4) if c not in used) if len(used) < 4 else 0
+    for n in set(colour) | set(WALLS):
+        WSC[ks[n]] = (3 - colour.get(n, 3), WALLS.get(n, np.zeros((2, len(PROF[ks[n]][1])), bool)))
+    return len(WSC)
+# A bridge whose deck lies on the ground all the way is drawn as a road or a rail on the ground. Its ends meet the ground and
+# a short one is drawn straight between them, so a bridge over a railway in a cutting the ground model fills, or over a creek
+# it does not see, lay on the road as a slab of its own: square ends, kerbs narrower than the road's either side and parapets
+# standing on the roadway (Munro Street in Waverton, 12 December 2026). On the ground it is one road with its neighbours, cut
+# by their junctions and edged by the same kerbs, and drawn over the railway it crosses (ground_tile). A deck more than 1 m over
+# the ground anywhere stays a bridge, and so does one over water, which is drawn at its own level.
+def grounded():
+    out = []
+    for t, i in list(PROF):
+        s, p, z = PROF[(t, i)]; g = (ROADS if t == 'r' else RAILS)[i][0]
+        if float(np.max(z - height(p[:, 0], p[:, 1]))) >= 1.0: continue
+        if len(wt_tree.query(g, predicate='intersects')) or len(oc_tree.query(g, predicate='intersects')): continue
+        del PROF[(t, i)]; out.append((t, i))
+        if t == 'r': ROADS[i] = ROADS[i][:4] + (False,) + ROADS[i][5:]; JROADS[i].ok = JOK[i]
+        else: RAILS[i] = RAILS[i][:2] + (False,) + RAILS[i][3:]
+    return out
+GROUNDED = grounded(); GROUNDED_ROADS = {i for t, i in GROUNDED if t == 'r'}
+log('bridges that lie on the ground, drawn on it', collections.Counter(t for t, i in GROUNDED))
+log('decks side by side, stepped one over another', side_by_side())
 
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
@@ -400,13 +486,17 @@ def densify(c, step):
     for k in range(len(d)):
         for j in range(1, n[k] + 1): out.append(c[k] + (c[k + 1] - c[k]) * (j / n[k]))
     return np.asarray(out)
-def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None, plain=False):
+def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None, plain=False, wall=None, parapet=None):
     """c: (k,2) centreline, z: (k,) heights. across stored 0..255, along in 1/4 m. cap: round ends, both or (start, end).
-    plain: no lines and no cars painted on it (its width is stored as 0, which the ground shader reads as plain)."""
+    plain: no lines and no cars painted on it (its width is stored as 0, which the ground shader reads as plain).
+    skirt with skmat: a parapet on each side, 0.75 m high or as high as parapet says at each point of c; wall: (left, right)
+    booleans at each point of c, where it stands."""
     if len(c) < 2: return
     d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1]); ok = ln > 0.02
     if not ok.all():
         keep = np.concatenate([[True], ok]); c, z = c[keep], z[keep]
+        if wall is not None: wall = wall[:, keep]
+        if np.ndim(parapet): parapet = parapet[keep]
         if len(c) < 2: return
         d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1])
     u = d / ln[:, None]; nrm = np.column_stack([-u[:, 1], u[:, 0]]); a = np.vstack([nrm[:1], nrm]); b = np.vstack([nrm, nrm[-1:]])
@@ -427,8 +517,10 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
             ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     if skirt:
-        for side, sg in ((l, 1), (r, -1)):
-            V = np.empty((2 * N, 4)); V[0::2, :2] = V[1::2, :2] = side; V[0::2, 2] = z + (0.75 if skmat is not None else 0); V[1::2, 2] = z - skirt; V[:, 3] = 0
+        for e_, (side, sg) in enumerate(((l, 1), (r, -1))):
+            top = (0.75 if parapet is None else parapet) if skmat is not None else 0.0
+            if wall is not None and skmat is not None: top = np.where(wall[e_], top, 0.0)
+            V = np.empty((2 * N, 4)); V[0::2, :2] = V[1::2, :2] = side; V[0::2, 2] = z + top; V[1::2, 2] = z - skirt; V[:, 3] = 0
             A = np.tile([skmat if skmat is not None else MAT['deckside'], 128, 0, 0], (2 * N, 1)); j = np.arange(N - 1) * 2
             I = np.column_stack([j, j + 1, j + 2, j + 1, j + 3, j + 2]) if sg > 0 else np.column_stack([j, j + 2, j + 1, j + 1, j + 2, j + 3]); mesh.add(V, A, I)
         V = np.empty((2 * N, 4)); V[0::2, :2] = l; V[1::2, :2] = r; V[0::2, 2] = V[1::2, 2] = z - skirt; V[:, 3] = 0
@@ -543,6 +635,25 @@ def ground_tile(tx, ty):
         g, kd, br, tn, nm, sv = RAILS[k]
         if br: continue
         for p in clip_lines(g, bx): c = shapely.get_coordinates(p)[:, :2]; ribbon(ov_, c, 3.0, MAT['rail'], height(c[:, 0], c[:, 1]), 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+    # A road bridge drawn on the ground covers the railway or the road under it: its kerbs as far as the other's width, its
+    # carriageway a little further, so the seam where the two end lies on the road and not on a kerb. A footway is under the
+    # road it runs beside, here as everywhere.
+    for pass_ in ('kerb', 'road'):
+        for k in rk:
+            if k not in GROUNDED_ROADS or ROADS[k][1] > 6: continue
+            _, cl, mat, w, _, _, one, nl, _, link = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
+            if pass_ == 'kerb' and (cl not in (2, 3, 4, 5) or link): continue
+            under = [RAILS[j][0].buffer(3.5 if pass_ == 'kerb' else 4.5, cap_style='flat') for j in rl_tree.query(ROADS[k][0], predicate='crosses') if not RAILS[j][2]]
+            under += [ROADS[j][0].buffer(ROADS[j][3] / 2 + (2.0 if pass_ == 'kerb' else 3.0), cap_style='flat') for j in rd_tree.query(ROADS[k][0], predicate='crosses')
+                      if not ROADS[j][4] and ROADS[j][1] <= 6 and j not in GROUNDED_ROADS]
+            if not under: continue
+            under = shapely.union_all(under)
+            for c, s0, caps, plain, flags in pieces(k):
+                for q in clip_lines(LineString(c).intersection(under), bx.buffer(0.01)):
+                    cc = shapely.get_coordinates(q)[:, :2]
+                    if len(cc) < 2: continue
+                    if pass_ == 'kerb': ribbon(ov_, cc, w + (4.4 if cl < 5 else 3.4), MAT['sidewalk'], height(cc[:, 0], cc[:, 1]), cap=False)
+                    else: ribbon(ov_, cc, w, mat, height(cc[:, 0], cc[:, 1]), info | flags, along0=float(shapely.line_locate_point(ROADS[k][0], shapely.points(cc[0]))), cap=False, plain=plain)
     ov_.lay(CELL, height)
     # elevated structures, assigned to the tile containing their midpoint
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
@@ -553,8 +664,12 @@ def ground_tile(tx, ty):
             if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
             else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
             sw_ = cl in (2, 3, 4, 5) and tag == 'r'
-            ribbon(st, p, w + (3.0 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.3 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
-            ribbon(st, p, w, mat, z + 0.05, info, cap=False)
+            wall, lift = None, 0.0
+            if (tag, k) in WSC: rank, beside = WSC[(tag, k)]; lift = 0.03 * rank; wall = ~beside   # over the decks it overlaps, with no parapet between them
+            # the kerbs as wide as the road's on the ground either side, and the parapets coming down with the deck to its ends
+            ribbon(st, p, w + ((4.4 if cl < 5 else 3.4) if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06 + lift, cap=False, skirt=1.3 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None, wall=wall,
+                   parapet=0.75 * np.clip((z - height(p[:, 0], p[:, 1]) - 0.5) / 2.0, 0, 1))
+            ribbon(st, p, w, mat, z + 0.05 + lift, info, cap=False)
             zg = height(p[:, 0], p[:, 1]); up = z - zg
             if cl < 6 or tag == 't':
                 for j in range(3, len(p) - 3, 4 if cl > 1 else 5):
