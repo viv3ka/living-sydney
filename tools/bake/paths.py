@@ -252,6 +252,10 @@ PW_HREACH = 30.0               # metres: PW_LOCAL's reach
 PW_ON = 0.5                    # metres: a node this near the walkway's middle line is on it; one further is joined by a spur
 PW_SPLIT = 450.0               # metres: a walkway's piece longer than this is laid in pieces (a link is at most 500 m)
 PW_NEAR = 20.0                 # DOOR_WALKS: a platform with no node on it starts from the nodes at its level within this, at their distance
+PW_NEAR_ANY = True             # on (city16, after Melbourne's first bake): a station none of whose platforms has a start at its storey
+                               # (a node on it, a link lying on it, a node within PW_NEAR) starts from the nodes at any storey within
+                               # PW_NEAR of each, at their distance, as meas31 did. Deer Park, Seaholme, Tottenham and Westona draw
+                               # their platforms at layer 1 and the paths up to them at none, and six doors had no walk. Off: no walk
 CORRIDOR_PLACES = True         # on (plan 690a29c, for city16): each walked corridor's and lift's link given its place, and the places
                                # listed with their opening_hours as the map gives them: city/corridors.json (`corridor_places`)
 PLACE_STATION = 40.0           # metres: a corridor this near a station's platforms (or on its paid side) is the station's
@@ -4327,7 +4331,8 @@ def platform_nodes(tiles, lines, keys, tags):
     ways meet are left out (a stair's top over the platform): with PW_LOCAL, unless as near that of those near it (`height_ok`). DOOR_WALKS also starts from the other ends of the mapped
     links at its storey lying on it, half their length or more within PW_EDGE of its outline (PW_LINE of a line), at their
     distance from it ('lying'; as meas31 started, but at their distance, not at 0, and to the height test). A platform with
-    neither starts from the nodes at its storey within PW_NEAR. -> {id: [{'nodes': [(node, (east, height, south), kind)],
+    neither starts from the nodes at its storey within PW_NEAR. PW_NEAR_ANY: a station none of whose platforms has any of
+    these starts from the nodes at any storey within PW_NEAR of each ('near_any'). -> {id: [{'nodes': [(node, (east, height, south), kind)],
     'lying': [(node, point, distance)], 'near': [(node, point, distance)], 'pl': its storey, 'shape', 'closed',
     'heights_left_out', 'marks': {node: its mark}}]}, node = (key, east * 16, south * 16)"""
     WAY = {r[16][0]: r for r in S.get('road') or []}
@@ -4381,13 +4386,18 @@ def platform_nodes(tiles, lines, keys, tags):
                     d = round(float(shapely.distance(g, shapely.points(float(p[0]), -float(p[2])))), 2)
                     if n not in lying or d < lying[n][2]: lying[n] = (n, pt.get(n, (float(p[0]), float(p[1]), float(p[2]))), d)
             lying = [lying[n] for n in sorted(lying)]
-            near = []
-            if not keep and not lying:
+            def near_of(any_storey, g=g, c=c, rad=rad, pl=pl):   # this platform's, not the last one's
+                got_ = []
                 for q in sorted(T.query_ball_point(c, rad + PW_NEAR)):
                     n = ns[q]; d = float(shapely.distance(g, shapely.points(XY[q])))
-                    if d <= PW_NEAR and any(on_storey(w, pl) for _, w in storeys(n)): near.append((n, pt[n], round(d, 2)))
+                    if d <= PW_NEAR and (any_storey or any(on_storey(w, pl) for _, w in storeys(n))): got_.append((n, pt[n], round(d, 2)))
+                return got_
+            near = near_of(False) if not keep and not lying else []
             rows.append(dict(nodes=keep, lying=lying, near=near, pl=pl, shape=g, closed=closed, heights_left_out=len(got) - len(keep),
-                             marks={x[0]: mk[x[0]] for x in keep if x[0] in mk}))
+                             marks={x[0]: mk[x[0]] for x in keep if x[0] in mk}, near_of=near_of))
+        if PW_NEAR_ANY and rows and not any(r_['nodes'] or r_['lying'] or r_['near'] for r_ in rows):
+            for r_ in rows: r_['near'] = r_['near_of'](True); r_['near_any'] = True
+        for r_ in rows: del r_['near_of']
         out[sid] = rows
     return out
 
@@ -4730,7 +4740,8 @@ def door_walks(rows, at, keys, xy, lines, starts, G):
     walking link on walk_nodes' nodes, `paid_cut`), each in metres to a tenth, or null where no walk of DOOR_WALK_LIMIT or less
     reaches it: "straight" and "walked". The walk starts from the nodes on each platform at its storey (starts, `platform_nodes`)
     at no cost, and from the ends of the mapped links at its storey lying on it, and where a platform has neither, from the
-    nodes at its storey within PW_NEAR, each at its distance. A door is the
+    nodes at its storey within PW_NEAR, each at its distance (PW_NEAR_ANY: at any storey, where no platform of the station
+    has any of these). A door is the
     node of its key among those the row's entry took (`at`), the nearest its platforms. -> a report"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
@@ -4770,6 +4781,7 @@ def door_walks(rows, at, keys, xy, lines, starts, G):
             if np.isfinite(w) and w > 1.5 * sl[-1] and w - sl[-1] > 10: rep['doors whose walk is over 1.5 times the straight line and 10 m more'] += 1
         r['straight'], r['walked'] = sl, wk
         rep['stations'] += 1; rep['stations with no start on their platforms'] += int(not st)
+        rep['stations started from the nodes near their platforms at any storey (PW_NEAR_ANY)'] += int(any(row.get('near_any') for row in starts.get(r['id'], ())))
     out = {f'doors\' walks: {k}': v for k, v in sorted(rep.items())}
     log('doors\' walks:', out)
     return out

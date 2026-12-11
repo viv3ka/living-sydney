@@ -2,7 +2,8 @@
 read at the network's step, not a railway's way, not access=permit or residents), PLATFORM_WALKS (a walkway along each train
 platform, joining the nodes on it at its storey, paid where any of them is), CORRIDOR_PLACES (each walked corridor's place,
 with the map's opening_hours as given), DOOR_WALKS (each door's walk from its platforms beside its straight line, from the
-nodes on them and the ends of the mapped links lying on them) and PLACE_NOT_ENTRANCE (a station's own point is no entrance's
+nodes on them and the ends of the mapped links lying on them; PW_NEAR_ANY, a station with no start at its platforms' storey
+from the nodes near them at any) and PLACE_NOT_ENTRANCE (a station's own point is no entrance's
 node). Needs numpy, shapely and scipy (the bake's Python); the extract's test needs osmium."""
 import json, os, sys, tempfile, unittest
 from unittest import mock
@@ -129,6 +130,54 @@ class Walkway(unittest.TestCase):
         with mock.patch.object(paths, 'S', s.S):
             [row] = paths.platform_nodes({(0, 0): ls}, {'st': [OUTLINE]}, {'st': [None]}, {})['st']
         s.assertEqual(row['nodes'], []); s.assertEqual(sorted((n[0], d) for n, _, d in row['near']), [(1, 6.0), (2, 6.0)])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class NearAny(unittest.TestCase):
+    """PW_NEAR_ANY: a platform at layer 1 (Deer Park's), the street's footway beside it at none (way 1), a ramp at none (way 2), its foot 25 m off
+    and a footway at layer 1 25 m off (way 3, beyond PW_NEAR)."""
+    def setUp(s):
+        s.S = {'road': [road(1, 'footway', {}), road(2, 'footway', {'incline': 'up'}), road(3, 'footway', {'layer': '1'}, layer='1')]}
+        s.links = [link((10, -5), (40, -5), 1, 2, ('w', 1, 0, 0)), link((40, -5), (45, -25), 2, 3, ('w', 2, 0, 0)),
+                   link((10, 31), (40, 31), 4, 5, ('w', 3, 0, 0))]
+        s.tags = {('w', 900): {'railway': 'platform', 'layer': '1'}, ('w', 901): {'railway': 'platform', 'layer': '1'}}
+
+    def rows(s, lines, keys):
+        with mock.patch.object(paths, 'S', s.S), quiet():
+            return paths.platform_nodes({(0, 0): s.links}, lines, keys, s.tags)
+
+    def test_no_start_at_any_platforms_storey_starts_from_those_near_at_any(s):
+        [row] = s.rows({'st': [OUTLINE]}, {'st': [('w', 900)]})['st']
+        s.assertEqual((row['nodes'], row['lying'], row.get('near_any')), ([], [], True))
+        s.assertEqual(sorted((n[0], d) for n, _, d in row['near']), [(1, 5.0), (2, 5.0)])
+
+    def test_off_no_start(s):
+        with mock.patch.object(paths, 'PW_NEAR_ANY', False):
+            [row] = s.rows({'st': [OUTLINE]}, {'st': [('w', 900)]})['st']
+        s.assertEqual((row['nodes'], row['lying'], row['near'], row.get('near_any')), ([], [], [], None))
+
+    def test_not_where_another_platform_of_the_station_has_a_start(s):
+        far = [[0, 30], [100, 30], [100, 36], [0, 36], [0, 30]]   # a second platform at layer 1, way 3 lying on its edge
+        a, b = s.rows({'st': [OUTLINE, far]}, {'st': [('w', 900), ('w', 901)]})['st']
+        s.assertEqual(a['near'], []); s.assertTrue(b['nodes'] or b['lying'] or b['near'])
+        s.assertFalse(a.get('near_any') or b.get('near_any'))
+
+    def test_each_platform_its_own(s):
+        """Two platforms with no start: each starts from the nodes near it, at their distance from it."""
+        south = [[0, -60], [100, -60], [100, -54], [0, -54], [0, -60]]   # 49 m south of footway 1, 29 m of the ramp's foot
+        a, b = s.rows({'st': [OUTLINE, south]}, {'st': [('w', 900), ('w', 901)]})['st']
+        s.assertEqual(sorted((n[0], d) for n, _, d in a['near']), [(1, 5.0), (2, 5.0)])
+        s.assertEqual(b['near'], [])
+
+    def test_the_door_walks(s):
+        rows = s.rows({'st': [OUTLINE]}, {'st': [('w', 900)]})
+        keys, xy, kind = paths.walk_nodes({(0, 0): s.links})
+        G = paths.paid_cut({(0, 0): s.links}, len(keys))[1]
+        at = [('station', [int(np.flatnonzero(keys == 3)[0])])]
+        st = [dict(id='st', nodes=[3])]
+        with quiet(): rep = paths.door_walks(st, at, keys, xy, {'st': [OUTLINE]}, rows, G)
+        s.assertEqual(st[0]['straight'], [25.0]); s.assertAlmostEqual(st[0]['walked'][0], 5.0 + float(np.hypot(5, 20)), delta=0.1)
+        s.assertEqual(rep["doors' walks: stations started from the nodes near their platforms at any storey (PW_NEAR_ANY)"], 1)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
