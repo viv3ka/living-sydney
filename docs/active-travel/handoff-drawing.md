@@ -1845,3 +1845,45 @@ On the orchestrator's word, after merging the plan branch at da99de3 (4e406ce; n
 - The page itself is not drawn again; nothing is rendered until Viveka answers the four questions.
 - Once 12315cc is merged, the first of those two lines describes the old wording. At the next render it should go, or say that the panel now reads "drawn".
 - 5a1d4ce, the riders' cap, is still waiting for the orchestrator's merge, together with 12315cc.
+
+## Ready for the sheets from bake28 on city16 (11 December 2026, night)
+
+On the orchestrator's word (plan 6071a05, frozen at bake28): the branch is brought up to the plan branch at 6071a05 (a fast
+forward; it already held 5a1d4ce and 12315cc). Nothing under `web/` changed for this round.
+
+**The page and city16's `corridors.json`,** tried on N's `melbourne/city16-trial419`, the one city16 build with the file so far
+(read only, through the scratch harness's route interception, so no port and no server):
+- The page loads the city, never asks for `corridors.json`, and logs nothing but the harness's `/api/` 404s.
+- **Below the street,** a corridor carries the tunnel flag (LEVEL_BURIED, BELOW_FLAG), and the page draws nobody on a
+  flagged link and no ribbon (`people.ts`, byte 1 bit 6), so its walkers are hidden; a click cannot select it.
+- **Inside a building,** at any floor, a corridor is laid at the ground's height (the tiles hold no floor), so its walkers
+  walk at street level inside the building and its walls and roof hide them: Melbourne Central, Dandenong's concourse and
+  Chadstone show only roofs. A click selects the building, since a link is picked only when nearer than the building hit
+  (`main.ts`). Nothing is drawn floating: a corridor is lifted only where the map tags it a bridge.
+- **Where the city draws no building over a mapped corridor,** its walkers walk in the open at street level. Measured on
+  the trial against the city's own building meshes (b and m tiles, a roof 2 m or more above the link):
+  - Melbourne's centres: 10.4 of 34.9 km of corridor in the open; the airport 1.3 of 4.4 km; stations 0.3 of 3.6 km;
+    other buildings 0.1 of 7.7 km.
+  - The most open: Westfield Doncaster 2.7 km, Fountain Gate 1.2 km, Southland 1.2 km.
+  - At Westfield Doncaster the city draws the west half of the centre as open car park. The map gives the centre as a
+    building relation with building parts; why the city draws no building there is for the buildings' owner to say.
+- The tiles mark every corridor with byte 2's bit 6, "covered at the street", which the page does not read. That mark is
+  the plan's "covered bit, to Viveka first".
+- In Sydney no city16 build has `corridors.json` yet. On city15's buildings, Westfield Mt Druitt is drawn as a building
+  over all 21 of the map's corridor and lift ways there, so its walkers will be hidden at 9 pm.
+
+**The scenes.** bake17's scenes and cameras, each picture beside its bake17 picture, and four new ones:
+- Victoria Cross's north entrance (Miller Street at McLaren Street) at 12:30 pm, looking east, since a tower hides it from
+  the south;
+- Westfield Mt Druitt at 9 pm;
+- Dandenong's doors at 12:30 pm;
+- Westfield Doncaster at 9 pm, with the panel of its nearest corridor in the open. Chadstone at 9 pm shows only a roof.
+
+**The scripts,** in the notes folder's `sheets-R/walking-bake28-src/`:
+- `run28.sh <sydney bake> <melbourne bake>` copies the bakes, relinks the panel probes and picks Doncaster's corridor.
+  It then renders both cities and composes the page into `sheets-R/walking-bake28/`.
+- City16 renumbers links in a tile, so `relink.mts` matches each old link by kind and line, and `mk28.py` refuses a match
+  more than 1 m off.
+- `verify28.sh` reads the old list's figures on the new bake.
+- A dry run on N's city15 (Sydney) and city16 trial (Melbourne) gave 63 shots, the page with 121 pictures, none missing,
+  and nothing in the console.
