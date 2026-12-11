@@ -3318,7 +3318,10 @@ N's byte for byte in both cities (Sydney d7dee65e03, Melbourne 26c93b1079), and 
   missing from that list. Those areas are Richmond, Cowan, Menangle, Menangle Park and Mount Victoria in Sydney, and
   Officer, Sunbury and West Tarneit in Melbourne. An open station inside the bake with no riders is a gap to mend.
 
-City14 is rebaking here from an archive of a339d4f. Bake26 starts once it is confirmed.
+City14 rebaked here from an archive of a339d4f matches N's byte for byte in both cities (Sydney 82dc5813c1, Melbourne
+9524d42afd), and is merged. Of the stop areas with no listed station, seven lie beyond the bake's edge. West Tarneit,
+open since 13 September 2026, lies inside it and is missing from S's Melbourne list, a gap for S to mend later. Bake26,
+round twenty on city14, starts now.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
