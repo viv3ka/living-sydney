@@ -3323,6 +3323,39 @@ City14 rebaked here from an archive of a339d4f matches N's byte for byte in both
 open since 13 September 2026, lies inside it and is missing from S's Melbourne list, a gap for S to mend later. Bake26,
 round twenty on city14, starts now.
 
+**Bake26, checked** (11 December 2026, 3:23 pm). M baked round twenty (d899c1c) on city14, both seeds afresh in both
+cities (hand-over 10f363a). I reran the review's write check on the four writes and validate.ts on each movement.json
+and on the four parameters files the runs wrote, and all pass. In both cities city14-pristine matches N's city14 and my
+own rebake byte for byte, and the fit's folders are left as they were. From an archive of 10f363a the 329 model tests,
+187 bake tests and 23 page tests pass.
+- **The figures.** Melbourne's seeds find 1.534 and 1.539 walks a person, and 1.6 is kept. Sydney's find 0.794 and
+  0.782. Their mean, 0.788, lies just beyond the band about the branch's 0.7, so 0.8 is written, as on bake25. The
+  clause is now judged on the seeds' mean centre scale: Sydney's is 1.2014, below ×1.25, so neither Sydney page says
+  the model lays fewer where fewer are about. Melbourne's 2.6824 keeps the clause on both of its pages.
+- **The doors.** At Flinders Street and Parliament each door's share is measure 2's to a tenth of a point. Melbourne
+  Central's added Swanston Street entrance takes 13%, and La Trobe St (North) falls to 0.65 of its count. In Sydney the
+  added doors move the splits more than the price does: Wynyard's MetCentre takes 15%, Kings Cross's Darlinghurst Road
+  entrance 28%, and North Sydney's Greenwood Plaza 30%, far more than the few walks I expected of it.
+- **Martin Place.** One entry holds both the trains and the metro, and every rider is priced from the nearest of all
+  its platforms. So the metro's three entrances take 89% of its walks, and Elizabeth Street's exits 5% (59% on bake25).
+  Elizabeth Street between King and Market Streets comes nearer its count (17,335 against 9,056, from 26,336), but for
+  the wrong reason.
+- Nothing is laid on a marked link, and no door is left out. Riding is bake25's in both cities. Commuters counted twice
+  are 16.7% of Melbourne's people present; counted once, its rate would read 1.84.
+
+**Decided on M's questions:**
+1. Sydney's figure is 0.8, and its pages lose the clause. M brings bake26's parameters.json to its branch with round
+   twenty-one, so that 0.8 is kept. Sydney's line on the sentence sheet changes, and it goes to Viveka before any deploy.
+2. A rider is priced from the platforms of the line it rides. Where one entry holds more than one feed, M splits its
+   walks by feed and prices each from that feed's platforms. Where the platforms cannot be told apart, M prices from all
+   of them, as now. N says whether the map marks each listed platform's line, and if so writes it into stations.json.
+   M first measures the rule on bake26's loads, with Martin Place's platforms marked by hand, at every entry that holds
+   two feeds.
+3. Greenwood Plaza stays with North Sydney. The plaza stands over the station's concourse and is a real way in from
+   Miller Street, and its share of walks from the office side is plausible.
+
+Round twenty and bake26 go to the reviewer now.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
