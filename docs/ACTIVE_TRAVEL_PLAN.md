@@ -3356,6 +3356,33 @@ own rebake byte for byte, and the fit's folders are left as they were. From an a
 
 Round twenty and bake26 go to the reviewer now.
 
+**The two-feed rule, measured** (11 December 2026, 3:47 pm). N read the map (bda6c11, 06dec68), and M measured the rule on
+bake26's loads (d554345); nothing is built.
+- **The map ties every platform to its feeds.** There are 21 stations S gives two feeds: six in Sydney (trains and
+  metro) and fifteen in Melbourne (V/Line and Metro). N tied each of their 111 platform lines to a feed. In Sydney the
+  stop positions numbered as each platform decide it; in Melbourne mostly the route relations do. Chatswood's two
+  islands each serve both feeds, as do all the platforms at five of Melbourne's stations.
+- **Melbourne's riders split by feed, and Sydney's do not.** Victoria's train counts give each train's mode. Transport
+  for NSW counts a shared station's gates once, and no open source splits them. The ROAM file gives loads in bands of
+  twenty, too coarse to tell.
+- **Martin Place.** Even priced all from the trains' platforms, the doors nearer the metro's still take 69% of the
+  walks, against 93% on bake26. The metro's three entrances alone take half, against 89%. Elizabeth Street between King
+  and Market Streets, counted at 9,056, then carries 25,020 rather than 17,335; Martin Place between Castlereagh and
+  Pitt Streets, counted at 62,960, carries 30,800 rather than 27,297. Elizabeth Street's count on bake26 came nearer
+  for a reason the rule does not undo: those doors lie nearer where people go.
+- **Elsewhere the rule moves little.** At Central, Epping, Sydenham and Bankstown, bake26 already prices every door as
+  the trains' riders would be priced, and no count lies near the last three. In Melbourne no door moves more than ten
+  points, and the count at Southern Cross Station goes further from its 16,771, from 20,051 to 22,229.
+
+Decided: the rule waits. Every entry stays priced from all its platforms. Sydney's split would be an assumption, and the
+counts favour neither end of it. It comes back when a source splits a shared station's riders by line. That could be
+the Opal journeys Transport for NSW assigns to services, or gate counts by gate line. N's ties stay in its hand-over
+for then, and nothing is written into stations.json. M's round twenty-one is bake26's parameters.json, brought to its
+branch after the review.
+
+Sydney's commuters: no open source gives the purpose of trips into the City of Sydney. Borrowing Melbourne's share,
+20% of the people present would be counted twice, and Sydney's figure would read 0.99 counted once rather than 0.79.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
