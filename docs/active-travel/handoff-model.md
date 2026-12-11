@@ -22,26 +22,44 @@ ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake
 `bake23-city8-fit`) and of N's tenth (`.geo/<city>/movement/city10-pristine`, Melbourne ccf3fb00d6, Sydney
 1883280511; with round sixteen's code, `bake24-city10`, `bake24-city10-seed2` and `bake24-city10-fit`) and of N's
 twelfth (`.geo/<city>/movement/city12-pristine`, Melbourne 5c488cf714, Sydney db77a01c7a; with 83d9190, `bake25-city12`,
-`bake25-city12-seed2` and `bake25-city12-fit`). The bakes' results are 83d9190 (rounds seventeen to nineteen, C2 and
-item 5) on N's twelfth network, and the earlier runs' results are kept below for the record.
+`bake25-city12-seed2` and `bake25-city12-fit`) and of N's fourteenth (`.geo/<city>/movement/city14-pristine`, Melbourne
+9524d42afd, Sydney 82dc5813c1; with d899c1c, `bake26-city14`, `bake26-city14-seed2` and `bake26-city14-fit`). The
+bakes' results are d899c1c (round twenty) on N's fourteenth network, and the earlier runs' results are kept below for
+the record.
 
 ## In short
 
-Round twenty is built and measured; nothing is baked. 365b2f3 prices each door at 1.075 times the straight line from the
-nearest point of its station's platforms, read from the bake's `stations.json` (`platforms`, lines in the bake's metres
-as N's city13 writes them, d0f44ac), and a station without them from its platforms' middle at the same factor; 73cf59d
-judges the clause on the seeds' mean centre scale; a0740e1 names each station whose doors lie on fragments, on `city12`
-the review's five, and labels the split of Box Hill, which falls back to the nearest nodes, for what it is. 329 tests
-pass, and all 28 mutants fail a test (16bcc47), with 7 of d0f44ac's. On `bake25`'s loads, with stand-in platforms from
-the map's stop areas and the decay found afresh, Parliament's far door takes 21% of the station's walks, where it took
-none, and Collins Place (North) rises from 2,200 to 5,038 against 6,648 counted; Melbourne Central's La Trobe Street
-doors fall from 29.5% to 11.5%, taking La Trobe St (North) from 9,539 to 4,503 against 6,936; 13,513 walks begin at
-Flinders Street's underpass doors against 10,734 counted at its gates. Southern Cross's Docklands Stadium door keeps
-21.7%. 95% of its walks cross the Bourke Street Footbridge, where 17,033 people are counted, to jobs within 500 m west
-of it: 27% end in the cell beside Marvel Stadium, with 9,963 jobs. On a clone of city13 every train station is priced
-from the platforms it lists. City13 lacks Flinders Street's Platform 14, 3.3 m from the door under the clocks, which
-then lies 19.5 m off, and gives an open platform's walked ways, not its outline, so Central's Elizabeth Street stairs
-lie 43 m from them against 13 m from the outline: whether those stand for the platforms is for the orchestrator and N.
+`bake26` writes d899c1c (round twenty) on N's fourteenth network, both seeds afresh in both cities; every write passes
+the review's check, `validate.ts` passes each `movement.json` and each `parameters.json` the runs wrote, and
+`city14-pristine` is N's `city14` to the byte. Melbourne's seeds find 1.534 and 1.539 walks a person, and the kept 1.6
+stays. Sydney's find 0.794 and 0.782, whose mean, 0.788, lies 0.005 beyond the band of the branch's 0.7: the second seed
+writes 0.8, as `bake25`'s did. The clause is judged on the seeds' mean centre scale, Sydney's 1.2014, below ×1.25, so
+neither Sydney page says the model lays fewer where fewer are about; both Melbourne pages do. At Flinders Street and
+Parliament each door's share is measure 2's to a tenth of a point, and 13,513 walks begin at the underpass's doors
+against 10,734 counted at its gates; Melbourne Central's added Swanston Street entrance takes 13.4%. In Sydney the added
+doors move the splits most. Martin Place's one entry holds the trains and the metro, and every rider is priced from the
+nearest of its platforms, so the metro's entrances at Castlereagh and Hunter Streets take 89% of its walks and Elizabeth
+Street between King and Market Streets falls from 26,336 to 17,335 against 9,056 counted; Kings Cross's Darlinghurst
+Road entrance takes 28%, raising the model on that road from 8,056 to 11,907 against 21,993; Greenwood Plaza, 245 m
+from its platforms, takes 30%. Nothing is laid on a marked link, and no door is left out. In Melbourne the commuters
+counted twice are 16.7% of the people present.
+
+Round twenty is built and measured, and `bake26` bakes it. 365b2f3 prices each door at 1.075 times the straight line
+from the nearest point of its station's platforms, read from the bake's `stations.json` (`platforms`, lines in the
+bake's metres as N's city13 writes them, d0f44ac), and a station without them from its platforms' middle at the same
+factor; 73cf59d judges the clause on the seeds' mean centre scale; a0740e1 names each station whose doors lie on
+fragments, on `city12` the review's five, and labels the split of Box Hill, which falls back to the nearest nodes, for
+what it is. 329 tests pass, and all 28 mutants fail a test (16bcc47), with 7 of d0f44ac's. On `bake25`'s loads, with
+stand-in platforms from the map's stop areas and the decay found afresh, Parliament's far door takes 21% of the
+station's walks, where it took none, and Collins Place (North) rises from 2,200 to 5,038 against 6,648 counted;
+Melbourne Central's La Trobe Street doors fall from 29.5% to 11.5%, taking La Trobe St (North) from 9,539 to 4,503
+against 6,936; 13,513 walks begin at Flinders Street's underpass doors against 10,734 counted at its gates. Southern
+Cross's Docklands Stadium door keeps 21.7%. 95% of its walks cross the Bourke Street Footbridge, where 17,033 people are
+counted, to jobs within 500 m west of it: 27% end in the cell beside Marvel Stadium, with 9,963 jobs. On a clone of
+city13 every train station is priced from the platforms it lists. City13 lacks Flinders Street's Platform 14, 3.3 m from
+the door under the clocks, which then lies 19.5 m off, and gives an open platform's walked ways, not its outline, so
+Central's Elizabeth Street stairs lie 43 m from them against 13 m from the outline: whether those stand for the
+platforms is for the orchestrator and N.
 
 `bake25` writes 83d9190 (round nineteen, C2 and item 5) on N's twelfth network, both seeds afresh in both cities; every
 write passes the review's check, and `validate.ts` passes each `movement.json` and each `parameters.json` the runs
@@ -364,6 +382,488 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## `bake26-city14`: round twenty on N's fourteenth network
+
+Written from a git archive of d899c1c (round twenty: the price from the nearest platform, the clause on the seeds' mean,
+the stations on fragments, the platforms in the bake's metres) on `city14-pristine` (N's `city14` cloned with `cp -cR`:
+Melbourne 9524d42afd, network 0ad7ced4a4; Sydney 82dc5813c1, network f35fbd748a) in new folders, in `bake25`'s order
+(`d40/c14/chain40.sh`): seed 1 with `--stage fit --parameters` (`bake26-city14-fit`, which it leaves as it found it),
+seed 2 with `--parameters` (`bake26-city14-seed2`), then seed 1 again without `--parameters` from its cached loads
+(`bake26-city14`), so that its words take the mean. Both seeds began afresh: the network and the code are new, so seed 1
+opens a new pair. The code copy holds Melbourne's timetable (`.geo/melbourne/misc/ptv-gtfs.zip`), which round twenty
+still reads for a station without platforms; on `city14` none needs it. The earlier bake folders are as they were. The
+measures ran after the chain, in a clone of the code copy (`d40/mroot`). The bake's whole `parameters.json` is in the
+notes folder (`model-M-parameters-bake26.json`); the branch's is `bake22`'s.
+
+What `city14` changes from `city13` (N's round 28, 4a4ed05): the platforms as the map draws them, so a closed outline is
+the rule; Flinders Street's Platform 14 and Martin Place's metro platform 3 are in; 25 doors are added, 20 at 11 Sydney
+stations and 5 at Melbourne Central and Southern Cross; Metro West's platforms are gone from Wynyard and Olympic Park.
+Sydney's walking tiles are `city13`'s byte for byte; Melbourne's differ in two, where Southern Cross's added door
+1486614007 is marked a station's entrance.
+
+**1. The proofs** (`d40/c14/proof40.sh`, `check-*.out`, `proof40.out`). All four writes pass the review's check
+(`check_write.py`: all checks pass), and `validate.ts` finds a good movement file in each `movement.json` and a good
+parameters file in each of the four `parameters.json` the runs with `--parameters` wrote and in the code copy's at the
+end. `bake26-city14-fit` differs from `city14-pristine` in no file, and `diff -rq` finds 0 files differing between
+`city14-pristine` and N's `city14` in either city after the chain. The written versions: Melbourne b6af4f806b (seed 1)
+and 5323dae5a7 (seed 2), Sydney 1cff327e7b and 1d699b3466. The code copy's file at the end is seed 2's but for
+`pullUnder`'s `written`, [1, 2] in each city: seed 1's write closes the pair.
+
+| Melbourne | `bake25-city12`, seeds 1 and 2 | `bake26-city14`, seeds 1 and 2 |
+|---|---|---|
+| The centre's scale | 2.7223, 2.7256 | 2.6782, 2.6866 |
+| Walks a person, each seed's own | 1.558, 1.560 | 1.534, 1.539 |
+| The figure found; written | 1.559, the mean of the two; 1.6, kept | 1.5365, the mean of the two; 1.6, kept |
+| The knot (sites, places) | 107,306 and 107,303 (121, 96) | 107,173 and 107,169 (121, 96) |
+| Cells where the scale holds in full | 531 | 532 |
+| Walking, left out: within ×2 (×3) | 84 (103), 85 (103) of 121 | 85 (104), 86 (104) of 121 |
+| median, rms log | 0.923, 0.9782; 0.919, 0.9831 | 0.921, 0.9749; 0.935, 0.9800 |
+| Near a station the model lacks: within ×2 (×3); rms log | 5 (7) of 14 on both; 2.3998, 2.3960 | 5 (7) of 14 on both; 2.4078, 2.4037 |
+| Every walking site the fit was not shown: within ×2 (×3) | 98 (120), 98 (120) of 154 | 99 (121), 99 (121) of 154 |
+| rms log | 1.4677, 1.4725 | 1.4674, 1.4724 |
+| Walking sites apart from the fit; counts with no link | 25; 20 | 25; 20 |
+| The model's km to the survey's | ×2.025, ×2.028 | ×2.035, ×2.038 |
+| Walking links written observed; tied | 196; 37,009 on both | 196; 37,009 on both |
+| Walking people-km a weekday | 5,146,540, 5,154,248 | 5,170,951, 5,179,621 |
+| Riding's form | as laid, on both | as laid, on both |
+| Riding, left out: within ×2 (×3); rms log | 19 (27), 17 (27) of 50; 1.9194, 1.9234 | the same |
+| Riding, every site the fit was not shown: within ×2 (×3) | 71 (90), 69 (90) of 139 | the same |
+| Riding's km to the survey's | ×1.380 on both | ×1.380 on both |
+| Riding links written observed; tied | 68; 9,071 | 68; 9,071 |
+| Riding people-km a weekday | 1,176,275, 1,176,201 | 1,176,275, 1,176,201 |
+| Riding counts with no link | 22 | 22 |
+| The walks to trains: the decay; mean walk | 2.594/km; 0.699 km | 2.378/km; 0.686 km |
+| The walks to trains' people-km a weekday, seed 1 | 682,414 | 727,397 |
+
+| Sydney | `bake25-city12`, seeds 1 and 2 | `bake26-city14`, seeds 1 and 2 |
+|---|---|---|
+| The centre's scale | 1.2471, 1.2610 | 1.2108, 1.1919 |
+| Walks a person, each seed's own | 0.819, 0.827 | 0.794, 0.782 |
+| The figure found; written | 0.823, the mean of the two; 0.8, beyond the band | 0.788, the mean of the two; 0.8, beyond the band |
+| The knot (sites, places) | 68,629 (114, 112) and 69,365 (115, 113) | 69,608 and 69,611 (115, 113) |
+| Cells where the scale holds in full | 1,571 and 1,548 | 1,540 |
+| Walking, left out: within ×2 (×3) | 80 (101) of 114, 83 (101) of 115 | 83 (101), 83 (101) of 115 |
+| median, rms log | 1.100, 0.8723; 1.085, 0.8973 | 1.127, 0.8802; 1.121, 0.8978 |
+| Every walking site the fit was not shown: within ×2 (×3) | 83 (106) of 123, 86 (106) of 124 | 86 (106), 86 (106) of 124 |
+| rms log | 0.9798, 0.9961 | 0.9901, 1.0016 |
+| Walking sites apart from the fit; counts with no link | 4 and 3; 1 | 3; 1 |
+| The model's km to the survey's | ×1.599, ×1.601 | ×1.615, ×1.612 |
+| Walking links written observed; tied | 241; 46,715 on both | 241; 46,715 on both |
+| Walking people-km a weekday | 6,926,944, 6,934,491 | 6,995,153, 6,983,839 |
+| Riding's form | as laid, on both | as laid, on both |
+| Riding, left out: within ×2 (×3) of 110 | 67 (86), 68 (85) | 67 (86), 68 (85) |
+| Riding links written observed; tied | 0; 29,972 on both | 0; 29,972 on both |
+| Riding people-km a weekday | 737,142, 737,085 | 737,142, 737,085 |
+| The walks to trains: the decay; mean walk | 2.089/km; 0.720 km | 1.861/km; 0.704 km |
+| The walks to trains' people-km a weekday, seed 1 | 1,327,568 | 1,423,916 |
+
+(`d40/rep27-b26.out`, round thirteen's `rep27.py` on the four reports and pages; `d40/rep40x.out`;
+`d40/cmp/cmp40-*.out`; the decays from the fit's logs, `d40/c14/*-B26c14-fit.log`.) The decay of the walks to trains is
+found afresh and falls in both cities, Melbourne's to 2.378 a km, the decay measure 2 found on stand-in platforms (a
+mean walk of 686 m against the survey's 695), and Sydney's to 1.861 (704 m against 712). The walk the decay is held to
+counts each door's price, and the doors now cost less, so more of each walk lies on the streets: the walks to trains'
+people-km rise by 6.6% in Melbourne and 7.3% in Sydney. Riding is `bake25`'s in both cities, every riding input being
+the same.
+
+**2. The figure and the clause.** Melbourne's seeds find 1.534 and 1.539 walks a person. Their mean, 1.5365, lies 0.064
+below the kept 1.6, inside the band of half a tenth and a third of a tenth (0.0833): the second seed keeps 1.6. Sydney's
+seeds find 0.794 and 0.782. The kept figure the chain began from is the branch's, 0.7 (`bake25`'s 0.8 was written only
+in its code copy), and their mean, 0.788, lies 0.088 above it, 0.005 beyond the band's edge (0.7833): the second seed
+writes 0.8 and keeps it (`sentenceFigure.sydney.value` 0.8, `lastBake` 0.788 with both seeds). From `bake25`'s 0.8 the
+mean would lie 0.012 below, inside the band, so either way the figure is 0.8.
+
+The clause is judged on the mean of the two seeds' centre scales (`centreRate.clauseScale`, `clauseFrom` "the mean of
+the first two seeds' centre scales"). Melbourne's seeds find 2.6782 and 2.6866, judged on 2.6824; Sydney's 1.2108 and
+1.1919, judged on 1.2014, below the line at ×1.25, where `bake25`'s two seeds stood either side of it. Both seeds' pages
+say the same in each city. Melbourne's page:
+
+> The model is fitted to walking counted on streets in the City of Melbourne. Where as many people are about as on most
+> of those streets, the counts find more people on foot than Victoria's household travel survey records, and the model
+> lays 1.6 short walks a day about a centre for every job there, every visit to a shop or place to eat and every arrival
+> by public transport; it lays fewer where fewer are about, and where fewer are about than on any street it was fitted
+> to, the rate is an assumption. Over the whole city the model walks twice the kilometres the survey records.
+
+Sydney's page:
+
+> The model is fitted to walking counted on streets in the City of Sydney and two other councils. Where as many people
+> are about as on most of those streets, the counts find more people on foot than the New South Wales Household Travel
+> Survey records, and the model lays eight short walks a day about a centre for every ten jobs, visits to shops and
+> places to eat, and arrivals by public transport there; where fewer are about than on any street it was fitted to, the
+> rate is an assumption. Over the whole city the model walks 1.6 times the kilometres the survey records.
+
+Melbourne's is `bake25`'s word for word. Sydney's is `bake25`'s seed 1 page; its seed 2 page had the clause. Riding's
+`fit.ride.how` is absent on every page, as on `bake25`.
+
+**3. The tied counts.** The two seeds give every link the same basis in both cities and both modes
+(`d40/cmp/cmp40-*.out`): Melbourne's walking ties 37,009 links on both, its riding 9,071; Sydney's walking 46,715, its
+riding 29,972, each `bake25`'s. Of the estimated walking links of 1,000 or more a weekday, 81.6% and 97.1% lie within
+×1.1 and ×1.25 of each other between the seeds in Melbourne (`bake25` 81.4%, 97.1%), 82.7% and 98.0% in Sydney (82.4%,
+97.9%). The counts carrying only themselves are `bake25`'s: Melbourne's Swanston Street steps, Arden's steps (0.0053 of
+a walk at scale one), Garden Courtyard's northwest path and Man With The Donkey's entrance, Moreland Street and Edge for
+riding; Sydney's Craigend Road (0.177, from 0.155), George and Margaret Streets' junction and the Falcon Street bridge
+for riding. No walking count lies in the fade's band; Sydney's riding keeps its three with `bake25`'s pulls (Missenden
+Road 0.102, the M4 Cycleway at Holroyd 0.994, the Captain Cook Bridge 0.765). Sydney's Hyde Park, near the corner of
+Park and Elizabeth Streets (3,784 counted), stays in the fit on both seeds, its share of walking on its way 0.523 and
+0.548 (`bake25` 0.494, apart, and 0.522), so both seeds fit 115 sites. Melbourne's 25 sites apart are `bake25`'s; Yarra
+Promenade West's path, apart, now lists in `nearTheHalf` (0.432 and 0.430).
+
+**4. Melbourne's riding is written as laid**, on both seeds. Its riding loads are `bake25`'s, and so is every riding
+scale: the fitted form puts work at ×0.2517 and recreation at ×3.9962 (seed 2 ×0.2618, ×3.9295), each within a tenth of
+its bound, so each stands at it and the form is not written. Every fitted scale, with its distance from its bound (the
+factor to a quarter or to four times its laid level, the nearer; under ×1.1 it stands at the bound):
+
+| City, mode: form | Scale | Seed 1 | Seed 2 |
+|---|---|---|---|
+| Melbourne walk: level | walk.amenity | 4 (at its bound) | 4 (at its bound) |
+| Melbourne walk: centre (written) | walk.centre | 2.6782 (×1.494) | 2.6866 (×1.489) |
+| Melbourne walk: beside | walk.amenity; walk.centre | 4 (at its bound); 2.6152 (×1.530) | 4 (at its bound); 2.6235 (×1.525) |
+| Melbourne ride: level | all three | 0.8498 (×3.399) | 0.8556 (×3.422) |
+| Melbourne ride: fit | work; errands; recreation | 0.2517 (×1.007); 1.1998 (×3.334); 3.9962 (×1.001) | 0.2618 (×1.047); 1.2012 (×3.330); 3.9295 (×1.018) |
+| Sydney walk: level | walk.amenity | 4 (at its bound) | 4 (at its bound) |
+| Sydney walk: centre (written) | walk.centre | 1.2108 (×3.304) | 1.1919 (×3.356) |
+| Sydney walk: beside | walk.amenity; walk.centre | 4 (at its bound); 1.1741 (×3.407) | 4 (at its bound); 1.1553 (×3.462) |
+| Sydney ride: level | all three | 1.3007 (×3.075) | 1.3030 (×3.070) |
+| Sydney ride: fit | work; errands; recreation | 0.5733 (×2.293); 2.6308 (×1.520); 4 (at its bound) | 0.5999 (×2.400); 2.5563 (×1.565); 4 (at its bound) |
+
+Both cities write walking's centre form and riding as laid on both seeds; no written scale lies within a tenth of its
+bound.
+
+**5. The doors** (`d40/py/doors40.py`, `doors40.out`). Each station's walks to and from trains a weekday split among the
+doors they begin at, from the report's `doors`: `bake25` (priced from the platforms' middle, on `city12`) beside
+`bake26` (from the nearest platform, on `city14`). A door is its node key, the same on both networks. Its metres are the
+report's, which gives them only for a door some walk begins at, so a door that took none shows "–". Each station's walks
+are the same on both bakes and both seeds. Doors under 1% on all four are summed in the rest.
+
+Flinders Street, 126,052 walks:
+
+| Door (S's entrance within 30 m) | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Elizabeth St | 1534711515 | 9 m | 141 m | 35.5%, 35.8% | 44.2%, 43.7% |
+| Flinders St, the steps under the clocks | 368780258 | 3 m | 82 m | 31.2%, 31.5% | 28.9%, 29.1% |
+| Swanston St | 1589426241 | 0 m | 70 m | 10.5%, 10.6% | 8.3%, 8.3% |
+| Yarra River, the underpass's door | 1822154002 | 6 m | 165 m | 5.0%, 5.0% | 9.6%, 9.5% |
+| Campbell Arcade's stair in Degraves Street | 101319034 | 85 m | 144 m | 6.3%, 6.5% | 4.6%, 4.5% |
+| Campbell Arcade | 1185270925 | – | 112 m | 4.5%, 4.0% | 0%, 0% |
+| Swanston St | 186799121 | 3 m | 71 m | 2.3%, 2.1% | 1.1%, 1.0% |
+| Campbell Arcade | 910867991 | 38 m | 94 m | 2.0%, 2.0% | 1.6%, 1.6% |
+| Yarra River | 2020072906 | 2 m | 131 m | 1.8%, 1.7% | 0.0%, 0.0% |
+| Elizabeth St | 876486434 | 7 m | – | 0%, 0% | 1.1%, 1.6% |
+| the rest | | | | 0.8%, 0.8% | 0.7%, 0.7% |
+
+Southern Cross, 97,576 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Spencer St | 1613259870 | 52 m | 209 m | 21.1%, 21.1% | 27.0%, 27.0% |
+| Docklands Stadium | 1087145958 | 7 m | 104 m | 24.9%, 24.8% | 21.7%, 21.6% |
+| Collins St | 1284721096 | 25 m | 183 m | 11.9%, 12.0% | 13.9%, 14.1% |
+| Bourke St | 2077957592 | 61 m | 148 m | 12.9%, 13.1% | 12.9%, 13.0% |
+| Bourke St | 947718032 | 56 m | 138 m | 9.6%, 9.3% | 6.1%, 6.0% |
+| Spencer St | 1216753914 | 35 m | 153 m | 8.1%, 8.1% | 7.5%, 7.4% |
+| Spencer St | 1893005198 | 56 m | 135 m | 4.8%, 4.7% | 2.4%, 2.4% |
+| Spencer St | 430967682 | 41 m | 142 m | 3.1%, 3.1% | 2.7%, 2.7% |
+| Spencer St | 1293541928 | 46 m | 135 m | 2.8%, 2.8% | 2.4%, 2.4% |
+| added: Bourke Street Footbridge | 1486614007 | 1 m | – | 0%, 0% | 2.1%, 2.1% |
+| Collins St | 1629974719 | 14 m | 175 m | 0.9%, 0.9% | 1.2%, 1.0% |
+| the rest | | | | 0.0%, 0.0% | 0.0%, 0.1% |
+
+Melbourne Central, 74,982 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Elizabeth St | 1566200787 | 38 m | 106 m | 25.3%, 25.8% | 42.5%, 42.6% |
+| Swanston St | 397407134 | 61 m | 128 m | 31.3%, 31.1% | 32.1%, 31.9% |
+| La Trobe St | 1207791620 | 9 m | 20 m | 17.3%, 16.6% | 7.0%, 7.0% |
+| added: Swanston Street | 998939529 | 30 m | – | 0%, 0% | 13.4%, 13.5% |
+| La Trobe St | 1937125282 | 6 m | 28 m | 12.2%, 13.0% | 1.4%, 1.4% |
+| Baskerville La | 1986567870 | 17 m | 37 m | 12.5%, 12.4% | 3.0%, 3.0% |
+| Menzies Alley | 1343941368 | 42 m | 72 m | 1.4%, 1.1% | 0.6%, 0.6% |
+
+Parliament, 49,414 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Bourke St | 1128383762 | 7 m | 65 m | 52.8%, 52.8% | 29.8%, 30.2% |
+| Spring St | 543609278 | 71 m | 157 m | 30.4%, 30.1% | 29.8%, 29.1% |
+| Ulster Lane | 268524440 | 129 m | – | 0%, 0% | 21.0%, 20.6% |
+| Spring St | 1283938038 | 63 m | 150 m | 7.3%, 7.6% | 9.3%, 10.0% |
+| Nicholson St | 488543604 | 87 m | 174 m | 7.1%, 7.1% | 7.8%, 7.8% |
+| Macarthur St | 1919575179 | 81 m | 155 m | 2.4%, 2.4% | 2.4%, 2.4% |
+
+At Flinders Street and Parliament each door's share is measure 2's to a tenth of a point: `city14` lists Platform 14, 3
+m from the steps under the clocks, as the stand-ins did. At Southern Cross the added footbridge door takes 2.1%, which
+Bourke Street's door 947718032 gave up (8.2% under measure 2); every other door is measure 2's. At Melbourne Central the
+added Swanston Street entrance takes 13.4%, most of it from Baskerville Lane (9.2% under measure 2, now 3.0%) and the La
+Trobe Street door 1937125282 (4.4%, now 1.4%).
+
+The doors round 28 added in Melbourne (N's names), each station's split on `bake26`:
+
+| Station | Entrance | Node | From the nearest platform | Share, seeds 1 and 2 | Walks a weekday, seeds 1 and 2 |
+|---|---|---:|---:|---:|---:|
+| Melbourne Central | Swanston Street | 998939529 | 30 m | 13.4%, 13.5% | 10,033, 10,085 |
+| Southern Cross | Bourke Street Footbridge (15.8 m along it) | 1486614007 | 1.2 m | 2.1%, 2.1% | 2,088, 2,088 |
+| Southern Cross | Bourke Street Footbridge | 549300650 | 0.0 m | none | none |
+| Southern Cross | Collins Street | 1470756514 | 0.2 m | none | none |
+| Southern Cross | Spencer Street | 1919042697 | 9.1 m | none | none |
+
+The three that take none are joined, outside the gates and on the main piece (`d40/py/zero40.py`, `reach40.py`,
+`win40.py`). The footbridge's node 549300650 ends a 7.5 m stub whose only way on passes the added door 1486614007, 7.7 m
+off. Collins Street's and Spencer Street's are the cheapest way out, price and walk together, for 31 and 28 of the
+11,762 walking nodes within 1.5 km, those about themselves; every walk the model lays ends where another door is
+cheaper. Their metres here are measured from `city14`'s platforms as the model prices.
+
+Town Hall, 145,000 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| George St stairs exit 2 | 835478853 | 6 m | 43 m | 28.7%, 27.2% | 12.3%, 14.0% |
+| George St stairs exit 5 | 1710249996 | 14 m | 60 m | 5.0%, 6.1% | 23.3%, 23.1% |
+| (unnamed) | 1880379078 | 26 m | 85 m | 13.1%, 14.5% | 22.0%, 21.6% |
+| (unnamed) | 1948588398 | 43 m | 113 m | 14.0%, 14.1% | 15.3%, 15.4% |
+| George St stairs exit 5 | 1370303071 | – | 36 m | 14.5%, 14.7% | 0%, 0% |
+| George St stairs exit 4 | 1077752338 | 2 m | 77 m | 8.1%, 8.2% | 11.8%, 12.1% |
+| George St stairs exit 5 | 1916718289 | 10 m | 22 m | 9.7%, 8.3% | 0.1%, 0.1% |
+| added: (ref 1, level −1) | 248705504 | 1 m | – | 0%, 0% | 7.3%, 6.2% |
+| 3 | 1351351893 | 84 m | 169 m | 0.3%, 0.3% | 5.1%, 4.8% |
+| George St stairs exit 2 | 1454211138 | – | 46 m | 2.9%, 2.8% | 0%, 0% |
+| George St stairs exit 2 | 1093952189 | 6 m | 16 m | 2.9%, 2.9% | 2.3%, 2.3% |
+| added: Town Hall (ref 2) | 1388084949 | 6 m | – | 0%, 0% | 0.0%, 0.0% |
+| the rest | | | | 0.8%, 0.8% | 0.6%, 0.6% |
+
+Wynyard, 105,495 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Carrington St path exit 1 | 302029189 | 31 m | 48 m | 28.7%, 28.3% | 10.4%, 10.3% |
+| York St path exit 3 | 1254786147 | 5 m | 41 m | 13.3%, 13.7% | 23.9%, 22.1% |
+| 3 | 1373936634 | 29 m | 56 m | 13.3%, 13.7% | 14.0%, 16.0% |
+| 2 | 1256237090 | 112 m | 126 m | 15.1%, 15.1% | 11.2%, 11.1% |
+| Jamison St path | 1673473649 | 93 m | 175 m | 5.0%, 5.0% | 10.8%, 10.8% |
+| 3 | 555332476 | 72 m | 105 m | 7.9%, 7.7% | 7.9%, 7.9% |
+| Clarence St path exit 4 | 1604513947 | – | 78 m | 7.4%, 6.9% | 0%, 0% |
+| added: MetCentre | 379210223 | 68 m | – | 0%, 0% | 6.1%, 5.8% |
+| added: MetCentre | 184140554 | 118 m | – | 0%, 0% | 5.3%, 5.3% |
+| Napoleon St path | 1734200786 | 161 m | 198 m | 4.8%, 4.8% | 4.9%, 4.9% |
+| Wynyard | 639363226 | 117 m | 138 m | 4.0%, 4.1% | 1.9%, 1.9% |
+| added: MetCentre | 87356782 | 128 m | – | 0%, 0% | 3.1%, 3.6% |
+| the rest | | | | 0.5%, 0.7% | 0.4%, 0.3% |
+
+Martin Place, 74,189 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| added: Castlereagh Street South | 606570409 | 14 m | – | 0%, 0% | 48.3%, 48.3% |
+| added: Hunter Street | 1275921255 | 8 m | – | 0%, 0% | 29.8%, 29.5% |
+| added: Hunter Street | 484651037 | 8 m | – | 0%, 0% | 11.0%, 11.2% |
+| Elizabeth St stairs exit 6 | 466087977 | 14 m | 73 m | 34.2%, 34.3% | 3.8%, 3.8% |
+| Elizabeth St stairs exit 5 | 1226217457 | 0 m | 27 m | 25.0%, 25.1% | 0.8%, 0.8% |
+| Martin Place | 273917248 | – | 45 m | 21.8%, 22.1% | 0%, 0% |
+| Hunter Street-Martin Place Tunnel (not open; off `city13`'s list and `city14`'s) | 1470076646 | – | 156 m | 13.1%, 12.5% | 0%, 0% |
+| Macquarie St stairs exit 1 | 1035427871 | 6 m | 92 m | 5.0%, 4.9% | 5.6%, 5.6% |
+| Phillip St lift exit 4 | 541647686 | 1 m | 68 m | 0.9%, 1.1% | 0.5%, 0.5% |
+| the rest | | | | 0.0%, 0.1% | 0.2%, 0.3% |
+
+Central, 173,101 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Lee St path exit 7 | 1589477097 | 38 m | 218 m | 21.8%, 21.8% | 24.4%, 24.4% |
+| Elizabeth St stairs | 1372576870 | 13 m | 139 m | 4.8%, 4.9% | 21.8%, 20.6% |
+| Eddy Ave escalators | 2027908001 | 53 m | 176 m | 20.5%, 20.5% | 19.4%, 19.5% |
+| Elizabeth St ramp exit 4 | 1308767310 | 36 m | 130 m | 16.5%, 16.4% | 1.3%, 2.8% |
+| Chalmers St stairs exit 6 | 1849780952 | 22 m | 199 m | 10.3%, 10.3% | 12.6%, 12.6% |
+| Eddy Ave lift exit 3 | 1819933154 | 8 m | 35 m | 11.6%, 11.7% | 0.1%, 0.1% |
+| Pitt St path exit 1 | 1596664069 | 20 m | 160 m | 1.0%, 1.4% | 10.9%, 11.1% |
+| Eddy Ave stairs | 1172166746 | 60 m | 184 m | 11.0%, 10.6% | 7.6%, 7.3% |
+| (unnamed) | 2071327673 | 15 m | 148 m | 1.4%, 1.3% | 0.9%, 0.7% |
+| (unnamed) | 1022358031 | 14 m | 145 m | 1.1%, 1.1% | 0.9%, 0.9% |
+| added: Exit 2: Eddy Ave | 537554147 | 29 m | – | 0%, 0% | 0.0%, 0.0% |
+| the rest | | | | 0.0%, 0.0% | 0.0%, 0.1% |
+
+St James, 14,057 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| St James | 1721928780 | 55 m | 138 m | 40.2%, 40.3% | 42.7%, 42.7% |
+| Elizabeth St lift | 1795411136 | 113 m | 127 m | 27.6%, 25.3% | 24.6%, 22.2% |
+| James Rd stairs | 835362353 | 24 m | 106 m | 17.0%, 17.0% | 19.8%, 19.8% |
+| Elizabeth St stairs | 201318986 | 119 m | 132 m | 15.2%, 17.4% | 12.9%, 15.2% |
+
+Kings Cross, 24,753 walks:
+
+| Door | Node | From the nearest platform | From the platforms' middle (`bake25`) | `bake25`, seeds 1 and 2 | `bake26`, seeds 1 and 2 |
+|---|---:|---:|---:|---:|---:|
+| Victoria St lift | 1510178407 | 15 m | 36 m | 78.2%, 78.7% | 67.8%, 67.9% |
+| added: Darlinghurst Road | 135982286 | 43 m | – | 0%, 0% | 28.2%, 28.5% |
+| Victoria St stairs | 1437429576 | 50 m | 59 m | 21.8%, 21.3% | 3.9%, 3.6% |
+
+In Sydney the added doors move the splits more than the price does. At Martin Place, whose one entry holds the trains
+and the metro (S's `feeds`, `tfnsw-trains` and `tfnsw-metro`, both 200030), the metro's three entrances at Castlereagh
+and Hunter Streets take 89% of the walks: every rider is priced from the nearest of all its platforms, and `city14`
+lists the metro's platform 3 beside platform 4. Elizabeth Street's exits 5 and 6, 0 m and 14 m from the platforms, fall
+from 59% to 4.6%, and the door the stand-ins favoured, the Hunter Street-Martin Place Tunnel, is off the list, not open.
+At Wynyard the three MetCentre entrances take 14.5%, most of it from Carrington Street's exit 1 (19.6% under measure 2,
+now 10.4%). At Kings Cross the Darlinghurst Road entrance takes 28%, most of it from Victoria Street's stairs. At Town
+Hall the entrance taken from Gadigal (248705504) takes 7.3%, from George Street's exit 2 and "3" (16.0% and 7.4% under
+measure 2, now 12.3% and 5.1%). Central's split is measure 2's within half a point: the Elizabeth Street stairs lie 13 m
+from `city14`'s platforms, as from the stand-ins' outline (43 m from `city13`'s walked ways).
+
+The doors round 28 added in Sydney (N's names), each station's split on `bake26`:
+
+| Station | Entrance | Node | From the nearest platform | Share, seeds 1 and 2 | Walks a weekday, seeds 1 and 2 | The station's walks |
+|---|---|---:|---:|---:|---:|---:|
+| Martin Place | Castlereagh Street South | 606570409 | 14 m | 48.3%, 48.3% | 35,841, 35,855 | 74,189 |
+| Martin Place | Hunter Street | 1275921255 | 8 m | 29.8%, 29.5% | 22,071, 21,908 | 74,189 |
+| Martin Place | Hunter Street | 484651037 | 8 m | 11.0%, 11.2% | 8,139, 8,279 | 74,189 |
+| Barangaroo | Hickson Road | 916982723 | 16 m | 9.1%, 9.2% | 1,307, 1,318 | 14,342 |
+| Central | Exit 2: Eddy Ave | 537554147 | 29 m | 0.0%, 0.0% | 52, 52 | 173,101 |
+| Town Hall | Town Hall (ref 2) | 1388084949 | 6 m | 0.0%, 0.0% | 58, 14 | 145,000 |
+| Town Hall | (ref 1, level −1) | 248705504 | 1 m | 7.3%, 6.2% | 10,541, 8,961 | 145,000 |
+| Wynyard | MetCentre | 379210223 | 68 m | 6.1%, 5.8% | 6,446, 6,108 | 105,495 |
+| Wynyard | MetCentre | 184140554 | 118 m | 5.3%, 5.3% | 5,633, 5,633 | 105,495 |
+| Wynyard | MetCentre | 87356782 | 128 m | 3.1%, 3.6% | 3,281, 3,777 | 105,495 |
+| Kings Cross | Darlinghurst Road | 135982286 | 43 m | 28.2%, 28.5% | 6,993, 7,047 | 24,753 |
+| Domestic Airport | Parking (P1) | 782127235 | 3 m | 65.3%, 65.3% | 10,498, 10,507 | 16,081 |
+| Domestic Airport | Terminal 3 | 373736309 | 91 m | 16.0%, 16.0% | 2,575, 2,571 | 16,081 |
+| North Sydney | (no name) | 1698374806 | 23 m | 23.0%, 22.5% | 4,520, 4,413 | 19,642 |
+| North Sydney | Greenwood Plaza | 2004528286 | 245 m | 30.0%, 30.2% | 5,891, 5,938 | 19,642 |
+| Victoria Cross | Miller Street North Entrance | 1766974314 | 77 m | 23.6%, 23.6% | 6,937, 6,937 | 29,345 |
+| Victoria Cross | Miller St (South) entrance | 1518073863 | 85 m | 46.2%, 46.2% | 13,546, 13,546 | 29,345 |
+| Victoria Cross | Dension St Entrance | 809481006 | 106 m | 30.2%, 30.2% | 8,862, 8,862 | 29,345 |
+| Parramatta | Exit 4: Darcy Street | 1783762921 | 24.6 m | none | none | 80,373 |
+| Tallawong | (no name) | 383249322 | 11 m | 20.5%, 20.6% | 3,280, 3,297 | 15,998 |
+
+Victoria Cross's three take every walk: `city12` listed one door for it, 113.5 m from its platforms' middle, which takes
+none now. North Sydney's Greenwood Plaza, 245 m from its platforms (N flags it as nearer Victoria Cross's), costs 263 m
+and still takes 30% of the station's walks. Parramatta's Exit 4 is the cheapest way out for 20 of the 7,232 walking
+nodes within 1.5 km, those about itself: a walk from it past its neighbour 313413829, 29.5 m along the links, costs 3.7
+m more than one from that door, which takes 16%. Central's Exit 2 and Town Hall's ref 2 entrance are the cheapest way
+out for 80 of 18,032 and 26 of 17,283 walking nodes within 1.5 km, and take 52 and 58 walks.
+
+**6. The counts beside the doors**, a weekday, with each report's model at the site and its trains' riders at scale one
+in brackets (measure 2's sites):
+
+| Site | Count | `bake25`, seed 1 | `bake26`, seed 1 | `bake26`, seed 2 |
+|---|---:|---:|---:|---:|
+| Collins Place (North) | 6,648 | 2,200 (449) | 5,028 (3,287) | 4,536 (2,973) |
+| La Trobe St (North) | 6,936 | 9,539 (5,623) | 4,494 (712) | 4,422 (662) |
+| Flinders La-Swanston St (West) | 34,986 | 40,630 (30,639) | 37,201 (27,544) | 34,922 (25,974) |
+| Flinders Ln -Degraves St (Crossing) | 6,111 | 7,233 (3,795) | 6,207 (2,917) | 6,268 (2,833) |
+| Flinders St (South) | 11,514 | 6,535 (54) | 6,347 (67) | 6,350 (61) |
+| Elizabeth St - Flinders St (East) - New footpath | 27,067 | 19,100 (10,938) | 20,987 (13,014) | 20,409 (12,819) |
+| Flinders St- ACMI | 6,904 | 9,709 (3,085) | 8,258 (1,732) | 7,916 (1,592) |
+| Southern Cross Bridge, path | 17,033 | 37,276 (23,468) | 34,205 (20,728) | 34,229 (20,693) |
+| I-Hub Southern Cross Station - Bourke Street Entrance - North | 11,795 | 8,669 (475) | 8,582 (563) | 8,041 (532) |
+| I-Hub Southern Cross Station - Bourke Street Entrance - South | 11,287 | 9,813 (481) | 9,710 (592) | 10,268 (582) |
+| Swanston St, crossing, south | 5,634 | 4,587 (837) | 4,721 (989) | 5,025 (1,025) |
+| The underpass's gates (Flinders Underpass - Myki Barriers): the walks beginning at the underpass's doors | 10,734 | 8,584 | 13,513 | 13,992 |
+| George Street, Between Martin Place and Hunter Street | 64,353 | 42,688 (13,971) | 42,131 (13,934) | 41,375 (13,816) |
+| Druitt Street, Between Clarence Street and York Street | 31,710 | 47,400 (26,109) | 52,658 (31,770) | 52,898 (32,565) |
+| Elizabeth Street, Between King Street and Market Street | 9,056 | 26,336 (16,084) | 17,335 (7,189) | 16,963 (7,324) |
+| Margaret Street, Between Clarence Street and Kent Street | 13,610 | 26,903 (11,765) | 30,436 (15,511) | 30,275 (15,446) |
+| Darlinghurst Road, Between Farrell Avenue and Tewkesbury Avenue | 5,355 | 6,843 (2,098) | 6,874 (2,201) | 6,810 (2,269) |
+
+Each of Melbourne's twelve is measure 2's within 3.5% (the underpass's 13,513 to the walk), so its price on stand-in
+platforms foretold the bake. Of Sydney's five, Elizabeth Street falls by a third, nearer its count, Martin Place's
+riders leaving by the metro's entrances (item 10); Druitt and Margaret Streets stay near measure 2's, further from their
+counts.
+
+**7. The paid sides and the doors in the report.** `paidSides` is `bake25`'s: Melbourne 706 walking links, 6.19 km, 463
+nodes only they meet, 102 nodes in pieces they cut off (0.37 km of links); Sydney 2,235 links, 18.52 km, 1,466 inside
+and 435 cut off (2.22 km); the same on both seeds. `doorsLeftOut` is empty in both cities. `doorsOnFragments`: Box Hill,
+its one door off the main piece, falls back to the nearest nodes (`fellBack`); Banksia passes over 1 of its 4 doors and
+Hurstville 2 of 6, each joining its others. On `city12` round twenty's measure also named Dandenong and Flemington
+Racecourse, whose doors `city14` joins. Joined by the 400 m rule (`withoutDoors`): Caroline Springs, whose entry the
+bake lists no doors for; none in Sydney. Priced from the platforms' middle (`fromMiddle`): none in either city. Priced
+from their point (`fromPoint`): none in Melbourne, where `bake25` priced six V/Line stations so and `city14` lists their
+platforms; in Sydney the 53 wharf stops, under 39 names. The splits' sources: Melbourne 214 stations from their
+platforms, Box Hill from the nearest nodes, Caroline Springs by the rule; Sydney 200 from their platforms and the 53
+wharves from their point.
+
+**8. Nothing is laid on a marked link** (`d40/py/paid40.py`, `paid40-*.out`; `d40/cmp/paidbytes40.py`,
+`paidbytes40.out`). `bake26`'s cached loads of seed 1, every walking component at the report's scales, lay 0.000 people
+a weekday on Melbourne's 706 marked links and on Sydney's 2,235, and each component's people-km are the report's. In the
+written tiles every marked link has a walking and a riding volume byte of 0 on both seeds in both cities (the first of
+the week's four bytes, volume, class, tide and basis; each marked link's tide byte is 128, the even tide).
+
+**9. The share of commuters among the people present** (`d40/py/rate40.py`, round sixteen's measure on `city14` with
+`bake26`'s knots, scale and decays). The scale holds in full in 532 cells, where 780,402 people are present on a
+weekday: jobs 366,329 (47%), people set down 272,092 (35%) and visits 141,981 (18%). VISTA puts 47.8% of the people set
+down in the City of Melbourne on a weekday on their way to work, so 129,979, 16.7% of those present, are commuters
+counted twice. Counted once, the rate would read 1.8411 walks a person rather than 1.5345 (seed 2 1.8467 rather than
+1.5391); were every person set down a job or a visit already, 2.3559. Both reproduce the report's cells and people
+present.
+
+**10. The counted sites that moved most since `bake25`** (`d40/py/rep40x.py`, `reasons40.py`; seed 1 against seed 1, by
+the ratio of the report's model at each site; the five that moved most in each city). Riding moves nowhere: every riding
+site is `bake25`'s in both cities.
+
+| Site | Count | `bake25` | `bake26` | Trains' riders at scale one |
+|---|---:|---:|---:|---|
+| Melbourne: Collins Place (North) | 6,648 | 2,200 | 5,028 | 449 to 3,287 |
+| La Trobe St (North) | 6,936 | 9,539 | 4,494 | 5,623 to 712 |
+| Sandridge Bridge | 7,468 | 10,322 | 13,872 | 8,659 to 12,216 |
+| Spencer St-Collins St (North) | 25,339 | 13,620 | 17,359 | 7,784 to 11,582 |
+| Collins Place (South) | 12,179 | 9,225 | 10,937 | 2,245 to 3,949 |
+| Sydney: Elizabeth Street, Between King Street and Market Street | 9,056 | 26,336 | 17,335 | 16,084 to 7,189 |
+| Darlinghurst Road, Between Bayswater Road and Roselyn Street | 21,993 | 8,056 | 11,907 | 120 to 4,043 |
+| York Street, Between Barrack Street and King Street | 14,046 | 25,178 | 33,106 | 13,309 to 21,429 |
+| Park Street, Between Pitt Street and Castlereagh Street | 41,154 | 36,154 | 45,875 | 17,077 to 27,272 |
+| Elizabeth Street, Between Liverpool Street and Bathurst Street | 11,829 | 8,282 | 6,781 | 3,107 to 1,678 |
+
+Why, each from the doors within 600 m on both bakes:
+
+- **Collins Place (North) and (South).** Parliament's Ulster Lane door, 85 m and 98 m from the two counts and 129 m from
+  the nearest platform, takes 21% of the station's walks (none on `bake25`, priced from the platforms' middle). Both
+  counts come nearer: the North's from a third of its count to three quarters, as measure 2 found.
+- **La Trobe St (North).** Melbourne Central's two La Trobe Street doors, 45 m and 55 m from the count, fall from 17.3%
+  and 12.2% to 7.0% and 1.4%, and Baskerville Lane's, 61 m off, from 12.5% to 3.0%; Elizabeth Street's, 84 m off, rises
+  from 25.3% to 42.5%, and the added Swanston Street entrance takes 13.4%. The count goes from 1.4 times its count to
+  0.65, as measure 2 found.
+- **Sandridge Bridge.** Flinders Street's underpass door at the Yarra, 223 m from the bridge and 6 m from the nearest
+  platform, takes 9.6% (5.0%), 12,114 walks, and the bridge carries those bound across the river. It goes from 1.4 times
+  its count to 1.9.
+- **Spencer St-Collins St (North).** Southern Cross's Spencer Street door 58 m from the count, 52 m from the nearest
+  platform (209 m from the middle), takes 27.0% (21.1%). The count comes from half its count to two thirds.
+- **Elizabeth Street, between King and Market Streets.** Martin Place's Elizabeth Street exits 6 and 5, 163 m and 214 m
+  from the count, fall from 34.2% and 25.0% to 3.8% and 0.8%; the metro's added entrances take the walks, Castlereagh
+  Street South (171 m from the count) 48.3% and Hunter Street 40.8%. The model comes from 2.9 times its count to 1.9.
+- **Darlinghurst Road, between Bayswater Road and Roselyn Street.** Kings Cross's added Darlinghurst Road entrance, 38 m
+  from the count, takes 28.2%; Victoria Street's stairs, 70 m off, fall from 21.8% to 3.9%. The model comes from 0.37 of
+  its count to 0.54.
+- **York Street, between Barrack and King Streets.** Wynyard's York Street path exit 3, 275 m from the count and 5 m
+  from the nearest platform, takes 23.9% (13.3%); Carrington Street's exit 1, 260 m off, falls from 28.7% to 10.4%. The
+  model goes from 1.8 times its count to 2.4.
+- **Park Street, between Pitt and Castlereagh Streets.** Gadigal's door 18 m from the count takes 65.2% of the station's
+  35,972 walks (32.6%): `city14` lists two doors for Gadigal where `city12` listed nine, five of the seven it drops
+  being on Town Hall's list. The model goes from 0.88 of its count to 1.11.
+- **Elizabeth Street, between Liverpool and Bathurst Streets.** For the same reason Gadigal's doors 95 m and 133 m from
+  the count, 11% of its walks on `bake25`, are Gadigal's no more; its two lie 155 m and 300 m off. The model falls from
+  0.70 of its count to 0.57.
+
+Six of the ten come nearer their counts. In Melbourne all five move by the price from the nearest platform, as measure 2
+foretold. In Sydney four move by the doors `city14` adds or drops (Martin Place's and Kings Cross's added, Gadigal's
+dropped, at two sites), and York Street by Wynyard's price and its MetCentre doors together.
+
+**Times** (`d40/c14/chain40.out`; not measured alone: the load average stood at 16.65 when the chain began, before its
+own processes started, and between 4.5 and 16.7 through it; my own work beside it was writing scripts). Melbourne: the
+fit 2,773 s, seed 2 3,003 s, seed 1 written again from its loads 355 s; the peak memory of the run's processes 33, 31
+and 7 GB. Sydney: 1,581, 1,706 and 191 s; 23, 21 and 5 GB. `bake25`'s: 2,926, 3,122 and 373 s; 1,673, 1,757 and 199 s.
+
+### For the orchestrator, after `bake26`
+
+1. **Sydney's figure is 0.8 and its page loses the clause.** The seeds' mean, 0.788, lies 0.005 beyond the band of the
+   branch's 0.7, so the second seed wrote 0.8 again. The mean of Sydney's centre scales, 1.2014, lies below ×1.25, so
+   neither page says "it lays fewer where fewer are about"; `bake25`'s seed 2 page did. The branch's `parameters.json`
+   still holds `bake22`'s 0.7; bringing a bake's file to the branch would make 0.8 the kept figure.
+2. **Martin Place prices the trains' riders from the metro's platforms.** Its one entry holds both, and the price runs
+   from the nearest point of all its platforms, so the metro's entrances take 89% of the walks and Elizabeth Street's
+   exits 4.6% (59% on `bake25`). Pricing each rider from its own line's platforms would change the decision's words
+   ("the nearest point of the station's platforms"); yours.
+3. **North Sydney's Greenwood Plaza takes 30% from 245 m.** N flags it as nearer Victoria Cross's platforms than North
+   Sydney's; at the decided factor it costs 263 m and still takes 30% of the station's walks. Whether it is North
+   Sydney's door is N's list to change.
 
 ## Round twenty: the price from the nearest platform, the clause on the seeds' mean, the stations on fragments
 
