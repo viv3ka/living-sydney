@@ -3598,6 +3598,41 @@ Decided:
 7. Bake27 on city15 goes on and goes to review. City16 follows: N's bake, my rebake from an archive, then bake28 with
    M's two measures.
 
+**Frozen at bake28** (11 December 2026, 11:27 pm). Viveka asked why the work had taken days when one run takes an hour.
+The building was done by the evening of 8 December. Since then there have been ten network versions and eleven model
+bakes. Each round took six to eight hours, because every step ran in turn: two seeds in each city, a model run after
+every network change, my rebake, an independent review, and one batch of findings at a time. The rounds found real
+faults, but bake27's headline figures are bake26's: Melbourne 1.537 walks a person (kept at 1.6), Sydney 0.788 (kept
+at 0.8). Her words: "Yes, freeze at bake28".
+
+Decided:
+1. City16 and bake28 are the last round before her sheets. City16 is N's bake from 6ab09fa, handed over as it is. Bake28
+   is M's round twenty-one code on city16, run as it is.
+2. No new code goes into either, except for a fault that stops the bake or leaves a station with no walk. Everything
+   else found from now goes on the list below and is mended after the walking layer is live.
+3. Bake27 is superseded by bake28 and is not reviewed.
+4. My rebake of city16 and the review of bake28 still happen before any deploy, but alongside the sheets, not in front
+   of them.
+5. R renders the sheets from bake28 on city16: bake17's scenes again, beside their old shots, plus Dandenong, Victoria
+   Cross and a shopping centre's corridors at 9 pm. The sheets' list of what is known to be wrong carries the list
+   below.
+6. Doors stay priced by the straight line, and corridors are open at every hour. The two measures planned for bake28
+   (whether centres shut at night matters, and pricing doors by walked metres) move to the list.
+
+**After the walking layer is live**, in no order:
+- shopping centres' corridors shut at night (each place and its mapped hours are already in corridors.json);
+- doors priced by the walked metres stations.json now carries;
+- the stops a new corridor moved (Martin Place's buses, Central's Chalmers Street);
+- Parliament's escalator passage, Parramatta's level -1 passage and Campbelltown's footbridge, unless city16 mends
+  them;
+- Banksia's missing way; the trenches with no mapped crossing (Bonbeach, Edithvale, Flemington Racecourse, Gardiner,
+  Riversdale);
+- the joins one storey apart; Flinders Street (South)'s platform stairs; the Docklands door; West Tarneit; Box Hill's
+  fall-back;
+- a station's riders split by line where a source gives it (the two-feed rule);
+- the contract's missing-src leaf;
+- the covered bit, to Viveka first.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
