@@ -218,12 +218,13 @@ SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4,
 # Side-on (F938) the abutment is not symmetric: its landward face is near upright with a terrace at RL 117'6", and its
 # harbour face batters out about 1 in 4 from RL 157'4" to a plinth at 40'6", under which an inclined skewback, square to the
 # arch's thrust, takes the bearing, its face 14'9" from the pin. End-on (harbour elevation) its top is cut down between the
-# towers to RL 143', and the road crosses that gap on steel girders. At deck level each tower is open both ways: the railway
+# towers to RL 143', and the road crosses that gap on steel girders; on the harbour face, under each tower's inner half, a
+# buttress stands out from RL 138'8" and runs down into the face. At deck level each tower is open both ways: the railway
 # and footway pass through an arch along the bridge, and a narrower arch crosses it. Above the arches the shaft rises to a
 # cornice at RL 243'9", then steps in four times to a parapet with a low hipped capping at RL 291'8". Not read: the shaft's
 # change of batter at about RL 214' (too slight to measure), the balconies and lamps over the cross arches, the rock-faced
-# panels, and the north pylon, taken as the south one's mirror. Not modelled: the plinth steps and low walls at the
-# abutment's outer corners and the buttresses beside the towers' inner faces, both shown only in the harbour elevation.
+# panels, the buttresses' stepped tops, and the north pylon, taken as the south one's mirror. Not modelled: the plinth steps
+# and low walls at the abutment's outer corners, shown only in the harbour elevation.
 FT = 0.3048
 TOWER = 20.37                                       # each tower's centre from the axis
 BLOCK = (47.96, 43.6, 12.0, 55.5, 0.0214)           # abutment: top, the top between the towers and its half width, across at the
@@ -233,6 +234,10 @@ PROFILE = [(-62, -20), (-62, 40), (-59, 40), (-59, 48), (-57.5, 48), (-57, 113),
            (-45.6, 157.35), (53.1, 157.35), (73.8, 50), (75.8, 40.5), (79, 40.5)]
                                                     # the abutment side-on (F938), feet harbourward of the tower centres and RL,
                                                     # from the landward foot over the top and down the harbour face to the skewback
+BUTTRESS = ((12.1, 19.3), [(50, 138.7), (66.1, 138.7), (68, 81), (50, 81)])
+                                                    # a buttress on the harbour face under each tower's inner half: from and to
+                                                    # metres off the axis (harbour elevation), and side-on in feet as PROFILE (F938:
+                                                    # 8' proud at its top, battered 1 in 30 down into the face)
 SKEW = ((-6.40, -0.29), (-0.30, -5.81))             # the skewback's incline, metres harbourward of and above the pin (F938)
 SHAFT = (47.96, 74.30, (25.8, 14.8), (24.4, 13.7))  # each tower's shaft: bottom, top, (along, across) at each
 FLOOR, CHAMBER = 52.2, 64.5                         # rail level through the towers; the flat ceiling where the two arches cross
@@ -321,7 +326,8 @@ def harbour_bridge():
     for x in d: arch.beam(at(x, -24.5, DECK - 3), at(x, 24.5, DECK - 3), ax, 1.2, 4.0)
     for t in (-24.5, 24.5): arch.beam(at(-inner, t, DECK - 2.6), at(inner, t, DECK - 2.6), UP, 0.6, 4.6)
     # the pylons: the abutment's side profile run across the bridge between its battered faces, whole below the cut between
-    # the towers and in two pieces above it; the bearing shoes on the skewbacks; the road's girders over the cut; two towers
+    # the towers and in two pieces above it; the buttresses; the bearing shoes on the skewbacks; the road's girders over the
+    # cut; two towers
     zt, zn, hn, wa, bw = BLOCK; w = lambda z: wa / 2 + bw * (zt - z); pin = L / 2 - half              # pin: harbourward of the towers
     dk = unit(np.subtract(*SKEW[::-1])); n = np.array([-dk[1], dk[0]]); foot = (np.array(SKEW[0]) @ n) * n   # the shoe, square to the incline
     prof = np.array([*np.array(PROFILE) * FT, *(np.array(SKEW) + [pin, HINGE]), (pin + SKEW[1][0], PROFILE[0][1] * FT)])
@@ -332,6 +338,7 @@ def harbour_bridge():
             for k in (0, 1): stone.face(piece, lambda i: ends[k][i])
         slab(clip(prof, zn, False), lambda z: -w(z), w)
         for g in (-1, 1): slab(clip(prof, zn, True), lambda z: g * hn, lambda z: g * w(z))
+        for g in (-1, 1): slab(np.array(BUTTRESS[1]) * FT, lambda z: g * BUTTRESS[0][0], lambda z: g * BUTTRESS[0][1])
         for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2): arch.beam(A(pin + foot[0], t, HINGE + foot[1]), A(pin, t, HINGE), lat, 3.0, 4.5)
         a0, a1 = PROFILE[9][0] * FT, PROFILE[10][0] * FT
         for a in np.linspace(a0 + 1, a1 - 1, 7): arch.beam(A(a, -hn - 0.4, DECK - 3), A(a, hn + 0.4, DECK - 3), ax, 1.2, 4.0)
