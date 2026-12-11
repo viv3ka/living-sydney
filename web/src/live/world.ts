@@ -32,23 +32,25 @@ void main(){ float s=iPos.w; vU=position.xy; vC=iCol; vE=(s-1.)/s;
 const DOT_FS = /* glsl */ `precision highp float; uniform float uNight; varying vec2 vU; varying vec4 vC; varying float vE;
 void main(){ float d=length(vU), aa=fwidth(d), k=1.-smoothstep(vE-aa,vE,d); if(k<.01) discard;
   gl_FragColor=vec4(vC.rgb*mix(1.,.75,smoothstep(vE*.5,vE,d))*mix(1.1,.6,uNight),k*vC.a); }`;
-/** A medallion: a disc facing the eye, iPos.w pixels across its radius. Its depth is taken from a point its own radius nearer the eye,
- *  so that it is behind something only when that thing stands clear in front of it, not when it brushes a wall beside it. Seen
- *  through a building (uBehind) it is no wider than a main road, 20 metres, unless it is the selected one. */
-const MED_VS = /* glsl */ `attribute vec4 iPos,iCol,iInf; uniform vec2 uRes; uniform float uBehind; varying vec2 vU; varying vec4 vC,vI;
+/** A medallion: a disc facing the eye, iPos.w pixels across its radius, raised iLift metres on its stem above where it stands. It is
+ *  hidden where whatever is drawn at the disc stands nearer the eye than that spot on the ground (taken a few metres nearer the eye,
+ *  for the road it stands on not to hide it), so that a disc raised high on its stem, zoomed out, still counts as behind the tower in
+ *  front of its street. Seen hidden (uBehind) it is no wider than a main road, 20 metres, unless it is the selected one. */
+const MED_VS = /* glsl */ `attribute vec4 iPos,iCol,iInf; attribute float iLift; uniform vec2 uRes; uniform float uBehind; varying vec2 vU; varying vec4 vC,vI;
 void main(){ vU=position.xy; vC=iCol; vI=iInf; float s=iPos.w;
-  vec4 v=viewMatrix*vec4(iPos.xyz,1.); float w=-v.z, m=2.*w/(uRes.y*projectionMatrix[1][1]), r=s*m; v.xyz-=normalize(v.xyz)*min(r,w*.5);
+  vec4 v=viewMatrix*vec4(iPos.xyz,1.), g=viewMatrix*vec4(iPos.xyz-vec3(0.,iLift,0.),1.); float w=-v.z, m=2.*w/(uRes.y*projectionMatrix[1][1]);
+  float gw=-g.z; g.xyz-=normalize(g.xyz)*min(4.+gw*.003,gw*.5); vec4 q=projectionMatrix*g;
   if(uBehind>.5&&iInf.z<.5) s=min(s,10./m);
-  vec4 p=projectionMatrix*v; p.xy+=position.xy*s*2./uRes*p.w; gl_Position=p; }`;
+  vec4 p=projectionMatrix*v; p.xy+=position.xy*s*2./uRes*p.w; p.z=clamp(q.z/q.w,-1.,1.)*p.w; gl_Position=p; }`;
 /** Small glyph medallions on hairline stems, shown progressively with zoom; some layers' are dots on the ground until near. */
 export class World {
   marks = new Map<string, Mark>(); private geo = new THREE.InstancedBufferGeometry(); private mat: THREE.ShaderMaterial; private stem: THREE.LineSegments; private order: Mark[] = []; private dirty = true; selected: string | null = null; hover: string | null = null; group = new THREE.Group(); beams: THREE.InstancedMesh; private beamList: { x: number; y: number; z: number; c: THREE.Color; r: number; h: number }[] = []; activeVenues = new Map<string, CityEvent[]>(); venues = new Map<string, Entity>(); paths: THREE.LineSegments; shown: Mark[] = []; private dots = new THREE.InstancedBufferGeometry(); private grounds = new Map<string, number>(); private hid = new Map<string, boolean>(); playback = false; time = () => this.live.now();
   constructor(private en: Engine, private live: Live, private fleet: Fleet) {
-    en.scene.add(this.group); const a = atlas(), q = new THREE.PlaneGeometry(2, 2); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); for (const [k, n] of [['iPos', 4], ['iCol', 4], ['iInf', 4]] as const) { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute(k, b); }
+    en.scene.add(this.group); const a = atlas(), q = new THREE.PlaneGeometry(2, 2); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); for (const [k, n] of [['iPos', 4], ['iCol', 4], ['iInf', 4], ['iLift', 1]] as const) { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute(k, b); }
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uBehind: { value: 0 }, uAtlas: { value: a.t }, uGrid: { value: new THREE.Vector2(a.w, a.h) }, uRes: { value: new THREE.Vector2(1, 1) } }, vertexShader: MED_VS,
       fragmentShader: `precision highp float; uniform sampler2D uAtlas; uniform vec2 uGrid; uniform float uNight,uLamps,uTime,uBehind; varying vec2 vU; varying vec4 vC,vI; void main(){ float d=length(vU); float aa=fwidth(d); float disc=1.-smoothstep(.80-aa,.80,d); float rim=1.-smoothstep(.93-aa,.93,d); float halo=0.; if(vI.w>.5){ halo=(1.-smoothstep(.75,1.,d))*(.5+.5*sin(uTime*3.)); } if(rim<.01&&halo<.01) discard; vec2 uv=(vU*vec2(1.,-1.)*.82*.5+.5); vec2 cell=vec2(mod(vI.x,uGrid.x),floor(vI.x/uGrid.x)); float ic=texture2D(uAtlas,(cell+clamp(uv,.02,.98))/uGrid).r; vec3 paper=mix(vec3(.93,.91,.86),vec3(.16,.17,.19),uNight*.0); float sel=vI.z; vec3 base=mix(paper,vC.rgb,max(sel,step(.5,vI.w))); vec3 ink=mix(vC.rgb*.8,vec3(1.),max(sel,step(.5,vI.w))); float ang=atan(vU.x,vU.y)/6.2832+.5; ang=fract(ang+.5); float arc=vI.y>=0.?step(ang,vI.y):1.; vec3 ringc=mix(vec3(.72,.70,.66),vC.rgb,arc); vec3 c=mix(ringc,base,disc); c=mix(c,ink,ic*disc); c*=mix(.8,.5,uNight)*mix(1.,1.5,sel); float k=mix(1.,mix(.14,.8,sel),uBehind); c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),uBehind*(1.-sel)*.7); gl_FragColor=vec4(c,max(rim,halo*.5)*vC.a*k); }` });
     const m = new THREE.Mesh(this.geo, this.mat); m.frustumCulled = false; m.renderOrder = 60; this.group.add(m);
-    // the same medallions where something nearer the eye stands in front of them: drawn through it, faint, greyed and no wider than a main road, the selected one less faint
+    // the same medallions where something nearer the eye stands in front of where they stand: drawn through it, faint, greyed and no wider than a main road, the selected one less faint
     const bm = this.mat.clone(); bm.uniforms = { ...this.mat.uniforms, uBehind: { value: 1 } }; bm.depthFunc = THREE.GreaterDepth; const mb = new THREE.Mesh(this.geo, bm); mb.frustumCulled = false; mb.renderOrder = 60; this.group.add(mb);
     this.dots.index = q.index; this.dots.setAttribute('position', q.getAttribute('position')); for (const k of ['iPos', 'iCol']) { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); b.setUsage(THREE.DynamicDrawUsage); this.dots.setAttribute(k, b); }
     const dm = new THREE.Mesh(this.dots, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uRes: this.mat.uniforms.uRes }, vertexShader: DOT_VS, fragmentShader: DOT_FS })); dm.frustumCulled = false; dm.renderOrder = 58; this.group.add(dm);
@@ -84,7 +86,7 @@ export class World {
     const d = this.en.city.deck(x, z); if (d === undefined) return undefined; y = Math.max(this.en.city.height(x, z), 0, d ?? 0); this.grounds.set(k, y); return y;
   }
   update(dt: number) {
-    if (this.dirty) this.rebuild(); const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), v = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
+    if (this.dirty) this.rebuild(); const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), v = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, L = this.geo.getAttribute('iLift') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
     const DA = this.dots.getAttribute('iPos') as THREE.InstancedBufferAttribute, DB = this.dots.getAttribute('iCol') as THREE.InstancedBufferAttribute, perPx = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H; let nd = 0, looked = 0;
     for (const m of this.order) {
       const far = (m.far ?? m.layer.far) * (m.state ? 2.6 : 1), want = m.id === this.selected || mpp < far ? 1 : 0, dl = m.layer.dot, dw = dl !== undefined && m.id !== this.selected && mpp > dl ? 1 : 0;
@@ -93,7 +95,7 @@ export class World {
       m.d = Math.abs(dw - m.d) < 0.01 ? dw : m.d + (dw - m.d) * Math.min(1, dt * 8); const big = m.id === this.selected || m.id === this.hover;
       if (m.d < 1) {
         let size = m.size * (big ? 1.35 : 1) * (mpp > far * 0.6 ? 0.8 : 1), lift = (size * 1.1 + 5) * mpp * m.lift; p.y += lift; const q = p.clone().project(cam), sx = ((q.x + 1) / 2) * W, sy = ((1 - q.y) / 2) * H; const key = Math.round(sx / (size * 1.9)) * 4096 + Math.round(sy / (size * 1.9)); let a = want; const o = occ.get(key); if (o && !big) { a = 0; o.n++; } else { occ.set(key, m); m.n = 1; } m.a += (a - m.a) * Math.min(1, dt * 8);
-        if (m.a >= 0.02 && n < MAX) { const k = m.a * (1 - m.d); A.setXYZW(n, p.x, p.y, p.z, size); B.setXYZW(n, m.color.r, m.color.g, m.color.b, k); I.setXYZW(n, m.icon, m.fill, big ? 1 : 0, m.state); sp.setXYZ(n * 2, m.x, m.y, m.z); sp.setXYZ(n * 2 + 1, p.x, p.y, p.z); sc.setXYZW(n * 2, m.color.r, m.color.g, m.color.b, 0); sc.setXYZW(n * 2 + 1, 0.9, 0.88, 0.84, k * 0.6); n++; m.sx = sx; m.sy = sy; }
+        if (m.a >= 0.02 && n < MAX) { const k = m.a * (1 - m.d); A.setXYZW(n, p.x, p.y, p.z, size); B.setXYZW(n, m.color.r, m.color.g, m.color.b, k); I.setXYZW(n, m.icon, m.fill, big ? 1 : 0, m.state); L.setX(n, lift); sp.setXYZ(n * 2, m.x, m.y, m.z); sp.setXYZ(n * 2 + 1, p.x, p.y, p.z); sc.setXYZW(n * 2, m.color.r, m.color.g, m.color.b, 0); sc.setXYZW(n * 2 + 1, 0.9, 0.88, 0.84, k * 0.6); n++; m.sx = sx; m.sy = sy; }
       } else m.a += (want - m.a) * Math.min(1, dt * 8);
       if (m.d > 0 && m.a >= 0.02 && nd < MAX) {
         // a dot, R pixels across its radius, resting on the ground: lifted by its radius in metres at its distance
@@ -103,7 +105,7 @@ export class World {
       }
       if (m.a > 0.4 && m.sx !== undefined) this.shown.push(m);
     }
-    this.geo.instanceCount = n; for (const a of [A, B, I]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = n > 0; } sp.clearUpdateRanges(); sp.addUpdateRange(0, n * 6); sc.clearUpdateRanges(); sc.addUpdateRange(0, n * 8); sp.needsUpdate = sc.needsUpdate = n > 0; this.stem.geometry.setDrawRange(0, n * 2); this.beams.visible = this.beams.count > 0;
+    this.geo.instanceCount = n; for (const a of [A, B, I, L]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = n > 0; } sp.clearUpdateRanges(); sp.addUpdateRange(0, n * 6); sc.clearUpdateRanges(); sc.addUpdateRange(0, n * 8); sp.needsUpdate = sc.needsUpdate = n > 0; this.stem.geometry.setDrawRange(0, n * 2); this.beams.visible = this.beams.count > 0;
     this.dots.instanceCount = nd; for (const a of [DA, DB]) { a.clearUpdateRanges(); a.addUpdateRange(0, nd * 4); a.needsUpdate = nd > 0; }
   }
   /** The mark under a point in CSS pixels. A dot is hit within 9 pixels, the size of a fingertip, but not where something stands in front of it. */
