@@ -243,6 +243,12 @@ PW_EDGE = 0.5                  # metres: a node this near a platform's outline i
                                # Ashfield's Brown Street stairs' foot, at the street 1.4 m off platform 5)
 PW_LINE = 3.0                  # metres either side of a platform the map draws as a line
 PW_HEIGHT = 2.0                # metres: a node this far above or below the platform's own nodes' height is not on it
+PW_LOCAL = True                # on (city16, after Victoria Cross): the height test passes a node near the height of the platform's
+                               # flat nodes near it (within PW_HREACH), as well as one near their median: a platform on a grade, or one
+                               # in a tunnel whose links take the ground's height above them, is not one height. Off: the median alone
+                               # (Victoria Cross's 373 m platform left its north end's nodes out, 4.5 m above its south end's, and its
+                               # north door walked 536 m)
+PW_HREACH = 30.0               # metres: PW_LOCAL's reach
 PW_ON = 0.5                    # metres: a node this near the walkway's middle line is on it; one further is joined by a spur
 PW_SPLIT = 450.0               # metres: a walkway's piece longer than this is laid in pieces (a link is at most 500 m)
 PW_NEAR = 20.0                 # DOOR_WALKS: a platform with no node on it starts from the nodes at its level within this, at their distance
@@ -4293,13 +4299,32 @@ def platform_shape(ln):
     return shapely.LineString(a), False
 
 
+def height_ok(flat):
+    """PLATFORM_WALKS' height test: from the points (east, height, south) of the nodes flat ways meet on a platform, whether a
+    point (east, height, south) on it is at its height: within PW_HEIGHT of their median, or, with PW_LOCAL, of the median of
+    those within PW_HREACH of it in plan (itself left out; the nearest one where none is so near). -> f(point) -> bool, or None
+    for no flat node"""
+    if not flat: return None
+    A = np.asarray(flat, float); med = float(np.median(A[:, 1]))
+    if not PW_LOCAL or len(A) < 2: return lambda q: abs(float(q[1]) - med) <= PW_HEIGHT
+    from scipy.spatial import cKDTree
+    T = cKDTree(A[:, [0, 2]])
+    def near(x, z):
+        js = [j for j in T.query_ball_point((x, z), PW_HREACH) if not (A[j, 0] == x and A[j, 2] == z)]
+        if js: return float(np.median(A[js, 1]))
+        d, js = T.query((x, z), k=min(len(A), 2))
+        js = [j for j, dd in zip(np.atleast_1d(js), np.atleast_1d(d)) if dd > 0]
+        return float(A[js[0], 1]) if js else med
+    return lambda q: abs(float(q[1]) - med) <= PW_HEIGHT or abs(float(q[1]) - near(float(q[0]), float(q[2]))) <= PW_HEIGHT
+
+
 def platform_nodes(tiles, lines, keys, tags):
     """PLATFORM_WALKS and DOOR_WALKS: for each platform line of stations.json (lines, {id: [line]}; keys, {id: [the map's key of
     each]}; tags, {key: tags}), the walking nodes of {tile: [link]} on it at its storey: those within PW_EDGE of its outline
     (PW_LINE of a line) met by a mapped way at its storey (`on_storey`) that is not a way between storeys, or, where only a way
     between storeys at its storey meets one (a stair's or lift's end), with no other mapped way there; a station's own point's
-    path (`attach_stops`) and the bake's other laid links make none. Those more than PW_HEIGHT from the median height of the
-    ones flat ways meet are left out (a stair's top over the platform). DOOR_WALKS also starts from the other ends of the mapped
+    path (`attach_stops`) and the bake's other laid links make none. Those more than PW_HEIGHT from the height of the ones flat
+    ways meet are left out (a stair's top over the platform): with PW_LOCAL, unless as near that of those near it (`height_ok`). DOOR_WALKS also starts from the other ends of the mapped
     links at its storey lying on it, half their length or more within PW_EDGE of its outline (PW_LINE of a line), at their
     distance from it ('lying'; as meas31 started, but at their distance, not at 0, and to the height test). A platform with
     neither starts from the nodes at its storey within PW_NEAR. -> {id: [{'nodes': [(node, (east, height, south), kind)],
@@ -4343,8 +4368,8 @@ def platform_nodes(tiles, lines, keys, tags):
                 n = ns[q]; ws = storeys(n)
                 if any(on_storey(w, pl) and not w[4] for _, w in ws): got.append((n, pt[n], 'flat')); flat.append(pt[n][1]); continue
                 if any(on_storey(w, pl) and w[4] for _, w in ws) and not any(not w[4] for _, w in ws): got.append((n, pt[n], 'between'))
-            ref = float(np.median(flat)) if flat else None
-            keep = [x for x in got if ref is None or abs(x[1][1] - ref) <= PW_HEIGHT]
+            ok_h = height_ok([x[1] for x in got if x[2] == 'flat'])
+            keep = [x for x in got if ok_h is None or ok_h(x[1])]
             lying, have = {}, {x[0] for x in keep}
             for q in (LT.query(zone, predicate='intersects').tolist() if LT is not None else ()):
                 L = LL[q]; w = way_storey(WAY[L['src'][1]], L)
@@ -4352,7 +4377,7 @@ def platform_nodes(tiles, lines, keys, tags):
                 if float(shapely.intersection(LG[q], zone).length) < 0.5 * LG[q].length: continue
                 for e in (0, 1):
                     p = L['line'][-e]; n = (int(L['ends'][e]), int(round(p[0] * 16)), int(round(p[2] * 16)))
-                    if n in have or (ref is not None and abs(float(p[1]) - ref) > PW_HEIGHT): continue
+                    if n in have or (ok_h is not None and not ok_h((float(p[0]), float(p[1]), float(p[2])))): continue
                     d = round(float(shapely.distance(g, shapely.points(float(p[0]), -float(p[2])))), 2)
                     if n not in lying or d < lying[n][2]: lying[n] = (n, pt.get(n, (float(p[0]), float(p[1]), float(p[2]))), d)
             lying = [lying[n] for n in sorted(lying)]

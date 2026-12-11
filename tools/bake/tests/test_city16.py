@@ -132,6 +132,33 @@ class Walkway(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class HeightTest(unittest.TestCase):
+    """A platform 300 m long in a tunnel at level -2, whose links take the ground's height above them, rising 70 to 76 m along
+    it (Victoria Cross's 373 m platform 1/2 rises 4.5 m), and an escalator's top 5 m above the ground beside it (way 2)."""
+    def setUp(s):
+        s.S = {'road': [road(1, 'footway', {'level': '-2'}, tn=True, layer='-2'), road(2, 'steps', {'level': '-2;-1'}, tn=True, layer='-2')]}
+        s.links = [link((x, 3), (x + 10, 3), 10 + i, 20 + i, ('w', 1, 0, 0), h, h, tunnel=True)
+                   for i, (x, h) in enumerate([(10, 70.3), (100, 72.0), (200, 74.0), (280, 75.7)])]
+        s.links.append(link((150, 3), (150, 20), 30, 31, ('w', 2, 0, 0), 78.0, 80.0, tunnel=True))
+
+    def nodes(s):
+        with mock.patch.object(paths, 'S', s.S):
+            [row] = paths.platform_nodes({(0, 0): s.links}, {'st': [[[0, 0], [300, 0], [300, 6], [0, 6], [0, 0]]]}, {'st': [('w', 900)]},
+                                         {('w', 900): {'railway': 'platform', 'level': '-2', 'layer': '-2'}})['st']
+        return row
+
+    def test_each_node_against_those_near_it(s):
+        row = s.nodes()
+        s.assertEqual(sorted(n[0] for n, _, _ in row['nodes']), [10, 11, 12, 13, 20, 21, 22, 23])
+        s.assertEqual(row['heights_left_out'], 1)   # the escalator's top, 6 m above the nearest flat node's
+
+    def test_off_the_median_of_them_all(s):
+        with mock.patch.object(paths, 'PW_LOCAL', False): row = s.nodes()
+        s.assertEqual(sorted(n[0] for n, _, _ in row['nodes']), [11, 12, 21, 22])   # the two ends 2.7 m off the median, 73 m
+        s.assertEqual(row['heights_left_out'], 5)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class DoorWalks(unittest.TestCase):
     def test_straight_and_walked(s):
         tiles = {(0, 0): [link((0, 0), (10, 0), 1, 2, ('w', 1, 0, 0)), link((10, 0), (30, 0), 2, 3, ('w', 1, 0, 0)),
