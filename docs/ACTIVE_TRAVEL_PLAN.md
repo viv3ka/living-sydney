@@ -3490,6 +3490,35 @@ Decided:
 2. A riding site on a drive through ten hectares of parkland or more is in a park, by the same test as walking's.
    Boathouse Drive's two riding sites in Alexandra Gardens take recreation.
 
+**Round twenty-one merged; the network's three items checked** (11 December 2026, 6:05 pm). M built both park decisions
+(0b5a81e, a3574d6, hand-over 67544d4). Every site's class still fits in both cities; eight of Melbourne's riding sites
+change class, three of them their word, and nothing in Sydney changes. From an archive of 67544d4, 343 model tests and 23
+page tests pass, and round twenty-one is merged. N's three items are in 30ecc65, and its 421 bake tests pass from an
+archive.
+- **The one-node differences come from the dry run's input, not the step.** Rebuilt from the state city14 was baked
+  from, the station step gives city14's stations.json byte for byte. Run again on city14's tiles, which already carry the
+  marks it made, an entrance can find another entrance's marked door nearer than its own.
+- **The storey rule.** On the state city14 was baked from, it refuses 73 joins in Sydney at 19 places and 11 in Melbourne
+  at three; another join is laid in place of 52 and five of them. Two pieces are stranded: footways on the third level
+  of car parks at Cronulla and Victoria Gardens, with no stair or ramp mapped. No door moves.
+- **Each door's walk to its platforms.** The typical walk is three times the straight line: 34.5 m against 11.2 m in
+  Sydney, and 23.4 m against 8.4 m in Melbourne. Walks over footbridges and round the platforms' ends are the walk as
+  built. But the measure is far out in three places:
+  - where the map's corridors and lifts are not walked (Bondi Junction, Green Square, Hurstville, Katoomba, Dandenong,
+    Flinders Street, Richmond), as at Dandenong's doors, 661 to 723 m against 20 to 34 m;
+  - where a platform has no walkway (134 of Melbourne's 497 platform lines, beside 178 of its 640 doors, and Linden);
+  - where a door is off the main piece (Banksia).
+
+Decided:
+1. City15 is city14 with the storey rule and the platforms that serve no rider left out. N bakes it now, and I rebake it
+   here from an archive.
+2. Doors stay priced by the straight line in plan. Walked metres would be wrong at the largest stations until the bake
+   walks the map's corridors. They come back with the corridors, worked out in the bake's own station step.
+3. Bake27 is round twenty-one on city15, once city15 is confirmed here.
+4. After city15, N measures, read only, what walking the map's corridors and lifts would add and change: the kilometres,
+   the stations and centres it reaches, the doors it joins, and what to do when a centre is shut. It also measures what
+   a walkway along each platform would join, at Linden, Bonbeach and Edithvale.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
