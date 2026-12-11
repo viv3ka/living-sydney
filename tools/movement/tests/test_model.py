@@ -6584,3 +6584,25 @@ class RoundTwentyOne(unittest.TestCase):
         self.assertEqual(fig(1, 0.794, 1.210812, True)['clauseScale'], 1.2108)
         two = fig(2, 0.782, 1.191949, True); self.assertEqual(two['clauseScale'], 1.2014); self.assertEqual(repr(two['clauseScale']), '1.2014')
         self.assertEqual(fig(1, 0.794, 1.210812, False)['clauseScale'], 1.2014)
+
+    def test_the_middles_words_say_what_it_reads(self):
+        """Item 4 (the review's 7b): the timetable's regional feed (folder 1) gives no platform_code column, so every middle
+        is the metropolitan trains' and a station only V/Line serves has none. The reader takes what a feed like the real one
+        gives, and its words, and the choice's source in parameters.json, say so."""
+        import zipfile, io
+        from modellib import platforms as Pf, params as Pm
+        z = os.path.join(tempfile.mkdtemp(), 'ptv-gtfs.zip'); self.addCleanup(shutil.rmtree, os.path.dirname(z))
+        def feed(head, rows):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, 'w') as f: f.writestr('stops.txt', ','.join(head) + '\n' + ''.join(','.join(r) + '\n' for r in rows))
+            return b.getvalue()
+        with zipfile.ZipFile(z, 'w') as Z:
+            Z.writestr('1/google_transit.zip', feed(['stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station'],
+                                                    [['vic:rail:VVV', 'V', '-37.8', '144.9', '0', '']]))
+            Z.writestr('2/google_transit.zip', feed(['stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station', 'platform_code'],
+                                                    [['11', 'A', '-37.81', '144.95', '0', 'vic:rail:AAA', '1']]))
+        self.assertEqual(Pf.read_ptv(z), {'11': [-37.81, 144.95, 'vic:rail:AAA']})
+        src = Pm.choices()['doorPrice']['src']
+        self.assertNotIn("the regional and metropolitan trains' platforms by their codes", src)
+        for w in ("the platforms by their codes, which only its metropolitan trains' feed gives", 'a station only V/Line serves has none', 'CC BY 4.0'): self.assertIn(w, src)
+        for doc in (Pf.__doc__, Pf.read_ptv.__doc__): self.assertIn('only the metropolitan', ' '.join(doc.lower().split()))

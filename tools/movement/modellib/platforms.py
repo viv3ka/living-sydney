@@ -3,16 +3,18 @@ orchestrator's decision on its measure, 11 December 2026: a door costs the strai
 the detour ratio, loads.stop_joins).
 
 Melbourne's are the timetable's: Transport Victoria's GTFS schedule (`.geo/melbourne/misc/ptv-gtfs.zip`, CC BY 4.0), the
-regional and metropolitan trains' feeds (its folders 1 and 2), each a stop of location type 0 with a platform code, a
+stops of location type 0 with a platform code in the regional and metropolitan trains' feeds (its folders 1 and 2), a
 replacement bus's left out, one row a stop id; a station's are those whose id or parent station is among the ids of its
-feeds in S's stations.json. Sydney's are the map's: OpenStreetMap's stop positions (`.geo/sydney/osm/city.osm.pbf`, ODbL
-1.0), each node tagged railway=stop for a train or a metro (train=yes or subway=yes, a tram's or a light rail's left out)
-that a stop area (public_transport=stop_area) lists in the role `stop`, and that carries a name or a ref (the timetable's
-stop id): the map draws the stations of Sydney Metro West, being built, with stop positions bare of both, and on the
-extract of city10 they are the only ones so (Hunter Street's two, 217 m from Wynyard, would have moved its middle 72 m,
-and North Strathfield's metro). A stop area's stops belong to the rail station nearest their mean within AREA_M, a wharf
-never. Transport for NSW's train timetable is read only through S's adapter, with
-a key, and the map stands in for it.
+feeds in S's stations.json. Only the metropolitan feed gives platform codes (the regional feed's stops.txt has no such
+column, December 2026), so every middle is the metropolitan trains' platforms' and a station only V/Line serves has none
+(round twenty-one, item 4: the review of round twenty, 7b). Sydney's are the map's: OpenStreetMap's stop positions
+(`.geo/sydney/osm/city.osm.pbf`, ODbL 1.0), each node tagged railway=stop for a train or a metro (train=yes or
+subway=yes, a tram's or a light rail's left out) that a stop area (public_transport=stop_area) lists in the role `stop`,
+and that carries a name or a ref (the timetable's stop id): the map draws the stations of Sydney Metro West, being
+built, with stop positions bare of both, and on the extract of city10 they are the only ones so (Hunter Street's two,
+217 m from Wynyard, would have moved its middle 72 m, and North Strathfield's metro). A stop area's stops belong to the
+rail station nearest their mean within AREA_M, a wharf never. Transport for NSW's train timetable is read only through
+S's adapter, with a key, and the map stands in for it.
 
 Each source's platforms are cached in the city's model folder by the file's size, its time to the nanosecond and READ;
 which station they belong to is found on every run.
@@ -24,7 +26,7 @@ from . import network as N
 
 SOURCES = {'melbourne': 'ptv-gtfs', 'sydney': 'osm'}
 FILES = {'ptv-gtfs': 'misc/ptv-gtfs.zip', 'osm': 'osm/city.osm.pbf'}       # under .geo/CITY
-PTV_PARTS = ('1', '2')          # the regional and the metropolitan trains
+PTV_PARTS = ('1', '2')          # the regional and the metropolitan trains' feeds, read for stops with a platform code: only the metropolitan's give one
 AREA_M = 400.0                  # a stop area's stops belong to the station nearest their mean within this (the stations' rule's reach)
 READ = 'p2'
 
@@ -47,7 +49,8 @@ def _cached(city, root, path, src, how):
 
 
 def read_ptv(path):
-    """The timetable's platforms: {stop id: [lat, lon, parent station]}, from the regional and metropolitan trains' feeds."""
+    """The timetable's platforms: {stop id: [lat, lon, parent station]}, the stops with a platform code in the regional and
+    metropolitan trains' feeds; only the metropolitan feed gives codes."""
     out = {}
     with zipfile.ZipFile(path) as Z:
         for part in PTV_PARTS:
