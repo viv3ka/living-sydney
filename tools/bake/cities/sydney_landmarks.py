@@ -204,11 +204,30 @@ def opera_house():
 
 # ------------------------------------------------------------------ Sydney Harbour Bridge
 # Two-hinged steel arch, 503 m between the bearing pins, hinges 8.4 m and summit 134 m above mean sea level, trusses 57 m deep
-# at the ends and 18 m at the crown, 28 panels, the two trusses 30 m apart. The bake draws the deck's roads and rails from
-# OpenStreetMap at the height DECKS in cities/sydney.py gives, so only the steel under them is modelled here, at the same
+# at the ends and 60' (18.3 m) at the crown, 28 panels, the two trusses 30 m apart. The bake draws the deck's roads and rails
+# from OpenStreetMap at the height DECKS in cities/sydney.py gives, so only the steel under them is modelled here, at the same
 # height. The approach spans beyond the pylons are not modelled.
+# The chords follow Dorman Long's elevation "Sydney Harbour Bridge during construction, 1930" (scale 1:396), traced along their
+# centrelines and scaled by the 503 m between the pins (0.45 m a pixel on the copy used); s is metres from the crown, h = 251.5.
+#   bottom chord, the arch proper: one parabola through the pins, z = 115.7 - 107.3 (s/h)^2. It fits the tracing to 0.3 m rms.
+#     A parabola measured off a photograph, y = 118 - 0.00188 (x - 251.5)^2 from a pin, puts the crown 10 m higher (126 m
+#     above the sea); its baseline is the waterline rather than the pins and its scale is 0.81 m a pixel, and the drawing, the
+#     summit and the crown's depth all agree on 115.7, so the drawing is used.
+#   top chord: a flatter parabola over the middle, z = 134 - 75.8 (s/h)^2, which would end 75.8 m down at the pins. Over the
+#     last 62 m at each end it turns into a reverse curve, concave up, rising to the end post's head 57 m above the pin; at the
+#     join the two share height and slope (91.0 m, 1 in 2.2), and at the end post the chord climbs 1 in 2.7. It fits to 0.3
+#     m rms, against 0.9 m for the best single parabola; the one drawn before stood 4.5 m high 50 m in from each pin. The later
+#     general elevation (D. A. Henderson, top of arch 134 m) shows the same flare but is not to scale vertically, so it only
+#     confirms the shape.
+# The half-arch diagram of member areas "as in tender" and "as approved" is drawn near enough to scale to check this: with its
+# 1.2% vertical stretch taken out, its 15 panel points sit within 0.3 m rms of both chords. It also shows a light strut (23 sq
+# in approved) in each end's first three panels, from the end post 47.8 m up to the bottom chord's third panel point.
+TOP_FALL, TOP_FLARE = 75.8, 62.0                    # the top chord's middle parabola's fall to the pins; each reverse curve's length
+END_STRUT = 47.8                                    # where the end panels' strut meets the end post
+SOCKET = 0.6                                        # the bottom chord and end post stop this far from the pin, their socket sitting
+                                                    # on the bearing's knuckle (0.52 m in radius) rather than round it (F938)
 BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
-SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.0, 28, 30.0, 53.0
+SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.3, 28, 30.0, 53.0
 # The pylons follow Dorman Long's plan F938, the south pylon's side elevation (revised 1926), read off the scan at 5.12 px a
 # foot, reduced levels in feet above mean sea level turned to metres; its level lines fit that scale to 3 px from the datum to
 # the parapet. Across the bridge, where F938 shows nothing, they follow Dorman Long's harbour elevation of a pylon (1930, read
@@ -314,22 +333,33 @@ def bridge_frame():
     return np.array([(xs + xn) / 2, (ns + nn) / 2, 0.]), a, np.array([a[1], -a[0], 0.]), L
 
 
+def chords(s):
+    """Heights of the top and bottom chords' centrelines s metres along the bridge from the crown."""
+    half = SPAN / 2; s = np.abs(np.asarray(s, 'f8')); d = half - s                      # d: back from the nearer pin
+    bot = (SUMMIT - DEPTH_MID) - (SUMMIT - DEPTH_MID - HINGE) * (s / half) ** 2
+    a = TOP_FALL / half ** 2; sj = half - TOP_FLARE; zj = SUMMIT - a * sj ** 2; g = 2 * a * sj     # the join: height, slope
+    ze = HINGE + DEPTH_END; c = (g * TOP_FLARE - (zj - ze)) / TOP_FLARE ** 2; m0 = g - 2 * c * TOP_FLARE  # reverse curve
+    return np.where(s <= sj, SUMMIT - a * s ** 2, ze + m0 * d + c * d ** 2), bot
+
+
 def harbour_bridge():
     O, ax, lat, L = bridge_frame(); arch, stone = Mesh(), Mesh()
     def at(s, t, z): return O + ax * s + lat * t + UP * z
-    half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); k = (s / half) ** 2
-    top = SUMMIT - (SUMMIT - HINGE - DEPTH_END) * k; bot = (SUMMIT - DEPTH_MID) - (SUMMIT - DEPTH_MID - HINGE) * k
+    half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); top, bot = chords(s)
+    foot = bot.copy(); foot[[0, -1]] += SOCKET                                                          # the end posts' feet, off the pin
     for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
         for i in range(PANELS):
-            arch.beam(at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]), lat, 3.4, 3.6)                 # bottom chord, the arch proper
+            a, b = at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]); cut = unit(b - a) * SOCKET
+            arch.beam(a + cut * (i == 0), b - cut * (i == PANELS - 1), lat, 3.4, 3.6)                       # bottom chord, the arch proper
             arch.beam(at(s[i], t, top[i]), at(s[i + 1], t, top[i + 1]), lat, 2.6, 2.4)                 # top chord
             o, n_ = (i, i + 1) if s[i] < 0 else (i + 1, i)                                              # diagonals fall toward the crown,
             arch.beam(at(s[o], t, top[o]), at(s[n_], t, bot[n_]), lat, 1.4, 1.1)                       # top chord outboard to bottom inboard
+        for e in (-1, 1): arch.beam(at(e * half, t, END_STRUT), at(e * s[-4], t, bot[-4]), lat, 0.8, 0.8)    # end panels' strut
         for i in range(PANELS + 1):
-            arch.beam(at(s[i], t, bot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                         # verticals
+            arch.beam(at(s[i], t, foot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                        # verticals
             if bot[i] > DECK + 3: arch.beam(at(s[i], t, DECK - 1), at(s[i], t, bot[i]), lat, 0.7, 0.7)  # hangers
     for i in range(PANELS + 1):                                                                         # wind bracing between the trusses
-        for z in (top, bot):
+        for z in (top, foot + (foot - bot)):                                                            # at the ends, clear of the knuckles
             arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i], TRUSS_GAP / 2, z[i]), ax, 1.0, 1.2)
             if i < PANELS: arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i + 1], TRUSS_GAP / 2, z[i + 1]), UP, 0.8, 0.6)
     # deck steel between the pylons: a cross girder at every panel point and an edge girder each side
