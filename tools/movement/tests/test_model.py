@@ -6531,3 +6531,47 @@ class RoundTwentyFragments(unittest.TestCase):
             if fell:
                 self.assertNotIn(80, [d[0] for d in r['doors']])
                 self.assertEqual({d[0]: d[1] for d in r['doors']}, {d[0]: round(float(np.hypot(net.nx[d[0]] - 200.0, net.ny[d[0]] - 200.0)), 1) for d in r['doors']})
+
+
+class RoundTwentyOne(unittest.TestCase):
+    """Round twenty-one: the orchestrator's decisions on the review of round twenty and bake26 (11 December 2026, plan
+    2fc37f2): the review's findings 6 and 7."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)
+
+    BOWTIE = [[500.0, 380.0], [600.0, 420.0], [600.0, 380.0], [500.0, 420.0], [500.0, 380.0]]
+
+    def test_a_platform_the_shape_cannot_read_stops_the_run_naming_the_station(self):
+        """Item 5 (the review's 7c): platform_shape stops the run, naming the station, on a platform it cannot read as [east,
+        north] pairs (an odd count of numbers, a point of one number or of three), on a number that is not finite, and on an
+        outline that crosses itself; before, the first stopped with numpy's message and the others were measured without a
+        word. The forms it reads are read as before."""
+        import shapely
+        from modellib import loads as Ld
+        L, R = RoundTwentyPrice.LINE, RoundTwentyPrice.RING
+        bad = {'pairs': ([[450.0, 500.0, 650.0]], [[[450.0, 500.0, 1.0], [650.0, 500.0, 1.0]]], [[[450.0, 500.0], [650.0]]], [['east', 'north']]),
+               'finite': ([[[450.0, float('nan')], [650.0, 500.0]]], [[[450.0, 500.0], [float('inf'), 500.0]]], [[[450.0, None], [650.0, 500.0]]]),
+               'crosses': ([self.BOWTIE], [L, self.BOWTIE])}
+        words = {'pairs': 'not a list of [east, north] pairs', 'finite': 'a number that is not finite', 'crosses': 'an outline that crosses itself'}
+        for why, cases in bad.items():
+            for pl in cases:
+                with self.assertRaises(SystemExit, msg=(why, pl)) as e: Ld.platform_shape(pl, 'Here (vic:rail:HHH)')
+                self.assertIn('Here (vic:rail:HHH)', str(e.exception)); self.assertIn(words[why], str(e.exception))
+        self.assertTrue(Ld.platform_shape([R]).equals(shapely.Polygon(R)))
+        self.assertTrue(Ld.platform_shape([L]).equals(shapely.LineString(L)))
+        self.assertTrue(Ld.platform_shape([[450.0, 500.0, 650.0, 500.0]]).equals(shapely.LineString(L)))      # a flat list of pairs, as reshape reads it
+        self.assertTrue(Ld.platform_shape([[[700.0, 950.0]]]).equals(shapely.Point(700.0, 950.0)))
+        self.assertTrue(Ld.platform_shape([L, [], R]).equals(shapely.union_all([shapely.LineString(L), shapely.Polygon(R)])))
+        self.assertIsNone(Ld.platform_shape([[]]))
+
+    def test_the_station_named_is_the_one_whose_platform_is_refused(self):
+        """A run that reads the bake's lists stops on A's crossed outline, naming A and its entry's id."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = RoundTwentyPrice.city(self, a=[RoundTwentyPrice.LINE, self.BOWTIE])
+        with self.assertRaises(SystemExit) as e: Ld._stop_attach(inp, NS(cls='rail'), [0])
+        self.assertIn('A (vic:rail:AAA)', str(e.exception)); self.assertIn('crosses itself', str(e.exception))
