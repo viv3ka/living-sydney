@@ -231,6 +231,30 @@ STRAY_PLATFORMS = True         # on (round 28, after; the review of bake26): a p
                                # disused or abandoned, a heritage or tourist railway's, or drawn under STRAY_SHORT long. On city14 that is
                                # Sydney's 20 (Macdonaldtown's 17 private 3 m platforms, Central's Platform 14, Campsie's excursion
                                # platform, a 9 m piece at Wolli Creek) and Melbourne's 3 (Lilydale's two, Belgrave's tourist railway's)
+CORRIDORS = True               # on (plan 690a29c, for city16): the map's corridors and lifts drawn as ways (highway=corridor, elevator)
+                               # are walked, read at the network's step (`corridor_ways`, `add_corridors`) so bake.py's drawing stays
+                               # the state's; not one that is also a railway's way (CORRIDOR_RAIL), nor access CORRIDOR_REFUSE's
+CORRIDOR_HW = ('corridor', 'elevator')
+CORRIDOR_REFUSE = ('permit', 'residents')   # access= that keeps a corridor or lift out (customers and permissive are walked)
+CORRIDOR_RAIL = ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge')
+PLATFORM_WALKS = True          # on (plan 690a29c, for city16): a walkway along each train platform of stations.json, joining the nodes
+                               # on it at its level (`platform_walks`, `platform_nodes`): a chain along its middle and a spur to each
+PW_EDGE = 0.5                  # metres: a node this near a platform's outline is on it (the measure took 1.5 m, which brought in
+                               # Ashfield's Brown Street stairs' foot, at the street 1.4 m off platform 5)
+PW_LINE = 3.0                  # metres either side of a platform the map draws as a line
+PW_HEIGHT = 2.0                # metres: a node this far above or below the platform's own nodes' height is not on it
+PW_ON = 0.5                    # metres: a node this near the walkway's middle line is on it; one further is joined by a spur
+PW_SPLIT = 450.0               # metres: a walkway's piece longer than this is laid in pieces (a link is at most 500 m)
+PW_NEAR = 20.0                 # DOOR_WALKS: a platform with no node on it starts from the nodes at its level within this, at their distance
+CORRIDOR_PLACES = True         # on (plan 690a29c, for city16): each walked corridor's and lift's link given its place, and the places
+                               # listed with their opening_hours as the map gives them: city/corridors.json (`corridor_places`)
+PLACE_STATION = 40.0           # metres: a corridor this near a station's platforms (or on its paid side) is the station's
+DOOR_WALKS = True              # on (plan 690a29c, for city16): stations.json gives each train station's door its straight line to the
+                               # platforms and its walk from them, in metres, beside its nodes (`door_walks`)
+DOOR_WALK_LIMIT = 5000.0       # metres: a walk longer than this is none (null)
+PLACE_NOT_ENTRANCE = True      # on (plan 690a29c, for city16): a station's own point (its railway=station node, or its outline's
+                               # middle, which `attach_stops` marks where the map draws no entrance within ENTRANCE_NEAR) is no
+                               # entrance's node: Penrith's, Rhodes', Huntingdale's and Prahran's stood for an entrance 14 to 24 m off
 STRAY_SHORT = 20.0             # metres: the longest side of the smallest rectangle round a platform's drawing, under which it is a piece
 PLAT_NEAR = 250.0              # metres: a platform the bake names for a light rail stop goes to the train station named nearest
                                # it, if that station's point is this near (Central's Platforms 24 & 25, under Chalmers Street's
@@ -4135,6 +4159,450 @@ def push_gaps(tiles):
     return out
 
 
+# ------------------------------------------------------------------ the map's corridors and lifts, the platforms' walkways (plan 690a29c)
+CORRIDOR_IDS = set()   # the corridors' and lifts' way ids `add_corridors` added, for CORRIDOR_PLACES
+
+
+def extract_tags():
+    """osm_extract.py's ROAD_TAGS and PATH_TAGS, read from its source (importing it runs the extract). -> (ROAD_TAGS, PATH_TAGS)"""
+    import ast
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'osm_extract.py'), encoding='utf-8').read()
+    got = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in ('ROAD_TAGS', 'PATH_TAGS'):
+            got[node.targets[0].id] = ast.literal_eval(node.value)
+    return got['ROAD_TAGS'], got['PATH_TAGS']
+
+
+def corridor_ways(GEO):
+    """CORRIDORS: the map's corridors and lifts drawn as ways (CORRIDOR_HW), as items of S['road'] in osm_extract's layout with a
+    footway's class (8), read from GEO/osm/city.osm.pbf as osm_extract reads a road: not a closed way tagged area=yes, its first
+    or last node within the city's bounds or 0.01 degree beyond, its tags kept as osm_extract keeps them. Not one that is also a
+    railway's way (CORRIDOR_RAIL), nor one whose access is one of CORRIDOR_REFUSE. -> (items, a report)"""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, '- no corridor walked'); return [], {}
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    RT, PT = extract_tags(); fab = osmium.geom.WKBFactory(); pad = 0.01
+    def inb(lon, lat): return G_.W - pad < lon < G_.E + pad and G_.S - pad < lat < G_.N + pad
+    out, rep, km = [], collections.Counter(), collections.Counter()
+    for o in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter('highway')):
+        t = o.tags; hw = t.get('highway')
+        if hw not in CORRIDOR_HW: continue
+        if o.is_closed() and t.get('area') == 'yes': rep[f'{hw}: an area, not walked'] += 1; continue
+        try: g = wkb.loads(fab.create_linestring(o), hex=True)
+        except Exception: continue
+        c = shapely.get_coordinates(g)
+        if not (inb(*c[0]) or inb(*c[-1])): continue
+        if t.get('railway') in CORRIDOR_RAIL: rep[f'{hw}: a railway too, not walked'] += 1; continue
+        if t.get('access') in CORRIDOR_REFUSE: rep[f"{hw}: access={t['access']}, not walked"] += 1; continue
+        g = G_.to_local(g)
+        br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no'); ly = t.get('layer', '0')
+        out.append((g, 8, False, br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''),
+                    t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes', ''), {k: t[k] for k in RT if k in t},
+                    (o.id, {k: t[k] for k in PT if k in t})))
+        rep[f'{hw}: walked'] += 1; km[hw] += g.length / 1000
+        if br: rep[f'{hw}: walked, on a bridge (laid on the ground: the decks are bake.py\'s)'] += 1
+    for hw, v in km.items(): rep[f'{hw}: walked, km'] = round(v, 2)
+    return out, dict(sorted(rep.items()))
+
+
+def add_corridors(GEO):
+    """CORRIDORS: the map's corridors and lifts (`corridor_ways`) put after the state's roads in S['road'] (a new list: bake.py's
+    layers stay as they were), and those inside buildings into S['COVER_IN'] (`covered_inside`). bake.py's drawing and its ROADS,
+    and so the decks, are the state's: a corridor on a bridge is laid on the ground, flagged a bridge. -> the report"""
+    items, rep = corridor_ways(GEO)
+    have = {r[16][0] for r in S['road']}; new = [r for r in items if r[16][0] not in have]
+    CORRIDOR_IDS.clear(); CORRIDOR_IDS.update(r[16][0] for r in new)
+    S['road'] = list(S['road']) + new
+    if new and 'COVER_IN' in S: S['COVER_IN'] = set(S['COVER_IN']) | covered_inside(GEO, new)
+    rep['ways added'] = len(new)
+    log('corridors and lifts walked:', rep)
+    return rep
+
+
+def platform_tags(GEO, keys):
+    """The tags of the platforms keys names (('w', id) or ('r', id)), read from GEO/osm/city.osm.pbf: {key: tags}."""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf'); out = {}
+    if not keys or not os.path.exists(pbf): return out
+    import osmium
+    ws = {k[1] for k in keys if k[0] == 'w'}; rs = {k[1] for k in keys if k[0] == 'r'}
+    for o in osmium.FileProcessor(pbf).with_filter(osmium.filter.EntityFilter(osmium.osm.WAY | osmium.osm.RELATION)).with_filter(osmium.filter.KeyFilter('railway', 'public_transport')):
+        if o.is_way() and o.id in ws: out[('w', o.id)] = dict(o.tags)
+        elif o.is_relation() and o.id in rs: out[('r', o.id)] = dict(o.tags)
+    return out
+
+
+def _layer(v):
+    try: return int(round(float(str(v).split(';')[0])))
+    except (TypeError, ValueError): return 0
+
+
+def platform_level(tags):
+    """A platform's storey, from its tags: {'lv': its levels (`levels_of`) or None, 'layer', 'bridge', 'tunnel', 'covered'}."""
+    t = tags or {}
+    return dict(lv=levels_of(t.get('level')), layer=_layer(t.get('layer', 0)), bridge=t.get('bridge') not in (None, 'no'),
+                tunnel=t.get('tunnel') not in (None, 'no'), covered=t.get('covered') not in (None, 'no'))
+
+
+def way_storey(r, L=None):
+    """PLATFORM_WALKS: a mapped way's storey (r, an item of S['road']; L, a link drawn from it): (levels or None, layer, on a
+    bridge, in a tunnel, a way between storeys: `storey_of`)."""
+    t = r[16][1]; lv, conn = storey_of(r[12], t)
+    return (lv, _layer(r[5]), bool(r[3]) or bool(L and L.get('bridge')), bool(r[4]) or bool(L and L.get('tunnel')), conn)
+
+
+def on_storey(w, pl):
+    """PLATFORM_WALKS: whether a mapped way (`way_storey`) is at a platform's storey (`platform_level`). A way with a level tag
+    is there if its levels meet the platform's (0, where the platform has none). One with none: not where the platform has a
+    level other than 0; else if its layer is the platform's, and it is not a bridge over a platform that is not raised, nor in
+    a tunnel under one that is not sunk (Parramatta's bus stands under platform 4, level 0 layer 1, are not on it)."""
+    lv, ly, br, tn, _ = w
+    if lv is not None: return bool(lv & (pl['lv'] or {0.0}))
+    if pl['lv'] and pl['lv'] != {0.0}: return False
+    if ly != pl['layer']: return False
+    if br and pl['layer'] <= 0 and not pl['bridge']: return False
+    if tn and pl['layer'] >= 0 and not pl['tunnel']: return False
+    return True
+
+
+def centreline(poly):
+    """A platform outline's middle line: the midpoints of cross-sections along the long side of its smallest rectangle."""
+    r = poly.minimum_rotated_rectangle
+    if r.geom_type != 'Polygon': return shapely.LineString(shapely.get_coordinates(r)[:2]) if len(shapely.get_coordinates(r)) >= 2 else None
+    c = np.asarray(r.exterior.coords)[:4]; e1, e2 = c[1] - c[0], c[2] - c[1]
+    u, L_, wd = (e1 / np.linalg.norm(e1), np.linalg.norm(e1), np.linalg.norm(e2)) if np.linalg.norm(e1) >= np.linalg.norm(e2) else (e2 / np.linalg.norm(e2), np.linalg.norm(e2), np.linalg.norm(e1))
+    v = np.array([-u[1], u[0]]); ctr = np.asarray(r.centroid.coords[0]); pts = []
+    for t in np.linspace(-L_ / 2 + 0.25, L_ / 2 - 0.25, max(3, int(L_ / 2))):
+        p = ctr + t * u; cut = shapely.LineString([p - v * (wd + 5), p + v * (wd + 5)]).intersection(poly)
+        if cut.is_empty: continue
+        g = max(getattr(cut, 'geoms', [cut]), key=lambda g_: g_.length)
+        if g.length == 0: continue
+        pts.append(np.asarray(g.interpolate(0.5, normalized=True).coords[0]))
+    return shapely.LineString(pts) if len(pts) >= 2 else shapely.LineString([ctr - u * L_ / 2, ctr + u * L_ / 2])
+
+
+def platform_shape(ln):
+    """A platform's line of stations.json as a shape: its outline (closed, four points or more) or its line. -> (shape, closed)"""
+    a = np.asarray(ln, float); closed = len(a) >= 4 and np.allclose(a[0], a[-1])
+    if closed:
+        g = shapely.Polygon(a)
+        if not g.is_valid: g = g.buffer(0)
+        if not g.is_empty: return g, True
+    return shapely.LineString(a), False
+
+
+def platform_nodes(tiles, lines, keys, tags):
+    """PLATFORM_WALKS and DOOR_WALKS: for each platform line of stations.json (lines, {id: [line]}; keys, {id: [the map's key of
+    each]}; tags, {key: tags}), the walking nodes of {tile: [link]} on it at its storey: those within PW_EDGE of its outline
+    (PW_LINE of a line) met by a mapped way at its storey (`on_storey`) that is not a way between storeys, or, where only a way
+    between storeys at its storey meets one (a stair's or lift's end), with no other mapped way there; a station's own point's
+    path (`attach_stops`) and the bake's other laid links make none. Those more than PW_HEIGHT from the median height of the
+    ones flat ways meet are left out (a stair's top over the platform). DOOR_WALKS also starts from the other ends of the mapped
+    links at its storey lying on it, half their length or more within PW_EDGE of its outline (PW_LINE of a line), at their
+    distance from it ('lying'; as meas31 started, but at their distance, not at 0, and to the height test). A platform with
+    neither starts from the nodes at its storey within PW_NEAR. -> {id: [{'nodes': [(node, (east, height, south), kind)],
+    'lying': [(node, point, distance)], 'near': [(node, point, distance)], 'pl': its storey, 'shape', 'closed',
+    'heights_left_out', 'marks': {node: its mark}}]}, node = (key, east * 16, south * 16)"""
+    WAY = {r[16][0]: r for r in S.get('road') or []}
+    shapes = {sid: [platform_shape(ln) for ln in ls] for sid, ls in lines.items()}
+    cells = set()
+    for sid, ss in shapes.items():
+        for g, _ in ss:
+            x0, y0, x1, y1 = g.bounds; m = PW_NEAR + PW_LINE + 1
+            for i in range(int(math.floor((x0 - m) / 100)), int(math.floor((x1 + m) / 100)) + 1):
+                for j in range(int(math.floor((y0 - m) / 100)), int(math.floor((y1 + m) / 100)) + 1): cells.add((i, j))
+    at = collections.defaultdict(list); pt = {}; mk = {}
+    for ls in tiles.values():
+        for L in ls:
+            if not L['walk']: continue
+            for e in (0, 1):
+                p = L['line'][-e]
+                if (int(math.floor(p[0] / 100)), int(math.floor(-p[2] / 100))) not in cells: continue
+                n = (int(L['ends'][e]), int(round(p[0] * 16)), int(round(p[2] * 16))); at[n].append(L); pt[n] = (float(p[0]), float(p[1]), float(p[2]))
+                if L['nodes'][e] is not None: mk.setdefault(n, L['nodes'][e])
+    if not at: return {sid: [] for sid in lines}
+    ns = list(at); XY = np.array([(pt[n][0], -pt[n][2]) for n in ns], float)
+    from scipy.spatial import cKDTree
+    T = cKDTree(XY); out = {}
+    LL = list({id(L): L for v in at.values() for L in v if L['src'][0] == 'w' and L['src'][1] in WAY}.values())
+    LG = [shapely.LineString(np.asarray(L['line'], float)[:, [0, 2]] * [1, -1]) for L in LL]
+    LT = STRtree(LG) if LG else None
+    def storeys(n):
+        return [(L, way_storey(WAY[L['src'][1]], L)) for L in at[n] if L['src'][0] == 'w' and L['src'][1] in WAY]
+    for sid in sorted(lines):
+        rows = []
+        for li, (g, closed) in enumerate(shapes[sid]):
+            key = keys.get(sid, [None] * (li + 1))[li] if li < len(keys.get(sid, [])) else None
+            pl = platform_level(tags.get(key)); zone = g.buffer(PW_EDGE if closed else PW_LINE)
+            b = zone.bounds; c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); rad = math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + 1
+            got, flat = [], []
+            for q in sorted(T.query_ball_point(c, rad)):
+                if not shapely.contains_xy(zone, *XY[q]): continue
+                n = ns[q]; ws = storeys(n)
+                if any(on_storey(w, pl) and not w[4] for _, w in ws): got.append((n, pt[n], 'flat')); flat.append(pt[n][1]); continue
+                if any(on_storey(w, pl) and w[4] for _, w in ws) and not any(not w[4] for _, w in ws): got.append((n, pt[n], 'between'))
+            ref = float(np.median(flat)) if flat else None
+            keep = [x for x in got if ref is None or abs(x[1][1] - ref) <= PW_HEIGHT]
+            lying, have = {}, {x[0] for x in keep}
+            for q in (LT.query(zone, predicate='intersects').tolist() if LT is not None else ()):
+                L = LL[q]; w = way_storey(WAY[L['src'][1]], L)
+                if not on_storey(w, pl) or w[4] or LG[q].length <= 0: continue
+                if float(shapely.intersection(LG[q], zone).length) < 0.5 * LG[q].length: continue
+                for e in (0, 1):
+                    p = L['line'][-e]; n = (int(L['ends'][e]), int(round(p[0] * 16)), int(round(p[2] * 16)))
+                    if n in have or (ref is not None and abs(float(p[1]) - ref) > PW_HEIGHT): continue
+                    d = round(float(shapely.distance(g, shapely.points(float(p[0]), -float(p[2])))), 2)
+                    if n not in lying or d < lying[n][2]: lying[n] = (n, pt.get(n, (float(p[0]), float(p[1]), float(p[2]))), d)
+            lying = [lying[n] for n in sorted(lying)]
+            near = []
+            if not keep and not lying:
+                for q in sorted(T.query_ball_point(c, rad + PW_NEAR)):
+                    n = ns[q]; d = float(shapely.distance(g, shapely.points(XY[q])))
+                    if d <= PW_NEAR and any(on_storey(w, pl) for _, w in storeys(n)): near.append((n, pt[n], round(d, 2)))
+            rows.append(dict(nodes=keep, lying=lying, near=near, pl=pl, shape=g, closed=closed, heights_left_out=len(got) - len(keep),
+                             marks={x[0]: mk[x[0]] for x in keep if x[0] in mk}))
+        out[sid] = rows
+    return out
+
+
+PLATFORM_NODES = {}   # `platform_walks`' reading (`platform_nodes`), for DOOR_WALKS
+
+
+def lay_walkway(sid, li, row, land):
+    """PLATFORM_WALKS: the links of one platform's walkway (`platform_nodes`' row for it; land, the land use there): a chain
+    along its middle line (an outline's `centreline`, a line's own) between the furthest of its nodes, through each node within
+    PW_ON of it, and a straight spur from each other node to its point on the chain. Heights run straight between the nodes'.
+    -> [link]"""
+    from shapely.ops import substring
+    nodes = row['nodes']
+    if len(nodes) < 2: return []
+    g = row['shape']; cl = centreline(g) if row['closed'] else g
+    if cl is None or cl.length <= 0: return []
+    P = [shapely.Point(p[0], -p[2]) for _, p, _ in nodes]
+    s = np.array([cl.project(q) for q in P]); d = np.array([cl.distance(q) for q in P])
+    o = np.argsort(s, kind='stable'); sh = np.array([nodes[i][1][1] for i in o]); ss = s[o]
+    def h_at(x): return float(np.interp(x, ss, sh))
+    # the chain's points: a node within PW_ON of the middle line is one itself, another's is where it projects onto it; points
+    # within 0.25 m of one another along the line are one (a node's own, if one is among them)
+    groups = []   # [[node index, ...]] in order along the line
+    for i in o:
+        if groups and s[i] - s[groups[-1][0]] <= 0.25: groups[-1].append(i)
+        else: groups.append([i])
+    chain, belongs = [], {}   # chain: [(s, node or None, (east, height, south))]; belongs: node index -> chain point
+    for grp in groups:
+        own = [i for i in grp if d[i] <= PW_ON]
+        if own: i = own[0]; chain.append((float(s[i]), nodes[i][0], nodes[i][1]))
+        else:
+            x = float(s[grp[0]]); q = cl.interpolate(x); chain.append((x, None, (q.x, h_at(x), -q.y)))
+        for i in grp: belongs[i] = len(chain) - 1
+    out = []
+    def link(coords, ends_at, k):   # coords: [(east, height, south)], ends_at: (node or None, node or None)
+        q = np.round(np.asarray(coords, float) * 16) / 16
+        q = q[np.concatenate([[True], np.abs(np.diff(q, axis=0)).sum(1) > 0])]
+        if len(q) < 2: return
+        a = attrs('path', True, False, 0, tunnel=row['pl']['tunnel'] or bool(row['pl']['lv'] and max(row['pl']['lv']) < 0) or row['pl']['layer'] < 0)
+        if row['pl']['covered'] and not a['tunnel']: a['covered'] = True
+        src = ('pw', h31(sid), li, k)
+        ends = [n[0] if n is not None else h31(*(int(v) for v in np.round(q[e] * 16))) for e, n in ((0, ends_at[0]), (-1, ends_at[1]))]
+        a.update(id=piece_id(src, q), ends=ends, line=q, src=src, nodes=[row.get('marks', {}).get(ends_at[0]), row.get('marks', {}).get(ends_at[1])],
+                 walkWeek=week('walk', 'path', land, True), rideWeek=week('ride', 'path', land, False))
+        out.append(a)
+    k = 0
+    for c0, c1 in zip(chain, chain[1:]):   # the chain, in pieces of at most PW_SPLIT
+        if c1[0] - c0[0] <= 1e-6: continue
+        seg = substring(cl, c0[0], c1[0]); xy = shapely.get_coordinates(seg).copy()
+        xy[0] = (c0[2][0], -c0[2][2]); xy[-1] = (c1[2][0], -c1[2][2])
+        sl = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]); tot = sl[-1]
+        if tot <= 0: continue
+        hh = c0[2][1] + (c1[2][1] - c0[2][1]) * sl / tot
+        cuts = int(math.ceil(tot / PW_SPLIT)); bounds = np.linspace(0, tot, cuts + 1)
+        for j in range(cuts):
+            a_, b_ = bounds[j], bounds[j + 1]; m = (sl > a_) & (sl < b_)
+            ex = np.column_stack([np.interp([a_, b_], sl, xy[:, 0]), np.interp([a_, b_], sl, xy[:, 1]), np.interp([a_, b_], sl, hh)])
+            piece = np.vstack([ex[:1], np.column_stack([xy[m], hh[m]]), ex[1:]])
+            link([(x, h, -y) for x, y, h in piece], (c0[1] if j == 0 else None, c1[1] if j == cuts - 1 else None), k); k += 1
+    for i in o:   # the spurs
+        n, p, _ = nodes[i]; c = chain[belongs[i]]
+        if c[1] == n: continue
+        link([p, c[2]], (n, c[1]), k); k += 1
+    return out
+
+
+def walkway_paid(row, paid_at, cut=None):
+    """PLATFORM_WALKS: whether a platform's walkway is on the paid side: where any node it joins (`platform_nodes`' row) meets a
+    paid link (paid_at: {node: True}) or is one the paid side cuts off before the walkways are laid (cut: {node: True},
+    `paid_cut`). A walkway left free while it joins such a node to a free one would open the gates: the paid side's cut would
+    no longer cut it off, a door there would stay inside, and one moved out could move onto the walkway. Paid links added
+    join none of the free network's pieces, so what was cut off stays so."""
+    cut = cut or {}
+    return any(paid_at.get(n, False) or cut.get(n, False) for n, _, _ in row['nodes'])
+
+
+def platform_walks(tiles, GEO, inside=None):
+    """PLATFORM_WALKS: a walkway along each train platform of stations.json (the station step's `platform_lines`), laid in
+    {tile: [link]} after the paid mark and the riders' gaps (`lay_walkway`, on `platform_nodes`' nodes): walk-only paths no one
+    mapped, in a tunnel where the platform is below the street, on the paid side where any node it joins meets a paid link or
+    is cut off by the paid side (`walkway_paid`). inside(tx, ty) says which tiles to keep (development). -> a report"""
+    import geo as G_
+    src = STATIONS_IN.format(city=G_.CITY_ID)
+    if not os.path.exists(src): return {}
+    entries = json.load(open(src, encoding='utf-8'))['stations']
+    lines, keys, tags = station_platforms(entries, GEO)
+    rows = platform_nodes(tiles, lines, keys, tags); PLATFORM_NODES.clear(); PLATFORM_NODES.update(rows)
+    paid_at = collections.defaultdict(bool)
+    for ls in tiles.values():
+        for L in ls:
+            if L.get('paid'):
+                for e in (0, 1): p = L['line'][-e]; paid_at[(int(L['ends'][e]), int(round(p[0] * 16)), int(round(p[2] * 16)))] = True
+    cut = {}
+    if paid_at:   # the nodes the paid side cuts off, before the walkways
+        keys, xy, _ = walk_nodes(tiles); X0 = paid_cut(tiles, len(keys))[0]
+        cut = {(int(keys[i]), int(round(float(xy[i][0]) * 16)), int(round(-float(xy[i][1]) * 16))): True for i in np.flatnonzero(X0)}
+    ids = {}; rep = collections.Counter(); km = collections.Counter()
+    todo = [(sid, li, row) for sid in sorted(rows) for li, row in enumerate(rows[sid])]
+    cs = np.array([[row['shape'].centroid.x, row['shape'].centroid.y] for _, _, row in todo], float).reshape(-1, 2)
+    lands = land_of(cs) if 'AREAS' in S and len(cs) else np.full(len(cs), len(LAND) - 1)
+    for (sid, li, row), land in zip(todo, lands.tolist()):
+        rep['platform lines'] += 1; rep['nodes on them'] += len(row['nodes']); rep['nodes left out for their height'] += row['heights_left_out']
+        if len(row['nodes']) < 2: rep['platform lines with fewer than two nodes on them: no walkway'] += 1; continue
+        ls = lay_walkway(sid, li, row, int(land))
+        paid = walkway_paid(row, paid_at, cut)
+        rep['walkways'] += 1; rep['walkways on the paid side'] += paid
+        for L in ls:
+            t = ptile.tile_of(L['line'])
+            if inside is not None and not inside(*t): continue
+            if paid: L['paid'] = True
+            if t not in ids: ids[t] = {x['id'] for x in tiles.get(t, ())}
+            while L['id'] in ids[t]: L['id'] = h31(L['id'], 'again'); rep['ids taken, made again'] += 1
+            ids[t].add(L['id']); tiles.setdefault(t, []).append(L)
+            m = float(ptile.along(L['line'])[-1]); rep['links laid'] += 1; km['km laid'] += m / 1000
+            if paid: km['km on the paid side'] += m / 1000
+    rep.update({k: round(v, 2) for k, v in km.items()})
+    out = dict(rep); log('platforms\' walkways:', out)
+    return out
+
+
+PLACE_KINDS = ('station', 'airport', 'hospital', 'centre', 'learning', 'building')
+
+
+def place_kinds(t):
+    """CORRIDOR_PLACES: the kinds of place an area's tags make it, in PLACE_KINDS' order: a station (railway or
+    public_transport=station, building=train_station), an airport (aeroway=terminal or aerodrome), a hospital (amenity,
+    healthcare or building=hospital), a centre (shop=mall), a place of learning (amenity or building=school, university,
+    college, kindergarten), a building (any building but a roof)."""
+    out = []
+    if t.get('railway') == 'station' or t.get('public_transport') == 'station' or t.get('building') == 'train_station': out.append('station')
+    if t.get('aeroway') in ('terminal', 'aerodrome'): out.append('airport')
+    if 'hospital' in (t.get('amenity'), t.get('healthcare'), t.get('building')): out.append('hospital')
+    if t.get('shop') == 'mall': out.append('centre')
+    if t.get('amenity') in ('school', 'university', 'college', 'kindergarten') or t.get('building') in ('school', 'university', 'college', 'kindergarten'):
+        out.append('learning')
+    if t.get('building') not in (None, 'no', 'roof'): out.append('building')
+    return out
+
+
+def place_areas(GEO, pts):
+    """CORRIDOR_PLACES: the map's areas (closed ways and multipolygons of GEO/osm/city.osm.pbf) that make a place (`place_kinds`)
+    and hold one of pts ([(east, north)]): [(key, kinds, {'name', 'opening_hours'} as tagged, outline)], key ('w' or 'r', id).
+    A building that is nothing more is read only where its first node lies within 0.01 degree of a point."""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not len(pts) or not os.path.exists(pbf): return []
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    P = shapely.points(np.asarray(pts, float)); T = STRtree(P); near = set()
+    lo, la = G_.inv(*np.asarray(pts, float).T)
+    for a, b in zip(np.floor(np.asarray(lo) / 0.005).astype(int).tolist(), np.floor(np.asarray(la) / 0.005).astype(int).tolist()):
+        for i in range(a - 2, a + 3):
+            for j in range(b - 2, b + 3): near.add((i, j))
+    fab = osmium.geom.WKBFactory(); out = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if not o.is_area(): continue
+        t = o.tags; ks = place_kinds(t)
+        if not ks: continue
+        try:
+            if ks == ['building']:
+                n = next(iter(next(iter(o.outer_rings()))))
+                if (math.floor(n.lon / 0.005), math.floor(n.lat / 0.005)) not in near: continue
+            g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
+        except Exception: continue
+        if not g.is_valid: g = g.buffer(0)
+        if g.is_empty or not len(T.query(g, predicate='contains')): continue
+        out.append((('w' if o.from_way() else 'r', o.orig_id()), ks, {k: t[k] for k in ('name', 'opening_hours') if k in t}, g))
+    return out
+
+
+def corridor_places(tiles, out, GEO, lines=None, areas=None):
+    """CORRIDOR_PLACES: city/corridors.json, named in meta.json's `corridors`: each walked link of the map's corridors and lifts
+    (CORRIDOR_IDS) with its place, by its middle: a station's, if on its paid side (within PAID_OUT of its platforms) or within
+    PLACE_STATION of its platforms (lines: the station step's, {id: [line]}; the nearest), or in a station's area (the station
+    whose platforms are nearest it, within PAID_OUT); else the smallest area that holds it of the first kind of PLACE_KINDS it
+    is in (`place_areas`; areas: theirs, for a test): an airport, a hospital, a centre, a place of learning, a building; else
+    none. A station is one place; every other area is one place (three buildings of one name are three). Each place with its
+    kind, its name, its opening_hours as the map gives them (a station's from its own area, the smallest that holds one of its
+    links) and whether it has any: {"places": [{"key", "kind", "name", "opening_hours", "hours"}], "links": {"tx_ty": [[id, the
+    place's index or null]]}}. The bake does not say when a place shuts. -> a report"""
+    import geo as G_
+    L_ = [(t, L) for t, ls in sorted(tiles.items()) for L in ls if L['walk'] and L['src'][0] == 'w' and L['src'][1] in CORRIDOR_IDS]
+    if not L_: return {}
+    mids = np.array([ptile.midpoint(L['line'])[[0, 2]] * [1, -1] for _, L in L_], float)
+    lines = STATION_LINES if lines is None else lines
+    names = {}
+    src = STATIONS_IN.format(city=G_.CITY_ID)
+    if os.path.exists(src): names = {e['id']: e.get('name') for e in json.load(open(src, encoding='utf-8'))['stations']}
+    sh = [(sid, platform_shape(ln)[0]) for sid in sorted(lines) for ln in lines[sid]]
+    ST = STRtree([g for _, g in sh]) if sh else None
+    A = place_areas(GEO, mids) if areas is None else areas
+    AT = STRtree([a[3] for a in A]) if A else None
+    holds = collections.defaultdict(list)
+    if AT is not None:
+        pi, ai = AT.query(shapely.points(mids), predicate='within')
+        for p_, a_ in zip(pi.tolist(), ai.tolist()): holds[p_].append(a_)
+    def nearest_station(g, reach):
+        if ST is None: return None
+        r = ST.query_nearest(g, max_distance=reach)
+        r = np.asarray(r).reshape(-1)
+        return sh[int(r[0])][0] if len(r) else None
+    places, index = [], {}
+    def place(key, kind, name, oh):
+        if key not in index:
+            index[key] = len(places); places.append(dict(key=key, kind=kind, name=name, opening_hours=oh, hours=oh is not None))
+        elif oh is not None and places[index[key]]['opening_hours'] is None:
+            places[index[key]].update(opening_hours=oh, hours=True)
+        return index[key]
+    links = collections.defaultdict(list); rep = collections.Counter(); km = collections.Counter()
+    for k, (t, L) in enumerate(L_):
+        P = shapely.points(mids[k]); ins = sorted(holds.get(k, ()), key=lambda a_: (A[a_][3].area, A[a_][0]))
+        stn = [a_ for a_ in ins if 'station' in A[a_][1]]
+        sid = nearest_station(P, PAID_OUT if L.get('paid') else PLACE_STATION)
+        if sid is None and stn: sid = nearest_station(A[stn[0]][3], PAID_OUT)
+        got = None
+        if sid is not None:
+            oh = next((A[a_][2].get('opening_hours') for a_ in stn if A[a_][2].get('opening_hours')), None)
+            got = place(f'station:{sid}', 'station', names.get(sid), oh)
+        elif stn:
+            a_ = stn[0]; got = place('%s%d' % A[a_][0], 'station', A[a_][2].get('name'), A[a_][2].get('opening_hours'))
+        else:
+            for kind in PLACE_KINDS[1:]:
+                mine = [a_ for a_ in ins if kind in A[a_][1]]
+                if mine:
+                    a_ = mine[0]; got = place('%s%d' % A[a_][0], kind, A[a_][2].get('name'), A[a_][2].get('opening_hours')); break
+        links[f'{t[0]}_{t[1]}'].append([int(L['id']), got])
+        kd = places[got]['kind'] if got is not None else 'none'; m = float(ptile.along(L['line'])[-1])
+        rep[f'links: {kd}'] += 1; km[f'km: {kd}'] += m / 1000
+    doc = {'places': places, 'links': {t: sorted(v, key=lambda x: x[0]) for t, v in sorted(links.items())}}
+    json.dump(doc, open(f'{out}/corridors.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+    META['corridors'] = 'corridors.json'
+    for kd in PLACE_KINDS:
+        n_ = [p_ for p_ in places if p_['kind'] == kd]
+        if n_: rep[f'places: {kd}'] = len(n_); rep[f'places with opening_hours: {kd}'] = sum(p_['hours'] for p_ in n_)
+    rep.update({k: round(v, 2) for k, v in km.items()}); rep['bytes'] = os.path.getsize(f'{out}/corridors.json')
+    out_ = dict(sorted(rep.items())); log("corridors' places:", out_)
+    return out_
+
+
 # ------------------------------------------------------------------ the stations' nodes (city/stations.json)
 STATIONS_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'movement', '{city}', 'stations.json')
 STATION_NODE = {'station': 'station', 'stop': 'stop', 'wharf': 'wharf'}   # the kind of node that marks each kind of S's entries
@@ -4165,6 +4633,123 @@ def timetable_stops(GEO):
     return out
 
 
+STATION_LINES = {}   # the station step's platform lines, {id: [line]}, for CORRIDOR_PLACES
+
+
+def station_inputs(entries, GEO, keep=False):
+    """STOP_AREAS' and PLATFORM_LINES' readings of the map for S's entries (`stop_areas`, `relation_platforms`, `area_owners`):
+    (areas, dead, rel, got, stray, owners). keep: kept in S for the station step to take once (the walkways read them first)."""
+    c = S.pop('_station_in', None)
+    if c is not None and c[0] == GEO: return c[1]
+    areas, dead, owners = [], [], []
+    if STOP_AREAS: areas, dead = stop_areas(GEO)
+    P = S.get('PAID') or {}
+    want = [k for a in areas for k in a[5]] if PLATFORM_LINES else []
+    rel, got, stray = relation_platforms(GEO, P.get('named') or [], want) if PLATFORM_LINES and (P.get('platforms') or want) else ([], {}, {})
+    if STOP_AREAS:
+        centres = {}
+        for a in areas:   # an area of platforms alone is placed at their middle
+            pts = [q for k in a[5] if k in got for ln in got[k][1] for q in ln]
+            if pts: centres[a[0]] = tuple(float(v) for v in np.mean(np.array(pts, float), axis=0))
+        owners = area_owners(areas, entries, centres)
+    v = (areas, dead, rel, got, stray, owners)
+    if keep: S['_station_in'] = (GEO, v)
+    return v
+
+
+def station_platform_lines(entries, areas, rel, got, stray, owners, keys=None):
+    """PLATFORM_LINES: `platform_lines` on `station_inputs`' readings, the platforms of each station's own stop areas among them.
+    keys: {id: [the map's key of each line]}, filled. -> (lines, the report, how many platforms the own stop areas hold)"""
+    own, hold = collections.defaultdict(list), {}
+    for a, o in zip(areas, owners):
+        for k in a[5]:
+            if k in got and is_rail_platform(got[k][0]):
+                if hold.get(k) is None: hold[k] = o
+                if o is not None: own[o].append((k, got[k][1]))
+    lines, prep = platform_lines(entries, S.get('PAID') or {}, rel, own, hold, stray, keys=keys)
+    return lines, prep, sum(len(v) for v in own.values())
+
+
+def station_platforms(entries, GEO):
+    """PLATFORM_WALKS: each train station's platform lines as stations.json gives them, the map's key of each, and those
+    platforms' tags. -> (lines, keys, tags)"""
+    areas, dead, rel, got, stray, owners = station_inputs(entries, GEO, keep=True)
+    keys = collections.defaultdict(list)
+    lines, _, _ = station_platform_lines(entries, areas, rel, got, stray, owners, keys)
+    return lines, keys, platform_tags(GEO, {k for ks in keys.values() for k in ks if k is not None})
+
+
+def station_places(xy, kind):
+    """PLACE_NOT_ENTRANCE: which of walk_nodes' nodes is a station's own point that `attach_stops` marked (S['stop']'s stations
+    not a light rail's or tram's, with no entrance within ENTRANCE_NEAR): a node marked 'station' within 3.05 m of one.
+    -> a bool for each node, or None"""
+    stops = S.get('stop') or []
+    ent = np.array([[x, y] for sk, x, y, *_ in stops if sk == 'entrance'], float).reshape(-1, 2)
+    pts = []
+    from scipy.spatial import cKDTree
+    et = cKDTree(ent) if len(ent) else None
+    for sk, x, y, co, sid, tg in stops:
+        if sk != 'station' or tg.get('station') in ('light_rail', 'tram') or tg.get('light_rail') == 'yes' or tg.get('tram') == 'yes': continue
+        if et is not None and et.query_ball_point((x, y), ENTRANCE_NEAR): continue
+        pts.append((x, y))
+    st = np.flatnonzero(kind == 'station')
+    out = np.zeros(len(xy), bool)
+    if not pts or not len(st): return out
+    d, _ = cKDTree(np.array(pts, float)).query(xy[st]); out[st[d <= 3.05]] = True
+    return out
+
+
+def door_walks(rows, at, keys, xy, lines, starts, G):
+    """DOOR_WALKS: for each train station's row of stations.json with platforms, beside its nodes, each door's straight line in
+    plan to its platforms (the nearest of them, 0 on one) and its walk from them along the walking links (G, the graph of every
+    walking link on walk_nodes' nodes, `paid_cut`), each in metres to a tenth, or null where no walk of DOOR_WALK_LIMIT or less
+    reaches it: "straight" and "walked". The walk starts from the nodes on each platform at its storey (starts, `platform_nodes`)
+    at no cost, and from the ends of the mapped links at its storey lying on it, and where a platform has neither, from the
+    nodes at its storey within PW_NEAR, each at its distance. A door is the
+    node of its key among those the row's entry took (`at`), the nearest its platforms. -> a report"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    n = len(keys); rep = collections.Counter()
+    want = {int(t[0][0]) for sid in lines for row in starts.get(sid, ()) for t in row['nodes'] + row.get('lying', []) + row['near']}
+    m = np.isin(keys, np.fromiter(want, np.int64, len(want))) if want else np.zeros(n, bool)
+    idx = {(int(keys[i]), int(round(xy[i][0] * 16)), int(round(-xy[i][1] * 16))): int(i) for i in np.flatnonzero(m)}
+    jobs = []
+    for i, r in enumerate(rows):
+        sid = r['id']
+        if sid not in lines or not lines[sid]: continue
+        st = {}
+        for row in starts.get(sid, ()):
+            for t in row['nodes']:
+                if t[0] in idx: st[idx[t[0]]] = 0.0
+            for t in row.get('lying', []) + row['near']:
+                if t[0] in idx: st[idx[t[0]]] = min(st.get(idx[t[0]], math.inf), t[2])
+        jobs.append((i, st))
+    v0 = n; c = G.tocoo(); vu, vv, vw = [], [], []
+    for k, (i, st) in enumerate(jobs):
+        for j, d in st.items(): vu.append(v0 + k); vv.append(j); vw.append(max(d, 1e-3))
+    NA = n + len(jobs)
+    GA = coo_matrix((np.r_[c.data, vw], (np.r_[c.row, vu], np.r_[c.col, vv])), shape=(NA, NA)).tocsr()
+    for k, (i, st) in enumerate(jobs):
+        r = rows[i]; U = shapely.union_all([platform_shape(ln)[0] for ln in lines[r['id']]])
+        D = dijkstra(GA, directed=True, indices=v0 + k, limit=DOOR_WALK_LIMIT) if st else None
+        mine = at[i][1] if i < len(at) else []
+        sl, wk = [], []
+        for key in r['nodes']:
+            cand = [j for j in mine if int(keys[j]) == int(key)] or [int(j) for j in np.flatnonzero(keys == int(key))]
+            if not cand: sl.append(None); wk.append(None); rep['doors: no node of their key'] += 1; continue
+            j = min(cand, key=lambda j_: float(shapely.distance(U, shapely.points(xy[j_]))))
+            sl.append(round(float(shapely.distance(U, shapely.points(xy[j]))), 1))
+            w = float(D[j]) if D is not None else math.inf
+            wk.append(round(w, 1) if np.isfinite(w) else None)
+            rep['doors'] += 1; rep['doors with a walk'] += int(bool(np.isfinite(w)))
+            if np.isfinite(w) and w > 1.5 * sl[-1] and w - sl[-1] > 10: rep['doors whose walk is over 1.5 times the straight line and 10 m more'] += 1
+        r['straight'], r['walked'] = sl, wk
+        rep['stations'] += 1; rep['stations with no start on their platforms'] += int(not st)
+    out = {f'doors\' walks: {k}': v for k, v in sorted(rep.items())}
+    log('doors\' walks:', out)
+    return out
+
+
 def station_nodes(tiles, out, GEO):
     """city/stations.json, [{"id", "nodes": [keys]}]: for each station, stop group and wharf of
     shared/movement/<city>/stations.json, the network's nodes people leave it by. They are found from its entrances there,
@@ -4189,36 +4774,29 @@ def station_nodes(tiles, out, GEO):
     keys, xy, kind = walk_nodes(tiles)
     X = G1 = None
     if PAID_MARK: X, G1 = paid_cut(tiles, len(keys))
-    owners_at = held = None; arep = {}; areas, dead, owners = [], [], []
-    if STOP_AREAS: areas, dead = stop_areas(GEO)
+    owners_at = held = None; arep = {}
+    areas, dead, rel, got, stray, owners = station_inputs(entries, GEO)
     P = S.get('PAID') or {}
-    want = [k for a in areas for k in a[5]] if PLATFORM_LINES else []
-    rel, got, stray = relation_platforms(GEO, P.get('named') or [], want) if PLATFORM_LINES and (P.get('platforms') or want) else ([], {}, {})
-    if STOP_AREAS:
-        centres = {}
-        for a in areas:   # an area of platforms alone is placed at their middle
-            pts = [q for k in a[5] if k in got for ln in got[k][1] for q in ln]
-            if pts: centres[a[0]] = tuple(float(v) for v in np.mean(np.array(pts, float), axis=0))
-        owners = area_owners(areas, entries, centres); owners_at, held, arep = entrance_owners(areas, owners, xy)
+    if STOP_AREAS: owners_at, held, arep = entrance_owners(areas, owners, xy)
+    places = station_places(xy, kind) if PLACE_NOT_ENTRANCE else None
     rows, rep, at = place_stations(entries, keys, xy, kind, tt, S.get('LIMIT'), avoid=X, owners_at=owners_at, held=held,
-                                   dead=dead if DEAD_DOORS else None)
+                                   dead=dead if DEAD_DOORS else None, places=places)
     rep.update(arep)
     if DEAD_DOORS: rep["entrances the map tags as not open"] = [f'n{d[2]} {d[3]}' + (f' "{d[4]}"' if d[4] else '') for d in dead]
     if X is not None: rep.update(paid_doors(entries, rows, at, keys, xy, X, G1))
     if STOP_AREAS and AREA_DOORS: rep.update(area_doors(entries, rows, at, keys, xy, areas, owners, GEO, avoid=X))
-    lines = {}
+    lines, pkeys = {}, collections.defaultdict(list)
     if PLATFORM_LINES:
-        own, hold = collections.defaultdict(list), {}
-        for a, o in zip(areas, owners):
-            for k in a[5]:
-                if k in got and is_rail_platform(got[k][0]):
-                    if hold.get(k) is None: hold[k] = o
-                    if o is not None: own[o].append((k, got[k][1]))
-        lines, prep = platform_lines(entries, P, rel, own, hold, stray); rep.update(prep)
-        rep["platforms: the stations' own stop areas hold"] = sum(len(v) for v in own.values())
+        lines, prep, n_own = station_platform_lines(entries, areas, rel, got, stray, owners, pkeys); rep.update(prep)
+        rep["platforms: the stations' own stop areas hold"] = n_own
     if STOP_AREAS: rep.update(shared_doors(entries, rows, at, keys, xy, owners_at or {}, lines))
     for r in rows:
         if r['id'] in lines: r['platforms'] = lines[r['id']]
+    if DOOR_WALKS and lines and 'road' in S:
+        if G1 is None: G1 = paid_cut(tiles, len(keys))[1]
+        starts = PLATFORM_NODES or platform_nodes(tiles, lines, pkeys, platform_tags(GEO, {k for ks in pkeys.values() for k in ks if k is not None}))
+        rep.update(door_walks(rows, at, keys, xy, lines, starts, G1))
+    STATION_LINES.clear(); STATION_LINES.update(lines)
     want, mrep = marks(rows, at, keys, xy, kind)
     MARKS.clear(); MARKS.update(want); mark(tiles)
     json.dump(rows, open(f'{out}/stations.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
@@ -4358,7 +4936,7 @@ def paid_doors(entries, rows, at, keys, xy, X, G1):
     return {"stations' nodes a paid side cuts off": {k: rep[k] for k in sorted(rep)}, "stations' nodes a paid side cut off, one by one": done}
 
 
-def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_at=None, held=None, dead=None):
+def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_at=None, held=None, dead=None, places=None):
     """station_nodes' rows for S's entries, from the walking network's nodes (walk_nodes) and the timetable's stops
     (timetable_stops), and what was found, for the log and the hand-over. avoid: a bool for each of walk_nodes' nodes, true
     where a stop's or wharf's entry may not take it (a station's paid side cuts it off, `paid_cut`), or None. STOP_AREAS
@@ -4366,7 +4944,8 @@ def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_a
     entrances the stop areas hold; a station's entrance in S's list that is one of those (within 1 m) and none of whose stop
     areas is the station's own is left out, and its entry takes no node that stands on such an entrance. dead: the entrances
     the map tags as not open (`stop_areas`, `entrance_dead`), [(x, y, node id, the tag, name)]: a station's entrance in S's
-    list within 1 m of one is left out, whoever's list it is on, and no station takes a node within ENT_AT of one."""
+    list within 1 m of one is left out, whoever's list it is on, and no station takes a node within ENT_AT of one. places
+    (PLACE_NOT_ENTRANCE, `station_places`): a bool for each node, true at a station's own point, which no entrance takes."""
     import geo as G_
     from scipy.spatial import cKDTree
     every = cKDTree(xy) if len(xy) else None
@@ -4429,7 +5008,15 @@ def place_stations(entries, keys, xy, kind, tt, limit=None, avoid=None, owners_a
                     else: keep.append((x['lon'], x['lat']))
                 ents = keep
         if ents:
-            g = nearest(np.column_stack(G_.fwd(*np.array(ents).T)), STOP_REACH['entrance'], nk, skip=skip)
+            EP = np.column_stack(G_.fwd(*np.array(ents).T))
+            g = nearest(EP, STOP_REACH['entrance'], nk, skip=skip)
+            if places is not None and nk == 'station' and any(x and places[x[3]] for x in g):   # PLACE_NOT_ENTRANCE
+                c0 = rep['nodes passed over: on an entrance of another stop area, or one not open']
+                g2 = nearest(EP, STOP_REACH['entrance'], nk, skip=lambda n, sk_=skip: bool(places[n]) or bool(sk_ and sk_(n)))
+                rep['nodes passed over: on an entrance of another stop area, or one not open'] = c0
+                rep["entrances whose node was a station's own point: another taken"] += sum(1 for x, y in zip(g, g2) if x and places[x[3]] and y)
+                rep["entrances whose node was a station's own point: none other within reach"] += sum(1 for x, y in zip(g, g2) if x and places[x[3]] and not y)
+                g = g2
             found = [x for x in g if x]; how = 'entrances'
             rep['entrances'] += len(g); rep['entrances with a marked node'] += sum(bool(x and x[2]) for x in g)
             rep["entrances with only a walking link's node"] += sum(bool(x and not x[2]) for x in g)
@@ -4667,7 +5254,7 @@ def relation_platforms(GEO, named, want=()):
     return out, got, stray
 
 
-def platform_lines(entries, P, extra=(), own=None, held=None, stray=None):
+def platform_lines(entries, P, extra=(), own=None, held=None, stray=None, keys=None):
     """PLATFORM_LINES: each train station's platforms, for stations.json: {entry id: [line, ...]}, each line [[east, north],
     ...] in the bake's metres (the p tiles' east and north, in which the nodes stations.json names stand), to a tenth of a
     metre. A platform's line is the map's drawing of it (round 28): its outline, closed, or its line where the map draws
@@ -4707,7 +5294,9 @@ def platform_lines(entries, P, extra=(), own=None, held=None, stray=None):
         for ln in lines:
             q = [[round(float(x), 1), round(float(y), 1)] for x, y in np.asarray(ln, float)[:, :2]]
             q = [v for i, v in enumerate(q) if i == 0 or v != q[i - 1]]
-            if len(q) > 1: out[sid].append(q)
+            if len(q) > 1:
+                out[sid].append(q)
+                if keys is not None: keys[sid].append(key)   # PLATFORM_WALKS, DOOR_WALKS: the map's platform each line is
         if key is not None: seen[sid].add(key)
         return len(out[sid]) > n0
     for k, (g0, l0, n, lr, w, mc, *rest) in enumerate(list(plats) + list(extra)):
@@ -4913,9 +5502,12 @@ def bake(B, OUT):
     S = state(B); t = time.time()
     try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
     except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
+    if CORRIDORS: add_corridors(S['GEO'])
     net = build(); tiles = finish(net)
     push_gaps(tiles)
+    if PLATFORM_WALKS: platform_walks(tiles, S['GEO'])
     station_nodes(tiles, OUT, S['GEO'])   # before the tiles are written: it marks the nodes it lists
+    if CORRIDOR_PLACES and CORRIDOR_IDS: corridor_places(tiles, OUT, S['GEO'])
     done = write_tiles(OUT, tiles)
     log('p tiles', len(done), round(time.time() - t), 's')
     return done
@@ -5233,7 +5825,7 @@ def version(OUT, meta):
     import glob, hashlib
     fs = [f for k in 'gfbmltp' for f in glob.glob(f'{OUT}/{k}/*.gz')]
     H = hashlib.sha256()
-    extra = [f for f in ('trees.json', 'stations.json') if os.path.exists(f'{OUT}/{f}')]
+    extra = [f for f in ('trees.json', 'stations.json', 'corridors.json') if os.path.exists(f'{OUT}/{f}')]
     for f in sorted(fs) + [OUT + '/height.bin.gz', OUT + '/shore.bin.gz', OUT + '/shapes.json', OUT + '/places.json'] + [f'{OUT}/{f}' for f in extra]:
         H.update(open(f, 'rb').read())
     return H.hexdigest()[:10]
@@ -5253,6 +5845,7 @@ if __name__ == '__main__':
         if PLAZA_SPINE and 'PLAZA_TAGS' not in S: S['PLAZA_TAGS'] = plaza_tags(S['GEO'])   # a state written before they were kept
         if (BURIED_UP and BURIED_PAID or PAID_MARK) and 'platforms' not in (S.get('PAID') or {}): S['PAID'] = paid_sides(S['GEO'])
         if BELOW_FLAG and COVER_INSIDE and 'COVER_IN' not in S: S['COVER_IN'] = covered_inside(S['GEO'], S['road'])
+        if CORRIDORS: add_corridors(S['GEO'])
         if len(sys.argv) > 4:
             from geo import fwd
             s_, w_, n_, e_ = map(float, sys.argv[4].split(','))
@@ -5264,9 +5857,13 @@ if __name__ == '__main__':
         net = build(box); tiles = finish(net, inside)
         if PAID_MARK: net.report['paid'] = paid_mark(tiles); net.stats['links on a paid side'] = sum(v for k, v in net.report['paid'].items() if k.startswith('marked, '))
         net.stats['gaps riders walk across'] = push_gaps(tiles)['links opened']
+        if PLATFORM_WALKS: net.stats['walkways laid'] = platform_walks(tiles, S['GEO'], inside).get('walkways', 0)
         if os.path.isdir(OUT + '/p'):
             for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
+        for f in ('corridors.json', 'corridors.json.gz'):
+            if os.path.exists(f'{OUT}/{f}'): os.remove(f'{OUT}/{f}')
         os.makedirs(OUT, exist_ok=True); station_nodes(tiles, OUT, S['GEO'])
+        if CORRIDOR_PLACES and CORRIDOR_IDS: corridor_places(tiles, OUT, S['GEO'])
         done = write_tiles(OUT, tiles)
         log('wrote', len(done), 'p tiles', dict(net.stats))
         if os.path.exists(OUT + '/meta.json'):
