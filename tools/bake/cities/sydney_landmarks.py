@@ -222,10 +222,12 @@ def opera_house():
 # The half-arch diagram of member areas "as in tender" and "as approved" is drawn near enough to scale to check this: with its
 # 1.2% vertical stretch taken out, its 15 panel points sit within 0.3 m rms of both chords. It also shows a light strut (23 sq
 # in approved) in each end's first three panels, from the end post 47.8 m up to the bottom chord's third panel point.
-BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
-SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.3, 28, 30.0, 53.0
 TOP_FALL, TOP_FLARE = 75.8, 62.0                    # the top chord's middle parabola's fall to the pins; each reverse curve's length
 END_STRUT = 47.8                                    # where the end panels' strut meets the end post
+SOCKET = 0.6                                        # the bottom chord and end post stop this far from the pin, their socket sitting
+                                                    # on the bearing's knuckle (0.52 m in radius) rather than round it (F938)
+BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
+SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.3, 28, 30.0, 53.0
 # The pylons follow Bradfield's pylon sheet (University of Sydney Library, digital.library.sydney.edu.au/nodes/view/15445),
 # read off the scan at 1.635 px a foot, reduced levels in feet above mean sea level turned to metres. Each pylon is a pair of
 # granite towers 66'10" either side of the axis, their centres 100' behind the bearing pins, rising from one battered abutment
@@ -297,19 +299,21 @@ def harbour_bridge():
     O, ax, lat, L = bridge_frame(); arch, stone = Mesh(), Mesh()
     def at(s, t, z): return O + ax * s + lat * t + UP * z
     half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); top, bot = chords(s)
+    foot = bot.copy(); foot[[0, -1]] += SOCKET                                                          # the end posts' feet, off the pin
     for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
         for i in range(PANELS):
-            arch.beam(at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]), lat, 3.4, 3.6)                 # bottom chord, the arch proper
+            a, b = at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]); cut = unit(b - a) * SOCKET
+            arch.beam(a + cut * (i == 0), b - cut * (i == PANELS - 1), lat, 3.4, 3.6)                       # bottom chord, the arch proper
             arch.beam(at(s[i], t, top[i]), at(s[i + 1], t, top[i + 1]), lat, 2.6, 2.4)                 # top chord
             o, n_ = (i, i + 1) if s[i] < 0 else (i + 1, i)                                              # diagonals fall toward the crown,
             arch.beam(at(s[o], t, top[o]), at(s[n_], t, bot[n_]), lat, 1.4, 1.1)                       # top chord outboard to bottom inboard
+        for e in (-1, 1): arch.beam(at(e * half, t, END_STRUT), at(e * s[-4], t, bot[-4]), lat, 0.8, 0.8)    # end panels' strut
         for i in range(PANELS + 1):
-            arch.beam(at(s[i], t, bot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                         # verticals
+            arch.beam(at(s[i], t, foot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                        # verticals
             if bot[i] > DECK + 3: arch.beam(at(s[i], t, DECK - 1), at(s[i], t, bot[i]), lat, 0.7, 0.7)  # hangers
         arch.beam(at(-half, t, HINGE - 2), at(-half, t, HINGE + 1), lat, 4.5, 4.5); arch.beam(at(half, t, HINGE - 2), at(half, t, HINGE + 1), lat, 4.5, 4.5)
-        for e in (-1, 1): arch.beam(at(e * half, t, END_STRUT), at(e * s[-4], t, bot[-4]), lat, 0.8, 0.8)    # end panels' strut
     for i in range(PANELS + 1):                                                                         # wind bracing between the trusses
-        for z in (top, bot):
+        for z in (top, foot + (foot - bot)):                                                            # at the ends, clear of the knuckles
             arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i], TRUSS_GAP / 2, z[i]), ax, 1.0, 1.2)
             if i < PANELS: arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i + 1], TRUSS_GAP / 2, z[i + 1]), UP, 0.8, 0.6)
     # deck steel between the pylons: a cross girder at every panel point and an edge girder each side
