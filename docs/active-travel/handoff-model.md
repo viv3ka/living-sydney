@@ -33,12 +33,14 @@ Round twenty-one is built on the branch, nothing baked. `bake26`'s `parameters.j
 "fewer" than the survey and the kilometres' words now take the two seeds' means, the kilometres by a fourth step in a
 bake's chain: seed 2 written again from its cached loads, without `--parameters`. A class of its own for a counted site
 takes its tidal, daylight and children from the kept class nearest its counted hours, and its weather word too, but for
-a site in a park, garden or reserve, which takes recreation's (the orchestrator's amendment). On `bake26`'s loads every
-site takes the same base and word on both seeds; against `bake26`'s seed 1, 135 of Melbourne's 183 such classes and 76
-of Sydney's 114 take another base or word, 61 and 52 another word, and the park rule touches 32 sites in Melbourne and 5
-in Sydney. `platform_shape` refuses a platform it cannot read, naming the station; the middle's reader says only the
-metropolitan trains' feed gives platform codes; the report's clause scale is to four places. `parameters.json` differs
-from `bake26`'s in three source strings.
+a site in a park, garden or reserve, which takes recreation's (the orchestrator's amendment) and never shares a class
+with a site that is not; a riding site on a drive through ten hectares of parkland is in the park (the orchestrator's
+decisions). On `bake26`'s loads every site takes the same base, word and class on both seeds, and every site its class
+holds; against `bake26`'s seed 1, 135 of Melbourne's 183 such classes and 76 of Sydney's 114 take another base or word,
+60 and 52 another word, and the park rule touches 34 sites in Melbourne and 5 in Sydney; against 5f7fb01 the decisions
+change the class of 8 of Melbourne's riding sites, 3 of them the word, and nothing in Sydney. `platform_shape` refuses a
+platform it cannot read, naming the station; the middle's reader says only the metropolitan trains' feed gives platform
+codes; the report's clause scale is to four places. `parameters.json` differs from `bake26`'s in three source strings.
 
 The rule for an entry holding two feeds (plan 45b5b76) is measured on `bake26`'s loads, nothing built. Melbourne's
 riders split by feed, its counts giving each train's mode; Sydney's do not, Transport for NSW counting each shared
@@ -537,29 +539,66 @@ Measured on `bake26`'s loads as before (`d42/measure43.sh`, `d42/py/base43.py`, 
 and 5 of Sydney's 114. On both seeds every counted site is in a park or not alike (217 in Melbourne, 114 in Sydney),
 every waiting site takes the same word (210, 114), and every class of its own the same base, word and park (183, 114).
 
-Two cases the rule does not settle:
+Two cases the rule did not settle, which the orchestrator decided (plan f1841c9), since riding's holiday multipliers
+make them matter (a commute class 0.25 on a public holiday, a recreation class 1.37):
 
 - **A group joining a park and a street.** Melbourne's classes are used up, so sites whose counts are alike share a
-  class, which takes its first waiting member's base and word. Two groups join a riding site in a park with one that is
-  not: Royal Park's three count lines with Exhibition Street's (cycle lane, road, cycle lane), and Princes Walk's path
-  with Yarra Promenade West's. Each group's first member is the park's, so Exhibition Street and Yarra Promenade West
-  take recreation's row, against "every other site takes the word from the nearest class"; giving such a group the
-  nearest class's word instead would take recreation from Royal Park's and Princes Walk's riders. For riding the row
-  changes no rain multiplier (0.79 light, 0.54 heavy in every row) and no runners, only wind (recreation 0.71 to 0.84,
-  commute 0.79 to 0.89) and holidays (recreation 1.37, commute 0.25). Built: the first member's.
+  class, which takes its first waiting member's base and word. Two groups joined a riding site in a park with one that
+  was not: Royal Park's three count lines with one of Exhibition Street's two sites of three count lines (the one on two
+  cycleways), and Princes Walk's path with Yarra Promenade West's; the first member was the park's, so the street's site
+  took recreation. Decided: a counted site in a park never shares a class with one that is not.
 - **A riding site on a drive through a park.** Boathouse Drive's two riding sites lie on the drive's carriageway in
-  Alexandra Gardens, links that only riding uses, which the rule never takes; the one with two count lines leaves
-  recreation for commute, the one with three keeps recreation from its nearest class. The rule's drive test applied to a
-  riding link on the carriageway itself would take both. Not built.
+  Alexandra Gardens, links that only riding uses, which the rule never took; the one with two count lines left
+  recreation for commute. Decided: a riding site on a drive through ten hectares of parkland or more is in a park, by
+  walking's drive test applied to the riding link on the carriageway.
 
-Every counted site the park rule touches, with the park its links lie in (the area's name in N's layers; "park" where
-the area has none), its share of links in a park, the nearest class and its word, the word it now takes, and its word
-on `bake26`'s seed 1:
+**3, decided (0b5a81e, a3574d6).** `groups_of` joins the closest pairs of one mode and one kind, in a park or not
+(0b5a81e). `leisure.ride_drives` applies the drive test to the riding links on the carriageway, a street or a lane not
+in a tunnel: the link's middle and both ends in one parkland of ten hectares or more (the parks with the gaps between
+them closed), and the nearest carriageway within 25 m of its middle in that parkland too; `model.sites_in_parks` adds
+those links for riding, from the bake's layers through `leisure.drives`, cached (a3574d6). Walking's drive test moved
+into `leisure.on_drives` and `leisure.parklands`, which both modes use; walking's park mask is the same link for link as
+5f7fb01's code gives and as `bake26`'s cache holds, 101,307 links in Melbourne and 62,779 in Sydney (`d44/drives44.out`,
+`d44/py/drives44.py`). 10,179 riding links (467 km) lie on such drives in Melbourne, through Royal Park, Albert Park,
+the Dandenong Ranges and others, and 7,211 (417 km) in Sydney, through Lane Cove National Park, Callan Park, Centennial
+Park and others; they count only where a counted site lies, at Boathouse Drive's two sites; Sydney's counts are of
+people on foot alone.
 
-*Melbourne* (32 sites; the nearest class is not recreation at 26)
+Measured on `bake26`'s loads as before (`d44/measure44.sh`, `d44/py/base44.py`, read by `d44/py/base44report.py`, at
+a3574d6, against the records of 5f7fb01; 380 and 346 s a seed in Melbourne, 196 and 180 s in Sydney, with other work
+running). The classes hold every site: Melbourne's 210 waiting sites take its 183 classes of their own, the room, and
+none is tied, as at 5f7fb01; Sydney's 114 take 114, as before. The two groups split, and two other pairs join instead,
+each the next closest whose class holds both. Against 5f7fb01 the decisions change the class of 8 of Melbourne's riding
+sites and the word of 3, alike on both seeds, and nothing in Sydney; every one of the 8 takes its other fields from
+`ride.commute.05`, before and now. Boathouse Drive's site of three count lines comes into the park with recreation
+already its word. On both seeds every site takes the same park, word, base and class (210 in Melbourne, 114 in Sydney).
+
+| site (Melbourne, riding) | in a park | 5f7fb01: word, shared with | now: word, shared with |
+|---|---|---|---|
+| Boathouse Dr, 2 count lines (road, path) | yes, by the drive (was no) | commute, alone | recreation, alone |
+| Royal Park, 3 count lines (path, path, path) | yes | recreation, with Exhibition St (cycleways) | recreation, alone |
+| Exhibition St, 3 count lines (cycle lane, road, cycle lane), on two cycleways | no | recreation, with Royal Park | commute, alone |
+| Princes Walk, path | yes | recreation, with Yarra Promenade West | recreation, alone |
+| Yarra Promenade West, Path | no | recreation, with Princes Walk | commute, with Southbank Promenade |
+| Southbank Promenade | no | commute, alone | commute, with Yarra Promenade West |
+| Exhibition St, 3 count lines (cycle lane, road, cycle lane), on two lanes | no | commute, alone | commute, with Rathdowne St |
+| Rathdowne St, 6 count lines (path, cycle lane, road, road, cycle lane, path) | no | commute, alone | commute, with Exhibition St (lanes) |
+
+For the three whose word changes the browser reads riding's rows: Boathouse Drive's two count lines take recreation's
+wind (0.71, 0.84 for 0.79, 0.89) and holidays (1.37 for 0.25), and Exhibition Street's site on the cycleways and Yarra
+Promenade West take commute's in turn; riding's rain multipliers are the same in every row, and runners are walking's
+alone.
+
+Every counted site the park rule touches as decided (a3574d6; `d44/base44-parks.md`), with the park its links lie in
+(the area's name in N's layers; "park" where the area has none), its share of links in a park, the nearest class and its
+word, the word it now takes, and its word on `bake26`'s seed 1:
+
+*Melbourne* (34 sites; the nearest class is not recreation at 27)
 
 | site | mode | park | share of links | nearest class (word) | word now | bake26 seed 1 |
 |---|---|---|---|---|---|---|
+| Boathouse Dr, 2 count lines (road, path) | ride | Alexandra Gardens | 1.00 | ride.commute.05 (commute) | recreation | recreation |
+| Boathouse Dr, 3 count lines (road, path, road) | ride | Alexandra Gardens | 1.00 | ride.recreation.16 (recreation) | recreation | recreation |
 | ICR Trail, 4 count lines (path, path, path, path) | ride | Princes Park | 0.50 | ride.commute.05 (commute) | recreation | commute |
 | Princes Walk, path | ride | Birrarung Marr | 1.00 | ride.commute.05 (commute) | recreation | commute |
 | Royal Park, 3 count lines (path, path, path) | ride | Royal Park | 1.00 | ride.commute.05 (commute) | recreation | commute |
@@ -605,11 +644,10 @@ on `bake26`'s seed 1:
 
 Every waiting site that leaves recreation, its word on `bake26`'s seed 1, without being in a park:
 
-*Melbourne* (6)
+*Melbourne* (5)
 
 | site | mode | bake26 seed 1 base (word) | nearest class (word) | word now | links in a park area |
 |---|---|---|---|---|---|
-| Boathouse Dr, 2 count lines (road, path) | ride | ride.recreation.02 (recreation) | ride.commute.05 (commute) | commute | 2 of 2: Alexandra Gardens |
 | Macaulay St, 2 count lines (cycle lane, road) | ride | ride.recreation.10 (recreation) | ride.commute.05 (commute) | commute | 0 of 2: – |
 | Spencer St, 2 count lines (road, road) | ride | ride.recreation.16 (recreation) | ride.commute.08 (commute) | commute | 0 of 2: – |
 | Swanston St, 2 count lines (road, cycle lane) | ride | ride.recreation.22 (recreation) | ride.commute.05 (commute) | commute | 0 of 2: – |
@@ -622,14 +660,14 @@ Every waiting site that leaves recreation, its word on `bake26`'s seed 1, withou
 |---|---|---|---|---|---|
 | Princess Highway, Between Goodsell and May Street | walk | walk.recreation.12 (recreation) | walk.commute.08 (commute) | commute | 0 of 2: – |
 
-Against `bake26`'s seed 1, with the park rule, 135 of Melbourne's 183 classes of their own take another base or word, 61
-another word (walking: utility to commute 24, utility to recreation 12, commute to utility 10, commute to recreation 3,
-recreation to utility 2; riding: commute to recreation 4, utility to commute 3, recreation to commute 3), and 76 of
-Sydney's 114, 52 another word (utility to commute 34, commute to utility 14, utility to recreation 2, commute to
-recreation 1, recreation to commute 1). What a visitor's browser then reads, over both cities: 82 walking classes move
-between commute and utility, and change only their runners' share (58 from 0.02 to 0.03, 24 from 0.03 to 0.02); 18 take
-recreation's rain multipliers (0.87, 0.58, 0.41 for 0.93, 0.77, 0.65) and runners (0.12 for 0.02 or 0.03); 3 leave it.
-The table that closes this section gives every class that takes another base or word.
+Against `bake26`'s seed 1, with the park rule as decided, 135 of Melbourne's 183 classes of their own take another base
+or word, 60 another word (walking: utility to commute 24, utility to recreation 12, commute to utility 10, commute to
+recreation 3, recreation to utility 2; riding: commute to recreation 4, utility to commute 3, recreation to commute 2),
+and 76 of Sydney's 114, 52 another word (utility to commute 34, commute to utility 14, utility to recreation 2, commute
+to recreation 1, recreation to commute 1). What a visitor's browser then reads, over both cities: 82 walking classes
+move between commute and utility, and change only their runners' share (58 from 0.02 to 0.03, 24 from 0.03 to 0.02); 18
+take recreation's rain multipliers (0.87, 0.58, 0.41 for 0.93, 0.77, 0.65) and runners (0.12 for 0.02 or 0.03); 3 leave
+it. The table that closes this section gives every class that takes another base or word.
 
 **4. The middle's reader says what it reads (ae8199e).** The timetable's regional feed (folder 1 of `ptv-gtfs.zip`) has
 no `platform_code` column, so every platform's middle in Melbourne is the metropolitan trains' (750 coded stops of
@@ -658,20 +696,23 @@ survey and the kilometres' words are judged; lastBake the figure that last judge
 (digest ace653cfef28 on both): the branch's inputs digests are those `bake26`'s seeds recorded (Melbourne 88742e82a66b,
 Sydney 93e7ccc46d42). `validate.ts` passes the file.
 
-**The tests.** 341 pass from a `git archive` of ef5702a, the last code commit (`d42/suite-amend.out`): the twelve of
-`RoundTwentyOne` are new, and the pins that read the branch's figures now read `bake26`'s. Each item's tests failed on
-the commit before it: item 1's pins on d554345 (`red21-1.out`), item 5's on d0580ad (`red21-5.out`), item 6's on f154e0f
-(`red21-6.out`), item 4's on 4ad491a (`red21-4.out`), the median's on ae8199e (`red21-2m.out`), and item 3's and the
-kilometres' on f808f54 (`red21-3.out`, `red21-2km.out`), and the park rule's on d1593f7 (`red21-park.out`). Item 3 gave
-two older tests of `observe` a Table's sites, which it now reads for each site's source and name.
+**The tests.** 343 pass from a `git archive` of a3574d6, the last code commit (`d42/suite-dec2.out`), and 342 from
+0b5a81e (`d42/suite-dec1.out`): the fourteen of `RoundTwentyOne` are new, and the pins that read the branch's figures
+now read `bake26`'s. Each item's tests failed on the commit before it: item 1's pins on d554345 (`red21-1.out`), item
+5's on d0580ad (`red21-5.out`), item 6's on f154e0f (`red21-6.out`), item 4's on 4ad491a (`red21-4.out`), the median's
+on ae8199e (`red21-2m.out`), item 3's and the kilometres' on f808f54 (`red21-3.out`, `red21-2km.out`), the park rule's
+on d1593f7 (`red21-park.out`), and the decisions' two on 5f7fb01 (`red21-park2.out`), each running two seeds. Item 3
+gave two older tests of `observe` a Table's sites, which it now reads for each site's source and name.
 
-**The classes that take another base or word** (item 3 as amended; `d42/base43-table.md`; the rain multipliers and the
-runners' share by `bake26`'s word, then by the word each now takes where they differ; runners are walking's alone; a
-class whose site is in a park takes recreation's row).
+**The classes that take another base or word** (item 3 as amended and decided; `d44/base44-table.md`, from
+`d44/py/base44table.py`; the rain multipliers and the runners' share by `bake26`'s word, then by the word each now takes
+where they differ; runners are walking's alone; a class whose site is in a park takes recreation's row). A class is
+matched to `bake26`'s by the waiting site it was found for: keeping parks apart moves the keys `ride.counted.170` to
+`ride.counted.180`, and the key `bake26` gave that site's class follows where it differs.
 
 **Melbourne.** 135 of 183 classes of their own take another base or word; the weather word commute → recreation 7;
-commute → utility 10; recreation → commute 3; recreation → utility 2; utility → commute 27; utility → recreation 12;
-unchanged in 74.
+commute → utility 10; recreation → commute 2; recreation → utility 2; utility → commute 27; utility → recreation 12;
+unchanged in 75.
 
 | class | counted site | base, bake26 seed 1 | base, new | rain multipliers (walking: 0.1–0.5, 0.5–2, over 2 mm an hour; riding: light, heavy) | runners |
 |---|---|---|---|---|---|
@@ -802,14 +843,14 @@ unchanged in 74.
 | ride.counted.156 | Royal Park, 3 count lines (path, path, path) | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
 | ride.counted.157 | ICR Trail, 4 count lines (path, path, path, path) | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
 | ride.counted.158 | Princes Walk, path | ride.commute.05 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
-| ride.counted.160 | Boathouse Dr, 2 count lines (road, path) | ride.recreation.02 | ride.commute.05 | 0.79, 0.54 | – |
-| ride.counted.161 | Boathouse Dr, 3 count lines (road, path, road) | ride.recreation.02 | ride.recreation.16 | 0.79, 0.54 | – |
+| ride.counted.160 | Boathouse Dr, 2 count lines (road, path) | ride.recreation.02 | ride.commute.05 (in a park: recreation) | 0.79, 0.54 | – |
+| ride.counted.161 | Boathouse Dr, 3 count lines (road, path, road) | ride.recreation.02 | ride.recreation.16 (in a park: recreation) | 0.79, 0.54 | – |
 | ride.counted.166 | Spencer St, 2 count lines (road, road) | ride.recreation.16 | ride.commute.08 | 0.79, 0.54 | – |
 | ride.counted.168 | Macaulay St, 2 count lines (cycle lane, road) | ride.recreation.10 | ride.commute.05 | 0.79, 0.54 | – |
 | ride.counted.169 | Stubbs St, road | ride.utility.03 | ride.commute.05 | 0.79, 0.54 | – |
-| ride.counted.172 | Elizabeth St, 2 count lines (path, road) | ride.utility.19 | ride.commute.05 | 0.79, 0.54 | – |
-| ride.counted.178 | Cycle Ln | ride.commute.08 | ride.recreation.18 | 0.79, 0.54 | – |
-| ride.counted.179 | Domain Rd, 2 count lines (path, road) | ride.recreation.16 | ride.recreation.15 | 0.79, 0.54 | – |
+| ride.counted.173 (bake26: ride.counted.172) | Elizabeth St, 2 count lines (path, road) | ride.utility.19 | ride.commute.05 | 0.79, 0.54 | – |
+| ride.counted.179 (bake26: ride.counted.178) | Cycle Ln | ride.commute.08 | ride.recreation.18 | 0.79, 0.54 | – |
+| ride.counted.180 (bake26: ride.counted.179) | Domain Rd, 2 count lines (path, road) | ride.recreation.16 | ride.recreation.15 | 0.79, 0.54 | – |
 
 **Sydney.** 76 of 114 classes of their own take another base or word; the weather word commute → recreation 1; commute →
 utility 14; recreation → commute 1; utility → commute 34; utility → recreation 2; unchanged in 24.
