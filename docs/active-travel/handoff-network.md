@@ -8508,3 +8508,116 @@ or, where the map gives the station no such node, from the middle of its stop ar
     the train stations come from.
   - In city14 its two platforms are no station's, and it has no doors. Mending the list is S's.
 - No open station inside the bake is missing from Sydney's list among these five.
+
+### Round 28, after: which feed each platform line serves (a question; nothing baked)
+
+On bake26, Martin Place's riders were priced from all three of its platform lines, so the metro's entrances took 89% of
+its walks. The orchestrator decided that a rider is priced from the platforms of the line it rides, and from all of them
+where the platforms cannot be told apart. The question: does the map tell each platform line in stations.json apart by
+line or mode, at every station S gives two or more feeds?
+
+There are 21 such stations, with 111 lines in city14:
+- Sydney, 6: Bankstown, Central, Chatswood, Epping, Martin Place and Sydenham, each with `tfnsw-trains` and
+  `tfnsw-metro`.
+- Melbourne, 15, each with `tv-gtfsr-vline` and `tv-gtfsr-metro-train`.
+
+Each line was matched to the map's platform it draws; all 111 lie within 0.07 m of one. Four sources were read for each:
+- **(a) the platform's own tags:** in Sydney, `subway=yes` or `train=yes`; in Melbourne, `operator` and `network`. No
+  listed platform carries `route_ref`.
+- **(b) the route relations that hold the platform.**
+- **(c) the stop positions numbered as the platform,** and the routes that hold them. A stop position counts if its
+  `local_ref` (or a short `ref`) is one of the platform's numbers and it lies within 30 m.
+- **(d) the tracks beside it,** within 3 m. These take no account of level.
+
+The rule: a line takes the feeds of the routes in (b) and (c). Services of neither feed are left out: Journey Beyond,
+Vintage Rail, the XPT, the Overland and trams. Where the routes are silent, the line takes its own tags (a); where
+those are silent too, the tracks (d). Where (b) and (c) both name feeds (51 lines), they never disagree.
+
+#### Sydney: the stop positions tell every line apart
+
+The platforms themselves hold almost no routes; only Central's 1 and 12 are in intercity routes. The stop positions
+numbered as each platform carry the mode, `subway=yes` or `train=yes`. Route relations hold them: `route=subway`
+(Sydney Metro, M1), or `route=train` (Sydney Trains T1 to T9, or NSW TrainLink). That decides all 38 lines: 27 trains
+only, 9 metro only, and 2 both.
+
+| station | trains | metro |
+|---|---|---|
+| Bankstown | Platform 1 (w442149251), Platform 2 (w442149252) | 3 (w1283580001), 4 (w1054191499) |
+| Central | Platforms 1 to 14, one line each; 16 & 17, 18 & 19, 20 & 21, 22 & 23 (r6015388 to r6015391); 24 & 25 (w132688026): 19 lines | 26 & 27 (w1247517846) |
+| Chatswood | both lines | both lines |
+| Epping | Platform 1/2 (w273204526), Platform 3 (w307855229) | Platform 5 (r15340152), Platform 6 (r15340153) |
+| Martin Place | 1;2 (w1509660587) | 3 (w1243180119), 4 (w1243180118) |
+| Sydenham | 3 (w172324381), 4;5 (w47415711), 6 (w327071005) | 1 (w327071006), 2 (w327071007) |
+
+- **Own tags alone would mislead.** Epping's 5 and 6 are tagged `train=yes`, but their stop positions are M1's and
+  they lie at level -2. Ten lines carry no mode at all: Bankstown 1 and 2, Central 16 to 25, and Sydenham 1, 4;5 and 6.
+- **The tracks are no guide underground.** In plan, Martin Place's metro platforms (level -5) lie over the Eastern
+  Suburbs tracks, and Epping's lie under the Main North.
+- **Chatswood: the map draws each island as one outline, with a trains face and a metro face.**
+  - On "Platforms 1 & 2" (r6613542), stop 1 is the trains' (T1, T9, Central Coast) and stop 2 is M1's.
+  - On "Platforms 3 & 4" (r6613543), stop 4 is the trains' and stop 3 is M1's.
+  - So each line serves both feeds, and pricing by line leaves Chatswood as it is.
+  - The faces can be told apart by the track beside each: `railway=subway` on one side, `railway=rail` on the other,
+    each with its stop position. Using that would mean splitting an outline into faces in the field, a change of form.
+
+#### Melbourne: the route relations tell most lines apart
+
+The platforms themselves sit in route relations: `PTV - Metropolitan Trains`, against `PTV - Regional Trains` or
+`V/Line`. Routes hold 65 of the 73 lines, and the stop positions agree on every one of the 50 lines where both are read.
+Of the other eight:
+- **Own tags decide 7.** Broadmeadows 3, Essendon 1, Flinders Street 12 and 13, Southern Cross "3A, 3B, 4A & 4B" and
+  "8S", and Werribee 3.
+- **The tracks alone decide 1:** Flinders Street's "Platform 14" (w292444942). Its `local_ref=1` and
+  `gtfs:stop_id=11212` copy Platform 1's.
+
+| station | V/Line only | both | metro only |
+|---|---|---|---|
+| Berwick | | Platforms 1 & 2 (one island, one line) | |
+| Broadmeadows | 3 (own tags; its stop position is the XPT's) | 1, 2 | |
+| Caulfield | | 3, 4 | 1, 2 |
+| Clayton | | Platforms 1 & 2 (one line) | |
+| Craigieburn | | 1, 2 | |
+| Dandenong | | Platforms 1 & 2, 3 | |
+| Essendon | | 1 (own tags), 2, 3 | |
+| Flinders Street | | 7, 10 | 1, 2, 3, 4, 5, 6, 8, 9, 12 and 13 (own tags), 14 (tracks) |
+| Footscray | 3, 4 | | 1, 2, 5, 6 |
+| North Melbourne | | 3, 4 | 1, 2, 5, 6 |
+| Richmond | 5, 6 | | 1, 2, 3, 4, 7, 8, 9, 10 |
+| Southern Cross | "1, 2A & 2B", "5A, 5B, 6A & 6B", "15A, 15B, 16A & 16B", "3A, 3B, 4A & 4B" and "8S" (own tags) | "7A, 7B, 8A & 8B" | 9, 10, 11, 12, 13, 14 |
+| Sunshine | 3, 4 | | 1, 2 |
+| Watergardens | none | | 1, 2, 3 |
+| Werribee | none | | 1, 2, 3 (3 by own tags) |
+
+Platforms are named here by their `name` tags. At Flinders Street several `local_ref`s disagree with the names: "Platform
+10" has 13, "8" has 9, "3" has 2, and "14" has 1. The routes holding those platforms settle them all the same.
+
+- **The map ties a line to one feed only at 8 of the 15 stations:** Broadmeadows, Caulfield, Flinders Street,
+  Footscray, North Melbourne, Richmond, Southern Cross and Sunshine.
+  - At Southern Cross, "7A, 7B, 8A & 8B" is Metro's only through the Flemington Racecourse routes (RCE).
+- **At five, every line serves both feeds,** so pricing by line changes nothing: Berwick, Clayton, Craigieburn,
+  Dandenong and Essendon.
+- **At two, the map ties no line to V/Line:** Watergardens and Werribee. No V/Line route has a stop or platform within
+  300 m of either. Under the rule, their V/Line riders stay priced from all lines.
+- **Own tags disagree with the routes on 13 lines, and the rule follows the routes:**
+  - routes add V/Line to Broadmeadows 1 and 2, Craigieburn 1 and 2, Flinders Street 10, and North Melbourne 3 and 4;
+  - routes give V/Line alone to Footscray 3, where the tags say Metro;
+  - routes drop V/Line from Caulfield 2 and Sunshine 1 and 2;
+  - routes drop Metro from Richmond 5 and 6.
+
+#### Platforms the map leaves ambiguous
+
+- No line is left without a feed in either city.
+- **Lines that serve both feeds:**
+  - Sydney: Chatswood's two islands.
+  - Melbourne: 18 lines, all of the five stations above and some lines at four others.
+- **Feeds with no platform:** V/Line at Watergardens and Werribee.
+- **Weakest ties:** the 7 Melbourne lines decided by own tags, and Flinders Street's "Platform 14" by the tracks.
+
+`gtfs:stop_id` is on 15 of Sydney's 38 lines (Central 1 to 14 and Epping 3) and 32 of Melbourne's 73. At Flinders
+Street (12204, 11212) and Richmond (12260), two lines share one id. S's feeds keep no stop ids per feed: Sydney's give
+the station id, and Melbourne's two feeds list the same ids. So these tags do not tie a line to a feed as S stands.
+
+Scratch (`$SP/n29/`):
+- `ask29.py` reads the map;
+- `cls29.py` gives each line its sources, in `cls-<city>.md`;
+- `ver29.py` applies the rule, in `ver-<city>.md`.
