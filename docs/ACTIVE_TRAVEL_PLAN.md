@@ -3673,6 +3673,29 @@ state made afresh, and it is N's byte for byte: 22,497 files in Sydney and 18,18
   - Sent as one file at 3:16 am: `scratchpad/sheets-walking/walking-sheets-bake28.html`.
 - **Still before any deploy:** the review of bake28 and the deploy checks. Walking goes live only on her verdict.
 
+**Bake28 reviewed and merged** (12 December 2026, 3:41 am). The reviewer's round r23 (`review-m3/r23/findings-round23.txt`):
+merge yes, and fit to deploy once Viveka's verdict is in. Nothing found blocks by the freeze's rule. Every station with
+riders has a walk (216 of 216 in Melbourne, 253 of 253 in Sydney, on both seeds), and no link inside a station's gates
+carries a volume. The two seeds' pages are the same in every string.
+
+I reran the top three here, and each gives the reviewer's output line for line:
+- check_write and validate.ts on all four writes;
+- the figures from the tiles: Melbourne 1.6025 and 2.053 times the survey's kilometres, Sydney 0.7915 and 1.6115;
+- Sydney's platform walkways left outside the gates.
+
+M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch list gains:
+- **Platform walkways outside the gates carry walks:** 704 links at 113 Melbourne stations and 1,135 at 93 Sydney
+  stations, which a walkway is marked paid only where a node it joins already was.
+  - Central's Platforms 22 and 23 carry 15,592 a weekday. These are Chalmers Street's light rail riders, who join the
+    walkway, so that stop's cause on the list is the walkway, not a corridor.
+  - Hallam and Oakleigh are through-walks by short joins a storey apart.
+- **Corridors the night rule must reach beyond centres:** 37 and 35 corridor links have no place (Pitt Street Mall
+  19,971 a weekday), and the corridors of places of kind "building" carry 7,909 and 3,707 people-km a weekday.
+- **School buildings' corridors carry walking:** 14 in Melbourne and 6 in Sydney; St Leonard's College's Middle School
+  carries 974 a weekday.
+- **Melbourne's "2.1 times" stands 0.13% past its turn,** so a rebake may turn it back to "twice".
+- One corridor tagged `access=no` is walked, and 113 corridor links may be ridden, at most seven riders a weekday.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
