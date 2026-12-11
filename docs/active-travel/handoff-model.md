@@ -29,6 +29,19 @@ the record.
 
 ## In short
 
+The rule for an entry holding two feeds (plan 45b5b76) is measured on `bake26`'s loads, nothing built. Melbourne's
+riders split by feed, its counts giving each train's mode; Sydney's do not, Transport for NSW counting each shared
+station's gates once and the ROAM giving only loads in bands of twenty. Each line's platforms are the ROAM's in Sydney;
+in Melbourne Metro's are its timetable's and V/Line's are marked by hand as the platforms no Metro train calls at.
+Chatswood's island platforms each serve both feeds, and nine of Melbourne's fifteen entries have no platform apart, so
+neither changes. At Martin Place the doors nearer the metro's platforms take 92.8% of the walks on `bake26`, 69.4% with
+every rider priced from the trains' platforms and 97.5% from the metro's, and Elizabeth Street between King and Market
+Streets, counted at 9,056, carries 17,335, 25,020 and 17,910; Central, Epping, Sydenham and Bankstown are already at the
+trains' end. In Melbourne the rule moves no door more than 9.7 points, at Footscray, and the count at Southern Cross
+Station from 20,051 to 22,229 against 16,771. Flinders Street's Platform 14 carries `local_ref=1` and is marked as
+Platform 1's. No open source gives the purpose of trips into the City of Sydney; at Melbourne's work share, borrowed,
+Sydney's figure would read 0.994 walks a person counted once, against 0.794, and 1.372 at the bound.
+
 `bake26` writes d899c1c (round twenty) on N's fourteenth network, both seeds afresh in both cities; every write passes
 the review's check, `validate.ts` passes each `movement.json` and each `parameters.json` the runs wrote, and
 `city14-pristine` is N's `city14` to the byte. Melbourne's seeds find 1.534 and 1.539 walks a person, and the kept 1.6
@@ -382,6 +395,347 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## An entry holding two feeds: the rule measured on `bake26`'s loads (plan 45b5b76)
+
+The orchestrator's decision of 11 December (plan 45b5b76): where one entry holds more than one feed, its walks split by
+the feed they arrive by, and each feed's riders are priced from that feed's platforms; where the platforms cannot be
+told apart, from all of them, as now. Measured before anything is built, on `bake26`'s loads: `city14`, seed 1,
+`bake26`'s decays held (Melbourne 2.378, Sydney 1.861 a km), in a measure root (scratch `d41`: `mroot`, a git archive of
+d899c1c with its model folder cloned, and `city14-m41-<city>`, `city14-pristine` cloned). The scripts are
+`d41/py/melfeeds41.py`, `plat41.py`, `osmplat41.py`, `roam41.py`, `measure41.py` and `rate41.py`; the branch's code is
+unchanged.
+
+**The entries.** Six of Sydney's hold the trains and the metro: Bankstown, Central, Chatswood, Epping, Martin Place and
+Sydenham. Fifteen of Melbourne's hold V/Line and Metro Trains: Berwick, Broadmeadows, Caulfield, Clayton, Craigieburn,
+Dandenong, Essendon, Flinders Street, Footscray, North Melbourne, Richmond, Southern Cross, Sunshine, Watergardens and
+Werribee.
+
+**Whether the riders split by feed.** Melbourne's do. S's station figures come from the Train Service Passenger Counts
+(2024-25), which give every train's mode, so each entry's weekday boardings and alightings split by feed. A change
+between V/Line and Metro Trains is counted on both trains, as the station's figure counts it before S's street share.
+
+| entry | V/Line a weekday | Metro Trains a weekday | V/Line's share | Metro's trains call at |
+|---|---:|---:|---:|---|
+| Southern Cross | 53,057 | 133,731 | 28.4% | 9, 10, 11, 12, 13, 14 |
+| Sunshine | 2,956 | 8,518 | 25.8% | 1, 2 |
+| Footscray | 7,398 | 25,163 | 22.7% | 1, 2, 5, 6 |
+| Broadmeadows | 423 | 5,370 | 7.3% | 1, 2 |
+| Dandenong | 521 | 13,238 | 3.8% | 1, 2, 3 |
+| Clayton | 195 | 9,896 | 1.9% | 1, 2 |
+| North Melbourne | 314 | 28,167 | 1.1% | 1, 2, 3, 4, 5, 6 |
+| Craigieburn | 56 | 9,417 | 0.6% | 1, 2 |
+| Essendon | 51 | 8,474 | 0.6% | 2, 3 |
+| Caulfield | 151 | 25,312 | 0.6% | 1, 2, 3, 4 |
+| Watergardens | 43 | 8,892 | 0.5% | 1, 2, 3 |
+| Richmond | 349 | 72,308 | 0.5% | 1, 2, 3, 4, 7, 8, 9, 10 |
+| Berwick | 23 | 6,826 | 0.3% | 1, 2 |
+| Flinders Street | 896 | 306,145 | 0.3% | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13 |
+| Werribee | 0 | 6,936 | 0.0% | 1, 2, 3 |
+
+Sydney's do not. S's figure for each of the six is Transport for NSW's entries and exits, which list each as one station
+of the type "Metro Shared". Opal Patronage counts the metro's taps under "Train", by region. The Opal sample weeks of
+2020 give no metro of their own. The Rail Opal Assignment Model's open file (ROAM) gives each trip's load at each
+platform, by card type, in bands of twenty, and nobody on or off. Its documentation says that the assignment models are
+"the only way we can split Metro and Train trips" (Transport for NSW, ROAM documentation, 2024). Read for each line's
+changes in load at the station over 23 to 27 November 2026, the ROAM gives the metro 47% of Martin Place's exchange if a
+load is the load on departure and 57% if on arrival, and 54% or 73% of Epping's. Each card type's band adds at least
+ten, so a trip carries 160 to 365 on average at its first and last stops, and neither reading holds. The changes would
+also count the people changing between lines inside the gates, who never reach the street. What would split them: the
+Opal journeys the models assign to services, counted at each station by the line of the leg that begins or ends there
+(Transport for NSW makes them; the open file gives loads only), or entries and exits by gate line where a feed has gates
+of its own, as Martin Place's metro has.
+
+**Each feed's platforms.** Each line of `city14`'s `platforms` was paired with the map's platform by N's readers (the
+way or relation of the station's own stop area within 0.2 m, `plat41.py`, imported with bytecode off over N's extract);
+Footscray's two lines and Werribee's three that no stop area holds, by the map's platform ways at 0.1 m
+(`osmplat41.py`).
+
+In Sydney each line's platforms are the ROAM's (`ACT_STOP_NODE` by `SERVICE_LINE`, 24 November 2026), matched to the
+map's `ref`:
+
+| entry | the trains' platforms (their lines in `platforms`) | the metro's |
+|---|---|---|
+| Martin Place | 1;2 (line 2) | 3 (line 1), 4 (line 0), level -5 |
+| Central | 1 to 14 and 16 to 25 (the other 19 lines) | 26;27 (line 10) |
+| Epping | 1;2 (line 0), 3 (line 1) | 5 (line 2), 6 (line 3) |
+| Sydenham | 3 (line 1), 4;5 (line 0), 6 (line 2) | 1 (line 3), 2 (line 4) |
+| Bankstown | 1 (line 0), 2 (line 1) | 3 (line 3), 4 (line 2) |
+| Chatswood | 1 and 4 | 2 and 3 |
+
+Chatswood's two island platforms each hold a face of each feed (1;2 is line 1, 3;4 line 0), so its platforms cannot be
+told apart and its riders stay priced from both.
+
+In Melbourne, Metro Trains' platforms are those its timetable's trips call at (December 2026, S's unpacked timetable,
+folder 2). V/Line's trips call at each station's own stop, which names no platform, so V/Line's are marked by hand: the
+station's platforms no Metro train calls at, and where there are none, Metro's, the two sharing them. Six entries have
+platforms no Metro train calls at:
+
+| entry | Metro's (lines) | V/Line's, by hand (lines) |
+|---|---|---|
+| Southern Cross | 9 to 14 (lines 0, 11, 6, 10, 1, 9) | 1 to 8, 8S, 15 and 16 (lines 2, 3, 5, 7, 4, 8) |
+| Footscray | 1, 2, 5, 6 (lines 2, 4, 5, 0) | 3, 4 (lines 1, 3) |
+| Sunshine | 1, 2 (lines 1, 3) | 3, 4 (lines 0, 2) |
+| Broadmeadows | 1, 2 (lines 0, 1) | 3 (line 2) |
+| Essendon | 2, 3 (lines 0, 2) | 1 (line 1) |
+| Richmond | 1 to 4 and 7 to 10 (lines 0, 9, 1, 8, 3, 5, 2, 6) | 5, 6 (lines 7, 4) |
+
+At the other nine Metro's trains call at every platform `city14` lists, and nothing changes. Flinders Street's timetable
+names Platforms 1 to 10, 12 and 13; the map's Platform 14 (w292444942, the platform city14 added) carries `local_ref=1`,
+so it is marked as Platform 1's. Whether it is Platform 1's east end is N's question: were it a platform of its own that
+no Metro train calls at, the rule would price Metro's riders without it, and the door under the clocks would lie 19.5 m
+from the platforms, not 3.3 m. At Broadmeadows the Seymour line's V/Line trains may stop on Metro's platforms 1 and 2;
+the mark gives all its V/Line riders Platform 3, which moves 415 walks.
+
+**How it was laid.** The walks to and from trains (walk.rail) were laid three times over the entries whose feeds'
+platforms differ, every other stop's riders set to none: R0 priced as `bake26` prices them, from every platform; R1 the
+first feed's riders (the trains', or Metro's) priced from that feed's platforms; R2 the second feed's (the metro's, or
+V/Line's) from its own. Each entry's walks owe nothing to another's: R0 gives `bake26`'s share at every door of the
+eleven entries, and the sites read `bake26`'s cached load as its report does, within 0.5 walks in Sydney and 2.9 in
+Melbourne. In Melbourne R1 lays Metro's share of each entry's riders and R2 V/Line's, so R1 and R2 together are the
+rule. Sydney's riders cannot be split, so R1 lays all of each entry's riders as the trains' and R2 all as the metro's:
+the rule lies between them, each door's share and each site's model moving in proportion to the metro's share of the
+riders. At each count within 600 m of an entry's point the model under the rule is `bake26`'s less R0's riders plus the
+new riders, walk.rail's scale being one in every band; the walks to and from trains are in brackets. The decays are
+held: laid under the rule, the mean walk from Sydney's five entries rises from 0.695 km in R0 to 0.710 km in R1 and
+0.750 km in R2 (the load's first column), and a bake would find the decay afresh.
+
+**What moves.** At Martin Place, `bake26` sends 92.8% of the walks out by the doors nearer the metro's platforms than
+the trains': the metro's three added entrances, Elizabeth Street's exit 6 and the Martin Place door. Priced all from the
+trains' platforms, those doors take 69.4%, and Elizabeth Street's exits 5 and 6 take 31.2%; priced all from the metro's,
+they take 97.5%. Elizabeth Street between King and Market Streets, counted at 9,056, carries 17,335 on `bake26`, 25,020
+at the trains' end and 17,910 at the metro's; Martin Place between Castlereagh and Pitt Streets, counted at 62,960,
+carries 27,297, 30,800 and 27,377. At Central, Epping and Sydenham every door lies nearer the trains' platforms, so
+`bake26` is the trains' end, as it is at Bankstown within a fifth of a point; the metro's riders priced from Central's
+Platforms 26 and 27 move from the Elizabeth Street stairs (21.8% to 1.7%) and Pitt Street (10.9% to 0.9%) to the
+Elizabeth Street ramp (1.3% to 18.1%) and the Eddy Avenue lift (0.1% to 5.8%), and Bankstown's from the City Plaza path
+(53.7% to 25.9%) and the door 16 m from the trains' platforms (46.1% to 0.2%) to the door 21 m from the metro's (0.2% to
+73.8%). Epping and Sydenham move by less than four points at any door, and no count lies within 600 m of either, of
+Bankstown, or of Melbourne's entries but Southern Cross. In Melbourne the rule moves Southern Cross's Collins Street
+door from 13.9% to 16.2% and the footbridge door from 2.1% to 3.9%, Metro's platforms 9 to 14 lying south of V/Line's 1
+to 8, towards Collins Street; the count at Southern Cross Station (16,771) goes from 20,051 to 22,229, and the Southern
+Cross Bridge path (17,033) from 34,205 to 33,912. Footscray's Irving Street doors move by up to 9.7 points, and the rest
+by under four.
+
+### Sydney: each door's share and the counts within 600 m, at the rule's two ends
+
+**Martin Place Station** (200030), 74,189 walks a weekday on `bake26`: trains 1;2 (line 2); metro 3 (line 1), 4 (line
+0).
+
+| door | node key | metres from every platform | from the trains' | from the metro's | bake26 | R0 | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Castlereagh Street South (added in city14) | 606570409 | 14 m | 71 m | 14 m | 48.3% | 48.3% | 28.1% | 48.8% |
+| Hunter Street (added in city14) | 1275921255 | 8 m | 156 m | 8 m | 29.8% | 29.8% | 19.1% | 30.0% |
+| Elizabeth St stairs exit 5 | 1226217457 | 0 m | 0 m | 37 m | 0.8% | 0.8% | 17.0% | 0.0% |
+| Elizabeth St stairs exit 6 | 466087977 | 14 m | 37 m | 14 m | 3.8% | 3.8% | 14.2% | 6.8% |
+| Hunter Street (added in city14) | 484651037 | 8 m | 146 m | 8 m | 11.0% | 11.0% | 2.5% | 11.2% |
+| Macquarie St stairs exit 1 | 1035427871 | 6 m | 6 m | 102 m | 5.6% | 5.6% | 7.6% | 2.1% |
+| Martin Place | 273917248 | 19 m | 65 m | 19 m | 0.0% | 0.0% | 5.4% | 0.8% |
+| Phillip St lift exit 4 | 541647686 | 1 m | 1 m | 85 m | 0.5% | 0.5% | 4.8% | 0.4% |
+| Phillip St stairs exit 2 | 1879301156 | 6 m | 6 m | 87 m | 0.2% | 0.2% | 1.1% | 0.0% |
+
+| count within 600 m | metres | count | bake26 (the walks to and from trains) | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|
+| Martin Place, Between Castlereagh Street and Pitt Street | 127 | 62,960 | 27,297 (10,598) | 30,800 (14,101) | 27,377 (10,678) |
+| Elizabeth Street, Between King Street and Market Street | 208 | 9,056 | 17,335 (7,189) | 25,020 (14,874) | 17,910 (7,764) |
+| Martin Place, Between Pitt Street and George Street | 259 | 52,864 | 40,762 (14,527) | 44,028 (17,793) | 40,555 (14,320) |
+| Bent Street, South side, between Macquarie Street and Phillip Street | 284 | 6,070 | 6,859 (1,961) | 6,859 (1,961) | 6,859 (1,961) |
+| King Street, Between George Street and Pitt Street Mall | 309 | 25,686 | 43,353 (13,652) | 43,257 (13,556) | 43,383 (13,682) |
+| George Street, Intersection of George Street and Wynyard Street | 325 | 34,284 | 60,785 (20,736) | 63,784 (23,735) | 60,778 (20,729) |
+| George Street, Between Martin Place and King Street | 329 | 55,592 | 49,441 (14,529) | 49,476 (14,564) | 49,274 (14,362) |
+| Pitt Street Mall, Between King Street and Market Street | 345 | 50,835 | 38,509 (18,796) | 38,509 (18,796) | 37,967 (18,254) |
+| George Street, Between Martin Place and Hunter Street | 354 | 64,353 | 42,131 (13,934) | 42,275 (14,078) | 42,131 (13,934) |
+| St James Road, North side, between Hospital Road and Macquarie Street | 380 | 6,045 | 1,928 (824) | 1,953 (849) | 1,911 (807) |
+| George Street, Between King Street and Market Street | 398 | 56,796 | 53,726 (18,823) | 53,738 (18,835) | 53,544 (18,641) |
+| York Street, Between Barrack Street and King Street | 428 | 14,046 | 33,106 (21,429) | 33,106 (21,429) | 32,962 (21,285) |
+| George Street, Between Bond Street and Curtin Place | 433 | 49,142 | 48,227 (19,895) | 47,965 (19,633) | 48,247 (19,915) |
+| Market Street, Between George Street and Pitt Street | 437 | 48,760 | 29,720 (6,124) | 29,857 (6,261) | 29,750 (6,154) |
+| Margaret Street, Between George Street and Carrington Street | 446 | 22,569 | 27,785 (11,603) | 25,749 (9,567) | 27,822 (11,640) |
+| Elizabeth Street, Between Market Street and Park Street | 463 | 9,298 | 4,791 (2,524) | 5,402 (3,135) | 4,913 (2,646) |
+| Bridge Street, Between Loftus Street and Pitt Street | 469 | 8,122 | 6,538 (914) | 6,538 (914) | 6,538 (914) |
+| Bridge Street, Between George Street and Pitt Street | 499 | 12,538 | 27,917 (11,122) | 27,917 (11,122) | 27,917 (11,122) |
+| Market Street, Between York Street and George Street | 502 | 30,761 | 11,511 (2,361) | 11,566 (2,416) | 11,516 (2,366) |
+| Erskine Street, Between Clarence Street and Kent Street | 552 | 10,647 | 41,837 (15,946) | 44,217 (18,326) | 41,860 (15,969) |
+| George Street, Between Market Street and Park Street | 554 | 59,966 | 40,339 (19,169) | 40,342 (19,172) | 40,136 (18,966) |
+| Hyde Park, Near corner of Park Street and Elizabeth Street | 577 | 3,784 | 910 (189) | 910 (189) | 911 (190) |
+| Young Street, Between Alfred Street and Bridge Street | 579 | 16,846 | 27,793 (20,403) | 27,785 (20,395) | 27,794 (20,404) |
+
+**Central Station** (200060), 173,101 walks a weekday on `bake26`: metro 26;27 (line 10); trains 1-14, 16-25 (the other
+19 lines).
+
+| door | node key | metres from every platform | from the trains' | from the metro's | bake26 | R0 | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lee St path exit 7 | 1589477097 | 38 m | 38 m | 164 m | 24.4% | 24.4% | 24.4% | 23.8% |
+| Elizabeth St stairs | 1372576870 | 13 m | 13 m | 126 m | 21.8% | 21.8% | 21.8% | 1.7% |
+| Eddy Ave escalators | 2027908001 | 53 m | 53 m | 182 m | 19.4% | 19.4% | 19.4% | 18.9% |
+| Elizabeth St ramp exit 4 | 1308767310 | 36 m | 36 m | 122 m | 1.3% | 1.3% | 1.3% | 18.1% |
+| Chalmers St stairs exit 6 | 1849780952 | 22 m | 22 m | 106 m | 12.6% | 12.6% | 12.6% | 13.8% |
+| Eddy Ave stairs | 1172166746 | 60 m | 60 m | 189 m | 7.6% | 7.6% | 7.6% | 11.3% |
+| Pitt St path exit 1 | 1596664069 | 21 m | 21 m | 165 m | 10.9% | 10.9% | 10.9% | 0.9% |
+| Eddy Ave lift exit 3 | 1819933154 | 8 m | 8 m | 38 m | 0.1% | 0.1% | 0.1% | 5.8% |
+| (unnamed) | 2071327673 | 15 m | 15 m | 114 m | 0.9% | 0.9% | 0.9% | 2.9% |
+| Eddy Ave escalators exit 3 | 537554147 | 29 m | 29 m | 68 m | 0.0% | 0.0% | 0.0% | 1.9% |
+| (unnamed) | 1022358031 | 14 m | 14 m | 113 m | 0.9% | 0.9% | 0.9% | 0.9% |
+| Eddy Ave stairs exit 3 | 222725031 | 40 m | 40 m | 85 m | 0.0% | 0.0% | 0.0% | 0.0% |
+
+| count within 600 m | metres | count | bake26 (the walks to and from trains) | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|
+| Chalmers Street, Intersection of Chalmers Street and  Devonshire Street | 224 | 13,245 | 19,020 (11,796) | 19,020 (11,796) | 20,123 (12,899) |
+| Railway Square, Between Quay Street and Harris Street | 254 | 46,996 | 42,631 (21,761) | 42,631 (21,761) | 42,229 (21,359) |
+| Foveaux Street, Between Terry Street and Elizabeth Street | 264 | 22,050 | 27,269 (12,009) | 27,272 (12,012) | 28,018 (12,758) |
+| George Street, Between Barlow Street and Hay Street | 425 | 39,009 | 47,920 (27,146) | 47,920 (27,146) | 46,054 (25,280) |
+| Hay Street, Between Parker Lane and Parker Street | 448 | 12,495 | 12,121 (16) | 12,121 (16) | 12,121 (16) |
+| Prince Alfred Park, Along main pedestrian path by tennis courts | 461 | 4,608 | 7,429 (5,836) | 7,429 (5,836) | 7,949 (6,356) |
+| George Street, Between Goulburn Street and Campbell Street | 574 | 50,958 | 50,472 (18,750) | 50,457 (18,735) | 50,149 (18,427) |
+
+**Epping Station** (212110), 28,622 walks a weekday on `bake26`: trains 1;2 (line 0), 3 (line 1); metro 5 (line 2), 6
+(line 3).
+
+| door | node key | metres from every platform | from the trains' | from the metro's | bake26 | R0 | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Langston Pl path | 1966943741 | 12 m | 12 m | 30 m | 53.9% | 53.9% | 53.9% | 53.4% |
+| Beecroft Rd lift | 1071699872 | 31 m | 31 m | 41 m | 25.5% | 25.5% | 25.5% | 29.1% |
+| Beecroft Rd stairs | 656044660 | 31 m | 31 m | 32 m | 13.4% | 13.4% | 13.4% | 14.2% |
+| Beecroft Rd lift | 1512721705 | 8 m | 8 m | 30 m | 5.9% | 5.9% | 5.9% | 2.0% |
+| Beecroft Rd stairs | 1139356795 | 0 m | 0 m | 2 m | 1.3% | 1.3% | 1.3% | 1.3% |
+
+No count within 600 m.
+
+**Sydenham Station** (204420), 32,451 walks a weekday on `bake26`: trains 4;5 (line 0), 3 (line 1), 6 (line 2); metro 1
+(line 3), 2 (line 4).
+
+| door | node key | metres from every platform | from the trains' | from the metro's | bake26 | R0 | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Gleeson Ave path | 1311958743 | 4 m | 4 m | 11 m | 68.7% | 68.7% | 68.7% | 71.2% |
+| (unnamed) | 2078025935 | 2 m | 2 m | 45 m | 31.3% | 31.3% | 31.3% | 28.8% |
+
+No count within 600 m.
+
+**Bankstown Station** (220010), 7,752 walks a weekday on `bake26`: trains 1 (line 0), 2 (line 1); metro 4 (line 2), 3
+(line 3).
+
+| door | node key | metres from every platform | from the trains' | from the metro's | bake26 | R0 | all priced from the trains' | all from the metro's |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (unnamed) | 936472697 | 21 m | 33 m | 21 m | 0.2% | 0.2% | 0.0% | 73.8% |
+| Bankstown City Plza path | 1240198012 | 9 m | 9 m | 167 m | 53.7% | 53.7% | 53.7% | 25.9% |
+| (unnamed) | 1504228380 | 16 m | 16 m | 38 m | 46.1% | 46.1% | 46.2% | 0.2% |
+
+No count within 600 m.
+
+### Melbourne: each door's share and the counts within 600 m, under the rule
+
+**Southern Cross Station** (vic:rail:SSS), 97,576 walks a weekday on `bake26`: Metro 9-14 (lines 0, 11, 6, 10, 1, 9);
+V/Line 1-8, 8S, 15-16 (lines 2, 3, 5, 7, 4, 8).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (69,860) | V/Line's (27,716) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Spencer St | 1613259870 | 52 m | 106 m | 52 m | 27.0% | 27.0% | 27.2% | 27.1% | 27.2% |
+| Docklands Stadium | 1087145958 | 7 m | 46 m | 7 m | 21.7% | 21.7% | 21.2% | 21.8% | 21.4% |
+| Collins St | 1284721096 | 25 m | 25 m | 30 m | 13.9% | 13.9% | 17.3% | 13.5% | 16.2% |
+| Bourke St | 2077957592 | 61 m | 151 m | 61 m | 12.9% | 12.9% | 11.5% | 12.9% | 11.9% |
+| Spencer St | 1216753914 | 35 m | 121 m | 35 m | 7.5% | 7.5% | 6.6% | 7.5% | 6.8% |
+| Bourke St | 947718032 | 57 m | 143 m | 57 m | 6.1% | 6.1% | 5.8% | 6.1% | 5.9% |
+| Bourke Street Footbridge (added in city14) | 1486614007 | 1 m | 40 m | 1 m | 2.1% | 2.1% | 4.7% | 2.1% | 3.9% |
+| Spencer St | 430967682 | 41 m | 126 m | 41 m | 2.7% | 2.7% | 0.1% | 2.7% | 0.9% |
+| Spencer St | 1893005198 | 56 m | 141 m | 56 m | 2.4% | 2.4% | 2.3% | 2.4% | 2.3% |
+| Spencer St | 1293541928 | 46 m | 132 m | 46 m | 2.4% | 2.4% | 2.2% | 2.4% | 2.3% |
+| Collins St | 1629974719 | 14 m | 18 m | 14 m | 1.2% | 1.2% | 1.0% | 1.5% | 1.2% |
+
+| count within 600 m | metres | count | bake26 (the walks to and from trains) | the rule |
+|---|---:|---:|---:|---:|
+| Spencer St-Collins St (North) | 153 | 25,339 | 17,359 (11,582) | 17,567 (11,790) |
+| I-Hub Southern Cross Station - Bourke Street Entrance - South | 157 | 11,287 | 9,710 (592) | 9,710 (592) |
+| Spencer St-Collins St (South) | 161 | 9,928 | 14,623 (7,244) | 14,604 (7,225) |
+| I-Hub Southern Cross Station - Bourke Street Entrance - North | 192 | 11,795 | 8,582 (563) | 8,582 (563) |
+| Southern Cross Station | 201 | 16,771 | 20,051 (12,514) | 22,229 (14,692) |
+| Bourke St - Spencer St (North) | 212 | 16,366 | 10,220 (6,007) | 10,044 (5,831) |
+| Southern Cross Bridge, path | 237 | 17,033 | 34,205 (20,728) | 33,912 (20,435) |
+| 163 King Street | 357 | 7,338 | 4,833 (259) | 4,833 (259) |
+| I-Hub Southern Cross Station - Lonsdale Street Entrance - South | 375 | 16,075 | 8,023 (3,554) | 7,820 (3,351) |
+| Mounted on Toilet - Spencer Street, Batman Park | 420 | 7,307 | 9,152 (2,607) | 9,134 (2,589) |
+| I-Hub Corner of King Street and Flinders Street (2-6 King) | 452 | 3,536 | 7,338 (801) | 7,336 (799) |
+| Victoria Point | 499 | 2,491 | 5,872 (2,006) | 5,790 (1,924) |
+| Awning of Nationwide Parking 474 Flinders Street | 512 | 4,581 | 6,603 (4,104) | 6,602 (4,103) |
+| COM Pole 2353 - Towards the city, NAB Building | 587 | 2,307 | 8,320 (1,732) | 8,266 (1,678) |
+| Docklands, path | 591 | 292 | 577 (0) | 601 (24) |
+
+**Footscray Station** (vic:rail:FSY), 28,590 walks a weekday on `bake26`: Metro 1 (line 2), 2 (4), 5 (5), 6 (0); V/Line
+3 (line 1), 4 (line 3).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (22,094) | V/Line's (6,496) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Irving St | 125700268 | 28 m | 28 m | 36 m | 18.7% | 18.7% | 34.9% | 6.3% | 28.4% |
+| Irving St | 22759177 | 12 m | 12 m | 33 m | 29.4% | 29.4% | 29.5% | 29.0% | 29.4% |
+| Irving St | 1662029564 | 34 m | 60 m | 34 m | 13.6% | 13.6% | 0.0% | 27.3% | 6.2% |
+| McNab Ave | 659130797 | 7 m | 23 m | 7 m | 12.0% | 12.0% | 9.2% | 13.2% | 10.1% |
+| Hyde St | 256672332 | 31 m | 31 m | 72 m | 10.8% | 10.8% | 10.9% | 11.9% | 11.1% |
+| Hyde St | 1628591846 | 5 m | 5 m | 50 m | 9.0% | 9.0% | 9.0% | 6.0% | 8.3% |
+| Irving St | 1451939772 | 17 m | 17 m | 35 m | 4.2% | 4.2% | 4.2% | 3.9% | 4.1% |
+| McNab Ave | 1368081168 | 3 m | 15 m | 3 m | 1.0% | 1.0% | 1.0% | 1.0% | 1.0% |
+| Hyde St | 1880459242 | 9 m | 9 m | 45 m | 1.0% | 1.0% | 1.0% | 1.0% | 1.0% |
+| Irving St | 1752964897 | 18 m | 18 m | 35 m | 0.3% | 0.3% | 0.3% | 0.4% | 0.4% |
+
+No count within 600 m.
+
+**Sunshine Station** (vic:rail:SUN), 10,113 walks a weekday on `bake26`: Metro 1 (line 1), 2 (3); V/Line 3 (line 0), 4
+(line 2).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (7,508) | V/Line's (2,605) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| City Pl | 1597363556 | 14 m | 20 m | 14 m | 36.8% | 36.8% | 36.3% | 38.8% | 36.9% |
+| Station Pl | 1805198405 | 22 m | 22 m | 40 m | 36.0% | 36.0% | 36.4% | 34.5% | 35.9% |
+| Station Pl | 1466866843 | 27 m | 27 m | 45 m | 15.4% | 15.4% | 15.5% | 15.1% | 15.4% |
+| Station Pl | 669816126 | 34 m | 34 m | 52 m | 11.3% | 11.3% | 11.4% | 11.1% | 11.3% |
+| City Pl | 2045360401 | 5 m | 24 m | 5 m | 0.3% | 0.3% | 0.3% | 0.3% | 0.3% |
+| Station Pl | 190472229 | 30 m | 30 m | 48 m | 0.2% | 0.2% | 0.2% | 0.2% | 0.2% |
+
+No count within 600 m.
+
+**Broadmeadows Station** (vic:rail:BMS), 5,684 walks a weekday on `bake26`: Metro 1 (line 0), 2 (1); V/Line 3 (line 2).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (5,269) | V/Line's (415) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Railway Cres | 1073958406 | 5 m | 20 m | 5 m | 29.7% | 29.7% | 25.5% | 31.0% | 25.9% |
+| Railway Cres | 48311859 | 19 m | 19 m | 32 m | 27.0% | 27.0% | 30.8% | 28.7% | 30.6% |
+| Pascoe Vale Rd | 897647194 | 32 m | 32 m | 60 m | 20.7% | 20.7% | 21.0% | 21.5% | 21.0% |
+| Pascoe Vale Rd | 1393630789 | 15 m | 15 m | 49 m | 18.8% | 18.8% | 19.0% | 15.3% | 18.7% |
+| Pascoe Vale Rd | 1935832320 | 32 m | 32 m | 60 m | 3.7% | 3.7% | 3.8% | 3.5% | 3.7% |
+
+No count within 600 m.
+
+**Essendon Station** (vic:rail:ESD), 8,465 walks a weekday on `bake26`: Metro 2 (line 0), 3 (2); V/Line 1 (line 1).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (8,415) | V/Line's (50) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Russell St | 1618763868 | 3 m | 18 m | 3 m | 26.9% | 26.9% | 25.0% | 44.9% | 25.1% |
+| Rose St | 541771651 | 12 m | 12 m | 36 m | 30.7% | 30.7% | 32.7% | 12.6% | 32.6% |
+| Russell St | 1135654163 | 10 m | 25 m | 10 m | 25.4% | 25.4% | 24.8% | 26.2% | 24.8% |
+| Rose St | 767329407 | 11 m | 11 m | 35 m | 17.0% | 17.0% | 17.5% | 16.2% | 17.5% |
+
+No count within 600 m.
+
+**Richmond Station** (vic:rail:RMD), 24,792 walks a weekday on `bake26`: Metro 1-4, 7-10 (lines 0, 9, 1, 8, 3, 5, 2, 6);
+V/Line 5 (line 7), 6 (line 4).
+
+| door | node key | metres from every platform | from Metro's | from V/Line's | bake26 | R0 | Metro's riders (24,672) | V/Line's (119) | the rule |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Swan St | 582240729 | 73 m | 73 m | 87 m | 41.8% | 41.8% | 41.8% | 40.3% | 41.7% |
+| Stewart St | 1730014036 | 12 m | 12 m | 35 m | 36.8% | 36.8% | 36.8% | 20.4% | 36.7% |
+| Stewart St | 216150893 | 45 m | 45 m | 55 m | 5.3% | 5.3% | 5.3% | 23.4% | 5.4% |
+| Swan St | 1796513576 | 50 m | 50 m | 72 m | 16.2% | 16.2% | 16.2% | 15.9% | 16.2% |
+
+No count within 600 m.
+
+### Sydney's commuters counted twice
+
+No open source gives the purpose of the people set down in the City of Sydney. The Household Travel Survey's published
+tables (2020/21 to 2024/25) give journeys by purpose for the residents of Greater Sydney, of each LGA and of each SA3,
+by any mode, and its unit records are not open. Where Sydney's scale holds in full on `bake26` (1,540 cells), 1,768,662
+people are present on a weekday: jobs 576,681 (33%), people set down 744,740 (42%) and visits 447,241 (25%), and the
+figure reads 0.794 walks a person (0.782 on seed 2). Were every person set down already a job or a visit, the bound, it
+would read 1.372 (1.350). At Melbourne's share, VISTA's 47.8% of the people set down in the City of Melbourne going to
+work, borrowed and not Sydney's, 355,765 would be counted twice, 20.1% of those present, and the figure would read 0.994
+(0.979) (`d41/rate41.out`).
 
 ## `bake26-city14`: round twenty on N's fourteenth network
 
