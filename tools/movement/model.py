@@ -620,7 +620,7 @@ def inputs_version(city, root=None):
 GEO_FILES = ('osm/layers.pkl', 'osm/city.osm.pbf', 'overture/water.parquet')
 # what of a component's load the report gives: a rail component's stations joined by the 400 m rule, those priced from their
 # point and each station's split among its doors (round nineteen, items 1 and 2) among them
-LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'doorsLeftOut', 'fromPoint', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
+LOAD_KEYS = ('origins', 'trips', 'lost', 'unjoined', 'withoutDoors', 'doorsLeftOut', 'fromPoint', 'fromMiddle', 'doorsOnFragments', 'doors', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor',
              'indoorCell', 'rate')
 DL_FILES = ('ends/LGA_2021_AUST_GDA2020_SHP.zip',)
 ENDS_FILES = ('.npy', '.npz', '.csv')       # in .geo/CITY/movement, with grid.json: what Ends and Stops read (trips.py)
@@ -711,27 +711,32 @@ def sentence_figure(city, rate, inp, move, record=True):
     own figures where both are recorded on this network and city with this code, else this seed's own), whether the figure
     found lies beyond the kept one (`beyondKept`), whether this run judged the kept figure (`judged`) and the figure the
     words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's own figure is
-    recorded. Only the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it
+    recorded, with its centre scale. The clause on where fewer are about is judged on the scale beside them (`clauseScale`):
+    the mean of the first two seeds' centre scales where both are recorded for this bake, else this seed's own (round
+    twenty, item 3: the orchestrator's decision on the review of bake25, 11 December 2026). Only the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it
     (kept_figure), and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the
     kept figure, None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the
     caller: returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
     pulls together (round fifteen, mend 4)."""
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
-    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']
+    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']; scale = rate.get('scale')
     bake = figure_bake(inp, city); seed = int(getattr(inp, 'seed', Ld.SEED))
-    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED) if move else Pm.figure_seeds(city, root)
-    pair = [float(seeds[str(q)]['figure']) for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
-    two = len(pair) == len(PARAMETER_SEEDS)
+    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED, scale=scale) if move else Pm.figure_seeds(city, root)
+    match = [seeds[str(q)] for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
+    pair = [float(s['figure']) for s in match]; scales = [s.get('centreScale') for s in match]
+    two = len(pair) == len(PARAMETER_SEEDS); both = two and all(x is not None for x in scales)
     found = float(np.mean(pair)) if two else float(own)
     judged = bool(move and two)          # only the second seed's run can complete the pair: the first begins it afresh
     figure, beyond = kept_figure(found, kept)
     written = figure if judged else (float(kept) if kept is not None else None)
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
-                  'written': written, 'beyondKept': beyond, 'judged': judged}
+                  'written': written, 'beyondKept': beyond, 'judged': judged,
+                  'clauseScale': float(np.mean(scales)) if both else scale,
+                  'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale"}
 
     def put():
-        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED)
+        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED, scale=scale)
         if judged:
             Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
             N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
@@ -760,12 +765,13 @@ def centre_words(m, city):
     leaves the centre out or the report lacks a figure."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
+    c = (m.get('centreRate') or {}).get('clauseScale') or s          # the clause's scale: the seeds' mean, as the figure (round twenty, item 3)
     cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = (m.get('km') or {}).get('ratio')
     if not s or not where or x is None: return None
     laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
-    shift = f"it lays {'fewer' if s > 1 else 'more'} where fewer are about, and " if s >= CLEAR_OF_ONE - 1e-9 or s <= 1 / CLEAR_OF_ONE + 1e-9 else ''
+    shift = f"it lays {'fewer' if c > 1 else 'more'} where fewer are about, and " if c >= CLEAR_OF_ONE - 1e-9 or c <= 1 / CLEAR_OF_ONE + 1e-9 else ''
     a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
          f"streets, the counts find {more} people on foot than {survey} records, and the model lays {rate_words(x)}; "
          f"{shift}where fewer are about than on any street it was fitted to, the rate is an assumption.")

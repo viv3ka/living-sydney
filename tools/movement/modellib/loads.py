@@ -11,6 +11,7 @@ the week turns round.
 """
 import hashlib, json, os, time
 import numpy as np
+import shapely
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
@@ -434,7 +435,7 @@ def _stop_attach(inp, comp, idx):
 def stop_joins(inp, cls, xy, idx=None):
     """Where stops of a class at `xy` join the walking network: a train station's or a wharf's own doors, the nodes the bake
     lists for its entry (station_doors; `idx`, the stops' indices into inp.stops, names them), whatever their distance or
-    level (round nineteen, item 1), each costing the walk from the station's platforms to it (door_price); one without them,
+    level (round nineteen, item 1), each costing the walk from the station's platforms to it (door_price, door_from); one without them,
     the marked nodes within 400 m, at any level (round fifteen, mend 2), each free; a tram or bus stop, its marked nodes
     within 40 m with a link out of a tunnel (attach_marked), each free; else as a cell joins nearby."""
     G = inp.graph('walk'); net = inp.net
@@ -447,30 +448,102 @@ def stop_joins(inp, cls, xy, idx=None):
     if not own: return res
     nodes, cost = res; K = max([nodes.shape[1]] + [len(n) for _, n in own])
     nodes = np.pad(nodes, ((0, 0), (0, K - nodes.shape[1])), constant_values=-1); cost = np.pad(cost, ((0, 0), (0, K - cost.shape[1])), constant_values=np.inf)
-    mids = door_middles(inp)
+    frm = door_from(inp); frag = getattr(inp, '_fragments', None)
+    if frag is None: frag = inp._fragments = {}
     for r, n in own:
         nn, cc = (a[0] for a in G.attach_marked(xy[r:r + 1], n, np.inf, k=K, fallback=fb, any_level=True, **kw))
         door = (nn >= 0) & np.isin(nn, n)
-        nodes[r], cost[r] = nn, np.where(door, door_price(net, np.maximum(nn, 0), mids.get(int(idx[r]), xy[r])), cc)
+        nodes[r], cost[r] = nn, np.where(door, door_price(net, np.maximum(nn, 0), frm.get(int(idx[r]), ('point', xy[r]))[1]), cc)
+        frag[int(idx[r])] = (np.sort(n[~np.isin(n, nn)]), not door.any())      # the doors passed over off the pool, and whether it fell back
     return nodes, cost
 
 
-DOORS = 'priced1'   # a station's riders leave by its doors (round nineteen, item 1), each priced from the platforms (item 2)
-DOOR_DETOUR = 1.0 + A.NOISE     # the detour ratio (reach.betweenness.detour, Sevtsuk, Basu and Chancey 2021)
+def fragments(inp, idx):
+    """Each rail stop among `idx` with doors (station_doors): (the doors the joins passed over, lying off the main piece and
+    the place the stop's own nearest node lies on, whether the stop fell back to the nearest nodes of those, having no door
+    left), as stop_joins found them: {stop index: (nodes, fellBack)}."""
+    d = station_doors(inp); idx = [int(i) for i in np.asarray(idx, np.int64) if int(i) in d]
+    todo = [i for i in idx if i not in (getattr(inp, '_fragments', None) or {})]
+    if todo: stop_joins(inp, 'rail', inp.stops.xy[todo], np.array(todo, np.int64))
+    return {i: inp._fragments[i] for i in idx}
 
 
-def door_price(net, nodes, middle):
-    """What leaving by each door costs a station's rider (round nineteen, item 2: the orchestrator's decision on its measure,
-    11 December 2026): the straight line from the platforms' middle to the door times the detour ratio, in metres of
-    level walking, as any join is. On bake24's loads it sent 31% of Flinders Street's walks out by the main entrance under
-    the clocks, where every door free had sent them by whichever lay nearest each destination."""
-    m = np.asarray(middle, float)
-    return DOOR_DETOUR * np.hypot(net.nx[nodes] - m[0], net.ny[nodes] - m[1])
+def doors_on_fragments(inp, idx):
+    """The rail stops among `idx` with a listed door passed over for lying off the main piece and their own place (round
+    twenty, item 4: the orchestrator's decision on the review of bake25, 11 December 2026; Box Hill's one door lay on a
+    fragment and its walks began at three ordinary nodes beside it): {stop id: {name, listed (its doors outside the gates),
+    lost (how many were passed over), doors (their node keys), fellBack (whether it joined the nearest nodes, as a cell
+    does, having no door left)}}."""
+    S = inp.stops; d = station_doors(inp); key = np.asarray(inp.net.nkey)
+    return {str(S.id[i]): {'name': str(S.name[i]), 'listed': int(len(d[i])), 'lost': int(len(n)), 'doors': sorted(int(key[x]) for x in n), 'fellBack': bool(fell)}
+            for i, (n, fell) in fragments(inp, idx).items() if len(n)}
+
+
+DOORS = 'priced2'   # a station's riders leave by its doors (round nineteen, item 1), each priced from the nearest platform (round twenty, item 1)
+DOOR_FACTOR = 1.0 + A.NOISE / 2     # what a street's metre costs on an average draw: the walk inside a station neither dearer nor cheaper than the street
+PLATFORMS_FIELD = 'platforms'       # the bake's stations.json: each train station's platforms, each a list of [east, north] in the bake's metres (N's city13)
+
+
+def door_metres(net, nodes, frm):
+    """The straight line from what a station's doors are priced from (`frm`: an (x, y) point, or its platforms as one
+    shapely geometry, a door's nearest point of them) to each door `nodes`, in metres."""
+    nodes = np.asarray(nodes, np.int64)
+    if isinstance(frm, shapely.Geometry): return np.asarray(shapely.distance(shapely.points(net.nx[nodes], net.ny[nodes]), frm), float)
+    m = np.asarray(frm, float)
+    return np.hypot(net.nx[nodes] - m[0], net.ny[nodes] - m[1])
+
+
+def door_price(net, nodes, frm):
+    """What leaving by each door costs a station's rider, in metres of level walking as any join is: the straight line from
+    the nearest point of the station's platforms to the door (door_metres), riders taking the carriage nearest their way
+    out, times a street's average metre (DOOR_FACTOR; round twenty, item 1: the orchestrator's decision on the review of
+    bake25, 11 December 2026). C2's 1.15 from the platforms' middle had let no door beyond a nearer one win, Parliament's at
+    Collins and Spring Streets taking none of 49,414 walks, and had made a door above the middle nearly free, Melbourne
+    Central's La Trobe Street doors taking 29.5%."""
+    return DOOR_FACTOR * door_metres(net, nodes, frm)
+
+
+def platform_shape(platforms):
+    """A station's platforms as the bake lists them as one shapely geometry. Each is a list of [east, north] in the bake's
+    metres, the frame of the network's nodes (N's city13, to a tenth of a metre): a closed list of four or more points an
+    outline, whose area is the platform's, two or more a line (a walked way on an open platform, or the map's line), one a
+    point."""
+    parts = []
+    for pl in platforms:
+        xy = np.asarray(pl, float).reshape(-1, 2)
+        if len(xy) >= 4 and np.array_equal(xy[0], xy[-1]): parts.append(shapely.Polygon(xy))
+        elif len(xy) >= 2: parts.append(shapely.LineString(xy))
+        elif len(xy) == 1: parts.append(shapely.Point(xy[0]))
+    return shapely.union_all(parts) if parts else None
+
+
+def station_platforms(inp):
+    """Each rail stop's platforms as the bake's city/stations.json lists them for its entry (PLATFORMS_FIELD; the entry
+    station_doors reads): {stop index: [[east, north], ...] each platform}; a stop whose entry lists none is missing here."""
+    station_doors(inp)
+    return getattr(inp, '_station_platforms', {})
+
+
+def door_from(inp):
+    """What each rail stop with doors (station_doors) is priced from: {stop index: ('platforms', its platforms as one
+    geometry) where the bake lists them, else ('middle', (x, y)) where the timetable or the map gives its platforms (their
+    middle, platforms.py; read only for such a stop)}; a stop missing here is priced from its point (from_point)."""
+    got = getattr(inp, '_door_from', None)
+    if got is not None: return got
+    d = station_doors(inp); P = station_platforms(inp); out = {}
+    for i in d:
+        g = platform_shape(P[i]) if P.get(i) else None
+        if g is not None and not g.is_empty: out[i] = ('platforms', g)
+    if any(i not in out for i in d):
+        m = door_middles(inp)
+        out |= {i: ('middle', m[i]) for i in d if i not in out and i in m}
+    inp._door_from = out
+    return out
 
 
 def door_middles(inp):
     """The platforms' middle of each rail stop with doors (station_doors) whose source lists its platforms (platforms.py):
-    {stop index: (x, y)}; a stop missing here is priced from its point (from_point)."""
+    {stop index: (x, y)}; door_from takes it for a stop whose platforms the bake does not list."""
     got = getattr(inp, '_door_middles', None)
     if got is not None: return got
     d = station_doors(inp); out = {}
@@ -482,9 +555,17 @@ def door_middles(inp):
 
 
 def from_point(inp, idx):
-    """The names of the rail stops among `idx` with doors whose platforms the source lacks: priced from their point."""
-    S = inp.stops; d = station_doors(inp); m = door_middles(inp)
-    return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if int(i) in d and int(i) not in m})
+    """The names of the rail stops among `idx` with doors whose platforms neither the bake nor the source gives: priced
+    from their point."""
+    S = inp.stops; d = station_doors(inp); f = door_from(inp)
+    return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if int(i) in d and int(i) not in f})
+
+
+def from_middle(inp, idx):
+    """The names of the rail stops among `idx` with doors whose platforms the bake does not list: priced from their
+    platforms' middle (round twenty, item 1)."""
+    S = inp.stops; f = door_from(inp)
+    return sorted({str(S.name[i]) for i in np.asarray(idx, np.int64) if f.get(int(i), ('',))[0] == 'middle'})
 
 
 def s_feeds(inp):
@@ -512,28 +593,30 @@ def station_doors(inp):
     stop's doors and named (doors_left: item 5, the orchestrator's decision of 11 December 2026)."""
     got = getattr(inp, '_station_doors', None)
     if got is not None: return got
-    out = {}; left = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
-    baked = {}
+    out = {}; left = {}; plats = {}; path = os.path.join(getattr(inp, 'net_path', None) or '', 'stations.json')
+    baked = {}; lists = {}
     if getattr(inp, 'net_path', None) and os.path.exists(path):
-        with open(path, encoding='utf-8') as f: baked = {str(e['id']): [int(k) for k in e.get('nodes') or []] for e in json.load(f)}
+        with open(path, encoding='utf-8') as f: rows = json.load(f)
+        baked = {str(e['id']): [int(k) for k in e.get('nodes') or []] for e in rows}; lists = {str(e['id']): e.get(PLATFORMS_FIELD) or [] for e in rows}
     if baked:
         feeds = {}
         for s, ids in s_feeds(inp).items():
             for i in ids: feeds.setdefault(i, set()).add(s)
         S = inp.stops; G = inp.graph('walk'); walk = G.nodes; order = np.argsort(np.asarray(inp.net.nkey), kind='stable'); keys = np.asarray(inp.net.nkey)[order]
         for i in np.nonzero(np.asarray(S.cls) == 'rail')[0]:
-            sid = str(S.id[i]); e = baked.get(sid)
+            sid = str(S.id[i]); e = baked.get(sid); eid = sid
             if e is None:
                 cand = sorted(x for x in feeds.get(sid, ()) if x in baked)
-                e = baked[cand[0]] if len(cand) == 1 else None
+                e, eid = (baked[cand[0]], cand[0]) if len(cand) == 1 else (None, None)
             if not e: continue
+            if lists.get(eid): plats[int(i)] = lists[eid]
             e = np.array(sorted(set(e)), np.int64); lo, hi = np.searchsorted(keys, e, 'left'), np.searchsorted(keys, e, 'right')
             n = np.array([r[np.argmin(np.hypot(inp.net.nx[r] - S.xy[i, 0], inp.net.ny[r] - S.xy[i, 1]))] for r in (order[a:b] for a, b in zip(lo, hi)) if len(r)], np.int64)
             n = np.unique(n); gone = sorted((int(inp.net.nkey[x]), 'inside' if G.inside[x] else 'cut off') for x in n if G.inside[x] or G.cut[x])
             if gone: left[int(i)] = gone
             n = n[np.isin(n, walk) & ~G.cut[n]]
             if len(n): out[int(i)] = n
-    inp._station_doors = out; inp._doors_left = left
+    inp._station_doors = out; inp._doors_left = left; inp._station_platforms = {i: p for i, p in plats.items() if i in out}
     return out
 
 
@@ -552,29 +635,33 @@ def without_doors(inp, idx):
 
 
 def joins_key(inp, comp):
-    """What a stops component's joins rest on beyond the network and the stops: each rail stop's doors, by its id, and the
-    platforms' middle they are priced from (to a tenth of a metre; None for a stop priced from its point)."""
+    """What a stops component's joins rest on beyond the network and the stops: each rail stop's doors, by its id, and what
+    they are priced from: its platforms as the bake lists them, else their middle, each to a tenth of a metre, else None for
+    a stop priced from its point."""
     if getattr(comp, 'cls', None) != 'rail': return []
-    S = inp.stops; k = np.asarray(inp.net.nkey); m = door_middles(inp)
-    return [DOORS, DOOR_DETOUR, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n]), np.round(m[i], 1).tolist() if i in m else None]
-                                          for i, n in sorted(station_doors(inp).items())])]
+    S = inp.stops; k = np.asarray(inp.net.nkey); f = door_from(inp); P = station_platforms(inp)
+    at = lambda i: ['platforms', [np.round(np.asarray(p, float), 1).tolist() for p in P[i]]] if f.get(i, ('',))[0] == 'platforms' else \
+        ['middle', np.round(f[i][1], 1).tolist()] if i in f else None
+    return [DOORS, DOOR_FACTOR, N.digest([[str(S.id[i]), sorted(int(x) for x in k[n]), at(i)] for i, n in sorted(station_doors(inp).items())])]
 
 
 def door_split(inp, idx, firsts, columns):
     """Each rail station's walks a weekday and their split among the nodes they begin at (round nineteen, item 2: the
-    orchestrator asked the report to give it, the split moving with a few metres): {stop id: {name, walks, from (platforms,
-    point, or rule: the 400 m rule's joins), doors: [[node key, metres from the platforms' middle (or the stop's point),
-    share], ...] most first}}. `idx` the laid stops' indices into inp.stops, in the order they were laid; `firsts` assign.run's
+    orchestrator asked the report to give it, the split moving with a few metres): {stop id: {name, walks, from (platforms:
+    the nearest point of those the bake lists; middle: their middle; point; rule: the 400 m rule's joins; or nodes: the
+    nearest nodes, every door lying on a fragment, doors_on_fragments), doors: [[node key, metres from what it is priced
+    from (the stop's point for the rule's joins and the nearest nodes), share], ...] most first}}. `idx` the laid stops' indices into inp.stops, in the order they were laid; `firsts` assign.run's
     (origin, node, trips by column); `columns` the load's, a weekday's being those of the day's bands."""
-    S = inp.stops; d = station_doors(inp); m = door_middles(inp); key = np.asarray(inp.net.nkey); net = inp.net
+    S = inp.stops; d = station_doors(inp); fr = door_from(inp); key = np.asarray(inp.net.nkey); net = inp.net
+    fell = {i for i, (_, f) in fragments(inp, idx).items() if f}
     wk = np.array([1.0 if c.split('.')[0] in BANDS else 0.0 for c in columns])
     o, node, val = firsts; w = np.asarray(val, np.float64) @ wk; out = {}
     for q in np.unique(o):
         i = int(idx[q]); f = (o == q) & (w > 0); tot = float(w[f].sum())
         if tot <= 0: continue
-        at = m.get(i, S.xy[i]); ns = node[f]; ws = w[f]; od = np.lexsort((key[ns], -ws))
-        out[str(S.id[i])] = {'name': str(S.name[i]), 'walks': round(tot, 1), 'from': 'platforms' if i in m else 'point' if i in d else 'rule',
-                             'doors': [[int(key[ns[j]]), round(float(np.hypot(net.nx[ns[j]] - at[0], net.ny[ns[j]] - at[1])), 1), round(float(ws[j] / tot), 4)] for j in od]}
+        how, at = ('nodes', S.xy[i]) if i in fell else fr.get(i, ('point' if i in d else 'rule', S.xy[i])); ns = node[f]; ws = w[f]; od = np.lexsort((key[ns], -ws)); dm = door_metres(net, ns, at)
+        out[str(S.id[i])] = {'name': str(S.name[i]), 'walks': round(tot, 1), 'from': how,
+                             'doors': [[int(key[ns[j]]), round(float(dm[j]), 1), round(float(ws[j] / tot), 4)] for j in od]}
     return out
 
 
@@ -634,6 +721,11 @@ def load(inp, comp, beta=None, force=False):
             if info['doorsLeftOut']: N.log(f"{comp.key}: doors left out, inside the gates or cut off by them: " + '; '.join(f"{v['name']} {', '.join(f'{k} {w}' for k, w in v['doors'])}" for v in info['doorsLeftOut'].values()))
             info['fromPoint'] = from_point(inp, np.nonzero(sel)[0])          # item 2: their doors priced from the stop's point
             if info['fromPoint']: N.log(f"{comp.key}: doors priced from the stop's point, the source listing no platforms for them: {', '.join(info['fromPoint'])}")
+            info['doorsOnFragments'] = doors_on_fragments(inp, np.nonzero(sel)[0])     # round twenty, item 4: doors passed over off the main piece
+            if info['doorsOnFragments']: N.log(f"{comp.key}: doors on fragments, passed over: " + '; '.join(
+                f"{v['name']} {v['lost']} of {v['listed']}{', fell back to the nearest nodes' if v['fellBack'] else ''}" for v in info['doorsOnFragments'].values()))
+            info['fromMiddle'] = from_middle(inp, np.nonzero(sel)[0])        # round twenty, item 1: the bake listing no platforms for them
+            if info['fromMiddle']: N.log(f"{comp.key}: doors priced from the platforms' middle, the bake listing no platforms for them: {len(info['fromMiddle'])} stations")
         info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]
         info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
         block = 1500

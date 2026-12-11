@@ -61,10 +61,10 @@ def choices(ends_at_doors=False):
                                     'counted by the same sensor, is held out with it; a sensor moved farther counts another place, judged '
                                     'on where it stands', "the orchestrator's choice, 10 December 2026", unit='m',
                                     note=f'{M}/fit.py (SENSOR_M, near_missing)'),
-        'doorPrice': assumed({'detour': Ld.DOOR_DETOUR, 'from': "the platforms' middle", 'else': "the station's point"},
-                             'a rider who leaves a station walks first from its platforms to the door: each door the bake lists for the station costs the straight line from the middle of its platforms to the door times the detour ratio (reach.betweenness.detour), in metres of level walking as any join is, and a station whose platforms the sources lack is priced from its point; the joins of the 400 m rule, for a station the bake lists without doors, stay free. On bake24\'s loads the price sent 31% of Flinders Street\'s walks out by the main entrance under the clocks, where every door free had sent them out by whichever lay nearest each destination. Two misses are known and kept, not tuned: Flinders St (South), the station\'s front, stays near 50 of 11,514 people a weekday whatever a door costs, and the split moves with a few metres (a fifth of Flinders Street\'s walks between prices from points 21 m apart), so the report gives each station\'s split among its doors. The straight line in place of the station\'s ways and the detour ratio on it are assumed',
-                             "the orchestrator's decision on round nineteen's measure, 11 December 2026; the platforms: in Melbourne Transport Victoria's GTFS schedule (ptv-gtfs, the regional and metropolitan trains' platforms by their codes; CC BY 4.0), in Sydney OpenStreetMap's train and metro stop positions in each station's stop area (ODbL 1.0)",
-                             unit="metres of level walking a door", note=f'{M}/loads.py (DOOR_DETOUR, door_price, door_middles, door_split), platforms.py'),
+        'doorPrice': assumed({'factor': Ld.DOOR_FACTOR, 'from': "the nearest point of the station's platforms, as the bake's stations.json lists them", 'else': "the platforms' middle, else the station's point"},
+                             'a rider who leaves a station walks first from the platforms to the door, from the carriage nearest the way out: each door the bake lists for the station costs the straight line from the nearest point of its platforms, as the bake\'s stations.json lists them, to the door, times 1.075, what a street\'s metre costs on an average draw (half way along the detour ratio, reach.betweenness.detour), so that the walk inside a station is neither dearer nor cheaper than the street beside it; a station whose platforms the bake does not list is priced from their middle, and one whose platforms neither the bake nor the middles\' sources give, from its point; the joins of the 400 m rule, for a station the bake lists without doors, stay free. C2\'s price, 1.15 times the line from the platforms\' middle, never let a door beyond a nearer one win (Parliament\'s door at Collins and Spring Streets took 0% of 49,414 walks a weekday, and Collins Place (North) fell to 2,200 against 6,648 counted) and made a door above the middle nearly free (Melbourne Central\'s La Trobe Street doors took 29.5% of its walks, and La Trobe St (North) read 9,539 against 6,936). Flinders St (South), the station\'s front, stays near 50 of 11,514 people a weekday whatever a door costs, and the split moves with a few metres, so the report gives each station\'s split among its doors. The straight line in place of the station\'s ways is assumed',
+                             "the orchestrator's decision on the review of bake25, 11 December 2026, after its decision on round nineteen's measure the same day; the platforms: the bake's stations.json (workstream N, from OpenStreetMap, ODbL 1.0), and for their middle in Melbourne Transport Victoria's GTFS schedule (ptv-gtfs, the regional and metropolitan trains' platforms by their codes; CC BY 4.0), in Sydney OpenStreetMap's train and metro stop positions in each station's stop area (ODbL 1.0)",
+                             unit="metres of level walking a door", note=f'{M}/loads.py (DOOR_FACTOR, PLATFORMS_FIELD, door_price, door_from, door_middles, door_split), platforms.py'),
         'paidSides': assumed({'mark': "byte 2's bit 7, inside a station's fare gates", 'walks': 'every walk', 'ends': 'outside the gates and off the pieces they cut off'},
                              'riders begin and end their walks at doors outside a station\'s fare gates, so the walking graph leaves out every link the bake marks as inside them (byte 2\'s bit 7: behind the gates where the map\'s gates close the station, else the platform\'s walked ways), for every walk; walks that crossed a paid side go round by public ways (on bake24 Parramatta\'s paid side carried 8,367 walks a weekday, 7,670 of them bus riders, and Flinders Street\'s Elizabeth Street Subway 4,608). The main piece and the places apart are found without the marked links, a trip end joins only nodes outside them and off the pieces they cut off, and a station\'s door the bake left inside the gates or in such a piece is set aside and named in the report (doorsLeftOut). Where the map draws gates a station lacks, or misses gates it has, the paid side is assumed from the map',
                              "the orchestrator's decision on the review of bake24 and the paid sides' mark, 11 December 2026 (the contract's amendment, inside a station's fare gates; workstream N's round 25)",
@@ -224,20 +224,21 @@ def _figures(root, city, entry):
     _entry(root, 'sentenceFigure', city, entry)
 
 
-def seeds_with(city, seed, own, bake, root=N.ROOT, first=1):
-    """The seeds' own figures as record_seed would record them, parameters.json unchanged."""
+def seeds_with(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
+    """The seeds' own figures as record_seed would record them, parameters.json unchanged; each with its written form's
+    centre scale (`scale`, to four places), on whose mean the clause is judged (round twenty, item 3)."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
     seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in bake} == dict(bake)}
-    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
+    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | ({'centreScale': round(float(scale), 4)} if scale is not None else {}) | dict(bake)
     return dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
 
 
-def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
-    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) beside the city's sentence figure, the
-    kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded with the
-    same key, any other dropped. Returns the seeds recorded."""
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1, scale=None):
+    """Record a seed's own figure (`own`; `bake`: its network, city, code and inputs) and its centre scale (`scale`) beside
+    the city's sentence figure, the kept figure unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed
+    joins those recorded with the same key, any other dropped. Returns the seeds recorded."""
     old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
-    seeds = seeds_with(city, seed, own, bake, root, first)
+    seeds = seeds_with(city, seed, own, bake, root, first, scale)
     kept = old.get('value') is not None          # a city's first figure waits for the second seed as the contract's pending value (round eighteen)
     _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed' if kept else 'pending'}
              | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})
