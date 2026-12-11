@@ -103,7 +103,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         raise SystemExit(f'parameters.json records the bakes of the first two seeds ({PARAMETER_SEEDS[0]} and {PARAMETER_SEEDS[1]})')
     if parameters and seed == PARAMETER_SEEDS[0] and stage != 'fit':      # round fourteen, mend 3: its words would judge its own figure
         raise SystemExit(f'seed {PARAMETER_SEEDS[0]} with --parameters only fits (--stage fit); write it again without --parameters once seed '
-                         f'{PARAMETER_SEEDS[1]} with --parameters has judged the kept figure')
+                         f'{PARAMETER_SEEDS[1]} with --parameters has judged the kept figure, then seed {PARAMETER_SEEDS[1]} again without '
+                         f"--parameters, so that both pages' kilometres take the pair's")
     lines = Cn.line_rule(count_lines)
     if lines != Cn.line_rule() and (parameters or stage in ('write', 'all')):
         raise SystemExit("a variant of the count lines' rule is held for scoring: it writes nothing")
@@ -313,6 +314,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             del alone
             rep['modes'][mode]['harbourBridge'] = hb
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3], infos)
+    if 'walk' in rep['modes'] and (rep['modes']['walk'].get('km') or {}).get('ratio') is not None:       # the kilometres' words (round twenty-one, item 2)
+        rep['modes']['walk']['km'] |= km_pair(city, inp, rep['modes']['walk']['km']['ratio'])
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     # every figure a visitor reads is one the report bears, as the thing the words name (the review of e749ea1)
@@ -323,6 +326,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     _save(wd, tag, rep)
     if stage in ('write', 'all') and not box_only:
         from modellib import write as Wr
+        if 'walk' in rep['modes'] and (rep['modes']['walk'].get('km') or {}).get('ratio') is not None:     # for the seed written after it
+            Pm.record_km(city, inp.seed, rep['modes']['walk']['km']['ratio'], figure_bake(inp, city), root)
         Pm.mark_written(city, inp.seed, figure_bake(inp, city), root)       # the pair is closed from here (round fifteen, mend 4)
         net = inp.net; tiles = {}
         for mode, (idx_all, out) in weeks.items():
@@ -421,7 +426,8 @@ def centre_rate(forms, info):
     form = (forms.get('forms') or {}).get(forms.get('chosen')) or {}
     s = (form.get('scales') or {}).get('walk.centre'); r = info.get('rate')
     if not s or not r or not r.get('present'): return None
-    return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s,
+    med = (((forms.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')       # "more" or "fewer" than the survey (centre_words)
+    return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s, 'laidMedian': med,
             'cells': r['cells'], 'present': r['present'], 'laidAtOne': r['laid'], 'sentAtOne': r['sent'],
             'what': 'the walks about a centre laid a person present a weekday where the counts\' scale holds in full: the scale times the walks laid '
                     'there on the network (not those made inside a shopping centre), over the people present there; sentAPerson, the walks the balance sends a person there'}
@@ -707,36 +713,42 @@ def kept_figure(own, kept):
 
 def sentence_figure(city, rate, inp, move, record=True):
     """The walks about a centre's rate (centre_rate) with the figure the sentence writes beside the bake's own: the kept
-    figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two seeds'
-    own figures where both are recorded on this network and city with this code, else this seed's own), whether the figure
-    found lies beyond the kept one (`beyondKept`), whether this run judged the kept figure (`judged`) and the figure the
-    words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's own figure is
-    recorded, with its centre scale. The clause on where fewer are about is judged on the scale beside them (`clauseScale`):
-    the mean of the first two seeds' centre scales where both are recorded for this bake, else this seed's own (round
-    twenty, item 3: the orchestrator's decision on the review of bake25, 11 December 2026). Only the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it
-    (kept_figure), and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the
-    kept figure, None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the
-    caller: returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
+    figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two
+    seeds' own figures where both are recorded on this network and city with this code, else this seed's own), whether
+    the figure found lies beyond the kept one (`beyondKept`), whether this run judged the kept figure (`judged`) and the
+    figure the words take (`written`). With `move` (a bake of the first or second seed run with --parameters) the seed's
+    own figure is recorded, with its centre scale and its laid form's median. The clause on where fewer are about is
+    judged on the scale beside them (`clauseScale`, to four places): the mean of the first two seeds' centre scales
+    where both are recorded for this bake, else this seed's own (round twenty, item 3: the orchestrator's decision on
+    the review of bake25, 11 December 2026). "More" or "fewer" people than the survey records is judged on
+    `surveyMedian`, the laid form's median ratio at the sites left out, the mean of the first two seeds' where both are
+    recorded, else this seed's own (round twenty-one, item 2: the orchestrator's decision on the review of bake26). Only
+    the second seed's run with --parameters judges: the kept figure stays unless the mean lies beyond it (kept_figure),
+    and what it writes is kept from now on, the mean recorded beside it. Every other run's words take the kept figure,
+    None where the city has none (round fourteen, mend 3). With `record` False, the records are left to the caller:
+    returns (the rate, a function that makes them, or None without `move`), so that a run records the figure and the
     pulls together (round fifteen, mend 4)."""
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
-    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']; scale = rate.get('scale')
+    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']; scale = rate.get('scale'); med = rate.get('laidMedian')
     bake = figure_bake(inp, city); seed = int(getattr(inp, 'seed', Ld.SEED))
-    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED, scale=scale) if move else Pm.figure_seeds(city, root)
+    seeds = Pm.seeds_with(city, seed, own, bake, root, first=Ld.SEED, scale=scale, median=med) if move else Pm.figure_seeds(city, root)
     match = [seeds[str(q)] for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
-    pair = [float(s['figure']) for s in match]; scales = [s.get('centreScale') for s in match]
-    two = len(pair) == len(PARAMETER_SEEDS); both = two and all(x is not None for x in scales)
+    pair = [float(s['figure']) for s in match]; scales = [s.get('centreScale') for s in match]; meds = [s.get('laidMedian') for s in match]
+    two = len(pair) == len(PARAMETER_SEEDS); both = two and all(x is not None for x in scales); bothm = two and all(x is not None for x in meds)
     found = float(np.mean(pair)) if two else float(own)
     judged = bool(move and two)          # only the second seed's run can complete the pair: the first begins it afresh
     figure, beyond = kept_figure(found, kept)
     written = figure if judged else (float(kept) if kept is not None else None)
     out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
                   'written': written, 'beyondKept': beyond, 'judged': judged,
-                  'clauseScale': float(np.mean(scales)) if both else scale,
-                  'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale"}
+                  'clauseScale': round(float(np.mean(scales) if both else scale), 4) if both or scale is not None else None,     # to four places, as each seed's is recorded (round twenty-one, item 6)
+                  'clauseFrom': "the mean of the first two seeds' centre scales" if both else "this seed's own scale",
+                  'surveyMedian': round(float(np.mean(meds)), 4) if bothm else med,          # "more" or "fewer" than the survey (round twenty-one, item 2)
+                  'surveyMedianFrom': "the mean of the first two seeds' medians" if bothm else "this seed's own median"}
 
     def put():
-        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED, scale=scale)
+        Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED, scale=scale, median=med)
         if judged:
             Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
             N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
@@ -754,6 +766,29 @@ def sentence_figure(city, rate, inp, move, record=True):
 CLEAR_OF_ONE = 1.25
 
 
+def km_ratio(m):
+    """The walking kilometres over the survey's that the sentence writes: the pair's (km.sentenceRatio, km_pair) where the
+    report gives it, else the run's own (km.ratio)."""
+    km = m.get('km') or {}
+    return km.get('sentenceRatio', km.get('ratio'))
+
+
+def km_pair(city, inp, own):
+    """The kilometres' words' ratio (`sentenceRatio`, beside `sentenceRatioFrom`): the mean of the first two seeds' walking
+    kilometres over the survey's, this run's own (`own`, km.ratio) and the other's as its write recorded it on this bake's
+    key (params.record_km), else this run's own. The ratio is made at the write, after both fits, so a bake's chain ends by
+    writing seed 2 again from its loads without --parameters: seed 1's write then has seed 2's, seed 2's again seed 1's,
+    and both pages take the mean (round twenty-one, item 2: the orchestrator's decision on the review of bake26, 11
+    December 2026; Melbourne's seeds found 2.035 and 2.038, and the words turn at 2.05)."""
+    from modellib import params as Pm
+    root = getattr(inp, 'root', None) or N.ROOT; seed = int(getattr(inp, 'seed', Ld.SEED)); bake = figure_bake(inp, city)
+    seeds = Pm.figure_seeds(city, root)
+    other = [seeds[str(q)].get('kmRatio') for q in PARAMETER_SEEDS if q != seed and str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
+    if seed in PARAMETER_SEEDS and len(other) == len(PARAMETER_SEEDS) - 1 and all(x is not None for x in other):
+        return {'sentenceRatio': round(float(np.mean([float(own)] + [float(x) for x in other])), 4), 'sentenceRatioFrom': "the mean of the first two seeds' writes"}
+    return {'sentenceRatio': own, 'sentenceRatioFrom': "this seed's own write"}
+
+
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written: where the
     counts the model is fitted to are, what they find there, the walks the model lays a person present where the counts'
@@ -766,9 +801,9 @@ def centre_words(m, city):
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
     c = (m.get('centreRate') or {}).get('clauseScale') or s          # the clause's scale: the seeds' mean, as the figure (round twenty, item 3)
-    cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = (m.get('km') or {}).get('ratio')
+    cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = km_ratio(m)
     if not s or not where or x is None: return None
-    laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
+    laid = cr['surveyMedian'] if 'surveyMedian' in cr else (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')     # the pair's, as the figure (round twenty-one, item 2)
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
     shift = f"it lays {'fewer' if c > 1 else 'more'} where fewer are about, and " if c >= CLEAR_OF_ONE - 1e-9 or c <= 1 / CLEAR_OF_ONE + 1e-9 else ''
@@ -812,7 +847,7 @@ def check_how(m, h):
     fc = m.get('fitCouncils') or []; cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson'))
     want = {'councils': len(fc) - 1 if fc else None,
             'walksAPerson': round(float(x), 1) if x is not None else None,
-            'kmRatio': round(float((m.get('km') or {}).get('ratio')), 1) if (m.get('km') or {}).get('ratio') is not None else None}
+            'kmRatio': round(float(km_ratio(m)), 1) if km_ratio(m) is not None else None}
     out = [f'{k}: the words say {v}, the report {want.get(k)}' for k, v in named.items() if want.get(k) is None or abs(float(v) - float(want[k])) > 1e-9]
     return out + [f'a number the check cannot name: {w}' for w in rest]
 
@@ -898,6 +933,24 @@ def sites_on_paths(T, inp, mode):
     """Each site's share of its links on the paths walked for their own sake (walked_paths); riding has none."""
     onp = walked_paths(inp) if mode == 'walk' else np.zeros(len(inp.net.id), bool)
     return np.array([np.mean([onp[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
+
+
+# a counted site is in a park where this share of its links or more are the park rule's (sites_in_parks; round
+# twenty-one, the orchestrator's amendment of 11 December 2026: plan 8ff0846)
+PARK_SHARE = 0.5
+
+
+def sites_in_parks(T, inp, mode='walk'):
+    """Each site's share of its links in a park, garden or reserve: the park rule's links (leisure.py, rule 1: a way of its
+    own, a path, shared path, cycleway, track, steps or mall that walking may use, whose middle lies in the bake's areas
+    `park`, `reserve` or `beach`, from OpenStreetMap's leisure=park, garden, dog_park and nature_reserve,
+    landuse=recreation_ground and village_green, and natural=beach, sand and shingle; and a street's footpath along a drive
+    through ten hectares of parkland), and for riding also a riding link on such a drive's carriageway (leisure.drives,
+    inp.drives; the orchestrator's decision, plan f1841c9). It reads the network and the bake's layers alone, never a
+    seed's loads, as sites_on_paths does through the paths walked."""
+    park = np.asarray(inp.leisure()[1]['park'], bool)
+    if mode == 'ride': park = park | np.asarray(inp.drives(), bool)
+    return np.array([np.mean([park[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
 
 
 # the counts the report lists as near the half: their share of the walking on its way within this of leisure.ON_THE_WAY_AT,
@@ -1361,7 +1414,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     if kept is not None:      # the named bake's classes as it wrote them: their hours, levels and the rest
         classes = [(dict(c), None) for c in kept['classes']]
         if len(classes) != K: raise SystemExit(f'{city}: {len(classes)} kept {mode} classes for {K} centroids')
-    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
+    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset, parks=sites_in_parks(T, inp, mode))
     baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
@@ -1390,12 +1443,13 @@ def link_sources(basis, who, site_src, on_paths=None, paths_src=None):
     return np.where((basis < 2) & on_paths, paths_src, src) if paths_src else src
 
 
-def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
+def observe(T, mode, seen, Hc, lab, out, cls, cls_offset, parks=None):
     """Steps 1 and 2 of observed.py for each counted site whose links carry its count (`seen`: site -> rows): kept in the
     classes the clustering gave, or put in another of the mode's, its volumes scaled to its count over the hours it counted;
     a site that gives only daily means is written tied. Changes `out` in place. Returns the sites that wait for a class of
     their own (observed.own_classes), the counts of each outcome, with the page's weekday hours against the counted hours
-    before and after, and every site with hours, waiting or not, whose counts find the sites that share a class."""
+    before and after, and every site with hours, waiting or not, whose counts find the sites that share a class. `parks`,
+    each site's share of its links in a park (sites_in_parks), gives a waiting site in a park recreation's weather row."""
     from modellib import observed as O
     waiting = []; every = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
                            'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}   # hours tested, within 25%, within two
@@ -1408,18 +1462,31 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         _tally(check['hoursBefore'], y[0], p0)
         if not np.isfinite(y).any():
             out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); check['dailyOnly'] += 1; continue
-        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows)})
+        park = parks is not None and float(parks[k]) >= PARK_SHARE
+        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'src': T.sites[k].src, 'name': T.sites[k].name, 'park': park})
         res = O.try_classes(y, [cls[int(lab[r])] for r in rows], vol, mine)
         if res is None:
-            waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol, 'base': cls[int(lab[rows[0]])]})
+            waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol})
             check['waiting'] += 1; continue
         how, gi, Vs, _, _ = res
+        if park:            # a site in a park held by a kept class keeps that class's word (the report lists it)
+            kc = cls[gi] if how == 'reclassed' else cls[int(lab[rows[0]])]
+            check.setdefault('parksKept', []).append({'site': T.sites[k].name, 'class': kc.get('key'), 'weather': kc.get('weather')})
         out[rows, 0] = W.volume_byte(Vs)
         if how == 'reclassed': out[rows, 1] = np.uint8(gi + 1 + cls_offset)
         check[how] += 1
         V1 = 2 ** (out[rows, 0] / 14.0) - 1
         for d, key in ((0, 'hoursAfter'), (1, 'weekendAfter'), (2, 'weekendAfter')):
             _tally(check[key], y[d], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset], d) for v, r in zip(V1, rows)))
+    # a class of its own takes its tidal, daylight, weather, children and scooter from the kept class nearest the site's
+    # counted hours, which no seed moves; its first link's class did, and four of Melbourne's classes and six of Sydney's
+    # took another word on each of bake26's seeds (round twenty-one, item 3: the orchestrator's decision on the review of
+    # bake26, 11 December 2026)
+    # its weather row, though, is recreation's where its links are in a park, garden or reserve (sites_in_parks): runners
+    # come early and after work, as commuters do, so the week's shape cannot tell a park's path from a street (the
+    # orchestrator's amendment, plan 8ff0846: Royal Park, the Garden of Appreciation and Jubilee Park lost recreation)
+    for w, (g, how) in zip(waiting, O.bases(waiting, mine, every)):
+        w['base'] = cls[g]; w['baseHow'] = how; w['weather'] = 'recreation' if w['park'] else cls[g]['weather']
     return waiting, check, every
 
 
@@ -1445,16 +1512,17 @@ def observed_rows(T, seen, out, classes):
 def place_own(weeks, classes, waiting, summaries):
     """Step 3 of observed.py over both modes (`waiting`: mode -> (the waiting sites, every site with hours), as observe
     returns them): the waiting sites' classes of their own, in the room left under 256, the sites that share one found
-    from every site's counts; a site its class still fails is written tied. Changes the weeks' bytes and the classes in
-    place."""
+    from every site's counts, each taking its other fields from the base observe found its first waiting member (the kept
+    class nearest its counted hours), which the report names (observedCheck.ownBases); a site its class still fails is
+    written tied. Changes the weeks' bytes, the classes and the summaries in place."""
     from modellib import observed as O
     room = 255 - (len(classes) - 1)
     allw = [w for m in waiting for w in waiting[m][0]]; every = [e for m in waiting for e in waiting[m][1]]
-    for w in allw:
-        w['base'] = classes[int(weeks[w['mode']][1][w['rows'][0], 1])]
-    new, res = O.own_classes(allw, room, every=every)
+    took = []; new, res = O.own_classes(allw, room, every=every, took=took)       # each waiting site's base: observe's (O.bases)
     first = len(classes)
     for c in new: classes.append(c | {'key': f"{c['mode']}.counted.{len(classes) - first + 1:02d}"})
+    for c, t in zip(classes[first:], took):          # each class of its own's base, in the report (observedCheck.ownBases)
+        summaries[c['mode']]['observedCheck'].setdefault('ownBases', []).append({'class': c['key']} | t)
     for w, (g, Vs, _) in zip(allw, res):
         out = weeks[w['mode']][1]; rows = w['rows']; ck = summaries[w['mode']]['observedCheck']
         if g is None:

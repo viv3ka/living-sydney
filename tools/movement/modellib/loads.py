@@ -151,6 +151,13 @@ class Inputs:
             elif name != 'paths': D += w * self.ends.a(name)
         return np.where(self.outer, D, 0)
 
+    def drives(self):
+        """The riding links on a drive through a parkland (leisure.drives), which put a riding count in a park."""
+        if not hasattr(self, '_drives'):
+            from . import leisure as Le
+            self._drives = Le.drives(self.net, self.city, self.root)
+        return self._drives
+
     def leisure(self):
         """The paths walked for their own sake (leisure.py): (mask over links, each rule's mask, the points' xy, their metres
         of path, the paths' nodes)."""
@@ -503,15 +510,24 @@ def door_price(net, nodes, frm):
     return DOOR_FACTOR * door_metres(net, nodes, frm)
 
 
-def platform_shape(platforms):
+def platform_shape(platforms, station='a station'):
     """A station's platforms as the bake lists them as one shapely geometry. Each is a list of [east, north] in the bake's
     metres, the frame of the network's nodes (N's city13, to a tenth of a metre): a closed list of four or more points an
     outline, whose area is the platform's, two or more a line (a walked way on an open platform, or the map's line), one a
-    point."""
+    point. A platform that cannot be read as [east, north] pairs (an odd count of numbers, a point of one number or of
+    three), a number that is not finite, or an outline that crosses itself stops the run, naming the station (`station`;
+    round twenty-one, item 5: the review of round twenty, 7c)."""
     parts = []
-    for pl in platforms:
-        xy = np.asarray(pl, float).reshape(-1, 2)
-        if len(xy) >= 4 and np.array_equal(xy[0], xy[-1]): parts.append(shapely.Polygon(xy))
+    for k, pl in enumerate(platforms):
+        where = f"{station}: platform {k + 1} of the bake's stations.json"
+        try: xy = np.asarray(pl, float)
+        except (TypeError, ValueError): xy = None
+        if xy is not None and xy.ndim == 1 and xy.size % 2 == 0: xy = xy.reshape(-1, 2)
+        if xy is None or xy.ndim != 2 or xy.shape[1] != 2: raise SystemExit(f'{where} is not a list of [east, north] pairs: {str(pl)[:80]}')
+        if not np.isfinite(xy).all(): raise SystemExit(f'{where} holds a number that is not finite: {str(pl)[:80]}')
+        if len(xy) >= 4 and np.array_equal(xy[0], xy[-1]):
+            if not shapely.LinearRing(xy).is_simple: raise SystemExit(f'{where} is an outline that crosses itself: {str(pl)[:80]}')
+            parts.append(shapely.Polygon(xy))
         elif len(xy) >= 2: parts.append(shapely.LineString(xy))
         elif len(xy) == 1: parts.append(shapely.Point(xy[0]))
     return shapely.union_all(parts) if parts else None
@@ -532,7 +548,7 @@ def door_from(inp):
     if got is not None: return got
     d = station_doors(inp); P = station_platforms(inp); out = {}
     for i in d:
-        g = platform_shape(P[i]) if P.get(i) else None
+        g = platform_shape(P[i], f'{inp.stops.name[i]} ({inp.stops.id[i]})') if P.get(i) else None
         if g is not None and not g.is_empty: out[i] = ('platforms', g)
     if any(i not in out for i in d):
         m = door_middles(inp)

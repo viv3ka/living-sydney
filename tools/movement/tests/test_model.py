@@ -780,7 +780,7 @@ class Observed(unittest.TestCase):
         np.testing.assert_allclose(O.page_day(Vs[0], new[0], 1)[10:16], 400.0, rtol=1e-3)
         self.assertIsNone(O.own_classes([one], room=0)[1][0][0])               # no room: it will be written tied
         # in the week's bytes: kept, put in another class, or tied where a site gives only daily means (no hours to hold)
-        T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]))
+        T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]), sites=[NS(src='s', name='a'), NS(src='s', name='b')])
         out = np.zeros((3, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 100.0, 50.0])); out[:, 3] = 3
         Hc = {0: np.ones((3, 24)), 1: 3 * np.ones((3, 24)), 2: np.ones((3, 24))}
         waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1]), 1: np.array([2])}, Hc, np.zeros(3, int), out, [self.C(peak), self.C(flat)], 0)
@@ -1045,7 +1045,7 @@ class TheGroupingMended(unittest.TestCase):
         peak = np.zeros(24); peak[[8, 17]] = 0.5; flat = np.zeros(24); flat[8:20] = 1 / 12
         y2 = np.full((3, 24), np.nan); y2[0, 6:22] = np.linspace(50, 200, 16); y2[1, 10:16] = 400.0
         y = np.full((3, 24), np.nan); y[0, 8:20] = 100.0
-        T = NS(hours=np.stack([y, y2]))
+        T = NS(hours=np.stack([y, y2]), sites=[NS(src='s', name='a'), NS(src='s', name='b')])        # a Table's sites (round twenty-one, item 3)
         out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 2000.0])); out[:, 3] = 3
         Hc = {0: np.ones((3, 24)), 1: np.ones((3, 24))}
         waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1])}, Hc, np.zeros(2, int), out, [Observed.C(peak), Observed.C(flat)], 0)
@@ -1611,7 +1611,7 @@ class Parameters(unittest.TestCase):
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
                 if k not in Pm.ORDER: self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
-            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.7})     # kept through a record
+            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.8})     # kept through a record
             self.assertEqual(P['model']['stationsMissing'], json.loads(before)['model']['stationsMissing'])
         finally:
             shutil.rmtree(d)
@@ -3016,9 +3016,13 @@ class TheBakesPieces(unittest.TestCase):
         cases = [(1.448, 1.5, (1.5, False)), (1.469, 1.5, (1.5, False)), (1.42, 1.5, (1.5, False)), (1.41, 1.5, (1.4, True)), (1.59, 1.5, (1.6, True)),
                  (1.58, 1.5, (1.5, False)), (0.692, 0.7, (0.7, False)), (0.62, 0.7, (0.7, False)), (0.61, 0.7, (0.6, True)), (1.448, None, (1.4, True))]
         for own, kept, want in cases: self.assertEqual(M.kept_figure(own, kept), want, (own, kept))
-        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.7, None))
+        # the branch's figures are bake26's (round twenty-one, item 1: the orchestrator's decision on its sentence, plan 45b5b76):
+        # Sydney 0.8, the mean of its seeds 0.794 and 0.782 lying beyond the kept 0.7's band; Melbourne 1.6 kept
+        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.8, None))
         P = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']
-        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.603), 'sydney': (Pm.FIGURE_SRC, 0.71)})
+        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.536), 'sydney': (Pm.FIGURE_SRC, 0.788)})
+        self.assertEqual({c: {k: (q['figure'], q.get('centreScale')) for k, q in v['seeds'].items()} for c, v in P.items()},
+                         {'melbourne': {'1': (1.534, 2.6782), '2': (1.539, 2.6866)}, 'sydney': {'1': (0.794, 1.2108), '2': (0.782, 1.1919)}})
         self.assertIn('from bake23 the figure a bake finds is the mean of its first two seeds', Pm.FIGURE_SRC)
         # the words a visitor reads, and their check, take the written figure
         fc = [{'code': '24600', 'name': 'Melbourne', 'sites': 30}, {'code': '20660', 'name': 'Darebin', 'sites': 2}]
@@ -3041,7 +3045,7 @@ class TheBakesPieces(unittest.TestCase):
         rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         code = M.code_version()
-        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.536, {'1': {'figure': 1.73, 'centreScale': 1.0, 'network': 'test', 'city': 'test'} | M.pair_key('melbourne', True) | {'code': code}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.6, True))
         # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
         # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
@@ -3062,7 +3066,7 @@ class TheBakesPieces(unittest.TestCase):
         self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1750.0, 1000.0), root=tmp)
         f = fig(); self.assertEqual((f['value'], f['lastBake']['figure'], cr(rep)['written'], cr(rep)['kept']), (1.8, 1.79, 1.8, 1.6))
-        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.7)
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.8)
         P1 = json.load(open(pj)); P0 = json.loads(before); P1.pop('model'); P0.pop('model'); self.assertEqual(P1, P0)
         # the first seed begins its bake's seeds afresh; a second seed with no first recorded on its network stops at once
         seeds = Pm.record_seed('melbourne', 2, 1.5, {'network': 'other', 'city': 'other'}, tmp)
@@ -6443,12 +6447,12 @@ class RoundTwentyClause(unittest.TestCase):
         from modellib import params as Pm
         root = self.scratch(); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}; fig = self.figures(root, bake)
         one = fig(1, 0.819, 1.24714, True)
-        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.24714, "this seed's own scale"))
+        self.assertEqual((one['clauseScale'], one['clauseFrom']), (1.2471, "this seed's own scale"))       # to four places (round twenty-one, item 6)
         two = fig(2, 0.8273, 1.26098, True)
-        self.assertAlmostEqual(two['clauseScale'], (1.2471 + 1.2610) / 2, 12); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
+        self.assertEqual(two['clauseScale'], round((1.2471 + 1.2610) / 2, 4)); self.assertEqual(two['clauseFrom'], "the mean of the first two seeds' centre scales")
         self.assertEqual({k: v['centreScale'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.2471, '2': 1.261})     # to four places, as the report gives it
         written = fig(1, 0.819, 1.24714, False)
-        self.assertAlmostEqual(written['clauseScale'], (1.2471 + 1.2610) / 2, 9)
+        self.assertEqual(written['clauseScale'], 1.254)
         says = 'it lays fewer where fewer are about, and'
         self.assertIn(says, self.page(1.2471, {'walksAPerson': 0.819, 'written': 0.8, 'clauseScale': written['clauseScale']}))
         self.assertNotIn(says, self.page(1.2610, {'walksAPerson': 0.8273, 'written': 0.8, 'clauseScale': 1.2471}))
@@ -6527,3 +6531,401 @@ class RoundTwentyFragments(unittest.TestCase):
             if fell:
                 self.assertNotIn(80, [d[0] for d in r['doors']])
                 self.assertEqual({d[0]: d[1] for d in r['doors']}, {d[0]: round(float(np.hypot(net.nx[d[0]] - 200.0, net.ny[d[0]] - 200.0)), 1) for d in r['doors']})
+
+
+class RoundTwentyOne(unittest.TestCase):
+    """Round twenty-one: the orchestrator's decisions on the review of round twenty and bake26 (11 December 2026, plan
+    2fc37f2): the review's findings 6 and 7."""
+
+    def setUp(self):
+        self.pj = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); self.before = open(self.pj, 'rb').read()
+
+    def tearDown(self):
+        self.assertEqual(open(self.pj, 'rb').read(), self.before)
+
+    BOWTIE = [[500.0, 380.0], [600.0, 420.0], [600.0, 380.0], [500.0, 420.0], [500.0, 380.0]]
+
+    def test_a_platform_the_shape_cannot_read_stops_the_run_naming_the_station(self):
+        """Item 5 (the review's 7c): platform_shape stops the run, naming the station, on a platform it cannot read as [east,
+        north] pairs (an odd count of numbers, a point of one number or of three), on a number that is not finite, and on an
+        outline that crosses itself; before, the first stopped with numpy's message and the others were measured without a
+        word. The forms it reads are read as before."""
+        import shapely
+        from modellib import loads as Ld
+        L, R = RoundTwentyPrice.LINE, RoundTwentyPrice.RING
+        bad = {'pairs': ([[450.0, 500.0, 650.0]], [[[450.0, 500.0, 1.0], [650.0, 500.0, 1.0]]], [[[450.0, 500.0], [650.0]]], [['east', 'north']]),
+               'finite': ([[[450.0, float('nan')], [650.0, 500.0]]], [[[450.0, 500.0], [float('inf'), 500.0]]], [[[450.0, None], [650.0, 500.0]]]),
+               'crosses': ([self.BOWTIE], [L, self.BOWTIE])}
+        words = {'pairs': 'not a list of [east, north] pairs', 'finite': 'a number that is not finite', 'crosses': 'an outline that crosses itself'}
+        for why, cases in bad.items():
+            for pl in cases:
+                with self.assertRaises(SystemExit, msg=(why, pl)) as e: Ld.platform_shape(pl, 'Here (vic:rail:HHH)')
+                self.assertIn('Here (vic:rail:HHH)', str(e.exception)); self.assertIn(words[why], str(e.exception))
+        self.assertTrue(Ld.platform_shape([R]).equals(shapely.Polygon(R)))
+        self.assertTrue(Ld.platform_shape([L]).equals(shapely.LineString(L)))
+        self.assertTrue(Ld.platform_shape([[450.0, 500.0, 650.0, 500.0]]).equals(shapely.LineString(L)))      # a flat list of pairs, as reshape reads it
+        self.assertTrue(Ld.platform_shape([[[700.0, 950.0]]]).equals(shapely.Point(700.0, 950.0)))
+        self.assertTrue(Ld.platform_shape([L, [], R]).equals(shapely.union_all([shapely.LineString(L), shapely.Polygon(R)])))
+        self.assertIsNone(Ld.platform_shape([[]]))
+
+    def test_the_station_named_is_the_one_whose_platform_is_refused(self):
+        """A run that reads the bake's lists stops on A's crossed outline, naming A and its entry's id."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = RoundTwentyPrice.city(self, a=[RoundTwentyPrice.LINE, self.BOWTIE])
+        with self.assertRaises(SystemExit) as e: Ld._stop_attach(inp, NS(cls='rail'), [0])
+        self.assertIn('A (vic:rail:AAA)', str(e.exception)); self.assertIn('crosses itself', str(e.exception))
+
+    def test_the_reports_clause_scale_is_to_four_places(self):
+        """Item 6 (the review's 7d): the report's clauseScale is the pair's mean to four places, as each seed's scale is
+        recorded (bake26's Sydney: 1.2108 and 1.1919, 1.2014 and not 1.2013500000000001), and a seed's own to four places."""
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        fig = RoundTwentyClause.figures(self, root, bake)
+        self.assertEqual(fig(1, 0.794, 1.210812, True)['clauseScale'], 1.2108)
+        two = fig(2, 0.782, 1.191949, True); self.assertEqual(two['clauseScale'], 1.2014); self.assertEqual(repr(two['clauseScale']), '1.2014')
+        self.assertEqual(fig(1, 0.794, 1.210812, False)['clauseScale'], 1.2014)
+
+    def test_the_middles_words_say_what_it_reads(self):
+        """Item 4 (the review's 7b): the timetable's regional feed (folder 1) gives no platform_code column, so every middle
+        is the metropolitan trains' and a station only V/Line serves has none. The reader takes what a feed like the real one
+        gives, and its words, and the choice's source in parameters.json, say so."""
+        import zipfile, io
+        from modellib import platforms as Pf, params as Pm
+        z = os.path.join(tempfile.mkdtemp(), 'ptv-gtfs.zip'); self.addCleanup(shutil.rmtree, os.path.dirname(z))
+        def feed(head, rows):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, 'w') as f: f.writestr('stops.txt', ','.join(head) + '\n' + ''.join(','.join(r) + '\n' for r in rows))
+            return b.getvalue()
+        with zipfile.ZipFile(z, 'w') as Z:
+            Z.writestr('1/google_transit.zip', feed(['stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station'],
+                                                    [['vic:rail:VVV', 'V', '-37.8', '144.9', '0', '']]))
+            Z.writestr('2/google_transit.zip', feed(['stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'parent_station', 'platform_code'],
+                                                    [['11', 'A', '-37.81', '144.95', '0', 'vic:rail:AAA', '1']]))
+        self.assertEqual(Pf.read_ptv(z), {'11': [-37.81, 144.95, 'vic:rail:AAA']})
+        src = Pm.choices()['doorPrice']['src']
+        self.assertNotIn("the regional and metropolitan trains' platforms by their codes", src)
+        for w in ("the platforms by their codes, which only its metropolitan trains' feed gives", 'a station only V/Line serves has none', 'CC BY 4.0'): self.assertIn(w, src)
+        for doc in (Pf.__doc__, Pf.read_ptv.__doc__): self.assertIn('only the metropolitan', ' '.join(doc.lower().split()))
+
+    def test_more_or_fewer_is_judged_on_the_seeds_mean_median(self):
+        """Item 2 (the review's finding 6): "more" or "fewer" people on foot than the survey records is judged on the laid
+        form's median ratio at the sites left out, the mean of the first two seeds' where both are recorded, as the figure
+        and the clause are. Each seed records its median beside its figure and scale, to three places as the fit gives it;
+        with one seed, or a seed recorded without its median (bake26's), the run's own decides. On bake26 Sydney's seeds
+        found 0.702 and 0.696, Melbourne's 0.45 and 0.452, the words turning at 1."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        forms = lambda med: {'chosen': 'centre', 'forms': {'laid': {'scales': {'walk.centre': 0.0}, 'leftOut': {'medianRatio': med}}, 'centre': {'scales': {'walk.centre': 2.0}}}}
+        info = {'rate': {'cells': 3, 'present': 100.0, 'sent': 80.0, 'laid': 70.0}}
+        self.assertEqual(M.centre_rate(forms(0.702), info)['laidMedian'], 0.702)
+        self.assertIsNone(M.centre_rate({'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 2.0}}}}, info)['laidMedian'])
+        self.assertEqual(Pm.seeds_with('sydney', 1, 0.794, {'network': 'n'}, RoundTwentyClause.scratch(self), scale=1.21, median=0.70249)['1']['laidMedian'], 0.702)
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        def fig(seed, own, scale, med, move):
+            with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake)):
+                out, put = M.sentence_figure('sydney', {'walksAPerson': own, 'scale': scale, 'laidMedian': med}, NS(seed=seed, root=root), move, record=False)
+                if put: put()
+            return out
+        one = fig(1, 0.794, 1.2108, 1.004, True)
+        self.assertEqual((one['surveyMedian'], one['surveyMedianFrom']), (1.004, "this seed's own median"))
+        two = fig(2, 0.782, 1.1919, 0.99, True)
+        self.assertEqual((two['surveyMedian'], two['surveyMedianFrom']), (0.997, "the mean of the first two seeds' medians"))
+        self.assertEqual({k: v.get('laidMedian') for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 1.004, '2': 0.99})
+        self.assertEqual(fig(1, 0.794, 1.2108, 1.004, False)['surveyMedian'], 0.997)         # the first seed written from its loads
+        page = lambda own, cr: M.centre_words({'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.2}}, 'laid': {'leftOut': {'medianRatio': own}}}},
+                                               'fitCouncils': [{'name': 'Sydney', 'sites': 90}], 'km': {'ratio': 1.6}, 'centreRate': cr}, 'sydney')
+        base = {'walksAPerson': 0.79, 'written': 0.8, 'clauseScale': 1.2}
+        self.assertIn('the counts find more people on foot', page(1.004, base | {'surveyMedian': 0.997}))
+        self.assertIn('the counts find fewer people on foot', page(0.99, base | {'surveyMedian': 1.002}))
+        self.assertIn('the counts find fewer people on foot', page(1.004, base))                # a report without it: the form's own
+        p = os.path.join(root, 'shared', 'movement', 'parameters.json'); P = json.load(open(p)); P['model']['sentenceFigure']['sydney']['seeds']['1'].pop('laidMedian')
+        json.dump(P, open(p, 'w'), indent=1)
+        old = fig(1, 0.794, 1.2108, 1.004, False); self.assertEqual((old['surveyMedian'], old['surveyMedianFrom']), (1.004, "this seed's own median"))
+        self.assertEqual(old['clauseScale'], 1.2014)                                             # the scales' pair stands
+        self.assertIn("its laid form's median", Pm.FIGURE_SRC)
+
+    @staticmethod
+    def kept():
+        """Four kept walking classes: a morning peak, a midday hump, an evening peak, and the midday hump again busier at the
+        weekend (level 1.4 against 0.5)."""
+        h = np.arange(24); g = lambda c, w: np.exp(-0.5 * ((h - c) / w) ** 2) + 0.02
+        C = lambda s, key, w, sat=0.5: Observed.C(s / s.sum(), sat) | {'key': key, 'weather': w}
+        return [C(g(8, 1.5), 'walk.commute.01', 'commute'), C(g(13, 3.0), 'walk.utility.02', 'utility'),
+                C(g(17, 1.5), 'walk.recreation.03', 'recreation'), C(g(13, 3.0), 'walk.utility.04', 'utility', sat=1.4)]
+
+    def test_a_counted_class_takes_the_kept_class_nearest_its_counted_hours(self):
+        """Item 3 (the review's 7e): a class of its own takes its tidal, daylight, weather and children from the kept class
+        nearest the site's counted hours, compared on those hours alone: the shares of the hours counted on each kind of
+        day, and a weekend day counted over the weekday. A single hour on one kind of day tells no class apart."""
+        from modellib import observed as O
+        K = self.kept(); mine = list(enumerate(K)); h = np.arange(24)
+        y = np.full((3, 24), np.nan); y[0, 6:11] = 900.0 * np.exp(-0.5 * ((h[6:11] - 8) / 1.5) ** 2)       # a morning counted from 6 to 10
+        self.assertEqual(O.nearest_class(y, mine), 0)
+        hump = np.exp(-0.5 * ((h[10:17] - 13) / 3.0) ** 2)
+        busy = np.full((3, 24), np.nan); busy[0, 10:17] = 500.0 * hump; busy[1, 10:17] = 1.4 * busy[0, 10:17]
+        quiet = busy.copy(); quiet[1, 10:17] = 0.5 * busy[0, 10:17]
+        self.assertEqual((O.nearest_class(busy, mine), O.nearest_class(quiet, mine)), (3, 1))     # one shape, told apart by the weekend
+        late = np.full((3, 24), np.nan); late[0, 8] = 50.0; late[1, 17] = 400.0                 # an hour each, at different hours: the weekend's ratio
+        self.assertEqual(O.nearest_class(late, mine), 2 if O.counted_distance(late, K[2]) < O.counted_distance(late, K[3]) else 3)
+        one = np.full((3, 24), np.nan); one[0, 8] = 120.0
+        self.assertIsNone(O.counted_distance(one, K[0])); self.assertIsNone(O.nearest_class(one, mine))
+        zero = np.full((3, 24), np.nan); zero[0, 6:11] = 0.0; self.assertIsNone(O.nearest_class(zero, mine))
+
+    def test_two_seeds_give_a_counted_site_the_same_base(self):
+        """The base moved with the seed: it was the kept class the site's first link fell nearest on that seed's week. Two
+        seeds whose weeks put the first link in different kept classes now give the site the same base, the one nearest
+        its counted hours, which the report names (observedCheck.ownBases)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        K = self.kept()
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0        # like no kept class: it waits
+        T = NS(hours=y[None], sites=[NS(src='com-pedestrian-hourly', name='Swanston St')])
+        got = []
+        for lab, model_week in ((np.array([1, 2]), 1.0), (np.array([2, 1]), 3.0)):          # two seeds: their links' classes and weeks
+            out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1])}, {0: model_week * np.ones((3, 24)), 1: np.ones((3, 24))}, lab, out, K, 0)
+            self.assertEqual(ck['waiting'], 1)
+            got.append((waiting[0]['base']['key'], waiting[0]['baseHow']))
+            self.assertEqual(K[int(lab[0])]['key'], ['walk.utility.02', 'walk.recreation.03'][len(got) - 1])     # the first link's: the old rule's base
+        self.assertEqual(got[0], got[1])
+        from modellib import observed as O
+        self.assertEqual(got[0], (K[O.nearest_class(y, list(enumerate(K)))]['key'], 'counted hours'))
+        # place_own makes the class from it and names it in the report
+        classes = [None] + K; summ = {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}}
+        out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = 1; out[:, 3] = 3
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1])}, {0: np.ones((3, 24)), 1: np.ones((3, 24))}, np.array([0, 0]), out, K, 0)
+        self.assertEqual(M.place_own({'walk': (np.arange(2), out)}, classes, {'walk': (waiting, every)}, summ), 1)
+        base = K[O.nearest_class(y, list(enumerate(K)))]
+        self.assertEqual({k: classes[-1][k] for k in ('tidal', 'daylight', 'weather')}, {k: base[k] for k in ('tidal', 'daylight', 'weather')})
+        self.assertEqual(summ['walk']['observedCheck']['ownBases'], [{'class': 'walk.counted.01', 'base': base['key'], 'how': 'counted hours', 'site': 'Swanston St',
+                                                                       'park': False, 'weather': base['weather']}])
+
+    def test_a_site_whose_hours_tell_none_apart_takes_its_sources_commonest(self):
+        """A waiting site whose hours tell no kept class apart takes the kept class nearest most often among the counted
+        sites of its mode and source, the lower index on a tie; with none, the mode's first."""
+        from modellib import observed as O
+        K = self.kept(); mine = list(enumerate(K)); h = np.arange(24)
+        def site(c, src, n=1.0):
+            y = np.full((3, 24), np.nan); y[0, 6:20] = n * 1000.0 * np.asarray(K[c]['weekday'])[6:20]; return {'y': y, 'mode': 'walk', 'src': src}
+        one = np.full((3, 24), np.nan); one[0, 8] = 120.0
+        w = {'y': one, 'mode': 'walk', 'src': 'a'}
+        pool = [site(2, 'a'), site(2, 'a', 2.0), site(0, 'a'), site(1, 'b'), site(1, 'b'), site(1, 'b'), w]
+        self.assertEqual(O.bases([w], mine, pool), [(2, "its source's")])
+        self.assertEqual(O.bases([w], mine, [site(0, 'a'), site(2, 'a'), w]), [(0, "its source's")])          # a tie: the lower
+        self.assertEqual(O.bases([dict(w, src='c')], mine, pool), [(0, "its source's")])                     # none of its source
+        self.assertEqual(O.bases([site(1, 'a')], mine, pool), [(1, 'counted hours')])
+
+    def test_the_kilometres_words_take_the_mean_of_the_two_writes(self):
+        """Item 2 (the review's finding 6): the kilometres' words take the mean of the first two seeds' walking kilometres
+        over the survey's. The ratio is made at the write, so each write records its own on its seed's record of this bake
+        (params.record_km) and takes the other's where it is recorded (model.km_pair), else its own; the report gives the
+        ratio the words take (km.sentenceRatio) and the check reads it back. Seeds that find 2.045 and 2.058 would say
+        "twice" on one page and "2.1 times" on the other; their mean, 2.0515, says "2.1 times" on both."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        fig = RoundTwentyClause.figures(self, root, bake)
+        fig(1, 0.794, 1.2108, True); fig(2, 0.782, 1.1919, True)
+        def words(seed, own):
+            with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake)): return M.km_pair('sydney', NS(seed=seed, root=root), own)
+        self.assertEqual(words(2, 2.058), {'sentenceRatio': 2.058, 'sentenceRatioFrom': "this seed's own write"})       # seed 1 not yet written
+        self.assertTrue(Pm.record_km('sydney', 2, 2.058, bake, root))
+        self.assertEqual(words(1, 2.045), {'sentenceRatio': 2.0515, 'sentenceRatioFrom': "the mean of the first two seeds' writes"})
+        self.assertTrue(Pm.record_km('sydney', 1, 2.0449, bake, root))
+        self.assertEqual(words(2, 2.058)['sentenceRatio'], 2.0515)                                    # seed 2 written again: the same
+        self.assertEqual({k: v['kmRatio'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 2.045, '2': 2.058})
+        self.assertEqual(words(3, 2.07)['sentenceRatio'], 2.07)                                       # a third seed: its own
+        self.assertFalse(Pm.record_km('sydney', 1, 2.1, bake | {'network': 'other'}, root))           # another bake's: nothing recorded
+        self.assertFalse(Pm.record_km('sydney', 3, 2.1, bake, root))
+        with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake, network='other')):
+            self.assertEqual(M.km_pair('sydney', NS(seed=1, root=root), 2.045)['sentenceRatio'], 2.045)
+        P = json.load(open(os.path.join(root, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']['sydney']
+        self.assertEqual((P['value'], P['src'], P['seeds']['1']['figure'], P['seeds']['2']['centreScale']), (0.8, Pm.FIGURE_SRC, 0.794, 1.1919))     # the rest kept
+        # the page and its check take the pair's ratio
+        m = lambda km: {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.2}}}}, 'fitCouncils': [{'name': 'Sydney', 'sites': 90}],
+                        'km': km, 'centreRate': {'walksAPerson': 0.79, 'written': 0.8, 'clauseScale': 1.2}}
+        own, both = m({'ratio': 2.045}), m({'ratio': 2.045, 'sentenceRatio': 2.0515})
+        self.assertIn('walks twice the kilometres', M.centre_words(own, 'sydney'))
+        h = M.centre_words(both, 'sydney'); self.assertIn('walks 2.1 times the kilometres', h)
+        self.assertEqual(M.check_how(both, h), []); self.assertTrue(M.check_how(both, M.centre_words(own, 'sydney')))
+        self.assertIn('kilometres over the survey', Pm.FIGURE_SRC)
+
+    def test_the_chain_ends_with_seed_2_written_again_and_both_pages_agree(self):
+        """The chain (round twenty-one, item 2): seed 1 fits with --parameters, seed 2 runs with --parameters and writes,
+        seed 1 writes, and seed 2 writes again without --parameters; seed 2's first page takes its own kilometres, and the
+        last two take the mean, each write recording its own."""
+        import importlib
+        from modellib import params as Pm, report as R
+        M = importlib.import_module('model'); bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        kms, got = {1: 2.045, 2: 2.058}, []
+        def stop(city, rep, movement, *a): got.append(dict(rep['modes']['walk']['km']))
+        def written(*a, **k): raise SystemExit('written')                    # the tiles are not this test's
+        for stage, seed, par in (('fit', 1, True), ('all', 2, True), ('all', 1, False), ('all', 2, False)):
+            more = [(Pm, 'under_pair', lambda *a, **k: [1.0, 1.0, 1.0]), (R, 'person_km', lambda *a, s=seed: {'ratio': kms[s]}), (Pm, 'mark_written', written)]
+            rep, seen = bp.fake_run(stage, seed=seed, parameters=par, modes=('walk', 'ride'), centre=(800.0, 1000.0), root=tmp, stop=stop, more=more)
+            if stage == 'all': self.assertEqual(str(rep), 'written', (seed, par))
+        self.assertEqual([(k['ratio'], k['sentenceRatio'], k['sentenceRatioFrom']) for k in got],
+                         [(2.058, 2.058, "this seed's own write"), (2.045, 2.0515, "the mean of the first two seeds' writes"), (2.058, 2.0515, "the mean of the first two seeds' writes")])
+        self.assertEqual({k: v.get('kmRatio') for k, v in Pm.figure_seeds('melbourne', tmp).items()}, {'1': 2.045, '2': 2.058})
+        got, seen = bp.fake_run('all', seed=1, parameters=True)                     # the run gives the order when asked wrongly
+        self.assertIn('then seed 2 again without --parameters', str(got)); self.assertNotIn('seed', seen)
+
+    def test_a_counted_site_in_a_park_takes_recreations_weather_row(self):
+        """The orchestrator's amendment (plan 8ff0846): runners come early and after work, as commuters do, so the nearest
+        class gave Royal Park, the Garden of Appreciation and Jubilee Park's path commute or utility and their runners fell
+        from 0.12 to 0.02. A waiting site with half or more of its links on the park rule's (leisure.py, rule 1: the bake's
+        areas park, reserve and beach) takes recreation's weather row; every other takes the nearest class's; every site
+        keeps the nearest class's tidal, daylight and children, on every seed alike. A site in a park that a kept class
+        holds keeps that class's word, and the report lists it (observedCheck.parksKept)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import observed as O
+        M = importlib.import_module('model')
+        K = [dict(c, tidal=[0.1 * i] * 24, daylight=0.1 * i) for i, c in enumerate(self.kept())]
+        mine = list(enumerate(K))
+        park = np.array([True, True, False, True, False, False])
+        T = NS(sites=[NS(links=[(0, 1.0), (1, 1.0)], src='s', name='Royal Park'), NS(links=[(1, 1.0), (2, 1.0)], src='s', name='half in'),
+                      NS(links=[(2, 1.0), (4, 1.0), (5, 0.5)], src='s', name='a street'), NS(links=[], src='s', name='no links')])
+        shares = M.sites_in_parks(T, NS(leisure=lambda: (None, {'park': park})))
+        np.testing.assert_allclose(shares, [1.0, 0.5, 0.0, 0.0])
+        self.assertEqual(M.PARK_SHARE, 0.5)
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0          # like no kept class
+        y1 = y.copy(); y1[1, 10:16] = 300.0
+        T.hours = np.stack([y, y1, y, y])
+        near = [O.nearest_class(h, mine) for h in (y, y1)]
+        self.assertTrue(all(K[g]['weather'] != 'recreation' for g in near))          # the week's shape says otherwise
+        got = []
+        for lab in (np.array([0, 1, 2, 3]), np.array([2, 3, 1, 0])):                     # two seeds
+            out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0, 90.0, 70.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1]), 2: np.array([2, 3])}, {r: np.ones((3, 24)) for r in range(4)},
+                                           lab, out, K, 0, parks=shares)
+            self.assertEqual(ck['waiting'], 3)
+            got.append([(w['name'], w['park'], w['weather'], w['base']['key']) for w in waiting])
+        self.assertEqual(got[0], got[1])
+        self.assertEqual([g[:3] for g in got[0]], [('Royal Park', True, 'recreation'), ('half in', True, 'recreation'),
+                                                   ('a street', False, K[near[0]]['weather'])])
+        self.assertEqual([g[3] for g in got[0]], [K[near[0]]['key'], K[near[1]]['key'], K[near[0]]['key']])
+        # the classes as written: the park's weather row, the nearest class's tide and daylight; the report names both
+        classes = [None] + K; summ = {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}}
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0, 90.0, 70.0])); out[:, 1] = 1; out[:, 3] = 3
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1]), 2: np.array([2, 3])}, {r: np.ones((3, 24)) for r in range(4)},
+                                       np.zeros(4, int), out, K, 0, parks=shares)
+        self.assertEqual(M.place_own({'walk': (np.arange(4), out)}, classes, {'walk': (waiting, every)}, summ), 3)
+        own = {c['key']: c for c in classes[len(K) + 1:]}
+        ob = summ['walk']['observedCheck']['ownBases']
+        self.assertEqual([(o['site'], o['park'], o['weather']) for o in ob], [(g[0], g[1], g[2]) for g in got[0]])
+        for o in ob:
+            c, b = own[o['class']], K[[k['key'] for k in K].index(o['base'])]
+            self.assertEqual((c['weather'], c['tidal'], c['daylight']), (o['weather'], b['tidal'], b['daylight']))
+        self.assertEqual(own[ob[0]['class']]['weather'], 'recreation'); self.assertNotEqual(K[near[0]]['weather'], 'recreation')
+        # without the parks (a run that gives none), every site takes the nearest class's word
+        waiting, _, _ = M.observe(T, 'walk', {0: np.array([0])}, {0: np.ones((3, 24))}, np.zeros(4, int), out.copy(), K, 0)
+        self.assertEqual((waiting[0]['park'], waiting[0]['weather']), (False, K[near[0]]['weather']))
+        # a site in a park that a kept class holds keeps its word, listed
+        flat = np.zeros(24); flat[8:20] = 1 / 12; Kf = K + [Observed.C(flat) | {'key': 'walk.utility.05'}]
+        yf = np.full((3, 24), np.nan); yf[0, 8:20] = 100.0
+        Tf = NS(sites=T.sites, hours=np.stack([yf, y, y, y]))
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 80.0, 90.0, 70.0])); out[:, 3] = 3
+        waiting, ck, every = M.observe(Tf, 'walk', {0: np.array([0])}, {r: np.ones((3, 24)) for r in range(4)}, np.zeros(4, int), out, Kf, 0, parks=shares)
+        self.assertEqual((ck['reclassed'], waiting), (1, []))
+        self.assertEqual(ck['parksKept'], [{'site': 'Royal Park', 'class': 'walk.utility.05', 'weather': 'utility'}])
+
+    def test_the_week_hands_observe_each_sites_share_in_a_park(self):
+        """make_week reads the parks from the inputs' park rule (inp.leisure()'s `park`) and hands observe each site's share."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        from modellib import counts as Cn
+        M = importlib.import_module('model')
+        net = line_net(81); L = len(net.id)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        loads = {'walk.recreation': np.full((L, 2, 1), 50.0, np.float32)}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool); park = np.zeros(L, bool); park[75] = True
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': park}))
+        def site(sid, link):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=sid, src='test-counts', mode='walk', name=f'{sid}, path', lon=float(net.mid[link, 0]), lat=0.0, on='path', period=['2026-11', '2026-11'],
+                              asof='2026-11', days=[300, 60, 60], links=[(link, 1.0)], dist=0.0, way=None, dirs=None, line=None, sections=None, daily=None,
+                              wd=np.full(24, 300.0 / 24), sa=np.full(24, np.nan), su=np.full(24, np.nan), we=None, junction=False)
+            return s
+        sites = [site('a', 5), site('c', 75)]
+        T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS); n = len(sites)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = sites, [], comps, comps, {}
+        T.hours = np.array([F.site_hours(s) for s in sites]).reshape(n, 3, 24); T.known = np.isfinite(T.hours)
+        T.y = np.zeros((n, B)); T.H = np.zeros((n, B)); T.X = np.zeros((n, B, 0)); T.Hf, T.Xf = T.H, T.X
+        T.xy = np.array([[s.lon, 0.0] for s in sites]).reshape(n, 2); T.daily_count = np.full(n, np.nan); T.age = np.zeros(n)
+        seen, real = [], M.observe
+        def spy(*a, **k): seen.append(k.get('parks')); return real(*a, **k)
+        with mock.patch.object(M, 'observe', spy):
+            M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
+                        NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
+        self.assertEqual(len(seen), 1); np.testing.assert_allclose(seen[0], [0.0, 1.0])
+
+    def test_a_site_in_a_park_never_shares_a_class_with_one_that_is_not(self):
+        """The orchestrator's decision on the park rule (plan f1841c9), 1: Melbourne's classes are used up, and Royal Park's
+        riders shared a class with Exhibition Street's, Princes Walk's with Yarra Promenade West's, each taking the park
+        site's word. The closest pairs join within each kind, in a park or not; two seeds, whose model hours differ, find
+        the same groups."""
+        from modellib import observed as O
+        every = Observed.sites(Observed('test_the_page_holds_the_count_or_the_link_is_tied'))           # three pairs alike: (0, 1), (2, 3), (4, 5)
+        for q, e in enumerate(every): e['park'] = q == 2
+        lab0, _ = O.groups_of([dict(e, park=False) for e in every], room=4)
+        self.assertEqual(lab0[2], lab0[3])                                                   # without the kinds, 2 and 3 are a pair
+        got = []
+        for seed in (1, 2):
+            H = np.random.default_rng(seed).uniform(0.5, 2.0, (6, 3, 24))
+            ev = [dict(e, H=H[q]) for q, e in enumerate(every)]
+            for room in (4, 3):
+                lab, _ = O.groups_of(ev, room=room)
+                self.assertEqual(len(set(lab.tolist())), room)
+                self.assertTrue(all(every[a]['park'] == every[b]['park'] for a in range(6) for b in range(6) if lab[a] == lab[b]))
+                self.assertEqual([q for q in range(6) if lab[q] == lab[2]], [2])          # the park's site keeps a class of its own
+                got.append(lab.tolist())
+        self.assertEqual(got[:2], got[2:])
+        self.assertEqual(got[0][0], got[0][1]); self.assertEqual(got[0][4], got[0][5])        # the next closest join instead
+
+    def test_a_riding_site_on_a_drive_through_a_park_is_in_the_park(self):
+        """The orchestrator's decision on the park rule (plan f1841c9), 2: Boathouse Drive's riders lie on the drive's
+        carriageway in Alexandra Gardens, links only riding uses, which the park rule never took. The drive test walking
+        uses, applied to the riding link on the carriageway: its middle and both ends in one parkland of DRIVE_PARK_M2 or
+        more, the nearest carriageway in it too; not in a tunnel, nor in a pocket park. Riding's parks take them; walking's
+        do not; two seeds give the site recreation's row."""
+        import importlib, shapely
+        from types import SimpleNamespace as NS
+        from modellib import leisure as Le
+        M = importlib.import_module('model')
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        drive = [at(50, 200), at(150, 200), at(250, 200), at(350, 200)]
+        net.d[drive, 0] = N.K['street']; net.d[drive, 1] = N.RIDE | N.SEALED                   # riding on the carriageway
+        net.d[at(50, 300), 0] = N.K['lane']; net.d[at(50, 300), 1] = N.RIDE | N.SEALED | N.TUNNEL
+        net.d[at(50, 100), 0] = N.K['street']; net.d[at(50, 100), 1] = N.RIDE | N.SEALED
+        road = [shapely.linestrings([[0, 200], [400, 200]]), shapely.linestrings([[0, 100], [400, 100]])]
+        big = shapely.box(-50, 150, 450, 450)                                                    # 15 ha, holding the drive
+        self.assertGreaterEqual(big.area, Le.DRIVE_PARK_M2)
+        R = Le.ride_drives(net, [big], road)
+        self.assertEqual(np.nonzero(R)[0].tolist(), sorted(drive))                              # not the tunnel, nor the street outside
+        self.assertFalse(Le.ride_drives(net, [shapely.box(-10, 150, 210, 260)], road).any())      # a pocket park: a street
+        self.assertFalse(Le.ride_drives(net, [big], []).any())                                   # no carriageway: no drive
+        self.assertFalse(Le.choose(net, [big], [], [], road)[0][drive].any())                    # walking's rule never takes them
+        np.testing.assert_array_equal(Le.ride_drives(net, [big], road), R)
+        # a riding site on the drive is in a park; a walking site on the same links is not
+        T = NS(sites=[NS(links=[(drive[0], 1.0), (drive[1], 1.0)], src='s', name='Boathouse Dr, 2 count lines (road, path)', mode='ride')])
+        inp = NS(leisure=lambda: (None, {'park': np.zeros(len(net.id), bool)}), drives=lambda: R)
+        self.assertEqual((M.sites_in_parks(T, inp, 'ride').tolist(), M.sites_in_parks(T, inp, 'walk').tolist()), ([1.0], [0.0]))
+        K = [dict(c, key=c['key'].replace('walk', 'ride'), mode='ride') for c in self.kept()]
+        y = np.full((3, 24), np.nan); y[0, 6:22] = np.linspace(50, 200, 16); y[1, 10:16] = 400.0
+        T.hours = y[None]; words = []
+        for lab in (np.array([0, 1]), np.array([2, 0])):                                         # two seeds
+            out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 80.0])); out[:, 1] = lab + 1; out[:, 3] = 3
+            waiting, _, _ = M.observe(T, 'ride', {0: np.array([0, 1])}, {0: np.ones((3, 24)), 1: np.ones((3, 24))}, lab, out, K, 0,
+                                      parks=M.sites_in_parks(T, inp, 'ride'))
+            words.append((waiting[0]['park'], waiting[0]['weather']))
+        self.assertEqual(words, [(True, 'recreation')] * 2)

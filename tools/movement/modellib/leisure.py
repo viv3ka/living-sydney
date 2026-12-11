@@ -85,6 +85,7 @@ WATER_TYPES = ('', 'river', 'lake', 'lagoon', 'bay', 'harbour', 'lagoon,_lake')
 AREAS = ('park', 'reserve', 'beach')
 OWN = ('path', 'shared', 'cycleway', 'track', 'steps', 'mall')      # ways of their own
 BESIDE = ('footpath',)                                              # a street's footpath
+ROADWAY = ('street', 'lane')                                        # a riding link on the carriageway (ride_drives)
 PROMENADE = re.compile(r'\b(promenade|esplanade|foreshore|boardwalk|beach|coastal walk|bay run)\b', re.I)
 NAMED_KINDS = ('pedestrian', 'footway', 'cycleway', 'path', 'steps', 'track')     # the kinds of way a promenade's name may name
 RULE = 'leisure-8'        # 8: a way of no length brings nothing in (the review of b24c1c4)
@@ -244,6 +245,62 @@ def carriageways(R):
     return [r[0] for r in R if r[1] <= CARRIAGEWAY and not r[4]]
 
 
+def parklands(areas):
+    """The parklands of DRIVE_PARK_M2 or more: the parks (`areas`) with the gaps between them closed up to twice CLOSE_M wide."""
+    import shapely
+    U = shapely.unary_union(shapely.buffer(np.array(areas, dtype=object), CLOSE_M)).buffer(-CLOSE_M)
+    return [g for g in (U.geoms if hasattr(U, 'geoms') else [U]) if g.area >= DRIVE_PARK_M2]
+
+
+def on_drives(net, cand, pts, lands, roads):
+    """The drive test: the links of `cand` (indices; `pts`, every link's middle) whose middle and both ends lie in one
+    parkland of `lands` (parklands), and the nearest carriageway (`roads`) to whose middle, within DRIVE_M, lies in that
+    parkland too. Returns those links' indices."""
+    import shapely
+    qi, ai = shapely.STRtree(lands).query(pts[cand], predicate='within') if lands else (np.zeros(0, int), np.zeros(0, int))
+    if not (len(qi) and roads): return np.zeros(0, int)
+    ends = np.array([net.line(cand[q])[[0, -1]] for q in qi])
+    A_ = np.array(lands, dtype=object)[ai]
+    inside = shapely.contains_xy(A_, ends[:, 0, 0], ends[:, 0, 1]) & shapely.contains_xy(A_, ends[:, 1, 0], ends[:, 1, 1])
+    rt = shapely.STRtree(roads); p = pts[cand[qi]]
+    near = rt.query_nearest(p, max_distance=DRIVE_M, all_matches=False)
+    on = np.zeros(len(qi), bool)
+    if near.shape[1]:
+        q_, r_ = near
+        foot = shapely.get_coordinates(shapely.shortest_line(p[q_], np.array(roads, dtype=object)[r_]))[1::2]
+        on[q_] = shapely.contains_xy(A_[q_], foot[:, 0], foot[:, 1])
+    return cand[np.unique(qi[inside & on])]
+
+
+def ride_drives(net, areas, roads):
+    """The riding links on a drive through a parkland: the drive test (on_drives) applied to the riding link on the
+    carriageway itself, a street or a lane marked on one (ROADWAY), not in a tunnel; a mask over the network's links
+    (the orchestrator's decision on round twenty-one, plan f1841c9: Boathouse Drive's riders in Alexandra Gardens)."""
+    import shapely
+    out = np.zeros(len(net.kind), bool)
+    if not areas: return out
+    cand = np.nonzero(net.ride & np.isin(net.kind, [N.K[k] for k in ROADWAY]) & ((net.flags & N.TUNNEL) == 0))[0]
+    out[on_drives(net, cand, shapely.points(net.mid[:, 0], net.mid[:, 1]), parklands(areas), roads)] = True
+    return out
+
+
+def drives(net, city, root=N.ROOT):
+    """ride_drives over the city's network, from the bake's layers (the park rule's areas, the carriageways), cached by the
+    network's version and the layers."""
+    lp = os.path.join(root, '.geo', city, 'osm', 'layers.pkl')
+    if not os.path.exists(lp): raise SystemExit(f'no {lp}: the drives through parks are read from the bake\'s layers')
+    key = N.digest(net.version, os.path.getsize(lp), int(os.path.getmtime(lp)), DRIVE_M, DRIVE_PARK_M2, CLOSE_M, CARRIAGEWAY, AREAS, ROADWAY)
+    cache = os.path.join(N.work_dir(city, root), f'drives-{key}.npz')
+    if os.path.exists(cache): return np.load(cache)['drive']
+    t0 = time.time()
+    with open(lp, 'rb') as f: L = pickle.load(f)
+    areas = [a[0] for a in L['area'] if a[1] in AREAS and a[1] != 'beach'] + sands(L['area'])       # the park rule's (rules)
+    out = ride_drives(net, areas, carriageways(L['road'])); del L
+    np.savez_compressed(cache, drive=out)
+    N.log(f'{city}: riding links on a drive through a parkland: {int(out.sum()):,}, {float(net.length[out].sum()) / 1000:,.1f} km, in {time.time() - t0:.0f} s')
+    return out
+
+
 def choose(net, areas, edges, ways, roads=None, built=None, way_of=None):
     """The three rules over the network's links: (park, shore, promenade) masks. areas: the parks', reserves' and beaches'
     polygons; edges: the shore's lines and the beaches that touch the water; ways: the lines of the ways named a promenade
@@ -259,24 +316,8 @@ def choose(net, areas, edges, ways, roads=None, built=None, way_of=None):
     if areas:
         tree = shapely.STRtree(areas); cand = np.nonzero(own)[0]
         qi, _ = tree.query(pts[cand], predicate='within'); park[cand[np.unique(qi)]] = True
-        # a drive's footpath: the footpath's middle and both ends in one parkland of DRIVE_PARK_M2 or more (the parks with
-        # the gaps between them closed), and the nearest carriageway to its middle, within DRIVE_M, in that parkland too
-        U = shapely.unary_union(shapely.buffer(np.array(areas, dtype=object), CLOSE_M)).buffer(-CLOSE_M)
-        lands = [g for g in (U.geoms if hasattr(U, 'geoms') else [U]) if g.area >= DRIVE_PARK_M2]
-        cand = np.nonzero(beside)[0]
-        qi, ai = shapely.STRtree(lands).query(pts[cand], predicate='within') if lands else (np.zeros(0, int), np.zeros(0, int))
-        if len(qi) and roads:
-            ends = np.array([net.line(cand[q])[[0, -1]] for q in qi])
-            A_ = np.array(lands, dtype=object)[ai]
-            inside = shapely.contains_xy(A_, ends[:, 0, 0], ends[:, 0, 1]) & shapely.contains_xy(A_, ends[:, 1, 0], ends[:, 1, 1])
-            rt = shapely.STRtree(roads); p = pts[cand[qi]]
-            near = rt.query_nearest(p, max_distance=DRIVE_M, all_matches=False)
-            on = np.zeros(len(qi), bool)
-            if near.shape[1]:
-                q_, r_ = near
-                foot = shapely.get_coordinates(shapely.shortest_line(p[q_], np.array(roads, dtype=object)[r_]))[1::2]
-                on[q_] = shapely.contains_xy(A_[q_], foot[:, 0], foot[:, 1])
-            park[cand[np.unique(qi[inside & on])]] = True
+        # a drive's footpath (on_drives)
+        park[on_drives(net, np.nonzero(beside)[0], pts, parklands(areas), roads)] = True
     shore = np.zeros(len(kind), bool); cand = np.nonzero((own | beside) & ~bridge)[0]
     if edges:
         trail = trails(net); tree = shapely.STRtree(edges)
