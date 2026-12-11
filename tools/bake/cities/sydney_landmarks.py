@@ -276,8 +276,8 @@ def harbour_bridge():
         for i in range(PANELS):
             arch.beam(at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]), lat, 3.4, 3.6)                 # bottom chord, the arch proper
             arch.beam(at(s[i], t, top[i]), at(s[i + 1], t, top[i + 1]), lat, 2.6, 2.4)                 # top chord
-            o, n_ = (i, i + 1) if s[i] < 0 else (i + 1, i)                                              # diagonals rise toward the crown
-            arch.beam(at(s[o], t, bot[o]), at(s[n_], t, top[n_]), lat, 1.4, 1.1)
+            o, n_ = (i, i + 1) if s[i] < 0 else (i + 1, i)                                              # diagonals fall toward the crown,
+            arch.beam(at(s[o], t, top[o]), at(s[n_], t, bot[n_]), lat, 1.4, 1.1)                       # top chord outboard to bottom inboard
         for i in range(PANELS + 1):
             arch.beam(at(s[i], t, bot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                         # verticals
             if bot[i] > DECK + 3: arch.beam(at(s[i], t, DECK - 1), at(s[i], t, bot[i]), lat, 0.7, 0.7)  # hangers
