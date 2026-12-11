@@ -6716,3 +6716,62 @@ class RoundTwentyOne(unittest.TestCase):
         self.assertEqual(O.bases([w], mine, [site(0, 'a'), site(2, 'a'), w]), [(0, "its source's")])          # a tie: the lower
         self.assertEqual(O.bases([dict(w, src='c')], mine, pool), [(0, "its source's")])                     # none of its source
         self.assertEqual(O.bases([site(1, 'a')], mine, pool), [(1, 'counted hours')])
+
+    def test_the_kilometres_words_take_the_mean_of_the_two_writes(self):
+        """Item 2 (the review's finding 6): the kilometres' words take the mean of the first two seeds' walking kilometres
+        over the survey's. The ratio is made at the write, so each write records its own on its seed's record of this bake
+        (params.record_km) and takes the other's where it is recorded (model.km_pair), else its own; the report gives the
+        ratio the words take (km.sentenceRatio) and the check reads it back. Seeds that find 2.045 and 2.058 would say
+        "twice" on one page and "2.1 times" on the other; their mean, 2.0515, says "2.1 times" on both."""
+        import importlib
+        from types import SimpleNamespace as NS
+        from modellib import params as Pm
+        M = importlib.import_module('model')
+        root = RoundTwentyClause.scratch(self); bake = {'network': 'n', 'city': 'c', 'code': 'x', 'inputs': 'y'}
+        fig = RoundTwentyClause.figures(self, root, bake)
+        fig(1, 0.794, 1.2108, True); fig(2, 0.782, 1.1919, True)
+        def words(seed, own):
+            with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake)): return M.km_pair('sydney', NS(seed=seed, root=root), own)
+        self.assertEqual(words(2, 2.058), {'sentenceRatio': 2.058, 'sentenceRatioFrom': "this seed's own write"})       # seed 1 not yet written
+        self.assertTrue(Pm.record_km('sydney', 2, 2.058, bake, root))
+        self.assertEqual(words(1, 2.045), {'sentenceRatio': 2.0515, 'sentenceRatioFrom': "the mean of the first two seeds' writes"})
+        self.assertTrue(Pm.record_km('sydney', 1, 2.0449, bake, root))
+        self.assertEqual(words(2, 2.058)['sentenceRatio'], 2.0515)                                    # seed 2 written again: the same
+        self.assertEqual({k: v['kmRatio'] for k, v in Pm.figure_seeds('sydney', root).items()}, {'1': 2.045, '2': 2.058})
+        self.assertEqual(words(3, 2.07)['sentenceRatio'], 2.07)                                       # a third seed: its own
+        self.assertFalse(Pm.record_km('sydney', 1, 2.1, bake | {'network': 'other'}, root))           # another bake's: nothing recorded
+        self.assertFalse(Pm.record_km('sydney', 3, 2.1, bake, root))
+        with unittest.mock.patch.object(M, 'figure_bake', lambda inp, city: dict(bake, network='other')):
+            self.assertEqual(M.km_pair('sydney', NS(seed=1, root=root), 2.045)['sentenceRatio'], 2.045)
+        P = json.load(open(os.path.join(root, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']['sydney']
+        self.assertEqual((P['value'], P['src'], P['seeds']['1']['figure'], P['seeds']['2']['centreScale']), (0.8, Pm.FIGURE_SRC, 0.794, 1.1919))     # the rest kept
+        # the page and its check take the pair's ratio
+        m = lambda km: {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.2}}}}, 'fitCouncils': [{'name': 'Sydney', 'sites': 90}],
+                        'km': km, 'centreRate': {'walksAPerson': 0.79, 'written': 0.8, 'clauseScale': 1.2}}
+        own, both = m({'ratio': 2.045}), m({'ratio': 2.045, 'sentenceRatio': 2.0515})
+        self.assertIn('walks twice the kilometres', M.centre_words(own, 'sydney'))
+        h = M.centre_words(both, 'sydney'); self.assertIn('walks 2.1 times the kilometres', h)
+        self.assertEqual(M.check_how(both, h), []); self.assertTrue(M.check_how(both, M.centre_words(own, 'sydney')))
+        self.assertIn('kilometres over the survey', Pm.FIGURE_SRC)
+
+    def test_the_chain_ends_with_seed_2_written_again_and_both_pages_agree(self):
+        """The chain (round twenty-one, item 2): seed 1 fits with --parameters, seed 2 runs with --parameters and writes,
+        seed 1 writes, and seed 2 writes again without --parameters; seed 2's first page takes its own kilometres, and the
+        last two take the mean, each write recording its own."""
+        import importlib
+        from modellib import params as Pm, report as R
+        M = importlib.import_module('model'); bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
+        shutil.copy(self.pj, os.path.join(tmp, 'shared', 'movement', 'parameters.json'))
+        kms, got = {1: 2.045, 2: 2.058}, []
+        def stop(city, rep, movement, *a): got.append(dict(rep['modes']['walk']['km']))
+        def written(*a, **k): raise SystemExit('written')                    # the tiles are not this test's
+        for stage, seed, par in (('fit', 1, True), ('all', 2, True), ('all', 1, False), ('all', 2, False)):
+            more = [(Pm, 'under_pair', lambda *a, **k: [1.0, 1.0, 1.0]), (R, 'person_km', lambda *a, s=seed: {'ratio': kms[s]}), (Pm, 'mark_written', written)]
+            rep, seen = bp.fake_run(stage, seed=seed, parameters=par, modes=('walk', 'ride'), centre=(800.0, 1000.0), root=tmp, stop=stop, more=more)
+            if stage == 'all': self.assertEqual(str(rep), 'written', (seed, par))
+        self.assertEqual([(k['ratio'], k['sentenceRatio'], k['sentenceRatioFrom']) for k in got],
+                         [(2.058, 2.058, "this seed's own write"), (2.045, 2.0515, "the mean of the first two seeds' writes"), (2.058, 2.0515, "the mean of the first two seeds' writes")])
+        self.assertEqual({k: v.get('kmRatio') for k, v in Pm.figure_seeds('melbourne', tmp).items()}, {'1': 2.045, '2': 2.058})
+        got, seen = bp.fake_run('all', seed=1, parameters=True)                     # the run gives the order when asked wrongly
+        self.assertIn('then seed 2 again without --parameters', str(got)); self.assertNotIn('seed', seen)

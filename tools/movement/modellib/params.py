@@ -193,9 +193,9 @@ FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): 
               "seed's --parameters run only fits, the second's alone judges, every other run's words take the kept figure, and the pair is "
               "matched by network, city and the model's code (10 December 2026), from round fifteen by the code's and the inputs' content, "
               "from round sixteen with the files of .geo the run reads, the environment and the joins rule; seeds holds each seed's own "
-              "figure on the latest network, with its centre scale (from round twenty) and its laid form's median (from round twenty-one), "
-              "on whose means the clause and \"more\" or \"fewer\" than the survey are judged; lastBake the figure that last judged the "
-              "kept one")
+              "figure on the latest network, with its centre scale (from round twenty), its laid form's median and, once it is written, its "
+              "walking kilometres over the survey's (from round twenty-one), on whose means the clause, \"more\" or \"fewer\" than the "
+              "survey and the kilometres' words are judged; lastBake the figure that last judged the kept one")
 
 
 def figure_seeds(city, root=N.ROOT):
@@ -250,6 +250,19 @@ def record_seed(city, seed, own, bake, root=N.ROOT, first=1, scale=None, median=
              | ({} if kept else {'why': FIGURE_WAITS, 'fitBy': FIGURE_FIT_BY})
              | ({'lastBake': old['lastBake']} if old.get('lastBake') else {}) | {'seeds': seeds})
     return seeds
+
+
+def record_km(city, seed, ratio, bake, root=N.ROOT):
+    """Record a seed's walking kilometres over the survey's (`ratio`, the report's km.ratio, to three places) on its own
+    record beside the city's sentence figure, where that record is `bake`'s, at its write; the seed written after it takes
+    the mean of the two for the kilometres' words (model.km_pair; round twenty-one, item 2). Returns whether it was
+    recorded: a seed with no record of this bake has none to pair."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    seeds = dict(old.get('seeds') or {}); q = seeds.get(str(int(seed)))
+    if not q or {k: q.get(k) for k in bake} != dict(bake): return False
+    seeds[str(int(seed))] = dict(q) | {'kmRatio': round(float(ratio), 3)}
+    _figures(root, city, old | {'src': FIGURE_SRC, 'seeds': seeds})
+    return True
 
 
 def record_figure(city, figure, found, bake, root=N.ROOT):

@@ -103,7 +103,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         raise SystemExit(f'parameters.json records the bakes of the first two seeds ({PARAMETER_SEEDS[0]} and {PARAMETER_SEEDS[1]})')
     if parameters and seed == PARAMETER_SEEDS[0] and stage != 'fit':      # round fourteen, mend 3: its words would judge its own figure
         raise SystemExit(f'seed {PARAMETER_SEEDS[0]} with --parameters only fits (--stage fit); write it again without --parameters once seed '
-                         f'{PARAMETER_SEEDS[1]} with --parameters has judged the kept figure')
+                         f'{PARAMETER_SEEDS[1]} with --parameters has judged the kept figure, then seed {PARAMETER_SEEDS[1]} again without '
+                         f"--parameters, so that both pages' kilometres take the pair's")
     lines = Cn.line_rule(count_lines)
     if lines != Cn.line_rule() and (parameters or stage in ('write', 'all')):
         raise SystemExit("a variant of the count lines' rule is held for scoring: it writes nothing")
@@ -313,6 +314,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             del alone
             rep['modes'][mode]['harbourBridge'] = hb
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3], infos)
+    if 'walk' in rep['modes'] and (rep['modes']['walk'].get('km') or {}).get('ratio') is not None:       # the kilometres' words (round twenty-one, item 2)
+        rep['modes']['walk']['km'] |= km_pair(city, inp, rep['modes']['walk']['km']['ratio'])
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     # every figure a visitor reads is one the report bears, as the thing the words name (the review of e749ea1)
@@ -323,6 +326,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     _save(wd, tag, rep)
     if stage in ('write', 'all') and not box_only:
         from modellib import write as Wr
+        if 'walk' in rep['modes'] and (rep['modes']['walk'].get('km') or {}).get('ratio') is not None:     # for the seed written after it
+            Pm.record_km(city, inp.seed, rep['modes']['walk']['km']['ratio'], figure_bake(inp, city), root)
         Pm.mark_written(city, inp.seed, figure_bake(inp, city), root)       # the pair is closed from here (round fifteen, mend 4)
         net = inp.net; tiles = {}
         for mode, (idx_all, out) in weeks.items():
@@ -761,6 +766,29 @@ def sentence_figure(city, rate, inp, move, record=True):
 CLEAR_OF_ONE = 1.25
 
 
+def km_ratio(m):
+    """The walking kilometres over the survey's that the sentence writes: the pair's (km.sentenceRatio, km_pair) where the
+    report gives it, else the run's own (km.ratio)."""
+    km = m.get('km') or {}
+    return km.get('sentenceRatio', km.get('ratio'))
+
+
+def km_pair(city, inp, own):
+    """The kilometres' words' ratio (`sentenceRatio`, beside `sentenceRatioFrom`): the mean of the first two seeds' walking
+    kilometres over the survey's, this run's own (`own`, km.ratio) and the other's as its write recorded it on this bake's
+    key (params.record_km), else this run's own. The ratio is made at the write, after both fits, so a bake's chain ends by
+    writing seed 2 again from its loads without --parameters: seed 1's write then has seed 2's, seed 2's again seed 1's,
+    and both pages take the mean (round twenty-one, item 2: the orchestrator's decision on the review of bake26, 11
+    December 2026; Melbourne's seeds found 2.035 and 2.038, and the words turn at 2.05)."""
+    from modellib import params as Pm
+    root = getattr(inp, 'root', None) or N.ROOT; seed = int(getattr(inp, 'seed', Ld.SEED)); bake = figure_bake(inp, city)
+    seeds = Pm.figure_seeds(city, root)
+    other = [seeds[str(q)].get('kmRatio') for q in PARAMETER_SEEDS if q != seed and str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
+    if seed in PARAMETER_SEEDS and len(other) == len(PARAMETER_SEEDS) - 1 and all(x is not None for x in other):
+        return {'sentenceRatio': round(float(np.mean([float(own)] + [float(x) for x in other])), 4), 'sentenceRatioFrom': "the mean of the first two seeds' writes"}
+    return {'sentenceRatio': own, 'sentenceRatioFrom': "this seed's own write"}
+
+
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written: where the
     counts the model is fitted to are, what they find there, the walks the model lays a person present where the counts'
@@ -773,7 +801,7 @@ def centre_words(m, city):
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
     c = (m.get('centreRate') or {}).get('clauseScale') or s          # the clause's scale: the seeds' mean, as the figure (round twenty, item 3)
-    cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = (m.get('km') or {}).get('ratio')
+    cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson')); k = km_ratio(m)
     if not s or not where or x is None: return None
     laid = cr['surveyMedian'] if 'surveyMedian' in cr else (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')     # the pair's, as the figure (round twenty-one, item 2)
     more = 'more' if laid is None or laid < 1 else 'fewer'
@@ -819,7 +847,7 @@ def check_how(m, h):
     fc = m.get('fitCouncils') or []; cr = m.get('centreRate') or {}; x = cr.get('written', cr.get('walksAPerson'))
     want = {'councils': len(fc) - 1 if fc else None,
             'walksAPerson': round(float(x), 1) if x is not None else None,
-            'kmRatio': round(float((m.get('km') or {}).get('ratio')), 1) if (m.get('km') or {}).get('ratio') is not None else None}
+            'kmRatio': round(float(km_ratio(m)), 1) if km_ratio(m) is not None else None}
     out = [f'{k}: the words say {v}, the report {want.get(k)}' for k, v in named.items() if want.get(k) is None or abs(float(v) - float(want[k])) > 1e-9]
     return out + [f'a number the check cannot name: {w}' for w in rest]
 
