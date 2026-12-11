@@ -23,9 +23,11 @@ ea750b0a52, Sydney 9d1556aeba; with round thirteen's code, `bake23-city8`, `bake
 1883280511; with round sixteen's code, `bake24-city10`, `bake24-city10-seed2` and `bake24-city10-fit`) and of N's
 twelfth (`.geo/<city>/movement/city12-pristine`, Melbourne 5c488cf714, Sydney db77a01c7a; with 83d9190, `bake25-city12`,
 `bake25-city12-seed2` and `bake25-city12-fit`) and of N's fourteenth (`.geo/<city>/movement/city14-pristine`, Melbourne
-9524d42afd, Sydney 82dc5813c1; with d899c1c, `bake26-city14`, `bake26-city14-seed2` and `bake26-city14-fit`). The
-bakes' results are d899c1c (round twenty) on N's fourteenth network, and the earlier runs' results are kept below for
-the record.
+9524d42afd, Sydney 82dc5813c1; with d899c1c, `bake26-city14`, `bake26-city14-seed2` and `bake26-city14-fit`) and of
+N's fifteenth (`.geo/<city>/movement/city15-pristine`, Melbourne 55a0f2fec5, Sydney 1159b7e5e3; with 67544d4,
+`bake27-city15`, `bake27-city15-seed2`, `bake27-city15-seed2-first` and `bake27-city15-fit`, superseded). The bakes'
+results are d899c1c (round twenty) on N's fourteenth network, and the earlier runs' results are kept below for the
+record.
 
 ## In short
 
@@ -408,6 +410,29 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## `bake27-city15`: round twenty-one on N's fifteenth network, superseded
+
+`bake28` supersedes it and it will not be reviewed (the orchestrator, plan 6071a05), so its final figures alone. Written
+from a git archive of 67544d4 on `city15-pristine` (N's `city15` cloned with `cp -cR`, 0 files differing; network
+Melbourne 3964bacf6e, Sydney 5c2c934ff1) by the four-step chain (`d45/chain45.sh`, `d42/chain42.sh` writing under
+`d45`), both seeds afresh, `parameters.json` the branch's at the start. Every write passes the review's check
+(`check_write.py`: all checks pass, six writes), and `validate.ts` passes each `movement.json` and each
+`parameters.json`. Written versions: Melbourne b1d77ea46a (seed 1) and 104aae14b8 (seed 2, both its writes),
+Sydney dbd47c3366 and 2186bcd4cf; the code copy's `parameters.json` at the end has sha256 57bc3515…9810.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Walks a person, seeds 1 and 2; their mean | 1.535, 1.539; 1.537 | 0.794, 0.782; 0.788 |
+| The figure the sentence writes | 1.6, kept | 0.8, kept |
+| The clause's scale, the seeds' mean | 2.6834: "it lays fewer where fewer are about" | 1.201: no clause |
+| The laid median, the seeds' mean | 0.451 | 0.699 |
+| The kilometres to the survey's, the seeds' mean | 2.0365: "twice" | 1.613: "1.6 times" |
+
+Against `bake26` in Melbourne, no station's walks or doors move, no riding site moves, and no walking site moves by more
+than 1.1% (Lonsdale St (South), 102 m from a join the storey rule laid again at Melbourne Central); every counted class
+is the one 67544d4 gives on `bake26`'s loads. The model, bake and page tests pass from an archive of 67544d4: 343, 187
+(1 skipped) and 412 (104 skipped), with `tsc` clean.
 
 ## Round twenty-one: `bake26`'s figure kept, the pair's median and kilometres, a counted class's base from its counts
 
