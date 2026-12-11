@@ -3383,6 +3383,46 @@ branch after the review.
 Sydney's commuters: no open source gives the purpose of trips into the City of Sydney. Borrowing Melbourne's share,
 20% of the people present would be counted twice, and Sydney's figure would read 0.99 counted once rather than 0.79.
 
+**Round twenty and bake26, reviewed** (11 December 2026, 4:02 pm). The reviewer's findings are in
+review-m3/r22/findings-round20.txt. I reran its split, price and clause measures, and they match line for line.
+- **The price is built as decided.** All 1,405 doors measure from city14's platforms what the model and both seeds'
+  reports say, to the hundredth of a metre, and five placed by hand from the map agree. Sydney's pages follow from 1.2014
+  and 0.8, and the lists of stations on fragments, from their middle and from their point are complete.
+- **The doors that take nothing do so by rule.** A door whose every way to the street passes another of the station's
+  doors cannot win a walk beyond it. A door added on a concourse takes next to nothing, as Southern Cross's three do.
+- **The two-feed measure is confirmed,** and it reaches further. At Central the Eastern Suburbs line calls at Platforms
+  24 and 25 alone, so the same mispricing happens inside one feed. When the rule comes back it goes by line, not by
+  feed: S writes each entry's riders by line with the platforms each line calls at, N writes each platform's number, and
+  M matches them.
+- **Domestic Airport's car park doors take 65%** of the station's walks, so about 10,800 a weekday come up in the car
+  park and cross it. Nobody has checked how riders really leave.
+- **Box Hill's fall-back to the nearest nodes** is labelled only in the report and the log. Its one door is off the main
+  piece, under the shopping centre, with the corridors gap.
+- **Three words of the sentence are still each seed's own:** the kilometres ("twice" turns to "2.1 times" at 2.05, and
+  Melbourne's seeds find 2.035 and 2.038), "more" or "fewer" than the survey, and the councils. Only the kilometres are
+  near their turn.
+- **Smaller things.**
+  - City14 lists 23 platforms that serve no rider, such as Macdonaldtown's yard, Lilydale's old station and Belgrave's
+    Puffing Billy platform; none moves a door's price more than 2 m.
+  - The middle's reader claims V/Line's platform codes, which the regional feed lacks.
+  - A bad outline is not refused.
+  - The two seeds' movement.json differ in the weather word of a few classes.
+
+Decided:
+1. M's branch is merged: the code holds, and nothing it wrote breaks the contract.
+2. Round twenty-one for M:
+   - bake26's parameters.json comes to the branch, so 0.8 is kept;
+   - the kilometres' ratio and the median that gives "more" or "fewer" come from the pair's mean, as the figure and the
+     clause do;
+   - M says what the weather word is and whether a visitor reads it, and if so it comes from the pair too;
+   - the middle's reader says what it reads;
+   - a platform list that crosses itself, has a number that is not finite, or has an odd length is refused by name;
+   - the report's clauseScale is rounded.
+   Tests for each. No bake follows until something a visitor sees needs one.
+3. N checks, from the map and NSW's aerial tiles, how riders leave Domestic Airport, and whether the car park doors are
+   where the station meets the street. In its next city N drops the platforms that serve no rider, with nothing baked
+   for that alone.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
