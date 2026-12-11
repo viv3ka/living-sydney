@@ -8492,7 +8492,7 @@ or, where the map gives the station no such node, from the middle of its stop ar
 | Sydney | Mount Victoria (r16759677) | station node n1886255313 | 1.4 km north and 1.2 km west |
 | Melbourne | Officer (r14097973) | its platforms' middle | about 1.0 km east |
 | Melbourne | Sunbury (r18179792) | station node n5139485727 | 96 m north |
-| Melbourne | West Tarneit (r20232084) | station node n13569235448 | inside, 5 km from the west edge |
+| Melbourne | West Tarneit (r20232084) | station node n13569235448 | inside, about 5.5 km from the west edge |
 
 - **Seven lie beyond the edge.** Richmond and Sunbury are near misses, about 100 m out. S's points for them were not
   read here (S's work files are not in this worktree), but S drops a station only for lying outside the box, so its
