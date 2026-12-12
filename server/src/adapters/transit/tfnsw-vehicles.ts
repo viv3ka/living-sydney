@@ -30,7 +30,8 @@ export function vehicleEntity(source: string, mode: Mode, v: Vehicle, s: Schedul
       stop: train ? undefined : stopName(s, v.stop), status: v.status == null ? undefined : STATUS[v.status],
       occupancy: v.occupancy == null ? undefined : OCCUPANCY[v.occupancy],
       vehicle: vessel ?? (train ? undefined : v.label), fleet: fleetName(v.model, s?.fleet), body: bus ? busBody(v.model) : undefined,
-      cars: v.cars || undefined, dir: v.dir,
+      // which of the line's tracks it runs on (city/shapes.json keeps each direction's); Sydney Trains leaves it to the timetable
+      cars: v.cars || undefined, dir: v.dir ?? (v.trip != null ? s?.dir.get(v.trip) : undefined),
     },
   };
 }

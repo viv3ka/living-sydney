@@ -38,7 +38,8 @@ export class Fleet {
   }
   async load() {
     const d = await (await fetch('city/shapes.json?v=' + this.en.city.version)).json();
-    for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[]) => new Path(Float32Array.from(l))) };
+    // dirs: the timetable direction whose trips run along each line, in its order (-1, or no dirs from an older bake: both ways)
+    for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[], i: number) => new Path(Float32Array.from(l), r.dirs?.[i] ?? -1)) };
     for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[]) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } return new Path(p, l[0]); });
     this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
   }
@@ -55,12 +56,34 @@ export class Fleet {
     t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.x, oz = t.z; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path; this.snap(t, x, z); if (t.path && t.path === op) { t.s0 = t.s; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 12) t.sgn = Math.sign(ds); } else if (t.path) { const [s, d] = t.path.project(ox, oz); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 6) t.sgn = Math.sign(ds); }
-    if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = x; t.z = t.z0 = z; }
+    this.ownWay(t); if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = x; t.z = t.z0 = z; }
+  }
+  /** A vehicle's direction of travel: the feed's direction_id, or else -1. */
+  private dirOf(t: Track) { const d = t.e.props.dir; return typeof d === 'number' && d >= 0 ? d : -1; }
+  /** On a line drawn for its own direction a vehicle of that direction runs forwards along it, whatever its fixes jitter. */
+  private ownWay(t: Track) { const d = this.dirOf(t); if (t.path && t.path.dir >= 0 && d >= 0) t.sgn = t.path.dir === d ? 1 : -1; }
+  /** How far a rail vehicle stands to the left of its line's drawn centre, in metres: Sydney's and Melbourne's trains and trams
+   *  keep left. A line drawn once for both directions has its two tracks about 3.6 m (light rail, trams) or 4 m (trains) apart, so
+   *  each runs half that to the left; a line drawn for one direction is its track already. Drawn larger than life (scaleOf), two
+   *  vehicles stand apart by as much more as they are wider, so they pass each other rather than through. Ferries share a course. */
+  keepLeft(t: Track, sc: number) {
+    if (!t.path || t.kind === 'ferry' || t.kind === 'silverline' || !this.rail[String(t.e.props.route)]) return 0;
+    const h = t.kind === 'lightrail' || t.kind === 'tram' || t.kind === 'subway' ? 1.8 : 2;
+    return t.path.dir >= 0 ? h * (sc - 1) : h * sc;
   }
   private snap(t: Track, x: number, z: number) {
     const r = String(t.e.props.route ?? ''), rr = this.rail[r], list = rr ? rr.lines : this.bus[r]; if (!list || t.kind === 'shuttle') { t.path = null; return; } const lim = rr ? (rr.type === 'ferry' ? 500 : 130) : 42, dir = t.e.props.dir as number; let best: Path | null = null, bd = Infinity, bs = 0;
-    for (const p of list) { const [s, d] = p.project(x, z, p === t.path ? t.s : -1); let k = d + (p === t.path ? -14 : 0) + (p.dir >= 0 && typeof dir === 'number' && p.dir !== dir ? 9 : 0); if (k < bd) { bd = k; best = p; bs = s; } } if (!best || bd > lim) { t.path = null; return; }
-    const fresh = t.path !== best; t.path = best; t.s1 = bs; if (fresh) { const o = best.at(bs, this.o); if (t.fixes <= 1 || !t.sgn) { if (best.dir >= 0 && typeof dir === 'number') t.sgn = best.dir === dir ? 1 : -1; else { const h = ((t.e.heading ?? t.hd) * Math.PI) / 180; t.sgn = o.tx * Math.sin(h) - o.tz * Math.cos(h) >= 0 ? 1 : -1; } } }
+    // a rail line's two directions lie a few metres apart, closer than a fix's error, so the direction picks the track: the feed's,
+    // or failing that the way the vehicle points (its heading, or its travel along the line it is on), against each line's order
+    const known = typeof dir === 'number' && dir >= 0, cur = t.path ? t.path.at(t.s, { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 }) : null, h = ((t.e.heading ?? 0) * Math.PI) / 180;
+    const way: [number, number] | null = known ? null : t.e.heading != null ? [Math.sin(h), -Math.cos(h)] : cur && t.fixes > 1 ? [cur.tx * t.sgn, cur.tz * t.sgn] : null;
+    for (const p of list) {
+      const [s, d] = p.project(x, z, p === t.path ? t.s : -1); let k = d + (p === t.path ? -14 : 0);
+      if (p.dir >= 0 && known && p.dir !== dir) k += rr ? 60 : 9;
+      else if (p.dir >= 0 && rr && way) { const o = p.at(s, this.o); if (o.tx * way[0] + o.tz * way[1] < 0) k += 40; }
+      if (k < bd) { bd = k; best = p; bs = s; }
+    } if (!best || bd > lim) { t.path = null; return; }
+    const fresh = t.path !== best; t.path = best; t.s1 = bs; if (fresh) { const o = best.at(bs, this.o); if (t.fixes <= 1 || !t.sgn || best.dir >= 0) { if (best.dir >= 0 && known) t.sgn = best.dir === dir ? 1 : -1; else { const h = ((t.e.heading ?? t.hd) * Math.PI) / 180; t.sgn = o.tx * Math.sin(h) - o.tz * Math.cos(h) >= 0 ? 1 : -1; } } }
   }
   private style(t: Track) {
     const e = t.e, p = e.props, cs = String(p.callsign ?? ''), nsw = e.source.startsWith('tfnsw'), vic = e.source.startsWith('tv-'); let c = String(p.color ?? '');
@@ -88,7 +111,7 @@ export class Fleet {
         const hd = t.e.heading ?? t.hd, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 2)); bank = Math.max(-0.4, Math.min(0.4, dh * 0.03));
         if (t.kind === 'vessel') t.y = tide + Math.sin(now * 0.001 + t.seed * 9) * 0.12; else { const alt = t.y1 === -2 ? -2 : t.y1 + t.vy * age, g = Math.max(0, city.height(t.x, t.z)), ty = alt === -2 ? g + 0.1 : Math.max(g + 0.1, skyY(alt)); t.y += (ty - t.y) * (1 - Math.exp(-dt * 1.2)); pitch = alt === -2 ? 0 : Math.max(-0.12, Math.min(0.25, t.vy * 0.016)); if (alt === -2) bank = 0; }
       } else if (t.path) {
-        t.s = t.s0 + (t.s1 - t.s0) * k; t.path.at(t.s, o); t.x = o.x; t.z = o.z; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? tide : o.y; t.u = o.u; let hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958; const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
+        t.s = t.s0 + (t.s1 - t.s0) * k; t.path.at(t.s, o); const kl = this.keepLeft(t, this.scaleOf(t, mpp)) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? tide : o.y; t.u = o.u; let hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958; const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
       } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? tide : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0); const hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd); const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 3)); }
       if (!this.show(t)) continue; t.fade = Math.min(1, t.fade + dt * 1.5); const sc = this.scaleOf(t, mpp), model = MODELS[t.model]; const air = t.kind === 'aircraft' || t.kind === 'helicopter';
       if (this.trails && (air || t.kind === 'ferry' || t.kind === 'vessel')) { const dtm = air ? 700 : 2500, cap = air ? 110 : 90; if (now - t.tt > dtm / Math.max(1, this.playback)) { t.tt = now; if (Math.hypot(px - t.x, pz - t.z) < 3000 && (t.tn === 0 || Math.hypot(t.trail[((t.ti + cap - 1) % cap) * 3] - t.x, t.trail[((t.ti + cap - 1) % cap) * 3 + 2] - t.z) > (air ? 18 : 5))) { if (!t.trail.length) t.trail = new Float32Array(cap * 3); t.trail.set([t.x, t.y + (air ? 2 * sc : 0.8), t.z], t.ti * 3); t.ti = (t.ti + 1) % cap; t.tn = Math.min(cap, t.tn + 1); } } const L = t.tn; if (L > 1 && (!t.e.props.onGround || !air)) { let lx = t.x, ly = t.y + (air ? 2 * sc : 0.8), lz = t.z; for (let i = 1; i <= L && tn < 39990; i++) { const j = ((t.ti - i + cap) % cap) * 3, a = (1 - i / (L + 1)) ** 1.5 * (t.e.id === this.selected ? 0.95 : 0.42) * t.fade; if (Math.hypot(lx - t.trail[j], lz - t.trail[j + 2]) < 2500) { tp.setXYZ(tn, lx, ly, lz); tp.setXYZ(tn + 1, t.trail[j], t.trail[j + 1], t.trail[j + 2]); tc.setXYZW(tn, 0.95, 0.95, 0.92, a); tc.setXYZW(tn + 1, 0.95, 0.95, 0.92, a * 0.95); tn += 2; } lx = t.trail[j]; ly = t.trail[j + 1]; lz = t.trail[j + 2]; } } }
@@ -102,10 +125,10 @@ export class Fleet {
   }
   /** Multi-car trains bend along the track. */
   private consist(t: Track, sc: number, sel: number, ghost: boolean) {
-    const p = t.path!, o = this.o, k = t.kind, r = t.e.props.route, raw = Number(t.e.props.cars) || 0;
+    const p = t.path!, o = this.o, k = t.kind, r = t.e.props.route, kl = this.keepLeft(t, sc) * t.sgn, raw = Number(t.e.props.cars) || 0;
     // the feed's carriage count where it gives one; Sydney's Citadis X05 trams are two 33 m halves
     const cars = k === 'subway' ? Math.max(raw || 1, r === 'Blue' || r === 'Red' || r === 'Orange' ? 6 : 1) : k === 'lightrail' ? Math.min(2, Math.max(raw || 1, /Citadis/.test(String(t.e.props.fleet ?? '')) ? 2 : 1)) : k === 'metro' ? raw || 6 : k === 'tram' ? 1 : k === 'suburban' || k === 'intercity' ? raw || (t.e.source.startsWith('tv-') ? (k === 'suburban' ? 6 : 3) : 8) : 6, shown = sc > 3 ? Math.min(cars, t.kind === 'lightrail' ? 2 : 4) : cars, M = t.kind === 'commuter' || t.kind === 'amtrak' ? 'coach' : t.model, step = (MODELS[M].len + 0.8) * sc;
-    for (let i = 0; i < shown; i++) { const s = t.s - t.sgn * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); p.at(s, o); let { x, y, z } = o; const over = s < 0 ? s : s > p.len ? s - p.len : 0; x += o.tx * over; z += o.tz * over; const sl = t.sgn; this.E.set(0, Math.atan2(-o.tx * sl, -o.tz * sl) + 0, 0); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1).add(this.M, t.color, t.seed, sel); }
+    for (let i = 0; i < shown; i++) { const s = t.s - t.sgn * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); p.at(s, o); let { x, y, z } = o; const over = s < 0 ? s : s > p.len ? s - p.len : 0; x += o.tx * over + o.tz * kl; z += o.tz * over - o.tx * kl; const sl = t.sgn; this.E.set(0, Math.atan2(-o.tx * sl, -o.tz * sl) + 0, 0); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1).add(this.M, t.color, t.seed, sel); }
   }
   /** The batches the selected vehicle was drawn in, for the selection mask (select.ts); their mask materials keep only it. */
   mask(): MaskList { const out: MaskList = []; if (this.selected) for (const [k, b] of this.batch) if (b.held && b.mesh.visible) out.push([b.mesh, k.endsWith('!') ? ghostSel : vehicleSel]); return out; }

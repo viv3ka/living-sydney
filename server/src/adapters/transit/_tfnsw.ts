@@ -37,16 +37,16 @@ export const FEEDS: Record<Mode, { vehicles: string[]; schedule: string[] }> = {
 
 export interface Route { id: string; line: string; long: string; desc: string; color: string; textColor?: string; type: number; agency: string }
 export interface Stop { name: string; lat: number; lon: number; parent: string }
-export interface Schedule { routes: Map<string, Route>; headsign: Map<string, string>; stops: Map<string, Stop>; /** Sydney Trains fleet letter → name */ fleet: Map<string, string>; at: number }
+export interface Schedule { routes: Map<string, Route>; headsign: Map<string, string>; /** trip → direction_id, for feeds whose vehicles leave it out (Sydney Trains) */ dir: Map<string, number>; stops: Map<string, Stop>; /** Sydney Trains fleet letter → name */ fleet: Map<string, string>; at: number }
 
 const hex = (s: string | undefined) => (/^[0-9a-f]{6}$/i.test(s ?? '') ? '#' + s!.toUpperCase() : undefined);
-export const emptySchedule = (): Schedule => ({ routes: new Map(), headsign: new Map(), stops: new Map(), fleet: new Map(), at: Date.now() });
+export const emptySchedule = (): Schedule => ({ routes: new Map(), headsign: new Map(), dir: new Map(), stops: new Map(), fleet: new Map(), at: Date.now() });
 
-/** Routes, trip headsigns, stops and fleet names from one GTFS zip, added to `into`. stop_times.txt is never read. */
+/** Routes, trip headsigns and directions, stops and fleet names from one GTFS zip, added to `into`. stop_times.txt is never read. */
 export function readSchedule(zip: Buffer, into = emptySchedule()): Schedule {
   const f = unzip(zip, ['routes.txt', 'trips.txt', 'stops.txt', 'vehicle_categories.txt']);
   for (const r of csv(f['routes.txt'] ?? '')) into.routes.set(r.route_id, { id: r.route_id, line: r.route_short_name.trim(), long: r.route_long_name.trim(), desc: (r.route_desc ?? '').trim(), color: hex(r.route_color) ?? '#888888', textColor: hex(r.route_text_color), type: +r.route_type, agency: r.agency_id });
-  for (const t of csv(f['trips.txt'] ?? '')) if (t.trip_headsign) into.headsign.set(t.trip_id, t.trip_headsign.trim());
+  for (const t of csv(f['trips.txt'] ?? '')) { if (t.trip_headsign) into.headsign.set(t.trip_id, t.trip_headsign.trim()); if (t.direction_id === '0' || t.direction_id === '1') into.dir.set(t.trip_id, +t.direction_id); }
   for (const s of csv(f['stops.txt'] ?? '')) { const lat = +s.stop_lat, lon = +s.stop_lon; if (lat && lon) into.stops.set(s.stop_id, { name: s.stop_name.trim(), lat, lon, parent: s.parent_station ?? '' }); }
   for (const c of csv(f['vehicle_categories.txt'] ?? '')) { const m = /^([A-Z])car$/.exec(c.vehicle_category_id); if (m) into.fleet.set(m[1], c.vehicle_category_name.replace(/^Individual /, '').replace(/ car$/, '')); }
   return into;
