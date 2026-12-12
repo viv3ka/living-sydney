@@ -9906,3 +9906,21 @@ it tie on length.
 
 Nothing in this section is rebaked or changed. The measures are `load35.py`, `cw35.py`, `cw36.py` and `cw37.py`, kept in
 N's scratch.
+
+## 12 December 2026, after: walkability features, the design with samples (nothing baked)
+
+On Viveka's "Start N and M", the features of each walking link are designed in
+`docs/active-travel/walkability-features.md`:
+
+- **The road beside:** its set-back, class, speed limit and lanes.
+- **What lies on each side:** road, green, bush, water, shops, building or blank.
+- **Canopy:** the share of the link under trees, and whether it was read from the city's own trees.
+- **Surface.**
+
+They go in a new optional section `f` of four bytes a link, which adds about 6% to the p tiles. The samples are Hyde Park
+by College Street, Fitzroy Gardens by Wellington Parade, and St Kilda Road by the Domain. In each, the kerbside footpath
+carries more walkers than the set-back path beside the park.
+
+The samples also found footpaths inferred in St Kilda Road's medians. Inferred footpaths 20 m or longer lying between two
+carriageways carry 8,539 people-km in Sydney and 11,674 in Melbourne. A rule against them is proposed for city17 beside the
+roads-and-tracks rule. City17 waits for the go.
