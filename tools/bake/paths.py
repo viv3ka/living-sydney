@@ -325,6 +325,9 @@ ONE_SIDED = True               # on (city17, rule 1): a carriageway tagged sidew
                                # walkers cross to the footpath. The side goes as `unwalk_beside` takes a service way's edge, kept
                                # where dropping it leaves a dead end or lengthens a walk by more than BESIDE_DETOUR (Talavera Road,
                                # Day Street, Collins Street: 48,000 people-km a weekday on such edges in Sydney, 11,500 in Melbourne)
+ONE_ACROSS = True              # on (city18): rule 1's dead ends, where no join is laid on their own side, are joined across the
+                               # road to the footpath beyond (`across_joiner`, an unmarked crossing, src 'y'): city17 kept 968 of
+                               # Sydney's 2,175 sides for a dead end, the joiner refusing to cross a street's carriageway
 CYCLE_FOOT = True              # on (city17, rule 4): a cycleway's foot tag closes it to walkers (NO) even where `segregated` is
                                # tagged: Swanston Street's bike lanes are foot=use_sidepath, segregated=no
 SIDEWALK_UNDER = True          # on (city17, rule 5): `footway_beside` counts a path tagged footway=sidewalk as beside a service way
@@ -2344,7 +2347,7 @@ def build_once(box=None):
     if ONE_SIDED:   # rule 1: the `no` edge of a carriageway with a footpath on its other side, judged as a service way's edge
         one = {f['oid']: f['t'].get('tunnel') not in (None, 'no') or f['t'].get('covered') not in (None, 'no') for f in CW if f['one']}
         net.report['one sided'] = unwalk_beside(net, WalkGraph(net), one, CW, ways, S.get('BLD'), S.get('NOWALK'), sides_of=one_sides(CW),
-                                                label='edges tagged sidewalk=no with a footpath on the other side')
+                                                label='edges tagged sidewalk=no with a footpath on the other side', across=ONE_ACROSS)
     if ALONG_DROP:   # rule 3: the bake's own crossings and joins that lie along a carriageway, where walks keep without them
         grp, wayof = along_lines(net, CW, ways)
         net.report['along lines'] = {k[0]: (net.lines[k[0]].src[:2], net.lines[k[0]].a['kind'], np.round(np.asarray(net.lines[k[0]].c)[:, :2], 2).tolist())
@@ -3939,7 +3942,7 @@ def one_sides(CW):
 
 
 def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None, sides_of=None, label='edges of service ways with a mapped path beside them',
-                  groups=None, way_of=None):
+                  groups=None, way_of=None, across=False):
     """Takes the walking off the edges of the service ways `footway_beside` found (beside: {way id: under cover}), on the
     network as built (net, and g, its WalkGraph): one side at a time, in order of way id and then side, its riding lines
     together with the lines made to reach them (the connectors from a mapped path, src 'k', the joins of loose ends, 'l',
@@ -3970,11 +3973,20 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None, sides_of=None
                 sides[(L.src[1], L.src[2])].append(i)
     rep['sides tested'] = len(sides)
     if not sides: log(label + ': none'); return rep
+    ACR = set()   # the joins laid across a carriageway (src 'y', a crossing)
     if groups is None:
         join, lv = joiner(net, g, CW, ways, bld, nowalk, 'beside')
         WAY = {f['oid']: (shapely.linestrings(ways[i]), f['w'] / 2) for i, f in enumerate(CW) if f['oid'] in beside}
+        if across:   # ONE_ACROSS: where none is laid on its own side, across the road
+            join0, joinA = join, across_joiner(net, g, bld, nowalk)[0]
+            def join(u, k, reach, way=None, only=None):
+                r = join0(u, k, reach, way, only); join.last = False
+                if r is None:
+                    r = joinA(u, k, reach, way); join.last = r is not None
+                return r
+            join.refused = join0.refused; join.last = False
     else:   # ALONG_DROP: a dead end is joined across the carriageway the line lay along (`across_joiner`)
-        join, lv = across_joiner(net, g, bld, nowalk)
+        join, lv = across_joiner(net, g, bld, nowalk); join.last = True
         WAY = {key[0]: (shapely.linestrings(ways[way_of[key[0]]]), CW[way_of[key[0]]]['w'] / 2) for key in groups}
 
     def src(k): return net.lines[g.LINE[k]].src if g.LINE[k] >= 0 else g.SRC.get(k, ('b',))
@@ -4017,6 +4029,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None, sides_of=None
                 if j is None: why = 'a dead end without it'; break
                 i, d, fp, ln = j; n, ks, was = g.node_on(i, d, fp)
                 kj = g.add(u, n, ln); g.LV[kj] = lv(left[0]); g.SRC[kj] = ('b', oid, 11)
+                if getattr(join, 'last', False): ACR.add(kj)
                 g.Z[kj] = net.lines[g.LINE[left[0]]].z if g.LINE[left[0]] >= 0 else g.Z[left[0]]
                 new += ks + [kj]; cut_ += [(i, was, ks)] if was is not None else []
                 joins.append((kj, tuple(g.xy(u)), tuple(fp), i, round(ln, 1)))
@@ -4080,7 +4093,8 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None, sides_of=None
             if kj in g.gone: continue
             n = g.B[kj]; p = tuple(float(v) for v in g.xy(n)); T = net.lines[i]
             if n >= g.nn: net.split(i, p)   # a node the join made on the line (one already there is a cut or an end)
-            if groups is None: net.add([u, p], attrs('path', True, False, 0), g.Z[kj], ('b', key[0], 11, vk(*u), key[1]))
+            if kj not in ACR: net.add([u, p], attrs('path', True, False, 0), g.Z[kj], ('b', key[0], 11, vk(*u), key[1]))
+            elif groups is None: net.add([u, p], attrs('crossing', True, False, 0, crossing='unmarked', width=3.0), g.Z[kj], ('y', key[0], 17, vk(*u), key[1]))
             else: net.add([u, p], attrs('crossing', True, False, 0, crossing='unmarked', width=3.0), g.Z[kj], ('y', net.lines[key[0]].src[1], 16, vk(*u), 0))
             rep['joins'].append((key[0], key[1], u, p, ln, T.a['kind'], T.src[0]))
         rep['dropped'].append((key[0], key[1], beside[key[0]], d['G'], round(d['rid'], 1), len(d['R']) - d['G'], round(d['worst'], 1),
