@@ -97,35 +97,53 @@ def bar(m, a, b, w, d):
     m.beam(a, b, UP if abs(e[2]) < 0.9 else np.array([1., 0, 0]), w, d)
 
 
-def models(osm_id, name, ring, z0, zt):
-    """MODELS entries for one rotunda: `ring` its outline in local metres, z0 and zt the lowest and highest ground under it."""
+def design(osm_id, ring):
+    """The choices that make one rotunda, as plain values: what a tool would let someone change. None for an outline that is
+    no rotunda. kind: the plan (round, poly, square); style: iron, lantern or classical; colours: posts, trim, roof, plinth,
+    plinth cap; infill: brace, picket or baluster; plinth: its height above the highest ground, m; door: the edge of the
+    plan the steps come up to; posts: their height, m; rise: the roof's, m. Drawn from the OSM id, so the same each bake."""
     pl = plan(ring)
-    if pl is None: return []
+    if pl is None: return None
     kind, R0, c = pl; rnd = np.random.default_rng(osm_id); rad = float(np.mean(np.hypot(*(R0 - c).T)))
+    style = 'classical' if kind == 'round' else 'lantern' if rnd.random() < 0.3 else 'iron'
+    colours, infill = CLASSICAL if style == 'classical' else (LANTERN if style == 'lantern' else IRON)[int(rnd.integers(0, 4 if style == 'iron' else 2))]
+    ph = {'classical': 1.2, 'lantern': 0.25}.get(style, 0.8 + 0.3 * rnd.random())
+    n_edge = 16 if kind == 'round' else len(R0)
+    return dict(kind=kind, style=style, colours=list(colours), infill=infill, plinth=round(ph, 2), door=int(rnd.integers(0, n_edge)),
+                posts=round((2.9 if style == 'classical' else 2.7) + 0.06 * rad, 2), radius=round(rad, 2),
+                rise=round(0.42 * rad if style == 'classical' else (0.62 if kind != 'square' else 0.5) * rad + 0.5, 2))
+
+
+def models(osm_id, name, ring, z0, zt, d=None):
+    """MODELS entries for one rotunda: `ring` its outline in local metres, z0 and zt the lowest and highest ground under it,
+    d its design (design() when not given)."""
+    d = d or design(osm_id, ring)
+    if d is None: return []
+    kind, R0, c = plan(ring); rad = d['radius']; style = d['style']
     if kind == 'round':
-        style = 'classical'; t = np.radians(np.arange(16) * 22.5); ring16 = c + rad * np.column_stack([np.cos(t), np.sin(t)])
+        t = np.radians(np.arange(16) * 22.5); ring16 = c + rad * np.column_stack([np.cos(t), np.sin(t)])
         roof_plan, posts_at = ring16, c + rad * 0.84 * np.column_stack([np.cos(t[::2]), np.sin(t[::2])])
     else:
-        style = 'lantern' if rnd.random() < 0.3 else 'iron'; roof_plan = R0
+        roof_plan = R0
         posts_at = [c + (q - c) * 0.86 for q in R0]
         if kind == 'square':
             for q0, q1 in zip(R0, np.roll(R0, -1, axis=0)):
                 if np.hypot(*(q1 - q0)) > 4.2: posts_at.append(c + ((q0 + q1) / 2 - c) * 0.86)
         posts_at = np.array(posts_at)
-    (cp, ct, cr, cs, cc), infill = CLASSICAL if style == 'classical' else (LANTERN if style == 'lantern' else IRON)[int(rnd.integers(0, 4 if style == 'iron' else 2))]
+    (cp, ct, cr, cs, cc), infill = d['colours'], d['infill']
     P = Paint(); at = lambda q, s: c + (q - c) * s
     k3 = lambda pts, z: np.column_stack([pts, np.full(len(pts), z)])
     # ---- the plinth, its cap and the steps
-    ph = {'classical': 1.2, 'lantern': 0.25}.get(style, 0.8 + 0.3 * rnd.random()); zf = zt + ph
+    ph = d['plinth']; zf = zt + ph
     solid(P(cs), k3(at(roof_plan, 0.9), z0 - 0.6), k3(at(roof_plan, 0.9), zf - 0.08)); solid(P(cc), k3(at(roof_plan, 0.93), zf - 0.08), k3(at(roof_plan, 0.93), zf))
-    n_edge = len(roof_plan); door = int(rnd.integers(0, n_edge)); q0, q1 = at(roof_plan[door], 0.9), at(roof_plan[(door + 1) % n_edge], 0.9)
+    n_edge = len(roof_plan); door = d['door'] % n_edge; q0, q1 = at(roof_plan[door], 0.9), at(roof_plan[(door + 1) % n_edge], 0.9)
     mid = (q0 + q1) / 2; out = unit(np.append(mid - c, 0))[:2]; along = unit(np.append(q1 - q0, 0))[:2]
     steps = int(round((zf - z0) / 0.17)) if ph > 0.4 else 0; sw = min(np.hypot(*(q1 - q0)) * 0.8, 2.2)
     for s in range(1, steps + 1):
         top = z0 + (zf - z0) * s / (steps + 1) if s < steps + 1 else zf; reach = (steps + 1 - s) * 0.3
         bar(P(cs), np.append(mid, (top + z0 - 0.4) / 2), np.append(mid + out * reach, (top + z0 - 0.4) / 2), top - z0 + 0.4, sw)
     # ---- posts and the rail between them, open where the steps come up
-    H = (2.9 if style == 'classical' else 2.7) + 0.06 * rad; zc = zf + H
+    H = d['posts']; zc = zf + H
     pw = 0.36 if style == 'classical' else 0.15
     for q in posts_at:
         post(P(cp), q, zf, zc, pw, 8 if style == 'classical' else 4)
@@ -151,12 +169,12 @@ def models(osm_id, name, ring, z0, zt):
     zr = zc + eh
     if style == 'classical':
         solid(P(ct), k3(at(roof_plan, 0.97), zr), k3(at(roof_plan, 0.97), zr + 0.18)); zr += 0.18
-        rise = 0.42 * rad; tt = np.linspace(0, math.pi / 2, 7)[:-1]
+        rise = d['rise']; tt = np.linspace(0, math.pi / 2, 7)[:-1]
         rings = [k3(at(roof_plan, 0.9 * math.cos(x)), zr + rise * math.sin(x)) for x in tt]
         shell(P(cr), rings + [k3(at(roof_plan, 0.12), zr + rise * 0.99)])
         top = zr + rise; post(P(ct), c, top - 0.1, top + 0.5, 0.5, 8); post(P(ct), c, top + 0.5, top + 0.62, 0.7, 8); post(P(ct), c, top + 0.62, top + 1.1, 0.18, 8)
     else:
-        rise = (0.62 if kind != 'square' else 0.5) * rad + 0.5
+        rise = d['rise']
         if style == 'lantern':
             lo = [k3(at(roof_plan, 1.04), zr), k3(at(roof_plan, 0.86), zr + 0.18 * rise), k3(at(roof_plan, 0.42), zr + 0.6 * rise)]
             shell(P(cr), lo)
