@@ -3723,6 +3723,13 @@ M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch li
   the `city` release (1:04 pm). GitHub's digests equal the pins' SHA-256, and each answers an anonymous download.
 - **Owed:** the after-launch list above.
 
+**W started: people at rest** (12 December 2026, 1:40 pm). Viveka asked for "people chilling, e.g. in parks".
+That is wave 3's W, people at rest and on the shore, named for once the first four parts were live. The session
+`local_7ea3c33d-1417-4c3c-a6d2-a677c1559bee` (branch from the plan branch at ed77e22) first writes
+`docs/active-travel/AT_REST_PLAN.md`: the data, the model, the drawing, the contract, the words, the first piece and
+the questions for Viveka. Then it builds the first piece, people at rest in parks by day and evening in both cities,
+and makes sheets against photographs. Whether families with children may be drawn in parks is hers to answer.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
