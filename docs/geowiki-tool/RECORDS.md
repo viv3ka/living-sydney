@@ -183,8 +183,15 @@ source: it is a design, not a measurement.
 
 The fit of Macquarie Road and De Chair Avenue in `tools/bake/traces/sydney/` as a correction is
 `tests/fixtures/records/springwood-correction.json`; the proposal above tightens its 60 m corner to 6 m. Made with
-`overlay.py`, the correction laid over a city with the fit file taken out reproduces the city's tile, and the proposal's
-bake holds only the tiles its corner reaches. See the session report for the run and the pictures.
+`overlay.py` on 12 December 2026, over the live pin 66bff25d64:
+
+- The correction (`17127b5e96fb`), laid over a city with the fit file taken out, gives ground tile -59_18 with the same
+  triangles as the pin's: its overlay is empty.
+- The proposal (`65e9faebe13e`) makes bake `129cbb2682`: one ground tile, -59_18. `--check` found the current code
+  reproduces the pin's tile without it, and the eight tiles round it, baked with the proposal, are the pin's.
+- Seen in the viewer (`?bake=129cbb2682`), the long sweep from Macquarie Road into De Chair Avenue is a tight corner.
+  Because a tighter corner draws less of the fit's through road (it ends 6 m past the last kerb return), the road's width
+  now steps where the fit ends, about 30 m north of the junction, a step the 60 m corner kept out of sight.
 
 ## Not settled
 
