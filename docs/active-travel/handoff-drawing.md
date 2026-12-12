@@ -1921,3 +1921,128 @@ M's worktree. The page is `sheets-R/walking-bake28/index.html` in the notes fold
     Steady or Busy footpaths read another word, "about one in 25". Sydney's seed 2 was still being written.
   - The Docklands door: no figure. City16 gives Southern Cross four more doors (0 to 9 m from its platforms), and
     M's 21.7% predates them.
+
+## Under-fives among the walkers (12 December 2026, afternoon)
+
+Viveka's answer of today: "Children under 5 should be in all the places children go, and families should have
+children in parks outside school hours, in holidays and a few outliers". The plan's rule ("What stays out", 0b547a1)
+came in with the merge d336ace. This piece draws the under-fives who walk the streets with an adult. Families at rest,
+school-age children with them in parks, and the outliers are W's.
+
+### The share, and where it comes from
+
+- **Source.** VISTA, the Victorian Integrated Survey of Travel and Activity (Department of Transport and Planning,
+  CC BY 4.0; the registry's `vista-travel-survey`): the person and trip records of 2012–20 and of 2022–23, 2023–24
+  and 2024–25, read from M's download (`.geo/dl/ends/vista/` in M's worktree). An under-five is a person aged 0 to 4.
+  Each walking leg's minutes are laid on the hours they fall in, weighted by the trip's weight for its kind of day;
+  the share is the under-fives' minutes over everyone's, hour by hour, smoothed 1:2:1 over the three hours about each.
+  910 under-fives walk in the records. The scripts are `vista_u5.py` and `vista_u5b.py` in
+  `sheets-R/under-fives-src/` in the notes folder.
+- **By the hour** (`YOUNG_SHARE`). On a weekday none from midnight to 5 am, 1.4% of the people on foot at 7 am, 3.9%
+  at 8, 6.5% at 9, 7.1% at 10, 5.3% at noon, 4.5 to 4.9% through the afternoon, 3.4% at 6 pm and 1.5% at 8 and 9 pm.
+  At the weekend later and flatter: 3.7% at 9 am, 6.1 to 6.7% from 11 to 1, 5.1% at 4 pm, 1.4 to 1.8% from 8 to
+  10 pm. A holiday is read as a Sunday, as the rest of the drawing reads it.
+- **The central city** (`YOUNG_CENTRE`). Legs to or from the City of Melbourne against the rest: 0.29 at a weekday's
+  peaks (7 to 10 am, 4 to 7 pm), 0.45 between them, 0.79 at the weekend. A link counts as central within 1.5 km of
+  the map's origin and not from 3 km, with a smooth step between: the origin is the CBD's middle in Melbourne and
+  Town Hall in Sydney, and the distance stands in for the City of Melbourne's boundary.
+- **Parks** (`YOUNG_PARK`). Legs to outdoor and recreational places from 7 am to 7 pm against all walking: 1.57 on a
+  weekday, 0.80 at the weekend, when more adults walk there without children. It applies where people walk for
+  recreation: a class whose weather row is recreation, the park's rhythm (paths, tracks and shared paths without a
+  class), and a walk the model estimates on the source for paths walked for their own sake. The live pins have eight
+  recreational walking classes in Sydney and 28 in Melbourne.
+- **Sydney** takes Melbourne's figures. The census counts as many under-fives in each state (ABS 2021 General
+  Community Profile, G01, CC BY 4.0: 5.80% of New South Wales's people, 5.78% of Victoria's).
+- **Not split out yet.** VISTA gives shops 4.6% at midday and stations 0.5% at the morning peak. The drawing has no
+  class for either, and a street's figure by day is close to the shops'. M can give a class's share later, as the
+  school `children` share works.
+
+At the sheets' places the share drawn is: Bondi Junction, Chapel Street and Acland Street 7.1% at 10:30 on a
+weekday (one person on foot in 14), 5.7% at 11 on a Saturday, 3.9% at 8:30 am and 1.5% at 9 pm; Glebe Point Road
+(partly central) 5.5%, 5.3%, 2.8% and 1.1%; Darling Harbour and Southbank (central) 3.2%, 4.5%, 1.1% and 0.7%.
+Darling Harbour's two recreational classes take half as many again on a weekday; Southbank's promenade is classed
+with the streets (walk.utility.14).
+
+### How it is drawn
+
+- `people-plan.ts` `youngShare(stream, moment)` gives the share y for walkers, none for runners and riders.
+  `writeDensity` writes the adults' density (the stream's people × (1 − y)) and, in the spare channel of the stream's
+  second texel (sd.w, `dyn[o + 7]`), the share of adults with a child, y / (1 − y). Adults and children together are
+  the link's number of people.
+- The shader (`people-gl.ts`, `lattice`) gives an adult walker a child when hash 11 falls under sd.w, and its form by
+  hash 12: a pram 0.47, carried 0.13, walking 0.40 (`YOUNG_FORMS`). Hash 13 mixes the child's skin with the adult's.
+  Runners, school children (decision 4) and riders never have one. `placeAt` mirrors it (`family`).
+- **Never alone.** The child is drawn as part of an adult's figure and mark, so none can appear without one.
+- **The forms** are R's judgement on the census's even spread of ages: a baby in its first year in a pram (seven in
+  ten) or carried; a one-year-old in a pram (six in ten), carried or walking; a child of two to four walking (six in
+  ten), in a pram, now and then carried. No open source gives how under-fives go.
+- `YOUNG = false` draws none.
+
+### The figure, for W
+
+Parts 6 to 10 of the walker's figure (`figures.ts`, `walkerGeometry`: 11 boxes, 88 vertices; the five collapse to
+nothing for an adult with no child). `fFam` is 1 for a pram, 2 carried, 3 walking. The figure's frame: x forward,
+y up, z to the left, in metres for an adult 1.72 m tall, scaled with the adult; a box runs from a to b with
+half-widths hw (across, and along z).
+
+| fFam | part | what | a | b | hw |
+|---|---|---|---|---|---|
+| 1 | 6 | push bar and frame down to the rear wheels | (.42, 1.00, 0) | (.67, .22, 0) | (.018, .24) |
+| 1 | 7 | body | (.58, .50, 0) | (1.12, .50, 0) | (.17, .24) |
+| 1 | 8 | hood, over the back of the seat | (.50, .97, 0) | (.88, .84, 0) | (.09, .26) |
+| 1 | 9 | rear wheels | (.62, .10, 0) | (.74, .10, 0) | (.10, .27) |
+| 1 | 10 | front wheels | (1.00, .08, 0) | (1.10, .08, 0) | (.08, .25) |
+| 2 | 6 | torso, at the adult's chest | (.20, 1.00, 0) | (.21, 1.30, 0) | (.085, .11) |
+| 2 | 7 | head | (.22, 1.31, 0) | (.22, 1.46, 0) | (.075, .075) |
+| 2 | 8 | legs | (.24, .86, 0) | (.21, 1.02, 0) | (.05, .11) |
+| 3 | 6 | torso, on the adult's right | (0, .41, −.45) | (0, .71, −.45) | (.07, .10) |
+| 3 | 7 | head | (.01, .72, −.45) | (.01, .92, −.45) | (.075, .075) |
+| 3 | 8, 9 | legs, 0.41 m, swinging ±0.45 rad at a 0.8 m stride | (0, .42, −.45 ± .045) | | (.05 to .04, .045) |
+| 3 | 10 | arm up to the adult's hand | (0, .68, −.37) | (.06, .86, −.36) | (.035, .035) |
+
+- **The adult's arms.** Both hands on the pram's bar at (.42, 1.00, ±.20); both about a carried child, hands at
+  (.26, 1.02, ±.06); the right hand down to a walking child's at (.06, .86, −.36).
+- **Colours.** `kidCloth(h)`, brighter than adults' clothes (navy, grey, mid blue, red, ochre, green, cream, black);
+  `pram(h)`, mostly black and charcoal, some navy, stone and olive.
+- **Far away** (the mark). The card widens by the child's room on the side the eye sees it on: 0.75 m for a pram
+  ahead, 0.34 m for a child walking on the right, 0.12 m for one carried in front. The fragment draws the child in
+  metres up the card: a pram's wheels, body, hood and bar; a walking child's legs, top and head; a carried child's
+  top and head at 0.92 to 1.44 m. Under seven pixels it is a block of the child's height. A mark standing for four or
+  sixteen people draws none.
+- **Shadow.** Widened and moved toward a pram or a walking child.
+- **Checked against photographs.** A man pushing a pram (Wikimedia Commons, "West Hollywood, Los Angeles, California
+  - man pushing pram on sidewalk, July 2024"), measured against his height: the bar about 1.05 m up and 0.4 m ahead,
+  the wheels 0.7 to 1.2 m ahead, the hood over the back of the seat about 1.1 m up. The first drawing had the hood
+  rising toward the front like an open lid; it now sits over the back. A walking child is 0.92 m tall, the mean of
+  the walking under-fives' heights by WHO's growth standards (0.78 m at one, 0.87 at two, 0.96 at three, 1.03 at
+  four), weighted by the forms above.
+- **For W.** The parts are one GLSL function in `people-gl.ts`, `UNDER_FIVE`:
+  `underFive(part, fam, t, x, ph, h1, h2, h3, hs, sk, out a, out b, out hw, out col)`, which needs `kidCloth`, `pram`,
+  `skin` and `hair` (in `LATTICE`). A family at rest takes it with the same fam and the adult's frame: a pram parked
+  beside a bench is fam 1 with the adult's hands elsewhere; a child standing is fam 3 with x held still (the legs
+  straight). `FAMILY` and `YOUNG_FORMS` in `people-plan.ts` give the forms and their mix.
+- **Cost.** A near walker has 88 vertices where it had 48; up to 6,000 near figures is 528,000 vertices where it was
+  288,000. Not timed. The processor holds nothing new (the channel was there), so the server's heap is untouched.
+
+### The sheets
+
+`sheets-R/under-fives/index.html` in the notes folder, its source in `sheets-R/under-fives-src/`. Rendered on the live
+pins (Sydney 66bff25d64, Melbourne 4c0c5a2616, unpacked from `release/` into the scratchpad), Thursday 10 December
+and Saturday 12 December 2026.
+
+- 44 pictures and eleven enlargements, none missing, nothing in the console: 18 views before (`YOUNG = false`) and
+  after, and eight close-ups of the figures.
+- Views: each place from 70 m at 10:30 on a weekday and from 130 m at 11 on a Saturday; close up at Bondi Junction and
+  Southbank; Darling Harbour and Southbank at 8:30 am, Glebe Point Road and Chapel Street at 9 pm.
+- **The same people before and after.** The lattice's clock follows the wall's (`People.wall`); the shots hold it at
+  the simulated moment, so both renders place the same adults. A few adults are gone in the after, giving way to the
+  children; the cars still move.
+- **Where the children are.** `famprobe.js` runs the lattice's placing (placeAt's) in the page on the tile plans as
+  written, and projects each child to the screen. Between none and three are on the paths in view in each shot; the
+  page enlarges those that show (a crop is kept only where the pixels changed: a child behind a building or a tree,
+  or in a mark standing for several people, does not show).
+- **The figures close up** come from a scratch build where every adult walker has a child (`debug2.sh`; the source
+  is put back after the build). Seen there and mended: the pram's hood rose toward the front like an open lid, and
+  now sits over the back of the seat; the wheels are smaller; a walking child is 0.92 m where it was 0.88 m. The
+  park factor at first reached only the defaults' park rhythm, which the live pins' classes leave almost unused; it
+  now reaches every recreational class.

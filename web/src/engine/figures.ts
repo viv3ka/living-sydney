@@ -10,10 +10,12 @@ type Three = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute'>;
  *  drawn a few metres tall at most and never nearer than the camera allows (220 m), about twenty pixels from head to foot, so
  *  they need no more.
  *
- *  Parts, walkers: 0 torso, 1 head, 2 and 3 legs, 4 and 5 arms. Riders: 0 torso, 1 head, 2 and 3 thighs, 4 and 5 shins, 6 and
+ *  Parts, walkers: 0 torso, 1 head, 2 and 3 legs, 4 and 5 arms, and 6 to 10 an under-five with them, collapsed to nothing for a
+ *  walker with none (people-gl.ts FIG_V: a pram's bar, body, hood and two wheel pairs; a carried child's torso, head and legs; a
+ *  walking child's torso, head, two legs and the arm up to the adult's hand). Riders: 0 torso, 1 head, 2 and 3 thighs, 4 and 5 shins, 6 and
  *  7 arms, 8 to 12 the frame (chainstay, seat tube, down tube, top tube, fork), 13 and 14 the wheels, 15 the front lamp, 16 the
  *  rear one. */
-export const WALKER_PARTS = 6, RIDER_PARTS = 17, WHEEL = 13, LAMP = 15;
+export const WALKER_PARTS = 11, RIDER_PARTS = 17, WHEEL = 13, LAMP = 15;
 
 function build(T: Three, boxes: number[], discs: number[]): THREE.BufferGeometry {
   const fig: number[] = [], index: number[] = [];
@@ -36,8 +38,8 @@ function build(T: Three, boxes: number[], discs: number[]): THREE.BufferGeometry
   return g;
 }
 
-/** A walker or runner: six boxes, 48 vertices. */
-export const walkerGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5], []);
+/** A walker or runner: six boxes, and five for an under-five with them, 88 vertices. */
+export const walkerGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []);
 /** A rider and the bicycle or scooter: thirteen boxes, two lamps and two wheels, 158 vertices. */
 export const riderGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16], [13, 14]);
 /** A mark from afar, and a shadow: one quad, x across from −1 to 1, y up from 0 to 1. */
