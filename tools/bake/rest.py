@@ -343,7 +343,8 @@ def place(g, need, rng, env):
     P, pts = P[~bad], pts[~bad]
     if not len(P): return []
     w = np.ones(len(P)); fl = np.zeros(len(P), 'u1')
-    if env['trees'] is not None: d, j = env['trees'].query(P, k=1); w += 1.5 * (d < env['crowns'][j] + 0.5)
+    # shade draws people, though not all of them: lawns in the sun are full on a mild day, and the map is seen from above
+    if env['trees'] is not None: d, j = env['trees'].query(P, k=1); w += 0.8 * (d < env['crowns'][j] + 0.5)
     if env['seats'] is not None: w += 1.0 * (env['seats'].query(P, k=1)[0] < 8)
     near = lambda tree, dist: np.isin(np.arange(len(P)), tree.query(pts, predicate='dwithin', distance=dist)[0]) if tree is not None else np.zeros(len(P), bool)
     fam = near(env['play'], 40.0); w += 0.3 * fam; fl |= np.where(fam, 4, 0).astype('u1')
@@ -375,8 +376,11 @@ def version(C, old):
 
 
 def main():
+    global HEADROOM
     ap = argparse.ArgumentParser(); ap.add_argument('geo'); ap.add_argument('city'); ap.add_argument('ends'); ap.add_argument('vista')
-    ap.add_argument('--box', action='append'); ap.add_argument('--cache'); ap.add_argument('--kernel', help='a residents\' kernel to use, as JSON (Sydney borrows Melbourne\'s)'); a = ap.parse_args()
+    ap.add_argument('--box', action='append'); ap.add_argument('--cache'); ap.add_argument('--kernel', help='a residents\' kernel to use, as JSON (Sydney borrows Melbourne\'s)')
+    ap.add_argument('--headroom', type=float, help=f'places for this many times a park\'s busiest typical quarter-hour (default {HEADROOM}); more only to look at a fuller park'); a = ap.parse_args()
+    HEADROOM = a.headroom or HEADROOM
     meta = json.load(open(f'{a.city}/meta.json')); grid = json.load(open(f'{a.ends}/grid.json'))
     cache = a.cache or f'{a.geo}/rest'; os.makedirs(cache, exist_ok=True)
 

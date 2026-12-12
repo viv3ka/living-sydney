@@ -101,8 +101,9 @@ water or cafés; Sydney's rhythm is Melbourne's.
 
 - **Places, not paths.** The bake lays **places** in each park: spots for a group of one to four, at least 5 m apart,
   each with a heading and a rank. Off water, roads, buildings, garden beds, pitches, playgrounds, car parks, steep
-  ground (over 30%) and the walking links (their width and a metre more), and clear of tree trunks. Shade under a crown,
-  the edges of lawns, a few metres off a path and the water's edge rank first, so a quiet park is quiet where people
+  ground (over 30%) and the walking links (half their width, at least 1.5 m, and the 2.2 m a group spreads), and clear of
+  tree trunks. The water's edge, the edges of lawns, a few metres off a path and shade under a crown rank first (shade
+  less than the rest: on a mild day the lawns in the sun are full, and the map is seen from above), so a quiet park is quiet where people
   would actually sit. A park holds places for 1.6 times its busiest typical hour.
 - **Who shows.** A place shows its group while its rank is under the park's fill now (`N / places' people`): the same
   people at the same spots for every visitor, as the walkers' hash is, with no memory.
@@ -189,3 +190,8 @@ component; the water (swimmers, paddlers, dinghies); benches.
    OpenStreetMap maps (a few thousand in each city), and seat people on them.
 4. **Sydney's rhythm.** Sydney borrows Melbourne's survey for when and how long people stay. The alternative is to draw
    no one at rest in Sydney until a Sydney source exists.
+5. **How full a park looks.** The model gives Hyde Park 85 people at rest on a Sunday at 2 pm and 25 at a weekday lunch,
+   and the Fitzroy Gardens 62 and 18 (the sheets, `docs/active-travel/sheets/rest/`). That is fewer than a fine day
+   shows: the model has no visitors from farther off, draws by a park's size alone, and misses lunch on the lawn. A
+   council's or a park trust's visitor figures would set the level; until one comes, the map could draw the model's
+   people times a factor she chooses (the sheets' forced section shows about five), or draw them as they are.
