@@ -128,15 +128,19 @@ water or cafés; Sydney's rhythm is Melbourne's.
   reading; the reading's `school` and `day` win when there is one.
 - **A family group** always holds an adult: member 0 is never a child, and no child is ever alone. A child is a group's
   member 1 to 3, chosen by the place's hash against the share for now, so the same places hold families on a Saturday
-  and adults on a Tuesday morning. An under-five sits on the rug or the grass beside an adult, lies on the rug (a baby),
-  stands within 3 m of an adult, or sits in a pram parked beside one (once R's pram can be drawn standing). A school-age child sits with the group or plays
+  and adults on a Tuesday morning. An under-five lies on the rug (a baby, a fifth of the under-fives where there is a
+  rug), sits in a pram parked at its place, its handle toward the group (about one in seven with a rug, one in three
+  without; one pram to a group), sits on the rug or the grass beside an adult (about a third), or stands 1.5 to 3 m off
+  (the rest). A school-age child sits with the group or plays
   on the spot 4 to 10 m from it, in sight of the group: along a way the bake found clear, which crosses no road, water or
   building and stays in the park (the k section's flags, bits 4 to 7); where none is clear it sits with the group, and a
   toddler stands within 1.5 m. Places within 40 m of a playground are families' first: the bake marks them, and the
-  page fills them with families before the rest. The child's figure is workstream R's: R owns a child's proportions and the pram (`figures.ts`, `people-gl.ts`
-  `UNDER_FIVE`), and W adds only the sitting and lying poses and the play on the spot, in files of its own
-  (`rest-figures.ts`, `rest-gl.ts`) that import R's, so the map draws one kind of child and the two never change the
-  same lines.
+  page fills them with families before the rest. The bodies are workstream R's: R owns an adult's and a child's proportions and the pram (`figures.ts` `BODIES`,
+  `PRAM`; `people-gl.ts` `BODY`), and W adds only the sitting and lying poses and the play on the spot, in files of its
+  own (`rest-figures.ts`, `rest-gl.ts`) that import R's, so the map draws one kind of child and the two never change the
+  same lines. A pose gives each bone's direction for an adult; a body takes its length from its own shares of its height,
+  so a seated child sits as tall as its body puts it, not as a shrunk adult would. A child's skin is near its family's
+  first adult's, as the walkers' under-fives are.
 - **Distance and night.** Figures up close, marks beyond (the walkers' cards), none beyond the walkers' reach; shadows
   near the eye. At night the model brings few, and those near a lit path take its light.
 - **A click** on a figure selects the park, never a person.

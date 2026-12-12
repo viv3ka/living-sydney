@@ -24,9 +24,10 @@ export function restGeometry(T: Three): THREE.BufferGeometry {
   return g;
 }
 
-/** The walkers' colours of clothes, legs, skin, hair and helmets, taken from R's shader text (people-gl.ts LATTICE), one line
- *  each, so that people at rest are dressed as the walkers are, and follow them when R changes a colour. */
-export const PALETTE_FNS = ['cloth', 'legs', 'skin', 'hair', 'helmet'] as const;
+/** The walkers' colours of clothes, legs, skin, hair, helmets, children's clothes and prams, taken from R's shader text
+ *  (people-gl.ts LATTICE), one line each, so that people at rest are dressed as the walkers are, and follow them when R
+ *  changes a colour. A child's proportions and the pram are R's too: figures.ts BODIES and PRAM, people-gl.ts BODY. */
+export const PALETTE_FNS = ['cloth', 'legs', 'skin', 'hair', 'helmet', 'kidCloth', 'pram'] as const;
 export function palette(src = LATTICE): string {
   return PALETTE_FNS.map((n) => {
     const m = src.match(new RegExp(`^vec3 ${n}\\(.*$`, 'm'));
@@ -34,9 +35,3 @@ export function palette(src = LATTICE): string {
     return m[0];
   }).join('\n');
 }
-
-/** Stand-ins for a child's figure until R's constants land (R names them; these keep W's names meanwhile): height as a share
- *  of an adult's 1.72 m, and the head's size against an adult's. An under-five 0.86 to 1 m (R's walking child is 0.92 m, from
- *  WHO's growth standards), a baby 0.65 m lying, a school-age child 1.15 to 1.5 m; the head a fifth of a child's height, as
- *  R's. Drawn only when rest-plan.ts KIDS is on. */
-export const CHILD = { under5: [0.5, 0.58], baby: 0.38, school: [0.67, 0.87], head: 1.35 } as const;

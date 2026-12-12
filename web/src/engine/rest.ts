@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { Deps, Kit } from './people.ts';
 import { GL } from './people.ts';
 import { quadGeometry } from './figures.ts';
-import { CHILD, restGeometry } from './rest-figures.ts';
+import { restGeometry } from './rest-figures.ts';
 import { REST_F, REST_MARK_F, REST_MARK_V, REST_SHADOW_F, REST_SHADOW_V, REST_V, RUG_F, RUG_V } from './rest-gl.ts';
 import { KIDS, describePark, localIn, readSTile, restMoment, tileNow, type RestFile, type RestMoment, type RestTile, type RestWords } from './rest-plan.ts';
 import type { MovementReading } from '../../../shared/movement/shapes.ts';
@@ -15,14 +15,17 @@ import type { MovementReading } from '../../../shared/movement/shapes.ts';
  *  moment has moved a minute, the reading changes or the clock jumps, and writes them into the tile's instance buffers. Each tile
  *  has four meshes over those buffers: figures (boxes) up close, marks beyond, shadows near the eye, and rugs. */
 let T!: Kit, D!: Deps, U!: Deps['U'];
-const makeUniforms = () => ({ uRest: { value: new T.Vector4(300, 2200, 1.5, CHILD.head) }, uA2C: D.a2c });
+const makeUniforms = () => ({ uRest: { value: new T.Vector4(300, 2200, 1.5, 0) }, uA2C: D.a2c });
 let RU!: ReturnType<typeof makeUniforms>, M!: ReturnType<typeof makeMats>, FIG!: THREE.BufferGeometry, QUAD!: THREE.BufferGeometry;
+/** three.js's DoubleSide, which people.ts's Kit does not carry */
+const TWO_SIDED = 2 as THREE.Side;
 function makeMats() {
   const mat = (v: string, f: string, o: THREE.ShaderMaterialParameters = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...RU }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, ...o });
   const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
   return {
-    fig: mat(REST_V, REST_F), mark: mat(REST_MARK_V, REST_MARK_F, { alphaToCoverage: true }), shadow: mat(REST_SHADOW_V, REST_SHADOW_F, multiply),
-    rug: mat(RUG_V, RUG_F, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    // the rug and the shadows lie flat on the ground, whichever way their quads wind: two-sided, or the rugs were never seen
+    fig: mat(REST_V, REST_F), mark: mat(REST_MARK_V, REST_MARK_F, { alphaToCoverage: true }), shadow: mat(REST_SHADOW_V, REST_SHADOW_F, { ...multiply, side: TWO_SIDED }),
+    rug: mat(RUG_V, RUG_F, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, side: TWO_SIDED }),
   };
 }
 /** Hands the module what it takes from the page, as people.ts's init; once, before the first Rest. */
@@ -55,7 +58,7 @@ export class Rest {
   readonly file: RestFile;
   /** drawn while "People on foot" is on (main.ts sets it) */
   on = true;
-  /** children (rest-plan.ts KIDS): off until R's figure is in */
+  /** children (rest-plan.ts KIDS), drawn from R's bodies */
   kids = KIDS;
   /** the env reading `movement` now, or null (people.ts's) */
   reading: Partial<MovementReading> | null = null;
@@ -95,9 +98,9 @@ export class Rest {
     for (let i = 0; i < n; i++) {
       const p = people[i], o = i * 4;
       P[o] = p.x - cx; P[o + 1] = p.y; P[o + 2] = p.z - cz; P[o + 3] = p.a;
-      A[o] = p.pose; A[o + 1] = p.scale; A[o + 2] = p.h1; A[o + 3] = p.h2;
+      A[o] = p.pose; A[o + 1] = p.tall; A[o + 2] = p.h1; A[o + 3] = p.h2;
       B[o] = p.h3; B[o + 1] = (p.h1 * 7.31) % 1; B[o + 2] = p.kind; B[o + 3] = p.lamp;
-      t.at[i * 3] = p.x; t.at[i * 3 + 1] = p.y + 0.35 * p.scale; t.at[i * 3 + 2] = p.z; t.park[i] = p.park;
+      t.at[i * 3] = p.x; t.at[i * 3 + 1] = p.y + 0.2 * p.tall; t.at[i * 3 + 2] = p.z; t.park[i] = p.park;
     }
     const r = Math.min(rugs.length, RP.length / 4);
     for (let i = 0; i < r; i++) { const g = rugs[i], o = i * 4; RP[o] = g.x - cx; RP[o + 1] = g.y; RP[o + 2] = g.z - cz; RP[o + 3] = g.a; RA[o] = g.len; RA[o + 1] = g.wid; RA[o + 2] = g.h; RA[o + 3] = g.lamp; }
@@ -116,7 +119,7 @@ export class Rest {
       for (const t of this.tiles.values()) this.write(t, this.m);
     }
     const reach = (300 * quality) / pxScale, far = (2200 * quality) / pxScale, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5, shadowTo = 3 * U.uFocusDist.value;
-    RU.uRest.value.set(reach, far, 1.5, CHILD.head);
+    RU.uRest.value.set(reach, far, 1.5, 0);
     for (const t of this.tiles.values()) {
       const want = t.seen === frame && t.vis && t.shown > 0, near = t.near;
       t.meshes.fig.visible = want && near < reach; t.meshes.mark.visible = want && near < far && quality > 0.2;

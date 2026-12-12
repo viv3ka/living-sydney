@@ -1,25 +1,36 @@
-import { SHADOW_PX } from './people-gl.ts';
+import { BODY, SHADOW_PX } from './people-gl.ts';
 import { palette } from './rest-figures.ts';
 
 /** The shaders that draw people at rest (rest.ts builds the buffers; docs/active-travel/AT_REST_PLAN.md, "The drawing"). Every
  *  instance is one person the page has chosen to show (rest-plan.ts): iP their place in the tile's frame and the way they face
- *  (an angle: the way is (cos, 0, sin)); iA pose, size against an adult, and two hashes (clothes, legs and hair); iB the skin's
- *  hash, a hash for where the figure gives way to its mark, kind (0 adult, 1 under five, 2 school age) and the lamp of a lit
- *  path. Up close a figure of boxes (rest-figures.ts restGeometry), beyond uRest.x a card (as the walkers' marks), none beyond
- *  uRest.y; shadows near the eye. */
+ *  (an angle: the way is (cos, 0, sin)); iA pose, standing height (metres), and two hashes (clothes, legs and hair); iB the
+ *  skin's hash, a hash for where the figure gives way to its mark, the kind of body (figures.ts BODY_KIND: 0 adult, 1 under
+ *  five, 2 school age, 3 baby) and the lamp of a lit path. Up close a figure of boxes (rest-figures.ts restGeometry), beyond
+ *  uRest.x a card (as the walkers' marks), none beyond uRest.y; shadows near the eye. A pram (pose 7) is R's (people-gl.ts
+ *  `pramBox`), at its handle. */
 
 const HEAD = /* glsl */ `
 attribute vec4 iP, iA, iB;
 uniform float uPx, uFocusDist, uLamps; uniform vec3 uSunDir;
-${'' /* x: the figures' reach, metres; y: the marks' farthest; z: the smallest a mark is drawn, pixels; w: a child's head against an adult's */}
+${'' /* x: the figures' reach, metres; y: the marks' farthest; z: the smallest a mark is drawn, pixels */}
 uniform vec4 uRest;
 ${palette()}
-${'' /* how tall a pose stands, metres for an adult */}
-float tall(int pose){ return pose>=5?1.72:pose>=3?.3:.92; }
+${BODY}
+${'' /* how high a pose stands, metres, for body k of height h: standing its height, sitting its seat, torso, neck and head, lying a little over its depth; a pram 1 m */}
+float tallAt(int pose, int k, float h){ if(pose==7) return 1.; Body B=body(k); return pose>=5?h:pose>=3?2.8*B.torsoHw.x*h:(B.seat+B.torso+B.neck+B.head)*h; }
+${'' /* clothes, legs and the face's colour: a child dressed as the walkers' children, a baby all of a piece; a pram its own */}
+void dress(int pose, int k, out vec3 top, out vec3 bot, out vec3 head){
+  vec3 sk=skin(iB.x);
+  if(pose==7){ top=pram(iA.z); bot=vec3(.02); head=top*.7; return; }
+  top=k>0?kidCloth(iA.z):cloth(iA.z); bot=k==3?top:k>0?(fract(iA.w*1.7)>.6?sk:kidCloth(fract(iA.w*3.1))):legs(iA.w,sk); head=mix(sk,hair(fract(iA.w*5.3),sk),.6);
+}
 `;
 
 /** A figure: each of the ten boxes runs between two joints of the pose, in the person's own frame (x the way they face, y up,
- *  z their left), for an adult 1.72 m tall. */
+ *  z their left). J gives the joints for an adult 1.72 m tall; a body of another kind or height keeps each bone's direction
+ *  and takes its length from the body (R's recipe, docs/active-travel/handoff-drawing.md, "The bodies"): the hip at the
+ *  body's seat (lying, its depth; standing, its legs), then the torso, neck and head, the thighs and shins from the hips, the
+ *  arms from the shoulders, each its share of the height long, and every half-thickness the body's. */
 export const REST_V = /* glsl */ `${HEAD}
 attribute vec4 fig; varying vec3 vW, vC; varying float vLamp;
 void J(int pose, float sd, out vec3 H, out vec3 S, out vec3 h0, out vec3 h1, out vec3 K, out vec3 F, out vec3 E, out vec3 W){
@@ -34,17 +45,31 @@ void J(int pose, float sd, out vec3 H, out vec3 S, out vec3 h0, out vec3 h1, out
 void main(){
   vec3 wp=(modelMatrix*vec4(iP.xyz,1.)).xyz;
   if(distance(wp,cameraPosition)>=uRest.x-20.*iB.y){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  int part=int(fig.x+.5), pose=int(iA.x+.5); float t=fig.y, sd=mod(float(part),2.)<.5?1.:-1., s=iA.y; vec2 o=fig.zw;
-  vec3 H,S,h0,h1,K,F,E,W; J(pose,part<2?1.:sd,H,S,h0,h1,K,F,E,W);
-  vec3 sk=skin(iB.x), top=cloth(iA.z), bot=legs(iA.w,sk), col=top, a, b; vec2 hw;
-  if(part==0){ a=H; b=S; hw=vec2(.105,mix(.15,.18,t)); }
-  else if(part==1){ float k=iB.z>.5?uRest.w:1.; a=h0; b=h0+(h1-h0)*k; hw=vec2(.1,.085)*k; col=t>.5?hair(fract(iA.w*5.3),sk):sk; }
-  else if(part<4){ a=H+vec3(0.,0.,.085*sd); b=K; hw=vec2(mix(.08,.065,t),.07); col=bot; }
-  else if(part<6){ a=K; b=F; hw=vec2(mix(.06,.045,t),.05); col=bot; }
-  else if(part<8){ a=S+vec3(0.,-.03,.19*sd); b=E; hw=vec2(.045); }
-  else { a=E; b=W; hw=vec2(.04); col=iB.x>.5?top:sk; }
+  int part=int(fig.x+.5), pose=int(iA.x+.5), k=int(iB.z+.5); float t=fig.y, sd=mod(float(part),2.)<.5?1.:-1., h=iA.y; vec2 o=fig.zw;
+  vec3 sk=skin(iB.x), top, bot, hd, col, a=vec3(0.), b=vec3(0.); vec2 hw=vec2(0.); dress(pose,k,top,bot,hd); col=top;
+  if(pose==7){
+    ${'' /* a pram parked: R's five boxes; the figure's other five fold away to a point */}
+    if(part<5){ pramBox(part,a,b,hw); col=part==1?top:part==2?hd:part==0?vec3(.03):bot; }
+  } else {
+    vec3 H,S,h0,h1,K,F,E,W; J(pose,part<2?1.:sd,H,S,h0,h1,K,F,E,W);
+    Body B=body(k);
+    vec3 dT=normalize(S-H), Hb=vec3(0.,pose>=5?(B.foot+B.shin+B.thigh)*h:pose>=3?B.torsoHw.x*h:B.seat*h,0.), Sb=Hb+dT*B.torso*h;
+    if(part==0){ a=Hb; b=Sb; hw=vec2(B.torsoHw.x,mix(B.torsoHw.y,B.torsoHw.z,t))*h; }
+    else if(part==1){ a=Sb+normalize(h0-S)*B.neck*h; b=a+normalize(h1-h0)*B.head*h; hw=B.headHw*h; col=t>.5?hair(fract(iA.w*5.3),sk):sk; }
+    else if(part<6){
+      vec3 hip=H+vec3(0.,0.,.085*sd), Hs=Hb+vec3(0.,0.,B.hipOut*h*sd), Kb=Hs+normalize(K-hip)*B.thigh*h;
+      if(part<4){ a=Hs; b=Kb; hw=vec2(mix(B.thighHw.x,B.thighHw.y,t),B.thighHw.z)*h; }
+      ${'' /* the ankle no lower than the pose's, for the height: a shorter shin on the adult's line can reach into the ground */}
+      else { a=Kb; b=Kb+normalize(F-K)*B.shin*h; b.y=max(b.y,F.y*h/1.72); hw=vec2(mix(B.shinHw.x,B.shinHw.y,t),B.shinHw.z)*h; }
+      col=bot;
+    } else {
+      vec3 sh=S+vec3(0.,-.03,.19*sd), Sh=Sb-dT*B.shoulderDrop*h+vec3(0.,0.,B.shoulderOut*h*sd), Eb=Sh+normalize(E-sh)*B.upperArm*h;
+      if(part<8){ a=Sh; b=Eb; hw=vec2(B.armHw.x*h); }
+      else { a=Eb; b=Eb+normalize(W-E)*B.forearm*h; hw=vec2(B.armHw.y*h); col=iB.x>.5?top:sk; }
+    }
+  }
   vec3 u=normalize(b-a+vec3(0.,1e-5,0.)), ref=abs(u.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.), n=normalize(cross(u,ref)), m=cross(n,u);
-  vec3 q=(mix(a,b,t)+n*o.x*hw.x+m*o.y*hw.y)*s;
+  vec3 q=mix(a,b,t)+n*o.x*hw.x+m*o.y*hw.y;
   vec3 Fw=vec3(cos(iP.w),0.,sin(iP.w)), Lw=vec3(Fw.z,0.,-Fw.x);
   vec3 p=wp+Fw*q.x+vec3(0.,q.y,0.)+Lw*q.z;
   vC=col; vLamp=iB.w; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -64,12 +89,12 @@ varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, v
 void main(){
   vec3 wp=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx;
   if(d<uRest.x-20.*iB.y||d>uRest.y){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  int pose=int(iA.x+.5); float s=iA.y, H=tall(pose)*s; bool lie=pose==3||pose==4;
+  int pose=int(iA.x+.5), k=int(iB.z+.5); float h=iA.y, s=pose==7?1.:h/1.72, H=tallAt(pose,k,h); bool lie=pose==3||pose==4;
   vec3 toC=cameraPosition-wp; vTc=normalize(vec3(toC.x,0.,toC.z)+1e-5); vRt=vec3(vTc.z,0.,-vTc.x);
-  vec3 Fw=vec3(cos(iP.w),0.,sin(iP.w)); float across=dot(Fw,vRt);
-  float w=(lie?.4+1.35*abs(across):pose>=5?.5:.62)*s, Hd=max(H,uRest.z*px), Wd=max(w*Hd/H,px);
+  vec3 Fw=vec3(cos(iP.w),0.,sin(iP.w)); float across=dot(Fw,vRt); if(pose==7) wp+=Fw*.4;
+  float w=(lie?.4+1.35*abs(across):pose==7?.65:pose>=5?.5:.62)*s, Hd=max(H,uRest.z*px), Wd=max(w*Hd/H,px);
   vAl=clamp(H*H/(Hd*Hd),0.,1.)*clamp(w*Hd/H/Wd,0.,1.)*smoothstep(uRest.y,uRest.y*.8,d);
-  vec3 sk=skin(iB.x); vC0=cloth(iA.z); vC1=legs(iA.w,sk); vC2=mix(sk,hair(fract(iA.w*5.3),sk),.6);
+  vec3 c0, c1, c2; dress(pose,k,c0,c1,c2); vC0=c0; vC1=c1; vC2=c2;
   ${'' /* lying: the head at the end the person's head is, seen across the view */}
   vLie=lie?(across>0.?-1.:1.):0.; vLamp=iB.w;
   vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
@@ -93,12 +118,13 @@ void main(){
 export const REST_SHADOW_V = /* glsl */ `${HEAD}
 varying vec3 vW; varying float vK, vY;
 void main(){
-  vec3 wp=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx; int pose=int(iA.x+.5); float s=iA.y, H=tall(pose)*s, ph=(pose==3||pose==4?.9*s:H)/px;
+  vec3 wp=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx; int pose=int(iA.x+.5), k=int(iB.z+.5);
+  float h=iA.y, s=pose==7?1.:h/1.72, H=tallAt(pose,k,h), ph=(pose==3||pose==4?.9*s:H)/px;
   if(uSunDir.y<.03||ph<${SHADOW_PX.toFixed(1)}||d>uFocusDist*3.){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec2 sh=-uSunDir.xz/max(uSunDir.y,.05)*H; float sl=length(sh); if(sl>16.) sh*=16./sl;
-  vec3 Fw=vec3(cos(iP.w),0.,sin(iP.w)), Lw=vec3(Fw.z,0.,-Fw.x), p;
+  vec3 Fw=vec3(cos(iP.w),0.,sin(iP.w)), Lw=vec3(Fw.z,0.,-Fw.x), p; if(pose==7) wp+=Fw*.4;
   if(pose==3||pose==4) p=wp+Fw*mix(-.86,.9,position.y)*s+Lw*position.x*.24*s+vec3(sh.x,0.,sh.y)*.5;
-  else { vec3 ac=normalize(vec3(-sh.y,0.,sh.x)+1e-5); p=wp+ac*position.x*(pose>=5?.2:.32)*s*(1.-.4*position.y)+vec3(sh.x,0.,sh.y)*position.y; }
+  else { vec3 ac=normalize(vec3(-sh.y,0.,sh.x)+1e-5); p=wp+ac*position.x*(pose==7?.27:pose>=5?.2:.32)*s*(1.-.4*position.y)+vec3(sh.x,0.,sh.y)*position.y; }
   p.y+=.05;
   vK=.55*smoothstep(${SHADOW_PX.toFixed(1)},${(SHADOW_PX + 2).toFixed(1)},ph)*smoothstep(.03,.12,uSunDir.y)*(1.-smoothstep(uFocusDist*1.2,uFocusDist*3.,d)); vY=position.y;
   vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);

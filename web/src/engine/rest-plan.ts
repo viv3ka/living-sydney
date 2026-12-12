@@ -1,5 +1,5 @@
 import { say, sunHour, multiplier, type DayKind, type Rhythm } from './people-plan.ts';
-import { CHILD } from './rest-figures.ts';
+import { BODIES, BODY_KIND, type Body } from './figures.ts';
 import type { MovementReading } from '../../../shared/movement/shapes.ts';
 
 /** People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the page's side of the model, with no three.js in it. The bake
@@ -16,9 +16,9 @@ export const BASES = ['representative', 'estimated', 'tied', 'observed'] as cons
 export type Basis = (typeof BASES)[number];
 
 /** Decision of 12 December 2026 (Viveka): children under five wherever children go, families with school-age children in parks
- *  outside school hours and in holidays, a few in school hours. Off until W's child matches R's figure, so that the map draws
- *  one kind of child (AT_REST_PLAN.md, "Children"); `true` draws them with rest-figures.ts CHILD. */
-export const KIDS = false;
+ *  outside school hours and in holidays, a few in school hours. Drawn from workstream R's bodies (figures.ts BODIES), so that the
+ *  map draws one kind of child (AT_REST_PLAN.md, "Children"). */
+export const KIDS = true;
 
 export interface Share { under5: number; school: number }
 /** rest.json, as the bake writes it (what the page reads of it). */
@@ -110,12 +110,17 @@ export const fillOf = (p: RestPark, people: number) => (p.cap > 0 ? Math.min(1, 
 
 // ------------------------------------------------------------------------------------------------------------ the groups
 /** Poses: 0 sitting, legs out, leaning back on the hands; 1 cross-legged; 2 knees up; 3 lying on the back; 4 lying on the front,
- *  up on the elbows; 5 standing; 6 standing at play (a child). rest-gl.ts holds each pose's joints. */
-export const POSE = { legsOut: 0, crossed: 1, kneesUp: 2, back: 3, front: 4, stand: 5, play: 6 } as const;
-export const KIND = { adult: 0, under5: 1, school: 2 } as const;
-/** One person drawn: where (the map's frame), facing (an angle: the way is (cos a, 0, sin a)), pose, size against an adult,
- *  kind, three hashes for clothes, skin and hair, and whether a lit path's lamp falls on them. */
-export interface Person { x: number; y: number; z: number; a: number; pose: number; scale: number; kind: number; h1: number; h2: number; h3: number; lamp: number; park: number }
+ *  up on the elbows; 5 standing; 6 standing at play (a child); 7 a pram parked, the child in it under the hood. rest-gl.ts
+ *  holds each pose's joints, for an adult; a child's bones keep the adult's directions and take their lengths from its body. */
+export const POSE = { legsOut: 0, crossed: 1, kneesUp: 2, back: 3, front: 4, stand: 5, play: 6, pram: 7 } as const;
+/** The kinds of body, as figures.ts BODY_KIND numbers them (the shader's `body(k)`). */
+export const KIND = { adult: BODY_KIND.adult, under5: BODY_KIND.underFive, school: BODY_KIND.school, baby: BODY_KIND.baby } as const;
+/** A body's standing height, metres, by a hash between the least and the most of R's (figures.ts BODIES). */
+export const tallOf = (b: Body, u: number) => b.tall[0] + (b.tall[1] - b.tall[0]) * u;
+/** One person drawn: where (the map's frame), facing (an angle: the way is (cos a, 0, sin a)), pose, standing height (metres),
+ *  kind of body, three hashes for clothes, skin and hair, and whether a lit path's lamp falls on them. A pram is drawn as one,
+ *  at its handle, facing the way it would be pushed. */
+export interface Person { x: number; y: number; z: number; a: number; pose: number; tall: number; kind: number; h1: number; h2: number; h3: number; lamp: number; park: number }
 /** A rug under a group: centre, the way it lies, length, width and a hash for its colour. */
 export interface Rug { x: number; y: number; z: number; a: number; len: number; wid: number; h: number; lamp: number }
 
@@ -149,7 +154,7 @@ export function group(x: number, y: number, z: number, head: number, size: numbe
   const way = flags >> 4 ? (2 * Math.PI * ((flags >> 4) - 1)) / WAYS : -1;
   const rug = (flags & 1) === 1 && size >= 2, row = (flags & 8) === 8 || (size <= 2 && H(1) < 0.4), r = size === 1 ? 0 : 0.5 + 0.15 * size;
   if (rug) rugs.push({ x, y, z, a: Math.atan2(fz, fx), len: size <= 2 ? 1.7 : 2.1, wid: size <= 2 ? 1.35 : 1.7, h: H(2), lamp });
-  let standing = size >= 3 && H(3) < 0.3 ? 1 + Math.floor(H(4) * (size - 1)) : -1;
+  let standing = size >= 3 && H(3) < 0.3 ? 1 + Math.floor(H(4) * (size - 1)) : -1, pram = false;
   for (let j = 0; j < size; j++) {
     let px = x, pz = z, a = Math.atan2(fz, fx) + (H(5 + j) - 0.5) * 0.5, out0 = 0;
     if (row) { const o = (j - (size - 1) / 2) * 0.8; px += lx * o; pz += lz * o; }
@@ -160,22 +165,31 @@ export function group(x: number, y: number, z: number, head: number, size: numbe
     if (j === standing) pose = POSE.stand;
     // lying in a ring: feet out, the head towards the middle
     if (!row && size > 1 && (pose === POSE.back || pose === POSE.front)) { a = Math.atan2(-Math.sin(out0), Math.cos(out0)); px = x + Math.cos(out0) * (r + 0.45); pz = z - Math.sin(out0) * (r + 0.45); }
-    let kind: number = KIND.adult, scale = 0.94 + 0.12 * H(17 + j);
+    let kind: number = KIND.adult, tall = tallOf(BODIES.adult, H(17 + j)), h3 = H(57 + j);
     if (kids && j >= 1 && H(21 + j) < kids.p) {
+      h3 = 0.7 * H(57) + 0.3 * h3;   // a child's skin near the first adult's, as the walkers' under-fives
       if (H(25 + j) < kids.under5) {
-        kind = KIND.under5; const v = H(29 + j);
-        if (rug && v < 0.25) { pose = POSE.back; scale = CHILD.baby; px = x + lx * 0.3; pz = z + lz * 0.3; a = Math.atan2(fz, fx) + (v - 0.12) * 4; }
-        else if (v < 0.65) { pose = v < 0.45 ? POSE.crossed : POSE.legsOut; scale = CHILD.under5[0] + (CHILD.under5[1] - CHILD.under5[0]) * H(33 + j); const o = row ? 0.45 : 0.4; px += lx * o; pz += lz * o; }
-        else { pose = POSE.stand; scale = CHILD.under5[0] + (CHILD.under5[1] - CHILD.under5[0]) * H(33 + j); const th = way >= 0 ? way : H(37 + j) * 2 * Math.PI, d = way >= 0 ? 1.5 + 1.5 * H(41 + j) : 1 + 0.5 * H(41 + j); px = x + Math.cos(th) * d; pz = z - Math.sin(th) * d; a = Math.atan2(z - pz, x - px) + (H(45 + j) - 0.5); }
+        kind = KIND.under5; tall = tallOf(BODIES.underFive, H(33 + j)); const v = H(29 + j);
+        // a baby on the rug; in a pram parked at the child's place in the ring (or behind the row), its handle toward the group,
+        // one pram to a group; sitting beside an adult; standing a little off, the way a child may go
+        if (rug && v < 0.2) { pose = POSE.back; kind = KIND.baby; tall = tallOf(BODIES.baby, H(33 + j)); px = x + lx * 0.3; pz = z + lz * 0.3; a = Math.atan2(fz, fx) + (v - 0.12) * 4; }
+        else if (v < 0.35 && !pram) {
+          pose = POSE.pram; tall = 1; pram = true; let ux = row ? -fx : px - x, uz = row ? -fz : pz - z; const ul = Math.hypot(ux, uz);
+          if (ul < 1e-6) { ux = -fx; uz = -fz; } else { ux /= ul; uz /= ul; }
+          const at = row ? 0.35 : Math.max(0.3, r - 0.35);   // the handle: behind the row, or a little inside the ring
+          px = (row ? px : x) + ux * at; pz = (row ? pz : z) + uz * at; a = Math.atan2(uz, ux) + (H(45 + j) - 0.5) * 0.4;
+        }
+        else if (v < 0.7) { pose = v < 0.52 ? POSE.crossed : POSE.legsOut; const o = row ? 0.45 : 0.4; px += lx * o; pz += lz * o; }
+        else { pose = POSE.stand; const th = way >= 0 ? way : H(37 + j) * 2 * Math.PI, d = way >= 0 ? 1.5 + 1.5 * H(41 + j) : 1 + 0.5 * H(41 + j); px = x + Math.cos(th) * d; pz = z - Math.sin(th) * d; a = Math.atan2(z - pz, x - px) + (H(45 + j) - 0.5); }
       } else {
-        kind = KIND.school; scale = CHILD.school[0] + (CHILD.school[1] - CHILD.school[0]) * H(33 + j);
+        kind = KIND.school; tall = tallOf(BODIES.school, H(33 + j));
         // playing on the spot only where the bake found a way clear of roads, water and buildings (in sight of the group)
         if (H(29 + j) < 0.5 || way < 0) { if (pose === POSE.stand) pose = POSE.crossed; }
         else { pose = POSE.play; const d = 4 + 6 * H(41 + j); px = x + Math.cos(way) * d; pz = z - Math.sin(way) * d; a = Math.atan2(z - pz, x - px); }
       }
       if (j === standing) standing = -1;
     }
-    out.push({ x: px, y: yAt(px, pz), z: pz, a, pose, scale, kind, h1: H(49 + j), h2: H(53 + j), h3: H(57 + j), lamp, park });
+    out.push({ x: px, y: yAt(px, pz), z: pz, a, pose, tall, kind, h1: H(49 + j), h2: H(53 + j), h3, lamp, park });
   }
 }
 

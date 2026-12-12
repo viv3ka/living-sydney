@@ -29,7 +29,8 @@ the people module. Where it does, and while "People on foot" is on:
   and "How this is known", which unfolds "The model gives about 33 people sitting or lying here on a Saturday at
   2:17 pm, from the homes and jobs within reach and Victoria's travel survey." Sydney's line ends "…travel survey,
   borrowed." The foot reads "Simulated · estimated" (or the park's basis). Checked in the page on Fitzroy Gardens.
-- **No children yet.** They are built and off (`KIDS` in `rest-plan.ts`) until R's figure of a child lands (below).
+- **Children**, drawn from R's bodies since 12 December evening (below): about a third of the people at rest on a
+  Sunday afternoon, fewer on a weekday, a few in school hours.
 
 ## The bake
 
@@ -121,24 +122,31 @@ is not installed) and `tools/dev/rest-sheet-page.py` (the page). The figures com
 city's `s` tiles by `tools/dev/rest-figures.ts` (bundled with esbuild, since node cannot strip the types of
 `shared/movement/ptile.ts`).
 
-## Children, waiting on R
+## Children, from R's bodies
 
-The orchestrating session settled the split on 12 December: **R owns a child's proportions and the pram** (named constants
-and the body shape in R's files), **W adds only the sitting and lying poses and the play on the spot**, in files of its own
-that import R's, so the two branches never change the same lines. Nothing with children goes on a sheet until the two
-match.
+The orchestrating session settled the split on 12 December: **R owns a child's proportions and the pram**, **W adds only
+the sitting and lying poses and the play on the spot**, in files of its own that import R's, so the two branches never
+change the same lines. R's shared bodies (37ff970) are merged here (b01097f), and the children are on (`KIDS`).
 
-- **W's files.** `web/src/engine/rest-figures.ts` holds the figure of a person at rest (`restGeometry`, ten boxes, built
-  as figures.ts builds its own), the walkers' five colours taken line by line from R's shader text (`palette()`, from
-  people-gl.ts `LATTICE`, so they follow R's when R changes a colour), and the child's stand-ins, `CHILD`: an under-five
-  0.5 to 0.58 of an adult's 1.72 m (0.86 to 1 m), a baby 0.38 lying, a school-age child 0.67 to 0.87, the head 1.35 times
-  an adult's share, which makes it about a fifth of the child's height. The poses are rest-gl.ts's.
-- **R's figure.** R committed its under-fives among the walkers at 7738d8c on its own branch, not yet in the plan
-  branch: a pram, a child carried, a child walking 0.92 m tall (WHO's growth standards) with the head a fifth of it, drawn
-  by the GLSL function `UNDER_FIVE` in the adult's frame. W's stand-ins agree with it. Its proportions are literals in
-  that function; when R names them as constants W can import, `CHILD` takes them, and `KIDS` turns on once a sheet shows
-  the two children alike. The pram W would park beside a group is R's too, and waits on a pram R can draw standing.
-- **The groups.** Member 0 is never a child, and no child is alone. A school-age child plays only along a way the bake
+- **R's.** `figures.ts` `BODIES` (adult, school, underFive, baby: every part a share of the standing height, and the
+  heights drawn, from WHO's growth standards and references: under five 0.76 to 1.08 m, school age 1.10 to 1.50 m, a
+  baby 0.50 to 0.80 m), `BODY_KIND` (W's `KIND` is the same numbers, the baby added) and `PRAM`; `people-gl.ts` `BODY`
+  (`body(k)`, `pramBox`) and the colours `kidCloth` and `pram`. R's hand-over, `handoff-drawing.md`, "The bodies", has
+  the numbers and the recipe.
+- **W's.** `rest-gl.ts` `J` gives each pose's joints for an adult 1.72 m tall. Every figure is built by R's recipe: each
+  bone keeps the adult pose's direction and takes its length from the body, its share times the person's height; the
+  hip at the body's seat (lying, at its depth; standing, on its legs); half-thicknesses the body's. So an adult is
+  drawn as before (its legs a little thicker, as R draws them), and a child sitting is as tall as its own body
+  puts it. The one change from the recipe: an ankle is kept no lower than the adult pose's, for the height, since a
+  shorter shin on the adult's line can reach into the ground. Each person carries its height in metres (`Person.tall`,
+  a hash between R's least and most for its kind) and its kind (`iB.z`). A pram is a person of pose 7 at its handle:
+  R's five boxes, the figure's other five folded to a point; the child in it is under the hood and not drawn.
+  `rest-figures.ts` keeps `restGeometry` and `palette()`, now seven of R's colours; the stand-ins `CHILD` are gone.
+- **Clothes.** Children are dressed as the walkers' children (`kidCloth` top, its legs `kidCloth` or bare), a baby all
+  of a piece, and a child's skin is near its family's first adult's (0.7 of it), as R's under-fives are.
+- **The groups.** Member 0 is never a child, and no child is alone. An under-five is a baby on the rug (a fifth, where
+  there is one), in a pram parked at its place with the handle toward the group (about one in seven with a rug, one in
+  three without; one pram to a group), sitting beside an adult (about a third) or standing 1.5 to 3 m off. A school-age child plays only along a way the bake
   found clear (rest.py `play_ways`): 15 ways about each place, and a way is clear where the line from the place to 10 m
   crosses no road (at its width and half a metre), water or building and every point from 1.5 m to 10 m is in the park.
   The way is stored in the place's flags (bits 4 to 7, 1 + k for 2πk/15, 0 for none), drawn from its own random numbers

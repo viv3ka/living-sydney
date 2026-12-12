@@ -1,6 +1,7 @@
 // People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the page's model and groups (web/src/engine/rest-plan.ts).
 import { describe, expect, it } from 'vitest';
 import { BASES, KIND, POSE, about, calendar, childChance, describePark, fillOf, group, localIn, peopleIn, readSTile, restMoment, rhythmAt, sunTimes, tileNow, WAYS, type Person, type RestFile, type RestMoment, type Rug } from '../web/src/engine/rest-plan.ts';
+import { BODIES } from '../web/src/engine/figures.ts';
 
 const flat = (v: number) => Array.from({ length: 96 }, () => v);
 const peak = (at: number, v: number) => Array.from({ length: 96 }, (_, i) => (i === at ? v : 0));
@@ -84,14 +85,16 @@ describe('people at rest: groups', () => {
       const { out, rugs } = people(size, 1, { p: 0.95, under5: 0.5 }, key);
       expect(out.length).toBe(size); expect(out[0].kind).toBe(KIND.adult); expect(rugs.length).toBe(size >= 2 ? 1 : 0);
       if (size === 1) expect(out[0].kind).toBe(KIND.adult);
-      for (const p of out) { expect(Math.hypot(p.x - 100, p.z + 50)).toBeLessThan(10.5); if (p.kind === KIND.adult) expect(p.scale).toBeGreaterThan(0.9); }
+      for (const p of out) { expect(Math.hypot(p.x - 100, p.z + 50)).toBeLessThan(10.5); if (p.kind === KIND.adult) { expect(p.tall).toBeGreaterThanOrEqual(BODIES.adult.tall[0]); expect(p.tall).toBeLessThanOrEqual(BODIES.adult.tall[1]); } }
     }
   });
   it('draws no child while children are off, and a child\'s figure small when they are on', () => {
     for (let key = 0; key < 200; key++) expect(people(4, 0, null, key).out.every((p) => p.kind === KIND.adult)).toBe(true);
     const kids = Array.from({ length: 300 }, (_, key) => people(4, 3 << 4, { p: 0.6, under5: 0.4 }, key).out).flat().filter((p) => p.kind !== KIND.adult);
     expect(kids.length).toBeGreaterThan(300 * 3 * 0.5); expect(kids.length).toBeLessThan(300 * 3 * 0.7);
-    for (const k of kids) expect(k.scale).toBeLessThan(0.9);
+    // each child as tall as R's body of its kind says (a pram stands 1 m, the child in it unseen)
+    const body: Record<number, (typeof BODIES)[keyof typeof BODIES]> = { [KIND.under5]: BODIES.underFive, [KIND.school]: BODIES.school, [KIND.baby]: BODIES.baby };
+    for (const k of kids) if (k.pose !== POSE.pram) { const b = body[k.kind]; expect(k.tall).toBeGreaterThanOrEqual(b.tall[0]); expect(k.tall).toBeLessThanOrEqual(b.tall[1]); }
     expect(kids.some((k) => k.pose === POSE.play)).toBe(true);
   });
   it('plays a child only along the way the bake found clear, in sight of the group', () => {
@@ -109,6 +112,22 @@ describe('people at rest: groups', () => {
         if (p.kind === KIND.under5 && p.pose === POSE.stand) expect(Math.hypot(p.x - 100, p.z + 50)).toBeLessThanOrEqual(1.5 + 1e-9);
       }
     }
+  });
+  it('parks a pram with its handle toward the group, and lays a baby only on a rug', () => {
+    let prams = 0, babies = 0;
+    for (let key = 0; key < 400; key++) for (const flags of [0, 1, 8, 9]) {
+      const { out } = people(4, flags, { p: 0.95, under5: 1 }, key);
+      expect(out.filter((p) => p.pose === POSE.pram).length).toBeLessThanOrEqual(1);   // one pram to a group
+      for (const p of out) {
+        if (p.pose === POSE.pram) {
+          prams++; expect(p.kind).toBe(KIND.under5); expect(p.tall).toBe(1);
+          const near = Math.hypot(p.x - 100, p.z + 50), far = Math.hypot(p.x + Math.cos(p.a) * 0.7 - 100, p.z + Math.sin(p.a) * 0.7 + 50);
+          expect(far).toBeGreaterThan(near);   // the pram runs away from the group from its handle
+        }
+        if (p.kind === KIND.baby) { babies++; expect(p.pose).toBe(POSE.back); expect(flags & 1).toBe(1); }
+      }
+    }
+    expect(prams).toBeGreaterThan(0); expect(babies).toBeGreaterThan(0);
   });
   it('sits a group facing the water side by side, all one way', () => {
     const { out } = people(3, 8, null); const a = out.map((p) => p.a);
@@ -142,10 +161,10 @@ describe('people at rest: the panel', () => {
 });
 
 describe('people at rest: the figures', () => {
-  it('builds ten boxes, and takes the walkers\' five colours from R\'s shader', async () => {
+  it('builds ten boxes, and takes the walkers\' colours from R\'s shader', async () => {
     const T = await import('three'), { REST_PARTS, palette, restGeometry } = await import('../web/src/engine/rest-figures.ts');
     const g = restGeometry(T); expect(g.getAttribute('fig').count).toBe(REST_PARTS * 8); expect(g.getIndex()!.count).toBe(REST_PARTS * 36);
-    const p = palette(); for (const n of ['cloth', 'legs', 'skin', 'hair', 'helmet']) expect(p).toMatch(new RegExp(`^vec3 ${n}\\(`, 'm'));
+    const p = palette(); for (const n of ['cloth', 'legs', 'skin', 'hair', 'helmet', 'kidCloth', 'pram']) expect(p).toMatch(new RegExp(`^vec3 ${n}\\(`, 'm'));
     expect(() => palette('void main(){}')).toThrow();
   });
 });
