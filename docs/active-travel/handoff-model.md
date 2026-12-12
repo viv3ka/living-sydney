@@ -32,6 +32,15 @@ sixteenth (`.geo/<city>/movement/city16-pristine`, Melbourne 3a97f8e353, Sydney 
 
 ## In short
 
+`walk48` (12 December) is the first factor for walking beside a busy road, by the class `city16` ties a footpath to. It
+was fitted on `city16` and written nowhere. It moves neither city's fit by more than the two seeds differ. The bake ties
+only about half the footpaths beside main roads; College Street's and Wellington Parade's are among those it leaves
+untied. The factor mends Sydney's five tied counters, and moves walkers from tied footpaths to untied ones on the same
+road. A variant reaching every kerb footpath turns Hyde Park's edge and College Street round. But the walks about a
+centre fail the fit, and walkers take to service roads. So k stays 0. Two commits hold the code, both off: c46dea4, and
+4f8b629 for `city17`, which prices an edge by its road, fades the factor with the set-back and reads section `f`. The
+full cost is to be fitted on `city17`, with the edge price beside it.
+
 `bake28` is the last model round before Viveka's sheets (the orchestrator's freeze, plan 6071a05): 67544d4 (round
 twenty-one) written on N's sixteenth network, both seeds afresh in both cities, no code changed. Melbourne keeps 1.6
 walks a person (1.6025 on the seeds' mean) and its clause, and its kilometres turn from "twice" to "2.1 times" (2.053);
@@ -420,6 +429,161 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## `walk48`: walking beside a busy road, a first factor on `city16` (fits only, nothing written)
+
+Viveka saw that walkers ignore walkability: a footpath beside a main road carries fewer people than a path set back
+along a park on a like course. The orchestrator asked for a factor on a walking link's metres by the road beside it, to
+start on what `city16` has (`net.beside`, the class of the carriageway a footpath is tied to), fitted to the counts.
+
+The code is two commits, each with its tests, both leaving every cost as it was. c46dea4 adds `WALK_BESIDE` (k): a metre
+beside a carriageway of a busy class costs 1 + k times the class's weight (motorway to primary 1, secondary 0.6, tertiary
+0.3). 4f8b629, for `city17`, reads N's section `f`, prices a carriageway's edge by its road (N's prices scaled by m,
+`WALK_EDGE_SCALE`), takes edges and crossings out of k's reach, and fades k's factor as exp(-set-back / 10 m) where the
+set-back is known. `parameters.json`'s choices gain `walkBeside` and `walkEdge`, each assumed, with its basis.
+
+The fits ran in scratch (`d48`): the fit stage only, seed 1, each in a fresh clone of `city16-pristine`. Each run used a
+code copy of c46dea4 that differs in one constant. `fit48.py` is model.py's fit, saving each link's model on a weekday
+at the fit's scales; at every site it matches the fit's own table within 3e-11. The k = 0 runs reproduce `bake28`'s fit
+exactly: the test, the scales and every site. No week was written and no walking tile was rebaked; the repository's
+`parameters.json` is unchanged.
+
+### The basis
+
+Basu and Sevtsuk 2022 was read through Itoh 2023 (運輸政策研究 25, pp. 72-73), which translates its Tables 2 to 5:
+
+- **Boston.** A path-size logit on 11,165 GPS walks against 23,565 alternatives gives a length of -1.61 per 100 m and
+  turns of -5.54 per 10. A route's share within 75 m of an arterial gives -0.127 (t -0.26), and its mean traffic -0.079
+  per 1,000 vehicles a day (t -0.93). Both are insignificant and were dropped.
+- **Willingness to walk, Boston:** a turn 34.4 m; ten amenities +9.0 m; 10 ft of footpath width +13.2 m; 10% green view
+  +6.6 m.
+- **Willingness to walk, San Francisco:** a turn 62.3 m; 1,000 vehicles a day -61.5 m; 10 mph -56.3 m.
+
+On San Francisco's figure, a route whose traffic is 20,000 vehicles a day higher costs about 1.2 km more. On a walk of a
+kilometre, that about doubles each metre beside a main road; Boston finds nothing. So k runs from 0 to about 1, and is
+fitted.
+
+Neither paper could be read whole:
+- Basu and Sevtsuk: the publisher's copy is closed, ResearchGate refused the fetch, and MIT's record holds the 2021 San
+  Francisco paper.
+- Guo and Loo 2013: the copies refused (Hong Kong University) or were down (Hasselt). Nothing is taken from it.
+
+### What `beside` reaches
+
+Footpath within 20 m of a carriageway's line and within 20° of it (`unbeside48.py`), by whether the bake ties it to a
+class beside:
+
+| Road | Sydney: km, untied | Melbourne: km, untied |
+|---|---|---|
+| trunk (1) | 443, 89% untied | 483, 70% |
+| primary (2) | 1,145, 49% | 1,855, 42% |
+| secondary (3) | 2,075, 49% | 1,530, 32% |
+| tertiary (4) | 3,767, 47% | 3,389, 42% |
+
+College Street's footpaths and Wellington Parade's are untied. Of the sites the fit is shown, none of Melbourne's 121
+lies on a footpath tied to a main road (classes 0 to 3), and 5 of Sydney's 114 do. N's section `f` gives every link its
+road and set-back, so `city17` closes this gap. To see what fuller reach does, a scratch variant (g) gives each untied
+footpath the class of the nearest such carriageway, at full weight, with no fade. In Sydney that stretches 7,853 km
+against 4,098.
+
+### The fit at the sites left out with their neighbours
+
+In c46dea4, k also prices edges, at 1 + k × weight.
+
+| City, run | ×2 (×3) of sites | Median | rms log | Rank | Form, centre scale |
+|---|---|---|---|---|---|
+| Melbourne, k 0 | 87 (104) of 121 | 0.951 | 0.964 | 0.825 | centre, 2.81 |
+| Melbourne, k 0, seed 2 | 91 (105) of 121 | 0.958 | 0.967 | 0.821 | centre, 2.79 |
+| Melbourne, k 0.5 | 88 (104) of 121 | 0.947 | 0.963 | 0.822 | centre, 2.78 |
+| Melbourne, k 1 | 88 (104) of 121 | 0.948 | 0.957 | 0.828 | centre, 2.78 |
+| Melbourne, g 1 | 43 (68) of 123 | 0.411 | 2.357 | 0.542 | laid, no centre |
+| Sydney, k 0 | 82 (101) of 114 | 1.121 | 0.874 | 0.881 | centre, 1.20 |
+| Sydney, k 0, seed 2 | 83 (101) of 115 | 1.123 | 0.900 | 0.878 | centre, 1.21 |
+| Sydney, k 0.5 | 82 (101) of 114 | 1.132 | 0.893 | 0.882 | centre, 1.24 |
+| Sydney, k 1 | 83 (100) of 114 | 1.149 | 0.896 | 0.881 | centre, 1.27 |
+| Sydney, g 0.5 | 68 (95) of 114 | 1.061 | 1.112 | 0.842 | centre, 2.78 |
+| Sydney, g 1 | 43 (66) of 114 | 0.411 | 2.063 | 0.763 | laid, no centre |
+
+At g 1 the walks about a centre fail the fit's test in both cities, and the fit falls back to the model as laid. In
+Melbourne the walked paths move too, so two sites pass from apart into the fit.
+
+### The counters by the road beside
+
+Model over count at the sites left out, median (within ×2), by the road beside each site's heaviest link. A1 means tied
+by the bake to a main road (0 to 3). A2 means only a main road's carriageway lies within 20 m. B1 is set back, within
+300 m of an A site; B2 is set back, farther away. D is the rest.
+
+| Group | Melbourne k 0 | k 1 | g 1 | Sydney k 0 | k 0.5 | g 0.5 |
+|---|---|---|---|---|---|---|
+| A1 | none | none | none | 5: 1.96 (3) | 1.13 (3) | 1.30 (4) |
+| A2 | 22: 0.97 (16) | 0.98 (16) | 0.03 (2) | 30: 1.11 (25) | 1.20 (25) | 0.54 (15) |
+| B1 | 34: 0.80 (26) | 0.79 (27) | 0.44 (13) | 21: 0.98 (16) | 1.00 (16) | 1.45 (14) |
+| B2 | 27: 1.22 (17) | 1.22 (17) | 0.65 (13) | 35: 1.20 (23) | 1.20 (23) | 1.64 (20) |
+| D | 36: 1.01 (28) | 1.07 (28) | 0.40 (14) | 23: 1.12 (15) | 1.13 (15) | 1.08 (15) |
+
+At k 0, Sydney's model over-reads the footpaths beside main roads more than the set-back paths near them: 1.11 to 1.96,
+against 0.98. That is what Viveka saw. Melbourne's model reads true beside main roads (0.97) and under on the set-back
+paths near them (0.80).
+
+### Walking on carriageway edges, people-km a weekday
+
+The model at the fit's scales, before any count corrects it. N measured 350,797 and 258,104 on the live layer.
+
+| Run | Classes 2-4 | Residential (5) | Service (6) | All edges | Share of walking |
+|---|---|---|---|---|---|
+| Sydney, k 0 | 24,712 | 63,520 | 257,078 | 345,718 | 5.04% |
+| Sydney, k 0.5 | 7,235 | 64,491 | 262,299 | 334,413 | 4.87% |
+| Sydney, k 1 | 4,970 | 64,898 | 264,914 | 335,174 | 4.87% |
+| Sydney, g 0.5 | 13,636 | 75,760 | 430,074 | 519,994 | 6.74% |
+| Melbourne, k 0 | 7,547 | 15,153 | 225,777 | 248,682 | 4.83% |
+| Melbourne, k 1 | 1,467 | 15,281 | 228,733 | 245,680 | 4.81% |
+| Melbourne, g 1 | 1,262 | 12,303 | 147,571 | 161,281 | 5.43% of 2,972,004 |
+
+### The three pairs
+
+Screenlines (`lines48.py`) are short lines across each road and the park beside it. The figures are walkers a weekday on
+each link a line crosses (`ana48-<city>.out`).
+
+- **Hyde Park's edge and College Street.**
+  - College Street's footpaths are untied, so k moves them by under a fifth. On the line by Liverpool Street, the park
+    side's footpath goes from 1,657 to 1,378, and the far side's from 5,320 to 5,715.
+  - The variant at 0.5 turns the pair round. By Liverpool Street, the park-side footpath falls from 1,657 to 91, while
+    the park's edge path 13 m in rises from 916 to 2,866. By the Anzac Memorial, 2,178 falls to 443 while 649 rises to
+    2,126. By the Archibald Fountain, 2,295 falls to 203 while 691 rises to 1,646.
+- **Fitzroy Gardens and Wellington Parade.** The road's footpaths are untied, and the gardens' paths along the edge carry
+  1 to 7 a day. k leaves them be: the gardens' path 22 m in, by Clarendon Street, goes from 1,722 to 1,841. The variant
+  raises it to 2,736, on a fit that has failed.
+- **St Kilda Road and the Domain.** The bake ties the footpaths it inferred in the road's medians, and in one place the
+  Domain side's; the mapped footpaths are mostly untied. k empties the tied ones, and their walkers move to the untied
+  footpaths of the same road, not to the Domain. At k 1:
+  - By the Shrine, the median's tied footpaths fall from 267 and 1,189 to 8 and 6. The west footpath rises from 1,680
+    to 2,764, and the east one from 497 to 713.
+  - By the Domain's gardens, the tied 145 and 104 fall to 0, and the Domain's path 39 m in rises from 1,019 to 1,212.
+  - The counters here are a held-out block, never shown to the fit, and stay unread.
+
+### What it means
+
+- **The class of the road beside, alone, does nothing the counts can see.** k up to 1 moves Melbourne's fit by one site
+  and -0.007 in rms log, and Sydney's by one site and +0.021. The two seeds differ by more: four sites and 0.003 in
+  Melbourne, one site and 0.026 in Sydney. k mends Sydney's five tied counters and takes three-quarters of the walkers
+  off main roads' edges, but it moves walkers from tied footpaths to untied ones on the same road. No value is chosen: k
+  stays 0, and the sites never shown stay unread.
+- **Reaching every kerb footpath at full weight is too blunt.** At k 1 the walks about a centre, the component that
+  carries the centres' footpaths, fail the fit in both cities. At 0.5, Sydney's centre scale rises from 1.2 to 2.78 to
+  make up the loss, and its service roads gain two-thirds (257,078 to 430,074 people-km). Walkers leave the main streets
+  for laneways and service roads, which in these runs cost no more than their metres.
+- **For `city17`:** the edge price (m) must come with k, so that laneways and service roads are no free way round. k
+  smaller, 0.1 to 0.5. The set-back fade rather than all or nothing within 20 m. The plan: m 1 (N's prices) and k at 0.1,
+  0.25 and 0.5, against k = m = 0 on the same network, then seed 2 for the value chosen.
+- **Still running:** Melbourne's variant at 0.5.
+- **Later:**
+  - Night: a second walking graph for the hours after dark, with lit from byte 1, bit 3.
+  - Purpose: the walks for their own sake routed on a graph that favours parks and the foreshore.
+  - Section `f`'s speed and lanes, as traffic.
+  - Guo and Loo, still unread.
+
+Scratch: `d48/py` (`fit48.py`, `ana48.py`, `lines48.py`, `unbeside48.py`), `d48/run48*.sh`, and `d48/out`, which holds
+each run's report, log and per-link day.
 
 ## `bake28-live`: `bake28`'s seed 1 on the live cities' base
 
