@@ -1,0 +1,166 @@
+# People at rest: the plan (workstream W)
+
+Viveka's ask, 12 December 2026: "people chilling, e.g. in parks". This is the later part the active travel plan names
+"People at rest and on the shore" (`docs/ACTIVE_TRAVEL_PLAN.md`, "Later parts" and "Wave 3"): the same four parts as
+the walkers, with areas in place of links. Written on `claude/active-travel-w-rest-8c422a`, cut from the plan branch at
+ed77e22, after the walking layer went live (Sydney 66bff25d64, Melbourne 4c0c5a2616). The plan's "Rules for every
+workstream" bind this part as they bind the others.
+
+The first piece is people at rest in **parks**, by day and in the evening, in both cities. Beaches, pitches and the water
+follow on the same contract (under "Later").
+
+## What exists
+
+**Areas.** OpenStreetMap, read from the bake's extract (`.geo/<id>/osm/city.osm.pbf`, ODbL):
+
+- the areas: `leisure=park|garden|dog_park`, `landuse=recreation_ground|village_green` (the bake's class `park`, 169 km²
+  in Sydney's box by the trip ends' count); `leisure=pitch` and `leisure=playground` inside them; `natural=beach`
+  (2.6 km² in Sydney's box) for later;
+- what people sit at or keep off: `amenity=bench|bbq|shelter`, `leisure=picnic_table`, `landuse=flowerbed`, water,
+  roads, buildings, pitches and the paths of the `p` tiles;
+- the trees already baked (`t` tiles), for shade.
+
+Councils' layers add what OpenStreetMap leaves out, where they are open: the City of Melbourne's garden bed inventory of
+2024 (17,721 beds, CC BY, read today) keeps people off its beds. Sydney's councils' open space layers are not checked
+yet; OpenStreetMap stands alone there until one is.
+
+**Rhythms and how long people stay.** VISTA 2022–25 (Victoria's travel survey, CC BY 4.0, unit records already
+downloaded by workstream G) records 1,661 trips to a park with the minute of arrival, the minutes spent there and why.
+Read today, weighted:
+
+| | Weekday | Saturday | Sunday |
+|---|---|---|---|
+| Trips to a park, a resident a day | 0.043 | 0.059 | 0.107 |
+| People in parks at the busiest hour, per 1,000 residents | 4 (5 pm; 7 pm in summer) | 12 (2 pm) | 17 (11 am) |
+
+Half the visits last 35 minutes or less (the mean is 54). Half of the visitors walk there, half of those from within
+540 m; of all visitors, half come from within 1.2 km and three quarters from within 3.9 km. Two thirds come from home.
+Why they go: exercise 31%, the dog 22%, recreation otherwise 17%, accompanying someone 12%, social 5%, sport 3%, to eat
+or drink 2%. Thirty trips start at work (eight arrive at noon): a lunchtime in the park is in the survey, thinly.
+Sydney's survey has no hour and no park as a place, so Sydney borrows Melbourne's rhythm and rate, marked
+representative.
+
+**Weather, daylight and the calendar.** The present hour's reading already carries what this part needs: the kind of day
+(a public holiday as a Sunday), sunrise and sunset, and the multiplier for walking for recreation in rain and heat
+(`walk.recreation`). No new server code.
+
+**Counts of people at rest.** None in either city, checked again today:
+
+- Beachsafe's attendance field is empty and its terms forbid reuse (the plan's research); nothing new is published by
+  Surf Life Saving NSW or Life Saving Victoria.
+- The City of Melbourne publishes a bench sensor in Argyle Square (155,764 records to 2020) with **no licence**: it
+  stays out, and goes on the letters list.
+- Wikidata states no yearly visitors for any park in either box (asked today).
+- Adelaide publishes yearly estimates of park land use by activity (CC BY 3.0 AU, 2012–13): another city, a check of
+  level at most.
+- Path counters inside parks count people passing, not staying: Hyde Park, Prince Alfred Park and Sydney Park in the
+  City of Sydney's surveys; Royal Park, Powlett Park, Birrarung Marr and Alexandra Gardens in Melbourne's. They can test
+  the rhythm (when a park is busy), not the level.
+
+Letters to add to the plan's list: the City of Melbourne, for a licence on the Argyle Square bench data and for what
+its "smart parks" sensors in Royal Park count; the councils and park trusts already named there (Greater Sydney
+Parklands, Sydney Olympic Park Authority, Parks Victoria), for gate or lawn counts.
+
+## The model
+
+The number of people at rest in park `a` now:
+
+```
+N(a, now) = Σ over components c   K[c](a) × P[c](day, h′) × rest[c] × weather
+```
+
+- **Components.** *Residents*, visiting from home. *Workers*, visiting from work on weekdays. Visitors to the city are
+  a later component (the survey counts residents only).
+- **K, the catchment.** Each 100 m cell of residents (and of jobs, for workers; workstream G's arrays) shares its park
+  visits among the parks in reach, Huff's way: in proportion to `area^α × exp(−β d)`, `d` the straight distance to the
+  park's nearest edge. β is fitted so that the distances the model sends people match VISTA's (half within 1.2 km,
+  three quarters within 3.9 km); α is 1, a guess, held until a count can test it. K(a) is the residents (or workers)
+  whose visits go to park `a`.
+- **P, the rhythm.** People in parks at each quarter-hour per resident (or per worker), by kind of day, from VISTA's
+  arrivals and stays; the hour `h′` follows daylight as the walkers' classes do (`daylight` 1), so the evening in
+  summer is later than in winter, as the survey shows.
+- **rest, the share at rest.** Of the time people spend in a park, the share spent sitting, lying or standing about
+  rather than walking, running or playing: by purpose, a guess (exercise 0.2, the dog 0.3, recreation otherwise 0.6,
+  accompanying 0.7, social, eating and waiting 0.9, sport 0.2), 0.4 over all. The walking layer already draws those
+  who walk the paths, so the two together are the park's people. No source here measures this share: it is the
+  model's weakest number.
+- **weather**: the reading's `walk.recreation`, one with no reading.
+
+**How it is known to be wrong.** The level per resident is the survey's, by construction, and nothing else. No count
+anywhere tests how many sit in any one park. What can be tested: the rhythm against the path counters in parks; the
+spread between parks against the yearly visits a park's managers publish, where they do (a check in the hand-over,
+not part of any fit, since those reports carry no open licence). Known faults: the survey misses visitors to the city
+and records a lunch bought at a café and eaten on a lawn as a trip to the café, so central parks at lunch are too
+quiet; straight distance ignores the harbour, rivers and motorways; parks compete by size alone, not by shade, views,
+water or cafés; Sydney's rhythm is Melbourne's.
+
+## The drawing
+
+- **Places, not paths.** The bake lays **places** in each park: spots for a group of one to four, at least 5 m apart,
+  each with a heading and a rank. Off water, roads, buildings, garden beds, pitches, playgrounds, car parks, steep
+  ground (over 30%) and the walking links (their width and a metre more), and clear of tree trunks. Shade under a crown,
+  the edges of lawns, a few metres off a path and the water's edge rank first, so a quiet park is quiet where people
+  would actually sit. A park holds places for 1.6 times its busiest typical hour.
+- **Who shows.** A place shows its group while its rank is under the park's fill now (`N / places' people`): the same
+  people at the same spots for every visitor, as the walkers' hash is, with no memory.
+- **Poses.** Sitting (legs out, legs crossed, knees up), lying on the back or the front, standing, built of boxes as the
+  walkers are. A group sits facing in a loose ring; some groups sit on a rug; in a group of three or four one may stand.
+  All adults until Viveka says otherwise (below).
+- **Distance and night.** Figures up close, marks beyond (the walkers' cards), none beyond the walkers' reach; shadows
+  near the eye. At night the model brings few, and those near a lit path take its light.
+- **A click** on a figure selects the park, never a person.
+
+## The contract
+
+A new kind of tile, **`s`** (staying), 1 km, beside the others, written by `tools/bake/rest.py` after the network and
+the model. No existing tile changes, `p` included.
+
+| Section | Type | Holds |
+|---|---|---|
+| `q` | int16 × 4 | each place: east, height and south in sixteenths of a metre from the tile's origin; heading in 1/65536 of a turn |
+| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit) |
+| `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; 4 bytes kept |
+| `u` | uint32 | each area's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches |
+
+The tile's head carries the areas' names. **`rest.json`** beside `movement.json`, named in `meta.json` as `rest`, holds
+the components' rhythms (96 quarter-hours for a weekday, a Saturday and a Sunday, people per resident or worker),
+`rest` shares, the sources and the `how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`.
+
+Sizes, estimated before building: Melbourne's parks hold some 90,000 people at a Sunday's peak by the survey's rate and
+20,000 on a weekday; at 0.4 at rest, 1.6 headroom and two to a group, 30,000 places a city, 8 bytes each: under 1 MB a
+city before compression. The page keeps one instanced mesh a tile. Nothing runs on the server.
+
+## The panel
+
+Title: the park's name, or "A park". Then a word for now and the label, once:
+
+- "Busy at this hour. Estimated by the model." (or Steady, Quiet; "Empty at this hour." at night)
+- unfolded: "The model gives about 300 people sitting or lying here on a Sunday at 2 pm, from the homes and jobs within
+  reach and Victoria's travel survey." In Sydney: "…and Victoria's travel survey, borrowed."
+- foot: "Simulated".
+
+## The first piece
+
+Parks in both cities, end to end: the bake step (`tools/bake/rest.py`: areas, places, `s` tiles, `rest.json`), the
+model inside it (catchments, rhythms), the drawing (`web/src/engine/rest.ts`, loaded with the people module, drawn
+while "People on foot" is on), and the panel. Then sheets of Hyde Park, the Domain, Bondi Park, Prince Alfred Park and
+Parramatta Park; the Fitzroy Gardens, Flagstaff Gardens, Catani Gardens on the St Kilda foreshore, Birrarung Marr and
+the Edinburgh Gardens, before and after, beside photographs.
+
+## Later
+
+Beaches (sand, towels, umbrellas, the flags), with the lifesaving bodies' counts if a letter brings them; pitches on a
+Saturday morning (players and the sideline), from the fixtures where a club publishes them; visitors to the city as a
+component; the water (swimmers, paddlers, dinghies); benches.
+
+## For Viveka
+
+1. **Children in parks.** The plan allows children only near a school at the bell. A park on a weekend is families:
+   the survey's "accompanying someone" is 12% of park visits. Draw some figures in a group as children, or keep every
+   figure an adult?
+2. **A layer of its own?** The first piece draws people at rest while "People on foot" is on. A separate "People at
+   rest" layer is a line in the drawer.
+3. **Benches.** The map draws no benches. People can sit on the ground only, or the map could draw the benches
+   OpenStreetMap maps (a few thousand in each city), and seat people on them.
+4. **Sydney's rhythm.** Sydney borrows Melbourne's survey for when and how long people stay. The alternative is to draw
+   no one at rest in Sydney until a Sydney source exists.
