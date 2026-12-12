@@ -9777,3 +9777,132 @@ None of these is visible to a visitor while no walking tile is live: doors stay 
    - **Southland Shopping Centre/Karen St** (bus:20983): n964711955 becomes n1043621028, on Southland's indoor corridor. This is item 1's fault: riders would start inside the centre. Visible once walking is drawn.
    - **RMIT University/Swanston St** (tram:19494) and **Collins St/Swanston St** (tram:19498) take the street's re-cut nodes: n138643138 becomes n174061132, and n2142857172 becomes n110350237. Not visible.
 9. **Flinders Street's 53 paid marks**: links the corridors bring inside the paid side. Not traced. Visible once walking is drawn, if a public passage is among them.
+
+## 12 December 2026: walkers along roads and tram tracks in the live walking layer, measured (read only)
+
+Viveka saw people walking along roads and tram tracks. They should cross them, rarely or never walk along them. This section
+measures where on the live cities (bake28 with city16, cloned from M's `bake28-live`); nothing was changed or rebaked.
+Figures are people-km a weekday: a link's walkers times its length. The live cities walk 6,977,817 in Sydney and 5,213,781
+in Melbourne. The worst ten links of each cause, named, are in `docs/active-travel/along/worst.md`.
+
+### Carriageway edges
+
+A walking link on a carriageway's edge has kind `street`, `lane` or `cycleway`. These carry 350,797 people-km in Sydney and
+258,104 in Melbourne, 5.0% of walking in each city. The network walks an edge where `facts()` says so:
+`fs[side] == 'no'`, or no sidewalk tag on a service road (class 6), or `foot=yes` on a road with no footpath inferred. Each
+edge was matched to its road and read against that road's tags.
+
+| cause | Sydney | Melbourne | whose |
+|---|---|---|---|
+| sidewalk tag says no on this side, **a footpath on the other** | 47,987 | 11,513 | N: a fault |
+| sidewalk tag says no on both sides | 49,560 | 16,430 | legitimate, priced by M |
+| service road, a laneway (`service=alley` or a lane name) | 107,578 | 121,555 | legitimate, priced by M |
+| service road, no mapped path alongside | 102,110 | 79,688 | legitimate, priced by M |
+| service road, a mapped path alongside (within the road's width and 10 m, along half or more) | 30,786 | 17,377 | mostly judged already, see below |
+| no road matched (slip lanes, short pieces) | 11,990 | 10,722 | not traced |
+| other (`foot=yes`, a sidewalk tag of no with the other side untagged, other mixes) | 685 | 732 | |
+
+The fault is the first row. `fs[side] == 'no'` walks the edge, as if no footpath on that side meant none at all. It carries
+48,000 people-km in Sydney: 17,878 on classes 2 to 4, 28,212 on residential streets, 1,894 on service roads. Melbourne
+carries 11,513. Examples:
+
+- Talavera Road, Macquarie Park (w1513448057, `sidewalk:right=no`, `sidewalk:left=yes`): 6,719 a day.
+- Day Street (w196473786, `sidewalk:left=no`, `sidewalk:right=separate`): 8,607 a day.
+- Railway Parade, Kogarah, and Hickson Road.
+- Melbourne: Collins Street (w215318654, `sidewalk:left=no`, `right=separate`) and Victoria Street (w711611138,
+  `sidewalk:both=no`, with mapped footways beside it).
+
+Service roads with a mapped path beside them were judged in earlier rounds (`footway_beside`, `unwalk_beside`, the
+75% share). Those that keep their walkers keep them for a reason the rounds accepted: a dead end, a walk 30 m longer, or a
+building between. The worst of them is **Central's Railway Colonnade Drive** (w228775945 and w173850343), with 12,172 and 11,584
+walkers a day. Its footway runs under the colonnade, and the building test reads the colonnade as a building between them.
+
+On the legitimate rows, 74% of Sydney's edge people-km and 84% of Melbourne's, walkers walk the edge because nothing else
+is mapped or inferred. Examples are Melbourne's CBD laneways (Gills Alley, Flinders Court, George Parade) and Sydney's
+York Lane and Railway Lane. They are walked along today at no cost above their metres.
+
+### Mapped paths inside the drawn road, and joins laid along it
+
+A link whose middle and both ends lie inside the carriageway as drawn (half its width each side of its line), within
+30° of it, at its level, and not at a junction:
+
+- **Mapped footways 1 m or more inside the drawn kerb:** about 20,200 people-km in Sydney and 12,700 in Melbourne. Examples
+  are York Street and Harris Street, and Melbourne's King Street (w963120895, drawn 13 m wide, the footway 1.2 m inside).
+  The map puts the footway there and the drawing makes the road wider. This is the roads' drawing, neither N nor M.
+- **Implied crossings, joins and inferred footpaths lying along a carriageway, 1 m or more inside it:** 7,970 in Sydney
+  (crossings 3,125, joins 1,297, inferred footpaths in a neighbouring carriageway 3,548). Melbourne has 6,234. The worst is a
+  10 m implied crossing in Erskine Street (13,439 a day) lying 4 m inside along the road. **N's.**
+
+### Cycleways walked against their foot tag
+
+`access()` opens a cycleway to walkers when `segregated` is tagged, whatever `foot` says. Walkers use 167 links in Sydney
+(6,281 people-km) and 194 in Melbourne (3,903) on cycleways tagged `foot=no` or `use_sidepath`. Swanston Street's bike
+lanes (w448105013 and w1127387470, `foot=use_sidepath`, `segregated=no`) carry 10,492 and 8,191 a day beside the tram
+tracks. **N's, a one-line fault:** `yes(foot) or (foot not in NO and segregated in ('yes', 'no'))`.
+
+### Along tram and light rail tracks
+
+A walking link counts where 2 m or more of it lies along a `tram` or `light_rail` line, within 20° of it and at its level:
+
+| | Sydney | Melbourne |
+|---|---|---|
+| within 1.5 m of the track (on it, inside a tram's swept path) | 112 links, 1.8 km, 5,959 people-km | 1,037 links, 6.2 km, 1,665 |
+| within 3 m (beside it, platform walks included) | 264 links, 4.9 km, 20,132 | 2,150 links, 15.7 km, 8,156 |
+| of the 3 m: pedestrian malls carrying a track | 10,106 | 2,936 |
+
+Sydney's are mostly malls. George Street's pedestrian ways (w762585943, w843338821, w717453790, w83074980) and
+Parramatta's Church Street (w5234031, w5234036) are each one walking link down the middle, where the light rail runs. The page
+spreads a mall's walkers over 70% of its width about that line, so they walk on the rails. Melbourne's are Bourke Street
+Mall (w39425260, w208555243, 11,584 a day along 175 m), Swanston Street's bike lanes (above), Acland Street, and paths
+beside the tram reservations.
+
+`RAIL_ALONG_DEG` is not the cause. It decides where a join may cross a street-running track. The crossings it allows lie
+across: crossing links within 1.5 m of a track along it carry 28 people-km in Sydney and about 15 in Melbourne.
+
+### The rule proposed
+
+Roads and tracks are crossed. A road is walked along only where nothing else is: a laneway, a shared zone, or a road with no
+footpath on either side, and then at a cost. A tram or light rail track is never walked along.
+
+**N's part (what is walkable, how joins and crossings are laid):**
+
+1. **A sidewalk tag of `no` on one side does not open that edge where the other side has a footpath** (`yes`, `separate`,
+   `both`, or one inferred on a road of classes 2 to 5). Walkers cross to the footpath. It stays open where both sides say no.
+   A side is kept where closing it makes a dead end or lengthens a walk by more than `BESIDE_DETOUR`, as `unwalk_beside`
+   judges service roads. It moves about 48,000 people-km off edges in Sydney and 11,500 in Melbourne.
+2. **No walking link lies in a tram's swept path along a track** (the track ±1.5 m, within 20°, 2 m or more).
+   - A pedestrian mall carrying a track is walked as two links, one each side of the swept path. Each is laid in the middle of
+     its half and carries that half's width, so the page spreads walkers there. The two are joined by crossings at the
+     mall's mapped crossings and at doors' joins.
+   - A mapped path inside the swept path is not walked where another path runs beside it. Otherwise it is laid just beyond
+     the swept path.
+   - Joins across a track stay as `RAIL_ALONG_DEG` allows them, laid at 60° or more to it.
+   - This moves about 6,000 people-km in Sydney (10,000 with malls within 3 m) and 1,700 in Melbourne (3,000 within 3 m).
+3. **Implied crossings and joins are laid across a carriageway, never along it.** One that would lie 1 m or more inside a
+   carriageway within 30° of it is re-laid across, or not made where a footpath gives the walk. This moves about 8,000 in
+   Sydney and 6,200 in Melbourne.
+4. **A cycleway's foot tag closes it to walkers even where `segregated` is tagged.** This moves 6,300 in Sydney and 3,900 in
+   Melbourne.
+5. Optionally, **a footway under a colonnade counts as beside a service road**: a building with an open ground floor over
+   the footway, or a `covered=yes` footway. This moves Central's Railway Colonnade Drive (about 4,300 people-km on its two ways).
+
+**M's part (how a walking link is priced):** walk costs today are metres, slope and stairs, so an edge and a footpath beside
+it tie on length.
+
+1. Price walking by kind, as riding is priced (`RIDE_PREF`, `RIDE_STREET`). A carriageway's edge costs more per metre than a
+   footpath, more on busier roads. As a starting point to tune: a laneway or shared zone ×1.2, a service road ×1.3, a
+   residential street ×1.5, a tertiary road or busier ×2.5. With N's rules the faults close. With M's price, the legitimate
+   edges (about 259,000 people-km in Sydney, 218,000 in Melbourne) keep only the walkers with no reasonable way round.
+2. The larger request, the walkability factor per link, is the same root. A walk is priced on length alone, so a footpath
+   beside a main road and a set-back path along a park tie. The factor is M's price on facts N lays on each link:
+   - **Already in the p tiles:** kind, `mapped`, `beside` (the road's class and side), width, lit, covered, bridge or
+     tunnel, crossing kind.
+   - **N would add:**
+     - how far the path lies from the kerb;
+     - the road beside's traffic (M's car flows rather than its class);
+     - what lies on the far side (park, water, shopfronts, blank walls, car park);
+     - tree cover over the link (from `trees.json`);
+     - crossings per kilometre.
+
+Nothing in this section is rebaked or changed. The measures are `load35.py`, `cw35.py`, `cw36.py` and `cw37.py`, kept in
+N's scratch.
