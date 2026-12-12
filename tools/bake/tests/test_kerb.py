@@ -49,12 +49,15 @@ def made_up(crossing=False, inroad=False, across=False, onward=False):
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def joins(kerb, crossing=False, inroad=False, across=False, onward=False, guard=False):
-    paths.S = made_up(crossing, inroad, across, onward); was = paths.LOOSE_KERB, paths.KERB_GUARD
-    paths.LOOSE_KERB, paths.KERB_GUARD = kerb, guard
+def joins(kerb, crossing=False, inroad=False, across=False, onward=False, guard=False, along=False):
+    """The network on made_up(...) with LOOSE_KERB kerb -> (its loose joins near the street, net). ALONG_DROP (rule 3, city17)
+    judges the joins the kerb rule lays and re-lays across the street those it finds along it: off here (along=False) unless a
+    test asks for it, as these tests judge what the kerb rule lays."""
+    paths.S = made_up(crossing, inroad, across, onward); was = paths.LOOSE_KERB, paths.KERB_GUARD, paths.ALONG_DROP
+    paths.LOOSE_KERB, paths.KERB_GUARD, paths.ALONG_DROP = kerb, guard, along
     try:
         net = paths.build(); return [L for L in net.lines if L.src[0] == 'l' and abs(L.c[0][1]) < 10], net   # not the far ends'
-    finally: paths.LOOSE_KERB, paths.KERB_GUARD = was
+    finally: paths.LOOSE_KERB, paths.KERB_GUARD, paths.ALONG_DROP = was
 
 
 def ends(L): return [tuple(float(v) for v in np.round(L.c[0], 1)), tuple(float(v) for v in np.round(L.c[-1], 1))]
@@ -137,6 +140,26 @@ class Carry(unittest.TestCase):
         s.assertTrue(all(99.9 < x < 104.1 and abs(y) < 1 for e in got for x, y in e))   # along the street between them
         s.assertFalse([c for c in net.kerb_carried if c[0][0] > 90])
         s.assertEqual(len([c for c in net.kerb_across if c[0][0] > 90]), len(got))
+
+    def test_with_along_drop_each_end_is_joined_square_across_instead(s):
+        """ALONG_DROP (rule 3): the joins along the street between Q and R go; each end left a dead end is joined across the
+        carriageway (src 'y', a crossing) to the footway south of it, square to the street, and Q and R still meet."""
+        Ls, net = joins('carry', across=True, along=True)
+        s.assertFalse([L for L in Ls if ends(L)[0][0] > 90])
+        ys = sorted(ends(L) for L in net.lines if L.src[0] == 'y' and L.a['walk'])
+        s.assertEqual(ys, [[(100.0, -0.5), (100.0, -6.5)], [(104.0, -0.3), (104.0, -6.5)]])
+        s.assertTrue(all(L.a['kind'] == 'crossing' for L in net.lines if L.src[0] == 'y'))
+        walk = [L for ls in paths.finish(net).values() for L in ls if L['walk']]
+        parent = {}
+        def find(k):
+            while parent.get(k, k) != k: k = parent[k]
+            return k
+        for L in walk:
+            a, b = find(L['ends'][0]), find(L['ends'][1])
+            if a != b: parent[a] = b
+        def at(x, y): return [e for L in walk for e, i in zip(L['ends'], (0, -1)) if abs(L['line'][i][0] - x) < 0.05 and abs(-L['line'][i][2] - y) < 0.05]
+        q, r = at(100.0, 40.0), at(104.0, -40.0)
+        s.assertTrue(q and r); s.assertEqual(find(q[0]), find(r[0]))   # Q's far end and R's: one piece
 
     def test_the_guard_keeps_a_join_the_carry_refused_where_nothing_else_reaches_its_point(s):
         def d_join(Ls): return [ends(L) for L in Ls if ends(L)[0] == (58.0, -0.5)]

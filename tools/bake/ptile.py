@@ -2,7 +2,8 @@
 tile `g` (docs/ACTIVE_TRAVEL_PLAN.md, "The contract"). The page reads it with shared/movement/ptile.ts; both are tested on
 tests/fixtures/movement/ (made by tools/bake/ptile_fixture.py).
 
-A tile is written and read through the bake's codec (codec.py, LBT2): seven sections in the codec's types.
+A tile is written and read through the bake's codec (codec.py, LBT2): seven sections in the codec's types, and an eighth, f,
+that a tile may hold (12 December 2026, city17).
 
   v  int16 x 4   every link's vertices in order: east, height and south in sixteenths of a metre from the tile's origin (its
                  centre, as for g and b tiles: tx*1000+500 east, ty*1000+500 north), and the distance along the link in
@@ -33,6 +34,18 @@ A tile is written and read through the bake's codec (codec.py, LBT2): seven sect
   u  uint32      its id, which stays the same between bakes while OpenStreetMap's way does
   w  uint8 x 4   the typical week for walking: volume, class, tide, basis and source (below)
   r  uint8 x 4   the same for riding
+  f  uint8 x 4   each link's walkability features (docs/active-travel/walkability-features.md), where the bake read them
+                 (every link of the tile, or the tile holds no f; a reader that knows no f ignores it):
+                   0  set-back: how far the link lies from the kerb of the road beside, in half metres, 0 to 127 m (254);
+                      255 for no road within 127 m
+                   1  bits 0-3 that road's class plus one (osm_extract.ROAD: 0 motorway to 5 residential and living streets,
+                      6 service), 0 for none; bits 4-7 its speed limit, an index into SPEEDS (0 unknown)
+                   2  bits 0-2 what lies on the link's left, bits 3-5 on its right, each an index into FRONTS (0 nothing
+                      read within 25 m); bits 6-7 its surface, an index into SURFACES (0 unknown: an inferred link's, or
+                      untagged)
+                   3  bits 0-3 canopy, the share of the link under a tree's crown in fifteenths; bits 4-6 the road beside's
+                      lanes, 1 to 7, 0 unknown; bit 7 the canopy was read from the city's own trees (an inventory or a
+                      survey from the air), not trees the bake placed
 
 Volume v is 2^(v/14) - 1 people passing in both directions on an average weekday of the year (0 none, 255 about 300,000; one
 step is 5%). Class indexes movement.json's classes (0 none). Tide is the share heading along the link between 6 and 10 am on a
@@ -64,7 +77,10 @@ BESIDE_KINDS = ('footpath', 'lane', 'street')                  # the kinds that 
 TILE, Q, QA = 1000, 16, 4                                      # tile size; sixteenths of a metre; quarter metres along
 MAX_LENGTH = 500.0                                             # metres, along the line
 KEY_LIMIT = 1 << 31
-SECTIONS = ('v', 'n', 'd', 'e', 'u', 'w', 'r')
+SECTIONS = ('v', 'n', 'd', 'e', 'u', 'w', 'r', 'f')
+SPEEDS = (None, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110)              # km/h
+FRONTS = (None, 'road', 'green', 'bush', 'water', 'shops', 'building', 'blank')
+SURFACES = (None, 'paved', 'gravel', 'ground')
 
 
 def origin(tx, ty):
@@ -112,6 +128,34 @@ def _week(w):
     return [w['volume'], w['class'], w['tide'], BASES.index(w['basis']) | (w['source'] << 2)]
 
 
+def _features(f):
+    """The four bytes of section f for a link's features: a dict with setback (metres or None), road (class or None), speed
+    (km/h, one of SPEEDS, or None), left and right (FRONTS), surface (SURFACES), canopy (0 to 1), lanes (1 to 7 or None) and
+    own (whether the canopy was read from the city's own trees)."""
+    sb = f.get('setback'); road = f.get('road'); sp = f.get('speed'); ln = f.get('lanes'); c = float(f.get('canopy') or 0.0)
+    if sb is not None and sb < 0: raise ValueError(f'set-back {sb}')
+    if road is not None and not 0 <= road <= 14: raise ValueError(f'road class {road}')
+    if sp not in SPEEDS: raise ValueError(f'speed {sp!r} is not one of SPEEDS')
+    if ln is not None and not 1 <= ln <= 7: raise ValueError(f'lanes {ln}')
+    if not 0 <= c <= 1: raise ValueError(f'canopy {c}')
+    for k in ('left', 'right'):
+        if f.get(k) not in FRONTS: raise ValueError(f'{k} {f.get(k)!r} is not one of FRONTS')
+    if f.get('surface') not in SURFACES: raise ValueError(f"surface {f.get('surface')!r}")
+    return [255 if sb is None or sb > 127 else min(254, int(round(sb * 2))),
+            (0 if road is None else road + 1) | (SPEEDS.index(sp) << 4),
+            FRONTS.index(f.get('left')) | (FRONTS.index(f.get('right')) << 3) | (SURFACES.index(f.get('surface')) << 6),
+            int(round(c * 15)) | ((ln or 0) << 4) | (128 if f.get('own') else 0)]
+
+
+def features_of(x):
+    """A link's features from its four bytes of section f: the inverse of `_features` (set-back to the half metre, canopy
+    to the fifteenth)."""
+    x = [int(v) for v in x]
+    return {'setback': None if x[0] == 255 else x[0] / 2, 'road': None if x[1] & 15 == 0 else (x[1] & 15) - 1,
+            'speed': SPEEDS[x[1] >> 4] if x[1] >> 4 < len(SPEEDS) else None, 'left': FRONTS[x[2] & 7], 'right': FRONTS[x[2] >> 3 & 7],
+            'surface': SURFACES[x[2] >> 6], 'canopy': (x[3] & 15) / 15, 'lanes': (x[3] >> 4 & 7) or None, 'own': bool(x[3] >> 7)}
+
+
 def _attrs(k):
     kind = k['kind']
     if kind not in KINDS[1:]: raise ValueError(f'unknown kind {kind!r}')
@@ -139,7 +183,7 @@ def sections(tx, ty, links):
     """The sections of a p tile for a list of links (see the module's docstring for a link's fields), checked against the
     contract: a link is in the tile that holds its midpoint, at most 500 m long, keyed below 2**31."""
     if not links: raise ValueError('a tile with no link is not written')
-    ox, os_ = origin(tx, ty); V, N, D, E, U, W, R = [], [], [], [], [], [], []
+    ox, os_ = origin(tx, ty); V, N, D, E, U, W, R, F = [], [], [], [], [], [], [], []
     for k in links:
         p = np.asarray(k['line'], 'f8')
         if p.ndim != 2 or len(p) < 2 or p.shape[1] not in (3, 4): raise ValueError(f"link {k.get('id')}: a line is two or more (east, height, south) points")
@@ -152,13 +196,15 @@ def sections(tx, ty, links):
             if not 0 <= v < KEY_LIMIT: raise ValueError(f'key or id {v} is not 0 to 2**31 - 1: the codec cannot carry it')
         if k['id'] in U: raise ValueError(f"id {k['id']} twice in tile {tx}_{ty}: an id is unique within its tile")
         V.append(q); N.append(len(p)); D.append(_attrs(k)); E.append(k['ends']); U.append(k['id'])
-        W.append(k.get('walkWeek')); R.append(k.get('rideWeek'))
+        W.append(k.get('walkWeek')); R.append(k.get('rideWeek')); F.append(k.get('features'))
     week = lambda L, m: None if all(x is None for x in L) else np.array([_week(x) for x in L], 'u1') if all(x is not None for x in L) else _mixed(m)
     return {'v': np.concatenate(V).astype('<i2'), 'n': np.array(N, '<u2'), 'd': np.array(D, 'u1'), 'e': np.array(E, '<u4'), 'u': np.array(U, '<u4'),
-            'w': week(W, 'walking'), 'r': week(R, 'riding')}
+            'w': week(W, 'walking'), 'r': week(R, 'riding'),
+            'f': None if all(x is None for x in F) else np.array([_features(x) for x in F], 'u1') if all(x is not None for x in F) else _mixed_f()}
 
 
 def _mixed(m): raise ValueError(f'every link has a week for {m}, or none does')
+def _mixed_f(): raise ValueError('every link has its features, or none does')
 
 
 def pack(path, tx, ty, links):
@@ -196,6 +242,7 @@ def links(s, tx, ty):
     """The links of a p tile's sections, as dicts with the fields `sections` takes, in metres in the map's frame."""
     ox, os_ = origin(tx, ty); v, n, d, e, u = s['v'], s['n'], s['d'], s['e'], s['u']
     if not (len(n) == len(d) == len(e) == len(u)) or int(n.sum()) != len(v): raise ValueError('sections of different lengths')
+    if s.get('f') is not None and len(s['f']) != len(n): raise ValueError('section f is not one row a link')
     out, at = [], 0
     for i in range(len(n)):
         q = v[at:at + int(n[i])].astype('f8'); at += int(n[i]); a = d[i]
@@ -213,6 +260,7 @@ def links(s, tx, ty):
         for key, sec in (('walkWeek', 'w'), ('rideWeek', 'r')):
             if s.get(sec) is not None:
                 x = s[sec][i]; L[key] = {'volume': int(x[0]), 'class': int(x[1]), 'tide': int(x[2]), 'basis': BASES[x[3] & 3], 'source': int(x[3]) >> 2}
+        if s.get('f') is not None: L['features'] = features_of(s['f'][i])
         out.append(L)
     return out
 

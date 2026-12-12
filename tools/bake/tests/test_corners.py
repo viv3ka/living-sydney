@@ -50,10 +50,13 @@ def made_up(main_tags=None, out=(), extra=(), twin=False):
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def links(own, main_tags=None):
-    paths.S = made_up(main_tags); was = paths.CORNER_OWN; paths.CORNER_OWN = own
+def links(own, main_tags=None, along=False):
+    """The links of made_up(main_tags) with CORNER_OWN own. ALONG_DROP (rule 3, city17) judges the corners laid along the main
+    road's middle afterwards and re-lays them across it: off here unless asked (along), as these tests judge what the corner
+    rule lays."""
+    paths.S = made_up(main_tags); was = paths.CORNER_OWN, paths.ALONG_DROP; paths.CORNER_OWN, paths.ALONG_DROP = own, along
     try: return [L for ls in paths.finish(paths.build()).values() for L in ls]
-    finally: paths.CORNER_OWN = was
+    finally: paths.CORNER_OWN, paths.ALONG_DROP = was
 
 
 def flat(L): return np.array(L['line'])[:, [0, 2]] * [1, -1]
@@ -118,16 +121,51 @@ class Mapped(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Along(unittest.TestCase):
+    """ALONG_DROP (rule 3, on since city17) on the T with the main road walked on its edges (sidewalk=no), where the corner the
+    bake lays across the side street's mouth lies along the main road's middle: the corner goes, and each side's end, left a
+    dead end, is joined across the main road (src 'y', a crossing) at 60 degrees or more to it; the side street's two sides
+    still meet."""
+    @classmethod
+    def setUpClass(c): c.L = links(True, {'sidewalk': 'no'}, along=True)
+
+    def test_no_corner_along_the_main_road(s):
+        s.assertEqual([L for L in corners(s.L) if L['walk'] and in_road(L) > 0.05], [])
+
+    def test_each_end_joined_across_it(s):
+        ys = [flat(L) for L in s.L if L['src'][0] == 'y' and L['walk']]
+        s.assertEqual(len(ys), 2)
+        for f in ys:
+            d = f[-1] - f[0]; s.assertGreaterEqual(abs(np.degrees(np.arctan2(d[1], d[0]))) % 180, 60.0)
+            s.assertLessEqual(abs(np.degrees(np.arctan2(d[1], d[0]))) % 180, 120.0)
+
+    def test_the_side_streets_sides_still_meet(s):
+        walk = [L for L in s.L if L['walk']]; parent = {}
+        def find(k):
+            while parent.get(k, k) != k: k = parent[k]
+            return k
+        for L in walk:
+            a, b = find(L['ends'][0]), find(L['ends'][1])
+            if a != b: parent[a] = b
+        side = [L for L in walk if L['src'][0] == 'f']
+        s.assertEqual({float(flat(L)[:, 0].mean()) > 0 for L in side}, {True, False})
+        s.assertEqual(len({find(L['ends'][0]) for L in side}), 1)
+
+    def test_on_in_the_bake(s): s.assertTrue(paths.ALONG_DROP)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class Default(unittest.TestCase):
     def test_the_bake_lays_it_still(s):
         s.assertEqual(paths.CORNER_OWN, 'mapped')
 
 
 
-SWITCHES = ('CORNER_OWN', 'CORNER_SEP_FOOT', 'CORNER_MEDIAN', 'CORNER_GUARD')
+SWITCHES = ('CORNER_OWN', 'CORNER_SEP_FOOT', 'CORNER_MEDIAN', 'CORNER_GUARD', 'ALONG_DROP')
 
 
-CITY8 = dict(CORNER_OWN=True, CORNER_SEP_FOOT=False, CORNER_MEDIAN=False, CORNER_GUARD=False)   # the corner rule before round 18
+CITY8 = dict(CORNER_OWN=True, CORNER_SEP_FOOT=False, CORNER_MEDIAN=False, CORNER_GUARD=False,   # the corner rule before round 18
+             ALONG_DROP=False)                                                                    # and no rule 3 (city17)
 
 
 def run(sw, **kw):

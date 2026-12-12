@@ -49,6 +49,14 @@ describe('p tiles', () => {
     expect(got).toEqual(expected.links);
     expect(got.filter((l) => !l.tunnel).length).toBeGreaterThan(10);
   });
+  it('read a tile with section f (the walkability features, city17) as the same tile without it', () => {
+    // pf/0_0.bin.gz is the fixture's links with section f (tools/bake/ptile_fixture.py); the page's decoder does not read f
+    const rf = gunzipSync(readFileSync(new URL('pf/0_0.bin.gz', F))), tf = decodeTile(rf.buffer.slice(rf.byteOffset, rf.byteOffset + rf.byteLength) as ArrayBuffer);
+    expect(tf.s.f).toBeInstanceOf(Uint8Array); expect((tf.s.f as Uint8Array).length).toBe(expected.links.length * 4);
+    const got = readPTile(tf.s, ...expected.tile);
+    expect(got.links()).toEqual(expected.links);
+    for (const k of ['v', 'n', 'd', 'e', 'u', 'w', 'r']) expect(tf.s[k], k).toEqual(tile.s[k]);
+  });
   it('join two link ends only where the key and the point are both the same', () => {
     let shared = 0;
     for (const a of links) for (const b of links) for (const ea of [0, 1] as const) for (const eb of [0, 1] as const)

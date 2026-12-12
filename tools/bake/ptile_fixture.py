@@ -2,9 +2,11 @@
 prove the tile on both sides before the network is baked. Not data: no link here was mapped, counted or modelled, and the
 place is no real place.
 
-  .geo/venv/bin/python tools/bake/ptile_fixture.py     writes tests/fixtures/movement/p/0_0.bin.gz and expected.json
+  .geo/venv/bin/python tools/bake/ptile_fixture.py     writes tests/fixtures/movement/p/0_0.bin.gz and expected.json, and
+                                                       pf/0_0.bin.gz and expected-f.json: the same links with section f
 
-tools/bake/tests/test_ptile.py and tests/movement.test.ts read what this writes, and both must find expected.json in it.
+tools/bake/tests/test_ptile.py and tests/movement.test.ts read what this writes, and both must find expected.json in it; the
+page reads pf's tile as it reads p's, its f ignored, and the bake reads each link's features from it as expected-f.json says.
 
 The scene, in metres east and north of the tile's south-west corner: a residential street (class 5) runs east along north 500
 with a footpath each side, inferred on the north and tagged on the south; three crossings join the two sides, signalised,
@@ -94,14 +96,27 @@ LINKS = [
 ]
 
 
+def features(i, k):
+    """Hand-made walkability features for the i-th link (section f), every value of each field among them."""
+    road = k['beside']['class'] if k.get('beside') else (None if i % 3 == 0 else i % 7)
+    return {'setback': None if road is None else [0.0, 0.5, 2.5, 11.5, 127.0][i % 5], 'road': road,
+            'speed': None if road is None else ptile.SPEEDS[i % len(ptile.SPEEDS)], 'lanes': None if road is None or i % 4 == 0 else 1 + i % 7,
+            'left': ptile.FRONTS[i % len(ptile.FRONTS)], 'right': ptile.FRONTS[(i * 3 + 1) % len(ptile.FRONTS)],
+            'surface': ptile.SURFACES[i % len(ptile.SURFACES)], 'canopy': (i % 16) / 15, 'own': i % 2 == 1}
+
+
+LINKS_F = [dict(k, features=features(i, k)) for i, k in enumerate(LINKS)]
+
+
 def main():
-    d = os.path.join(OUT, 'p'); os.makedirs(d, exist_ok=True)
-    ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, LINKS)
-    got = ptile.unpack(os.path.join(d, '0_0.bin.gz'))
-    with open(os.path.join(OUT, 'expected.json'), 'w') as f:   # a link a line, so that a change shows as the link it changes
-        f.write('{"made": "tools/bake/ptile_fixture.py, from hand-made links: not data", "tile": [0, 0], "links": [\n')
-        f.write(',\n'.join(json.dumps(k, ensure_ascii=False) for k in got) + '\n]}\n')
-    print(len(got), 'links written to', os.path.relpath(d))
+    for sub, links, name in (('p', LINKS, 'expected.json'), ('pf', LINKS_F, 'expected-f.json')):
+        d = os.path.join(OUT, sub); os.makedirs(d, exist_ok=True)
+        ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, links)
+        got = ptile.unpack(os.path.join(d, '0_0.bin.gz'))
+        with open(os.path.join(OUT, name), 'w') as f:   # a link a line, so that a change shows as the link it changes
+            f.write('{"made": "tools/bake/ptile_fixture.py, from hand-made links: not data", "tile": [0, 0], "links": [\n')
+            f.write(',\n'.join(json.dumps(k, ensure_ascii=False) for k in got) + '\n]}\n')
+        print(len(got), 'links written to', os.path.relpath(d))
 
 
 if __name__ == '__main__': main()

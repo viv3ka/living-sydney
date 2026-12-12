@@ -53,6 +53,13 @@ describe('people on the lattice', () => {
     for (const st of pl.streams) { expect(Number.isInteger(st.gap * 0) && st.gap).toBeGreaterThan(0); const N = (st.speed * 3600) / st.gap; expect(Math.abs(N - Math.round(N))).toBeLessThan(1e-6); expect(Math.round(N) % 16).toBe(0); }
   });
 
+  it('plan a tile with section f (the walkability features, city17) as the same tile without it', () => {
+    const rf = gunzipSync(readFileSync(new URL('pf/0_0.bin.gz', F))), tf = decodeTile(rf.buffer.slice(rf.byteOffset, rf.byteOffset + rf.byteLength) as ArrayBuffer);
+    expect(tf.s.f).toBeInstanceOf(Uint8Array);
+    const pf = plan({ tile: readPTile(tf.s, 0, 0), P, D, movement: null, strides: STRIDES });
+    writeDensity(pf, () => lunch);
+    expect(pf.streams).toEqual(pl.streams); expect(pf.pieces).toEqual(pl.pieces); expect(pf.dyn).toEqual(pl.dyn);
+  });
   it('draw no one on a link in a tunnel (the contract\'s amendments from wave 1)', () => {
     const used = [...new Set(pl.streams.map((st) => st.link))], under = new Set(used.filter((_, k) => k % 3 === 0));
     const d = (dec.s.d as Uint8Array).slice(); for (const i of under) d[i * 8 + 1] |= 1 << 6;

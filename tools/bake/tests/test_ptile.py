@@ -105,6 +105,39 @@ class PTile(unittest.TestCase):
         s.assertEqual({k: v for k, v in a.items() if k not in ('id', 'ends', 'line', 'covered', 'paid', 'grade')},
                       {k: v for k, v in b.items() if k not in ('id', 'ends', 'line', 'grade')})
 
+    def test_features_section(s):
+        """Section f (12 December 2026, city17): pf/0_0.bin.gz is the fixture's links with their features; read back as
+        expected-f.json, each link as in the tile without f plus 'features', and packed again to the same bytes."""
+        with open(os.path.join(FIX, 'expected-f.json')) as f: want = json.load(f)
+        got = ptile.unpack(os.path.join(FIX, 'pf', '0_0.bin.gz'))
+        s.assertEqual(got, want['links'])
+        for g, plain in zip(got, s.got): s.assertEqual({k: v for k, v in g.items() if k != 'features'}, plain)
+        F = [k['features'] for k in got]
+        s.assertEqual({f['left'] for f in F} | {f['right'] for f in F}, set(ptile.FRONTS))
+        s.assertEqual({f['surface'] for f in F}, set(ptile.SURFACES)); s.assertEqual({f['own'] for f in F}, {True, False})
+        s.assertIn(None, {f['setback'] for f in F}); s.assertIn(None, {f['lanes'] for f in F}); s.assertIn(None, {f['speed'] for f in F})
+        h, sec = ptile.read(os.path.join(FIX, 'pf', '0_0.bin.gz')); s.assertEqual((sec['f'].dtype.str[1:], sec['f'].shape), ('u1', (len(got), 4)))
+        def raw(f):
+            with open(f, 'rb') as g: return gzip.decompress(g.read())
+        with tempfile.TemporaryDirectory() as d:
+            ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, ptile_fixture.LINKS_F)
+            s.assertEqual(raw(os.path.join(d, '0_0.bin.gz')), raw(os.path.join(FIX, 'pf', '0_0.bin.gz')))
+            ptile.pack(os.path.join(d, 'again.bin'), 0, 0, got)
+            s.assertEqual(raw(os.path.join(d, 'again.bin.gz')), raw(os.path.join(FIX, 'pf', '0_0.bin.gz')))
+
+    def test_features_bytes(s):
+        """Each feature round-trips through its byte to its step (half metres, fifteenths); out of range is refused, and a
+        tile holds the features of every link or of none."""
+        f = dict(setback=3.26, road=2, speed=60, lanes=4, left='green', right='shops', surface='gravel', canopy=0.41, own=True)
+        b = ptile._features(f); back = ptile.features_of(b)
+        s.assertEqual(back, dict(f, setback=3.5, canopy=6 / 15))
+        s.assertEqual(ptile.features_of(ptile._features(dict(f, setback=None, road=None, speed=None, lanes=None)))['setback'], None)
+        s.assertEqual(ptile._features(dict(f, setback=500.0))[0], 255)
+        for bad in (dict(f, speed=55), dict(f, left='car park'), dict(f, canopy=1.2), dict(f, lanes=9), dict(f, road=15), dict(f, surface='tar'), dict(f, setback=-1)):
+            with s.assertRaises(ValueError, msg=str(bad)): ptile._features(bad)
+        base = dict(id=1, kind='path', walk=True, mapped=2, ends=[1, 2], line=[(10, 0, -10), (20, 0, -10)])
+        with s.assertRaises(ValueError): ptile.sections(0, 0, [dict(base, features=f), dict(base, id=2, ends=[2, 3])])
+
     def test_one_node_is_one_key_at_one_point(s):
         """Every key the fixture shares between link ends is one point; the same key somewhere else is another node."""
         L = ptile.unpack(os.path.join(FIX, 'p', '0_0.bin.gz')); ends = [(l, e) for l in L for e in (0, 1)]; shared = 0
