@@ -630,7 +630,7 @@ read, for the baseline and the choice:
 - **What the counts support:** the edge price, which costs nothing at the counters and takes two-thirds of walking off
   carriageways.
 - **What they cannot settle:** the road beside. Sydney's counters show the main-road and set-back pattern Viveka saw,
-  and k 0.1 corrects it at no cost to Sydney's fit. Melbourne's counters do not show it, and k costs Melbourne's fit.
+  and k 0.1 narrows it at no cost to Sydney's fit. Melbourne's counters do not show it, and k costs Melbourne's fit.
   - A k for Sydney alone (0.1) would be a new choice by city, the orchestrator's call; the code holds one k.
   - Its cost in Melbourne may come partly from section `f` reading wide CBD roads' footpaths as set back.
 - **Next, for k:** a factor by traffic rather than class (section `f`'s lanes and speed), or a measure by link that
