@@ -10,6 +10,8 @@
     p/{x}_{y}.bin                 the walking and riding network, 1 km (paths.py, ptile.py)
     trees.json                    the taxa and sources a tree tile's sections index, when the city hands the bake its trees
     stations.json                 the network's nodes people leave each station, stop group and wharf by (paths.py), named in meta.json
+    corridors.json                each walked corridor's and lift's place, and the places' opening_hours as the map gives them (paths.py),
+                                  named in meta.json
 """
 import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools
 import numpy as np, shapely, mapbox_earcut as earcut

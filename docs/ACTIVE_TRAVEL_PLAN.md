@@ -302,7 +302,9 @@ every 230 m.
   number.
 - **Cameras.** No image of a street is fetched, stored or analysed, including the cities' own cameras.
 - **Who people are.** Nothing shown or stored says anything about the age, sex or origin of the people in a place, beyond
-  drawing children near a school at the bell.
+  drawing children where children go (Viveka, 12 December 2026): children near a school at the bell; children under
+  five wherever children go; families with children in parks outside school hours and in the holidays; and a few
+  outliers in school hours (tourists, truants).
 
 ### Later parts
 
@@ -3632,6 +3634,109 @@ Decided:
 - a station's riders split by line where a source gives it (the two-feed rule);
 - the contract's missing-src leaf;
 - the covered bit, to Viveka first.
+
+**City16 handed over** (11 December 2026, 11:55 pm). N baked city16 from 6ab09fa (hand-over dd2ea45): Sydney 5a704689a1, Melbourne
+3a97f8e353.
+- **Two mends came before the bake,** each found by a first bake and each behind its own switch:
+  - the platforms' height test now follows a sloping platform (Victoria Cross's north door walked 536 m, now 149.5);
+  - a station whose platforms are tagged a storey up with paths to them untagged starts from the nodes near its
+    platforms (six Melbourne doors had no walk).
+- **Every door has a walk but Banksia's,** which the map leaves off the main piece: Sydney 696 of 697, Melbourne 712 of
+  712. The named doors walk the measure's figures within a few metres, or further where the measure started both ends
+  of a stair at 0 m. Parliament's escalator passage is now walked, 161.5 m.
+- **No visitor sees any of this until walking is live.** The tests pass from a full archive: 440, with one skipped.
+- **Switches off.** With every switch off, the code bakes city15's Olympic Park box byte for byte.
+
+My rebake of city16 from an archive runs now, alongside bake28, which M began at once. The after-launch list gains:
+- the stop step attaching a street stop to a corridor beneath it: Central's Chalmers Street light rail, and Southland's
+  Karen Street bus stop inside the centre;
+- Parramatta's laid 6.5 m join from the concourse to platform 4, which skips the stair, so a walker would rise through
+  the floor;
+- the 53 links the corridors bring inside Flinders Street's paid side, not yet traced;
+- Campbelltown's underpass, `highway=construction` until 14 December 2026, which the first bake after the map marks it
+  open will walk.
+
+**City16 confirmed and merged** (12 December 2026, 1:02 am). I rebaked city16 here from an archive of 6ab09fa, with the
+state made afresh, and it is N's byte for byte: 22,497 files in Sydney and 18,184 in Melbourne, none different (Sydney
+5a704689a1, Melbourne 3a97f8e353). N's branch is merged to dd2ea45.
+
+**Bake28 written; the sheets are with Viveka** (12 December 2026, 3:16 am).
+- **Bake28.** M wrote round twenty-one (67544d4) on city16, both seeds afresh in both cities (hand-over 6714e83). All six
+  writes pass check_write.
+  - Melbourne: 1.6025 walks a person (kept at 1.6), and walking fits its counts better than on bake26. The kilometres
+    come to 2.053 times the survey's on both seeds, so the page now says "2.1 times" where it said "twice".
+  - Sydney: 0.792 (kept at 0.8), with the kilometres still 1.6 times the survey's.
+- **The sheets.** R rendered them from seed 1's writes (hand-over 63f4e8a): 121 pictures, 63 new beside 58 from bake17.
+  Four scenes are new: Victoria Cross's north entrance, Westfield Mt Druitt at 9 pm, Dandenong's doors, and Westfield
+  Doncaster at 9 pm, whose west half the city draws as open car park.
+  - The list of what is known to be wrong carries the after-launch list. The four questions are unchanged.
+  - I opened the page in a browser first: every picture loads, nothing is in the console, and the text is checked
+    against the hand-overs.
+  - Sent as one file at 3:16 am: `scratchpad/sheets-walking/walking-sheets-bake28.html`.
+- **Still before any deploy:** the review of bake28 and the deploy checks. Walking goes live only on her verdict.
+
+**Bake28 reviewed and merged** (12 December 2026, 3:41 am). The reviewer's round r23 (`review-m3/r23/findings-round23.txt`):
+merge yes, and fit to deploy once Viveka's verdict is in. Nothing found blocks by the freeze's rule. Every station with
+riders has a walk (216 of 216 in Melbourne, 253 of 253 in Sydney, on both seeds), and no link inside a station's gates
+carries a volume. The two seeds' pages are the same in every string.
+
+I reran the top three here, and each gives the reviewer's output line for line:
+- check_write and validate.ts on all four writes;
+- the figures from the tiles: Melbourne 1.6025 and 2.053 times the survey's kilometres, Sydney 0.7915 and 1.6115;
+- Sydney's platform walkways left outside the gates.
+
+M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch list gains:
+- **Platform walkways outside the gates carry walks:** 704 links at 113 Melbourne stations and 1,135 at 93 Sydney
+  stations, which a walkway is marked paid only where a node it joins already was.
+  - Central's Platforms 22 and 23 carry 15,592 a weekday. These are Chalmers Street's light rail riders, who join the
+    walkway, so that stop's cause on the list is the walkway, not a corridor.
+  - Hallam and Oakleigh are through-walks by short joins a storey apart.
+- **Corridors the night rule must reach beyond centres:** 37 and 35 corridor links have no place (Pitt Street Mall
+  19,971 a weekday), and the corridors of places of kind "building" carry 7,909 and 3,707 people-km a weekday.
+- **School buildings' corridors carry walking:** 14 in Melbourne and 6 in Sydney; St Leonard's College's Middle School
+  carries 974 a weekday.
+- **Melbourne's "2.1 times" stands 0.13% past its turn,** so a rebake may turn it back to "twice".
+- One corridor tagged `access=no` is walked, and 113 corridor links may be ridden, at most seven riders a weekday.
+
+**Fifth deploy: the walking layer** (12 December 2026, 11:25 am). Viveka's verdict on the bake28 sheets, about 11 am:
+"Good enough to go live, then we can iterate". People on foot and on wheels now draw in both cities.
+
+- **The cities.** The live pins (Sydney f586bac4ce, Melbourne b83ba1c6b2) carry the remodelled Harbour Bridge, the
+  routes on the bridges' decks and far buildings later than city16's base, so bake28-city16 was not deployed as it
+  stood. City16's network was laid into copies of the live pins from an archive of 6ab09fa (`scratchpad/c16live`,
+  10:01 to 11:02 am): p/, stations.json and corridors.json are N's city16 byte for byte, and nothing else differs from
+  the live pins but meta.json. M wrote bake28's seed 1 onto them (f9cceda). The model keys the pair by the city's
+  version, so the pair's city key was relabelled in a scratch copy of the parameters only (Sydney 5a704689a1 to
+  18b740e0e4, Melbourne 3a97f8e353 to 45da271ac2). check_write passes in both; p/ and movement.json are bake28-city16's
+  byte for byte. Pins Sydney 66bff25d64 and Melbourne 4c0c5a2616 (cee5617); each tar unpacks to the tested folder.
+- **The code.** `sydney` (85ec336..102945b) merged into the plan branch as 0ff7a64, with no conflict. Typecheck clean;
+  from an archive, Sydney 619 and Melbourne 856 page tests pass. The one failure was test_rail_joins, which could not
+  load without shapely under the system Python; N mended it after the deploy (659bbf4, merged as 94891d0, not
+  deployed). The 440 bake tests pass in the venv.
+- **As deployed, here.** Both cities built and run with the pinned cities at a 640 MB heap: about 250 MB each,
+  nothing in the console, walkers on George Street by the Queen Victoria Building and on Swanston Street.
+- **Deployed.** The plan branch at cee5617 merged into `sydney` in the main checkout as c2f9824, with the same tree;
+  `sh deploy/push.sh living-sydney caddy` ran from 11:20:10 to 11:25:07 am, sent both cities and recreated both
+  services. Not pushed: GitHub stays at 102945b. The two tars are not uploaded to the `city` release.
+- **Before**, at 11:20: Sydney 39 feeds ok of 52 and Melbourne 44 of 57. **After**, by 76 seconds: the same counts,
+  Sydney 370 MB and Melbourne 315 MB; both serve the new cities; each live movement.json is bake28's byte for byte;
+  both pages draw walkers (14 walking tiles about Town Hall, 10 about Bourke Street) with nothing in the console.
+- **Pushed and uploaded** on her "Push and upload" (about 12:55 pm): `sydney` to GitHub at c2f9824, and both tars to
+  the `city` release (1:04 pm). GitHub's digests equal the pins' SHA-256, and each answers an anonymous download.
+- **Owed:** the after-launch list above.
+
+**W started: people at rest** (12 December 2026, 1:40 pm). Viveka asked for "people chilling, e.g. in parks".
+That is wave 3's W, people at rest and on the shore, named for once the first four parts were live. The session
+`local_7ea3c33d-1417-4c3c-a6d2-a677c1559bee` (branch from the plan branch at ed77e22) first writes
+`docs/active-travel/AT_REST_PLAN.md`: the data, the model, the drawing, the contract, the words, the first piece and
+the questions for Viveka. Then it builds the first piece, people at rest in parks by day and evening in both cities,
+and makes sheets against photographs.
+
+- **Children, Viveka's answer** (12 December 2026): "Children under 5 should be in all the places children go, and
+  families should have children in parks outside school hours, in holidays and a few outliers (tourists, truants
+  etc)". The rule under "What stays out" is amended to match. W draws it for people at rest. R draws the under-fives
+  among the walkers: in prams, carried, and walking beside an adult, on the streets, shops, parks and beaches families
+  go to. Sheets go to Viveka first.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
