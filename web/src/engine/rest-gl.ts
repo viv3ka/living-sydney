@@ -1,10 +1,11 @@
-import { PALETTE, SHADOW_PX } from './people-gl.ts';
+import { SHADOW_PX } from './people-gl.ts';
+import { palette } from './rest-figures.ts';
 
 /** The shaders that draw people at rest (rest.ts builds the buffers; docs/active-travel/AT_REST_PLAN.md, "The drawing"). Every
  *  instance is one person the page has chosen to show (rest-plan.ts): iP their place in the tile's frame and the way they face
  *  (an angle: the way is (cos, 0, sin)); iA pose, size against an adult, and two hashes (clothes, legs and hair); iB the skin's
  *  hash, a hash for where the figure gives way to its mark, kind (0 adult, 1 under five, 2 school age) and the lamp of a lit
- *  path. Up close a figure of boxes (figures.ts restGeometry), beyond uRest.x a card (as the walkers' marks), none beyond
+ *  path. Up close a figure of boxes (rest-figures.ts restGeometry), beyond uRest.x a card (as the walkers' marks), none beyond
  *  uRest.y; shadows near the eye. */
 
 const HEAD = /* glsl */ `
@@ -12,7 +13,7 @@ attribute vec4 iP, iA, iB;
 uniform float uPx, uFocusDist, uLamps; uniform vec3 uSunDir;
 ${'' /* x: the figures' reach, metres; y: the marks' farthest; z: the smallest a mark is drawn, pixels; w: a child's head against an adult's */}
 uniform vec4 uRest;
-${PALETTE}
+${palette()}
 ${'' /* how tall a pose stands, metres for an adult */}
 float tall(int pose){ return pose>=5?1.72:pose>=3?.3:.92; }
 `;

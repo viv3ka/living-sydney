@@ -1,6 +1,6 @@
 // People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the page's model and groups (web/src/engine/rest-plan.ts).
 import { describe, expect, it } from 'vitest';
-import { BASES, KIND, POSE, about, calendar, childChance, describePark, fillOf, group, localIn, peopleIn, readSTile, restMoment, rhythmAt, sunTimes, tileNow, type Person, type RestFile, type RestMoment, type Rug } from '../web/src/engine/rest-plan.ts';
+import { BASES, KIND, POSE, about, calendar, childChance, describePark, fillOf, group, localIn, peopleIn, readSTile, restMoment, rhythmAt, sunTimes, tileNow, WAYS, type Person, type RestFile, type RestMoment, type Rug } from '../web/src/engine/rest-plan.ts';
 
 const flat = (v: number) => Array.from({ length: 96 }, () => v);
 const peak = (at: number, v: number) => Array.from({ length: 96 }, (_, i) => (i === at ? v : 0));
@@ -89,10 +89,26 @@ describe('people at rest: groups', () => {
   });
   it('draws no child while children are off, and a child\'s figure small when they are on', () => {
     for (let key = 0; key < 200; key++) expect(people(4, 0, null, key).out.every((p) => p.kind === KIND.adult)).toBe(true);
-    const kids = Array.from({ length: 300 }, (_, key) => people(4, 0, { p: 0.6, under5: 0.4 }, key).out).flat().filter((p) => p.kind !== KIND.adult);
+    const kids = Array.from({ length: 300 }, (_, key) => people(4, 3 << 4, { p: 0.6, under5: 0.4 }, key).out).flat().filter((p) => p.kind !== KIND.adult);
     expect(kids.length).toBeGreaterThan(300 * 3 * 0.5); expect(kids.length).toBeLessThan(300 * 3 * 0.7);
     for (const k of kids) expect(k.scale).toBeLessThan(0.9);
     expect(kids.some((k) => k.pose === POSE.play)).toBe(true);
+  });
+  it('plays a child only along the way the bake found clear, in sight of the group', () => {
+    const way = (2 * Math.PI * 2) / WAYS;   // flags bits 4 to 7: 3, the third way
+    for (let key = 0; key < 300; key++) {
+      for (const p of people(4, 3 << 4, { p: 0.95, under5: 0.3 }, key).out) {
+        if (p.kind === KIND.school && p.pose === POSE.play) {
+          const d = Math.hypot(p.x - 100, p.z + 50); expect(d).toBeGreaterThanOrEqual(4); expect(d).toBeLessThanOrEqual(10);
+          expect(Math.abs(Math.atan2(-(p.z + 50), p.x - 100) - way)).toBeLessThan(1e-9);
+        }
+      }
+      // where no way is clear, no child plays, and a toddler stands within 1.5 m
+      for (const p of people(4, 0, { p: 0.95, under5: 0.5 }, key).out) {
+        expect(p.pose).not.toBe(POSE.play);
+        if (p.kind === KIND.under5 && p.pose === POSE.stand) expect(Math.hypot(p.x - 100, p.z + 50)).toBeLessThanOrEqual(1.5 + 1e-9);
+      }
+    }
   });
   it('sits a group facing the water side by side, all one way', () => {
     const { out } = people(3, 8, null); const a = out.map((p) => p.a);
@@ -122,5 +138,14 @@ describe('people at rest: the panel', () => {
   });
   it('says counts under ten in words, and larger ones to two figures', () => {
     expect(about(3.4)).toBe('three'); expect(about(9.6)).toBe('10'); expect(about(287)).toBe('290'); expect(about(1234)).toBe('1,200');
+  });
+});
+
+describe('people at rest: the figures', () => {
+  it('builds ten boxes, and takes the walkers\' five colours from R\'s shader', async () => {
+    const T = await import('three'), { REST_PARTS, palette, restGeometry } = await import('../web/src/engine/rest-figures.ts');
+    const g = restGeometry(T); expect(g.getAttribute('fig').count).toBe(REST_PARTS * 8); expect(g.getIndex()!.count).toBe(REST_PARTS * 36);
+    const p = palette(); for (const n of ['cloth', 'legs', 'skin', 'hair', 'helmet']) expect(p).toMatch(new RegExp(`^vec3 ${n}\\(`, 'm'));
+    expect(() => palette('void main(){}')).toThrow();
   });
 });

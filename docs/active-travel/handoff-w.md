@@ -9,7 +9,8 @@ drawing and the panel. The sheets are in `docs/active-travel/sheets/rest/` and w
 |---|---|
 | 1f34993, 57fb935 | the plan (`AT_REST_PLAN.md`); children, the calendar and the family group, after her answer |
 | 25be240 | people at rest in parks, end to end: `tools/bake/rest.py`, `web/src/engine/rest*.ts`, the tests |
-| (this note's commit) | shade weighs less in placing; `--headroom`; the sheets and their scripts; the plan brought up to date; this note |
+| 92186c3 | shade weighs less in placing; `--headroom`; the sheets and their scripts; the plan brought up to date; this note |
+| (this commit) | the orchestrator's three notes: W's figures in a file of its own and R's files as they were; Sydney's shares labelled borrowed and representative; a child plays only in sight of its group |
 
 ## What a visitor would see
 
@@ -50,13 +51,13 @@ groups, kernel, calendar and the words' sources) and `meta.json`'s `tiles.s` and
 | people the places hold | 82,808 | 82,976 |
 | `s` tiles | 2,365 (9.2 MB) | 1,965 (7.7 MB) |
 | `rest.json` | 6.3 kB (2.4 kB gzipped) | 5.7 kB (2.2 kB gzipped) |
-| time, whole city | 115 s | 283 s |
-| largest resident set | 4.8 GB | 3.4 GB |
+| time, whole city | 129 s | 373 s |
+| largest resident set (before the ways to play) | 4.8 GB | 3.4 GB |
 
 The bake runs on a workstation, not the server. **The version:** `meta.v` becomes a hash of the version before the step
 (kept as `v0`), the `s` tiles and `rest.json`, so a page holding old files fetches the new ones; tiles are cached for a
 year by `?v=`. The bake's own formula for `v` (codec.py, paths.py) does not reproduce the live pins' versions, so I left
-it alone. Melbourne: v0 4c0c5a2616, v 079d1486a5. Sydney: v0 66bff25d64, v 990461a3f0.
+it alone. Melbourne: v0 4c0c5a2616, v f4b1bd9870. Sydney: v0 66bff25d64, v e99a89c677.
 
 **Nothing else changed.** `tools/bake/compare_city.py`, the live cities (clones of Sydney 66bff25d64 and Melbourne
 4c0c5a2616) against the whole-city bakes: every `b`, `f`, `g`, `l`, `m`, `p` and `t` tile the same bytes (Melbourne
@@ -111,7 +112,9 @@ sheets' forced section shows five times the places, every one filled): question 
 `docs/active-travel/sheets/rest/index.html`. For each park: from 400 m, the live city's look, then the model on a Sunday
 at 2 pm, a Tuesday at 12:30, 7:30 pm and 9:15 pm; from 45 m with every place filled; and, **forced for the look**, a
 clone baked with `--headroom 8` (five times the places), every place filled, from 400 m, 150 m and 45 m. A photograph of
-the park beside each, linked from Wikimedia Commons with its author and licence. No children are drawn.
+the park beside each, linked from Wikimedia Commons with its author and licence. No children are drawn. They
+were drawn from the bake before the ways to play (v 079d1486a5 and 990461a3f0), whose places are the same to the byte:
+the rebake changed only the flags' bits 4 to 7 and rest.json's `parameters`.
 
 They are made by `tools/dev/rest-sheet.mjs` (the shots, in a headed Chromium; `LB_CHROME` names one when Playwright's own
 is not installed) and `tools/dev/rest-sheet-page.py` (the page). The figures come from the page's own model, run over a
@@ -120,31 +123,48 @@ city's `s` tiles by `tools/dev/rest-figures.ts` (bundled with esbuild, since nod
 
 ## Children, waiting on R
 
-W asked the orchestrating session for R's figure of a child before drawing any of its own, so that the map draws one
-kind. What W needs from it: the proportions of an under-five (a baby on a rug, a toddler standing, a child sitting) and of
-a school-age child, as scales of the adult's parts, and the pram. `rest-plan.ts` holds W's placeholders in `CHILD`
-(under-five 0.5 to 0.58 of an adult's height, a baby 0.38, school age 0.67 to 0.87, the head 1.35 times larger in
-proportion); the shader reads them from `uRest.w` and the per-person scale. When R's lands, W's `CHILD` takes R's numbers
-and `KIDS` turns on. Everything else is built and tested: the shares by band of the day from the calendar, member 0
-never a child, no child alone, families first within 40 m of a playground, a baby on the rug, an under-five beside an
-adult or 1.5 to 3 m off, a school-age child sitting or playing 4 to 10 m off.
+The orchestrating session settled the split on 12 December: **R owns a child's proportions and the pram** (named constants
+and the body shape in R's files), **W adds only the sitting and lying poses and the play on the spot**, in files of its own
+that import R's, so the two branches never change the same lines. Nothing with children goes on a sheet until the two
+match.
+
+- **W's files.** `web/src/engine/rest-figures.ts` holds the figure of a person at rest (`restGeometry`, ten boxes, built
+  as figures.ts builds its own), the walkers' five colours taken line by line from R's shader text (`palette()`, from
+  people-gl.ts `LATTICE`, so they follow R's when R changes a colour), and the child's stand-ins, `CHILD`: an under-five
+  0.5 to 0.58 of an adult's 1.72 m (0.86 to 1 m), a baby 0.38 lying, a school-age child 0.67 to 0.87, the head 1.35 times
+  an adult's share, which makes it about a fifth of the child's height. The poses are rest-gl.ts's.
+- **R's figure.** R committed its under-fives among the walkers at 7738d8c on its own branch, not yet in the plan
+  branch: a pram, a child carried, a child walking 0.92 m tall (WHO's growth standards) with the head a fifth of it, drawn
+  by the GLSL function `UNDER_FIVE` in the adult's frame. W's stand-ins agree with it. Its proportions are literals in
+  that function; when R names them as constants W can import, `CHILD` takes them, and `KIDS` turns on once a sheet shows
+  the two children alike. The pram W would park beside a group is R's too, and waits on a pram R can draw standing.
+- **The groups.** Member 0 is never a child, and no child is alone. A school-age child plays only along a way the bake
+  found clear (rest.py `play_ways`): 15 ways about each place, and a way is clear where the line from the place to 10 m
+  crosses no road (at its width and half a metre), water or building and every point from 1.5 m to 10 m is in the park.
+  The way is stored in the place's flags (bits 4 to 7, 1 + k for 2πk/15, 0 for none), drawn from its own random numbers
+  so that the places are where they were. Where no way is clear, the child sits with the group, and a toddler stands
+  within 1.5 m instead of 1.5 to 3. Built and tested with the rest: the shares by band of the day from the calendar,
+  families first within 40 m of a playground, a baby on the rug, an under-five beside an adult.
+- **Sydney's shares are borrowed.** VISTA is Victoria's survey: Sydney's children's shares, rhythms and kernel are
+  Melbourne's, labelled `representative` with `borrowed: true` in `rest.json`'s `parameters`, as Sydney's bell times are
+  in `school-days.json` (`bells.survey`). Melbourne's are `estimated`; the groups, the headroom and the gap are `assumed`,
+  and the school-age share in school hours is Viveka's `decision`.
 
 ## Touches to others' files
 
-- `web/src/engine/people-gl.ts` (R's): the palette's functions (cloth, legs, skin, hair, helmet) moved into an exported
-  `PALETTE` string that `LATTICE` includes, so the people at rest dress as the walkers do. The shader text is the same
-  but for whitespace.
-- `web/src/engine/figures.ts`: `restGeometry` and `REST_PARTS`, ten boxes from the existing parts.
+None in R's: `people-gl.ts` and `figures.ts` are as the plan branch has them, and `git merge-tree` of this branch with R's
+7738d8c is clean. Elsewhere:
+
 - `web/src/engine/tiles.ts`: `s` tiles fetched within the people's reach, decoded into `Rest`, dropped when evicted.
 - `web/src/main.ts`: the module loaded with the people module where `meta.json` lists `s` tiles and `rest`; the click
   tries people at rest after the walkers; a park's panel reuses the link's `{t:'link'}` selection, with keys `s…`.
 
 ## What I verified
 
-- `npx tsc --noEmit` clean; `npx vitest run`: 41 files, 643 tests pass (165 skipped, as before); `tests/rest.test.ts` 14;
-  `tools/bake/tests/test_rest.py` 10 with the bake's venv (skipped without numpy, shapely and scipy).
+- `npx tsc --noEmit` clean; `npx vitest run`: 41 files, 645 tests pass (165 skipped, as before); `tests/rest.test.ts` 16;
+  `tools/bake/tests/test_rest.py` 11 with the bake's venv (skipped without numpy, shapely and scipy).
 - The builds of both cities. The main bundle grows by 1,008 bytes (798,958 to 799,966, Melbourne); the module is a chunk
-  of its own, 17,995 bytes, fetched only where `s` tiles exist.
+  of its own, 18,726 bytes, fetched only where `s` tiles exist.
 - The page under node 22's 640 MB heap (`NODE_OPTIONS=--max-old-space-size=640`), both cities, on ports 8820 and 8821:
   the server serves `s` tiles as files and holds none; the page keeps about 0.1 MB for 13 tiles.
 - In the page: the figures at 12 to 60 m, the panel's words on a click, the groups clear of paths after REACH.

@@ -77,6 +77,21 @@ class T(unittest.TestCase):
                 e = pond.exterior.interpolate(pond.exterior.project(shapely.Point(x, n)))
                 s.assertLess(abs(math.remainder(hd - math.atan2(e.y - n, e.x - x), 2 * math.pi)), 1e-6)
 
+    def test_a_child_plays_in_the_park_and_crosses_no_road_or_water(s):
+        park = shapely.box(0, 0, 60, 60); road = shapely.box(-5, 30, 65, 36); pond = shapely.box(40, 0, 60, 12)
+        P = np.array([[20.0, 26.0], [30.0, 50.0], [8.0, 8.0], [50.0, 40.0]])
+        got = R.play_ways(park.difference(road), P, STRtree([road, pond]), np.random.default_rng(1))
+        s.assertEqual(got.dtype, np.uint8); s.assertTrue((got <= R.WAYS).all())
+        for (x, n), w in zip(P, got):
+            if not w: continue
+            th = 2 * math.pi * (int(w) - 1) / R.WAYS; e = (x + R.PLAY[1] * math.cos(th), n + R.PLAY[1] * math.sin(th))
+            line = shapely.LineString([(x, n), e])
+            s.assertFalse(line.intersects(road) or line.intersects(pond))
+            s.assertTrue(park.contains(shapely.Point(x + R.PLAY[0] * math.cos(th), n + R.PLAY[0] * math.sin(th))) and park.contains(shapely.Point(e)))
+        s.assertTrue(got[0] > 0)                          # 4 m south of the road there is room to the south
+        tight = R.play_ways(shapely.box(0, 0, 6, 6), np.array([[3.0, 3.0]]), None, np.random.default_rng(1))
+        s.assertEqual(int(tight[0]), 0)                   # a park too small to play 10 m off: nowhere
+
     def test_an_s_tile_round_trips_through_the_codec(s):
         q = np.array([[16, 320, -16, 8192], [-7990, 0, 7990, -32768]], '<i2'); k = np.array([[2 | (5 << 3), 12, 0, 1], [4, 255, 1, 6]], 'u1')
         z = np.array([[R.vcode(9000), R.vcode(20), 1, 1, 0x34, 0x12, 7, 0], [0, 0, 1, 1 | (1 << 2), 1, 0, 0, 1]], 'u1'); u = np.array([R.h31('w1'), R.h31('r2')], '<u4')

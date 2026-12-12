@@ -1,9 +1,10 @@
 import type * as THREE from 'three';
 import type { Deps, Kit } from './people.ts';
 import { GL } from './people.ts';
-import { quadGeometry, restGeometry } from './figures.ts';
+import { quadGeometry } from './figures.ts';
+import { CHILD, restGeometry } from './rest-figures.ts';
 import { REST_F, REST_MARK_F, REST_MARK_V, REST_SHADOW_F, REST_SHADOW_V, REST_V, RUG_F, RUG_V } from './rest-gl.ts';
-import { CHILD, KIDS, describePark, localIn, readSTile, restMoment, tileNow, type RestFile, type RestMoment, type RestTile, type RestWords } from './rest-plan.ts';
+import { KIDS, describePark, localIn, readSTile, restMoment, tileNow, type RestFile, type RestMoment, type RestTile, type RestWords } from './rest-plan.ts';
 import type { MovementReading } from '../../../shared/movement/shapes.ts';
 
 /** People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the first piece, drawn while "People on foot" is on. Loaded

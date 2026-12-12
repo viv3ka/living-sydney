@@ -111,7 +111,9 @@ water or cafés; Sydney's rhythm is Melbourne's.
   walkers are. A group sits facing in a loose ring; some groups sit on a rug; in a group of three or four one may stand.
 - **Children** (Viveka, 12 December 2026: "Children under 5 should be in all the places children go, and families
   should have children in parks outside school hours, in holidays and a few outliers (tourists, truants etc)").
-  Their share of the people in parks is VISTA's, by age group, over the trips to a park:
+  Their share of the people in parks is VISTA's, by age group, over the trips to a park. VISTA is Victoria's survey, so
+  Sydney's shares are Melbourne's, borrowed and labelled representative in `rest.json`'s `parameters`, as Sydney's bell
+  times are (`school-days.json`, `bells.survey`):
 
   | When | Under five | School age |
   |---|---|---|
@@ -127,10 +129,14 @@ water or cafés; Sydney's rhythm is Melbourne's.
 - **A family group** always holds an adult: member 0 is never a child, and no child is ever alone. A child is a group's
   member 1 to 3, chosen by the place's hash against the share for now, so the same places hold families on a Saturday
   and adults on a Tuesday morning. An under-five sits on the rug or the grass beside an adult, lies on the rug (a baby),
-  stands within 3 m of an adult, or sits in a pram parked beside one. A school-age child sits with the group or plays
-  on the spot 4 to 10 m from it. Places within 40 m of a playground are families' first: the bake marks them, and the
-  page fills them with families before the rest. The child's figure is shared with workstream R's under-fives among
-  the walkers (proportions and the pram in `web/src/engine/figures.ts`), so the map draws one kind of child.
+  stands within 3 m of an adult, or sits in a pram parked beside one (once R's pram can be drawn standing). A school-age child sits with the group or plays
+  on the spot 4 to 10 m from it, in sight of the group: along a way the bake found clear, which crosses no road, water or
+  building and stays in the park (the k section's flags, bits 4 to 7); where none is clear it sits with the group, and a
+  toddler stands within 1.5 m. Places within 40 m of a playground are families' first: the bake marks them, and the
+  page fills them with families before the rest. The child's figure is workstream R's: R owns a child's proportions and the pram (`figures.ts`, `people-gl.ts`
+  `UNDER_FIVE`), and W adds only the sitting and lying poses and the play on the spot, in files of its own
+  (`rest-figures.ts`, `rest-gl.ts`) that import R's, so the map draws one kind of child and the two never change the
+  same lines.
 - **Distance and night.** Figures up close, marks beyond (the walkers' cards), none beyond the walkers' reach; shadows
   near the eye. At night the model brings few, and those near a lit path take its light.
 - **A click** on a figure selects the park, never a person.
@@ -143,7 +149,7 @@ the model. No existing tile changes, `p` included.
 | Section | Type | Holds |
 |---|---|---|
 | `q` | int16 × 4 | each place: east, height and south in sixteenths of a metre from the tile's origin; heading in 1/65536 of a turn |
-| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground, bit 3 faces the water, side by side) |
+| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground, bit 3 faces the water, side by side; bits 4 to 7 the way a child may play, 1 + k for 2πk/15, or 0 for none) |
 | `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; the people its places hold in every tile (uint16); its area in hundreds of m² (uint16) |
 | `u` | uint32 | each area's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches |
 

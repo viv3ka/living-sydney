@@ -1,4 +1,5 @@
 import { say, sunHour, multiplier, type DayKind, type Rhythm } from './people-plan.ts';
+import { CHILD } from './rest-figures.ts';
 import type { MovementReading } from '../../../shared/movement/shapes.ts';
 
 /** People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the page's side of the model, with no three.js in it. The bake
@@ -15,12 +16,9 @@ export const BASES = ['representative', 'estimated', 'tied', 'observed'] as cons
 export type Basis = (typeof BASES)[number];
 
 /** Decision of 12 December 2026 (Viveka): children under five wherever children go, families with school-age children in parks
- *  outside school hours and in holidays, a few in school hours. Off until workstream R's under-five figure is in figures.ts, so
- *  that the map draws one kind of child (AT_REST_PLAN.md, "Children"); `true` draws W's own, whose proportions are below. */
+ *  outside school hours and in holidays, a few in school hours. Off until W's child matches R's figure, so that the map draws
+ *  one kind of child (AT_REST_PLAN.md, "Children"); `true` draws them with rest-figures.ts CHILD. */
 export const KIDS = false;
-/** The children's figures until R's land: height as a share of an adult's (1.72 m), and the head's size against an adult's.
- *  Provisional: R owns a child's proportions and the pram. */
-export const CHILD = { under5: [0.5, 0.58], baby: 0.38, school: [0.67, 0.87], head: 1.35 } as const;
 
 export interface Share { under5: number; school: number }
 /** rest.json, as the bake writes it (what the page reads of it). */
@@ -136,6 +134,9 @@ export function childChance(file: RestFile, band: Band, near: number): { near: n
   return { near: pn, far: pf, under5: all > 0 ? s.under5 / all : 0 };
 }
 
+/** The ways a child may go from a group, as the bake counts them (rest.py WAYS). */
+export const WAYS = 15;
+
 /** The people of one place, and its rug: `x, y, z` the place in the map's frame, `head` the way the group faces (radians, east
  *  0, north a quarter turn), `size` 1 to 4, `key` the place's own hash, `flags` the k section's byte 3. `kids` is the chance a
  *  member 1 to 3 is a child (childChance) or null for none. `ground` gives the ground's height where a member sits away from
@@ -144,6 +145,8 @@ export function group(x: number, y: number, z: number, head: number, size: numbe
   kids: { p: number; under5: number } | null, ground: ((x: number, z: number) => number) | null, out: Person[], rugs: Rug[]): void {
   const H = (salt: number) => hash(key, salt), fx = Math.cos(head), fz = -Math.sin(head), lx = -Math.sin(head), lz = -Math.cos(head), lamp = flags & 2 ? 1 : 0;
   const yAt = (px: number, pz: number) => (ground && Math.hypot(px - x, pz - z) > 0.6 ? ground(px, pz) : y);
+  // the way a child may go from the group, radians, or -1 for none (the k section's byte 3, bits 4 to 7: rest.py play_ways)
+  const way = flags >> 4 ? (2 * Math.PI * ((flags >> 4) - 1)) / WAYS : -1;
   const rug = (flags & 1) === 1 && size >= 2, row = (flags & 8) === 8 || (size <= 2 && H(1) < 0.4), r = size === 1 ? 0 : 0.5 + 0.15 * size;
   if (rug) rugs.push({ x, y, z, a: Math.atan2(fz, fx), len: size <= 2 ? 1.7 : 2.1, wid: size <= 2 ? 1.35 : 1.7, h: H(2), lamp });
   let standing = size >= 3 && H(3) < 0.3 ? 1 + Math.floor(H(4) * (size - 1)) : -1;
@@ -163,11 +166,12 @@ export function group(x: number, y: number, z: number, head: number, size: numbe
         kind = KIND.under5; const v = H(29 + j);
         if (rug && v < 0.25) { pose = POSE.back; scale = CHILD.baby; px = x + lx * 0.3; pz = z + lz * 0.3; a = Math.atan2(fz, fx) + (v - 0.12) * 4; }
         else if (v < 0.65) { pose = v < 0.45 ? POSE.crossed : POSE.legsOut; scale = CHILD.under5[0] + (CHILD.under5[1] - CHILD.under5[0]) * H(33 + j); const o = row ? 0.45 : 0.4; px += lx * o; pz += lz * o; }
-        else { pose = POSE.stand; scale = CHILD.under5[0] + (CHILD.under5[1] - CHILD.under5[0]) * H(33 + j); const th = H(37 + j) * 2 * Math.PI, d = 1.5 + 1.5 * H(41 + j); px = x + Math.cos(th) * d; pz = z - Math.sin(th) * d; a = Math.atan2(z - pz, x - px) + (H(45 + j) - 0.5); }
+        else { pose = POSE.stand; scale = CHILD.under5[0] + (CHILD.under5[1] - CHILD.under5[0]) * H(33 + j); const th = way >= 0 ? way : H(37 + j) * 2 * Math.PI, d = way >= 0 ? 1.5 + 1.5 * H(41 + j) : 1 + 0.5 * H(41 + j); px = x + Math.cos(th) * d; pz = z - Math.sin(th) * d; a = Math.atan2(z - pz, x - px) + (H(45 + j) - 0.5); }
       } else {
         kind = KIND.school; scale = CHILD.school[0] + (CHILD.school[1] - CHILD.school[0]) * H(33 + j);
-        if (H(29 + j) < 0.5) { if (pose === POSE.stand) pose = POSE.crossed; }
-        else { pose = POSE.play; const th = H(37 + j) * 2 * Math.PI, d = 4 + 6 * H(41 + j); px = x + Math.cos(th) * d; pz = z - Math.sin(th) * d; a = Math.atan2(z - pz, x - px); }
+        // playing on the spot only where the bake found a way clear of roads, water and buildings (in sight of the group)
+        if (H(29 + j) < 0.5 || way < 0) { if (pose === POSE.stand) pose = POSE.crossed; }
+        else { pose = POSE.play; const d = 4 + 6 * H(41 + j); px = x + Math.cos(way) * d; pz = z - Math.sin(way) * d; a = Math.atan2(z - pz, x - px); }
       }
       if (j === standing) standing = -1;
     }

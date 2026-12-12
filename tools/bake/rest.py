@@ -20,7 +20,9 @@ The `s` tile (one a square kilometre; a place belongs to the tile that holds it)
   k  uint8 x 4   each place: 0 bits 0-2 the group's size (1 to 4), bits 3-7 a seed for its poses; 1 its rank (0 to 255: the
                  place shows its group while rank / 256 is under its park's fill now); 2 its park, an index into the tile's
                  parks; 3 flags: bit 0 a rug, bit 1 lit (a lit path within 20 m), bit 2 within 40 m of a playground, bit 3 the
-                 group faces the water (within 25 m), and sits side by side
+                 group faces the water (within 25 m), and sits side by side; bits 4-7 where a child may play: 0 nowhere,
+                 or 1 + k for the way 2 pi k / 15 (east 0, a quarter turn north), along which 1.5 to 10 m from the place
+                 stays in the park and crosses no road, water or building
   z  uint8 x 8   each park with a place in the tile: 0 residents' catchment and 1 workers', each as a link's volume byte
                  (2^(v/14) - 1 people); 2 kind (1 park); 3 bits 0-1 basis (BASES), bits 2-7 an index into rest.json's sources;
                  4-5 the people its places hold across every tile (uint16, little end first); 6-7 its area in hundreds of
@@ -362,8 +364,46 @@ def place(g, need, rng, env):
     if wet.any():
         e = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(pts[C][wet], env['water']), 1))
         head[wet] = np.arctan2(e[:, 1] - P[C][wet][:, 1], e[:, 0] - P[C][wet][:, 0])
-    rug = (size >= 2) & (rng.random(len(C)) < 0.35)
-    return [(float(P[k, 0]), float(P[k, 1]), float(head[j]), int(size[j]), int(fl[k]) | (1 if rug[j] else 0) | (8 if wet[j] else 0)) for j, k in enumerate(C)]
+    rug = (size >= 2) & (rng.random(len(C)) < 0.35); play = play_ways(g, P[C], env.get('barrier'), env.get('rng_play', rng))
+    return [(float(P[k, 0]), float(P[k, 1]), float(head[j]), int(size[j]), int(fl[k]) | (1 if rug[j] else 0) | (8 if wet[j] else 0) | (int(play[j]) << 4))
+            for j, k in enumerate(C)]
+
+
+WAYS, PLAY = 15, (1.5, 10.0)   # the ways a child may go from the group, and how near and far (a toddler 1.5 to 3 m, a child playing 4 to 10)
+
+
+def play_ways(g, P, barrier, rng):
+    """For each place in P, a way a child may go from the group and still be in sight of it (the orchestrating session, 12
+    December 2026: not across a road or water): 1 + k for the way 2 pi k / WAYS, chosen at random among those along which
+    the line from the place to PLAY[1] m crosses no road, water or building and the stretch from PLAY[0] m stays in the park;
+    0 where none does."""
+    if not len(P): return np.zeros(0, 'u1')
+    th = 2 * math.pi * np.arange(WAYS) / WAYS; d = np.stack([np.cos(th), np.sin(th)], 1)
+    ok = np.ones((len(P), WAYS), bool)
+    for r in np.linspace(PLAY[0], PLAY[1], 6):   # in the park, every 1.7 m from 1.5 to 10
+        q = P[:, None, :] + r * d[None]; ok &= shapely.contains_xy(g, q[..., 0], q[..., 1])
+    if barrier is not None:
+        segs = shapely.linestrings(np.stack([np.broadcast_to(P[:, None, :], (len(P), WAYS, 2)), P[:, None, :] + PLAY[1] * d[None]], 2).reshape(-1, 2, 2))
+        hit = barrier.query(segs, predicate='intersects')[0]; ok.flat[hit] = False
+    pick = np.argmax(np.where(ok, rng.random(ok.shape), -1.0), 1)
+    return np.where(ok.any(1), pick + 1, 0).astype('u1')
+
+
+def parameters(city):
+    """rest.json's `parameters`: for each value the page reads, its basis (BASES, or assumed for a guess no source supports,
+    or decision for Viveka's), its source and why. VISTA is Victoria's survey: Melbourne's values from it are estimated,
+    Sydney's borrowed and representative, the way Sydney's bell times are."""
+    own = city == 'melbourne'
+    vista = {'basis': 'estimated' if own else 'representative', 'source': 'vista', 'borrowed': not own}
+    why = {} if own else {'why': "VISTA is Victoria's survey; no survey of Sydney's trips to parks by the quarter-hour and by age has been found open to use, so Sydney takes Melbourne's, as it takes its bell times"}
+    return {
+        'rhythms': {**vista, **why},
+        'children': {**vista, **why, 'except': {'school.school': {'basis': 'decision', 'value': 0.02, 'why': "Viveka's 'a few' (12 December 2026): VISTA gives the month and not the date, so it cannot tell a school day in term from a holiday"}}},
+        'kernel': {**vista, **why, 'fit': "the residents' and workers' distances to a park in VISTA"},
+        'groups': {'basis': 'assumed', 'why': 'a guess at how many sit together, no source counts it; the mean is 2.0'},
+        'headroom': {'basis': 'assumed', 'why': "places for this many times a park's busiest typical quarter-hour, so that a busy day has room"},
+        'gap': {'basis': 'assumed', 'why': 'the least distance between two groups'},
+    }
 
 
 def version(C, old):
@@ -431,6 +471,8 @@ def main():
     near_r = park_tree.query(np.array([g for g, _ in rds], dtype=object), predicate='dwithin', distance=12.0)[0]
     roads = [rds[k][0].buffer(ROAD_W[rds[k][1]] / 2 + REACH) for k in np.unique(near_r)]
     OFF_ = [g.buffer(REACH) for g in offg + blds + wat] + roads; play = [g for k, g in off if k == 'leisure=playground']
+    # what a child at play does not cross: the roads as wide as they are, the water and the buildings
+    BAR = [rds[k][0].buffer(ROAD_W[rds[k][1]] / 2 + 0.5) for k in np.unique(near_r)] + list(wat) + list(blds)
     water = shapely.union_all(wat) if wat else None
     if water is not None: shapely.prepare(water)
     tiles = sorted({(tx, ty) for i in want for tx in range(int(parks[i][2].bounds[0] // TILE), int(parks[i][2].bounds[2] // TILE) + 1)
@@ -443,7 +485,8 @@ def main():
            'paths': STRtree(PL) if len(PL) else None, 'lit': STRtree(PL[PLIT]) if PLIT.any() else None,
            'trees': cKDTree(TP) if len(TP) else None, 'crowns': np.minimum(TH * 0.37, 6.4),
            'seats': cKDTree(np.array([(x, y) for x, y, _ in seats])) if seats else None, 'play': STRtree(play) if play else None,
-           'water': water, 'slope': slope}
+           'water': water, 'slope': slope, 'barrier': STRtree(BAR) if BAR else None,
+           'rng_play': np.random.default_rng(13)}   # its own draws, so the places are where they were without it
     log('off: areas', len(offg), 'buildings', len(blds), 'water', len(wat), 'roads', len(roads), '; links', len(PL), 'lit', int(PLIT.sum()), '; trees', len(TP), '; tiles', len(tiles))
     rng = np.random.default_rng(7); placed = {}
     for c, (i, need) in enumerate(sorted(want.items())):
@@ -486,12 +529,16 @@ def main():
         'rhythms': {'residents': {d: r7(v) for d, v in rhythm['residents'].items()} | {'daylight': 1}, 'workers': {'weekday': r7(rhythm['workers']), 'daylight': 0}},
         'per': "people at rest in parks per resident (per worker), each quarter-hour from midnight; the residents' in daylight's hours (people-plan.ts sunHour, daylight 1), the workers' by the clock",
         'children': {'free': kid.get('free'), 'after': kid.get('after'), 'school': {'under5': round(kid.get('school', {}).get('under5', 0.09), 4), 'school': 0.02},
-                     'how': "VISTA's people at rest in parks by age group; on a school day from 9 to 3 the school-age share is Viveka's 'a few', since VISTA gives the month and not the date"},
+                     'how': "VISTA's people at rest in parks by age group; on a school day from 9 to 3 the school-age share is Viveka's 'a few', since VISTA gives the month and not the date"
+                            + ('' if CITY_ID == 'melbourne' else ". VISTA is Victoria's survey: Sydney takes Melbourne's shares, as it takes its bell times")},
         'groups': list(GROUPS), 'rest': REST, 'headroom': HEADROOM, 'gap': GAP,
         'kernel': {'residents': kres, 'workers': kjob, 'circuity': CIRCUITY},
         'terms': [[t['first'], t['last'], t.get('closed', [])] for t in sd['terms']], 'holidays': sorted(hol['dates']),
         'trips': rec['trips'], 'distances': {'residents': rec['dist'], 'workers': rec['jobDist']},
         'how': "From the homes and jobs within reach and Victoria's travel survey" + ('.' if CITY_ID == 'melbourne' else ', borrowed.'),
+        # where each of the values above comes from, and how it stands, in this city: Sydney's from VISTA are borrowed, and
+        # representative, as its bell times are (shared/movement/sydney/school-days.json, bells.survey)
+        'parameters': parameters(CITY_ID),
     }
     json.dump(doc, open(f'{a.city}/rest.json', 'w'), separators=(',', ':'))
     open(f'{a.city}/rest.json.gz', 'wb').write(gzip.compress(open(f'{a.city}/rest.json', 'rb').read(), 9, mtime=0))
