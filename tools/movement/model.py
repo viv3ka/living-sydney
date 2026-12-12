@@ -225,7 +225,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             s = T.sites[k]
             sites_out.append({'name': s.name, 'src': s.src, 'on': s.on, 'set': 'left out' if fitset[k] else ('apart' if T.apart[k] else why[k]), 'count': round(float(unseen[k])),
                               'model': round(float(pu[k])), 'ratio': round(float(ratio[k]), 3), 'east': round(float(T.xy[k, 0])), 'north': round(float(T.xy[k, 1])),
-                              'links': [str(kn[inp.net.kind[i]]) for i, w in s.links][:6], 'dist': round(float(getattr(s, 'dist', -1)), 1),
+                              'links': [str(kn[inp.net.kind[i]]) for i, w in s.links][:6], 'beside': [int(inp.net.beside[i]) for i, w in s.links][:6], 'dist': round(float(getattr(s, 'dist', -1)), 1),
                               'held': round(float(held[k])), 'heldBy': {c: round(float(v[k])) for c, v in heldby.items()},
                               'atScaleOne': {c: round(float(v[k])) for c, v in one.items()}, 'onPaths': round(float(on_paths[k]), 2)})
         rep['modes'][mode]['unseen'] = sites_out

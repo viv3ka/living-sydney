@@ -2932,6 +2932,8 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(seen['seed'], 3)
         self.assertEqual(float(seen['fit']['walk.amenity'][0, 0, 0]), 2.0)                      # walked_and_knots' loads
         self.assertEqual([u['onPaths'] for u in sorted(rep['modes']['walk']['unseen'], key=lambda u: u['name'])], [0.25, 0.5, 0.75])
+        for u in rep['modes']['walk']['unseen']:                                  # the road beside each site's links (walkBeside)
+            self.assertEqual(len(u['beside']), len(u['links'])); self.assertTrue(all(c == -1 for c in u['beside']))
         self.assertEqual(rep['draws']['seed'], 3)
         self.assertEqual({k: rep['components'][0]['load'][k] for k in ('trips', 'lost', 'unjoined')}, {'trips': 2.0, 'lost': [0.5], 'unjoined': [3.0]})   # the trips that join nothing too
         self.assertEqual([r['name'] for r in rep['modes']['walk']['nearTheHalf']], ['site 0'])         # decision 2, in the record
@@ -6929,3 +6931,68 @@ class RoundTwentyOne(unittest.TestCase):
                                       parks=M.sites_in_parks(T, inp, 'ride'))
             words.append((waiting[0]['park'], waiting[0]['weather']))
         self.assertEqual(words, [(True, 'recreation')] * 2)
+
+
+class WalkingBesideARoad(unittest.TestCase):
+    """Walkers' dislike of walking beside a busy road (the orchestrator's new work, 12 December 2026): a factor on each metre
+    walked beside, or along, a carriageway of a busy class, 1 + k times the class's weight, crossings apart; k fitted to the
+    counts, 0 leaving the costs as they were."""
+
+    def costs(self, k, kinds, beside, grade=0):
+        net = net_of([(0, 0), (100, 0), (200, 0), (300, 0), (400, 0), (500, 0), (600, 0), (700, 0)],
+                     [(i, i + 1) for i in range(len(kinds))], kinds=kinds, beside=beside)
+        net.d[:, 5] = np.int8(grade).view(np.uint8)
+        with unittest.mock.patch.object(A, 'WALK_BESIDE', k): return net, A.walk_costs(net, 'tobler')
+
+    def test_none_leaves_the_costs(self):
+        kinds = ['footpath', 'footpath', 'street', 'path', 'crossing']; bes = [2, 5, 2, None, 2]
+        net, (fw, bw) = self.costs(0.0, kinds, bes)
+        np.testing.assert_allclose(fw, net.length); np.testing.assert_allclose(bw, net.length)
+
+    def test_a_metre_beside_each_class(self):
+        k = 0.5
+        kinds = ['footpath'] * 7; bes = [0, 1, 2, 3, 4, 5, 6]
+        net, (fw, bw) = self.costs(k, kinds, bes)
+        want = np.array([1 + k * A.WALK_BESIDE_WEIGHT.get(c, 0.0) for c in bes]) * 100
+        np.testing.assert_allclose(fw, want, rtol=1e-6); np.testing.assert_allclose(bw, want, rtol=1e-6)
+        self.assertEqual((A.WALK_BESIDE_WEIGHT[2], A.WALK_BESIDE_WEIGHT.get(5, 0.0), A.WALK_BESIDE_WEIGHT.get(6, 0.0)), (1.0, 0.0, 0.0))
+        self.assertTrue(fw[0] >= fw[3] >= fw[4] >= fw[5])            # busier classes cost no less
+
+    def test_along_the_carriageway_and_not_across_it(self):
+        k = 0.5
+        net, (fw, _) = self.costs(k, ['street', 'crossing', 'path', 'steps'], [2, 2, None, None])
+        self.assertAlmostEqual(fw[0], 100 * (1 + k), places=3)        # walking along a main road's carriageway
+        self.assertAlmostEqual(fw[1], 100, places=3)                  # crossing it is not walking beside it
+        self.assertAlmostEqual(fw[2], 100, places=3)                  # a path set back
+        self.assertAlmostEqual(fw[3], 100 * A.STAIRS, places=3)       # steps as before
+
+    def test_with_the_slope(self):
+        k = 0.5
+        net, (fw, bw) = self.costs(k, ['footpath', 'footpath'], [2, None], grade=6)
+        _, (f0, b0) = self.costs(0.0, ['footpath', 'footpath'], [2, None], grade=6)
+        np.testing.assert_allclose(fw / f0, [1 + k, 1.0], rtol=1e-6); np.testing.assert_allclose(bw / b0, [1 + k, 1.0], rtol=1e-6)
+
+    def test_the_route_moves_to_the_path_set_back(self):
+        # two ways from 0 to 3: beside a main road (300 m) and along a park edge set back from it (310 m)
+        xy = [(0, 0), (150, 0), (300, 0), (300, 0.1), (0, 0.1), (0, 40), (155, 40), (300, 40)]
+        ends = [(0, 1), (1, 2), (2, 3), (0, 5), (5, 6), (6, 7), (7, 3)]
+        kinds = ['footpath', 'footpath', 'crossing', 'path', 'path', 'path', 'path']; bes = [2, 2, None, None, None, None, None]
+        net = net_of(xy, ends, kinds=kinds, beside=bes)
+        from scipy.sparse.csgraph import dijkstra
+        def way(k):
+            with unittest.mock.patch.object(A, 'WALK_BESIDE', k): G = A.Graph(net, 'walk')
+            M = coo_matrix((G.cost, (G.src, G.dst)), shape=(G.n, G.n)).tocsr()
+            _, pred = dijkstra(M, indices=0, return_predecessors=True)
+            out, v = [], 3
+            while v != 0: out.append(int(v)); v = int(pred[v])
+            return out
+        self.assertIn(1, way(0.0))                                        # by metres, beside the road
+        self.assertNotIn(1, way(0.5)); self.assertIn(6, way(0.5))        # with the factor, the path set back
+
+    def test_the_choice_is_recorded(self):
+        from modellib import params as Pm
+        c = Pm.choices()['walkBeside']
+        self.assertEqual(c['standing'], 'assumed'); self.assertIsNone(c['value'])
+        self.assertEqual(c['fallback']['k'], A.WALK_BESIDE)
+        self.assertEqual(c['fallback']['weightByClassBeside'], {str(k): v for k, v in sorted(A.WALK_BESIDE_WEIGHT.items())})
+        self.assertIn('Basu and Sevtsuk', c['src'] + c['why'])

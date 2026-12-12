@@ -185,13 +185,37 @@ RIDE_PREF = {'cycleway': 0.75, 'shared': 0.8, 'lane': 0.9, 'path': 1.1, 'footpat
 RIDE_STREET = {0: 2.0, 1: 2.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.0, 6: 1.0}   # by the carriageway's class (osm_extract.ROAD)
 
 
+# Walkers' dislike of walking beside a busy road, as a factor on a metre walked beside or along a carriageway: 1 + WALK_BESIDE
+# times its class's weight (the orchestrator's new work, 12 December 2026: a footpath beside a main road carries fewer people
+# than a path set back along a park on a like course). No source gives it by link for either city. Basu and Sevtsuk 2022
+# (Transportation Research A 163, read through Itoh 2023's translation of their Tables 2 to 5) find in Boston no significant
+# cost to a route's share within 75 m of an arterial, nor to its traffic, and in San Francisco 61.5 m of walking for each
+# thousand vehicles a day of a route's mean traffic and 56.3 m for each 10 mph: between them, from nothing to about doubling
+# a metre beside a main road on a walk of a kilometre or so. So k is fitted to the counts; the weights by class, the share of
+# a main road's traffic each class carries, are ASSUMED. class (osm_extract.ROAD) -> weight; the classes not named weigh 0.
+WALK_BESIDE_WEIGHT = {0: 1.0, 1: 1.0, 2: 1.0, 3: 0.6, 4: 0.3}
+WALK_BESIDE = 0.0                          # k: 0 leaves a walk's cost its metres and slope
+
+
+def beside_factor(net):
+    """Each walking link's factor for the road beside it (or the carriageway it is), crossings apart: 1 + WALK_BESIDE times
+    the class's weight."""
+    f = np.ones(len(net.length))
+    if not WALK_BESIDE: return f
+    cls = net.beside; cross = net.kinds('crossing')
+    for c, w in WALK_BESIDE_WEIGHT.items(): f[(cls == c) & ~cross] = 1.0 + WALK_BESIDE * w
+    return f
+
+
 def walk_costs(net, how):
-    """Cost of each walking link each way, in metres of level walking."""
+    """Cost of each walking link each way, in metres of level walking: its length stretched by the slope (Tobler) and by the
+    road beside it (beside_factor), or by the stairs."""
     L = net.length.astype(np.float64)
     if how == 'metric': return L, L.copy()
     s = net.grade.astype(np.float64) / 100
     f = lambda g: np.exp(TOBLER_K * (np.abs(g + TOBLER_OFF) - TOBLER_OFF))   # 1 on the level; 0.84 at 5% down
-    fw, bw = L * f(s), L * f(-s)
+    b = beside_factor(net)
+    fw, bw = L * f(s) * b, L * f(-s) * b
     st = net.kinds('steps'); fw[st] = L[st] * STAIRS; bw[st] = L[st] * STAIRS
     return fw, bw
 
