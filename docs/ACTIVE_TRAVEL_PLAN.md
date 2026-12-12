@@ -3738,6 +3738,27 @@ and makes sheets against photographs.
   among the walkers: in prams, carried, and walking beside an adult, on the streets, shops, parks and beaches families
   go to. Sheets go to Viveka first.
 
+**Walkability, and walkers on roads and tracks** (12 December 2026, afternoon). Viveka: "People are walking along paths
+without regard to their walkability; for example, paths surrounding a park that are beside a main road get less foot
+traffic in reality, compared to paths that take a similar course but are set back", and "some people walking along
+roads and tram tracks – they should cross, but only rarely or never walk along them". No open walkability score by link
+exists for either city. The Australian Urban Observatory's indices are by area and partly NC-ND, and the City of
+Melbourne's Pedestrian Network (CC BY) is a routing network. Today `walk_costs` prices a walking link by metres, slope
+and stairs alone. On her "Start N and M":
+
+- **N** first measures where walkers go along carriageways and tracks and why, then proposes the rule: roads and
+  tracks crossed, walked along only where nothing else exists and at a cost, tram and light rail tracks never. Then
+  N adds each walking link's features: the road beside (class, speed, lanes, set-back), the frontage on the other side
+  (park, water, shops, blank), tree canopy, lit, width, surface, crossings. Both go into one rebake, city17.
+- **M** prices a walking link by those features. The starting values come from Basu and Sevtsuk 2022 and Guo and Loo
+  2013, fitted to the counts; lit streets win at night. M starts with a first factor by the class of road beside alone
+  (`net.beside`), on city16.
+
+**W's first piece and R's bodies, to Viveka** (3:02 pm). W's sheets of people at rest in ten parks (07e7118;
+no children yet), with five questions (`docs/active-travel/AT_REST_PLAN.md`, "For Viveka"), and R's sheet of the
+shared bodies (37ff970: adult, school-age, under-five, baby; the school-bell children live today change shape) were
+sent to her as two files. W merges R's 37ff970 next, takes its bodies and makes a children sheet.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
