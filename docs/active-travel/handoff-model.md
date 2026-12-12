@@ -421,6 +421,34 @@ reviewer's statement, below).
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
 
+## `bake28-live`: `bake28`'s seed 1 on the live cities' base
+
+Viveka said go live, and the live cities differ from `city16`'s base in more than the walking network: Sydney's bridge
+buildings (b and m tiles), the routes on the bridges' decks (`shapes.json`) and the far buildings (l tiles), and
+Melbourne's l tiles and `shapes.json`. So the orchestrator laid `city16`'s network into copies of the live pins (Sydney
+f586bac4ce, Melbourne b83ba1c6b2), whose p tiles, `stations.json` and `corridors.json` are N's `city16` byte for byte:
+`c16live/B-<city>` in the orchestrator's scratch, Melbourne 45da271ac2, Sydney 18b740e0e4. Cloned with `cp -cR` into
+`.geo/<city>/movement/c16live-pristine` (0 files differing from the B-folder before and after) and again into
+`.geo/<city>/movement/bake28-live`, the folder written.
+
+`bake28-live` is step 3 again (`d47/live47.sh a`): seed 1, `--stage all`, without `--parameters`, from the cached loads,
+in a clone of `d46`'s code copy (67544d4), with `parameters.json` as step 3 found it
+(`parameters-<city>-bake28-city16-seed2-first.json`). The model keys the seed pair by the city's version (`meta.json`'s
+v) as well as the network (`figure_bake`), and a write needs the pulls' pair on that key, so on the new base the run
+would stop for want of a pair. On the orchestrator's choice, the pair's city is relabelled in that scratch copy alone
+(`d47/py/relabel47.py`), and the repository's `parameters.json` is unchanged:
+
+| City | From | To | Keys |
+|---|---|---|---|
+| Melbourne | 3a97f8e353 | 45da271ac2 | `model.sentenceFigure.melbourne.seeds.{1,2}.city`, `model.pullUnder.melbourne.seeds.{1,2}.city` |
+| Sydney | 5a704689a1 | 18b740e0e4 | `model.sentenceFigure.sydney.seeds.{1,2}.city`, `model.pullUnder.sydney.seeds.{1,2}.city` |
+
+Each run read the network its loads are cached under (adc4923379, b4db286ab4), and its page took the pair's means, as
+step 3's did. Written versions: Melbourne 4c0c5a2616, Sydney 66bff25d64. Both pass the review's check (`check_write.py`
+against `c16live-pristine` with the run's report: all checks pass). Against `bake28-city16`, p/, `movement.json` and
+`movement.json.gz` are identical; what differs is the live base's: Melbourne 124 l tiles, `shapes.json` and `meta.json`
+(each with its .gz); Sydney 178 l tiles, 3 b and 3 m tiles, `shapes.json` and `meta.json` (each with its .gz).
+
 ## `bake28-city16`: round twenty-one on N's sixteenth network, the last round before the sheets
 
 The orchestrator's freeze (plan 6071a05): no new code, doors priced by the straight line, corridors open at every hour.
