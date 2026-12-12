@@ -3696,6 +3696,31 @@ M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch li
 - **Melbourne's "2.1 times" stands 0.13% past its turn,** so a rebake may turn it back to "twice".
 - One corridor tagged `access=no` is walked, and 113 corridor links may be ridden, at most seven riders a weekday.
 
+**Fifth deploy: the walking layer** (12 December 2026, 11:25 am). Viveka's verdict on the bake28 sheets, about 11 am:
+"Good enough to go live, then we can iterate". People on foot and on wheels now draw in both cities.
+
+- **The cities.** The live pins (Sydney f586bac4ce, Melbourne b83ba1c6b2) carry the remodelled Harbour Bridge, the
+  routes on the bridges' decks and far buildings later than city16's base, so bake28-city16 was not deployed as it
+  stood. City16's network was laid into copies of the live pins from an archive of 6ab09fa (`scratchpad/c16live`,
+  10:01 to 11:02 am): p/, stations.json and corridors.json are N's city16 byte for byte, and nothing else differs from
+  the live pins but meta.json. M wrote bake28's seed 1 onto them (f9cceda). The model keys the pair by the city's
+  version, so the pair's city key was relabelled in a scratch copy of the parameters only (Sydney 5a704689a1 to
+  18b740e0e4, Melbourne 3a97f8e353 to 45da271ac2). check_write passes in both; p/ and movement.json are bake28-city16's
+  byte for byte. Pins Sydney 66bff25d64 and Melbourne 4c0c5a2616 (cee5617); each tar unpacks to the tested folder.
+- **The code.** `sydney` (85ec336..102945b) merged into the plan branch as 0ff7a64, with no conflict. Typecheck clean;
+  from an archive, Sydney 619 and Melbourne 856 page tests pass. The one failure was test_rail_joins, which could not
+  load without shapely under the system Python; N mended it after the deploy (659bbf4, merged as 94891d0, not
+  deployed). The 440 bake tests pass in the venv.
+- **As deployed, here.** Both cities built and run with the pinned cities at a 640 MB heap: about 250 MB each,
+  nothing in the console, walkers on George Street by the Queen Victoria Building and on Swanston Street.
+- **Deployed.** The plan branch at cee5617 merged into `sydney` in the main checkout as c2f9824, with the same tree;
+  `sh deploy/push.sh living-sydney caddy` ran from 11:20:10 to 11:25:07 am, sent both cities and recreated both
+  services. Not pushed: GitHub stays at 102945b. The two tars are not uploaded to the `city` release.
+- **Before**, at 11:20: Sydney 39 feeds ok of 52 and Melbourne 44 of 57. **After**, by 76 seconds: the same counts,
+  Sydney 370 MB and Melbourne 315 MB; both serve the new cities; each live movement.json is bake28's byte for byte;
+  both pages draw walkers (14 walking tiles about Town Hall, 10 about Bourke Street) with nothing in the console.
+- **Owed:** the after-launch list above; Viveka's word on pushing `sydney` and on uploading the two tars.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
