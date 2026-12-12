@@ -60,6 +60,12 @@ pre{margin:8px 0 0;padding:10px;background:var(--bg);border:1px solid var(--line
 .bakes .k{color:var(--faint);font-size:11px;margin-left:auto;white-space:nowrap}
 .handle{cursor:grab;fill:var(--bg);stroke:var(--mode);stroke-width:.25}
 .handle:hover,.handle.on{fill:var(--mode)}
+.handle.picked{fill:var(--acc);stroke:var(--acc)}
+#lanes{position:absolute;inset:0;pointer-events:none}
+.lanebox{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--acc);border-radius:8px;padding:3px 4px;box-shadow:0 2px 10px #000a}
+.lanebox input{width:26px;background:none;border:0;text-align:center;font-weight:600;font-size:15px;padding:0;outline:none}
+.lanebox span{display:grid}.lanebox button{background:none;border:0;color:var(--dim);font-size:8px;line-height:10px;padding:0 3px;cursor:pointer}.lanebox button:hover{color:var(--acc)}
+.lanebox small{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;color:var(--ink);text-shadow:0 1px 3px #000,0 0 6px #000;margin-top:2px}
 .armhit{fill:transparent;cursor:pointer} .armhit:hover{fill:#ffffff10}
 @media (max-width:820px){main{grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}.app{height:auto}}
 </style>
@@ -79,6 +85,7 @@ pre{margin:8px 0 0;padding:10px;background:var(--bg);border:1px solid var(--line
       <image href="aerial-yeo-wycombe.jpg" x="-50" y="-50" width="100" height="100"/>
       <g id="draw"></g><g id="over"></g>
     </svg>
+    <div id="lanes"></div>
     <div class="hint" id="hint"></div>
     <div class="dock">
       <label>Photograph <input id="blend" type="range" min="0" max="1" step="0.01"> Drawing</label>
@@ -103,7 +110,7 @@ const LINES={stop:'Stop line',giveway:'Give-way line',none:'None'}, OPTS={};
 const FROM={b:'OSM',in:'OSM',out:'OSM',line:'OSM',cross:'OSM',l:'rule',r:'rule',ext:'rule',refuge:'rule'};   // where a starting value comes from
 const CROSS={none:'None',signals:'Signals, two lines',zebra:'Zebra',raised:'Raised zebra'}; Object.assign(OPTS,{cross:CROSS,line:LINES});
 
-let mode='correct', sel='ne', corr={}, prop={}, posted={correct:{},design:{}}, bakes=[], blend={correct:.3,design:.95}, form={source:'photo',title:'',why:''};
+let pick=null, mode='correct', sel='ne', corr={}, prop={}, posted={correct:{},design:{}}, bakes=[], blend={correct:.3,design:.95}, form={source:'photo',title:'',why:''};
 const built=k=>k in corr?corr[k]:RULE[k];
 const val=k=>mode==='design'&&k in prop?prop[k]:built(k);
 const layer=()=>mode==='design'?prop:corr;
@@ -135,6 +142,8 @@ function geom(get,foot=0){
 // where a street's edge is at s along it: on the corner's curve inside the curve, else the straight kerb
 function edge(a,arc,s,o){for(let i=0;i<arc.length-1;i++){const p=sub(arc[i],C),q=sub(arc[i+1],C),sp=dot(p,a.u),sq=dot(q,a.u);
   if((sp-s)*(sq-s)<=0&&sp!==sq) return dot(p,a.n)+(dot(q,a.n)-dot(p,a.n))*(s-sp)/(sq-sp)} return o}
+const divide=a=>a.in&&a.out?-a.r+a.in*(a.l+a.r)/(a.in+a.out):(a.l-a.r)/2;   // the line between the two directions, or the middle of a one-way street
+function lane(k,v){const o=k.replace(/\.(in|out)$/,(m,x)=>x==='in'?'.out':'.in'); v=clamp(Math.round(+v)||0,0,6); if(v+val(o)>=1) set(k,v); render()}
 function measures(get){const g=geom(get);
   return {area:g.area,cross:g.arms.map(a=>a.refuge?Math.max(a.le,a.re)-1:a.le+a.re),speed:g.corners.map(c=>3.6*Math.sqrt(.3*9.81*(c.r+1.5)))}}
 
@@ -144,7 +153,7 @@ const el=(t,at,kids='')=>`<${t} ${Object.entries(at).map(([k,v])=>`${k}="${v}"`)
 const quad=(a,s0,s1,o0,o1,fill)=>el('polygon',{points:pts([a.at(s0,o0),a.at(s1,o0),a.at(s1,o1),a.at(s0,o1)]),fill});
 const line=(p,q,w,extra={})=>el('line',{x1:p[0].toFixed(2),y1:(-p[1]).toFixed(2),x2:q[0].toFixed(2),y2:(-p[1]+p[1]-q[1]).toFixed(2),stroke:'#f4f1e8','stroke-width':w,...extra});
 function draw(){
-  const g=geom(val),f=geom(val,FOOT),W='#f4f1e8'; let d='',o='';
+  const g=geom(val),f=geom(val,FOOT),W='#f4f1e8'; let d='',o='',lanes='';
   d+=el('polygon',{points:pts(f.poly),fill:'#b5ada0'})+el('polygon',{points:pts(g.poly),fill:'#383b40',stroke:'#8d877c','stroke-width':.18});
   for(const a of g.arms){const s0=a.c0+a.cset,s1=s0+a.cw,eL=s=>edge(a,a.arcL,s,a.le),eR=s=>edge(a,a.arcR,s,-a.re),n=Math.max(1,a.in+a.out),mid=a.in&&a.out?-a.r+a.in*(a.l+a.r)/n:(a.le-a.re)/2,isl=a.refuge?1:0;
     if(a.cross==='raised') d+=el('polygon',{points:pts([a.at(s0-.6,eR(s0-.6)),a.at(s1+.6,eR(s1+.6)),a.at(s1+.6,eL(s1+.6)),a.at(s0-.6,eL(s0-.6))]),fill:'#6d665c'});
@@ -165,13 +174,18 @@ function draw(){
     o+=el('polygon',{class:'armhit','data-sel':a.id,points:pts([a.at(a.m,-a.r),a.at(L,-a.r),a.at(L,a.l),a.at(a.m,a.l)]),...(sel===a.id?{stroke:'var(--acc)','stroke-width':.25,'stroke-dasharray':'1 1'}:{})});
     o+=el('circle',{class:'handle'+(sel===a.id?' on':''),r:1,'data-drag':a.id+'.l',cx:a.at(24,a.l)[0],cy:-a.at(24,a.l)[1]});
     o+=el('circle',{class:'handle'+(sel===a.id?' on':''),r:1,'data-drag':a.id+'.r',cx:a.at(24,-a.r)[0],cy:-a.at(24,-a.r)[1]});
-    if(mode==='correct') o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.b',x:a.at(31,0)[0]-1,y:-a.at(31,0)[1]-1,width:2,height:2,transform:`rotate(45 ${a.at(31,0)[0]} ${-a.at(31,0)[1]})`});
+    {const q=a.at(31,divide(a)),on=sel===a.id?' on':'';   // on the dividing line: drag to turn the street (when correcting), click to count its lanes
+      o+=el('rect',{class:'handle'+on+(pick===a.id+'.b'?' picked':''),'data-drag':a.id+'.b',x:q[0]-1.1,y:-q[1]-1.1,width:2.2,height:2.2,transform:`rotate(45 ${q[0]} ${-q[1]})`});
+      if(pick===a.id+'.b'){const sc=$('svg').getScreenCTM(),box=$('svg').parentNode.getBoundingClientRect(),d=divide(a),
+          put=(k,o,t)=>{const w=a.at(31,o),z=new DOMPoint(w[0],-w[1]).matrixTransform(sc);
+            lanes+=`<div class="lanebox" style="left:${(z.x-box.x).toFixed(0)}px;top:${(z.y-box.y).toFixed(0)}px" title="${t}"><input inputmode="numeric" data-lane="${k}" value="${val(k)}" aria-label="${t}"><span><button data-step="${k}:1">▲</button><button data-step="${k}:-1">▼</button></span><small>${t}</small></div>`};
+        put(a.id+'.in',d-Math.max((d+a.r)/2,3.6),'to junction'); put(a.id+'.out',d+Math.max((a.l-d)/2,3.6),'away')}}
   }
   for(const a of g.arms){const s0=a.c0+a.cset,s1=s0+a.cw,stop=(a.cross==='none'?a.c0:s1)+a.lset,on=sel===a.id?' on':'',dot2=(k,q)=>el('circle',{class:'handle'+on,r:.75,'data-drag':a.id+k,cx:q[0],cy:-q[1]});
     if(a.cross!=='none') o+=dot2('.cset',a.at((s0+s1)/2,edge(a,a.arcL,(s0+s1)/2,a.le)+1.4));
     if(a.in&&a.line!=='none') o+=dot2('.lset',a.at(stop,edge(a,a.arcR,stop,-a.re)-1.4))}
   for(const c of g.corners) o+=el('circle',{class:'handle'+(sel===c.id?' on':''),r:1.1,'data-drag':c.id+'.r',cx:c.mid[0],cy:-c.mid[1]});
-  $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o;
+  $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o; $('lanes').innerHTML=lanes;
 }
 
 // ---- the panel ------------------------------------------------------------------------------------------------------
@@ -197,7 +211,7 @@ function panel(){
   const arm=ARMS.find(a=>a.id===sel),ch=changes(),touched=id=>Object.keys(layer()).some(k=>k.startsWith(id+'.'));
   let h=`<h2>Pieces</h2><div class="pieces">${[...ARMS,...CORNERS].map(p=>`<button data-sel="${p.id}" class="${sel===p.id?'on':''} ${touched(p.id)?'touched':''}">${p.name}</button>`).join('')}</div>`;
   h+=`<h2>${(arm||CORNERS.find(c=>c.id===sel)).name}</h2>`;
-  if(arm){ if(mode==='correct') h+=param(sel+'.b',RULE[sel+'.b']-15,RULE[sel+'.b']+15,.1);
+  if(arm){ if(mode==='correct') h+=param(sel+'.b',RULE[sel+'.b']-60,RULE[sel+'.b']+60,.1);
     h+=param(sel+'.l',1.5,11,.05)+param(sel+'.r',1.5,11,.05)+param(sel+'.in')+param(sel+'.out')+`<div class="note">${((val(sel+'.l')+val(sel+'.r'))/Math.max(1,val(sel+'.in')+val(sel+'.out'))).toFixed(1)} m a lane, kerb to kerb.</div>`+param(sel+'.cross');
     if(val(sel+'.cross')!=='none') h+=param(sel+'.cset',-3,15,.1)+param(sel+'.cw',1.5,8,.1);
     h+=param(sel+'.line'); if(val(sel+'.line')!=='none') h+=param(sel+'.lset',val(sel+'.cross')==='none'?-3:0,12,.1);
@@ -223,7 +237,7 @@ function panel(){
 function render(keepPanel){
   document.documentElement.style.setProperty('--mode',mode==='correct'?'var(--fix)':'var(--new)');
   document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
-  $('hint').textContent=mode==='correct'?'Drag a kerb, a corner or the end of a street until the blue line sits on the photograph.':'The dashed line is the junction as built. Drag kerbs and corners, or use the panel, to draw a better one.';
+  $('hint').textContent=mode==='correct'?'Drag a kerb, a corner or a street’s diamond until the blue line sits on the photograph. Click a diamond to count lanes.':'The dashed line is the junction as built. Drag kerbs and corners, click a diamond to count lanes, or use the panel.';
   $('blend').value=blend[mode]; draw(); if(!keepPanel) panel();
 }
 function set(k,v){const base=mode==='design'?built(k):RULE[k]; if(v===base||(typeof v==='number'&&Math.abs(v-base)<1e-6)) delete layer()[k]; else layer()[k]=v}
@@ -239,21 +253,27 @@ $('side').addEventListener('change',e=>{if(e.target.type==='range')render()});
 $('side').addEventListener('toggle',e=>{if(e.target.id==='rec')window._open=e.target.open},true);
 $('side').addEventListener('click',e=>{const t=e.target;
   if(t.dataset.sel){sel=t.dataset.sel;render()}
-  if(t.dataset.step){const [k,d]=t.dataset.step.split(':'),o=k.replace(/\.(in|out)$/,(m,x)=>x==='in'?'.out':'.in'),v=clamp(val(k)+ +d,0,4); if(v+val(o)>=1){set(k,v);render()}}
+  if(t.dataset.step){const [k,d]=t.dataset.step.split(':'); lane(k,val(k)+ +d)}
   if(t.dataset.reset){delete layer()[t.dataset.reset];render()}
   if(t.id==='example'){Object.assign(prop,{'ne.r':3,'nw.r':3,'sw.r':3,'se.r':3,'e.ext':2,'w.ext':1.8,'e.cross':'raised','w.cross':'raised','n.refuge':1});
     form.title=form.title||'Slow corners, short crossings';render()}
   if(t.id==='post'){const n=changes().length; if(mode==='design') bakes.push({title:form.title,n}); posted[mode]={...layer()}; render()}});
-let drag=null;
+let drag=null, down=null;
 const world=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('svg').getScreenCTM().inverse());return [p.x,-p.y]};
 $('svg').addEventListener('pointerdown',e=>{const t=e.target;
-  if(t.dataset.drag){drag=t.dataset.drag;sel=drag.split('.')[0];$('svg').setPointerCapture(e.pointerId);render()}
-  else if(t.dataset.sel){sel=t.dataset.sel;render()}});
-$('svg').addEventListener('pointermove',e=>{if(!drag)return;const [id,p]=drag.split('.'),w=sub(world(e),C),g=geom(val);
+  if(t.dataset.drag){drag=t.dataset.drag;pick=drag;down=[e.clientX,e.clientY];sel=drag.split('.')[0];$('svg').setPointerCapture(e.pointerId);render()}
+  else{pick=null; if(t.dataset.sel) sel=t.dataset.sel; render()}});
+$('lanes').addEventListener('click',e=>{if(e.target.dataset.step){const [k,d]=e.target.dataset.step.split(':'); lane(k,val(k)+ +d)}});
+$('lanes').addEventListener('change',e=>{if(e.target.dataset.lane) lane(e.target.dataset.lane,e.target.value)});
+$('lanes').addEventListener('focusin',e=>{if(e.target.select) e.target.select()});
+$('lanes').addEventListener('keydown',e=>{const k=e.target.dataset.lane; if(k&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault(); lane(k,val(k)+(e.key==='ArrowUp'?1:-1)); $('lanes').querySelector(`[data-lane="${k}"]`).focus()}});
+window.addEventListener('resize',()=>draw());
+$('svg').addEventListener('pointermove',e=>{if(!drag)return; if(down){if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<4)return; down=null}const [id,p]=drag.split('.'),w=sub(world(e),C),g=geom(val);
   if(p==='r'&&id.length===2){const c=g.corners.find(c=>c.id===id),dist=dot(sub(add(w,C),c.P),c.bis);
     set(drag,+clamp(dist/(1/Math.sin(c.phi/2)-1),.5,16).toFixed(1))}
   else{const a=g.arms.find(a=>a.id===id);
-    if(p==='b') {let d=(90-Math.atan2(w[1],w[0])*180/Math.PI-RULE[drag])%360; d=d>180?d-360:d<-180?d+360:d; set(drag,+(RULE[drag]+clamp(d,-15,15)).toFixed(1))}
+    if(p==='b'){if(mode!=='correct'||Math.hypot(w[0],w[1])<8) return; const dv=divide(a),th=Math.atan2(w[1],w[0])-Math.asin(clamp(dv/Math.hypot(w[0],w[1]),-1,1));
+      let d=(90-th*180/Math.PI-RULE[drag])%360; d=d>180?d-360:d<-180?d+360:d; set(drag,+(RULE[drag]+clamp(d,-60,60)).toFixed(1))}
     else if(p==='cset') set(drag,+clamp(dot(w,a.u)-a.c0-a.cw/2,-3,15).toFixed(1));
     else if(p==='lset') set(drag,+clamp(dot(w,a.u)-(a.cross==='none'?a.c0:a.c0+a.cset+a.cw),a.cross==='none'?-3:0,12).toFixed(1));
     else set(drag,+clamp(dot(w,a.n)*(p==='l'?1:-1),1.5,11).toFixed(2))}
