@@ -105,7 +105,28 @@ water or cafés; Sydney's rhythm is Melbourne's.
   people at the same spots for every visitor, as the walkers' hash is, with no memory.
 - **Poses.** Sitting (legs out, legs crossed, knees up), lying on the back or the front, standing, built of boxes as the
   walkers are. A group sits facing in a loose ring; some groups sit on a rug; in a group of three or four one may stand.
-  All adults until Viveka says otherwise (below).
+- **Children** (Viveka, 12 December 2026: "Children under 5 should be in all the places children go, and families
+  should have children in parks outside school hours, in holidays and a few outliers (tourists, truants etc)").
+  Their share of the people in parks is VISTA's, by age group, over the trips to a park:
+
+  | When | Under five | School age |
+  |---|---|---|
+  | Weekend, public holiday, school holiday | 11% | 23% |
+  | School day, 3:30 to 6 pm | 8% | 28% |
+  | School day, 9 am to 3 pm | 9% | 2%, "a few" |
+
+  VISTA gives the month and not the date, so a school day's hours in term cannot be told from a holiday's inside a
+  month; the 2% is Viveka's "a few", not the survey's (it reads 13% with the holidays mixed in). The calendar is the
+  States': `shared/movement/<id>/school-days.json` (NSW Department of Education's calendars, CC BY 4.0; Victoria's
+  Important Dates, CC BY 4.0) and `holidays.json`, copied into `rest.json` so the page knows term from holiday with no
+  reading; the reading's `school` and `day` win when there is one.
+- **A family group** always holds an adult: member 0 is never a child, and no child is ever alone. A child is a group's
+  member 1 to 3, chosen by the place's hash against the share for now, so the same places hold families on a Saturday
+  and adults on a Tuesday morning. An under-five sits on the rug or the grass beside an adult, lies on the rug (a baby),
+  stands within 3 m of an adult, or sits in a pram parked beside one. A school-age child sits with the group or plays
+  on the spot 4 to 10 m from it. Places within 40 m of a playground are families' first: the bake marks them, and the
+  page fills them with families before the rest. The child's figure is shared with workstream R's under-fives among
+  the walkers (proportions and the pram in `web/src/engine/figures.ts`), so the map draws one kind of child.
 - **Distance and night.** Figures up close, marks beyond (the walkers' cards), none beyond the walkers' reach; shadows
   near the eye. At night the model brings few, and those near a lit path take its light.
 - **A click** on a figure selects the park, never a person.
@@ -118,13 +139,14 @@ the model. No existing tile changes, `p` included.
 | Section | Type | Holds |
 |---|---|---|
 | `q` | int16 × 4 | each place: east, height and south in sixteenths of a metre from the tile's origin; heading in 1/65536 of a turn |
-| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit) |
+| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground) |
 | `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; 4 bytes kept |
 | `u` | uint32 | each area's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches |
 
 The tile's head carries the areas' names. **`rest.json`** beside `movement.json`, named in `meta.json` as `rest`, holds
 the components' rhythms (96 quarter-hours for a weekday, a Saturday and a Sunday, people per resident or worker),
-`rest` shares, the sources and the `how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`.
+`rest` shares, the children's shares by band of the day, the school terms and public holidays, the sources and the
+`how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`.
 
 Sizes, estimated before building: Melbourne's parks hold some 90,000 people at a Sunday's peak by the survey's rate and
 20,000 on a weekday; at 0.4 at rest, 1.6 headroom and two to a group, 30,000 places a city, 8 bytes each: under 1 MB a
@@ -155,9 +177,7 @@ component; the water (swimmers, paddlers, dinghies); benches.
 
 ## For Viveka
 
-1. **Children in parks.** The plan allows children only near a school at the bell. A park on a weekend is families:
-   the survey's "accompanying someone" is 12% of park visits. Draw some figures in a group as children, or keep every
-   figure an adult?
+1. **Children in parks.** Answered on 12 December 2026 (under "The drawing").
 2. **A layer of its own?** The first piece draws people at rest while "People on foot" is on. A separate "People at
    rest" layer is a line in the drawer.
 3. **Benches.** The map draws no benches. People can sit on the ground only, or the map could draw the benches
