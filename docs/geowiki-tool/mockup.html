@@ -49,6 +49,8 @@ ul.changes{margin:0;padding:0;list-style:none} ul.changes li{padding:3px 0;borde
 ul.changes li span{flex:1}
 .empty{color:var(--faint)}
 details{margin-top:10px} summary{cursor:pointer;color:var(--dim)}
+pre .del{color:#ff9d8a;background:#ff9d8a14}pre .ins{color:var(--new);background:#8dffad14}
+.handle.snap{fill:#fff;stroke:#fff}
 pre{margin:8px 0 0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:auto;font-size:11px;line-height:1.5}
 .post{display:grid;gap:8px;margin-top:8px}
 .post input,.post textarea,.post select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
@@ -168,7 +170,7 @@ function draw(){
   }
   // overlays that stay at full strength whatever the blend
   const mc=mode==='correct'?'var(--fix)':'var(--new)';
-  if(mode==='design') o+=el('polygon',{points:pts(geom(built).poly),fill:'none',stroke:'#fff','stroke-width':.14,'stroke-dasharray':'.7 .7',opacity:.75});
+  if(mode==='design'||drag) o+=el('polygon',{points:pts(geom(wiki).poly),fill:'none',stroke:'#fff','stroke-width':.14,'stroke-dasharray':'.7 .7',opacity:.75});
   o+=el('polygon',{points:pts(g.poly),fill:'none',stroke:mc,'stroke-width':mode==='correct'?.22:.12,opacity:mode==='correct'?1:.6});
   for(const a of g.arms){
     o+=el('polygon',{class:'armhit','data-sel':a.id,points:pts([a.at(a.m,-a.r),a.at(L,-a.r),a.at(L,a.l),a.at(a.m,a.l)]),...(sel===a.id?{stroke:'var(--acc)','stroke-width':.25,'stroke-dasharray':'1 1'}:{})});
@@ -185,7 +187,8 @@ function draw(){
     if(a.cross!=='none') o+=dot2('.cset',a.at((s0+s1)/2,edge(a,a.arcL,(s0+s1)/2,a.le)+1.4));
     if(a.in&&a.line!=='none') o+=dot2('.lset',a.at(stop,edge(a,a.arcR,stop,-a.re)-1.4))}
   for(const c of g.corners) o+=el('circle',{class:'handle'+(sel===c.id?' on':''),r:1.1,'data-drag':c.id+'.r',cx:c.mid[0],cy:-c.mid[1]});
-  $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o; $('lanes').innerHTML=lanes;
+  $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o;
+  if(drag&&snapped){const h=$('over').querySelector(`[data-drag="${drag}"]`); if(h) h.classList.add('snap')} $('lanes').innerHTML=lanes;
 }
 
 // ---- the panel ------------------------------------------------------------------------------------------------------
@@ -198,6 +201,11 @@ function record(){const r={city:'sydney',base:PIN,kind:mode==='correct'?'correct
   if(mode==='correct') r.source={photo:'NSW Spatial Services aerial photograph',site:'Measured on site',plan:'Council drawing'}[form.source];
   else Object.assign(r,{title:form.title,why:form.why});
   return r}
+// the record as a diff: what the wiki holds now (−) against what this edit sets (+)
+function recordHTML(){const r=record(),esc=x=>JSON.stringify(x).replace(/</g,'&lt;'),ks=Object.keys(r.set);
+  const head=Object.entries(r).filter(([k])=>k!=='set').map(([k,v])=>`  ${esc(k)}: ${esc(v)}`), i=head.findIndex(l=>l.startsWith('  "junction"'))+1;
+  const set=ks.length?['  "set": {',...ks.flatMap(k=>r.set[k]===wiki(k)?[`    ${esc(k)}: ${esc(r.set[k])}`]:[`<span class="del">−   ${esc(k)}: ${esc(wiki(k))}</span>`,`<span class="ins">+   ${esc(k)}: ${esc(r.set[k])}</span>`]),'  }']:['  "set": {}'];
+  return ['{',...head.slice(0,i),...set,...head.slice(i),'}'].join('\n')}
 function param(k,min,max,step){const v=val(k),mine=k in layer(),p=k.split('.')[1],base=mode==='design'?built(k):RULE[k];
   let ctl=p==='in'||p==='out'?`<button class="step" data-step="${k}:-1">−</button> ${v} <button class="step" data-step="${k}:1">+</button>`:OPTS[p]?`<select data-k="${k}">${Object.entries(OPTS[p]).map(([x,t])=>`<option value="${x}"${x===v?' selected':''}>${t}</option>`).join('')}</select>`
     :p==='refuge'?`<input type="checkbox" data-k="${k}"${v?' checked':''}>`:'';
@@ -225,7 +233,7 @@ function panel(){
   h+=row('Carriageway',m.area,b.area,'m²',0)+`</table><div class="note">Turn speed from the kerb radius r: v² = 0.3 g (r + 1.5 m).</div>`;
   h+=`<h2>${mode==='correct'?'Your corrections':'Your proposal'}</h2>`;
   h+=ch.length?`<ul class="changes">${ch.map(k=>`<li><span>${label(k)}</span>${fmt(k,mode==='design'?built(k):RULE[k])} → ${fmt(k,layer()[k])}</li>`).join('')}</ul>`:`<div class="empty">${mode==='correct'?'Nothing moved yet.':'Nothing changed yet.'} ${mode==='design'?'<button class="ghostbtn" id="example">Load an example</button>':''}</div>`;
-  h+=`<details${window._open?' open':''} id="rec"><summary>The record the wiki stores</summary><pre>${JSON.stringify(record(),null,1).replace(/</g,'&lt;')}</pre></details><div class="post">`;
+  h+=`<details${window._open?' open':''} id="rec"><summary>The record the wiki stores</summary><pre>${recordHTML()}</pre></details><div class="post">`;
   if(mode==='correct') h+=`<select data-f="source"><option value="photo">Source: the aerial photograph shown</option><option value="site">Source: I measured it on site</option><option value="plan">Source: a council drawing</option></select>
     <button class="go" id="post" ${ch.length?'':'disabled'}>Post ${ch.length||''} correction${ch.length===1?'':'s'} to Sydney</button>`;
   else h+=`<input data-f="title" placeholder="Name this design" value="${form.title.replace(/"/g,'&quot;')}"><textarea data-f="why" placeholder="What it improves, and for whom">${form.why}</textarea>
@@ -240,13 +248,16 @@ function render(keepPanel){
   $('hint').textContent=mode==='correct'?'Drag a kerb, a corner or a street’s diamond until the blue line sits on the photograph. Click a diamond to count lanes.':'The dashed line is the junction as built. Drag kerbs and corners, click a diamond to count lanes, or use the panel.';
   $('blend').value=blend[mode]; draw(); if(!keepPanel) panel();
 }
+// what the wiki holds for a number before this edit: the snap point when its handle is dragged
+function wiki(k){return mode==='design'?built(k):k in posted.correct?posted.correct[k]:RULE[k]}
+function dragSet(k,v){const b=wiki(k),tol=k.endsWith('.b')?1.5:k.split('.')[0].length===2?.5:.3; snapped=Math.abs(v-b)<tol; set(k,snapped?b:v)}
 function set(k,v){const base=mode==='design'?built(k):RULE[k]; if(v===base||(typeof v==='number'&&Math.abs(v-base)<1e-6)) delete layer()[k]; else layer()[k]=v}
 
 // ---- events ---------------------------------------------------------------------------------------------------------
 $('mode').onclick=e=>{if(e.target.dataset.m){mode=e.target.dataset.m;render()}};
 $('blend').oninput=e=>{blend[mode]=+e.target.value;$('draw').style.opacity=blend[mode]};
 $('side').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
-  if(t.dataset.f){form[t.dataset.f]=t.value; if($('post')&&mode==='design')$('post').disabled=!(changes().length&&form.title.trim()); $('rec').querySelector('pre').textContent=JSON.stringify(record(),null,1); return}
+  if(t.dataset.f){form[t.dataset.f]=t.value; if($('post')&&mode==='design')$('post').disabled=!(changes().length&&form.title.trim()); $('rec').querySelector('pre').innerHTML=recordHTML(); return}
   if(!k) return; set(k,t.type==='checkbox'?+t.checked:t.tagName==='SELECT'?t.value:+t.value);
   if(t.type==='range'){draw(); t.closest('.param').querySelector('.v').textContent=fmt(k,val(k))} else render()});
 $('side').addEventListener('change',e=>{if(e.target.type==='range')render()});
@@ -258,7 +269,7 @@ $('side').addEventListener('click',e=>{const t=e.target;
   if(t.id==='example'){Object.assign(prop,{'ne.r':3,'nw.r':3,'sw.r':3,'se.r':3,'e.ext':2,'w.ext':1.8,'e.cross':'raised','w.cross':'raised','n.refuge':1});
     form.title=form.title||'Slow corners, short crossings';render()}
   if(t.id==='post'){const n=changes().length; if(mode==='design') bakes.push({title:form.title,n}); posted[mode]={...layer()}; render()}});
-let drag=null, down=null;
+let drag=null, down=null, snapped=false;
 const world=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('svg').getScreenCTM().inverse());return [p.x,-p.y]};
 $('svg').addEventListener('pointerdown',e=>{const t=e.target;
   if(t.dataset.drag){drag=t.dataset.drag;pick=drag;down=[e.clientX,e.clientY];sel=drag.split('.')[0];$('svg').setPointerCapture(e.pointerId);render()}
@@ -270,15 +281,15 @@ $('lanes').addEventListener('keydown',e=>{const k=e.target.dataset.lane; if(k&&(
 window.addEventListener('resize',()=>draw());
 $('svg').addEventListener('pointermove',e=>{if(!drag)return; if(down){if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<4)return; down=null}const [id,p]=drag.split('.'),w=sub(world(e),C),g=geom(val);
   if(p==='r'&&id.length===2){const c=g.corners.find(c=>c.id===id),dist=dot(sub(add(w,C),c.P),c.bis);
-    set(drag,+clamp(dist/(1/Math.sin(c.phi/2)-1),.5,16).toFixed(1))}
+    dragSet(drag,+clamp(dist/(1/Math.sin(c.phi/2)-1),.5,16).toFixed(1))}
   else{const a=g.arms.find(a=>a.id===id);
     if(p==='b'){if(mode!=='correct'||Math.hypot(w[0],w[1])<8) return; const dv=divide(a),th=Math.atan2(w[1],w[0])-Math.asin(clamp(dv/Math.hypot(w[0],w[1]),-1,1));
-      let d=(90-th*180/Math.PI-RULE[drag])%360; d=d>180?d-360:d<-180?d+360:d; set(drag,+(RULE[drag]+clamp(d,-60,60)).toFixed(1))}
-    else if(p==='cset') set(drag,+clamp(dot(w,a.u)-a.c0-a.cw/2,-3,15).toFixed(1));
-    else if(p==='lset') set(drag,+clamp(dot(w,a.u)-(a.cross==='none'?a.c0:a.c0+a.cset+a.cw),a.cross==='none'?-3:0,12).toFixed(1));
-    else set(drag,+clamp(dot(w,a.n)*(p==='l'?1:-1),1.5,11).toFixed(2))}
+      let d=(90-th*180/Math.PI-RULE[drag])%360; d=d>180?d-360:d<-180?d+360:d; dragSet(drag,+(RULE[drag]+clamp(d,-60,60)).toFixed(1))}
+    else if(p==='cset') dragSet(drag,+clamp(dot(w,a.u)-a.c0-a.cw/2,-3,15).toFixed(1));
+    else if(p==='lset') dragSet(drag,+clamp(dot(w,a.u)-(a.cross==='none'?a.c0:a.c0+a.cset+a.cw),a.cross==='none'?-3:0,12).toFixed(1));
+    else dragSet(drag,+clamp(dot(w,a.n)*(p==='l'?1:-1),1.5,11).toFixed(2))}
   render()});
-const drop=()=>{drag=null}; $('svg').addEventListener('pointerup',drop); $('svg').addEventListener('pointercancel',drop);
+const drop=()=>{drag=null;snapped=false;draw()}; $('svg').addEventListener('pointerup',drop); $('svg').addEventListener('pointercancel',drop);
 render();
 </script>
 </body>
