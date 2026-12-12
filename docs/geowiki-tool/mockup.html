@@ -38,6 +38,7 @@ h2:first-child{margin-top:2px}
 .param select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
 .chip{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--faint)}
 .chip.mine{border-color:var(--mode);color:var(--mode)}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:6px;width:24px;height:22px;cursor:pointer;padding:0}
 .reset{background:none;border:0;color:var(--faint);cursor:pointer;padding:0 2px}
 .note{color:var(--faint);font-size:11px;margin-top:4px}
 .note a{color:var(--dim)}
@@ -94,12 +95,13 @@ const ARMS=[{id:'e',name:'Yeo Street east',lside:'north',rside:'south'},{id:'n',
             {id:'w',name:'Yeo Street west',lside:'south',rside:'north'},{id:'s',name:'Wycombe Road south',lside:'east',rside:'west'}];
 const CORNERS=[{id:'ne',name:'North-east corner'},{id:'nw',name:'North-west corner'},{id:'sw',name:'South-west corner'},{id:'se',name:'South-east corner'}];
 // what the roads rules draw here before anyone corrects it
-const RULE={'e.b':102.9,'e.l':5.5,'e.r':5.5,'e.lanes':2,'n.b':8.7,'n.l':6.7,'n.r':6.7,'n.lanes':4,
-            'w.b':281.2,'w.l':4.95,'w.r':4.95,'w.lanes':2,'s.b':191.2,'s.l':5.85,'s.r':5.85,'s.lanes':2};
-for(const a of ARMS) Object.assign(RULE,{[a.id+'.cross']:'signals',[a.id+'.ext']:0,[a.id+'.refuge']:0});
+const RULE={'e.b':102.9,'e.l':5.5,'e.r':5.5,'e.in':1,'e.out':1,'n.b':8.7,'n.l':6.7,'n.r':6.7,'n.in':2,'n.out':2,
+            'w.b':281.2,'w.l':4.95,'w.r':4.95,'w.in':1,'w.out':1,'s.b':191.2,'s.l':5.85,'s.r':5.85,'s.in':1,'s.out':1};
+for(const a of ARMS) Object.assign(RULE,{[a.id+'.cross']:'signals',[a.id+'.cset']:1,[a.id+'.cw']:3,[a.id+'.line']:'stop',[a.id+'.lset']:1,[a.id+'.ext']:0,[a.id+'.refuge']:0});
 for(const c of CORNERS) RULE[c.id+'.r']=5;
-const FROM={b:'OSM',lanes:'OSM',cross:'OSM',l:'rule',r:'rule',ext:'rule',refuge:'rule'};   // where a starting value comes from
-const CROSS={none:'None',signals:'Signals, two lines',zebra:'Zebra',raised:'Raised zebra'};
+const LINES={stop:'Stop line',giveway:'Give-way line',none:'None'}, OPTS={};
+const FROM={b:'OSM',in:'OSM',out:'OSM',line:'OSM',cross:'OSM',l:'rule',r:'rule',ext:'rule',refuge:'rule'};   // where a starting value comes from
+const CROSS={none:'None',signals:'Signals, two lines',zebra:'Zebra',raised:'Raised zebra'}; Object.assign(OPTS,{cross:CROSS,line:LINES});
 
 let mode='correct', sel='ne', corr={}, prop={}, posted={correct:{},design:{}}, bakes=[], blend={correct:.3,design:.95}, form={source:'photo',title:'',why:''};
 const built=k=>k in corr?corr[k]:RULE[k];
@@ -112,7 +114,7 @@ const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], mul=(a
 function geom(get,foot=0){
   const arms=ARMS.map(a=>{const t=(90-get(a.id+'.b'))*Math.PI/180,u=[Math.cos(t),Math.sin(t)],n=[-u[1],u[0]],e=foot?0:get(a.id+'.ext');
     const l=get(a.id+'.l')+foot,r=get(a.id+'.r')+foot;
-    return {...a,u,n,l,r,le:l-e,re:r-e,e,lanes:get(a.id+'.lanes'),cross:get(a.id+'.cross'),refuge:get(a.id+'.refuge'),m:0,at:(s,o)=>add(C,add(mul(u,s),mul(n,o)))}});
+    return {...a,u,n,l,r,le:l-e,re:r-e,e,in:get(a.id+'.in'),out:get(a.id+'.out'),cset:get(a.id+'.cset'),cw:get(a.id+'.cw'),line:get(a.id+'.line'),lset:get(a.id+'.lset'),cross:get(a.id+'.cross'),refuge:get(a.id+'.refuge'),m:0,at:(s,o)=>add(C,add(mul(u,s),mul(n,o)))}});
   const corners=CORNERS.map((c,i)=>{const a=arms[i],b=arms[(i+1)%4],a0=add(C,mul(a.n,a.le)),b0=add(C,mul(b.n,-b.re));
     const P=add(a0,mul(a.u,crs(sub(b0,a0),b.u)/crs(a.u,b.u))),phi=Math.acos(clamp(dot(a.u,b.u),-1,1)),h=Math.tan(phi/2);
     const r=foot?1.5:clamp(get(c.id+'.r'),.3,16*h),d=r/h,Ta=add(P,mul(a.u,d)),Tb=add(P,mul(b.u,d)),bis=unit(add(a.u,b.u)),K=add(P,mul(bis,r/Math.sin(phi/2)));
@@ -121,7 +123,7 @@ function geom(get,foot=0){
     a.m=Math.max(a.m,dot(sub(Ta,C),a.u)); b.m=Math.max(b.m,dot(sub(Tb,C),b.u));
     return {...c,P,phi,r,bis,arc,mid:arc[7],a,b}});
   const poly=[];
-  arms.forEach((a,i)=>{const x=a.m+SET+CW+1.5;
+  arms.forEach((a,i)=>{const x=a.m+a.cset+a.cw+1.5;
     if(a.e>0) poly.push(a.at(x,-a.re),a.at(x+2,-a.r));
     poly.push(a.at(L,-a.r),a.at(L,a.l));
     if(a.e>0) poly.push(a.at(x+2,a.l),a.at(x,a.le));
@@ -140,16 +142,15 @@ const line=(p,q,w,extra={})=>el('line',{x1:p[0].toFixed(2),y1:(-p[1]).toFixed(2)
 function draw(){
   const g=geom(val),f=geom(val,FOOT),W='#f4f1e8'; let d='',o='';
   d+=el('polygon',{points:pts(f.poly),fill:'#b5ada0'})+el('polygon',{points:pts(g.poly),fill:'#383b40',stroke:'#8d877c','stroke-width':.18});
-  for(const a of g.arms){const s0=a.m+SET,s1=s0+CW,mid=(a.le-a.re)/2,isl=a.refuge?1:0;
+  for(const a of g.arms){const s0=a.m+a.cset,s1=s0+a.cw,n=Math.max(1,a.in+a.out),mid=a.in&&a.out?-a.r+a.in*(a.l+a.r)/n:(a.le-a.re)/2,isl=a.refuge?1:0;
     if(a.cross==='raised') d+=quad(a,s0-.6,s1+.6,-a.re,a.le,'#6d665c');
     if(a.cross==='signals') d+=line(a.at(s0,-a.re),a.at(s0,a.le),.2)+line(a.at(s1,-a.re),a.at(s1,a.le),.2);
     if(a.cross==='zebra'||a.cross==='raised') for(let x=-a.re+.4;x+.6<=a.le-.2;x+=1.2) d+=quad(a,s0-.3,s1+.3,x,x+.6,W);
     if(a.refuge){d+=el('polygon',{points:pts([a.at(s0-1.2,mid),a.at(s0-.4,mid+1),a.at(s1+5,mid+1),a.at(s1+6.2,mid),a.at(s1+5,mid-1),a.at(s0-.4,mid-1)]),fill:'#b5ada0',stroke:'#8d877c','stroke-width':.15});
       if(a.cross!=='none') d+=quad(a,s0,s1,mid-1,mid+1,'#9c9588')}
-    const stop=a.cross==='none'?a.m+.6:s1+1;
-    d+=line(a.at(stop,mid-isl),a.at(stop,-a.re),.3);
-    const n=Math.max(1,Math.round(a.lanes)),from=a.refuge?s1+7:stop;
-    for(let k=1;k<n;k++){const x=-a.r+k*(a.l+a.r)/n,centre=k*2===n;
+    const stop=(a.cross==='none'?a.m:s1)+a.lset,from=a.refuge?s1+7:stop;
+    if(a.in&&a.line!=='none') d+=line(a.at(stop,a.out?mid-isl:a.le),a.at(stop,-a.re),.3,a.line==='giveway'?{'stroke-dasharray':'.6 .6'}:{});
+    for(let k=1;k<n;k++){const x=-a.r+k*(a.l+a.r)/n,centre=k===a.in;
       d+=line(a.at(Math.max(from,a.e?s1+4:0),x),a.at(L,x),centre?.16:.12,{'stroke-dasharray':centre?'3 3':'2 5',opacity:.9})}
   }
   // overlays that stay at full strength whatever the blend
@@ -162,14 +163,17 @@ function draw(){
     o+=el('circle',{class:'handle'+(sel===a.id?' on':''),r:1,'data-drag':a.id+'.r',cx:a.at(24,-a.r)[0],cy:-a.at(24,-a.r)[1]});
     if(mode==='correct') o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.b',x:a.at(31,0)[0]-1,y:-a.at(31,0)[1]-1,width:2,height:2,transform:`rotate(45 ${a.at(31,0)[0]} ${-a.at(31,0)[1]})`});
   }
+  for(const a of g.arms){const s0=a.m+a.cset,s1=s0+a.cw,stop=(a.cross==='none'?a.m:s1)+a.lset,on=sel===a.id?' on':'',dot2=(k,q)=>el('circle',{class:'handle'+on,r:.75,'data-drag':a.id+k,cx:q[0],cy:-q[1]});
+    if(a.cross!=='none') o+=dot2('.cset',a.at((s0+s1)/2,a.le+1.4));
+    if(a.in&&a.line!=='none') o+=dot2('.lset',a.at(stop,-a.re-1.4))}
   for(const c of g.corners) o+=el('circle',{class:'handle'+(sel===c.id?' on':''),r:1.1,'data-drag':c.id+'.r',cx:c.mid[0],cy:-c.mid[1]});
   $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o;
 }
 
 // ---- the panel ------------------------------------------------------------------------------------------------------
-const $=id=>document.getElementById(id), fmt=(k,v)=>k.endsWith('.b')?(+v).toFixed(1)+'°':k.endsWith('.lanes')?v:k.endsWith('.cross')?CROSS[v]:k.endsWith('.refuge')?(v?'yes':'no'):(+v).toFixed(1)+' m';
+const $=id=>document.getElementById(id), fmt=(k,v)=>k.endsWith('.b')?(+v).toFixed(1)+'°':/\.(in|out)$/.test(k)?v:k.endsWith('.cross')?CROSS[v]:k.endsWith('.line')?LINES[v]:k.endsWith('.refuge')?(v?'yes':'no'):(+v).toFixed(1)+' m';
 const label=k=>{const [id,p]=k.split('.'),a=ARMS.find(a=>a.id===id),c=CORNERS.find(c=>c.id===id);
-  return c?c.name+' radius':a.name+', '+({b:'bearing',l:'kerb on the '+a.lside+' side',r:'kerb on the '+a.rside+' side',lanes:'lanes',cross:'crossing',ext:'kerb extensions',refuge:'refuge island'})[p]};
+  return c?c.name+' radius':a.name+', '+({b:'bearing',l:'kerb on the '+a.lside+' side',r:'kerb on the '+a.rside+' side',in:'lanes towards the junction',out:'lanes away from it',cross:'crossing',cset:'crossing set back from the corner',cw:'crossing width',line:'line for traffic',lset:'line set back from the '+(val(id+'.cross')==='none'?'corner':'crossing'),ext:'kerb extensions',refuge:'refuge island'})[p]};
 const changes=()=>Object.keys(layer()).filter(k=>layer()[k]!==posted[mode][k]);
 function record(){const r={city:'sydney',base:PIN,kind:mode==='correct'?'correction':'proposal',
     junction:{name:'Yeo Street and Wycombe Road, Neutral Bay',node:[151.222257,-33.832307]},set:{...layer()}};
@@ -177,7 +181,7 @@ function record(){const r={city:'sydney',base:PIN,kind:mode==='correct'?'correct
   else Object.assign(r,{title:form.title,why:form.why});
   return r}
 function param(k,min,max,step){const v=val(k),mine=k in layer(),p=k.split('.')[1],base=mode==='design'?built(k):RULE[k];
-  let ctl=p==='cross'?`<select data-k="${k}">${Object.entries(CROSS).map(([x,t])=>`<option value="${x}"${x===v?' selected':''}>${t}</option>`).join('')}</select>`
+  let ctl=p==='in'||p==='out'?`<button class="step" data-step="${k}:-1">−</button> ${v} <button class="step" data-step="${k}:1">+</button>`:OPTS[p]?`<select data-k="${k}">${Object.entries(OPTS[p]).map(([x,t])=>`<option value="${x}"${x===v?' selected':''}>${t}</option>`).join('')}</select>`
     :p==='refuge'?`<input type="checkbox" data-k="${k}"${v?' checked':''}>`:'';
   const chip=mine?(mode==='design'?'proposed':'measured'):(mode==='design'&&k in corr?'measured':FROM[p]||'rule');
   return `<div class="param"><div class="top"><span class="name">${label(k).split(', ').pop().replace(/^./,c=>c.toUpperCase())}</span>
@@ -190,7 +194,9 @@ function panel(){
   let h=`<h2>Pieces</h2><div class="pieces">${[...ARMS,...CORNERS].map(p=>`<button data-sel="${p.id}" class="${sel===p.id?'on':''} ${touched(p.id)?'touched':''}">${p.name}</button>`).join('')}</div>`;
   h+=`<h2>${(arm||CORNERS.find(c=>c.id===sel)).name}</h2>`;
   if(arm){ if(mode==='correct') h+=param(sel+'.b',RULE[sel+'.b']-15,RULE[sel+'.b']+15,.1);
-    h+=param(sel+'.l',1.5,11,.05)+param(sel+'.r',1.5,11,.05)+param(sel+'.lanes',1,6,1)+param(sel+'.cross');
+    h+=param(sel+'.l',1.5,11,.05)+param(sel+'.r',1.5,11,.05)+param(sel+'.in')+param(sel+'.out')+`<div class="note">${((val(sel+'.l')+val(sel+'.r'))/Math.max(1,val(sel+'.in')+val(sel+'.out'))).toFixed(1)} m a lane, kerb to kerb.</div>`+param(sel+'.cross');
+    if(val(sel+'.cross')!=='none') h+=param(sel+'.cset',0,15,.1)+param(sel+'.cw',1.5,8,.1);
+    h+=param(sel+'.line'); if(val(sel+'.line')!=='none') h+=param(sel+'.lset',0,12,.1);
     if(mode==='design') h+=param(sel+'.ext',0,2.5,.1)+param(sel+'.refuge');
   } else h+=param(sel+'.r',.5,16,.1);
   const m=measures(val),b=measures(mode==='design'?built:k=>RULE[k]),row=(n,x,y,u,dp=1)=>{const dd=x-y;
@@ -229,6 +235,7 @@ $('side').addEventListener('change',e=>{if(e.target.type==='range')render()});
 $('side').addEventListener('toggle',e=>{if(e.target.id==='rec')window._open=e.target.open},true);
 $('side').addEventListener('click',e=>{const t=e.target;
   if(t.dataset.sel){sel=t.dataset.sel;render()}
+  if(t.dataset.step){const [k,d]=t.dataset.step.split(':'),o=k.replace(/\.(in|out)$/,(m,x)=>x==='in'?'.out':'.in'),v=clamp(val(k)+ +d,0,4); if(v+val(o)>=1){set(k,v);render()}}
   if(t.dataset.reset){delete layer()[t.dataset.reset];render()}
   if(t.id==='example'){Object.assign(prop,{'ne.r':3,'nw.r':3,'sw.r':3,'se.r':3,'e.ext':2,'w.ext':1.8,'e.cross':'raised','w.cross':'raised','n.refuge':1});
     form.title=form.title||'Slow corners, short crossings';render()}
@@ -243,6 +250,8 @@ $('svg').addEventListener('pointermove',e=>{if(!drag)return;const [id,p]=drag.sp
     set(drag,+clamp(dist/(1/Math.sin(c.phi/2)-1),.5,16).toFixed(1))}
   else{const a=g.arms.find(a=>a.id===id);
     if(p==='b') {let d=(90-Math.atan2(w[1],w[0])*180/Math.PI-RULE[drag])%360; d=d>180?d-360:d<-180?d+360:d; set(drag,+(RULE[drag]+clamp(d,-15,15)).toFixed(1))}
+    else if(p==='cset') set(drag,+clamp(dot(w,a.u)-a.m-a.cw/2,0,15).toFixed(1));
+    else if(p==='lset') set(drag,+clamp(dot(w,a.u)-(a.cross==='none'?a.m:a.m+a.cset+a.cw),0,12).toFixed(1));
     else set(drag,+clamp(dot(w,a.n)*(p==='l'?1:-1),1.5,11).toFixed(2))}
   render()});
 const drop=()=>{drag=null}; $('svg').addEventListener('pointerup',drop); $('svg').addEventListener('pointercancel',drop);
