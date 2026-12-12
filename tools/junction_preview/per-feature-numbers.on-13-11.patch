@@ -1,0 +1,318 @@
+--- build.py.13-11
++++ build.py
+@@ -64,6 +64,21 @@
+ NOSE_MAX = 40.0     # m, kerb lines that cross farther than this from the junction do not make a corner there
+ OPPOSITE = math.radians(25)   # two arms this close to a straight line share a kerb line: no corner between them
+ 
++# ---- per-feature numbers --------------------------------------------------------------------------------------------
++class Numbers:
++    """The numbers one junction, street or corner is built with, and where each came from. The rules give a value and say
++    why ('rule:KERB_R', 'osm:width', ...); an override keyed '<feature>.<name>' replaces it. Every number asked for is
++    recorded in .used (with, under an override, what the rules gave: 'was', 'was_from'), and .built records what the
++    geometry actually used where a rule clamped it, and which limit did."""
++    def __init__(self, over=None): self.over = dict(over or {}); self.used = {}; self.built = {}; self.features = {}
++    def num(self, fid, name, value, src):
++        k = f'{fid}.{name}'
++        self.used[k] = {'v': self.over[k], 'from': 'override', 'was': value, 'was_from': src} if k in self.over else {'v': value, 'from': src}
++        return self.used[k]['v']
++    def got(self, fid, name, value, why):
++        k = f'{fid}.{name}'
++        if k in self.used and abs(float(self.used[k]['v']) - value) > 0.01: self.built[k] = {'v': round(value, 3), 'why': why}
++
+ def rot(v): return np.array([-v[1], v[0]])          # left normal
+ def unit(v): return v / np.linalg.norm(v)
+ def key(p): return (round(float(p[0]), 1), round(float(p[1]), 1))
+@@ -97,6 +112,15 @@
+     if r[1] in PARKED: return (LANE + PARK if r[8] == 'yes' else 2 * LANE + 2 * PARK) + 2 * GUTTER
+     return LANES[r[1]] * LANE + 2 * GUTTER
+ 
++def width_src(r):
++    """Which of width_of's rules gave a way its width, and its lanes: (width source, lanes, lanes source)."""
++    try: float(r[15].get('width', '').split()[0]); w = 'osm:width'
++    except Exception: w = None
++    try: n = int(r[7]); return (w or 'osm:lanes', n, 'osm:lanes')
++    except Exception: pass
++    if r[1] in PARKED: return (w or 'rule:LANE+PARK', 1 if r[8] == 'yes' else 2, 'rule:class')
++    return (w or 'rule:LANES', LANES[r[1]], 'rule:LANES')
++
+ def tidy(pts, ws, lv):
+     """Drop the nodes that are neither a bend nor a change of width or level (crossings, survey points)."""
+     keep, kw, kl = [pts[0]], [], []
+@@ -154,14 +178,17 @@
+         ways = [(e['pts'], e['w'], e['cls'], e['flow'], e['lv']) for e in keep]
+ 
+ # ---- junction: core, stubs, returns ---------------------------------------------------------------------------------
+-def junction(node, arms, out):
+-    """arms: [{'d' outward unit, 'h' half-width, 'room' metres it may use}]. Sets each arm's 'L' and 'R': where its edge begins."""
++def junction(node, arms, out, nums=None, jid='j'):
++    """arms: [{'d' outward unit, 'hl' 'hr' its kerbs left and right of its line, 'room' metres it may use}]. Sets each arm's
++    'L' and 'R': where its edge begins."""
++    nums = nums or Numbers()
+     arms.sort(key=lambda a: math.atan2(*(a['o'] + a['d'] * MERGE - node)[::-1]))
+     core = []
+     for k, a in enumerate(arms):
+         b = arms[(k + 1) % len(arms)]                       # the corner between a's left kerb and b's right kerb
+         phi = turn(a['d'], b['d']) % (2 * math.pi) or 2 * math.pi
+-        A, B = a['o'] + rot(a['d']) * a['h'], b['o'] - rot(b['d']) * b['h']
++        A, B = a['o'] + rot(a['d']) * a['hl'], b['o'] - rot(b['d']) * b['hr']
++        cid = f"{a['id']}|{b['id'].split('/')[-1]}"
+         fa, fb = a['footL'], b['footR']; Af, Bf = A + rot(a['d']) * fa, B - rot(b['d']) * fb
+         if abs(phi - math.pi) < OPPOSITE:                   # one kerb line runs straight across: no corner
+             a['L'] = a['coreL'] = A; b['R'] = b['coreR'] = B; core += [A, B] if np.linalg.norm(A - B) > 0.05 else [A]
+@@ -176,7 +203,10 @@
+         if np.linalg.norm(Kf - K) > 2 * FOOT: Kf = K + unit(Kf - K) * 2 * FOOT      # a very sharp corner's footpath stops short
+         core.append(K); a['coreL'] = b['coreR'] = K; arc, r = [K], 0
+         if phi < math.pi:                                   # a kerb return: centre C, radius r, tangent to both kerbs
+-            tl = max(0.0, min(KERB_R / math.tan(phi / 2), a['room'] - s, b['room'] - u, a['reach'] - s, b['reach'] - u)); r = tl * math.tan(phi / 2)
++            R0 = nums.num(cid, 'radius', KERB_R, 'rule:KERB_R')
++            lim = {'radius': R0 / math.tan(phi / 2), f"room on {a['id']}": a['room'] - s, f"room on {b['id']}": b['room'] - u, f"reach of {a['id']}": a['reach'] - s, f"reach of {b['id']}": b['reach'] - u}
++            tl = max(0.0, min(lim.values())); r = tl * math.tan(phi / 2); nums.got(cid, 'radius', r, min(lim, key=lim.get))
++            nums.features[cid] = {'kind': 'corner', 'arms': [a['id'], b['id']], 'K': K.round(3).tolist(), 'bis': unit(a['d'] + b['d']).round(5).tolist(), 'phi': phi, 'r': r}
+             if tl > 0.3:
+                 C = K + unit(a['d'] + b['d']) * (r / math.sin(phi / 2)); Ta, Tb = K + a['d'] * tl, K + b['d'] * tl
+                 n = max(2, math.ceil((math.pi - phi) / math.radians(RETURN_STEP)))
+@@ -206,35 +236,44 @@
+ 
+ def approach(a):
+     """How much of an arm's width drives toward the junction: (from, to) left of its centre line, or None if none does."""
+-    h = a['h']                                               # lines run all the way to the kerb
+-    if not a['oneway']: return (-h, 0.0)                     # drive on the left: the half on the arm's right, looking out from the junction
+-    return (-h, h) if (a['flow'] == 1) == (a['end'] == 1) else None
++    hl, hr = a['hl'], a['hr']                                # lines run all the way to the kerb
++    if not a['oneway']: return (-hr, (hl - hr) / 2)          # drive on the left: the half on the arm's right, looking out from the junction
++    return (-hr, hl) if (a['flow'] == 1) == (a['end'] == 1) else None
+ 
+-def hold(node, arms, out, signalled, signs=()):
++def hold(node, arms, out, signalled, signs=(), nums=None):
+     """Unsignalled: the through road is the straightest pair of arms of the best class; every other arm gives way at a line
+     drawn on the through road's kerb line, across the arm's mouth. Signalled: every arm has a pedestrian crossing (two lines,
+     kerb to kerb) just outside the kerb returns, and its stop line is set back behind that."""
+-    if signalled:
++    nums = nums or Numbers()                                 # each arm's crossing: the junction's mapped signals, or an override
++    for a in arms: a['cross'] = nums.num(a['id'], 'crossing', 'signals' if signalled else 'none', 'osm:highway=traffic_signals' if signalled else 'rule:no signals mapped')
++    for a in arms:
++        if a['cross'] != 'zebra': continue
++        s0 = a['used'] + 0.5; out.zf = a['edge']['zf']; a['edge']['skip'][a['end']] = ZEBRA_L + 2.0; y = -a['hr'] + ZEBRA_BAR
++        while y + ZEBRA_BAR <= a['hl'] - ZEBRA_BAR / 2: bar(out, a, s0 + ZEBRA_L / 2, y, y + ZEBRA_BAR, ZEBRA_L); y += 2 * ZEBRA_BAR
++        a['used'] += ZEBRA_L + 0.5; out.n['zebras'] += 1     # a give-way line, if any, falls outside it
++    if any(a['cross'] == 'signals' for a in arms):
+         for a in arms:
+-            s0 = a['used'] + 0.5; a['edge']['skip'][a['end']] = CROSS + SETBACK + 2.0; out.zf = a['edge']['zf']
+-            bar(out, a, s0, -a['h'], a['h'], CROSS_LINE); bar(out, a, s0 + CROSS, -a['h'], a['h'], CROSS_LINE)
+-            if approach(a): bar(out, a, s0 + CROSS + SETBACK, *approach(a), HOLD_W)
++            s0 = a['used'] + 0.5; out.zf = a['edge']['zf']
++            if a['cross'] == 'signals':
++                a['edge']['skip'][a['end']] = CROSS + SETBACK + 2.0
++                bar(out, a, s0, -a['hr'], a['hl'], CROSS_LINE); bar(out, a, s0 + CROSS, -a['hr'], a['hl'], CROSS_LINE); s0 += CROSS + SETBACK
++            if approach(a): bar(out, a, s0, *approach(a), HOLD_W)
+         out.n['signalled'] += 1; return
+     signed = [a for a in arms if any(LineString([a['o'], a['o'] + a['d'] * SIGN_NEAR]).distance(shapely.Point(q)) < 3 for q in signs)]
+     if signed: giving, td = signed, next((a['d'] for a in arms if not any(a is g for g in signed)), None)      # mapped stop and give-way signs say who gives way
+     else:                                                    # else the through road: the best class, then the widest, then the straightest pair
+-        pair = min(((a['cls'] + b['cls'], -(a['h'] + b['h']), float(np.dot(a['d'], b['d'])), i, j) for i, a in enumerate(arms) for j, b in enumerate(arms)
++        pair = min(((a['cls'] + b['cls'], -(a['hl'] + a['hr'] + b['hl'] + b['hr']), float(np.dot(a['d'], b['d'])), i, j) for i, a in enumerate(arms) for j, b in enumerate(arms)
+                     if i < j and float(np.dot(a['d'], b['d'])) < -0.7), default=None)
+         giving = [a for k, a in enumerate(arms) if not pair or k not in pair[3:]]; td = arms[pair[3]]['d'] if pair else None
+     for a in giving:
+         out.zf = a['edge']['zf']; n = rot(a['d']); u = n     # the line runs parallel to the through road, or square if that is too skew
+         if td is not None and abs(float(np.dot(td, a['d']))) < 0.5: u = td if float(np.dot(td, n)) > 0 else -td
+         P = max((a['coreL'], a['coreR']), key=lambda p: float(np.dot(p - a['o'], a['d'])))    # through the mouth's outer corner
+-        if float(np.dot(P - a['o'], a['d'])) < 0: P = a['o'] + a['d'] * a['used']
++        if float(np.dot(P - a['o'], a['d'])) < 0 or a['cross'] == 'zebra': P = a['o'] + a['d'] * max(a['used'], float(np.dot(P - a['o'], a['d'])))
+         yP = float(np.dot(P - a['o'], n)); at = lambda y: P + u * ((y - yP) / float(np.dot(u, n))); t = a['d'] * HOLD_W
+-        solid = approach(a); y = solid[1] if solid else -a['h']
++        solid = approach(a); y = solid[1] if solid else -a['hr']
+         if solid: out.quad('paint', at(solid[0]), at(solid[1]), at(solid[1]) + t, at(solid[0]) + t)
+-        while y + GIVE_DASH <= a['h'] + 1e-6:                # the rest of the mouth: the same line, broken
++        while y + GIVE_DASH <= a['hl'] + 1e-6:                # the rest of the mouth: the same line, broken
+             out.quad('paint', at(y), at(y + GIVE_DASH), at(y + GIVE_DASH) + t, at(y) + t); y += 2 * GIVE_DASH
+ 
+ def decks(edges):
+@@ -366,7 +405,7 @@
+             over = nd[j] + nd[j + 1] - np.linalg.norm(pts[j + 1] - pts[j])
+             if over > worst: worst, at = over, (j + 1 if j == 0 else j if j + 1 == len(pts) - 1 else (j if nd[j] > nd[j + 1] else j + 1))
+         if at is None: break
+-        if max(ws[at - 1], ws[at]) > NARROW + 0.01:          # first try the street narrower there: its width is usually a guess
++        if max(ws[at - 1], ws[at]) > NARROW + 0.01 and not e.get('kerbs_given'):          # first try the street narrower there: its width is usually a guess
+             ws[at - 1], ws[at] = min(ws[at - 1], NARROW), min(ws[at], NARROW); e['narrowed'] = True; continue
+         e['dropped'].append(('no room for the corner', pts[at])); del pts[at]; del ws[at]; del lv[at]
+     e['pts'], e['w'], e['lv'] = tidy(np.array(pts), ws, lv)
+@@ -383,13 +422,15 @@
+         z = min(TAPER / 2, L / 4); wf = np.where(fine <= z, w0, np.where(fine >= L - z, w1, wf))
+         k = max(1, int(2 * z)) | 1; wf = np.convolve(np.pad(wf, k // 2, 'edge'), np.ones(k) / k, 'valid')[:len(fine)]
+     half = lambda s: float(np.interp(s, fine, wf)) / 2
++    d0, d1 = e.get('shift', (0.0, 0.0))                     # how far the kerbs' middle lies left of the line, at each end
++    hl = lambda s: half(s) + d0 + (d1 - d0) * s / max(L, 1e-6); hr = lambda s: 2 * half(s) - hl(s)
+     xs = [(*e['start'], rot(unit(pts[1] - pts[0])))]
+     def straight(A, sa, B):                                  # stations along a straight wherever the width is changing
+         d = np.linalg.norm(B - A)
+-        if d < 1e-6 or abs(half(sa) - half(sa + d)) < 0.01: return
++        if d < 1e-6 or abs(half(sa) - half(sa + d)) < 0.01 and abs(hl(sa) - hl(sa + d)) < 0.01: return
+         u = (B - A) / d
+         for x in np.arange(5.0, d - 2.5, 5.0):
+-            p = A + u * x; h = half(sa + x); xs.append((p + rot(u) * h, p - rot(u) * h, rot(u)))
++            p = A + u * x; xs.append((p + rot(u) * hl(sa + x), p - rot(u) * hr(sa + x), rot(u)))
+         n['tapers'] += 1
+     A, sa = pts[0], 0.0; nd = needs(pts, ws, e['used'])
+     for i in range(1, len(pts) - 1):
+@@ -397,17 +438,16 @@
+         la, lc = np.linalg.norm(b - a), np.linalg.norm(c - b); th = turn(u, v)
+         if abs(th) < STRAIGHT: continue                      # only a change of width or level: no piece of its own
+         la = min(la - nd[i - 1], la if i == 1 else la / 2); lc = min(lc - nd[i + 1], lc if i == len(pts) - 2 else lc / 2)    # what its neighbours leave
+-        t = max(0.0, min(CUT, la, lc)); R = t / math.tan(abs(th) / 2); h = half(S[i])
++        t = max(0.0, min(CUT, la, lc)); R = t / math.tan(abs(th) / 2); h = hl(S[i]) if th > 0 else hr(S[i])
+         if R < h + INNER:                                    # too tight for an arc: a sharp corner at the node, both kerbs mitred
+             m = unit(rot(u) + rot(v)); k = min(1 / math.cos(th / 2), 2.5); straight(A, sa, b)
+-            xs.append((b + m * h * k, b - m * h * k, m)); n['mitres'] += 1; A, sa = b, S[i]; continue
++            xs.append((b + m * hl(S[i]) * k, b - m * hr(S[i]) * k, m)); n['mitres'] += 1; A, sa = b, S[i]; continue
+         p0, p2 = b - u * t, b + v * t; straight(A, sa, p0)
+         sg = 1 if th > 0 else -1; C = p0 + sg * rot(u) * R   # bend: centre C, radius R
+         k = max(1, math.ceil(abs(th) / math.radians(BEND_STEP))); a0 = math.atan2(*(p0 - C)[::-1])
+         for j in range(k + 1):
+-            f = j / k; ang = a0 + th * f; r = np.array([math.cos(ang), math.sin(ang)]); h = half(S[i] - t + 2 * t * f)
+-            inner, outer = C + r * max(R - h, 0), C + r * (R + h)
+-            xs.append((inner, outer, -r) if sg > 0 else (outer, inner, r))
++            f = j / k; ang = a0 + th * f; r = np.array([math.cos(ang), math.sin(ang)]); sj = S[i] - t + 2 * t * f
++            xs.append((C + r * max(R - hl(sj), 0), C + r * (R + hr(sj)), -r) if sg > 0 else (C + r * (R + hl(sj)), C + r * max(R - hr(sj), 0), r))
+         n['bends'] += 1; A, sa = p2, S[i] + t
+     straight(A, sa, pts[-1])
+     xs.append((*e['finish'], rot(unit(pts[-1] - pts[-2]))))
+@@ -439,9 +479,9 @@
+         if dead:                                             # a real dead end: kerb and footpath across it
+             d = np.array([n[1], -n[0]]) * sign * F
+             out.wall(l, r); out.quad('footpath', l + n * FL, r - n * FR, r - n * FR + d, l + n * FL + d)
+-    w = min(e['w']); n = round((w - 2 * GUTTER) / LANE); offs = []          # lane lines: where each runs, left of the centre
++    w = min(e['w']); n = e.get('lanes') or round((w - 2 * GUTTER) / LANE); offs = []          # lane lines: where each runs, left of the centre
+     if e['cls'] <= 5 and w >= 5.5:
+-        if e['oneway']: offs = [-w / 2 + GUTTER + k * LANE for k in range(1, n)]
++        if e['oneway']: offs = [-w / 2 + GUTTER + k * (w - 2 * GUTTER) / n for k in range(1, n)]
+         else: offs = [0.0] + [sg * k * LANE for k in range(1, n // 2) for sg in (-1, 1)] if n >= 4 else [0.0]
+     for y in offs:
+         line = LineString([(l + r) / 2 + nn * y for l, r, nn in xs]); s = e['skip'][0]
+@@ -520,10 +560,64 @@
+         I += (idx + len(V)).tolist(); V += [(float(x), KERB_H - 0.005, float(-y)) for x, y in v]
+     return V, I
+ 
++# ---- the features a contributor can change ----------------------------------------------------------------------------
++def arm_ids(e, deg, find, src, cx, cy, nums):
++    """Name each end of an edge that meets a junction by the OSM way under it, and give it its numbers: its bearing (which
++    turns the street's last stretch into the junction) and its street's lanes (which, with no width mapped, set its width)."""
++    e['arm'], e['shift'], e['name'] = [None, None], [0.0, 0.0], ''
++    for end in (0, 1):
++        p = e['pts']; node, nxt = (p[0], p[1]) if end == 0 else (p[-1], p[-2])
++        q = node + unit(nxt - node) * min(1.0, np.linalg.norm(nxt - node) / 2)
++        line, wid, name, ws = min(src, key=lambda s: s[0].distance(shapely.Point(q))); e['name'] = e['name'] or name; e['hsrc'] = ws[0]
++        if deg[key(node)] < 3: continue
++        jx, jy = np.array(find(key(node))) + (cx, cy); jid = f'j{jy / M_LAT + LAT0:.6f},{jx / M_LON + LON0:.6f}'
++        aid = e['arm'][end] = f"{jid}/w{wid}{'+' if line.project(shapely.Point(q)) > line.project(shapely.Point(node)) else '-'}"
++        d = unit(nxt - node); b0 = round(math.degrees(math.atan2(d[0], d[1])) % 360, 2); b = nums.num(aid, 'bearing', b0, 'osm:geometry')
++        if abs(b - b0) > 1e-6:
++            t = math.radians(b); u = np.array([math.sin(t), math.cos(t)]); k = 1 if end == 0 else len(p) - 2
++            if len(p) > 2: p = p.copy(); p[k] = node + u * np.linalg.norm(nxt - node)
++            else:                                            # one segment: bend it 40% of the way along, leaving the far end where it is
++                p = np.insert(p, k, node + u * 0.4 * np.linalg.norm(nxt - node), axis=0); e['w'].insert(0, e['w'][0]); e['lv'].insert(0, e['lv'][0])
++            e['pts'] = p
++        n = nums.num(aid, 'lanes', ws[1], ws[2])
++        if n != ws[1]:
++            e['lanes'] = n
++            if ws[0] != 'osm:width': e['w'] = [n * LANE + 2 * GUTTER] * len(e['w']); e['hsrc'] = 'lanes override'
++
++def kerbs(a, nums):
++    """An arm's kerbs, left and right of its line looking out of the junction: half the rules' width each side, unless this
++    arm or the other end of its street gives them. Given kerbs hold along the whole street."""
++    e, end = a['edge'], a['end']
++    def given(k):                                            # an override at end k, as (left, right) of the edge
++        if not e['arm'][k]: return (None, None)
++        l, r = nums.over.get(e['arm'][k] + '.kerb_left'), nums.over.get(e['arm'][k] + '.kerb_right')
++        return (l, r) if k == 0 else (r, l)
++    own, far, vals = given(end), given(1 - end), []
++    rule = {'was': round(float(a['h']), 3), 'was_from': a.get('hsrc', e['hsrc'])}
++    for side in (0, 1):
++        if own[side] is not None: vals.append((own[side], {'from': 'override', **rule}))
++        elif far[side] is not None: vals.append((far[side], {'from': f"override at {e['arm'][1 - end]}", **rule}))
++        else: vals.append((a['h'], {'from': rule['was_from']}))
++    (hl, sl), (hr, sr) = vals if end == 0 else vals[::-1]
++    nums.used[a['id'] + '.kerb_left'] = {'v': round(float(hl), 3), **sl}; nums.used[a['id'] + '.kerb_right'] = {'v': round(float(hr), 3), **sr}
++    a['hl'], a['hr'] = float(hl), float(hr); e['wend'][end] = hl + hr; e['shift'][end] = (hl - hr) / 2 * (1 if end == 0 else -1)
++    if any(x is not None for x in own + far): e['kerbs_given'] = True; e['w'] = [hl + hr] * len(e['w'])
++    nums.features[a['id']] = {'kind': 'arm', 'name': a['name'], 'o': a['o'].round(3).tolist(), 'd': a['d'].round(5).tolist(), 'hl': a['hl'], 'hr': a['hr']}
++
+ # ---- one case -------------------------------------------------------------------------------------------------------
+-def build(L, title, cx, cy, half, only=None):
++LAT0, LON0 = -33.8688, 151.2093                     # the bake's frame (shared/cities/sydney.json), for naming junctions
++M_LAT = 111132.954 - 559.822 * math.cos(2 * math.radians(LAT0)) + 1.175 * math.cos(4 * math.radians(LAT0))
++M_LON = 111412.84 * math.cos(math.radians(LAT0)) - 93.5 * math.cos(3 * math.radians(LAT0)) + 0.118 * math.cos(5 * math.radians(LAT0))
++
++def build(L, title, cx, cy, half, only=None, over=None):
++    """over: {'<feature>.<name>': value} replacing what the rules give. Features: a junction 'j<lat>,<lon>'; an arm, one
++    street's end at it, '<junction>/w<OSM way id><+ or ->' (+ where leaving the junction runs along the way); a corner,
++    '<arm>|w<way id><+ or ->' between an arm's left kerb and the next arm's right. Names: an arm's 'bearing' (degrees from
++    north), 'kerb_left' and 'kerb_right' (metres from its line, looking out of the junction; they hold along its street),
++    'lanes' and 'crossing' (none, signals, zebra); a corner's 'radius'."""
++    nums = Numbers(over)
+     clip = box(cx - half - 15, cy - half - 15, cx + half + 15, cy + half + 15)
+-    ways, osm = [], []
++    ways, osm, src = [], [], []
+     for r in L['road']:
+         if r[1] > 6 or r[4] or not r[0].intersects(clip) or (only and r[6] not in only): continue
+         if r[1] == 6 and (r[9] in ('parking_aisle', 'driveway') or not (r[9] == 'alley' or r[6]) or r[16][1].get('access') == 'private'): continue   # lanes and alleys, not driveways or car parks
+@@ -532,6 +626,7 @@
+             if part.geom_type != 'LineString' or part.length < 1: continue
+             c = np.array(part.coords) - (cx, cy)
+             ways.append((c, [width_of(r)] * (len(c) - 1), r[1], {'yes': 1, '-1': -1}.get(r[8], 0), [DECK * max(1, int(r[5]) if r[5].lstrip('-').isdigit() else 1) if r[3] else 0.0] * (len(c) - 1))); osm.append(np.round(c, 2).tolist())
++            src.append((LineString(c), r[16][0], r[6], width_src(r)))
+     world = (cx, cy); clip = box(-half - 15, -half - 15, half + 15, half + 15); inside = clip.buffer(-0.5)
+     edges, deg = network(ways, inside)
+     out = Out(); at = defaultdict(list)
+@@ -554,26 +649,33 @@
+                 if LineString([p[end], p[2 if end == 0 else -3]]).distance(shapely.Point(p[1 if end == 0 else -2])) > CLEAR_OFF: break    # a real bend: keep it
+                 e['dropped'].append(('near a junction', p[1 if end == 0 else -2])); del p[1 if end == 0 else -2]; del w[end]; del lv[end]
+             e['pts'], e['w'], e['lv'] = np.array(p), w, lv
++        arm_ids(e, deg, find, src, cx, cy, nums)
+         p = e['pts']; e['wend'] = [e['w'][0], e['w'][-1]]; e['foot'] = sides(e, edges); e['dead'] = [False, False]; e['used'] = [0.0, 0.0]; e['skip'] = [2.0, 2.0]; one = len(p) == 2
+         for end, (node, nxt, w) in enumerate(((p[0], p[1], e['w'][0]), (p[-1], p[-2], e['w'][-1]))):
+             d = unit(nxt - node); h = w / 2
+             if deg[key(node)] >= 3:
+-                at[find(key(node))].append({'o': node, 'd': d, 'footL': e['foot'][end], 'footR': e['foot'][1 - end], 'flow': e['flow'], 'h': h, 'room': np.linalg.norm(nxt - node) * (0.5 if one else 0.8), 'reach': LineString(p).length * (0.45 if deg[key(p[0])] >= 3 and deg[key(p[-1])] >= 3 else 0.9), 'edge': e, 'end': end, 'cls': e['cls'], 'oneway': e['oneway'], 'node': node})
+-            else:                                            # a dead end, or where the view cuts the street: a square end
+-                x = (node + rot(d) * h, node - rot(d) * h); e['start' if end == 0 else 'finish'] = x if end == 0 else x[::-1]
+-                e['dead'][end] = inside.contains(shapely.Point(node))
++                at[find(key(node))].append({'id': e['arm'][end], 'name': e['name'], 'o': node, 'd': d, 'footL': e['foot'][end], 'footR': e['foot'][1 - end], 'flow': e['flow'], 'h': h, 'room': np.linalg.norm(nxt - node) * (0.5 if one else 0.8), 'reach': LineString(p).length * (0.45 if deg[key(p[0])] >= 3 and deg[key(p[-1])] >= 3 else 0.9), 'edge': e, 'end': end, 'cls': e['cls'], 'oneway': e['oneway'], 'node': node})
++            else: e['dead'][end] = inside.contains(shapely.Point(node))     # a dead end, or where the view cuts the street
+     cores, juncs = [], []
+     signs = [np.array([x - cx, y - cy]) for x, y, kind, _ in L['sign'] if kind in ('stop', 'give_way') and abs(x - cx) < half + 40 and abs(y - cy) < half + 40]
+     signals = [np.array([x - cx, y - cy]) for x, y, kind, _ in L['sign'] if kind == 'traffic_signals' and abs(x - cx) < half + 40 and abs(y - cy) < half + 40]
+     for arms in at.values():
+         for i, a in enumerate(arms):                         # a road running straight through keeps one width across the junction:
+             for b in arms[i + 1:]:                           # the wider of its two arms, which the narrower then tapers to along its length
+-                if a['cls'] == b['cls'] and float(np.dot(a['d'], b['d'])) < -math.cos(OPPOSITE): a['h'] = b['h'] = max(a['h'], b['h'])
+-        for a in arms: a['edge']['wend'][a['end']] = 2 * a['h']
++                if a['cls'] == b['cls'] and float(np.dot(a['d'], b['d'])) < -math.cos(OPPOSITE) and a['h'] != b['h']: a['h'] = b['h'] = max(a['h'], b['h']); a['hsrc'] = b['hsrc'] = 'rule:through road keeps one width'
++        for a in arms: kerbs(a, nums)
+         node = np.mean([a['o'] for a in arms], axis=0); zj = max((H(a['o']) for a in arms), key=abs); out.zf = lambda p, zj=zj: zj
+-        cores.append(junction(node, arms, out))
++        jid = a['id'].split('/')[0]; nums.features[jid] = {'kind': 'junction', 'node': node.round(3).tolist(), 'arms': [a['id'] for a in arms]}
++        cores.append(junction(node, arms, out, nums, jid))
+         for a in arms: a['edge']['used'][a['end']] = a['used']; a['edge']['start' if a['end'] == 0 else 'finish'] = (a['L'], a['R']) if a['end'] == 0 else (a['R'], a['L'])
+-        sg = any(np.linalg.norm(q - a['o']) < SIGNAL_NEAR for q in signals for a in arms); hold(node, arms, out, sg, signs); juncs.append((node, sg))
++        sg = any(np.linalg.norm(q - a['o']) < SIGNAL_NEAR for q in signals for a in arms); hold(node, arms, out, sg, signs, nums); juncs.append((node, sg))
++    for e in edges:                                          # a square end, at a dead end or where the view cuts the street
++        p = e['pts']
++        for end, (node, nxt) in enumerate(((p[0], p[1]), (p[-1], p[-2]))):
++            if deg[key(node)] >= 3: continue
++            if e.get('kerbs_given'): e['shift'][end] = e['shift'][1 - end]      # the street holds its given kerbs to its end
++            d = unit(nxt - node); sh = e['shift'][end] * (1 if end == 0 else -1); hw = e['w'][0 if end == 0 else -1] / 2
++            x = (node + rot(d) * (hw + sh), node - rot(d) * (hw - sh)); e['start' if end == 0 else 'finish'] = x if end == 0 else x[::-1]
+     crossings(L, cx, cy, half + 15, edges, juncs, out)
+     for e in edges: edge(e, out)
+     out.zf = lambda p: 0.0
+@@ -604,7 +706,8 @@
+     n = out.n
+     note = f"{len(ways)} OSM ways → {len(edges)} edges, {n['junctions']} junctions · {n['quads']} quads ({n['bends']} bends, {n['mitres']} mitred corners, {n['tapers']} tapers), {n['returns']} kerb returns, {n['links']} footway links, {n['slivers']} slivers paved, {n['uncovered']} footpath pieces trimmed off road, {n['signalled']} signalled, {n['zebras']} zebras, {n['decks']} deck quads · {len(out.t['road'])} road triangles"
+     print(title, '|', note)
+-    return {'title': title, 'half': half, 'meshes': ms, 'kerbs': [np.round(np.concatenate(k[:2]), 2).tolist() for k in out.kerb], 'osm': osm, 'zone': [np.round(np.array(c + c[:1]), 2).tolist() for c in cores], 'note': note}
++    return {'title': title, 'half': half, 'meshes': ms, 'kerbs': [np.round(np.concatenate(k[:2]), 2).tolist() for k in out.kerb], 'osm': osm, 'zone': [np.round(np.array(c + c[:1]), 2).tolist() for c in cores], 'note': note,
++            'numbers': nums.used, 'built': nums.built, 'features': nums.features}
+ 
+ CASES = [('Straight · Hopetoun Street, Camperdown', -2942, -2645, 140, {'Hopetoun Street'}),
+          ('Curve · Longworth Avenue, Point Piper', 4114, 346, 110, {'Longworth Avenue'}),
