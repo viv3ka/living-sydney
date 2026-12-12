@@ -302,7 +302,9 @@ every 230 m.
   number.
 - **Cameras.** No image of a street is fetched, stored or analysed, including the cities' own cameras.
 - **Who people are.** Nothing shown or stored says anything about the age, sex or origin of the people in a place, beyond
-  drawing children near a school at the bell.
+  drawing children where children go (Viveka, 12 December 2026): children near a school at the bell; children under
+  five wherever children go; families with children in parks outside school hours and in the holidays; and a few
+  outliers in school hours (tourists, truants).
 
 ### Later parts
 
@@ -3728,7 +3730,13 @@ That is wave 3's W, people at rest and on the shore, named for once the first fo
 `local_7ea3c33d-1417-4c3c-a6d2-a677c1559bee` (branch from the plan branch at ed77e22) first writes
 `docs/active-travel/AT_REST_PLAN.md`: the data, the model, the drawing, the contract, the words, the first piece and
 the questions for Viveka. Then it builds the first piece, people at rest in parks by day and evening in both cities,
-and makes sheets against photographs. Whether families with children may be drawn in parks is hers to answer.
+and makes sheets against photographs.
+
+- **Children, Viveka's answer** (12 December 2026): "Children under 5 should be in all the places children go, and
+  families should have children in parks outside school hours, in holidays and a few outliers (tourists, truants
+  etc)". The rule under "What stays out" is amended to match. W draws it for people at rest. R draws the under-fives
+  among the walkers: in prams, carried, and walking beside an adult, on the streets, shops, parks and beaches families
+  go to. Sheets go to Viveka first.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
