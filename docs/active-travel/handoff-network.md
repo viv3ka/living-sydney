@@ -10091,3 +10091,84 @@ says whether a link's canopy was read from the city's own trees.
 **To M:** the network is city17, meta `v` **b7debc9c5f** (Sydney) and **8a33eef90a** (Melbourne), in
 `web/public/<city>/city17` in N's worktree. Section f is described in `docs/active-travel/walkability-features.md`, and
 `ptile.features_of` decodes it.
+
+## 12 December 2026, late: city18 baked from 4e7bacc (rule 1's dead ends joined across the road)
+
+**The bake.** city18 is city17 with one change, ONE_ACROSS (4e7bacc, on). Where rule 1 drops a side tagged
+`sidewalk=no` and a path, driveway or corner reaching it would be left a dead end, and no join can be laid on its own
+side, the dead end is joined across the road to the footpath beyond. The join is an unmarked crossing (src `y`), laid
+by rule 3's `across_joiner`. In city17 such a side was kept. Both cities are baked from `git archive 4e7bacc` on
+city16's state, into a copy of city17 at `web/public/<city>/city18`, under nice. Nothing is pushed, pinned, packed or
+uploaded, and nothing in `web/public` is committed.
+
+| city | city17 (meta `v`) | city18 (meta `v`) | time | peak memory |
+|---|---|---|---|---|
+| Sydney | b7debc9c5f | **0ab8bdfb53** | 47 min 32 s | 18.4 GB |
+| Melbourne | 8a33eef90a | **e1ec7cc436** | 71 min 44 s | 20.9 GB |
+
+**Checks.**
+- **compare_city against city17:** only `p/` (259 tiles in Sydney, 162 in Melbourne) and `meta.json`'s `v` differ.
+  `stations.json`, `corridors.json` and every other file have the same bytes.
+- **The page with the new tiles:** `readPTile` and `people-plan.ts` read every tile the same with and without section
+  f, and none threw. Sydney: 4,364 tiles, 2,316,092 links. Melbourne: 3,769 tiles, 3,829,507 links.
+- **Tests:** from a full `git archive 4e7bacc`, the bake's tests pass: 457, with 1 skipped as before. Five of them are
+  rule 1's across joins (`test_one_sided.py`).
+- **The other rules are unchanged:** rules 2 to 5, the medians and f's road beside match city17's figures to within a
+  few links (rule 2 within 1.5 m: 2,640 and 804 people-km; f names the main road's class for 97–99% of footpaths in
+  both cities).
+
+### Rule 1 on city18
+
+People-km a weekday on edges tagged `sidewalk=no` with a footpath on the other side, measured as before (`cw37`):
+
+| city | live (bake28) | city17 | city18 | moved, city18 | forecast |
+|---|---|---|---|---|---|
+| Sydney | 47,987 | 38,547 | 32,317 | **15,670 (33%)** | 48,000 |
+| Melbourne | 11,513 | 8,033 | 6,519 | **4,994 (43%)** | 11,500 |
+
+Rule 1's report:
+
+| city | sides tested | dropped | kept: a dead end | kept: a longer walk | kept: a stop on it |
+|---|---|---|---|---|---|
+| Sydney, city17 | 2,175 | 642 (78.6 km) | 968 (181 km) | 454 (86 km) | 111 (41 km) |
+| Sydney, city18 | 2,175 | 1,031 (131.4 km) | 185 (31 km) | 844 (184 km) | 111 (41 km) |
+| Melbourne, city17 | 955 | 349 (47.4 km) | 392 (67 km) | 186 (36 km) | 28 (14 km) |
+| Melbourne, city18 | 955 | 509 (66.8 km) | 97 (19 km) | 321 (64 km) | 28 (14 km) |
+
+So the across joins did what they were for: sides kept for a dead end fell by four fifths. But half the sides they
+freed are now kept by the next guard, a longer walk. This guard keeps a side where, without it, a walk from one of its
+nodes to any node within BESIDE_REACH (250 m) lengthens by more than BESIDE_DETOUR (30 m).
+
+Where rule 1's remaining people-km lie, by why their way's sides were kept (`worst18b.py`):
+
+| why kept | Sydney | Melbourne |
+|---|---|---|
+| a longer walk: beyond the search (longer than 280 m without it) | 15,912 | 2,598 |
+| a longer walk: 30 to 60 m longer | 5,410 | 1,320 |
+| a longer walk: over 60 m longer | 1,126 | 338 |
+| a station, stop or wharf on it | 5,221 | 969 |
+| a dead end | 4,392 | 1,234 |
+| not tested, or dropped | 256 | 60 |
+| **all** | **32,317** | **6,519** |
+
+**What the longer walks are.** I traced the CBD box's kept sides with an instrumented copy of 4e7bacc (in N's scratch
+folder, not committed). The walks are real detours, not a fault in the search. A side tagged `no` often carries the
+only link between two pieces of the network on its side of the road: a lane's mouth and a path, say. The footpath
+opposite reaches them only by way of the next junction's crossings. For example:
+- Day Street (w196473786, secondary, `sidewalk:left=no`): two nodes 5 m apart become 167 m apart.
+- Darling Drive (w289960252, tertiary): a walk of 205 m becomes 340 m.
+- Cleveland Street (w1388130647, primary): a walk of 35 m becomes 110 m.
+- Gallimore Avenue, Pyrmont (w16362345): a node 166 m away is no longer reached within the search.
+
+ONE_ACROSS joins only a node left a dead end. These nodes are not dead ends: they keep another link, but they lose
+their short way to the rest of the network.
+
+**The next mend (not made): rule 1 crossing where the walk lengthens.** Where dropping a side lengthens a walk beyond
+BESIDE_DETOUR, lay a crossing from the node at the walk's start across the road to the footpath opposite, as ONE_ACROSS
+does for a dead end, and measure again. Keep the side only where no crossing can be laid, or where the walk still
+lengthens. Real walkers on a side with no footpath cross where they need to, so this is the closer model. It could
+take most of the 15,900 people-km beyond the search in Sydney and the 2,600 in Melbourne, and some of the 30-to-60 m
+band. The sides kept for a stop on them stay kept, by design.
+
+**To M:** the network is now city18, meta `v` **0ab8bdfb53** (Sydney) and **e1ec7cc436** (Melbourne), in
+`web/public/<city>/city18` in N's worktree. Section f is as in city17.
