@@ -10,7 +10,9 @@ drawing and the panel. The sheets are in `docs/active-travel/sheets/rest/` and w
 | 1f34993, 57fb935 | the plan (`AT_REST_PLAN.md`); children, the calendar and the family group, after her answer |
 | 25be240 | people at rest in parks, end to end: `tools/bake/rest.py`, `web/src/engine/rest*.ts`, the tests |
 | 92186c3 | shade weighs less in placing; `--headroom`; the sheets and their scripts; the plan brought up to date; this note |
-| (this commit) | the orchestrator's three notes: W's figures in a file of its own and R's files as they were; Sydney's shares labelled borrowed and representative; a child plays only in sight of its group |
+| 07e7118 | the orchestrator's three notes: W's figures in a file of its own and R's files as they were; Sydney's shares labelled borrowed and representative; a child plays only in sight of its group |
+| b01097f, 6d18e65 | R's shared bodies merged (37ff970); children on, drawn from them; prams parked; rugs and lying shadows drawn from both sides |
+| (this commit) | shade: large lone trees in the bake, places where their shade falls in the warm hours and spares in it, the shade cast from the page's sun, shade or sun by the sun's height and the air; the bake three to four times faster where it tests water and off areas; the children and shade sheet |
 
 ## What a visitor would see
 
@@ -47,21 +49,31 @@ groups, kernel, calendar and the words' sources) and `meta.json`'s `tiles.s` and
 
 | | Melbourne | Sydney |
 |---|---|---|
-| parks with places | 10,313 | 7,230 |
-| places | 41,255 | 41,624 |
-| people the places hold | 82,808 | 82,976 |
-| `s` tiles | 2,365 (9.2 MB) | 1,965 (7.7 MB) |
-| `rest.json` | 6.3 kB (2.4 kB gzipped) | 5.7 kB (2.2 kB gzipped) |
-| time, whole city | 129 s | 373 s |
-| largest resident set (before the ways to play) | 4.8 GB | 3.4 GB |
+| parks with places | 10,313 | 7,224 |
+| places | 41,322 | 42,375 |
+| people the places hold | 82,827 | 84,596 |
+| places by a large lone tree | 33,687 | 38,568 |
+| spare places in a large lone tree's shade | 95,431 | 103,969 |
+| spares left out, in a tile with none of their park's places | 1,512 | 942 |
+| `s` tiles | 2,347 (2.85 MB, gzipped as served) | 1,969 (2.74 MB) |
+| `rest.json` | 10.3 kB (3.9 kB gzipped; the month-by-hour warm table) | 10.5 kB (3.8 kB gzipped) |
+| time, whole city | 176 s | 915 s |
+| largest resident set | 4.8 GB (before shade) | about 4.2 GB (seen with `ps` while placing) |
+
+The shade's suns, 77 in Sydney where there were 25, triple the work of `shade_share`. Two tests had been slow before:
+the distance to the water, now measured only within 25 m of it (`dwithin`) and with the prepared water first, as shapely
+uses it (0.03 s against 1.05 s for 50,000 points), and the off areas, now matched by their boxes and then each one
+prepared (a wood's outline can have thousands of corners; 0.47 s against 7.3 s for 60,000 points). Both give the same
+answers: a Melbourne bake with each change gave the same `s` tiles and `rest.json` to the byte as the one before it
+(598cc661b4 both times). Sydney without them stayed at its first 2,000 parks for over twenty minutes.
 
 The bake runs on a workstation, not the server. **The version:** `meta.v` becomes a hash of the version before the step
 (kept as `v0`), the `s` tiles and `rest.json`, so a page holding old files fetches the new ones; tiles are cached for a
 year by `?v=`. The bake's own formula for `v` (codec.py, paths.py) does not reproduce the live pins' versions, so I left
-it alone. Melbourne: v0 4c0c5a2616, v f4b1bd9870. Sydney: v0 66bff25d64, v e99a89c677.
+it alone. Melbourne: v0 4c0c5a2616, v 5a53a5a428. Sydney: v0 66bff25d64, v 303e6e87dc.
 
 **Nothing else changed.** `tools/bake/compare_city.py`, the live cities (clones of Sydney 66bff25d64 and Melbourne
-4c0c5a2616) against the whole-city bakes: every `b`, `f`, `g`, `l`, `m`, `p` and `t` tile the same bytes (Melbourne
+4c0c5a2616) against the whole-city bakes (Sydney 303e6e87dc, Melbourne 5a53a5a428): every `b`, `f`, `g`, `l`, `m`, `p` and `t` tile the same bytes (Melbourne
 3,406, 250, 3,580, 248, 3,406, 3,769 and 3,511; Sydney 3,619, 363, 5,233, 271, 3,619, 4,364 and 5,014), every other file
 the same but `meta.json`, which differs in `rest`, `v`, `v0` and `tiles.s` alone, and the new `s/` and `rest.json`.
 
@@ -158,6 +170,78 @@ change the same lines. R's shared bodies (37ff970) are merged here (b01097f), an
   in `school-days.json` (`bells.survey`). Melbourne's are `estimated`; the groups, the headroom and the gap are `assumed`,
   and the school-age share in school hours is Viveka's `decision`.
 
+## Shade
+
+The orchestrating session passed on Viveka's rule on 12 December: "On hot days (pretty much three seasons out of four,
+in Australia), people prefer to sit in the shade of a large tree (though not usually in a forest)". `AT_REST_PLAN.md`,
+"Shade", has the rule, the thresholds and their sources; in short:
+
+- **The bake** (`rest.py` `lone_trees`, the constants by `BIG_H`) marks the large lone trees among the baked `t` trees:
+  10 m or taller, no more than two other trees within 15 m, and outside OSM's woods, scrub, heath and forest. A first
+  try, four within 10 m, passed 1.33 million of Melbourne's 1.59 million tall trees: a closed canopy of big crowns has
+  as few neighbours that near as a row does. Places gather where a tree's shade falls when people want it (`sun_ways`,
+  `shade_share`: weight 25 times the share of the warm hours that a spot is in shade, each month's middle day at each
+  clock hour with the sun 20° up or more, weighed by that hour's share of days at 26 °C or warmer in `rest-climate.json`;
+  24 more candidates round each tree; 3.5 m between places in shade), in place of the old 0.8 under any crown. Before
+  the weighing, the suns were 9 am to 5 pm by the sun on three warm days, all alike; weighing them alone moved the
+  share of places in shade at 3 pm from 6% to 7% on a test lawn, so it is there for its sense, not its effect.
+  The first try, all round each tree out to the crown and half the height, left fewer than one place in a hundred in
+  shade at 3 pm in Fitzroy Gardens, since the shade lies on one side only. Each place keeps its two nearest within the crown's radius and
+  1.5 times the height: new sections `r` (the trees) and `w` (each place's two). A crown's radius is half its measured
+  width where the `t` tile has one (its `c` section; 1,463 of 3,123 trees in tile 1_0 of Melbourne), else 0.37 of the
+  height and at most 6.4 m. The `q`, `k`, `z` and `u` sections are as they were in layout.
+- **Spare places** (`rest.py` `SPARE`, `SPARE_SH`; section `x`). The first Sydney sheet showed the Domain on a 31 °C
+  afternoon with none of its 22 people in shade, a group lying in the sun two metres from a shadow: its 27 places sit by
+  trees of 10 to 15 m with no measured crown (radius 3.7 to 5.6 m), whose 3 pm shadows are small patches 6 m east of
+  the trunks, and no place lay in one. The cause is the count: a park's places are about 1.6 times its busiest hour's
+  groups, and a shadow at one hour covers a tenth or so of the ground it sweeps. So the bake now adds up to three times
+  as many spares round the large lone trees, outside the park's people (`z` 4-5), with draws of their own so the places
+  are as they were. On a test lawn of forty 10 to 15 m trees (27 places): people in shade at 11 am, 3 pm and 5:30 pm in
+  December, 76%, 84% and 65%; twelve big trees for 60 places, about half, the shade scarce for so many. Drawn by the
+  shade's weight (the first try), the spares gathered where the early afternoon's shadows overlap: 90% at 3 pm but 10%
+  at 5:30 pm, none of them in the long shadows; drawn evenly where the shade lies 3% or more of the warm hours, they
+  cover the day. The page (`tileNow`) counts a spare only while people seek shade and fills it only in shade now;
+  `shadeSplit` takes the places in the sun apart from those in shade, since with spares the two can pass one.
+- **The page** (`rest-plan.ts` `shadeOf`, `shadeSplit`, `shadeWanted`; `rest.ts` passes `U.uSunDir` and the clock's
+  weather) casts each crown's shadow from the sun it lights the map with and fills a park's places in shade twelve
+  times as readily as those in the sun, or a twelfth as readily, with as many people either way. The crown's shadow
+  (`CROWN`: centred at 0.8 of the height, a quarter of it deep, 0.7 of the radius wide) is fitted by eye to the drawn
+  shadows of two trees, Edinburgh Gardens' 17.5 m and Fitzroy Gardens' 21 m, at full quality, by drawing the ellipses
+  over the page; my first guess, 0.65 of the height and the whole radius, put a rug group in shade that the map drew in
+  the sun. At odds of four, the first try, only 8 of Fitzroy's 53 people sat in shade at 31 °C.
+- **A weak device** draws only some of a tile's trees (`tiles.ts`, by quality: my browser pane, at its lowest tier,
+  drew 1,924 of 3,123 in one tile), so a group there may sit in the shade of a tree it does not draw. A group never moves; the
+  places in shade change with the sun. `Person.shade` and the tile's `shade` array mark who is in shade, for the sheets.
+- **When:** the shade with the sun 35° up or more (the clear-sky UV index 3) or the air 26 °C or warmer (Klemm et al.
+  2017); the sun otherwise; the open under an overcast sky (seven eighths). The live reading's temperature when the
+  clock is at now; otherwise the month's share of warm hours at that hour, from `shared/movement/<id>/rest-climate.json`
+  (`tools/bake/rest_climate.py`: Open-Meteo's Historical Weather API, ERA5, CC BY 4.0, 2016 to 2025, the city's centre).
+  rest.json carries it all in `shade`, and `parameters.shade` says what each number rests on.
+- **Sources read:** Klemm's thesis (Wageningen 2018, doi:10.18174/453958), chapter 3 in full, for the 26 °C; the Cancer
+  Council's "UV Index" page for the index 3; McKenzie's NIWA note (2026), Figure 2, for the 35°, read from the curve.
+  A formula for the UV index from the sun's height that I knew of but could not find written down is not used.
+
+**The children and shade sheet**, `docs/active-travel/sheets/rest/kids/index.html` (Sydney 303e6e87dc, Melbourne
+5a53a5a428): seven parks on a 31 °C December afternoon beside a 15 °C July one, aimed alike, and a family. Made by
+`tools/dev/rest-kids-sheet.mjs` and `tools/dev/rest-kids-page.py`; each park's large lone trees counted by
+`tools/dev/rest-park-trees.py`. The sheet's window is on someone's screen, so its page ignores keys, the wheel and the
+pointer: before that, now and then a shot kept the camera of the one before it. And it draws every tree, so that a group
+in shade sits in a drawn tree's shade (at the window's own quality, one family sat on bright lawn, in the shade of a
+tree not drawn). In each park, of the people shown near where the camera looks:
+
+| Park | Large lone trees | Their crowns over | Hot afternoon: in shade | Cool afternoon: in shade |
+|---|---|---|---|---|
+| The Domain | 77 in 7.9 ha | 6% | 10 of 13 | 0 of 15 |
+| Bondi Park | 21 in 3.2 ha | 4% | 17 of 23 | 0 of 16 |
+| Hyde Park | 190 in 16 ha | 34% | 73 of 79 | 0 of 59 |
+| Prince Alfred Park | 55 in 7.3 ha | 23% | 25 of 25 | 0 of 33 |
+| Fitzroy Gardens | 128 in 26 ha (887 as tall) | 4.5% | 45 of 50 | 0 of 54 |
+| Birrarung Marr | 15 in 7.6 ha | 1.5% | 8 of 14 | 0 of 10 |
+| Edinburgh Gardens | 171 in 17 ha | 12% | 35 of 37 | 0 of 40 |
+
+By the trees the map has, Bondi Park is not short of shade: 21 large lone trees in 3.2 ha. The park with few is
+Birrarung Marr, and there more sit in the sun. No one sits under a shelter: shelters are not modelled.
+
 ## Touches to others' files
 
 None in R's: `people-gl.ts` and `figures.ts` are as the plan branch has them, and `git merge-tree` of this branch with R's
@@ -165,16 +249,18 @@ None in R's: `people-gl.ts` and `figures.ts` are as the plan branch has them, an
 
 - `web/src/engine/tiles.ts`: `s` tiles fetched within the people's reach, decoded into `Rest`, dropped when evicted.
 - `web/src/main.ts`: the module loaded with the people module where `meta.json` lists `s` tiles and `rest`; the click
-  tries people at rest after the walkers; a park's panel reuses the link's `{t:'link'}` selection, with keys `s…`.
+  tries people at rest after the walkers; a park's panel reuses the link's `{t:'link'}` selection, with keys `s…`; the
+  rest layer reads the clock's weather (`rest.weather`).
 
 ## What I verified
 
-- `npx tsc --noEmit` clean; `npx vitest run`: 41 files, 645 tests pass (165 skipped, as before); `tests/rest.test.ts` 16;
-  `tools/bake/tests/test_rest.py` 11 with the bake's venv (skipped without numpy, shapely and scipy).
-- The builds of both cities. The main bundle grows by 1,008 bytes (798,958 to 799,966, Melbourne); the module is a chunk
-  of its own, 18,726 bytes, fetched only where `s` tiles exist.
+- `npx tsc --noEmit` clean; `npx vitest run`: 42 files, 665 tests pass (165 skipped, as before); `tests/rest.test.ts` 22;
+  `tools/bake/tests/test_rest.py` 15 with the bake's venv (skipped without numpy, shapely and scipy).
+- The builds of both cities. The main bundle grows by 1,036 bytes (798,958 to 799,994, Melbourne; Sydney 798,981); the
+  module is a chunk of its own, 22,526 bytes, fetched only where `s` tiles exist. The build is one city's at a time
+  (`CITY=melbourne`), and a running server keeps the page it started with: rebuild both and restart before a sheet.
 - The page under node 22's 640 MB heap (`NODE_OPTIONS=--max-old-space-size=640`), both cities, on ports 8820 and 8821:
-  the server serves `s` tiles as files and holds none; the page keeps about 0.1 MB for 13 tiles.
+  the server serves `s` tiles and `rest.json` as files and holds none; `rest-climate.json` is the bake's alone.
 - In the page: the figures at 12 to 60 m, the panel's words on a click, the groups clear of paths after REACH.
 
 ## After the first piece

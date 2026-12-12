@@ -1,6 +1,6 @@
 // People at rest in parks (docs/active-travel/AT_REST_PLAN.md): the page's model and groups (web/src/engine/rest-plan.ts).
 import { describe, expect, it } from 'vitest';
-import { BASES, KIND, POSE, about, calendar, childChance, describePark, fillOf, group, localIn, peopleIn, readSTile, restMoment, rhythmAt, sunTimes, tileNow, WAYS, type Person, type RestFile, type RestMoment, type Rug } from '../web/src/engine/rest-plan.ts';
+import { BASES, KIND, POSE, about, calendar, childChance, describePark, fillOf, group, localIn, peopleIn, readSTile, restMoment, rhythmAt, shadeOf, shadeSplit, shadeWanted, sunTimes, tileNow, WAYS, type Person, type RestTile, type Shade, type RestFile, type RestMoment, type Rug } from '../web/src/engine/rest-plan.ts';
 import { BODIES } from '../web/src/engine/figures.ts';
 
 const flat = (v: number) => Array.from({ length: 96 }, () => v);
@@ -13,7 +13,7 @@ const FILE: RestFile = {
   terms: [['2026-10-05', '2026-12-18', ['2026-11-03']]], holidays: ['2026-12-25', '2026-12-26'],
   how: "From the homes and jobs within reach and Victoria's travel survey.",
 };
-const at = (o: Partial<RestMoment> = {}): RestMoment => ({ day: 'sunday', hour: 14, school: false, band: 'free', sun: [5.9, 20.7], rec: 1, ...o });
+const at = (o: Partial<RestMoment> = {}): RestMoment => ({ day: 'sunday', hour: 14, school: false, band: 'free', sun: [5.9, 20.7], rec: 1, shade: 0, sunDir: null, ...o });
 const code = (n: number) => Math.round(14 * Math.log2(1 + n));
 
 /** An s tile of `places` [east, south, size, rank, park, flags] in one or two parks. */
@@ -166,5 +166,73 @@ describe('people at rest: the figures', () => {
     const g = restGeometry(T); expect(g.getAttribute('fig').count).toBe(REST_PARTS * 8); expect(g.getIndex()!.count).toBe(REST_PARTS * 36);
     const p = palette(); for (const n of ['cloth', 'legs', 'skin', 'hair', 'helmet', 'kidCloth', 'pram']) expect(p).toMatch(new RegExp(`^vec3 ${n}\\(`, 'm'));
     expect(() => palette('void main(){}')).toThrow();
+  });
+});
+
+describe('people at rest: shade', () => {
+  const S: Shade = { odds: 4, sunUp: 35, warmC: 26, overcast: 0.875, warm: Array.from({ length: 12 }, (_, m) => Array.from({ length: 24 }, (_, h) => (m === 0 && h >= 12 && h <= 17 ? 0.4 : 0))) };
+  it('seeks shade with the sun high or the air warm, the sun otherwise and overcast, neither at dusk', () => {
+    expect(shadeWanted(S, 60, null, 6, 12)).toBe(1);                       // the UV index over 3 whatever the air
+    expect(shadeWanted(S, 25, { tempC: 30, cloud: 0.2 }, 0, 18)).toBe(1);  // a hot evening
+    expect(shadeWanted(S, 25, { tempC: 17, cloud: 0.2 }, 6, 14)).toBe(-1); // a cool winter afternoon
+    expect(shadeWanted(S, 60, { tempC: 30, cloud: 0.95 }, 0, 14)).toBe(-1); // overcast: the open
+    expect(shadeWanted(S, 3, { tempC: 30, cloud: 0 }, 0, 20)).toBe(0);     // the sun behind the trees
+    expect(shadeWanted(S, 25, null, 0, 15)).toBeCloseTo(2 * 0.4 - 1, 9);   // no reading: January at 3 pm, two hours in five warm
+    expect(shadeWanted(undefined, 60, null, 0, 12)).toBe(0);              // a city baked before shade
+  });
+  // a tile with trees 20 m tall with crowns of 6.4 m (one at its centre unless given), and places all round them, each by its
+  // nearest tree, ranked in no order of place as the bake's
+  const tree = (places: [number, number][], cap = 2 * places.length, trees: [number, number][] = [[0, 0]]): RestTile => ({ tx: 0, ty: 0, cx: 500, cz: -500, n: places.length, q: new Int16Array(places.flatMap(([x, z]) => [x * 16, 0, z * 16, 0])),
+    k: new Uint8Array(places.flatMap((_, i) => [2, Math.floor((256 * (((i * 61) % places.length) + 0.5)) / places.length), 0, 0])), parks: [{ id: 1, name: 'P', kr: 1000, kj: 0, kind: 1, basis: 'estimated', source: 0, cap, area: 1e4 }],
+    r: new Int16Array(trees.flatMap(([x, z]) => [x * 16, z * 16, 6.4 * 16, 20 * 16])),
+    w: new Uint16Array(places.flatMap(([x, z]) => [1 + trees.reduce((b, [a, c], j) => (Math.hypot(x - a, z - c) < Math.hypot(x - trees[b][0], z - trees[b][1]) ? j : b), 0), 0])) });
+  it('finds the shade on the side away from the sun, longer the lower the sun', () => {
+    const e = 45 * (Math.PI / 180), nw: [number, number, number] = [-Math.cos(e) * Math.SQRT1_2, Math.sin(e), -Math.cos(e) * Math.SQRT1_2];   // the sun to the north-west
+    const t = tree([[9, 9], [-9, -9], [0, 0], [12, 12], [16, 16]]);
+    expect(shadeOf(t, 0, nw)).toBe(true);    // south-east of the trunk, by the shadow's middle (16 m off at 45 degrees)
+    expect(shadeOf(t, 1, nw)).toBe(false);   // on the sunny side
+    expect(shadeOf(t, 3, nw)).toBe(true);    // farther: the shadow is long
+    expect(shadeOf(t, 4, nw)).toBe(false);   // past its end
+    expect(shadeOf(t, 3, [0, 1, 0])).toBe(false);   // the sun overhead: the shade is under the crown alone
+    expect(shadeOf(t, 2, [0, 1, 0])).toBe(true);
+  });
+  it('fills the shade first when people seek it, the sun first when they seek the sun, as many people either way', () => {
+    for (const [f, s] of [[0.2, 0.25], [0.5, 0.5], [0.9, 0.3], [0.05, 0.9]] as [number, number][]) for (const b of [4, 0.25]) {
+      const [ps, pu] = shadeSplit(f, s, b); expect(s * ps + (1 - s) * pu).toBeCloseTo(f, 9);
+      expect(ps).toBeLessThanOrEqual(1); expect(pu).toBeLessThanOrEqual(1); if (b > 1) expect(ps).toBeGreaterThanOrEqual(pu); else expect(ps).toBeLessThanOrEqual(pu);
+    }
+    expect(shadeSplit(0.3, 0, 4)).toEqual([0.3, 0.3]);   // a park with no shade: its lawn fills as before
+    // with spares in shade, more places in shade than the park's places hold: still as many people
+    for (const [f, s, u] of [[0.4, 0.9, 0.85], [0.4, 0.3, 0.95], [0.8, 2.5, 0.7], [0.2, 1.2, 0]] as [number, number, number][]) {
+      const [ps, pu] = shadeSplit(f, s, 12, u); expect(s * ps + u * pu).toBeCloseTo(f, 9); expect(ps).toBeLessThanOrEqual(1); expect(ps).toBeGreaterThanOrEqual(pu);
+    }
+  });
+  it('moves a park\'s groups into the shade on a warm afternoon without changing how many there are', () => {
+    const places: [number, number][] = []; for (let x = -40; x <= 40; x += 5) for (let z = -40; z <= 40; z += 5) places.push([x, z]);
+    const t = tree(places, 30, [[-20, -20], [20, -20], [-20, 20], [20, 20]]), file = { ...FILE, shade: S }, dir: [number, number, number] = [-0.5, 0.75, -0.43];   // a park about a third full
+    const show = (shade: number) => tileNow(t, file, at({ day: 'sunday', hour: 14, shade, sunDir: dir }), false, null).people;
+    const inShade = (ps: Person[]) => ps.filter((p) => p.shade).length / ps.length;
+    const none = show(0), hot = show(1), cool = show(-1);
+    expect(Math.abs(hot.length - none.length)).toBeLessThan(none.length * 0.35 + 4); expect(Math.abs(cool.length - none.length)).toBeLessThan(none.length * 0.35 + 4);
+    expect(inShade(none)).toBeGreaterThan(0); expect(inShade(hot)).toBeGreaterThan(2 * inShade(none)); expect(inShade(cool)).toBeLessThan(inShade(none));
+  });
+  it('fills the spare places in shade only while people seek it, from the park\'s places in the sun', () => {
+    // a park's places on an open lawn, and round each of four trees spares, some in this hour's shadow and some not
+    const lawn: [number, number][] = []; for (let x = -40; x <= 40; x += 8) for (let z = -40; z <= 40; z += 8) lawn.push([x, z]);
+    const trees: [number, number][] = [[-60, -60], [60, -60], [-60, 60], [60, 60]], dir: [number, number, number] = [-0.5, 0.75, -0.43];
+    const ring: [number, number][] = trees.flatMap(([a, c]) => [[a + 10, c + 9], [a + 12, c + 10], [a + 9, c + 11], [a - 8, c - 6], [a - 6, c - 9]] as [number, number][]);
+    const base = tree(lawn, 2 * lawn.length, trees), spare = tree(ring, 2 * ring.length, trees), n = lawn.length + ring.length;
+    const join = <T extends Int16Array | Uint8Array | Uint16Array>(a: T, b: T, C: new (n: number) => T) => { const o = new C(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    const t: RestTile = { ...base, n, q: join(base.q, spare.q, Int16Array), k: join(base.k, spare.k, Uint8Array), w: join(base.w!, spare.w!, Uint16Array),
+      x: new Uint8Array(n).fill(1, lawn.length) };
+    const file = { ...FILE, shade: S }, show = (shade: number) => tileNow(t, file, at({ day: 'sunday', hour: 14, shade, sunDir: dir }), false, null).people;
+    expect(ring.filter((_, i) => shadeOf(t, lawn.length + i, dir)).length).toBeGreaterThan(5);   // spares in the shadow now
+    expect(lawn.filter((_, i) => shadeOf(t, i, dir)).length).toBe(0);                          // and none of the park's places
+    const none = show(0), hot = show(1), cool = show(-1), group = (p: Person) => Math.round(p.x * 4) + ',' + Math.round(p.z * 4);
+    expect(none.filter((p) => p.shade).length).toBe(0); expect(cool.filter((p) => p.shade).length).toBe(0);   // spares empty unless sought
+    expect(hot.filter((p) => p.shade).length).toBeGreaterThan(0);
+    const groups = (ps: Person[]) => new Set(ps.map(group)).size;   // about as many groups either way
+    expect(Math.abs(groups(hot) - groups(none))).toBeLessThan(groups(none) * 0.4 + 4);
+    expect(tileNow({ ...t, n: ring.length, q: spare.q, k: spare.k, w: spare.w, x: new Uint8Array(ring.length).fill(1) }, file, at({ day: 'sunday', hour: 14, shade: 1, sunDir: dir }), false, null).people).toHaveLength(0);   // a tile with spares and none of the park's places
   });
 });

@@ -102,9 +102,62 @@ water or cafés; Sydney's rhythm is Melbourne's.
 - **Places, not paths.** The bake lays **places** in each park: spots for a group of one to four, at least 5 m apart,
   each with a heading and a rank. Off water, roads, buildings, garden beds, pitches, playgrounds, car parks, steep
   ground (over 30%) and the walking links (half their width, at least 1.5 m, and the 2.2 m a group spreads), and clear of
-  tree trunks. The water's edge, the edges of lawns, a few metres off a path and shade under a crown rank first (shade
-  less than the rest: on a mild day the lawns in the sun are full, and the map is seen from above), so a quiet park is quiet where people
-  would actually sit. A park holds places for 1.6 times its busiest typical hour.
+  tree trunks. The water's edge, a seat, a few metres off a path and the ground round a large lone tree rank first, so
+  a quiet park is quiet where people would actually sit. A park holds places for 1.6 times its busiest typical hour.
+- **Shade** (Viveka, 12 December 2026: "On hot days (pretty much three seasons out of four, in Australia), people prefer
+  to sit in the shade of a large tree (though not usually in a forest)"). The bake marks the **large lone trees**: 10 m
+  tall or more, with no more than two other trees within 15 m, and outside the woods, scrub, heath and forest that
+  OpenStreetMap maps. A tree alone on a lawn passes, and one in a row whose trees stand 7.5 m apart or more; a grove or a
+  thicket does not. Of the trees 10 m or taller within 250 m of a park's middle, about half pass in the Domain and Hyde
+  Park, a fifth in Fitzroy Gardens among its avenues, and a quarter at Bondi and Birrarung Marr. Places gather where a
+  tree's shade falls when people want it: the sun on the middle day of each month at each hour of the clock where it
+  stands 20° up or more, each hour weighed by the share of its days at 26 °C or warmer (below). The shade sweeps a band
+  on the side away from the sun, and few spots in it are in shade for more than a third of those hours, so the band
+  holds many places, most of them empty at any hour, as under a real tree; there they stand 3.5 m apart instead of 5.
+  Each place keeps its two nearest within the crown's radius and one and a half times the height (the `r` and `w`
+  sections). The crown's radius is half the width the tree tile measures, where it does, as the map draws it; else
+  the one the map draws on average, 0.37 of the height and at most 6.4 m.
+
+  On the page each crown casts its shadow away from the sun the page lights the map with: an ellipse as wide as the
+  crown across the sun's way, and the longer the lower the sun. The crown is an ellipsoid centred at 0.8 of the tree's
+  height, a quarter of the height deep each way and 0.7 as wide as its radius, fitted by eye to the shadows the map
+  draws at full quality under two trees (`rest-plan.ts` `CROWN`): the map's crowns are clumps of leaves with sky between
+  them, and the dark of their shadows is narrower than the crown. A place within nine tenths of the ellipse is in shade.
+  Then the park's places in shade are twelve times as likely to hold their group as those in the sun when people seek
+  shade, and a twelfth as likely when they seek the sun; the park holds as many people either way. A group stays at its
+  place; which places are in shade changes with the hour. Where shade is scarce, the park keeps its people, in the sun.
+  By the map's trees that is Birrarung Marr (15 large lone trees in 7.6 ha, their crowns over 1.5% of it), where about
+  half sit in the sun on a hot afternoon, and not Bondi Park (21 in 3.2 ha, 4%). Shelters are not modelled.
+
+  **Spare places in the shade.** A park's places are about one and a half times the groups of its busiest typical hour,
+  and a tree's shadow at any one hour covers a tenth or so of the ground it sweeps, so on a hot afternoon few places lay
+  in shade: at 3 pm in December, none of the Domain's 27. The bake adds up to three times as many spare places round the
+  large lone trees, drawn evenly over the ground where the shade lies 3% or more of the warm hours (the `x` section). A
+  spare is not among the people the park's places hold. The page fills it only while people seek the shade and it is in
+  shade now, with people from the park's places in the sun, as many either way.
+
+  People seek the shade when **the sun stands 35° or more** or **the air is 26 °C or warmer**, and the sun otherwise; on
+  an overcast day (seven eighths of the sky) they sit in the open, and with the sun under 5° everything is in shade and
+  no place is preferred.
+  - **26 °C** is the tipping point Klemm, Van Hove, Lenzholzer and Kramer found among 11,048 resting visitors in two Dutch
+    parks in July 2013: below an air temperature of 26 °C (25.98 °C, at the weather service's reference stations) they
+    sat in the sun, above it in the shade ("Towards guidelines for designing parks of the future", *Urban Forestry &
+    Urban Greening* 21, 2017: 134–145; reprinted in Klemm's thesis, Wageningen 2018, doi:10.18174/453958).
+  - Air alone would make shade rare here: at 3 pm Sydney reaches 26 °C on two days in five in January, one in eight in
+    October and almost never from May to August. Viveka's "three seasons out of four" is the sun's strength. **35°** is where the clear-sky UV
+    index reaches 3 for a typical ozone column of 300 DU (McKenzie, NIWA, *Calculation of UVI for Smartphone Apps*,
+    2026, Figure 2, read from the curve). At 3 the Bureau of Meteorology issues sun protection times and the Cancer
+    Council's five steps apply, shade among them (cancer.org.au, "UV Index"). The midday sun stands under 35° from 27 May
+    to 18 July in Sydney and from 10 May to 5 August in Melbourne (Spencer's declination, worked out here): shade from
+    spring to autumn, the sun in winter and at the ends of a summer's day unless the air is warm.
+  - The temperature is the live reading when the clock is at now (the env `weather`, or the recorded one in playback).
+    Without one, the share of the hours at or over 26 °C in that month at that hour, from ten years of hourly air
+    temperatures at the city's centre (Open-Meteo's Historical Weather API, ERA5, CC BY 4.0; 2016–2025;
+    `shared/movement/<id>/rest-climate.json`, `tools/bake/rest_climate.py`), sets how far people lean to the shade:
+    the odds are 12^(2p − 1).
+  - The odds of twelve and the overcast sky's seven eighths are guesses, stated as such in `rest.json`'s `parameters`.
+  - A page on a weak device draws only some of each tile's trees (`tiles.ts`, by its quality), so there a group may sit
+    in the shade of a tree it does not draw. The places know their trees but not the order the tile draws them in.
 - **Who shows.** A place shows its group while its rank is under the park's fill now (`N / places' people`): the same
   people at the same spots for every visitor, as the walkers' hash is, with no memory.
 - **Poses.** Sitting (legs out, legs crossed, knees up), lying on the back or the front, standing, built of boxes as the
@@ -156,11 +209,15 @@ the model. No existing tile changes, `p` included.
 | `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground, bit 3 faces the water, side by side; bits 4 to 7 the way a child may play, 1 + k for 2πk/15, or 0 for none) |
 | `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; the people its places hold in every tile (uint16); its area in hundreds of m² (uint16) |
 | `u` | uint32 | each area's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches |
+| `r` | int16 × 4 | the large lone trees the tile's places sit by: east and south in sixteenths of a metre from the tile's origin, the crown's radius and the height, sixteenths |
+| `w` | uint16 × 2 | each place: its two nearest large lone trees within a tree's reach (the crown's radius and one and a half times the height), 1 + an index into `r`, or 0 |
+| `x` | uint8 | each place: 1 a spare place in a large lone tree's shade, filled only while people seek the shade and it is in shade now, 0 one of the park's places; written where the tile has a spare |
 
 The tile's head carries the areas' names. **`rest.json`** beside `movement.json`, named in `meta.json` as `rest`, holds
 the components' rhythms (96 quarter-hours for a weekday, a Saturday and a Sunday, people per resident or worker),
-`rest` shares, the children's shares by band of the day, the school terms and public holidays, the sources and the
-`how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`. Its `v` becomes a hash of the version before this
+`rest` shares, the children's shares by band of the day, the school terms and public holidays, the shade (its odds, the
+sun's height and the temperature from which people seek it, the overcast sky, and the share of warm hours by month and
+hour), the sources and the `how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`. Its `v` becomes a hash of the version before this
 step (kept as `v0`), the s tiles and rest.json, so that a page holding the old files fetches the new; the bake's own
 formula for `v` does not reproduce the live pins' versions, so the step does not recompute it.
 

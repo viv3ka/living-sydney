@@ -35,7 +35,8 @@ interface Buf { a: Float32Array[]; attrs: THREE.InstancedBufferAttribute[]; geos
 interface Tile {
   key: string; t: RestTile; meshes: { fig: THREE.Mesh; mark: THREE.Mesh; shadow: THREE.Mesh; rug: THREE.Mesh };
   people: Buf; rugs: Buf; shown: number; rugsShown: number;
-  /** each shown person's place in the map's frame and park, for a click */ at: Float32Array; park: Uint8Array;
+  /** each shown person's place in the map's frame and park, for a click, and whether their group is in a large lone tree's
+   *  shade (for the sheets) */ at: Float32Array; park: Uint8Array; shade: Uint8Array;
   /** each park's people now */ now: number[]; seen: number; vis: boolean; near: number; bytes: number;
 }
 /** What a click finds: the tile, the park, where. */
@@ -64,14 +65,23 @@ export class Rest {
   reading: Partial<MovementReading> | null = null;
   /** the clock's time; a still moment for the sheets, whatever the clock says */
   now = () => Date.now(); at: number | null = null;
+  /** the clock's weather (the live reading, or the recorded one in playback; main.ts sets it), and the sheets' own in place of it */
+  weather: () => { tempC?: number; cloud?: number } | null | undefined = () => null; sky: { tempC: number; cloud: number } | null = null;
   private lat: number; private lon: number; private ground: ((x: number, z: number) => number) | null;
-  private shownAt = 0; private readingSeen: unknown = undefined; private kidsSeen = KIDS; private m: RestMoment | null = null;
+  private shownAt = 0; private readingSeen: unknown = undefined; private kidsSeen = KIDS; private skySeen = ''; private m: RestMoment | null = null;
   constructor(o: RestOptions) { this.file = o.file; this.lat = o.lat; this.lon = o.lon; this.ground = o.ground ?? null; this.group.matrixAutoUpdate = false; }
 
   /** The moment the numbers are for. */
   moment(at = this.at ?? this.now()): RestMoment {
     const r = this.reading, until = (r as { until?: unknown } | null)?.until, live = r && !(typeof until === 'number' && at >= until) ? r : null;
-    return restMoment(this.file, localIn(at, D.timeZone), live, this.lat, this.lon);
+    const d = U.uSunDir.value;
+    return restMoment(this.file, localIn(at, D.timeZone), live, this.lat, this.lon, { dir: [d.x, d.y, d.z], weather: this.weatherNow() });
+  }
+  /** The weather that decides shade or sun: the sheets', else the clock's when it has a temperature, else none (the month's). */
+  private weatherNow(): { tempC: number; cloud: number } | null {
+    if (this.sky) return this.sky;
+    const w = this.at == null ? this.weather() : null;
+    return w && typeof w.tempC === 'number' ? { tempC: w.tempC, cloud: typeof w.cloud === 'number' ? w.cloud : 0 } : null;
   }
 
   /** An s tile's sections and head, as the worker decoded them: its meshes made and its people for now. Returns its bytes. */
@@ -81,7 +91,7 @@ export class Rest {
     const people = buffers(n, ['iP', 'iA', 'iB'], [FIG, QUAD, QUAD]), rb = buffers(rugs, ['iP', 'iA'], [QUAD]);
     const mk = (g: THREE.InstancedBufferGeometry, m: THREE.ShaderMaterial, order: number) => { const o = new T.Mesh(g, m); o.position.set(t.cx, 0, t.cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.frustumCulled = true; this.group.add(o); o.updateMatrixWorld(true); return o; };
     const meshes = { fig: mk(people.geos[0], M.fig, 8), mark: mk(people.geos[1], M.mark, 8), shadow: mk(people.geos[2], M.shadow, 3), rug: mk(rb.geos[0], M.rug, 2) };
-    const tile: Tile = { key, t, meshes, people, rugs: rb, shown: 0, rugsShown: 0, at: new Float32Array(n * 3), park: new Uint8Array(n), now: [], seen: -1, vis: false, near: Infinity, bytes: (n * 12 + rugs * 8) * 4 + t.n * 12 };
+    const tile: Tile = { key, t, meshes, people, rugs: rb, shown: 0, rugsShown: 0, at: new Float32Array(n * 3), park: new Uint8Array(n), shade: new Uint8Array(n), now: [], seen: -1, vis: false, near: Infinity, bytes: (n * 12 + rugs * 8) * 4 + t.n * 12 };
     this.tiles.set(key, tile); if (this.m) this.write(tile, this.m); return tile.bytes;
   }
   drop(key: string) {
@@ -100,7 +110,7 @@ export class Rest {
       P[o] = p.x - cx; P[o + 1] = p.y; P[o + 2] = p.z - cz; P[o + 3] = p.a;
       A[o] = p.pose; A[o + 1] = p.tall; A[o + 2] = p.h1; A[o + 3] = p.h2;
       B[o] = p.h3; B[o + 1] = (p.h1 * 7.31) % 1; B[o + 2] = p.kind; B[o + 3] = p.lamp;
-      t.at[i * 3] = p.x; t.at[i * 3 + 1] = p.y + 0.2 * p.tall; t.at[i * 3 + 2] = p.z; t.park[i] = p.park;
+      t.at[i * 3] = p.x; t.at[i * 3 + 1] = p.y + 0.2 * p.tall; t.at[i * 3 + 2] = p.z; t.park[i] = p.park; t.shade[i] = p.shade ? 1 : 0;
     }
     const r = Math.min(rugs.length, RP.length / 4);
     for (let i = 0; i < r; i++) { const g = rugs[i], o = i * 4; RP[o] = g.x - cx; RP[o + 1] = g.y; RP[o + 2] = g.z - cz; RP[o + 3] = g.a; RA[o] = g.len; RA[o + 1] = g.wid; RA[o + 2] = g.h; RA[o + 3] = g.lamp; }
@@ -114,8 +124,10 @@ export class Rest {
   update(cam: THREE.PerspectiveCamera, frame: number, quality: number, pxScale: number) {
     this.group.visible = this.on; if (!this.on) { this.m = null; return; }
     const clock = this.at ?? this.now(), r = this.reading;
-    if (!this.m || r !== this.readingSeen || this.kids !== this.kidsSeen || Math.abs(clock - this.shownAt) > 60e3) {
-      this.readingSeen = r; this.kidsSeen = this.kids; this.shownAt = clock; this.m = this.moment(clock);
+    // the sun's way to a degree and the weather's tenth of a degree: the shade changes with them
+    const d = U.uSunDir.value, w = this.weatherNow(), sky = `${Math.round(d.x * 60)},${Math.round(d.y * 60)},${Math.round(d.z * 60)},${w ? `${w.tempC.toFixed(1)},${w.cloud.toFixed(2)}` : ''}`;
+    if (!this.m || r !== this.readingSeen || this.kids !== this.kidsSeen || sky !== this.skySeen || Math.abs(clock - this.shownAt) > 60e3) {
+      this.readingSeen = r; this.kidsSeen = this.kids; this.skySeen = sky; this.shownAt = clock; this.m = this.moment(clock);
       for (const t of this.tiles.values()) this.write(t, this.m);
     }
     const reach = (300 * quality) / pxScale, far = (2200 * quality) / pxScale, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5, shadowTo = 3 * U.uFocusDist.value;

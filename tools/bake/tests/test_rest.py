@@ -1,7 +1,7 @@
 """rest (tools/bake/rest.py) lays places for people at rest in parks and writes s tiles. Needs numpy, shapely and scipy, so it
 runs with the bake's Python (.geo/venv/bin/python -m unittest discover -s tools/bake/tests) and is skipped by a Python without
 them."""
-import os, sys, math, tempfile, unittest
+import math, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 try:
     import numpy as np, shapely
@@ -91,6 +91,56 @@ class T(unittest.TestCase):
         s.assertTrue(got[0] > 0)                          # 4 m south of the road there is room to the south
         tight = R.play_ways(shapely.box(0, 0, 6, 6), np.array([[3.0, 3.0]]), None, np.random.default_rng(1))
         s.assertEqual(int(tight[0]), 0)                   # a park too small to play 10 m off: nowhere
+
+    def test_a_large_lone_tree_is_tall_on_a_lawn_and_not_in_a_wood(s):
+        TP = np.array([[0.0, 0.0], [100.0, 0.0], [200.0, 0.0], [300.0, 0.0]] + [[100.0 + dx, dy] for dx, dy in ((3, 0), (0, 3), (-3, 0), (0, -3), (5, 5))])
+        TH = np.array([18.0, 15.0, 6.0, 20.0] + [8.0] * 5)
+        wood = shapely.box(290, -10, 310, 10)
+        P, Rr, Hh = R.lone_trees(TP, TH, STRtree([wood]))
+        s.assertEqual(P.tolist(), [[0.0, 0.0]])                      # 100 is in a thicket, 200 is short, 300 is in the wood
+        s.assertAlmostEqual(float(Rr[0]), min(18 * 0.37, 6.4)); s.assertEqual(float(Hh[0]), 18.0)
+
+    WARM = [[0.0] * 24 for _ in range(12)]   # warm only on January afternoons, 1 to 5 pm by the clock, the most at 3
+    for h, v in ((13, 0.2), (14, 0.3), (15, 0.4), (16, 0.3), (17, 0.2)): WARM[0][h] = v
+
+    def test_the_suns_are_the_warm_hours_and_weighed_by_them(s):
+        suns, wt = R.sun_ways(-33.87, 151.21, 'Australia/Sydney', s.WARM)
+        s.assertEqual(len(suns), 5); s.assertEqual(sorted(wt.tolist()), [0.2, 0.2, 0.3, 0.3, 0.4])
+        s.assertLess(abs(suns[0, 0]), 0.05)                           # at 1 pm in January, about noon by the sun (daylight saving)
+        s.assertTrue((suns[1:, 0] < 0).all())                         # then in the west
+        s.assertTrue((np.diff(suns[:, 2]) < 0).all())                 # and sinking hour by hour
+        s.assertGreater(suns[0, 2], math.sin(math.radians(75)))       # high at a summer noon
+        s.assertGreater(suns[0, 1], 0)                                # and north of the zenith
+        none, _ = R.sun_ways(-33.87, 151.21, 'Australia/Sydney', [[0.0] * 24] * 12)
+        s.assertEqual(len(none), 0)
+
+    def test_the_shade_falls_away_from_the_sun_over_a_warm_day(s):
+        suns, wt = R.sun_ways(-33.87, 151.21, 'Australia/Sydney', s.WARM)
+        T = np.zeros((4, 2)); Rr = np.full(4, 6.0); Hh = np.full(4, 18.0)
+        P = np.array([[4.0, -1.0], [-8.0, 2.0], [14.0, -3.0], [0.0, 12.0]])   # a little east of it, west, far east and north
+        f = R.shade_share(P, T, Rr, Hh, suns, wt)
+        s.assertGreater(f[0], 0.0); s.assertEqual(f[1], 0.0); s.assertGreater(f[2], 0.0); s.assertEqual(f[3], 0.0)
+        s.assertGreater(f[0], f[2])                                   # nearer in, in shade longer
+        s.assertLess(f.max(), 1.0)                                    # the shade moves: no spot keeps it all afternoon
+        same = R.shade_share(P, T, Rr, Hh, suns, np.ones(len(wt)))
+        np.testing.assert_allclose(same, R.shade_share(P, T, Rr, Hh, suns))   # weighed alike, the plain share
+
+    def test_spare_places_lie_in_the_shade_and_leave_the_places_as_they_were(s):
+        from scipy.spatial import cKDTree
+        park = shapely.box(0, 0, 120, 120); T = np.array([[40.0, 40.0], [85.0, 80.0]]); Hh = np.array([18.0, 14.0]); Rr = np.minimum(0.37 * Hh, 6.4)
+        suns = R.sun_ways(-33.87, 151.21, 'Australia/Sydney', s.WARM)
+        def env():
+            e = s.place_env(park, trees=T.tolist())
+            return e | {'big': cKDTree(T), 'bigP': T, 'bigR': Rr, 'bigH': Hh, 'suns': suns, 'rng_play': np.random.default_rng(13), 'rng_spare': np.random.default_rng(17)}
+        plain = R.place(park, 10, np.random.default_rng(4), env())
+        sp = []; got = R.place(park, 10, np.random.default_rng(4), env(), sp)
+        s.assertEqual(got, plain)                                     # the spares take nothing from the places
+        s.assertGreater(len(sp), 0); s.assertLessEqual(len(sp), R.SPARE * 10)
+        S = np.array([(x, n) for x, n, *_ in sp]); d, j = cKDTree(T).query(S)
+        s.assertTrue((R.shade_share(S, T[j], Rr[j], Hh[j], *suns) >= R.SPARE_SH).all())   # each in a tree's warm-hour shade
+        A = np.array([(x, n) for x, n, *_ in got + sp]); D = np.hypot(A[:, None, 0] - A[None, :, 0], A[:, None, 1] - A[None, :, 1]) + np.eye(len(A)) * 1e9
+        s.assertGreaterEqual(float(D.min()), R.SHADE_GAP - 1e-9)
+        for x, n, hd, size, fl in sp: s.assertIn(size, (1, 2, 3, 4))
 
     def test_an_s_tile_round_trips_through_the_codec(s):
         q = np.array([[16, 320, -16, 8192], [-7990, 0, 7990, -32768]], '<i2'); k = np.array([[2 | (5 << 3), 12, 0, 1], [4, 255, 1, 6]], 'u1')

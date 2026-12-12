@@ -28,6 +28,14 @@ The `s` tile (one a square kilometre; a place belongs to the tile that holds it)
                  4-5 the people its places hold across every tile (uint16, little end first); 6-7 its area in hundreds of
                  square metres (uint16)
   u  uint32      each park's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches
+  r  int16 x 4   the large lone trees the tile's places sit by (lone_trees), each: east and south in sixteenths of a metre
+                 from the tile's origin (a tree may stand in the next tile), its crown's radius and its height, sixteenths
+  w  uint16 x 2  each place: its two nearest large lone trees within a tree's reach (its crown's radius and 1.5 times its height), as
+                 1 + an index into r, 0 for none; the page finds each tree's shade from the sun now (rest-plan.ts shadeOf)
+  x  uint8       each place: 1 a spare place in a large lone tree's shade, 0 one of the park's places. A spare is not in the
+                 people the park's places hold (z 4-5); the page fills it only while people seek the shade and it is in shade
+                 now, with people from the park's places in the sun, as many either way. Its rank orders the spares alone.
+                 Written where the tile has a spare; a tile holds no spare of a park none of whose places it holds
 
 and in the head, `names`: each park's name or null. A tile with no place is not written. The letters p, a and i are not
 used as sections (codec.py, ptile.py).
@@ -63,6 +71,34 @@ REST = {'Other recreational (eg. exercise)': 0.2, 'Walked the dog': 0.3, 'Recrea
 GROUPS = (0.35, 0.40, 0.15, 0.10)
 HEADROOM = 1.6          # a park holds places for this many times its busiest typical quarter-hour
 GAP = 5.0               # metres between places
+# a large lone tree, whose shade people at rest seek on a warm day (Viveka, 12 December 2026; AT_REST_PLAN.md, "Shade"): at
+# least BIG_H m tall, with no more than LONE_N other trees within LONE_R m, and not in a wood, scrub, heath or forest that
+# OpenStreetMap maps. A tree alone on a lawn passes, and one in a row whose trees stand 7.5 m apart or more; one in a grove
+# or a thicket does not (a grove of big crowns 12 m apart gives each tree four within 15 m). Of the trees 10 m or taller
+# within 250 m of a park's middle, about half pass in the Domain and Hyde Park, a fifth in Fitzroy Gardens and a quarter at
+# Bondi and Birrarung Marr. Its crown's radius is half the width the tree tile measures, where it does, as trees.ts draws
+# it; else the one trees.ts draws on average, 0.37 of its height and at most 6.4 m.
+BIG_H, LONE_R, LONE_N = 10.0, 15.0, 2
+# whether people at rest seek the shade or the sun now (rest-plan.ts shadeWanted): the shade while the sun is UV_SUN degrees
+# up or more, or the air is warmC or warmer (rest-climate.json; Klemm et al. 2017); the sun otherwise, and the open under an
+# overcast sky (cloud cover OVERCAST or more, seven eighths); neither with the sun below the trees. UV_SUN is where the clear-sky UV index
+# reaches 3 for a typical ozone column of 300 DU (McKenzie, NIWA, "Calculation of UVI for Smartphone Apps", 2026, Figure 2,
+# read from the curve), the index at which Australia's sun protection times begin and the Cancer Council's five steps,
+# shade among them, apply (cancer.org.au, "UV Index"). A place in shade is SHADE_ODDS times as likely to hold its group as
+# one in the sun when people seek shade, and as much less when they seek the sun: a guess, stated as one. At four, with about
+# one place in twenty in shade at 3 pm in Fitzroy Gardens, fewer than one in six of its people sat in shade on a 31 C day
+SHADE_ODDS, UV_SUN, OVERCAST = 12.0, 35.0, 0.875
+# a crown's shadow as the page casts it (rest-plan.ts CROWN): centred at this share of the tree's height, this share of the
+# crown's radius wide and this share of the height deep each way; a place is in it within SHADE_IN of the ellipse
+CROWN_AT, CROWN_R, CROWN_D, SHADE_IN = 0.8, 0.7, 0.25, 0.9
+SHADE_GAP = 3.5         # metres between two places in a tree's shade: groups sit closer under a tree than on a lawn
+# spare places in a large lone tree's shade, up to SPARE times a park's places, drawn evenly over the ground where the shade
+# lies SPARE_SH or more of the warm hours (sun_ways): a park's places are about one and a half times its busiest hour's
+# groups, and a tree's shadow at any one hour covers a tenth or so of the ground it sweeps over the warm hours, so without
+# spares a hot afternoon found few places in shade (the Domain, 3 pm in December: none of 27). Drawn by the shade's weight
+# instead, they gathered where the early afternoon's shadows overlap and none lay in the long shadows after 5 pm
+SPARE, SPARE_SH = 3, 0.03
+WOODS = {'natural=wood', 'natural=scrub', 'natural=heath', 'landuse=forest'}
 REACH = 2.2             # metres a group spreads from its place (a ring of four, one lying feet out): kept off a path, a road or a bed
 CIRCUITY = 1.3          # VISTA's distances are along the trip; the kernel's are straight
 PARKS = {('leisure', 'park'), ('leisure', 'garden'), ('leisure', 'dog_park'), ('landuse', 'recreation_ground'), ('landuse', 'village_green')}
@@ -102,6 +138,42 @@ def sun_times(lat, lon, doy, tz):
     la = math.radians(lat); ha = math.degrees(math.acos(math.cos(math.radians(90.833)) / (math.cos(la) * math.cos(dec)) - math.tan(la) * math.tan(dec)))
     noon = 720 - 4 * lon - eq + tz * 60
     return (noon - 4 * ha) / 60, (noon + 4 * ha) / 60
+
+
+def sun_ways(lat, lon, tz, warm):
+    """The ways to the sun (east, north, up) when people want shade, and how much each counts: on the middle day of each month,
+    at each hour of the clock where the sun stands 20 degrees or more, weighed by the share of that hour in that month at
+    26 C or warmer (warm, rest-climate.json's [month][hour] by the clock of time zone tz). The sun by Spencer's declination
+    and equation of time."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    la, out, wt = math.radians(lat), [], []
+    for m in range(12):
+        day = datetime(2026, m + 1, 15, 12, tzinfo=ZoneInfo(tz)); off = day.utcoffset().total_seconds() / 3600
+        g = 2 * math.pi * (day.timetuple().tm_yday - 1) / 365
+        dec = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g)
+               - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+        eot = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g)) / 60
+        for h in range(24):
+            w = warm[m][h] or 0.0
+            if w <= 0: continue
+            H = math.radians(15 * (h - off + lon / 15 + eot - 12))
+            e, n = -math.cos(dec) * math.sin(H), math.cos(la) * math.sin(dec) - math.sin(la) * math.cos(dec) * math.cos(H)
+            u = math.sin(la) * math.sin(dec) + math.cos(la) * math.cos(dec) * math.cos(H)
+            if u >= math.sin(math.radians(20)): out.append((e, n, u)); wt.append(w)
+    return np.array(out), np.array(wt)
+
+
+def shade_share(P, T, R, H, suns, wt=None):
+    """For each point P (east, north), the share of the sun's ways `suns` (weighed by wt) in which it is in the shadow of the
+    tree at T of crown radius R and height H (one tree to a point; arrays alike), as the page casts it (rest-plan.ts shadeOf)."""
+    if not len(P): return np.zeros(0)
+    e, n, u = suns[:, 0][None], suns[:, 1][None], suns[:, 2][None]; hl = np.hypot(e, n); ax, an = e / hl, n / hl
+    hc, r, c = (CROWN_AT * H)[:, None], (CROWN_R * R)[:, None], (CROWN_D * H)[:, None]
+    dx = P[:, :1] - (T[:, :1] - e / u * hc); dn = P[:, 1:] - (T[:, 1:] - n / u * hc)
+    along, across = dx * ax + dn * an, -dx * an + dn * ax; A = np.sqrt(r * r * u * u + c * c * (1 - u * u)) / u
+    inside = (along / A) ** 2 + (across / r) ** 2 <= SHADE_IN ** 2
+    return inside.mean(axis=1) if wt is None else inside @ wt / wt.sum()
 
 
 def sun_hour(hour, sun):
@@ -313,60 +385,110 @@ def p_links(city, tiles, park_tree):
     return np.concatenate(L), np.concatenate(W), np.concatenate(LIT)
 
 
-def t_trees(city, tiles):
-    """The baked trees of the tiles named: places (east, north) and heights in metres."""
+def t_trees(city, tiles, crowns=False):
+    """The baked trees of the tiles named: places (east, north) and heights in metres, and with `crowns` their crowns' widths
+    in metres where the tile measures them (its c section, half-metres), 0 where not."""
     from compare_city import decode
-    P, H = [], []
+    P, H, C = [], [], []
     for tx, ty in tiles:
         p = f'{city}/t/{tx}_{ty}.bin.gz'
         if not os.path.exists(p): continue
         _, s = decode(open(p, 'rb').read()); t = s['t'].astype('f8'); ox, on = tx * TILE + 500, ty * TILE + 500
         P.append(np.column_stack([ox + t[:, 0] / Q, on - t[:, 2] / Q])); H.append(t[:, 3] / 10)
-    return (np.concatenate(P), np.concatenate(H)) if P else (np.zeros((0, 2)), np.zeros(0))
+        C.append(s['c'].astype('f8').reshape(-1)[:len(t)] * 0.5 if 'c' in s else np.zeros(len(t)))
+    out = (np.concatenate(P), np.concatenate(H), np.concatenate(C)) if P else (np.zeros((0, 2)), np.zeros(0), np.zeros(0))
+    return out if crowns else out[:2]
 
 
-def place(g, need, rng, env):
+def lone_trees(TP, TH, woods, TC=None):
+    """The large lone trees among the baked trees TP (east, north) of heights TH and measured crowns' widths TC (0 for none),
+    outside the woods (an STRtree or None): their places, crowns' radii and heights."""
+    from scipy.spatial import cKDTree
+    big = np.flatnonzero(TH >= BIG_H)
+    if not len(big): return np.zeros((0, 2)), np.zeros(0), np.zeros(0)
+    n = np.array([len(x) - 1 for x in cKDTree(TP).query_ball_point(TP[big], LONE_R)]); ok = n <= LONE_N
+    if woods is not None: ok[woods.query(shapely.points(TP[big]), predicate='intersects')[0]] = False
+    sel = big[ok]; R = np.minimum(TH[sel] * 0.37, 6.4)
+    if TC is not None: R = np.where(TC[sel] > 0, TC[sel] / 2, R)   # a measured crown, as trees.ts draws it
+    return TP[sel], R, TH[sel]
+
+
+def place(g, need, rng, env, spares=None):
     """Up to `need` places in park g, best first: candidates in the park off everything no one sits on, each weighted by what
-    draws people (a crown's shade, a seat, the water, a path a few metres off), drawn in the order of those weights with
+    draws people (a large lone tree's shade, a seat, the water, a path a few metres off), drawn in the order of those weights with
     chance (Efraimidis and Spirakis's keys) and kept at least GAP apart. Returns [(x, n, heading, size, flags)], the flags as
-    the k section's byte 3."""
+    the k section's byte 3. Given a list `spares`, adds to it up to SPARE * need spare places in a large lone tree's shade,
+    drawn evenly among the rest where the shade lies SPARE_SH or more of the warm hours; their draws are env['rng_spare']'s,
+    so the places are as they would be without them."""
     x0, n0, x1, n1 = g.bounds; m = int(min(max(10 * need, 60), g.area / 3, 30000))
     shapely.prepare(g); P = np.zeros((0, 2))
     for _ in range(8):
         c = rng.uniform((x0, n0), (x1, n1), (max(m, 64) * 2, 2)); P = np.concatenate([P, c[shapely.contains_xy(g, c[:, 0], c[:, 1])]])
         if len(P) >= m: break
     P = P[:m]
+    big = env.get('big')
+    if big is not None:   # more to choose from round each large lone tree in the park, where its shade falls
+        near = big.query_ball_point([(x0 + x1) / 2, (n0 + n1) / 2], math.hypot(x1 - x0, n1 - n0) / 2 + 20)
+        if near:
+            near = np.array(near); near = rng.choice(near, 2000, replace=False) if len(near) > 2000 else near
+            R, H = env['bigR'][near], env['bigH'][near]; k = 24
+            a = rng.uniform(0, 2 * math.pi, (len(near), k)); d = np.sqrt(rng.random((len(near), k))) * (R + 1.2 * H)[:, None]
+            c = (env['bigP'][near][:, None, :] + np.stack([np.cos(a) * d, np.sin(a) * d], -1)).reshape(-1, 2)
+            P = np.concatenate([P, c[shapely.contains_xy(g, c[:, 0], c[:, 1])]])
     if not len(P): return []
     pts = shapely.points(P); bad = np.zeros(len(P), bool)
-    for tree in (env['off'], env['links']):
-        if tree is not None: bad[tree.query(pts, predicate='intersects')[0]] = True
+    if env['off'] is not None:   # by the boxes, then each area prepared (a wood's outline can have thousands of corners)
+        i, j = env['off'].query(pts)
+        if len(i): bad[i[shapely.intersects(env['off'].geometries[j], pts[i])]] = True
+    if env['links'] is not None: bad[env['links'].query(pts, predicate='intersects')[0]] = True
     if env['trees'] is not None: bad |= env['trees'].query(P, k=1)[0] < 0.9
     bad |= env['slope'](P[:, 0], P[:, 1]) > 0.3
     P, pts = P[~bad], pts[~bad]
     if not len(P): return []
-    w = np.ones(len(P)); fl = np.zeros(len(P), 'u1')
-    # shade draws people, though not all of them: lawns in the sun are full on a mild day, and the map is seen from above
-    if env['trees'] is not None: d, j = env['trees'].query(P, k=1); w += 0.8 * (d < env['crowns'][j] + 0.5)
+    w = np.ones(len(P)); fl = np.zeros(len(P), 'u1'); sh = np.zeros(len(P))
+    # a large lone tree's shade draws people on a warm day, and the shade goes round the tree with the sun: places where it
+    # falls in the warm hours (sun_ways), the more the longer it lies there; the page chooses among them by the sun now
+    # (rest-plan.ts). A lawn in the sun is full on a mild day, and the map is seen from above
+    if big is not None:
+        d, j = big.query(P, k=1); ok = d < env['bigR'][j] + 1.5 * env['bigH'][j]
+        sh[ok] = shade_share(P[ok], env['bigP'][j[ok]], env['bigR'][j[ok]], env['bigH'][j[ok]], *env['suns'])
+        # the shade sweeps a band on the side away from the sun, and few spots in it are in shade for more than a third of
+        # the warm hours: so many places there, most of them empty at any one hour, as under a real tree
+        w += 25.0 * sh
     if env['seats'] is not None: w += 1.0 * (env['seats'].query(P, k=1)[0] < 8)
     near = lambda tree, dist: np.isin(np.arange(len(P)), tree.query(pts, predicate='dwithin', distance=dist)[0]) if tree is not None else np.zeros(len(P), bool)
     fam = near(env['play'], 40.0); w += 0.3 * fam; fl |= np.where(fam, 4, 0).astype('u1')
     fl |= np.where(near(env['lit'], 20.0), 2, 0).astype('u1'); w += 0.6 * near(env['paths'], 12.0)
     dw = np.full(len(P), np.inf)
-    if env['water'] is not None: dw = shapely.distance(pts, env['water']); w += 0.8 * ((dw > 2) & (dw < 25))
-    order = np.argsort(-(rng.random(len(P)) ** (1 / w))); grid, keep = {}, []
-    for k in order:
+    if env['water'] is not None:   # the distance only where it is under 25 m, the one that counts (the water is prepared)
+        cl = shapely.dwithin(env['water'], pts, 25.0)   # the prepared one first, as shapely uses it
+        if cl.any(): dw[cl] = shapely.distance(pts[cl], env['water'])
+        w += 0.8 * ((dw > 2) & (dw < 25))
+    order = np.argsort(-(rng.random(len(P)) ** (1 / w))); grid, keep, spare, at = {}, [], [], 0
+    gap2 = lambda q, k: SHADE_GAP ** 2 if sh[q] > 0.1 and sh[k] > 0.1 else GAP * GAP
+    def fits(k):
         cx, cy = int(P[k, 0] // GAP), int(P[k, 1] // GAP)
-        if any((P[q, 0] - P[k, 0]) ** 2 + (P[q, 1] - P[k, 1]) ** 2 < GAP * GAP for ax in (-1, 0, 1) for ay in (-1, 0, 1) for q in grid.get((cx + ax, cy + ay), ())): continue
-        grid.setdefault((cx, cy), []).append(k); keep.append(k)
+        if any((P[q, 0] - P[k, 0]) ** 2 + (P[q, 1] - P[k, 1]) ** 2 < gap2(q, k) for ax in (-1, 0, 1) for ay in (-1, 0, 1) for q in grid.get((cx + ax, cy + ay), ())): return False
+        grid.setdefault((cx, cy), []).append(k); return True
+    for at, k in enumerate(order):
+        if fits(k): keep.append(k)
         if len(keep) >= need: break
-    C = np.array(keep); size = rng.choice(4, len(C), p=GROUPS) + 1; head = rng.uniform(-math.pi, math.pi, len(C))
-    wet = dw[C] < 25   # a group within 25 m of the water faces it
-    if wet.any():
-        e = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(pts[C][wet], env['water']), 1))
-        head[wet] = np.arctan2(e[:, 1] - P[C][wet][:, 1], e[:, 0] - P[C][wet][:, 0])
-    rug = (size >= 2) & (rng.random(len(C)) < 0.35); play = play_ways(g, P[C], env.get('barrier'), env.get('rng_play', rng))
-    return [(float(P[k, 0]), float(P[k, 1]), float(head[j]), int(size[j]), int(fl[k]) | (1 if rug[j] else 0) | (8 if wet[j] else 0) | (int(play[j]) << 4))
-            for j, k in enumerate(C)]
+    if spares is not None and big is not None:
+        for k in env['rng_spare'].permutation(order[at + 1:][sh[order[at + 1:]] >= SPARE_SH]):
+            if len(spare) >= SPARE * need: break
+            if fits(k): spare.append(k)
+
+    def groups(C, rng, play_rng):
+        size = rng.choice(4, len(C), p=GROUPS) + 1; head = rng.uniform(-math.pi, math.pi, len(C))
+        wet = dw[C] < 25   # a group within 25 m of the water faces it
+        if wet.any():
+            e = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(pts[C][wet], env['water']), 1))
+            head[wet] = np.arctan2(e[:, 1] - P[C][wet][:, 1], e[:, 0] - P[C][wet][:, 0])
+        rug = (size >= 2) & (rng.random(len(C)) < 0.35); play = play_ways(g, P[C], env.get('barrier'), play_rng)
+        return [(float(P[k, 0]), float(P[k, 1]), float(head[j]), int(size[j]), int(fl[k]) | (1 if rug[j] else 0) | (8 if wet[j] else 0) | (int(play[j]) << 4))
+                for j, k in enumerate(C)]
+    if spare: spares += groups(np.array(spare), env['rng_spare'], env['rng_spare'])
+    return groups(np.array(keep), rng, env.get('rng_play', rng))
 
 
 WAYS, PLAY = 15, (1.5, 10.0)   # the ways a child may go from the group, and how near and far (a toddler 1.5 to 3 m, a child playing 4 to 10)
@@ -403,6 +525,12 @@ def parameters(city):
         'groups': {'basis': 'assumed', 'why': 'a guess at how many sit together, no source counts it; the mean is 2.0'},
         'headroom': {'basis': 'assumed', 'why': "places for this many times a park's busiest typical quarter-hour, so that a busy day has room"},
         'gap': {'basis': 'assumed', 'why': 'the least distance between two groups'},
+        'shade': {'basis': 'decision', 'why': "Viveka (12 December 2026): on hot days, three seasons of four in Australia, people sit in a large tree's shade, though not in a forest",
+                  'warmC': {'basis': 'estimated', 'source': 'Klemm, Van Hove, Lenzholzer and Kramer 2017, Urban Forestry & Urban Greening 21: 134-145 (reprinted in Klemm 2018, doi:10.18174/453958, chapter 3)', 'why': 'resting park visitors prefer the sun below 26 C and the shade above (11,048 visitors, two Dutch parks, July 2013)'},
+                  'sunUp': {'basis': 'estimated', 'source': 'McKenzie, NIWA, Calculation of UVI for Smartphone Apps (2026), Figure 2; Cancer Council Australia, UV Index', 'why': 'the clear-sky UV index reaches 3 at about 35 degrees for 300 DU of ozone, read from the figure; at 3 or above Australians are told to protect their skin, shade among the five steps'},
+                  'warm': {'basis': 'estimated', 'source': 'open-meteo-era5', 'why': "the share of hours at or over warmC at the city's centre, 2016 to 2025"},
+                  'odds': {'basis': 'assumed', 'why': 'how much likelier a place in shade is to hold its group than one in the sun: a guess'},
+                  'overcast': {'basis': 'assumed', 'why': "seven eighths of the sky: no shadow to sit in, and the UV index about halved (McKenzie, NIWA); on a cool or overcast day people take the sun (the orchestrator's reading of Viveka's rule)"}},
     }
 
 
@@ -478,32 +606,57 @@ def main():
     tiles = sorted({(tx, ty) for i in want for tx in range(int(parks[i][2].bounds[0] // TILE), int(parks[i][2].bounds[2] // TILE) + 1)
                     for ty in range(int(parks[i][2].bounds[1] // TILE), int(parks[i][2].bounds[3] // TILE) + 1)})
     PL, PW, PLIT = p_links(a.city, tiles, park_tree)
-    TP, TH = t_trees(a.city, tiles)
+    TP, TH, TC = t_trees(a.city, tiles, crowns=True)
     from scipy.spatial import cKDTree
+    woods = near_parks([g for k, g in off if k in WOODS], park_tree); BP, BR, BH = lone_trees(TP, TH, STRtree(woods) if woods else None, TC)
     # a path is drawn at least 3 m wide where its width is unknown or narrower (the ground's paths are drawn wider than mapped)
+    if OFF_: shapely.prepare(np.array(OFF_, dtype=object))
+    shared = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared')   # when people want shade, by the clock
+    warm = json.load(open(f'{shared}/movement/{CITY_ID}/rest-climate.json'))['warm']; city_tz = json.load(open(f'{shared}/cities/{CITY_ID}.json'))['timeZone']
     env = {'off': STRtree(OFF_) if OFF_ else None, 'links': STRtree(shapely.buffer(PL, np.maximum(PW, 3.0) / 2 + REACH)) if len(PL) else None,
            'paths': STRtree(PL) if len(PL) else None, 'lit': STRtree(PL[PLIT]) if PLIT.any() else None,
            'trees': cKDTree(TP) if len(TP) else None, 'crowns': np.minimum(TH * 0.37, 6.4),
            'seats': cKDTree(np.array([(x, y) for x, y, _ in seats])) if seats else None, 'play': STRtree(play) if play else None,
            'water': water, 'slope': slope, 'barrier': STRtree(BAR) if BAR else None,
-           'rng_play': np.random.default_rng(13)}   # its own draws, so the places are where they were without it
+           'rng_play': np.random.default_rng(13),   # its own draws, so the places are where they were without it
+           'rng_spare': np.random.default_rng(17),  # and the spares theirs
+           'big': cKDTree(BP) if len(BP) else None, 'bigP': BP, 'bigR': BR, 'bigH': BH, 'suns': sun_ways(meta['lat0'], meta['lon0'], city_tz, warm)}
+    log('large lone trees', len(BP), 'of', int((TH >= BIG_H).sum()), 'as tall; woods', len(woods))
     log('off: areas', len(offg), 'buildings', len(blds), 'water', len(wat), 'roads', len(roads), '; links', len(PL), 'lit', int(PLIT.sum()), '; trees', len(TP), '; tiles', len(tiles))
-    rng = np.random.default_rng(7); placed = {}
+    rng = np.random.default_rng(7); placed, spared = {}, {}
     for c, (i, need) in enumerate(sorted(want.items())):
-        pl = place(parks[i][2], need, rng, env)
-        if pl: placed[i] = pl
+        sp = []; pl = place(parks[i][2], need, rng, env, sp)
+        if pl: placed[i] = pl; spared[i] = sp
         if c % 2000 == 0: log('placing', c, '/', len(want))
-    log('placed', sum(len(v) for v in placed.values()), 'places in', len(placed), 'parks, for', sum(g for v in placed.values() for *_, g, _ in v), 'people')
+    log('placed', sum(len(v) for v in placed.values()), 'places in', len(placed), 'parks, for', sum(g for v in placed.values() for *_, g, _ in v), 'people;',
+        sum(len(v) for v in spared.values()), 'spare in the shade')
+
+    # each place's two nearest large lone trees within a tree's reach: its crown's radius and one and a half times its
+    # height, about as far as the crown's shade falls with the sun 28 degrees up (rest-plan.ts shadeOf, CROWN)
+    refs = {}
+    if len(BP):
+        reach = float((BR + 1.5 * BH).max()); last = len(BP) - 1
+        for i, pl in placed.items():
+            pl = pl + spared.get(i, [])
+            d, j = env['big'].query(np.array([(x, n) for x, n, *_ in pl]), k=2, distance_upper_bound=reach); jj = np.minimum(j, last)
+            refs[i] = np.where((j <= last) & (d <= BR[jj] + 1.5 * BH[jj]), j, -1)
+    log('places by a large lone tree', sum(int((v[:len(placed[i]), 0] >= 0).sum()) for i, v in refs.items()), 'of', sum(len(v) for v in placed.values()))
 
     # the s tiles
     basis = BASES.index('estimated' if CITY_ID == 'melbourne' else 'representative') | ((0 if CITY_ID == 'melbourne' else 1) << 2)
     by_tile = collections.defaultdict(list)
     for i, pl in placed.items():
-        cap = min(65535, sum(g for *_, g, _ in pl))
-        for r, (x, n, hd, g, fl) in enumerate(pl): by_tile[(int(math.floor(x / TILE)), int(math.floor(n / TILE)))].append((i, r, len(pl), cap, x, n, hd, g, fl))
+        cap, sp = min(65535, sum(g for *_, g, _ in pl)), spared.get(i, [])   # the people its places hold: the spares are not in it
+        for r, (x, n, hd, g, fl) in enumerate(pl + sp):
+            rank, of, spare = (r, len(pl), 0) if r < len(pl) else (r - len(pl), len(sp), 1)   # the spares ranked among themselves
+            by_tile[(int(math.floor(x / TILE)), int(math.floor(n / TILE)))].append((i, rank, of, cap, x, n, hd, g, fl, tuple(int(t) for t in refs[i][r]) if i in refs else (-1, -1), spare))
     import shutil; shutil.rmtree(f'{a.city}/s', ignore_errors=True)   # the s tiles are this step's alone: none left from a run before
     os.makedirs(f'{a.city}/s', exist_ok=True); written = []; seed = np.random.default_rng(11)
+    dead = 0
     for (tx, ty), rows in sorted(by_tile.items()):
+        mains = {r[0] for r in rows if not r[10]}; n0 = len(rows); rows = [r for r in rows if not r[10] or r[0] in mains]
+        dead += n0 - len(rows)   # a spare in a tile with none of its park's places: the page would never fill it
+        if not rows: continue
         ox, on = tx * TILE + 500, ty * TILE + 500; ids = sorted({r[0] for r in rows}); at = {i: j for j, i in enumerate(ids)}
         if len(ids) > 255: raise SystemExit(f'tile {tx}_{ty}: {len(ids)} parks, more than a byte indexes')
         X = np.array([r[4] for r in rows]); Nn = np.array([r[5] for r in rows]); hgt = ground(X, Nn)
@@ -513,25 +666,34 @@ def main():
         caps = {r[0]: r[3] for r in rows}
         z = np.array([[vcode(Kr[i]), vcode(Kj[i]), 1, basis, caps[i] & 255, caps[i] >> 8, min(65535, round(parks[i][2].area / 100)) & 255, min(65535, round(parks[i][2].area / 100)) >> 8] for i in ids], 'u1')
         u = np.array([h31(parks[i][0]) for i in ids], '<u4')
-        codec.write(f'{a.city}/s/{tx}_{ty}.bin', {'names': [parks[i][1] for i in ids]}, {'q': q, 'k': k, 'z': z, 'u': u})
+        sec = {'q': q, 'k': k, 'z': z, 'u': u}; T = sorted({t for r in rows for t in r[9] if t >= 0})
+        if T:   # the large lone trees its places sit by
+            at_t = {t: j for j, t in enumerate(T)}
+            sec['r'] = np.array([[round((BP[t, 0] - ox) * Q), round(-(BP[t, 1] - on) * Q), round(BR[t] * Q), round(BH[t] * Q)] for t in T], '<i2')
+            sec['w'] = np.array([[at_t[t] + 1 if t >= 0 else 0 for t in r[9]] for r in rows], '<u2')
+        if any(r[10] for r in rows): sec['x'] = np.array([r[10] for r in rows], 'u1')
+        codec.write(f'{a.city}/s/{tx}_{ty}.bin', {'names': [parks[i][1] for i in ids]}, sec)
         written.append((tx, ty))
-    log('s tiles', len(written))
+    log('s tiles', len(written), '; spares left out, in a tile with none of their park\'s places:', dead)
 
     # rest.json and meta.json
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'movement', CITY_ID)
-    sd = json.load(open(f'{here}/school-days.json')); hol = json.load(open(f'{here}/holidays.json'))
+    sd = json.load(open(f'{here}/school-days.json')); hol = json.load(open(f'{here}/holidays.json')); clim = json.load(open(f'{here}/rest-climate.json'))
     r7 = lambda v: [round(float(x), 7) for x in v]; kid = rec['children']
     doc = {
         'asof': time.strftime('%Y-%m'),
         'about': 'People at rest in parks (docs/active-travel/AT_REST_PLAN.md): what the page needs to work out how many sit, lie or stand about in each park now. The s tiles hold the parks and their places.',
         'sources': [{'id': 'vista', 'name': "Victoria's travel survey", 'licence': 'CC BY 4.0', 'basis': 'estimated'},
-                    {'id': 'vista-borrowed', 'name': "Victoria's travel survey, borrowed", 'licence': 'CC BY 4.0', 'basis': 'representative'}],
+                    {'id': 'vista-borrowed', 'name': "Victoria's travel survey, borrowed", 'licence': 'CC BY 4.0', 'basis': 'representative'},
+                    {'id': clim['source']['id'], 'name': clim['source']['name'], 'licence': clim['source']['licence'], 'basis': 'estimated'}],
         'rhythms': {'residents': {d: r7(v) for d, v in rhythm['residents'].items()} | {'daylight': 1}, 'workers': {'weekday': r7(rhythm['workers']), 'daylight': 0}},
         'per': "people at rest in parks per resident (per worker), each quarter-hour from midnight; the residents' in daylight's hours (people-plan.ts sunHour, daylight 1), the workers' by the clock",
         'children': {'free': kid.get('free'), 'after': kid.get('after'), 'school': {'under5': round(kid.get('school', {}).get('under5', 0.09), 4), 'school': 0.02},
                      'how': "VISTA's people at rest in parks by age group; on a school day from 9 to 3 the school-age share is Viveka's 'a few', since VISTA gives the month and not the date"
                             + ('' if CITY_ID == 'melbourne' else ". VISTA is Victoria's survey: Sydney takes Melbourne's shares, as it takes its bell times")},
         'groups': list(GROUPS), 'rest': REST, 'headroom': HEADROOM, 'gap': GAP,
+        'shade': {'odds': SHADE_ODDS, 'sunUp': UV_SUN, 'warmC': clim['warmC'], 'overcast': OVERCAST, 'warm': clim['warm'],
+                  'how': "People at rest seek a large lone tree's shade while the sun is sunUp degrees up or more (the clear-sky UV index 3) or the air is warmC or warmer, and the sun otherwise; the open under an overcast sky. warm: the share of hours at or over warmC by month and local hour, 2016 to 2025, for when there is no live reading"},
         'kernel': {'residents': kres, 'workers': kjob, 'circuity': CIRCUITY},
         'terms': [[t['first'], t['last'], t.get('closed', [])] for t in sd['terms']], 'holidays': sorted(hol['dates']),
         'trips': rec['trips'], 'distances': {'residents': rec['dist'], 'workers': rec['jobDist']},

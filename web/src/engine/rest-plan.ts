@@ -30,7 +30,14 @@ export interface RestFile {
   /** school terms: first day, last day, days the schools are shut within it; and the public holidays, `YYYY-MM-DD` */
   terms: [string, string, string[]][]; holidays: string[];
   how: string;
+  /** whether people seek a large lone tree's shade or the sun (shadeWanted); absent from a city baked before it */
+  shade?: Shade;
 }
+/** rest.json's `shade` (rest.py, the constants by SHADE_ODDS): how much likelier a place in shade is to hold its group when
+ *  people seek shade; the sun's height (degrees) from which they do, the clear-sky UV index 3; the air temperature (°C) from
+ *  which they do whatever the sun; the cloud cover over which they seek neither; and the share of hours at or over warmC by
+ *  month and local hour, for when there is no live reading. */
+export interface Shade { odds: number; sunUp: number; warmC: number; overcast: number; warm: (number | null)[][] }
 
 export interface RestPark {
   /** a 31-bit hash of its OpenStreetMap id, the same in every tile */ id: number; name: string | null;
@@ -40,7 +47,9 @@ export interface RestPark {
 }
 /** An s tile: its places (q: east, height, south in sixteenths, heading in 1/65536 of a turn; k: size and seed, rank, park,
  *  flags) and its parks. */
-export interface RestTile { tx: number; ty: number; cx: number; cz: number; n: number; q: Int16Array; k: Uint8Array; parks: RestPark[] }
+/** An s tile: its places (q, k) and parks; r the large lone trees its places sit by (east, south, crown's radius, height, in
+ *  sixteenths of a metre) and w each place's two of them (1 + an index into r, 0 none), where the bake found any. */
+export interface RestTile { tx: number; ty: number; cx: number; cz: number; n: number; q: Int16Array; k: Uint8Array; parks: RestPark[]; r?: Int16Array; w?: Uint16Array; x?: Uint8Array }
 
 const vol = (code: number) => 2 ** (code / 14) - 1;
 /** An s tile's sections, as the worker decoded them (codec.ts), and its head's names. */
@@ -51,7 +60,8 @@ export function readSTile(s: Record<string, unknown>, head: { names?: (string | 
     const b = z.subarray(i * 8, i * 8 + 8);
     parks.push({ id: u[i], name: names[i] ?? null, kr: vol(b[0]), kj: vol(b[1]), kind: b[2], basis: BASES[b[3] & 3], source: b[3] >> 2, cap: b[4] | (b[5] << 8), area: (b[6] | (b[7] << 8)) * 100 });
   }
-  return { tx, ty, cx: tx * TILE + TILE / 2, cz: -(ty * TILE + TILE / 2), n: q.length / 4, q, k, parks };
+  const r = s.r as Int16Array | undefined, w = s.w as Uint16Array | undefined, x = s.x as Uint8Array | undefined;
+  return { tx, ty, cx: tx * TILE + TILE / 2, cz: -(ty * TILE + TILE / 2), n: q.length / 4, q, k, parks, ...(r && w ? { r, w } : {}), ...(r && w && x ? { x } : {}) };
 }
 
 // ----------------------------------------------------------------------------------------------------------- the moment
@@ -60,7 +70,11 @@ export interface RestMoment {
   day: DayKind; hour: number; school: boolean; band: Band;
   /** sunrise and sunset, local hours, from the reading or worked out here */ sun: [number, number] | null;
   /** the reading's walk.recreation, one with none */ rec: number;
+  /** whether people seek shade (1), the sun (-1) or neither (0), or a typical hour's mix between (shadeWanted) */ shade: number;
+  /** the way to the sun, in the map's frame (x east, y up, z south), or null */ sunDir: [number, number, number] | null;
 }
+/** The sky now, as the page has it: the way to the sun, and the live weather when the moment is now. */
+export interface Sky { dir: [number, number, number]; weather: { tempC: number; cloud: number } | null }
 /** The city's local date, day of the week (0 Sunday) and hour at time t (ms). */
 export interface Local { date: string; dow: number; hour: number; offset: number }
 export function localIn(t: number, timeZone: string): Local {
@@ -87,12 +101,63 @@ export function calendar(file: RestFile, date: string, dow: number): { day: DayK
   return { day, school: day === 'weekday' && !!term && !term[2].includes(date) };
 }
 /** The moment the numbers are for: the reading's day, school and sun where there is one, the calendar's otherwise. */
-export function restMoment(file: RestFile, L: Local, reading: Partial<MovementReading> | null, lat: number, lon: number): RestMoment {
+export function restMoment(file: RestFile, L: Local, reading: Partial<MovementReading> | null, lat: number, lon: number, sky: Sky | null = null): RestMoment {
   const c = calendar(file, L.date, L.dow), rd = reading?.day, day: DayKind = rd === 'holiday' ? 'sunday' : rd ?? c.day;
   const school = typeof reading?.school === 'boolean' ? reading.school && day === 'weekday' : c.school;
   const sun = Array.isArray(reading?.sun) && reading!.sun.length === 2 ? (reading!.sun as [number, number]) : sunTimes(lat, lon, L.date, L.offset);
   const band: Band = !school ? 'free' : L.hour >= 9 && L.hour < 15 ? 'school' : 'after';
-  return { day, hour: L.hour, school, band, sun, rec: multiplier(reading, 'walk', 'recreation') };
+  const elev = sky ? (Math.asin(Math.max(-1, Math.min(1, sky.dir[1]))) * 180) / Math.PI : -90;
+  return { day, hour: L.hour, school, band, sun, rec: multiplier(reading, 'walk', 'recreation'),
+    shade: sky ? shadeWanted(file.shade, elev, sky.weather, +L.date.slice(5, 7) - 1, L.hour) : 0, sunDir: sky ? sky.dir : null };
+}
+
+/** Whether people at rest seek a large lone tree's shade (1) or the sun (-1) now, or neither (0): Viveka's rule (12 December
+ *  2026), "On hot days (pretty much three seasons out of four, in Australia), people prefer to sit in the shade of a large
+ *  tree". The shade while the sun stands sunUp degrees or more (the clear-sky UV index 3, from which Australians are told to
+ *  seek shade) or the air is warmC or warmer (Klemm et al.'s tipping point); the sun otherwise, and the open under an
+ *  overcast sky; neither with the sun under 5 degrees, when everything is in shade. With no live weather, the share of hours
+ *  at or over warmC in the month at that hour (rest-climate.json) gives a mix: 2p - 1. */
+export function shadeWanted(s: Shade | undefined, elev: number, weather: { tempC: number; cloud: number } | null, month: number, hour: number): number {
+  if (!s || elev < 5) return 0;
+  if (weather && weather.cloud >= s.overcast) return -1;
+  if (elev >= s.sunUp) return 1;
+  if (weather) return weather.tempC >= s.warmC ? 1 : -1;
+  const row = s.warm[month] ?? [], h = Math.floor(hour) % 24, a = row[h] ?? 0, b = row[(h + 1) % 24] ?? a;
+  return 2 * (a + (b - a) * (hour - Math.floor(hour))) - 1;
+}
+
+/** A crown's shadow as the map draws it, fitted by eye to two trees' drawn shadows at full quality (Edinburgh Gardens, 17.5 m,
+ *  and Fitzroy Gardens, 21 m, at 3 pm on 13 December): an ellipsoid centred at 0.8 of the tree's height, a quarter of the
+ *  height deep each way, and 0.7 as wide as the crown's radius the bake gives (trees.ts draws clumps of leaves with sky
+ *  between them, and the shadow's dark part is narrower than the crown). */
+export const CROWN = { centre: 0.8, radius: 0.7, depth: 0.25 };
+/** Whether place i of tile t is in a large lone tree's shade with the sun that way: each of its two trees' crowns (CROWN)
+ *  casts an ellipse on the ground, as wide as the crown across the sun's way and longer along it the lower the sun; the place
+ *  is in it when within 0.9 of it, so that a group, spread a metre or two, sits in the shade rather than at its edge. */
+export function shadeOf(t: RestTile, i: number, dir: [number, number, number]): boolean {
+  if (!t.r || !t.w || dir[1] <= 0.05) return false;
+  const px = t.q[i * 4] / Q, pz = t.q[i * 4 + 2] / Q, sy = dir[1], hl = Math.hypot(dir[0], dir[2]), ax = hl > 1e-6 ? dir[0] / hl : 1, az = hl > 1e-6 ? dir[2] / hl : 0;
+  for (let j = 0; j < 2; j++) {
+    const w = t.w[i * 2 + j]; if (!w) continue;
+    const o = (w - 1) * 4, R = (CROWN.radius * t.r[o + 2]) / Q, H = t.r[o + 3] / Q, c = CROWN.depth * H, hc = CROWN.centre * H;
+    // the shadow's centre: the crown's centre, carried down the sun's way to the ground, away from the sun
+    const sx = t.r[o] / Q - (dir[0] / sy) * hc, sz = t.r[o + 1] / Q - (dir[2] / sy) * hc, dx = px - sx, dz = pz - sz;
+    const along = dx * ax + dz * az, across = -dx * az + dz * ax, cos2 = 1 - sy * sy, A = Math.sqrt(R * R * sy * sy + c * c * cos2) / sy;
+    if ((along / A) ** 2 + (across / R) ** 2 <= 0.9 * 0.9) return true;
+  }
+  return false;
+}
+
+/** The shares of a park's places to show in shade and in the sun, so that their people are as many as its fill says: a place
+ *  in shade `odds` times as likely to hold its group as one in the sun (or as much less when people seek the sun), neither over
+ *  one. f the fill, b the odds now; s the places in shade now and u those in the sun, each as a share of the park's places in
+ *  the tile (the spares in shade among the first, when people seek it, so s + u may pass one). */
+export function shadeSplit(f: number, s: number, b: number, u = 1 - s): [number, number] {
+  if (s <= 0 || b === 1) return [f, f];
+  if (u <= 0) { const p = Math.min(1, f / s); return [p, p]; }   // none in the sun
+  let pu = f / (s * b + u), ps = b * pu;
+  if (ps > 1) { ps = 1; pu = (f - s) / u; } else if (pu > 1) { pu = 1; ps = (f - u) / s; }
+  return [Math.max(0, Math.min(1, ps)), Math.max(0, Math.min(1, pu))];
 }
 
 /** A rhythm's value at an hour: its 96 quarter-hours from midnight, each taken at its middle, between them in a line. */
@@ -120,7 +185,7 @@ export const tallOf = (b: Body, u: number) => b.tall[0] + (b.tall[1] - b.tall[0]
 /** One person drawn: where (the map's frame), facing (an angle: the way is (cos a, 0, sin a)), pose, standing height (metres),
  *  kind of body, three hashes for clothes, skin and hair, and whether a lit path's lamp falls on them. A pram is drawn as one,
  *  at its handle, facing the way it would be pushed. */
-export interface Person { x: number; y: number; z: number; a: number; pose: number; tall: number; kind: number; h1: number; h2: number; h3: number; lamp: number; park: number }
+export interface Person { x: number; y: number; z: number; a: number; pose: number; tall: number; kind: number; h1: number; h2: number; h3: number; lamp: number; park: number; /** the group's place is in a large lone tree's shade now */ shade?: boolean }
 /** A rug under a group: centre, the way it lies, length, width and a hash for its colour. */
 export interface Rug { x: number; y: number; z: number; a: number; len: number; wid: number; h: number; lamp: number }
 
@@ -198,14 +263,32 @@ export function tileNow(t: RestTile, file: RestFile, m: RestMoment, kids: boolea
   const people: Person[] = [], rugs: Rug[] = [], now = t.parks.map((p) => peopleIn(p, file, m)), fill = t.parks.map((p, i) => fillOf(p, now[i]));
   // the share of each park's members 1 to 3 that sit near a playground, in this tile
   const nearN = new Float64Array(t.parks.length), allN = new Float64Array(t.parks.length);
-  for (let i = 0; i < t.n; i++) { const g = t.k[i * 4] & 7, pk = t.k[i * 4 + 2]; allN[pk] += g - 1; if (t.k[i * 4 + 3] & 4) nearN[pk] += g - 1; }
+  for (let i = 0; i < t.n; i++) { if (t.x?.[i]) continue; const g = t.k[i * 4] & 7, pk = t.k[i * 4 + 2]; allN[pk] += g - 1; if (t.k[i * 4 + 3] & 4) nearN[pk] += g - 1; }
   const chance = t.parks.map((_, i) => (kids ? childChance(file, m.band, allN[i] ? nearN[i] / allN[i] : 0) : null));
+  // in a large lone tree's shade or in the sun: the park's places in shade fill first when people seek shade, last when they
+  // seek the sun, its people as many either way; the spares in shade fill with them while people seek it, and stay empty
+  // otherwise (and in a tile with none of the park's places)
+  const lit = !!(file.shade && m.sunDir && t.w), odds = lit && m.shade ? file.shade!.odds ** m.shade : 1, shaded = new Uint8Array(lit ? t.n : 0);
+  const split = t.parks.map((_, i) => [fill[i], fill[i]]), seek = odds > 1, x = t.x, n = new Float64Array(t.parks.length);
+  if (lit) {
+    const sh = new Float64Array(t.parks.length), xs = new Float64Array(t.parks.length);
+    for (let i = 0; i < t.n; i++) {
+      const pk = t.k[i * 4 + 2], spare = !!x?.[i];
+      if (spare && !seek) continue;
+      if (!spare) n[pk]++;
+      if (shadeOf(t, i, m.sunDir!)) { shaded[i] = 1; if (spare) xs[pk]++; else sh[pk]++; }
+    }
+    if (odds !== 1) t.parks.forEach((_, i) => { if (n[i]) split[i] = shadeSplit(fill[i], (sh[i] + xs[i]) / n[i], odds, (n[i] - sh[i]) / n[i]); });
+  }
   for (let i = 0; i < t.n; i++) {
     const k0 = t.k[i * 4], rank = t.k[i * 4 + 1], pk = t.k[i * 4 + 2], fl = t.k[i * 4 + 3];
-    if (!(rank < fill[pk] * 256)) continue;
+    if (x?.[i] && !(seek && shaded[i] && n[pk])) continue;
+    if (!(rank < split[pk][shaded.length && shaded[i] ? 0 : 1] * 256)) continue;
     const qx = t.q[i * 4], qy = t.q[i * 4 + 1], qz = t.q[i * 4 + 2], head = (t.q[i * 4 + 3] / 65536) * 2 * Math.PI, c = chance[pk];
     const key = (hash(((qx & 0xffff) | ((qz & 0xffff) << 16)) >>> 0, t.parks[pk].id) * 4294967296) >>> 0 ^ (k0 >> 3);
+    const from = people.length;
     group(t.cx + qx / Q, qy / Q, t.cz + qz / Q, head, Math.max(1, k0 & 7), key, fl, pk, c ? { p: fl & 4 ? c.near : c.far, under5: c.under5 } : null, ground, people, rugs);
+    if (shaded.length && shaded[i]) for (let j = from; j < people.length; j++) people[j].shade = true;
   }
   return { people, rugs, now };
 }
