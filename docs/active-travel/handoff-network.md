@@ -9924,3 +9924,170 @@ carries more walkers than the set-back path beside the park.
 The samples also found footpaths inferred in St Kilda Road's medians. Inferred footpaths 20 m or longer lying between two
 carriageways carry 8,539 people-km in Sydney and 11,674 in Melbourne. A rule against them is proposed for city17 beside the
 roads-and-tracks rule. City17 waits for the go.
+
+## 12 December 2026, evening: city17 baked from 9b2fe53 (rules 1 to 5 of a47a3aa, the median rule, section f)
+
+**The bake.** Both cities are baked from `git archive 9b2fe53` (tools and shared), on city16's state
+(`$SP/n14/state2-<city>.pkl`), into a copy of city16 at `web/public/<city>/city17`, under nice. Nothing is pushed, pinned,
+packed or uploaded, and nothing in `web/public` is committed.
+
+| city | city16 (meta `v`) | city17 (meta `v`) | time | peak memory |
+|---|---|---|---|---|
+| Sydney | 5a704689a1 | **b7debc9c5f** | 57 min 2 s | 15.7 GB |
+| Melbourne | 3a97f8e353 | **8a33eef90a** | 85 min 31 s | 21.6 GB |
+
+**What is in it** (5160eaf, then 9b2fe53). Each rule is on behind its own switch:
+- ONE_SIDED (rule 1);
+- TRACK_CLEAR (rule 2), with TRACK_BETWEEN: a point between two parallel tracks, each within 2.4 m, is in the swept path,
+  but not on a platform. Without it Bourke Street Mall's east 52 m, which runs between its tracks, stayed whole;
+- ALONG_DROP (rule 3), re-laying across as asked. A dead end left by a drop is joined across the carriageway by
+  `across_joiner`: probes square to it or 15° or 30° off, so 60° or more to the road, as an unmarked crossing (src `y`,
+  3 m wide). A line stays along the road only where no join can be laid, or where a walk lengthens by more than 30 m;
+- CYCLE_FOOT (rule 4);
+- SIDEWALK_UNDER (rule 5);
+- MEDIAN_FOOT;
+- FEATURES (section `f`).
+
+**f's road beside (9b2fe53, M's walk48).** It is found by a search of the map, not from `beside`. At each point, of the
+carriageways at the link's level whose kerb lies within 25 m with no building between, the busiest class and then the
+nearest. "At the link's level" means in a tunnel, on a bridge, or neither, so a viaduct overhead does not count. Where
+none lies within 25 m, the nearest kerb within 127 m. Before this, f took the nearest kerb of any class. The first
+bakes, from 5160eaf, were stopped 26 minutes in, before their features step.
+
+**compare_city against city16.**
+- Sydney: only `p/` (all 4,364 tiles), `stations.json` and `meta.json` differ, and of meta.json only `v`;
+  `corridors.json` has the same bytes.
+- Melbourne: `p/` (3,769), `stations.json`, `meta.json` (`v` only) and `corridors.json` differ. In `corridors.json`
+  only tile 0_-1's list of corridor links changed (187 to 189 ids), where Bourke Street's malls split.
+- Every other file has the same bytes in both cities.
+
+**The page with the new tiles.** Every p tile of both cities was read by the page's decoder (`readPTile`) and planned by
+`people-plan.ts`, once as baked and once with section f taken out (`$SP/n37/page/page17.ts`). The plans are the same, and
+none threw:
+
+| city | tiles | links | streams |
+|---|---|---|---|
+| Sydney | 4,364 | 2,315,612 | 5,240,302 |
+| Melbourne | 3,769 | 3,829,317 | 8,658,053 |
+
+`tests/movement.test.ts` and `tests/people.test.ts` pass with the f fixture (56, 1 skipped). From a full
+`git archive 9b2fe53`, the bake's tests pass: 452, with 1 skipped as before.
+
+### The five rules on city17, against the forecasts
+
+People-km a weekday are the live bake28 walkers on the link of the same tile and id (`load17.py`), measured as in
+a47a3aa (`cw35` to `cw38`, `rule4.py`). A link city17 lays anew has a new id and counts 0. So for anything re-laid
+rather than removed, the figure after is a floor, and the length (km) is the surer measure.
+
+| rule | measure | city | before | city17 | moved | forecast |
+|---|---|---|---|---|---|---|
+| 1 | edges tagged `sidewalk=no` with a footpath on the other side | Sydney | 47,987 | 38,547 | **9,440** | 48,000 |
+| | | Melbourne | 11,513 | 8,033 | **3,480** | 11,500 |
+| 2 | walking links along a track, within 1.5 m | Sydney | 5,959 | 2,640 | 3,319 | 6,000 |
+| | the same, within 3 m | Sydney | 20,132 | 12,007 | 8,125 | 10,000 |
+| | within 1.5 m | Melbourne | 1,665 | 804 | 861 | 1,700 |
+| | within 3 m | Melbourne | 8,156 | 3,860 | 4,296 | 3,000 |
+| 3 | the bake's own lines inside a carriageway, along it (`cw36` B, mapped 0) | Sydney | 8,922 | 5,928 | **2,994** | 8,000 |
+| | | Melbourne | 7,652 | 4,226 | **3,426** | 6,200 |
+| 4 | walked cycleways tagged `foot=no` or `use_sidepath` (kind shared) | Sydney | 6,335 (189 links) | 67 (29) | 6,268 | 6,300 |
+| | | Melbourne | 3,970 (311) | 61 (119) | 3,909 | 3,900 |
+| 5 | Railway Colonnade Drive's edges | Sydney | 4,287 | 2,595 | **1,692** | 4,300 |
+| median | inferred footpaths 20 m or longer between two carriageways | Sydney | 8,539 (72 km) | 1,653 (15 km) | 6,886 | 8,539 |
+| | | Melbourne | 11,674 (175 km) | 467 (11 km) | 11,207 | 11,674 |
+
+**Where the rules fell short.**
+- **Rule 1 moved a fifth of its forecast in Sydney and under a third in Melbourne.** Sydney tested 2,175 sides and
+  dropped 642 (78.6 km). It kept 968 for a dead end (181 km), 454 for a longer walk (86 km) and 111 for a stop on them.
+  Melbourne dropped 349 of 955, keeping 392 for a dead end. The joiner lays no join across a street's carriageway, but
+  the footpath that would serve is on the other side. So any path, driveway or corner reaching the `no` side becomes a
+  dead end, and the side is kept. **The mend is committed for city18 (4e7bacc, ONE_ACROSS, on, with tests):** where no
+  join is found on its own side, a dead end is joined across the road to the footpath beyond, as rule 3's are. On
+  Sydney's CBD box, sides dropped rise from 37 to 43 of 59, and sides kept for a dead end fall from 14 to 4 (those kept
+  for a longer walk rise from 8 to 12). It is not in city17.
+- **Rule 3 moved about 3,000 in each city against 8,000 and 6,200.**
+  - Sydney: of 9,684 lines laid along a carriageway, 7,294 are re-laid across (9,170 crossings), 825 dropped and 1,565
+    kept along: 1,141 for a longer walk, 418 with nothing to join to.
+  - Melbourne: of 21,195, 17,244 re-laid, 2,156 dropped and 1,795 kept (1,403 for a longer walk, 374 with nothing to
+    join to).
+  - What `cw36` still counts is mostly implied crossings of a side street inside the main road's carriageway (crossing,
+    mapped 0, 1 to 3 m inside: 2,544 people-km in Sydney, 1,511 in Melbourne). They run across the side street, so the
+    rule does not take them.
+- **Rule 5 reached Railway Colonnade Drive, but the guards kept three of its four sides.** w228775945's right side is
+  dropped. Its left side is kept for a longer walk (94 m). Both sides of w173850343 are kept for a dead end. Ruled out:
+  the joiner's reach (the footway lies 7 to 10 m from the drive's line) and buildings (no footprint covers it). Still
+  untraced.
+- **Rule 2 is close to its forecast.** What remains within 3 m is mostly mapped footways and paths beside a track. It
+  also includes narrow malls' new side links, which lie outside the swept path but within 3 m of the track.
+
+### George Street's and Bourke Street Mall's link pairs
+
+The full tables are in `docs/active-travel/city17/` (sydney-malls.md, melbourne-malls.md). Each side is laid in the
+middle of its stretch, as wide as that stretch. Where another mapped line runs within 3 m of the swept path, the side is
+walked on it instead ("served").
+
+| way | on the tracks | left side: laid (m, width) | right side: laid (m, width) | rungs |
+|---|---|---|---|---|
+| George Street w83074980 | 138.1 m | 138.1 m, 5.36 m | 138.1 m, 5.89 m | 6 |
+| George Street w1131909515 | 89.0 m | 89.0 m, 5.35 m | 89.0 m, 4.35 m | 4 |
+| George Street w843338821 | 46.5 m | 46.5 m, 4.61 m | 46.5 m, 5.15 m | 3 |
+| George Street w169913458 | 56.6 m | 56.6 m, 5.00 m | 56.6 m, 3.17 m | 3 |
+| George Street w762585943 | 173.3 m | 47.0 m, 5.00 m; 41.3 m, 1.26 m (84.1 m served) | 47.0 m, 5.28 m; 7.9 m, 4.12 m; 26.3 m, 3.11 m (91.0 m served) | 9 |
+| Bourke Street Mall w208555243 | 224.5 m | 224.5 m, 8.35 m | 224.5 m, 5.79 m | 8 |
+| Bourke Street w39425260 (no area mapped) | 97.4 m | 97.4 m, 1.0 m | 97.4 m, 1.0 m | 4 |
+
+Sydney splits 11 malls (66 rungs), Parramatta's Church Street among them. Melbourne splits 3 (21 rungs), Acland Street
+among them. A mall with no area mapped gets sides 1 m wide, as a fall-back: Bourke Street east of the mall, and Hay
+Street's w717453790.
+
+### Section f
+
+| city | links | with a road beside | with its speed limit | under some canopy | read from the city's own trees |
+|---|---|---|---|---|---|
+| Sydney | 2,315,612 | 2,279,263 (98%) | 1,181,932 (51%) | 159,268 (7%) | 203,875 |
+| Melbourne | 3,829,317 | 3,800,628 (99%) | 1,951,127 (51%) | 615,655 (16%) | 3,429,890 |
+
+Sydney's city has 49,564 of its own trees among 17.7 million; the rest are the bake's. So beyond the City of Sydney's
+streets, a footpath's canopy is what the bake placed in parks and bush. That is why Sydney's share under canopy is low.
+
+**M's check (walk48): footpaths within 20 m of a trunk, primary or secondary road whose f names that road's class.** The
+share is by length (`beside17.py`):
+
+| city | footpaths, km | trunk | primary | secondary | set-back where named, median and 90% |
+|---|---|---|---|---|---|
+| Sydney | 180,288, 4,109 km | 99% | 97% | 98% | 1.5 m, 6.5 m |
+| Melbourne | 251,851, 4,798 km | 99% | 98% | 97% | 2.0 m, 10.5 m |
+
+- **Before 9b2fe53, on the CBD boxes:** Melbourne 73, 87 and 88%; Sydney 86, 74 and 82%.
+- **College Street:** all 59 of its footpaths name its class (secondary).
+- **Wellington Parade:** 83 of 94 name its class (primary), 8 another main class and 3 a lesser road.
+- **Where f names another road,** it is mostly a ground-level motorway ramp within 25 m (King Street Offramp, the Cross
+  City Tunnel onramp), which counts as busier.
+- **A building between** the footpath and the main road: 469 footpaths in Sydney, 468 in Melbourne.
+
+The three samples with their features are in `docs/active-travel/city17/` (sydney-college-street.md,
+melbourne-wellington-st-kilda.md). At Hyde Park, set-back, sides and canopy match the design's prototype to within half
+a metre and a few hundredths. At Wellington Parade two set-backs differ, 8.5 m against 2.0 m and 2.5 m against 0.5 m,
+because f now names a different carriageway of the road.
+
+### The two gap sources: licences and sizes (checked, nothing downloaded)
+
+| source | licence | size | use |
+|---|---|---|---|
+| Victoria's speed zones (Department of Transport and Planning) | CC BY 4.0 | 455 MB GeoJSON (November 2026), monthly | can go into a later bake |
+| NSW's speed zones (Transport for NSW, Open Data Hub) | Creative Commons Attribution; version unstated in the Commonwealth's catalogue (an older copy says CC BY 3.0 AU) | not read: the Hub refused an automated reader | confirm the version and size on the Hub by hand |
+| NSW's urban tree canopy 2022 | the public version is CC BY 4.0: a mesh-block summary, 140 MB zipped | | too coarse to say whether a path is shaded. The canopy itself (polygons, raster) is restricted under the OEH licence |
+
+So until M's fit shows the limit matters, an unknown speed limit is left for M's 50 km/h default. Bit 7 of f's byte 3
+says whether a link's canopy was read from the city's own trees.
+
+### After-launch items
+
+- **Rule 1's across joins (ONE_ACROSS, committed in 4e7bacc), for city18.**
+- **Railway Colonnade Drive's three kept sides:** trace the dead ends of w173850343.
+- **Medians wider than the median rule's 3 m reading.** St Kilda Road keeps inferred footpaths in a median about 6.4 m
+  wide, between a 5 m and an 8.5 m carriageway (-37.82745, 144.97132).
+- **Malls with no area mapped get 1 m sides** (Bourke Street east of the mall, Hay Street w717453790).
+
+**To M:** the network is city17, meta `v` **b7debc9c5f** (Sydney) and **8a33eef90a** (Melbourne), in
+`web/public/<city>/city17` in N's worktree. Section f is described in `docs/active-travel/walkability-features.md`, and
+`ptile.features_of` decodes it.
