@@ -3719,7 +3719,9 @@ M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch li
 - **Before**, at 11:20: Sydney 39 feeds ok of 52 and Melbourne 44 of 57. **After**, by 76 seconds: the same counts,
   Sydney 370 MB and Melbourne 315 MB; both serve the new cities; each live movement.json is bake28's byte for byte;
   both pages draw walkers (14 walking tiles about Town Hall, 10 about Bourke Street) with nothing in the console.
-- **Owed:** the after-launch list above; Viveka's word on pushing `sydney` and on uploading the two tars.
+- **Pushed and uploaded** on her "Push and upload" (about 12:55 pm): `sydney` to GitHub at c2f9824, and both tars to
+  the `city` release (1:04 pm). GitHub's digests equal the pins' SHA-256, and each answers an anonymous download.
+- **Owed:** the after-launch list above.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
