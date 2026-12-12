@@ -32,6 +32,17 @@ sixteenth (`.geo/<city>/movement/city16-pristine`, Melbourne 3a97f8e353, Sydney 
 
 ## In short
 
+`walk49` (13 December) fits the full walking cost on N's `city18`. Its first part prices a carriageway's edge by its
+road, at N's prices (m). Its second part prices a metre beside a busy road by section `f`'s class and set-back (k). The
+choice is m 1, k 0, the default since 87273dd; nothing is written or rebaked.
+- **The edge price costs neither city's fit** on two seeds (Sydney 82 of 114 within ×2 on each; Melbourne 90 and 91 of
+  121 against 88 and 90). It takes two-thirds of the walking off the carriageways: Sydney 328,210 to 110,581 people-km a
+  weekday, Melbourne 240,797 to 73,589.
+- **k costs Melbourne's fit from 0.1 up and at best ties Sydney's.** Sydney's counters show Viveka's pattern: main-road
+  footpaths read 1.22 of their counts, set-back paths near them 0.79. k 0.1 narrows it at no cost in Sydney, and turns
+  Hyde Park's edge and College Street round from 0.25. Melbourne's counters do not show the pattern.
+- **One Melbourne counter reads 0 on `city18`**: Bourke Street Mall (North), matched to the unused side of a split mall.
+
 `walk48` (12 December) is the first factor for walking beside a busy road, by the class `city16` ties a footpath to. It
 was fitted on `city16` and written nowhere. It moves neither city's fit by more than the two seeds differ. The bake ties
 only about half the footpaths beside main roads; College Street's and Wellington Parade's are among those it leaves
@@ -429,6 +440,208 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## `walk49`: the walking cost on `city18`: N's edge prices kept, the road beside left at 0 (fits only)
+
+N's `city18` stands in for `city17`. Its versions are Sydney 0ab8bdfb53 and Melbourne e1ec7cc436, read as networks
+ac0ab6c1f0 and cb931b6a7c. It is `city16` plus:
+- N's rules for walking on roads and tracks;
+- footpaths inferred in medians;
+- rule 1's dead ends joined across the road;
+- section `f`, each walking link's features.
+
+It was cloned with `cp -cR` into `.geo/<city>/movement/city18-pristine`; it differs from N's folder in no file.
+
+The fits ran in scratch (`d49`): the fit stage only, each in a fresh clone of `city18-pristine`, from code copies of
+4b4ab32 that differ in two constants, m (`WALK_EDGE_SCALE`) and k (`WALK_BESIDE`).
+- **m** prices a carriageway's edge at 1 + m (price - 1), N's prices by its road.
+- **k** prices a metre beside a busy road at 1 + k × weight × exp(-set-back / 10 m).
+
+`fit48.py` saved each link's weekday; at every site it matches the fit's table within 3e-11. No week was written and no
+walking tile was rebaked.
+
+87273dd makes the choice the default: m 1 (N's prices as they stand) and k 0. It comes with its test, and the suite
+passes (356). 0250415 gives the record both seeds' figures.
+
+### Section `f` as read
+
+M's loader decodes section `f` exactly as N's `features_of` does: all 178,599 distinct byte rows in Sydney and all
+247,881 in Melbourne. Section `f` puts 3,437 km of Sydney's footpaths and 3,586 km of Melbourne's within 5 m of a main
+road's kerb (classes 0 to 3), and 668 and 1,104 km between 5 and 15 m.
+
+Some CBD footpaths read as set back from a wide road: Spencer Street at Collins Street at 17.5 m, and Bourke Street at
+Spencer Street at 13 m. If the bake draws those roads narrower than they are, such footpaths feel little of k.
+
+### The fit at the sites left out with their neighbours
+
+| City, run | Seed | ×2 (×3) of sites | Median | rms log | Rank | Form, centre scale |
+|---|---|---|---|---|---|---|
+| Sydney, baseline (m 0, k 0) | 1 | 82 (101) of 114 | 1.117 | 0.873 | 0.884 | centre, 1.22 |
+| Sydney, baseline (m 0, k 0) | 2 | 82 (101) of 115 | 1.116 | 0.897 | 0.880 | centre, 1.24 |
+| Sydney, m 1, k 0 | 1 | 82 (102) of 114 | 1.150 | 0.878 | 0.879 | centre, 1.13 |
+| Sydney, m 1, k 0 | 2 | 82 (102) of 115 | 1.153 | 0.902 | 0.876 | centre, 1.17 |
+| Sydney, m 1, k 0.1 | 1 | 82 (104) of 114 | 1.106 | 0.894 | 0.882 | centre, 1.40 |
+| Sydney, m 1, k 0.1 | 2 | 81 (102) of 115 | 1.120 | 0.898 | 0.879 | centre, 1.43 |
+| Sydney, m 1, k 0.25 | 1 | 76 (101) of 114 | 1.139 | 0.937 | 0.867 | centre, 1.78 |
+| Sydney, m 1, k 0.5 | 1 | 78 (93) of 115 | 1.220 | 1.069 | 0.846 | centre, 2.71 |
+| Melbourne, baseline (m 0, k 0) | 1 | 88 (103) of 121 | 0.940 | 1.318 | 0.794 | centre, 2.67 |
+| Melbourne, baseline (m 0, k 0) | 2 | 90 (104) of 121 | 0.944 | 1.320 | 0.792 | centre, 2.67 |
+| Melbourne, m 1, k 0 | 1 | 90 (104) of 121 | 0.949 | 1.313 | 0.796 | centre, 2.49 |
+| Melbourne, m 1, k 0 | 2 | 91 (103) of 121 | 0.929 | 1.315 | 0.797 | centre, 2.48 |
+| Melbourne, m 1, k 0.1 | 1 | 84 (100) of 121 | 0.932 | 1.335 | 0.779 | centre, 2.80 |
+| Melbourne, m 1, k 0.25 | 1 | 82 (98) of 122 | 0.987 | 1.385 | 0.754 | centre, 3.33 |
+| Melbourne, m 1, k 0.5 | 1 | 38 (66) of 123 | 0.363 | 1.876 | 0.645 | laid, no centre |
+
+- **The edge price is free.** m 1 at k 0 leaves Sydney's fit where it was on both seeds (82 sites within ×2 on each),
+  and puts Melbourne's one or two sites up (88 and 90 to 90 and 91).
+- **k costs, and more as it grows.**
+  - At 0.1 it ties Sydney on two seeds, but costs Melbourne six sites.
+  - At 0.25 both cities lose six sites.
+  - At 0.5 Melbourne's walks about a centre fail the fit's test, and the fit falls back to the model as laid.
+- **The centre scale rises with k.** The walks about a centre carry most walkers on the centres' main streets. As k
+  moves walkers off those streets, the fit raises the scale to make up the loss, and over-reads the rest.
+
+### The counters by the road beside
+
+Model over count at the sites left out, by section `f`'s road beside each site's heaviest link:
+- **A:** a footpath or path within 10 m of a main road's kerb.
+- **B1:** a footpath or path 10 m or more from any road's kerb, within 300 m of an A site. **B2:** farther away.
+- **D:** the rest (an edge, a crossing, or within 10 m of a lesser road).
+
+Cells give the median (within ×2) of the sites.
+
+| Group | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|
+| A | 1.22 (41) of 55 | 1.37 (41) of 55 | 1.11 (42) of 55 | 1.13 (36) of 55 | 0.93 (36) of 55 |
+| B1 | 0.79 (12) of 16 | 0.77 (12) of 16 | 0.85 (13) of 16 | 0.98 (13) of 16 | 1.00 (13) of 17 |
+| B2 | 1.08 (5) of 10 | 1.09 (5) of 10 | 1.16 (5) of 10 | 1.29 (6) of 10 | 1.55 (6) of 10 |
+| D | 1.16 (24) of 33 | 1.15 (24) of 33 | 1.19 (22) of 33 | 1.24 (21) of 33 | 1.49 (23) of 33 |
+
+| Group | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|
+| A | 0.93 (22) of 28 | 0.92 (24) of 28 | 0.88 (20) of 28 | 0.82 (17) of 28 | 0.21 (4) of 28 |
+| B1 | 0.70 (7) of 15 | 0.71 (8) of 15 | 0.71 (7) of 15 | 0.70 (8) of 16 | 0.34 (5) of 17 |
+| B2 | 1.29 (6) of 10 | 1.26 (6) of 10 | 1.25 (5) of 10 | 1.16 (6) of 10 | 0.37 (2) of 10 |
+| D | 0.94 (53) of 66 | 0.95 (52) of 66 | 0.96 (52) of 66 | 1.03 (51) of 66 | 0.46 (26) of 66 |
+
+- **Sydney shows Viveka's observation at the counters.** At the baseline, footpaths beside main roads read 1.22 of their
+  counts and set-back paths near them 0.79. k closes the gap: 1.11 against 0.85 at 0.1, and 1.13 against 0.98 at 0.25.
+  But the over-reading moves to the farther paths and to D.
+- **Melbourne's counters do not show it.** Its main-road footpaths read true (0.93), and the set-back paths near them
+  read low (0.70) whatever k is. Two of those read 0 (below).
+
+### Walking on carriageway edges, people-km a weekday
+
+These are the model's figures at the fit's scales, before any count corrects it, by section `f`'s class of the road. N
+measured 350,797 people-km in Sydney and 258,104 in Melbourne on the live layer. Melbourne at k 0.5 is the model as
+laid, without the walks about a centre.
+
+| Road | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|
+| tertiary or busier (0 to 4) | 52,006 | 7,422 | 7,656 | 8,091 | 9,130 |
+| residential (5) | 95,727 | 33,130 | 34,919 | 37,800 | 44,619 |
+| service (6) | 179,465 | 69,498 | 73,995 | 82,142 | 103,075 |
+| unknown | 1,012 | 531 | 581 | 644 | 836 |
+| all edges | 328,210 | 110,581 | 117,151 | 128,677 | 157,660 |
+| share of walking | 4.78% | 1.63% | 1.71% | 1.84% | 2.12% |
+
+| Road | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|
+| tertiary or busier (0 to 4) | 33,836 | 5,518 | 5,687 | 5,933 | 2,631 |
+| residential (5) | 54,728 | 14,850 | 16,015 | 17,964 | 9,669 |
+| service (6) | 152,166 | 53,197 | 56,196 | 62,785 | 29,246 |
+| unknown | 66 | 25 | 24 | 23 | 10 |
+| all edges | 240,797 | 73,589 | 77,922 | 86,705 | 41,556 |
+| share of walking | 4.72% | 1.47% | 1.55% | 1.71% | 1.43% |
+
+The edge price takes two-thirds of the walking off the carriageways in each city: 66% in Sydney and 69% in Melbourne,
+and 84 to 86% off roads of tertiary class or busier. What remains, 1.6% and 1.5% of walking, is mostly service roads and
+residential streets with nothing mapped beside them.
+
+### Footpaths and paths by the main road beside them, people-km a weekday
+
+| Beside | km | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|---|
+| a main road, under 10 m | 4,935 | 1,637,644 | 1,675,679 | 1,502,402 | 1,317,857 | 1,124,122 |
+| a main road, 10 to 30 m | 810 | 236,606 | 239,276 | 246,509 | 257,260 | 277,246 |
+| a main road, 30 m or more | 676 | 106,572 | 107,885 | 115,004 | 126,067 | 146,061 |
+| a lesser road, or none | 36,020 | 4,058,578 | 4,141,218 | 4,342,495 | 4,637,522 | 5,147,284 |
+
+| Beside | km | baseline (m 0, k 0) | m 1, k 0 | m 1, k 0.1 | m 1, k 0.25 | m 1, k 0.5 |
+|---|---|---|---|---|---|---|
+| a main road, under 10 m | 5,620 | 1,220,514 | 1,251,669 | 1,088,099 | 942,156 | 408,807 |
+| a main road, 10 to 30 m | 1,634 | 268,437 | 271,858 | 278,788 | 283,536 | 154,759 |
+| a main road, 30 m or more | 767 | 69,397 | 71,667 | 77,294 | 83,357 | 50,710 |
+| a lesser road, or none | 44,753 | 2,920,909 | 2,959,300 | 3,097,762 | 3,266,660 | 2,028,305 |
+
+At k 0 the walkers the edge price moves go mostly to footpaths beside the same roads. k moves them on, to paths set back
+and to lesser streets.
+
+### The three pairs
+
+These are screenlines (`d49/py/lines49.py`), short lines across each road and the park beside it. The figures are
+walkers a weekday at the fit's scales: baseline, m 1 k 0, k 0.1, k 0.25, k 0.5 (`d49/ana49-<city>.out`).
+
+- **Hyde Park's edge and College Street.** College Street's footpaths are 0.5 to 7.5 m from its kerb (section `f`: class
+  3); the park's edge paths are 10.5 to 14.5 m.
+  - The edge price alone leaves the pair as it was.
+  - k turns it round, as it did with `city16`'s variant. By Liverpool Street, the park-side footpath goes 1,343, 1,284,
+    785, 340, 165, while the edge path 11.5 m in goes 896, 880, 1,017, 1,796, 1,911.
+  - By the Archibald Fountain, the footpath goes 2,298, 2,448, 1,628, 549, 157, and the edge path 717, 741, 942, 1,042,
+    468.
+- **Fitzroy Gardens and Wellington Parade.** Wellington Parade's north footpath is unmapped on the gardens' side.
+  - The edge price alone leaves the pair as it was.
+  - k moves walkers into the gardens. The gardens' path 18 m from the kerb, by Clarendon Street, goes 1,721, 1,789,
+    2,644, 3,170, 2,889. The crossing of Wellington Parade by Lansdowne Street goes 2,738, 2,756, 1,547, 1,107, 792.
+- **St Kilda Road and the Domain.**
+  - The edge price empties two service roads west of St Kilda Road on the line by the Domain's gardens (153 and 88 to
+    0), and halves two by the Shrine (853 and 467 to 428 and 158).
+  - Otherwise the edge price leaves the pair as it was.
+  - k takes walkers off both sides of St Kilda Road. By the Domain's gardens, the west footpath goes 2,670, 2,647,
+    2,198, 1,819, 969, and the Domain's path 6 m from the kerb 1,707, 1,712, 1,587, 1,295, 665.
+  - Most of those walkers go west, onto the path 27 m from a residential street (1,713 to 2,049 at 0.1). The Domain's
+    paths farther in gain little until k is 0.25 (77 to 307, 19 to 141).
+  - The counters here are a held-out block, read below after the choice.
+
+### Two counters the model reads as 0
+
+- **Bourke Street Mall (North), Melbourne,** counted at 21,860 a day. On `city18` it matches the mall's northern side, a
+  65.8 m link. A path parallel to it, a few metres away, takes every walk, so the counter reads 0; on `city16` the
+  counter matched that path, at 7,248. It puts Melbourne's rms log at 1.318; without it, 0.953 (`city16`: 0.964). Every
+  `city18` run shares it, so the runs compare fairly. The mend is the site's match: both sides of a split mall, or the
+  link that carries.
+- **Swanston Street's steps (Melbourne, 1,901), and Craigend Road's south side (Sydney, 582),** read 0 in every run, as
+  on `city16`.
+
+### The choice, and the sites never shown
+
+The choice was made on the fit sites alone: m 1, k 0 in both cities (87273dd). Only then were the sites never shown
+read, for the baseline and the choice:
+
+| City, set | Baseline: ×2 (×3), median | m 1, k 0 |
+|---|---|---|
+| Melbourne, the Kings Domain and St Kilda Road block (14) | 6 (7), 0.464 | 6 (8), 0.457 |
+| Melbourne, Casey (5) | 2 (2), 0.674 | 1 (1), 0.245 |
+| Melbourne, near a station the model lacks (14) | 5 (8), 0.390 | 4 (8), 0.402 |
+| Melbourne, every site not shown (154) | 101 (120), 0.874 | 101 (121), 0.840 |
+| Sydney, the State's old cycle counters (8) | 2 (4), 2.453 | 2 (4), 2.410 |
+| Sydney, every site not shown (123) | 85 (106), 1.126 | 85 (107), 1.154 |
+
+- **What the counts support:** the edge price, which costs nothing at the counters and takes two-thirds of walking off
+  carriageways.
+- **What they cannot settle:** the road beside. Sydney's counters show the main-road and set-back pattern Viveka saw,
+  and k 0.1 corrects it at no cost to Sydney's fit. Melbourne's counters do not show it, and k costs Melbourne's fit.
+  - A k for Sydney alone (0.1) would be a new choice by city, the orchestrator's call; the code holds one k.
+  - Its cost in Melbourne may come partly from section `f` reading wide CBD roads' footpaths as set back.
+- **Next, for k:** a factor by traffic rather than class (section `f`'s lanes and speed), or a measure by link that
+  counts both sides of a street.
+- **Later:** night (a second walking graph for the hours after dark, with `lit`), and purpose (leisure walks routed on a
+  graph that favours parks and the foreshore).
+- **The written week:** the next bake writes walking tiles with the edge price. That waits for the orchestrator's check
+  of these figures.
+
+Scratch: `d49/py` (`f49.py`, `lines49.py`, `ana49.py`, `tab49.py`), `d49/mkcode49.sh`, `d49/run49q.sh`, and `d49/out`,
+which holds each run's report, log and per-link day.
 
 ## `walk48`: walking beside a busy road, a first factor on `city16` (fits only, nothing written)
 
