@@ -72,10 +72,13 @@ N(a, now) = Σ over components c   K[c](a) × P[c](day, h′) × rest[c] × weat
 - **Components.** *Residents*, visiting from home. *Workers*, visiting from work on weekdays. Visitors to the city are
   a later component (the survey counts residents only).
 - **K, the catchment.** Each 100 m cell of residents (and of jobs, for workers; workstream G's arrays) shares its park
-  visits among the parks in reach, Huff's way: in proportion to `area^α × exp(−β d)`, `d` the straight distance to the
-  park's nearest edge. β is fitted so that the distances the model sends people match VISTA's (half within 1.2 km,
-  three quarters within 3.9 km); α is 1, a guess, held until a count can test it. K(a) is the residents (or workers)
-  whose visits go to park `a`.
+  visits among the parks in reach, Huff's way: in proportion to `area^α × (1 + d/d₀)^−g`, `d` the straight distance
+  from the cell to each 20 m square of park. d₀ and g are fitted so that the distances the model sends people match
+  VISTA's quartiles and ninth decile, divided by 1.3 to make them straight (Melbourne's fit: d₀ 100 m, g 2.5, out to
+  30 km; it sends 29%, 53%, 78% and 92% of visits within the four distances, against 25, 50, 75 and 90). Sydney borrows
+  Melbourne's. Workers walk at lunch: d₀ is half their trips' median, made straight (1.8 km), g 4, out to 3 km. α is 1,
+  a guess, held until a count can test it. K(a) is the residents (or workers) whose visits go to park `a`. (The plan
+  first had `exp(−β d)`; one parameter could not give VISTA's short half and long tail together.)
 - **P, the rhythm.** People in parks at each quarter-hour per resident (or per worker), by kind of day, from VISTA's
   arrivals and stays; the hour `h′` follows daylight as the walkers' classes do (`daylight` 1), so the evening in
   summer is later than in winter, as the survey shows.
@@ -139,14 +142,16 @@ the model. No existing tile changes, `p` included.
 | Section | Type | Holds |
 |---|---|---|
 | `q` | int16 × 4 | each place: east, height and south in sixteenths of a metre from the tile's origin; heading in 1/65536 of a turn |
-| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground) |
-| `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; 4 bytes kept |
+| `k` | uint8 × 4 | each place: group size (1–4) and pose seed; rank (0–255); area index in the tile; flags (bit 0 rug, bit 1 lit, bit 2 within 40 m of a playground, bit 3 faces the water, side by side) |
+| `z` | uint8 × 8 | each area with places in the tile: residents' K and workers' K (each `2^(v/14) − 1`, as a link's volume); kind; basis and source index; the people its places hold in every tile (uint16); its area in hundreds of m² (uint16) |
 | `u` | uint32 | each area's id: a 31-bit hash of its OpenStreetMap id, the same in every tile it reaches |
 
 The tile's head carries the areas' names. **`rest.json`** beside `movement.json`, named in `meta.json` as `rest`, holds
 the components' rhythms (96 quarter-hours for a weekday, a Saturday and a Sunday, people per resident or worker),
 `rest` shares, the children's shares by band of the day, the school terms and public holidays, the sources and the
-`how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`.
+`how` a visitor unfolds. `meta.json` lists the tiles under `tiles.s`. Its `v` becomes a hash of the version before this
+step (kept as `v0`), the s tiles and rest.json, so that a page holding the old files fetches the new; the bake's own
+formula for `v` does not reproduce the live pins' versions, so the step does not recompute it.
 
 Sizes, estimated before building: Melbourne's parks hold some 90,000 people at a Sunday's peak by the survey's rate and
 20,000 on a weekday; at 0.4 at rest, 1.6 headroom and two to a group, 30,000 places a city, 8 bytes each: under 1 MB a

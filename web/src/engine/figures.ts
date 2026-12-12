@@ -40,6 +40,10 @@ function build(T: Three, boxes: number[], discs: number[]): THREE.BufferGeometry
 export const walkerGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5], []);
 /** A rider and the bicycle or scooter: thirteen boxes, two lamps and two wheels, 158 vertices. */
 export const riderGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16], [13, 14]);
+/** A person at rest (rest.ts, rest-gl.ts): ten boxes, 80 vertices. Parts: 0 torso, 1 head, 2 and 3 thighs, 4 and 5 shins, 6
+ *  and 7 upper arms, 8 and 9 forearms; the shader sets each between two joints of a pose (sitting, lying, standing). */
+export const REST_PARTS = 10;
+export const restGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], []);
 /** A mark from afar, and a shadow: one quad, x across from −1 to 1, y up from 0 to 1. */
 export function quadGeometry(T: Three): THREE.BufferGeometry {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
