@@ -56,12 +56,19 @@ export class Fleet {
     t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.x, oz = t.z; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path; this.snap(t, x, z); if (t.path && t.path === op) { t.s0 = t.s; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 12) t.sgn = Math.sign(ds); } else if (t.path) { const [s, d] = t.path.project(ox, oz); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 6) t.sgn = Math.sign(ds); }
-    this.ownWay(t); if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = x; t.z = t.z0 = z; }
+    this.ownWay(t); this.hold(t); if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = x; t.z = t.z0 = z; }
   }
   /** A vehicle's direction of travel: the feed's direction_id, or else -1. */
   private dirOf(t: Track) { const d = t.e.props.dir; return typeof d === 'number' && d >= 0 ? d : -1; }
   /** On a line drawn for its own direction a vehicle of that direction runs forwards along it, whatever its fixes jitter. */
   private ownWay(t: Track) { const d = this.dirOf(t); if (t.path && t.path.dir >= 0 && d >= 0) t.sgn = t.path.dir === d ? 1 : -1; }
+  /** A train or tram waits at its stop where it is, and never backs along its own track: a fix that says it is stopped, within
+   *  25 m, or one a little behind it on a line drawn for its direction (a fix's error, up to 40 m), leaves it standing. */
+  private hold(t: Track) {
+    if (!t.path || t.kind === 'ferry' || !this.rail[String(t.e.props.route)]) return;
+    const ds = (t.s1 - t.s0) * t.sgn;
+    if ((t.e.props.status === 'STOPPED_AT' && Math.abs(ds) < 25) || (t.path.dir >= 0 && this.dirOf(t) === t.path.dir && ds < 0 && ds > -40)) t.s1 = t.s0;
+  }
   /** How far a rail vehicle stands to the left of its line's drawn centre, in metres: Sydney's and Melbourne's trains and trams
    *  keep left. A line drawn once for both directions has its two tracks about 3.6 m (light rail, trams) or 4 m (trains) apart, so
    *  each runs half that to the left; a line drawn for one direction is its track already. Drawn larger than life (scaleOf), two

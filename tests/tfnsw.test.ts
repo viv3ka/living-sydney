@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUS_COLOR, busBody, busLine, emptySchedule, fleetName, kindOf, lineName, readVehicles, stopName, type Mode, type Route, type Vehicle } from '../server/src/adapters/transit/_tfnsw.ts';
 import { vehicleEntity } from '../server/src/adapters/transit/tfnsw-vehicles.ts';
 import { severity } from '../server/src/adapters/transit/tfnsw-alerts.ts';
-import { clip, laid } from '../server/src/adapters/transit/_shapes.ts';
+import { clip, laid, nearAny, unkink } from '../server/src/adapters/transit/_shapes.ts';
 import { MOVING, RAIL, type Entity } from '../shared/model.ts';
 import { CITY } from '../shared/city.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
@@ -156,5 +156,19 @@ describe('each direction on its own track', () => {
   });
   it('draws a line once where the timetable gives no direction', () => {
     expect(laid('lightrail', [{ d: '', path: up }, { d: '', path: down }], 70)).toEqual([{ path: up }]);
+  });
+});
+
+describe('a line passes its stops straight', () => {
+  // QVB, as TfNSW's L2 shape draws it: points 10 m apart running north, and one 2 m aside on the platform's coordinate
+  const m = 1 / 110574, e = 1 / (111320 * Math.cos((33.87 * Math.PI) / 180)), at = (x: number, y: number) => [-33.8716 + y * m, 151.207 + x * e] as [number, number];
+  const line = [at(-1.3, -18), at(-1.5, -8.1), at(-3.6, -0.3), at(-1.8, 11.9), at(-2, 21.9)], platform = at(-3.6, -0.3);
+  it('drops the step aside to the platform', () => {
+    expect(unkink(line, nearAny([platform]))).toEqual([line[0], line[1], line[3], line[4]]);
+  });
+  it('keeps a point on a platform that lies on the line, and a curve away from any platform', () => {
+    const straight = [at(0, -10), at(0, 0), at(0, 10)];
+    expect(unkink(straight, nearAny([at(0, 0)]))).toEqual(straight);
+    expect(unkink(line, nearAny([at(50, 50)]))).toEqual(line);
   });
 });

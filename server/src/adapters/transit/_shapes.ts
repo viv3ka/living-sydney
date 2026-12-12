@@ -70,12 +70,35 @@ export function clip(path: [number, number][], pad = 0.03): [number, number][][]
   return runs;
 }
 
+/** A shape without the kinks it takes to pass through each platform's own coordinate: TfNSW's light rail shapes step about 2 m
+ *  aside at every stop, one point long, and a tram waiting there stood askew across its track. A point is dropped where it lies
+ *  within 1.5 m of a platform (`near`) and more than 0.3 m off the line between its neighbours; a curve keeps its points. */
+export function unkink(path: [number, number][], near: (p: [number, number]) => boolean): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i], a = out[out.length - 1], b = path[i + 1];
+    if (a && b && near(p) && segDist(p, a, b) > 0.3) continue;
+    out.push(p);
+  }
+  return out;
+}
+/** Whether a point is within `tol` metres of any of the given points, by a grid of about 11 m cells. */
+export function nearAny(pts: [number, number][], tol = 1.5) {
+  const cell = 1e-4, key = (a: number, b: number) => `${Math.floor(a / cell)},${Math.floor(b / cell)}`, grid = new Map<string, [number, number][]>();
+  for (const q of pts) (grid.get(key(q[0], q[1])) ?? grid.set(key(q[0], q[1]), []).get(key(q[0], q[1]))!).push(q);
+  return (p: [number, number]) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of grid.get(`${Math.floor(p[0] / cell) + i},${Math.floor(p[1] / cell) + j}`) ?? []) if (distM(p[0], p[1], q[0], q[1]) < tol) return true;
+    return false;
+  };
+}
+
 /** Alignments of each public line in one mode's GTFS bundles, keyed by line ("T1", "M1", "L2", "F3"), busiest shapes first. */
 export function gtfsShapes(mode: Mode, zips: Buffer[]): TransitShape[] {
   // trips per route, counted by direction and shape ("1\nshape")
-  const routes = new Map<string, Route>(), trips = new Map<string, Map<string, number>>(), pts = new Map<string, [number, number, number][]>();
+  const routes = new Map<string, Route>(), trips = new Map<string, Map<string, number>>(), pts = new Map<string, [number, number, number][]>(), plat: [number, number][] = [];
   for (const zip of zips) {
-    const f = unzip(zip, ['routes.txt', 'trips.txt', 'shapes.txt']);
+    const f = unzip(zip, ['routes.txt', 'trips.txt', 'shapes.txt', 'stops.txt']);
+    for (const s of csv(f['stops.txt'] ?? '')) if (!+(s.location_type || 0) && +s.stop_lat) plat.push([+s.stop_lat, +s.stop_lon]);
     for (const r of csv(f['routes.txt'] ?? '')) routes.set(r.route_id, { id: r.route_id, line: r.route_short_name.trim(), long: r.route_long_name.trim(), desc: (r.route_desc ?? '').trim(), color: /^[0-9a-f]{6}$/i.test(r.route_color) ? '#' + r.route_color.toUpperCase() : '#888888', type: +r.route_type, agency: r.agency_id });
     for (const t of csv(f['trips.txt'] ?? '')) { if (!t.shape_id) continue; const m = trips.get(t.route_id) ?? trips.set(t.route_id, new Map()).get(t.route_id)!, k = (t.direction_id ?? '').trim() + '\n' + t.shape_id; m.set(k, (m.get(k) ?? 0) + 1); }
     for (const s of csv(f['shapes.txt'] ?? '')) (pts.get(s.shape_id) ?? pts.set(s.shape_id, []).get(s.shape_id)!).push([+s.shape_pt_sequence, +s.shape_pt_lat, +s.shape_pt_lon]);
@@ -87,10 +110,10 @@ export function gtfsShapes(mode: Mode, zips: Buffer[]): TransitShape[] {
     if (n > L.n) { L.r = r; L.n = n; } // the line's busiest route variant names it
     for (const [sh, k] of shapes) L.shapes.set(sh, (L.shapes.get(sh) ?? 0) + k);
   }
-  const out: TransitShape[] = [];
+  const out: TransitShape[] = [], near = nearAny(plat);
   for (const [line, { r, shapes }] of [...lines].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) {
     const kind = kindOf(mode, r)!, byDir = [...shapes].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [d, sh] = k.split('\n'); return { d, sh, n }; });
-    const cand = byDir.flatMap((s) => clip((pts.get(s.sh) ?? []).sort((a, b) => a[0] - b[0]).map((p) => [p[1], p[2]] as [number, number])).map((path) => ({ d: s.d, path })));
+    const cand = byDir.flatMap((s) => { const p = (pts.get(s.sh) ?? []).sort((a, b) => a[0] - b[0]).map((q) => [q[1], q[2]] as [number, number]); return clip(kind === 'ferry' ? p : unkink(p, near)).map((path) => ({ d: s.d, path })); });
     for (const a of laid(kind, cand, kind === 'ferry' ? 250 : 70)) out.push({ route: line, color: r.color, name: lineName(r), type: kind, ...a });
   }
   return out;
@@ -144,7 +167,9 @@ export async function ptvShapes(outer: string, bus?: string): Promise<TransitSha
     });
     if (PTV_TYPE[f]) {
       // trips per shape for each line, and the line's busiest route to name and colour it
-      const use = new Map<string, Map<string, number>>(), best = new Map<string, { l: ptv.Line; n: number }>(), per = new Map<string, number>();
+      const use = new Map<string, Map<string, number>>(), best = new Map<string, { l: ptv.Line; n: number }>(), per = new Map<string, number>(), plat: [number, number][] = [];
+      await read('stops.txt', (g) => { if (!+(g('location_type') || 0) && +g('stop_lat')) plat.push([+g('stop_lat'), +g('stop_lon')]); });
+      const near = nearAny(plat);
       await read('trips.txt', (g) => {
         const l = lines.get(g('route_id')), sh = g('shape_id'); if (!l || !sh || ptv.isReplacement(l)) return;
         const k = ptv.lineKey(l), m = use.get(k) ?? use.set(k, new Map()).get(k)!, ds = g('direction_id').trim() + '\n' + sh; m.set(ds, (m.get(ds) ?? 0) + 1);
@@ -155,7 +180,7 @@ export async function ptvShapes(outer: string, bus?: string): Promise<TransitSha
       const path = (sh: string) => { const a = pts.get(sh) ?? [], ix = [...Array(a.length / 3).keys()].sort((x, y) => a[x * 3] - a[y * 3]); return ix.map((i) => [a[i * 3 + 1], a[i * 3 + 2]] as [number, number]); };
       for (const [k, m] of [...use].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) {
         const l = best.get(k)!.l, byDir = [...m].sort((a, b) => b[1] - a[1]).map(([ds]) => ds.split('\n'));
-        const seen = new Set<string>(), cand = byDir.flatMap(([d, sh]) => clip(path(sh)).map((p) => ({ d, path: p })))
+        const seen = new Set<string>(), cand = byDir.flatMap(([d, sh]) => clip(unkink(path(sh), near)).map((p) => ({ d, path: p })))
           .filter(({ d, path: r }) => { const id = `${d}:${r.length}:${r[0]}:${r[r.length >> 1]}:${r[r.length - 1]}`; return !seen.has(id) && !!seen.add(id); });
         for (const a of laid(PTV_TYPE[f], cand, 70)) out.push({ route: k, color: l.color, name: ptv.lineName(l), type: PTV_TYPE[f], ...a });
       }
