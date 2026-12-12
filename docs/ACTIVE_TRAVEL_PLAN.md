@@ -3759,6 +3759,12 @@ no children yet), with five questions (`docs/active-travel/AT_REST_PLAN.md`, "Fo
 shared bodies (37ff970: adult, school-age, under-five, baby; the school-bell children live today change shape) were
 sent to her as two files. W merges R's 37ff970 next, takes its bodies and makes a children sheet.
 
+- **Shade, Viveka's rule** (12 December 2026): "On hot days (pretty much three seasons out of four, in Australia),
+  people prefer to sit in the shade of a large tree (though not usually in a forest)". W seats people at rest in the
+  shade of large single trees on lawns, on the side away from the sun as the hour turns. Dense canopy and mapped
+  woodland draw few or none. On a cool or overcast day people take the sun, and where shade is scarce they sit in the
+  open or under shelters.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
