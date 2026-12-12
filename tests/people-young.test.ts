@@ -8,8 +8,8 @@ import { decodeTile } from '../web/src/engine/codec.ts';
 import { readPTile } from '../shared/movement/ptile.ts';
 import { parameters } from '../shared/movement/parameters.ts';
 import { FAMILY, KIND, YOUNG_CENTRE, YOUNG_FORMS, YOUNG_PARK, YOUNG_SHARE, defaultRhythms, placeAt, plan, writeDensity, youngShare, type Moment, type Stream } from '../web/src/engine/people-plan.ts';
-import { FIG_V, LATTICE, MARK_F, MARK_V } from '../web/src/engine/people-gl.ts';
-import { WALKER_PARTS, walkerGeometry } from '../web/src/engine/figures.ts';
+import { BODY, FIG_V, LATTICE, MARK_F, MARK_V } from '../web/src/engine/people-gl.ts';
+import { BODIES, BODY_KIND, PRAM, WALKER_PARTS, walkerGeometry } from '../web/src/engine/figures.ts';
 import * as THREE from 'three';
 
 const F = new URL('./fixtures/movement/', import.meta.url);
@@ -94,5 +94,34 @@ describe('the shaders', () => {
     const g = walkerGeometry(THREE), fig = g.getAttribute('fig');
     const parts = new Set<number>(); for (let i = 0; i < fig.count; i++) parts.add(fig.getX(i));
     expect(WALKER_PARTS).toBe(11); expect([...parts].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); expect(fig.count).toBe(88);
+  });
+});
+
+describe('the bodies (figures.ts BODIES), shared with the people at rest', () => {
+  const standing = (b: (typeof BODIES)[keyof typeof BODIES]) => b.foot + b.shin + b.thigh + b.torso + b.neck + b.head;
+  it('stand as tall as their height, the adult as the walker has been drawn (hip 0.9 m, torso\'s top 1.43 m, crown 1.71 m)', () => {
+    for (const b of Object.values(BODIES)) expect(standing(b)).toBeGreaterThan(0.99), expect(standing(b)).toBeLessThan(1.001);
+    const A = BODIES.adult, k = 1.72;
+    expect((A.foot + A.shin + A.thigh) * k).toBeCloseTo(0.9, 2); expect((A.foot + A.shin + A.thigh + A.torso) * k).toBeCloseTo(1.43, 2);
+    expect(standing(A) * k).toBeCloseTo(1.71, 2); expect((A.upperArm + A.forearm) * k).toBeCloseTo(0.62, 2); expect(A.shoulderOut * k).toBeCloseTo(0.2, 2);
+  });
+  it('give the younger the larger head and the shorter legs for their height, and the heights WHO gives for their ages', () => {
+    const order = [BODIES.adult, BODIES.school, BODIES.underFive, BODIES.baby], leg = (b: (typeof order)[number]) => b.foot + b.shin + b.thigh;
+    for (let i = 1; i < order.length; i++) { expect(order[i].head).toBeGreaterThan(order[i - 1].head); expect(leg(order[i])).toBeLessThan(leg(order[i - 1])); }
+    expect(BODIES.underFive.tall).toEqual([0.76, 1.08]); expect(BODIES.school.tall).toEqual([1.1, 1.5]); expect(BODIES.baby.tall).toEqual([0.5, 0.8]);
+    // sitting on the ground, the crown above it: about half the height grown, more the younger (a child's legs are the shorter part)
+    const sit = (b: (typeof order)[number]) => b.seat + b.torso + b.neck + b.head;
+    for (let i = 1; i < order.length; i++) expect(sit(order[i])).toBeGreaterThan(sit(order[i - 1]));
+    expect(sit(BODIES.adult)).toBeCloseTo(0.54, 2);
+  });
+  it('are in the shaders as body(k), in BODY_KIND\'s order, and the pram as pramBox', () => {
+    expect(BODY).toContain('Body body(int k)'); expect(BODY).toContain('void pramBox(int i'); expect(LATTICE).toContain('Body body(int k)');
+    expect(BODY).toContain(`if(k==${BODY_KIND.underFive}) return Body(vec2(${BODIES.underFive.tall.map((v) => v.toFixed(4)).join(',')})`);
+    expect(BODY).toContain(`a=vec3(${PRAM.frame.a.map((v) => v.toFixed(4)).join(',')})`);
+    expect(FIG_V).toContain(`Body Y=body(child?${BODY_KIND.school}:${BODY_KIND.adult})`); expect(FIG_V).toContain(`Body K=body(${BODY_KIND.baby})`);
+  });
+  it('put the pram\'s handle where the photograph has it: 1 m up, 0.4 m ahead, the rear wheels 0.6 to 0.75 m ahead', () => {
+    expect(PRAM.frame.a[1]).toBe(1); expect(PRAM.ahead).toBeGreaterThan(0.35); expect(PRAM.ahead).toBeLessThan(0.45);
+    expect(PRAM.ahead + PRAM.rear.a[0]).toBeGreaterThan(0.6); expect(PRAM.ahead + PRAM.rear.b[0]).toBeLessThan(0.75);
   });
 });

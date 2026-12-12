@@ -2046,3 +2046,96 @@ and Saturday 12 December 2026.
   now sits over the back of the seat; the wheels are smaller; a walking child is 0.92 m where it was 0.88 m. The
   park factor at first reached only the defaults' park rhythm, which the live pins' classes leave almost unused; it
   now reaches every recreational class.
+
+## The bodies (12 December 2026, evening)
+
+W (people at rest) draws children too: sitting on a rug, a baby lying, a child standing near an adult, a child in a parked
+pram, school-age children with the group and playing near it. So that the map draws one kind of child, R owns the child's
+proportions and the pram, and W poses them in its own files.
+
+### Where they are
+
+- `web/src/engine/figures.ts`: `Body` (the shape), `BODIES` (`adult`, `school`, `underFive`, `baby`), `BODY_KIND` (0 adult,
+  1 under five, 2 school age, 3 baby: rest-gl.ts's kinds, with the baby after), `Box` and `PRAM`.
+- `web/src/engine/people-gl.ts`: `BODY`, the same numbers in GLSL, written from figures.ts and in the lattice's text:
+  `Body body(int k)` (a struct, members named as in `Body`) and `void pramBox(int i, out vec3 a, out vec3 b, out vec2 hw)`
+  (0 frame, 1 body, 2 hood, 3 rear wheels, 4 front wheels). `UNDER_FIVE` has the walkers' use of them: `underFive` and
+  `kidHand`.
+
+### The numbers
+
+Each body is a share of its standing height h: a part is h × its share long. Standing, foot + shin + thigh + torso + neck
++ head = 1 (the adult's 0.994: its crown is 1.71 m at 1.72). The half-thicknesses are [front to back, side to side] (the
+torso's side to side at the hips, then at the shoulders; a thigh's and a shin's front to back at the top, at the bottom,
+then side to side).
+
+| | adult | school | underFive | baby |
+|---|---|---|---|---|
+| height drawn, m | 1.62 to 1.84 | 1.1 to 1.5 | 0.76 to 1.08 | 0.5 to 0.8 |
+| foot | 0.0233 | 0.0231 | 0.0217 | 0.0182 |
+| shin | 0.2558 | 0.2462 | 0.2174 | 0.1818 |
+| thigh | 0.2442 | 0.2385 | 0.2120 | 0.1818 |
+| torso | 0.3081 | 0.3077 | 0.3261 | 0.3712 |
+| neck | 0.0174 | 0.0154 | 0.0109 | 0.0076 |
+| head | 0.1453 | 0.1692 | 0.2120 | 0.2394 |
+| seat | 0.0698 | 0.0654 | 0.0543 | 0.0530 |
+| shoulderDrop | 0.0174 | 0.0169 | 0.0196 | 0.0212 |
+| shoulderOut | 0.1163 | 0.1115 | 0.1087 | 0.1212 |
+| hipOut | 0.0494 | 0.0477 | 0.0489 | 0.0545 |
+| upperArm | 0.1802 | 0.1769 | 0.1630 | 0.1515 |
+| forearm (with the hand) | 0.1802 | 0.1769 | 0.1630 | 0.1515 |
+| torsoHw | 0.0610, 0.0872, 0.1047 | 0.0554, 0.0808, 0.0962 | 0.0761, 0.1000, 0.1087 | 0.1000, 0.1212, 0.1258 |
+| headHw | 0.0581, 0.0494 | 0.0723, 0.0623 | 0.0902, 0.0815 | 0.1106, 0.0939 |
+| thighHw | 0.0436, 0.0360, 0.0378 | 0.0454, 0.0369, 0.0392 | 0.0543, 0.0467, 0.0489 | 0.0697, 0.0545, 0.0606 |
+| shinHw | 0.0337, 0.0291, 0.0378 | 0.0346, 0.0292, 0.0369 | 0.0457, 0.0402, 0.0457 | 0.0500, 0.0424, 0.0455 |
+| armHw | 0.0262, 0.0233 | 0.0262, 0.0231 | 0.0380, 0.0348 | 0.0455, 0.0394 |
+
+- **The adult** is the walker as drawn since the first figures (at 1.72 m: hip joint 0.9 m, torso's top 1.43, crown 1.71,
+  arm 0.62, shoulders 0.2 out), so moving the walker onto `body(0)` changed no adult. Its seat (0.12 m) and its thigh and
+  shin (0.42, 0.44) are W's seated and standing poses.
+- **Heights** are the WHO medians for the ages each body covers (both sexes; the growth standards to five, the 2007
+  references after): a baby from birth (0.50 m) to about fifteen months; an under-five from walking, about one year
+  (0.76 m), to five (1.08 m), mean 0.92 m; a school-age child from five (1.10 m) to twelve (1.50 m). A figure's height is a
+  hash between the least and the most.
+- **The head** against the height follows the old proportion of heads tall: about four and a half for a baby, five for a
+  child of two or three, six and a half at about eight, seven and a half grown. The head drawn runs from the chin to the
+  crown with a little of the neck, so its share is about a tenth more than the face-and-skull alone.
+- **The legs** are the shorter part of the height the younger the child: sitting on the ground (seat + torso + neck + head),
+  the crown is 0.54 of the height for the adult, 0.56 school age, 0.60 under five, 0.67 a baby. That is the way the growth
+  references' sitting-height curves run (about two thirds at birth, falling to about a half grown). I could not get their
+  tables (Fredriks et al. 2005 gives them only as charts), so these are the bodies' own numbers, to be checked against
+  photographs of children sitting.
+
+**W's stand-ins, and what replaces them.** rest-plan.ts `CHILD` gives heights as shares of an adult's 1.72 m:
+`under5: [0.5, 0.58]` becomes `BODIES.underFive.tall` / 1.72 = [0.442, 0.628]; `school: [0.67, 0.87]` becomes [0.640,
+0.872]; `baby: 0.38` becomes [0.291, 0.465] (a hash between, or 0.378 for the mean, 0.65 m). `head: 1.35` (the head against
+an adult's) becomes the body's head share over the adult's: 1.46 under five, 1.16 school age, 1.65 a baby. Better than
+scaling the adult: build a child's pose from its own body, as below.
+
+**Posing a body.** W's poses (rest-gl.ts `J`) give an adult's joints. For a body of height h, keep each bone's direction
+from the adult's pose and give it the body's length: the hip joint at the pose's place (seated, h × seat above the ground);
+knee = hip + dir(hip→knee) × thigh × h; ankle = knee + dir(knee→ankle) × shin × h, the foot below it; torso's top = hip +
+dir(hip→top) × torso × h; the head from there, neck × h then head × h along the same line; shoulder = torso's top −
+shoulderDrop × h down the torso, shoulderOut × h to each side; elbow = shoulder + dir × upperArm × h; hand = elbow + dir ×
+forearm × h. Hips are hipOut × h to each side. Half-thicknesses are the shares × h. A seated child's crown is then where its
+body puts it, not where an adult's scaled down would.
+
+**The pram** (`PRAM`), in its own frame: x forward from the handle, y up, z to its left, metres. Five boxes, each from a to b
+with half-thicknesses [across the line a–b, side to side]: frame (0, 1, 0)→(0.25, 0.22, 0), 0.018 × 0.24; body (0.16,
+0.5)→(0.7, 0.5), 0.17 × 0.24; hood (0.08, 0.97)→(0.46, 0.84), 0.09 × 0.26; rear wheels (0.2, 0.1)→(0.32, 0.1), 0.1 × 0.27;
+front wheels (0.58, 0.08)→(0.68, 0.08), 0.08 × 0.25. Pushed, its handle is `PRAM.ahead` (0.42 m) before the adult, the
+hands on it at 1 m. Parked it stands the same, nothing on it moving: put it beside the adult with its handle toward them.
+Its colours are people-gl.ts `pram(h)` (body; the hood is 0.7 of it; frame 0.03, wheels 0.02). The child in it is under
+the hood and not drawn.
+
+### What changed in the walkers
+
+- The adult walker and the runner are drawn from `body(0)`: the same as before.
+- **School-bell children** are drawn from `body(2)`, 1.10 to 1.50 m. Before, they were the adult's figure at 0.68 of an
+  adult's height (1.10 to 1.25 m) with a head a quarter wider; now the head is longer as well as wider and the legs shorter
+  for the height, and the stride is as long as the legs allow. This changes a figure that is live: it is on the bodies sheet.
+- **A carried child** is a baby (`body(3)`, 0.50 to 0.80 m; before, a child of about 0.8 m), its height by its own hash
+  (salt 14); **a child walking** is `body(1)` at 0.76 to 1.08 m by the same hash, where all were 0.92 m. The child's hand
+  meets the adult's (`kidHand`) wherever its height puts it. The far mark draws each from the same numbers.
+- **The pram** is the same shape; its numbers moved into `PRAM`. Its far mark runs the pram's full length from the adult's
+  edge (0.93 m; it was 0.75).

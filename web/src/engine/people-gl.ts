@@ -5,6 +5,27 @@
  *  eye), a figure (boxes that walk, run or pedal), or a shadow. Nothing is remembered between frames. */
 
 import { YOUNG_FORMS } from './people-plan.ts';
+import { BODIES, BODY_KIND, PRAM, type Body } from './figures.ts';
+
+const g = (v: number) => v.toFixed(4), gv = (a: readonly number[]) => `vec${a.length}(${a.map(g).join(',')})`;
+const ctor = (b: Body) => `Body(${gv(b.tall)},${[b.foot, b.shin, b.thigh, b.torso, b.neck, b.head, b.seat, b.shoulderDrop, b.shoulderOut, b.hipOut, b.upperArm,
+  b.forearm].map(g).join(',')},${gv(b.torsoHw)},${gv(b.headHw)},${gv(b.thighHw)},${gv(b.shinHw)},${gv(b.armHw)})`;
+const PRAM_BOXES = ['frame', 'body', 'hood', 'rear', 'front'] as const;
+/** The bodies and the pram of figures.ts in GLSL, for any shader that draws people: `body(k)` gives the body of kind k
+ *  (BODY_KIND: 0 adult, 1 under five, 2 school age, 3 baby) as shares of its height, the members named as in figures.ts `Body`;
+ *  `pramBox(i, a, b, hw)` gives the pram's box i (0 frame, 1 body, 2 hood, 3 rear wheels, 4 front wheels) in its own frame. */
+export const BODY = /* glsl */ `
+struct Body { vec2 tall; float foot, shin, thigh, torso, neck, head, seat, shoulderDrop, shoulderOut, hipOut, upperArm, forearm; vec3 torsoHw; vec2 headHw; vec3 thighHw, shinHw; vec2 armHw; };
+Body body(int k){
+  if(k==${BODY_KIND.underFive}) return ${ctor(BODIES.underFive)};
+  if(k==${BODY_KIND.school}) return ${ctor(BODIES.school)};
+  if(k==${BODY_KIND.baby}) return ${ctor(BODIES.baby)};
+  return ${ctor(BODIES.adult)};
+}
+void pramBox(int i, out vec3 a, out vec3 b, out vec2 hw){
+  ${PRAM_BOXES.map((k, i) => `${i ? 'else ' : ''}${i < 4 ? `if(i==${i})` : ''}{ a=${gv(PRAM[k].a)}; b=${gv(PRAM[k].b)}; hw=${gv(PRAM[k].hw)}; }`).join('\n  ')}
+}
+`;
 
 /** The lattice, shared by every shader: sets fOff (nobody there), and when someone is, fP (where the person stands, in the mesh's
  *  frame), fD and fL (the way they go and their left), fKm (the place's number in the hour), fX (metres along the stream), fA
@@ -49,7 +70,8 @@ void lattice(float M){
   vec2 dh=seg.xz/max(length(seg.xz),1e-4)*sign(sa.x); fD=vec3(dh.x,0.,dh.y); fL=vec3(dh.y,0.,-dh.x);
   fP=mix(A.xyz,B.xyz,f)+fL*(sa.z+(hk(fKm,fS,2u)-.5)*sx.z);
   float fl=min(fKind>1.5?4.:1.5,L*.25); fFade=clamp(min(a,L-a)/max(fl,.01),0.,1.);
-  fH=fKind>1.5?(fVar>.5?1.85:1.72):(1.62+.22*hk(fKm,fS,6u))*(fKind<.5&&fVar>.5?.68:1.);
+  ${'' /* a walker's height between its body's least and most (figures.ts BODIES: an adult, or a child at the school bell) */}
+  fH=fKind>1.5?(fVar>.5?1.85:1.72):fKind<.5&&fVar>.5?mix(${g(BODIES.school.tall[0])},${g(BODIES.school.tall[1])},hk(fKm,fS,6u)):mix(${g(BODIES.adult.tall[0])},${g(BODIES.adult.tall[1])},hk(fKm,fS,6u));
 }
 ${'' /* how many people one mark stands for here (decision 3): 1 up close, then 4, then 16 as a person shrinks under uLv.x and
       uLv.y pixels, each place at its own point in the hand-over */}
@@ -61,13 +83,20 @@ vec3 skin(float h){ return mix(vec3(.09,.05,.035),vec3(.52,.36,.28),h); }
 vec3 hair(float h, vec3 sk){ return h<.5?vec3(.018,.014,.012):h<.75?vec3(.07,.045,.03):h<.86?vec3(.32,.24,.13):h<.94?vec3(.36,.36,.36):sk; }
 vec3 kidCloth(float h){ return h<.2?vec3(.05,.08,.18):h<.34?vec3(.32,.32,.33):h<.48?vec3(.33,.43,.58):h<.6?vec3(.55,.24,.28):h<.7?vec3(.6,.5,.2):h<.82?vec3(.24,.42,.3):h<.9?vec3(.68,.67,.64):vec3(.08,.08,.09); }
 vec3 pram(float h){ return h<.45?vec3(.028,.03,.034):h<.65?vec3(.11,.11,.12):h<.8?vec3(.05,.07,.14):h<.9?vec3(.42,.39,.33):vec3(.18,.2,.13); }
+${BODY}
 vec3 helmet(float h){ return h<.3?vec3(.03):h<.55?vec3(.65):h<.7?vec3(.45,.06,.04):h<.82?vec3(.06,.12,.3):h<.9?vec3(.55,.5,.1):vec3(.2); }
 `;
+
+/** The pram seen side on in a mark: how far it runs from the adult's edge (half a mark, 0.25 m) to the front wheels' ends, where
+ *  a point x along its own frame falls across that (0 to 1), and the heights of the wheels' tops, the body's top, the hood's
+ *  top and the handle's. */
+const CW_PRAM = PRAM.ahead + PRAM.front.b[0] + PRAM.front.hw[0] - 0.25, cxP = (x: number) => ((PRAM.ahead + x - 0.25) / CW_PRAM).toFixed(3);
+const P_WHEEL = PRAM.rear.a[1] + PRAM.rear.hw[0], P_BODY = PRAM.body.a[1] + PRAM.body.hw[0], P_HOOD = Math.max(PRAM.hood.a[1], PRAM.hood.b[1]) + PRAM.hood.hw[0], P_BAR = PRAM.frame.a[1] + 0.02;
 
 /** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle), never smaller than
  *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it. */
 export const MARK_V = /* glsl */ `${LATTICE}
-varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vC3, vC4, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vFam, vSplit, vHm;
+varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vC3, vC4, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vFam, vSplit, vHm, vHk;
 void main(){
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
@@ -82,21 +111,21 @@ void main(){
   float w=fKind>1.5?mix(.55,fVar>.5?1.1:1.75,abs(dot(fD,vRt))):(fKind<.5&&fVar>.5?.36:.5);
   ${'' /* a mark for one adult with an under-five takes the child's room too, on the side the child is on as the eye sees it: a
         pram ahead, a child carried in front, one walking on the adult's right */}
-  float fam=m<1.5?fFam:0., cw=fam<.5?0.:fam<1.5?.75:fam<2.5?.12:.34, sd=fam>2.5?-dot(fL,vRt):dot(fD,vRt), sg=sd<0.?-1.:1., W=w+cw;
+  float fam=m<1.5?fFam:0., cw=fam<.5?0.:fam<1.5?${g(CW_PRAM)}:fam<2.5?.12:.34, sd=fam>2.5?-dot(fL,vRt):dot(fD,vRt), sg=sd<0.?-1.:1., W=w+cw;
   float sm=m>8.?1.45:m>2.?1.2:1., Hd=max(fH*sm,uLv.z*px), Wd=max(W*Hd/fH,px);
   vAl=clamp(m*fH*fH/(Hd*Hd),0.,1.)*clamp(W*Hd/fH/Wd,0.,1.)*smoothstep(uFar,uFar*.8,d)*fFade;
   float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u); vec3 sk=skin(h3);
   if(fKind>1.5){ vC0=cloth(fract(h1*3.7)); vC1=vec3(.03,.032,.036); vC2=fVar>.5?hair(h2,sk):helmet(h2); }
   else { vC0=cloth(h1); vC1=legs(h2,sk); vC2=mix(sk,hair(fract(h2*5.3),sk),.6); }
   vC3=fam<1.5?pram(fract(h1*5.9)):kidCloth(fract(h1*7.3+h2)); vC4=mix(sk,hair(fract(h2*7.7),sk),.55);
-  vFam=fam; vSplit=w/W; vHm=fH*sm;
+  vFam=fam; vSplit=w/W; vHm=fH*sm; vHk=fam<1.5?0.:mix(fam<2.5?${g(BODIES.baby.tall[0])}:${g(BODIES.underFive.tall[0])},fam<2.5?${g(BODIES.baby.tall[1])}:${g(BODIES.underFive.tall[1])},hk(fKm,fS,14u));
   vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc);
   ${'' /* across the card from the adult's far edge (−1) to the child's (1): the adult's half-width either side of wp */}
   vec3 p=wp+vRt*sg*((position.x*.5+.5)*Wd-w*.5*Hd/fH)+vec3(0.,position.y*Hd,0.);
   vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const MARK_F = /* glsl */ `
-uniform float uA2C; varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vC3, vC4, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vFam, vSplit, vHm;
+uniform float uA2C; varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vC3, vC4, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vFam, vSplit, vHm, vHk;
 void main(){
   ${'' /* xf runs across the card from the adult's far edge (0) to the child's (1); the adult keeps its own −1 to 1 (xa) */}
   float xf=vUv.x*.5+.5, xa=vFam>.5?min(xf/vSplit,1.)*2.-1.:vUv.x, y=vUv.y, x=abs(xa), al=vAl; bool rider=vKind>1.5;
@@ -105,9 +134,13 @@ void main(){
     ${'' /* the child's part, in metres up (ym) and across from the adult (cx, 0 to 1): a pram's wheels, body and hood and its push bar;
           a carried child at the adult's chest; a child walking, head, top and legs. Under seven pixels, a block of the child's height */}
     float cx=(xf-vSplit)/max(1.-vSplit,1e-3), ym=y*vHm; bool sm=vPh<7.;
-    if(vFam<1.5){ if(sm) kid=ym<1.?vC3:kid; else if(ym<.2&&((cx>.15&&cx<.4)||(cx>.75&&cx<.95))) kid=vec3(.02); else if(ym>.2&&ym<.68&&cx>.15&&cx<.95) kid=vC3; else if(ym>.68&&ym<1.04&&cx>.1&&cx<.6) kid=vC3*.7; else if(ym>.2&&ym<1.02&&cx<.1) kid=vec3(.03); }
-    else if(vFam<2.5){ if(ym>.92&&ym<1.44) kid=ym>1.28?vC4:vC3; }
-    else { if(sm) kid=ym<.92?vC3:kid; else if(ym>.72&&ym<.92&&cx>.25&&cx<.8) kid=vC4; else if(ym>.42&&ym<.72&&cx>.15&&cx<.9) kid=vC3; else if(ym<.42&&cx>.25&&cx<.8) kid=vC1; }
+    ${'' /* the pram's boxes (figures.ts PRAM) seen side on; a carried child and one walking by their bodies (BODIES) at their height */}
+    if(vFam<1.5){ if(sm) kid=ym<${g(P_BAR)}?vC3:kid; else if(ym<${g(P_WHEEL)}&&((cx>${cxP(PRAM.rear.a[0])}&&cx<${cxP(PRAM.rear.b[0])})||(cx>${cxP(PRAM.front.a[0])}&&cx<${cxP(PRAM.front.b[0])}))) kid=vec3(.02);
+      else if(ym>${g(P_WHEEL)}&&ym<${g(P_BODY)}&&cx>${cxP(PRAM.body.a[0])}&&cx<${cxP(PRAM.body.b[0])}) kid=vC3; else if(ym>${g(P_BODY)}&&ym<${g(P_HOOD)}&&cx>${cxP(PRAM.hood.a[0] - 0.02)}&&cx<${cxP(PRAM.hood.b[0])}) kid=vC3*.7;
+      else if(ym>${g(P_WHEEL)}&&ym<${g(P_BAR)}&&abs(cx-mix(${cxP(PRAM.frame.b[0])},${cxP(PRAM.frame.a[0])},(ym-${g(PRAM.frame.b[1])})/${g(PRAM.frame.a[1] - PRAM.frame.b[1])}))<.04) kid=vec3(.03); }
+    else if(vFam<2.5){ float s=vHm/1.72, lo=1.02*s-${g((BODIES.baby.thigh + BODIES.baby.shin) * 0.6)}*vHk, hd=s+${g(BODIES.baby.torso + BODIES.baby.neck)}*vHk; if(ym>lo&&ym<hd+${g(BODIES.baby.head)}*vHk) kid=ym>hd?vC4:vC3; }
+    else { float lg=${g(BODIES.underFive.foot + BODIES.underFive.shin + BODIES.underFive.thigh)}*vHk, tp=lg+${g(BODIES.underFive.torso)}*vHk;
+      if(sm) kid=ym<vHk?vC3:kid; else if(ym>tp+${g(BODIES.underFive.neck)}*vHk&&ym<vHk&&cx>.25&&cx<.8) kid=vC4; else if(ym>lg&&ym<tp&&cx>.15&&cx<.9) kid=vC3; else if(ym<lg&&cx>.25&&cx<.8) kid=vC1; }
     if(kid.x<0.) discard;
   }
   ${'' /* a person's outline, once the mark is big enough for one to show: the head narrower than the shoulders */}
@@ -126,32 +159,36 @@ void main(){
 
 /** A figure, drawn for the nearest places only (people.ts chooses them as the trees' NearTrees chooses its trees). */
 /** An under-five with an adult: parts 6 to 10 of a walker's figure (figures.ts), in the adult's frame (x forward, y up, z to
- *  the left, metres for an adult 1.72 m tall). fam 1 a pram ahead: its push bar and frame down to the rear wheels, body,
- *  the hood over the back of the seat, rear and front wheels, 0.75 m long, 0.5 m wide, the bar 1 m up and 0.4 m ahead.
- *  fam 2 a child carried at the chest: torso, head, legs. fam 3 a child walking on the adult's right, 0.92 m tall (the
- *  mean of the walking under-fives' heights, WHO's growth standards), the head a fifth of it: torso, head, two legs at a
- *  toddler's stride, and the arm up to the adult's hand. t runs along the box (0 to 1), x is metres walked (the stride),
- *  ph the stride's phase, h1, h2, h3 and hs the person's hashes, sk the adult's skin. A part the form does not use is
- *  left as nothing. W (people at rest) draws its children with this; the hand-over's "Under-fives" gives the table. */
+ *  the left), in units of an adult 1.72 m tall (FIG_V scales the figure by s, the adult's height over 1.72; the pram and the
+ *  child are their own size, so their metres are divided by s here). fam 1 a pram ahead (figures.ts PRAM): frame, body, hood,
+ *  rear and front wheels, its handle PRAM.ahead before the adult. fam 2 a baby carried at the chest (BODIES.baby): torso, head,
+ *  legs together. fam 3 a child walking on the adult's right (BODIES.underFive): torso, head, two legs at a stride as long as
+ *  its legs allow, and its arm up to the adult's hand (kidHand). t runs along the box (0 to 1), x is metres walked, ph the
+ *  stride's phase, h1, h2, h3 the adult's hashes, hs the child's skin's and hc its height's (between its body's least and
+ *  most), sk the adult's skin. A part the form does not use is left as nothing. People at rest (W) draw their children with
+ *  BODY's `body(k)` and `pramBox`; the hand-over's "The bodies" gives the numbers. */
 export const UNDER_FIVE = /* glsl */ `
-void underFive(int part, float fam, float t, float x, float ph, float h1, float h2, float h3, float hs, vec3 sk, out vec3 a, out vec3 b, out vec2 hw, out vec3 col){
-  a=vec3(0.); b=vec3(0.,.01,0.); hw=vec2(0.); col=vec3(0.);
+vec3 kidHand(float hc, float s){
+  Body K=body(${BODY_KIND.underFive}); float H=mix(K.tall.x,K.tall.y,hc)/s, sy=(K.foot+K.shin+K.thigh+K.torso-K.shoulderDrop)*H;
+  return vec3(.06,max(sy+.6*(K.upperArm+K.forearm)*H,.8),-.45+K.shoulderOut*H+.01);
+}
+void underFive(int part, float fam, float t, float x, float ph, float h1, float h2, float h3, float hs, float hc, float s, vec3 sk, out vec3 a, out vec3 b, out vec2 hw, out vec3 col){
+  a=vec3(0.); b=vec3(0.,.01,0.); hw=vec2(0.); col=vec3(0.); float u=1./s;
   vec3 kt=kidCloth(fract(h1*7.3+h2)), ks=mix(sk,skin(hs),.3), kh=hair(fract(h2*7.7),ks), pc=pram(fract(h1*5.9));
   if(fam<1.5){
-    if(part==6){ a=vec3(.42,1.,0.); b=vec3(.67,.22,0.); hw=vec2(.018,.24); col=vec3(.03); }
-    else if(part==7){ a=vec3(.58,.5,0.); b=vec3(1.12,.5,0.); hw=vec2(.17,.24); col=pc; }
-    else if(part==8){ a=vec3(.5,.97,0.); b=vec3(.88,.84,0.); hw=vec2(.09,.26); col=pc*.7; }
-    else { bool rear=part==9; a=vec3(rear?.62:1.,rear?.1:.08,0.); b=a+vec3(rear?.12:.1,0.,0.); hw=rear?vec2(.1,.27):vec2(.08,.25); col=vec3(.02); }
+    vec3 o=vec3(${g(PRAM.ahead)},0.,0.); pramBox(part-6,a,b,hw); a=(a+o)*u; b=(b+o)*u; hw*=u;
+    col=part==6?vec3(.03):part==7?pc:part==8?pc*.7:vec3(.02);
   } else if(fam<2.5){
-    if(part==6){ a=vec3(.2,1.,0.); b=vec3(.21,1.3,0.); hw=vec2(.085,.11); col=kt; }
-    else if(part==7){ a=vec3(.22,1.31,0.); b=vec3(.22,1.46,0.); hw=vec2(.075); col=t>.5?kh:ks; }
-    else if(part==8){ a=vec3(.24,.86,0.); b=vec3(.21,1.02,0.); hw=vec2(.05,.11); col=ks; }
+    Body K=body(${BODY_KIND.baby}); float H=mix(K.tall.x,K.tall.y,hc)*u; vec3 P=vec3(.2,1.,0.);
+    if(part==6){ a=P; b=P+vec3(.01,K.torso*H,0.); hw=vec2(K.torsoHw.x,mix(K.torsoHw.y,K.torsoHw.z,t))*H; col=kt; }
+    else if(part==7){ a=P+vec3(.02,(K.torso+K.neck)*H,0.); b=a+vec3(0.,K.head*H,0.); hw=K.headHw*H; col=t>.5?kh:ks; }
+    else if(part==8){ a=P+vec3(.04,.02-(K.thigh+K.shin)*.6*H,0.); b=P+vec3(.01,.02,0.); hw=vec2(K.thighHw.x,K.hipOut+K.thighHw.z)*H; col=h3>.6?ks:kt; }
   } else {
-    float w2=x/.8*6.2832+ph;
-    if(part==6){ a=vec3(0.,.41,-.45); b=vec3(0.,.71,-.45); hw=vec2(.07,.1); col=kt; }
-    else if(part==7){ a=vec3(.01,.72,-.45); b=vec3(.01,.92,-.45); hw=vec2(.075); col=t>.5?kh:ks; }
-    else if(part<10){ float sd=part==8?1.:-1., th=.45*sin(w2)*sd; a=vec3(0.,.42,-.45+.045*sd); b=a+.41*vec3(sin(th),-cos(th),0.); hw=vec2(mix(.05,.04,t),.045); col=h3>.6?ks:kidCloth(fract(h2*3.1)); }
-    else { a=vec3(0.,.68,-.37); b=vec3(.06,.86,-.36); hw=vec2(.035); col=t>.5?ks:kt; }
+    Body K=body(${BODY_KIND.underFive}); float H=mix(K.tall.x,K.tall.y,hc)*u, hip=(K.foot+K.shin+K.thigh)*H, top=hip+K.torso*H, c=-.45, w2=x/(1.9*hip*s)*6.2832+ph;
+    if(part==6){ a=vec3(0.,hip-.01*H,c); b=vec3(0.,top,c); hw=vec2(K.torsoHw.x,mix(K.torsoHw.y,K.torsoHw.z,t))*H; col=kt; }
+    else if(part==7){ a=vec3(.01,top+K.neck*H,c); b=a+vec3(0.,K.head*H,0.); hw=K.headHw*H; col=t>.5?kh:ks; }
+    else if(part<10){ float sd=part==8?1.:-1., th=.45*sin(w2)*sd; a=vec3(0.,hip,c+K.hipOut*H*sd); b=a+hip*vec3(sin(th),-cos(th),0.); hw=vec2(mix(K.thighHw.x,K.shinHw.y,t),K.thighHw.z)*H; col=h3>.6?ks:kidCloth(fract(h2*3.1)); }
+    else { a=vec3(0.,top-K.shoulderDrop*H,c+K.shoulderOut*H); b=kidHand(hc,s); hw=vec2(K.armHw.x*H); col=t>.5?ks:kt; }
   }
 }
 `;
@@ -175,16 +212,18 @@ void main(){
   bool child=!rider&&fKind<.5&&fVar>.5, runner=fKind>.5&&!rider, scoot=rider&&fVar>.5; float s=rider?1.:fH/1.72;
   vec3 col=top, q; float lean=0.;
   if(!rider){
-    float w=fX/(runner?1.9:1.45)*6.2832+ph, sw=sin(w), A=runner?.7:.36, B=runner?.55:.3; lean=runner?.17:.02;
-    if(part==0){ a=vec3(0.,.88,0.); b=vec3(0.,1.43,0.); hw=vec2(.105,mix(.15,.18,t)); }
-    else if(part==1){ a=vec3(.01,1.46,0.); b=vec3(.01,1.71,0.); hw=vec2(.1,.085)*(child?1.25:1.); col=t>.5?hair(fract(h2*5.3),sk):sk; }
-    else if(part<4){ float sd=part==2?1.:-1., th=A*sw*sd; a=vec3(0.,.9,.085*sd); b=a+.9*vec3(sin(th),-cos(th),0.); hw=vec2(mix(.075,.05,t),.065); col=bot; }
-    else if(part<6){ float sd=part==4?1.:-1., th=-B*sw*sd+(runner?.6:0.); a=vec3(0.,1.40,.2*sd); b=a+(runner?.48:.62)*vec3(sin(th),-cos(th),0.); hw=vec2(.045); col=h3>.5?top:(t>.5?sk:top);
+    ${'' /* the body (figures.ts BODIES, an adult's or a school-age child's) in units of a person 1.72 m tall: q*=s below makes it fH */}
+    Body Y=body(child?${BODY_KIND.school}:${BODY_KIND.adult}); float k=1.72, hip=(Y.foot+Y.shin+Y.thigh)*k, tp=hip+Y.torso*k;
+    float w=fX/((runner?1.9:1.45)*(child?hip*s/.9:1.))*6.2832+ph, sw=sin(w), A=runner?.7:.36, B=runner?.55:.3; lean=runner?.17:.02;
+    if(part==0){ a=vec3(0.,hip-.02,0.); b=vec3(0.,tp,0.); hw=vec2(Y.torsoHw.x,mix(Y.torsoHw.y,Y.torsoHw.z,t))*k; }
+    else if(part==1){ a=vec3(.01,tp+Y.neck*k,0.); b=a+vec3(0.,Y.head*k,0.); hw=Y.headHw*k; col=t>.5?hair(fract(h2*5.3),sk):sk; }
+    else if(part<4){ float sd=part==2?1.:-1., th=A*sw*sd; a=vec3(0.,hip,Y.hipOut*k*sd); b=a+hip*vec3(sin(th),-cos(th),0.); hw=vec2(mix(Y.thighHw.x,Y.shinHw.y,t),Y.thighHw.z)*k; col=bot; }
+    else if(part<6){ float sd=part==4?1.:-1., th=-B*sw*sd+(runner?.6:0.); a=vec3(0.,tp-Y.shoulderDrop*k,Y.shoulderOut*k*sd); b=a+(runner?.774:1.)*(Y.upperArm+Y.forearm)*k*vec3(sin(th),-cos(th),0.); hw=vec2(Y.armHw.x*k); col=h3>.5?top:(t>.5?sk:top);
       ${'' /* with an under-five: both hands on a pram's bar, both arms about a child carried in front, or the right hand down to
             a child walking on that side */}
-      if(fFam>.5&&fFam<1.5) b=vec3(.42,1.,.2*sd); else if(fFam>1.5&&fFam<2.5) b=vec3(.26,1.02,.06*sd); else if(fFam>2.5&&sd<0.) b=vec3(.06,.86,-.36); }
+      if(fFam>.5&&fFam<1.5) b=vec3(${g(PRAM.ahead + PRAM.frame.a[0])}/s,${g(PRAM.frame.a[1])}/s,.2*sd); else if(fFam>1.5&&fFam<2.5) b=vec3(.26,1.02,.06*sd); else if(fFam>2.5&&sd<0.) b=kidHand(hk(fKm,fS,14u),s); }
     ${'' /* the under-five (UNDER_FIVE) */}
-    else if(fFam>.5) underFive(part, fFam, t, fX, ph, h1, h2, h3, hk(fKm,fS,13u), sk, a, b, hw, col);
+    else if(fFam>.5) underFive(part, fFam, t, fX, ph, h1, h2, h3, hk(fKm,fS,13u), hk(fKm,fS,14u), s, sk, a, b, hw, col);
     if(runner) { a.y+=.04*abs(sw); b.y+=.04*abs(sw); }
   } else {
     ${'' /* a rider pushing (bit 7) walks on the bicycle's left, upright, a hand on its near grip, the other arm swinging */}
