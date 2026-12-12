@@ -45,7 +45,7 @@ def choices(ends_at_doors=False):
                             'a metre walked along a carriageway\'s edge costs 1 + m (price - 1), the price by its road: workstream N\'s judgement of '
                             '12 December 2026 (a shared zone 1.2, a service road 1.3, a residential street 1.5, a tertiary road or busier 2.5), taken as '
                             'assumed; on city18 (walk49) m 1, the prices as they stand, keeps each city\'s fit at the counts (Sydney 82 of 114 '
-                            'sites within a factor of two on both seeds, Melbourne 90 of 121 against 88) and takes two-thirds of the walking off '
+                            'sites within a factor of two on both seeds, Melbourne 90 and 91 of 121 against 88 and 90) and takes two-thirds of the walking off '
                             'the carriageways, so m is 1',
                             f'{M}/assign.py (WALK_EDGE, WALK_EDGE_SLOW, WALK_EDGE_UNKNOWN, WALK_EDGE_SCALE, edge_price)', unit='m; a factor on a metre'),
         'twinsCarry': assumed(list(A.KIND_ORDER), 'of two links joining one pair of nodes at exactly one cost, one piece drawn twice, the walkers and riders go along the more particular kind, a crossing before the footpath that repeats it and a footpath before the street\'s edge under it, then along the link of the least key, one order both ways; a count on either twin is set against the twin that carries; the order is assumed',

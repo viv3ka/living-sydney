@@ -206,7 +206,8 @@ WALK_SETBACK_M = 10.0                      # the factor fades as exp(-set-back /
 # known takes a service road's price. ASSUMED, as N's judgement; WALK_EDGE_SCALE m takes 1 + m (price - 1), 0 leaving an
 # edge its metres. A laneway is a service road here: the tile does not say which are lanes. On city18 (walk49, 13 December
 # 2026) m 1, N's prices as they stand, kept each city's fit at the counts (Sydney 82 of 114 sites within a factor of two
-# on both seeds, Melbourne 90 of 121 against 88) and took two-thirds of the walking off the carriageways, so m is 1.
+# on both seeds, Melbourne 90 and 91 of 121 against 88 and 90) and took two-thirds of the walking off the carriageways,
+# so m is 1.
 WALK_EDGE = {0: 2.5, 1: 2.5, 2: 2.5, 3: 2.5, 4: 2.5, 5: 1.5, 6: 1.3}
 WALK_EDGE_SLOW = (10, 1.2)                 # (km/h or less, price)
 WALK_EDGE_UNKNOWN = 1.3
