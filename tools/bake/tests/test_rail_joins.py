@@ -12,11 +12,10 @@ try:
     from shapely.geometry import LineString, Polygon
     import scipy  # noqa: F401
     import paths
+    TRACK = LineString([(-200.0, 0.0), (200.0, 0.0)])     # east to west through the origin
+    SEG = LineString([(0.0, -4.0), (0.0, 4.0)])           # the join, north across it
 except ImportError:
-    paths = None
-
-TRACK = LineString([(-200.0, 0.0), (200.0, 0.0)])     # east to west through the origin
-SEG = LineString([(0.0, -4.0), (0.0, 4.0)])           # the join, north across it
+    paths = TRACK = SEG = None                            # the tests skip
 
 
 def road(g, c=9, hw='footway', br=False, tn=False, ly='0', oid=0, **tags):
