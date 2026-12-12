@@ -185,36 +185,79 @@ RIDE_PREF = {'cycleway': 0.75, 'shared': 0.8, 'lane': 0.9, 'path': 1.1, 'footpat
 RIDE_STREET = {0: 2.0, 1: 2.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.0, 6: 1.0}   # by the carriageway's class (osm_extract.ROAD)
 
 
-# Walkers' dislike of walking beside a busy road, as a factor on a metre walked beside or along a carriageway: 1 + WALK_BESIDE
-# times its class's weight (the orchestrator's new work, 12 December 2026: a footpath beside a main road carries fewer people
-# than a path set back along a park on a like course). No source gives it by link for either city. Basu and Sevtsuk 2022
-# (Transportation Research A 163, read through Itoh 2023's translation of their Tables 2 to 5) find in Boston no significant
-# cost to a route's share within 75 m of an arterial, nor to its traffic, and in San Francisco 61.5 m of walking for each
-# thousand vehicles a day of a route's mean traffic and 56.3 m for each 10 mph: between them, from nothing to about doubling
-# a metre beside a main road on a walk of a kilometre or so. So k is fitted to the counts; the weights by class, the share of
-# a main road's traffic each class carries, are ASSUMED. class (osm_extract.ROAD) -> weight; the classes not named weigh 0.
+# Walkers' dislike of walking beside a busy road, as a factor on a metre walked beside one: 1 + WALK_BESIDE times its class's
+# weight, faded by the link's set-back from the kerb where the bake gives it (the orchestrator's new work, 12 December 2026:
+# a footpath beside a main road carries fewer people than a path set back along a park on a like course). No source gives
+# it by link for either city. Basu and Sevtsuk 2022 (Transportation Research A 163, read through Itoh 2023's translation of
+# their Tables 2 to 5) find in Boston no significant cost to a route's share within 75 m of an arterial, nor to its
+# traffic, and in San Francisco 61.5 m of walking for each thousand vehicles a day of a route's mean traffic and 56.3 m for
+# each 10 mph: between them, from nothing to about doubling a metre beside a main road on a walk of a kilometre or so. So k
+# is fitted to the counts; the weights by class, the share of a main road's traffic each class carries, and the fade with
+# the set-back are ASSUMED. class (osm_extract.ROAD) -> weight; the classes not named weigh 0.
 WALK_BESIDE_WEIGHT = {0: 1.0, 1: 1.0, 2: 1.0, 3: 0.6, 4: 0.3}
 WALK_BESIDE = 0.0                          # k: 0 leaves a walk's cost its metres and slope
+WALK_SETBACK_M = 10.0                      # the factor fades as exp(-set-back / this) where section f gives the set-back
+
+# Walking along a carriageway's edge (kinds street and lane), priced by its road: N's measure of 12 December 2026 (a47a3aa,
+# handoff-network.md) finds 5% of walking on edges in each city, most where nothing else is mapped, at no cost above their
+# metres. N's prices, a starting point to tune: a shared zone x1.2, a service road x1.3, a residential street x1.5, a
+# tertiary road or busier x2.5. A road at 10 km/h or less (section f's speed) is a shared zone; an edge whose road is not
+# known takes a service road's price. ASSUMED, as N's judgement; WALK_EDGE_SCALE m takes 1 + m (price - 1), 0 leaving an
+# edge its metres. A laneway is a service road here: the tile does not say which are lanes.
+WALK_EDGE = {0: 2.5, 1: 2.5, 2: 2.5, 3: 2.5, 4: 2.5, 5: 1.5, 6: 1.3}
+WALK_EDGE_SLOW = (10, 1.2)                 # (km/h or less, price)
+WALK_EDGE_UNKNOWN = 1.3
+WALK_EDGE_SCALE = 0.0
+
+
+def edges(net):
+    """The walking links on a carriageway's edge."""
+    return net.kinds('street', 'lane')
+
+
+def road_beside(net):
+    """Each link's road beside: section f's class and set-back where the bake gives them (city17), else the class the bake
+    says a footpath, lane or street is beside, at no known set-back (None)."""
+    r = getattr(net, 'road', None)
+    return (net.beside, None) if r is None else (r, net.setback)
 
 
 def beside_factor(net):
-    """Each walking link's factor for the road beside it (or the carriageway it is), crossings apart: 1 + WALK_BESIDE times
-    the class's weight."""
+    """Each walking link's factor for the road beside it, edges and crossings apart: 1 + WALK_BESIDE times the class's
+    weight, times exp(-set-back / WALK_SETBACK_M) where the set-back is known."""
     f = np.ones(len(net.length))
     if not WALK_BESIDE: return f
-    cls = net.beside; cross = net.kinds('crossing')
-    for c, w in WALK_BESIDE_WEIGHT.items(): f[(cls == c) & ~cross] = 1.0 + WALK_BESIDE * w
+    cls, back = road_beside(net)
+    w = np.zeros(len(f))
+    for c, x in WALK_BESIDE_WEIGHT.items(): w[cls == c] = x
+    if back is not None: w *= np.exp(-np.nan_to_num(back, nan=np.inf) / WALK_SETBACK_M)
+    out = edges(net) | net.kinds('crossing')
+    f[~out] = 1.0 + WALK_BESIDE * w[~out]
+    return f
+
+
+def edge_price(net):
+    """Each walking link's price for walking along a carriageway's edge: 1 + WALK_EDGE_SCALE (WALK_EDGE[class] - 1), a shared
+    zone's or an unknown road's price where so; 1 off the edges."""
+    f = np.ones(len(net.length))
+    if not WALK_EDGE_SCALE: return f
+    e = edges(net); cls, _ = road_beside(net)
+    p = np.full(len(f), WALK_EDGE_UNKNOWN)
+    for c, x in WALK_EDGE.items(): p[cls == c] = x
+    sp = getattr(net, 'speed', None)
+    if sp is not None: p[np.nan_to_num(sp, nan=np.inf) <= WALK_EDGE_SLOW[0]] = WALK_EDGE_SLOW[1]
+    f[e] = 1.0 + WALK_EDGE_SCALE * (p[e] - 1.0)
     return f
 
 
 def walk_costs(net, how):
-    """Cost of each walking link each way, in metres of level walking: its length stretched by the slope (Tobler) and by the
-    road beside it (beside_factor), or by the stairs."""
+    """Cost of each walking link each way, in metres of level walking: its length stretched by the slope (Tobler), by the
+    road beside it (beside_factor) and, along a carriageway's edge, by its road (edge_price); or by the stairs."""
     L = net.length.astype(np.float64)
     if how == 'metric': return L, L.copy()
     s = net.grade.astype(np.float64) / 100
     f = lambda g: np.exp(TOBLER_K * (np.abs(g + TOBLER_OFF) - TOBLER_OFF))   # 1 on the level; 0.84 at 5% down
-    b = beside_factor(net)
+    b = beside_factor(net) * edge_price(net)
     fw, bw = L * f(s) * b, L * f(-s) * b
     st = net.kinds('steps'); fw[st] = L[st] * STAIRS; bw[st] = L[st] * STAIRS
     return fw, bw

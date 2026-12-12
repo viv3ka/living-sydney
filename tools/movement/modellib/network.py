@@ -73,9 +73,11 @@ def _tile(args):
     j = np.maximum(first_ge, starts + 1); i0 = j - 1
     span = np.maximum(along[j] - along[i0], 1e-9); t = np.clip((half - along[i0]) / span, 0, 1)
     mid[:, 0] = E[i0] + t * (E[j] - E[i0]); mid[:, 1] = N[i0] + t * (N[j] - N[i0])
-    return dict(tx=np.full(len(n), tx, np.int16), ty=np.full(len(n), ty, np.int16), idx=np.arange(len(n), dtype=np.int32),
-                id=u.astype(np.uint32), d=d.copy(), na=na, nb=nb, length=length.astype(np.float32), mid=mid.astype(np.float32),
-                nv=n.astype(np.int32), vx=E.astype(np.float32), vy=N.astype(np.float32))
+    out = dict(tx=np.full(len(n), tx, np.int16), ty=np.full(len(n), ty, np.int16), idx=np.arange(len(n), dtype=np.int32),
+               id=u.astype(np.uint32), d=d.copy(), na=na, nb=nb, length=length.astype(np.float32), mid=mid.astype(np.float32),
+               nv=n.astype(np.int32), vx=E.astype(np.float32), vy=N.astype(np.float32))
+    if 'f' in s: out['f'] = np.asarray(s['f'], np.uint8).reshape(len(n), 4).copy()      # N's walkability features (city17)
+    return out
 
 
 def tiles_of(city_path, box=None):
@@ -85,6 +87,17 @@ def tiles_of(city_path, box=None):
         if box and not (box[0] <= tx <= box[2] and box[1] <= ty <= box[3]): continue
         out.append((os.path.join(city_path, 'p', f'{tx}_{ty}.bin.gz'), tx, ty))
     return out
+
+
+# Section f of the p tile, N's walkability features (city17; docs/active-travel/walkability-features.md, 6031007): four
+# bytes a link in d's order. Byte 0 the set-back from the kerb of the road beside, in half metres, 255 for none within
+# 127 m; byte 1 that road's class plus one (bits 0-3) and its speed limit's index (4-7); byte 2 what lies on the left
+# (0-2) and the right (3-5), and the surface (6-7); byte 3 the canopy in fifteenths (0-3), the road's lanes (4-6), and
+# whether the crowns are the city's own (7).
+SPEEDS = (None, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110)
+FRONTS = (None, 'road', 'green', 'bush', 'water', 'shops', 'building', 'blank')
+SURFACES = (None, 'paved', 'gravel', 'ground')
+NO_FEATURES = np.array([255, 0, 0, 0], np.uint8)
 
 
 class Net:
@@ -123,6 +136,29 @@ class Net:
 
     def kinds(self, *names): return np.isin(self.d[:, 0], [K[n] for n in names])
 
+    # section f (None on a bake without it)
+    def _f(self, col): f = getattr(self, 'f', None); return None if f is None else f[:, col]
+    @property
+    def setback(self): b = self._f(0); return None if b is None else np.where(b == 255, np.nan, b / 2.0)       # metres from the kerb
+    @property
+    def road(self): b = self._f(1); return None if b is None else (b & 15).astype(np.int16) - 1                # the road beside's class, -1 none
+    @property
+    def speed(self):
+        b = self._f(1)
+        return None if b is None else np.array([np.nan if v is None else float(v) for v in SPEEDS + (None,) * 4], np.float32)[b >> 4]
+    @property
+    def front_left(self): b = self._f(2); return None if b is None else b & 7                                  # FRONTS
+    @property
+    def front_right(self): b = self._f(2); return None if b is None else (b >> 3) & 7
+    @property
+    def surface(self): b = self._f(2); return None if b is None else b >> 6                                    # SURFACES
+    @property
+    def canopy(self): b = self._f(3); return None if b is None else (b & 15) / 15.0
+    @property
+    def lanes(self): b = self._f(3); return None if b is None else (b >> 4) & 7
+    @property
+    def canopy_own(self): b = self._f(3); return None if b is None else (b >> 7) > 0
+
     def ref(self, i):
         """The name of link i across tiles: tx_ty:id."""
         return f'{int(self.tx[i])}_{int(self.ty[i])}:{int(self.id[i])}'
@@ -147,6 +183,8 @@ def load(city, box=None, root=ROOT, city_path=None, procs=8):
     else: parts = [_tile(j) for j in jobs]
     cat = lambda k: np.concatenate([p[k] for p in parts])
     L = {k: cat(k) for k in ('tx', 'ty', 'idx', 'id', 'd', 'length', 'mid', 'nv', 'vx', 'vy')}
+    if any('f' in p for p in parts):          # a tile without the section reads as no road within reach, and nothing known
+        L['f'] = np.concatenate([p['f'] if 'f' in p else np.tile(NO_FEATURES, (len(p['id']), 1)) for p in parts])
     rows = np.concatenate([cat('na'), cat('nb')])
     uniq, inv = np.unique(rows, axis=0, return_inverse=True)
     inv = inv.reshape(-1); nL = len(L['id'])
@@ -170,8 +208,9 @@ NET_KEYS = ('tx', 'ty', 'idx', 'id', 'd', 'length', 'vx', 'vy', 'vs', 'a', 'b', 
 
 def network_version(A):
     """The network's version: a hash of the links, their attributes and geometry, and the nodes, as read from the tiles'
-    sections other than `w` and `r`."""
-    return digest(*[np.asarray(A[k]) for k in NET_KEYS])[:10]
+    sections other than `w` and `r` (with the features of section `f` where the bake gives them, so that a network without
+    them keeps the version it had)."""
+    return digest(*[np.asarray(A[k]) for k in NET_KEYS + (('f',) if 'f' in A else ())])[:10]
 
 
 def digest(*parts):

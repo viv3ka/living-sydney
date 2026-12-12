@@ -6961,7 +6961,7 @@ class WalkingBesideARoad(unittest.TestCase):
     def test_along_the_carriageway_and_not_across_it(self):
         k = 0.5
         net, (fw, _) = self.costs(k, ['street', 'crossing', 'path', 'steps'], [2, 2, None, None])
-        self.assertAlmostEqual(fw[0], 100 * (1 + k), places=3)        # walking along a main road's carriageway
+        self.assertAlmostEqual(fw[0], 100, places=3)                  # an edge takes the edge's price (off here), not k
         self.assertAlmostEqual(fw[1], 100, places=3)                  # crossing it is not walking beside it
         self.assertAlmostEqual(fw[2], 100, places=3)                  # a path set back
         self.assertAlmostEqual(fw[3], 100 * A.STAIRS, places=3)       # steps as before
@@ -6996,3 +6996,89 @@ class WalkingBesideARoad(unittest.TestCase):
         self.assertEqual(c['fallback']['k'], A.WALK_BESIDE)
         self.assertEqual(c['fallback']['weightByClassBeside'], {str(k): v for k, v in sorted(A.WALK_BESIDE_WEIGHT.items())})
         self.assertIn('Basu and Sevtsuk', c['src'] + c['why'])
+
+
+class WalkingCost(unittest.TestCase):
+    """The walking cost on N's city17 (the orchestrator, 12 December 2026): a carriageway's edge priced by its road (N's
+    prices, scaled by m), the factor for the road beside faded by the link's set-back from the kerb (section f), and the
+    section read from the tile."""
+
+    def net(self, kinds, beside, f=None):
+        n = len(kinds); xy = [(100.0 * i, 0.0) for i in range(n + 1)]
+        net = net_of(xy, [(i, i + 1) for i in range(n)], kinds=kinds, beside=beside)
+        if f is not None: net.f = np.asarray(f, np.uint8)
+        return net
+
+    def costs(self, net, k=0.0, m=0.0):
+        with unittest.mock.patch.object(A, 'WALK_BESIDE', k), unittest.mock.patch.object(A, 'WALK_EDGE_SCALE', m):
+            return A.walk_costs(net, 'tobler')
+
+    def test_an_edge_is_priced_by_its_road(self):
+        net = self.net(['street', 'street', 'street', 'lane', 'street', 'footpath', 'crossing'], [2, 5, 6, 4, None, 2, 2])
+        fw, bw = self.costs(net, k=0.0, m=1.0)
+        want = [A.WALK_EDGE[2], A.WALK_EDGE[5], A.WALK_EDGE[6], A.WALK_EDGE[4], A.WALK_EDGE_UNKNOWN, 1.0, 1.0]
+        np.testing.assert_allclose(fw / 100, want, rtol=1e-6); np.testing.assert_allclose(bw / 100, want, rtol=1e-6)
+        self.assertEqual((A.WALK_EDGE[2], A.WALK_EDGE[5], A.WALK_EDGE[6]), (2.5, 1.5, 1.3))     # N's prices, 12 December
+        half, _ = self.costs(net, k=0.0, m=0.5)
+        np.testing.assert_allclose(half / 100, 1 + 0.5 * (np.array(want) - 1), rtol=1e-6)
+        off, _ = self.costs(net, k=1.0, m=0.0)
+        np.testing.assert_allclose(off[:5] / 100, 1.0, rtol=1e-6)                                  # k never prices an edge
+
+    def test_a_shared_zone_is_priced_as_one(self):
+        f = [[0, 6 | (1 << 4), 0, 0], [0, 6 | (5 << 4), 0, 0], [0, 7 | (1 << 4), 0, 0]]          # residential at 10 and 50; service at 10
+        net = self.net(['street', 'street', 'street'], [5, 5, 6], f=f)
+        fw, _ = self.costs(net, m=1.0)
+        np.testing.assert_allclose(fw / 100, [A.WALK_EDGE_SLOW[1], A.WALK_EDGE[5], A.WALK_EDGE_SLOW[1]], rtol=1e-6)
+
+    def test_the_section_is_read(self):
+        f = [[255, 0, 0, 0],                                         # no road within 127 m
+             [23, 3 | (6 << 4), 2 | (6 << 3) | (1 << 6), 9 | (3 << 4) | (1 << 7)],   # 11.5 m from a primary at 60, green and building, paved
+             [1, 6 | (11 << 4), 5 | (1 << 3), 15]]                    # 0.5 m from a residential street at 110 (the last speed)
+        net = self.net(['footpath'] * 3, [None, 2, 5], f=f)
+        np.testing.assert_allclose(net.setback, [np.nan, 11.5, 0.5])
+        self.assertEqual(net.road.tolist(), [-1, 2, 5])
+        np.testing.assert_allclose(net.speed, [np.nan, 60, 110])
+        self.assertEqual([N.FRONTS[i] for i in net.front_left], [None, 'green', 'shops'])
+        self.assertEqual([N.FRONTS[i] for i in net.front_right], [None, 'building', 'road'])
+        self.assertEqual([N.SURFACES[i] for i in net.surface], [None, 'paved', None])
+        np.testing.assert_allclose(net.canopy, [0, 0.6, 1.0]); self.assertEqual(net.lanes.tolist(), [0, 3, 0])
+        self.assertEqual(net.canopy_own.tolist(), [False, True, False])
+        self.assertIsNone(self.net(['footpath'], [None]).setback)       # city16: no section
+
+    def test_the_set_back_fades_the_factor(self):
+        k = 0.5; M = A.WALK_SETBACK_M
+        f = [[0, 3, 0, 0], [20, 3, 0, 0], [80, 3, 0, 0], [255, 0, 0, 0], [8, 4, 0, 0], [0, 7, 0, 0]]
+        net = self.net(['footpath', 'path', 'shared', 'footpath', 'footpath', 'footpath'], [2, None, None, 2, None, None], f=f)
+        fw, _ = self.costs(net, k=k)
+        w = A.WALK_BESIDE_WEIGHT
+        want = [1 + k * w[2], 1 + k * w[2] * np.exp(-10 / M), 1 + k * w[2] * np.exp(-40 / M), 1.0, 1 + k * w[3] * np.exp(-4 / M), 1.0]
+        np.testing.assert_allclose(fw / 100, want, rtol=1e-6)    # the section's road stands, set back or none; a service road weighs 0
+
+    def test_the_section_from_a_tile(self):
+        d = tempfile.mkdtemp()
+        try:
+            links = [{'id': 100 + i, 'ends': (1000 + i, 2000 + i), 'line': [(10.0 * i + 400, 0.0, -500.0), (10.0 * i + 405, 0.0, -505.0)],
+                      'kind': 'footpath', 'mapped': 2, 'walk': True, 'ride': False} for i in range(3)]
+            os.makedirs(os.path.join(d, 'p'))
+            sec = ptile.sections(0, 0, links)
+            with open(os.path.join(d, 'meta.json'), 'w') as fh: json.dump({'v': 'plain', 'tiles': {'p': [[0, 0]]}}, fh)
+            codec.write(os.path.join(d, 'p', '0_0.bin'), {}, sec)
+            plain = N.load('test', root=d, city_path=d, procs=1)
+            self.assertIsNone(plain.setback)
+            sec['f'] = np.array([[4, 3, 0, 0], [255, 0, 0, 0], [30, 4 | (5 << 4), 0, 0]], np.uint8)
+            codec.write(os.path.join(d, 'p', '0_0.bin'), {}, sec)
+            with open(os.path.join(d, 'meta.json'), 'w') as fh: json.dump({'v': 'featured', 'tiles': {'p': [[0, 0]]}}, fh)
+            net = N.load('test', root=d, city_path=d, procs=1)
+            o = np.argsort(net.id)
+            np.testing.assert_allclose(net.setback[o], [2.0, np.nan, 15.0]); self.assertEqual(net.road[o].tolist(), [2, -1, 3])
+            self.assertNotEqual(net.version, plain.version)              # the features are part of the network
+            again = N.load('test', root=d, city_path=d, procs=1)          # and of its cache
+            np.testing.assert_array_equal(again.f, net.f); self.assertEqual(again.version, net.version)
+        finally: shutil.rmtree(d, ignore_errors=True)
+
+    def test_the_choices_are_recorded(self):
+        from modellib import params as Pm
+        c = Pm.choices()
+        self.assertEqual(c['walkEdge']['fallback']['scale'], A.WALK_EDGE_SCALE)
+        self.assertEqual(c['walkEdge']['fallback']['byClass'], {str(k): v for k, v in sorted(A.WALK_EDGE.items())})
+        self.assertEqual(c['walkBeside']['fallback']['setBackM'], A.WALK_SETBACK_M)
