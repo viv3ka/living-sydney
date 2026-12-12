@@ -177,7 +177,7 @@ function draw(){
     {const q=a.at(24,a.l); o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.l',x:q[0]-.8,y:-q[1]-.8,width:1.6,height:1.6,transform:`rotate(${45-Math.atan2(a.u[1],a.u[0])*180/Math.PI} ${q[0]} ${-q[1]})`})}
     {const q=a.at(24,-a.r); o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.r',x:q[0]-.8,y:-q[1]-.8,width:1.6,height:1.6,transform:`rotate(${45-Math.atan2(a.u[1],a.u[0])*180/Math.PI} ${q[0]} ${-q[1]})`})}
     {const q=a.at(31,divide(a)),on=sel===a.id?' on':'';   // on the dividing line: drag to turn the street (when correcting), click to count its lanes
-      o+=el('rect',{class:'handle'+on+(pick===a.id+'.b'?' picked':''),'data-drag':a.id+'.b',x:q[0]-1.1,y:-q[1]-1.1,width:2.2,height:2.2,transform:`rotate(45 ${q[0]} ${-q[1]})`});
+      o+=el('circle',{class:'handle'+on+(pick===a.id+'.b'?' picked':''),'data-drag':a.id+'.b',cx:q[0],cy:-q[1],r:1.3});
       if(pick===a.id+'.b'){const sc=$('svg').getScreenCTM(),box=$('svg').parentNode.getBoundingClientRect(),d=divide(a),
           put=(k,o,t)=>{const w=a.at(31,o),z=new DOMPoint(w[0],-w[1]).matrixTransform(sc);
             lanes+=`<div class="lanebox" style="left:${(z.x-box.x).toFixed(0)}px;top:${(z.y-box.y).toFixed(0)}px" title="${t}"><input inputmode="numeric" data-lane="${k}" value="${val(k)}" aria-label="${t}"><span><button data-step="${k}:1">▲</button><button data-step="${k}:-1">▼</button></span><small>${t}</small></div>`};
@@ -245,7 +245,7 @@ function panel(){
 function render(keepPanel){
   document.documentElement.style.setProperty('--mode',mode==='correct'?'var(--fix)':'var(--new)');
   document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
-  $('hint').textContent=mode==='correct'?'Drag a kerb, a corner or a street’s diamond until the blue line sits on the photograph. Click a diamond to count lanes.':'The dashed line is the junction as built. Drag kerbs and corners, click a diamond to count lanes, or use the panel.';
+  $('hint').textContent=mode==='correct'?'Drag a kerb, a corner or a street’s circle until the blue line sits on the photograph. Click a street’s circle to count lanes.':'The dashed line is the junction as built. Drag kerbs and corners, click a street’s circle to count lanes, or use the panel.';
   $('blend').value=blend[mode]; draw(); if(!keepPanel) panel();
 }
 // what the wiki holds for a number before this edit: the snap point when its handle is dragged
