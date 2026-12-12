@@ -174,8 +174,8 @@ function draw(){
   o+=el('polygon',{points:pts(g.poly),fill:'none',stroke:mc,'stroke-width':mode==='correct'?.22:.12,opacity:mode==='correct'?1:.6});
   for(const a of g.arms){
     o+=el('polygon',{class:'armhit','data-sel':a.id,points:pts([a.at(a.m,-a.r),a.at(L,-a.r),a.at(L,a.l),a.at(a.m,a.l)]),...(sel===a.id?{stroke:'var(--acc)','stroke-width':.25,'stroke-dasharray':'1 1'}:{})});
-    o+=el('circle',{class:'handle'+(sel===a.id?' on':''),r:1,'data-drag':a.id+'.l',cx:a.at(24,a.l)[0],cy:-a.at(24,a.l)[1]});
-    o+=el('circle',{class:'handle'+(sel===a.id?' on':''),r:1,'data-drag':a.id+'.r',cx:a.at(24,-a.r)[0],cy:-a.at(24,-a.r)[1]});
+    {const q=a.at(24,a.l); o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.l',x:q[0]-.8,y:-q[1]-.8,width:1.6,height:1.6,transform:`rotate(${45-Math.atan2(a.u[1],a.u[0])*180/Math.PI} ${q[0]} ${-q[1]})`})}
+    {const q=a.at(24,-a.r); o+=el('rect',{class:'handle'+(sel===a.id?' on':''),'data-drag':a.id+'.r',x:q[0]-.8,y:-q[1]-.8,width:1.6,height:1.6,transform:`rotate(${45-Math.atan2(a.u[1],a.u[0])*180/Math.PI} ${q[0]} ${-q[1]})`})}
     {const q=a.at(31,divide(a)),on=sel===a.id?' on':'';   // on the dividing line: drag to turn the street (when correcting), click to count its lanes
       o+=el('rect',{class:'handle'+on+(pick===a.id+'.b'?' picked':''),'data-drag':a.id+'.b',x:q[0]-1.1,y:-q[1]-1.1,width:2.2,height:2.2,transform:`rotate(45 ${q[0]} ${-q[1]})`});
       if(pick===a.id+'.b'){const sc=$('svg').getScreenCTM(),box=$('svg').parentNode.getBoundingClientRect(),d=divide(a),
@@ -183,9 +183,9 @@ function draw(){
             lanes+=`<div class="lanebox" style="left:${(z.x-box.x).toFixed(0)}px;top:${(z.y-box.y).toFixed(0)}px" title="${t}"><input inputmode="numeric" data-lane="${k}" value="${val(k)}" aria-label="${t}"><span><button data-step="${k}:1">▲</button><button data-step="${k}:-1">▼</button></span><small>${t}</small></div>`};
         put(a.id+'.in',d-Math.max((d+a.r)/2,3.6),'to junction'); put(a.id+'.out',d+Math.max((a.l-d)/2,3.6),'away')}}
   }
-  for(const a of g.arms){const s0=a.c0+a.cset,s1=s0+a.cw,stop=(a.cross==='none'?a.c0:s1)+a.lset,on=sel===a.id?' on':'',dot2=(k,q)=>el('circle',{class:'handle'+on,r:.75,'data-drag':a.id+k,cx:q[0],cy:-q[1]});
-    if(a.cross!=='none') o+=dot2('.cset',a.at((s0+s1)/2,edge(a,a.arcL,(s0+s1)/2,a.le)+1.4));
-    if(a.in&&a.line!=='none') o+=dot2('.lset',a.at(stop,edge(a,a.arcR,stop,-a.re)-1.4))}
+  for(const a of g.arms){const s0=a.c0+a.cset,s1=s0+a.cw,stop=(a.cross==='none'?a.c0:s1)+a.lset,on=sel===a.id?' on':'',dot2=(k,q,sg)=>el('polygon',{class:'handle'+on,'data-drag':a.id+k,points:pts([add(q,mul(a.n,sg*1.1)),add(add(q,mul(a.n,-sg*.6)),mul(a.u,.95)),add(add(q,mul(a.n,-sg*.6)),mul(a.u,-.95))])});   // a triangle pointing at its line
+    if(a.cross!=='none') o+=dot2('.cset',a.at((s0+s1)/2,edge(a,a.arcL,(s0+s1)/2,a.le)+1.5),-1);
+    if(a.in&&a.line!=='none') o+=dot2('.lset',a.at(stop,edge(a,a.arcR,stop,-a.re)-1.5),1)}
   for(const c of g.corners) o+=el('circle',{class:'handle'+(sel===c.id?' on':''),r:1.1,'data-drag':c.id+'.r',cx:c.mid[0],cy:-c.mid[1]});
   $('draw').innerHTML=d; $('draw').style.opacity=blend[mode]; $('over').innerHTML=o;
   if(drag&&snapped){const h=$('over').querySelector(`[data-drag="${drag}"]`); if(h) h.classList.add('snap')} $('lanes').innerHTML=lanes;
