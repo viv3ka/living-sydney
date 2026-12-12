@@ -1,0 +1,249 @@
+what	city	station	name	kind	doors city15	doors city16	leaving	joining	paid mark	at
+door	sydney	2000447	Central Chalmers Street Light Rail	stop	1	1	n238857616	n1038342571		
+door	sydney	200060	Central Station	station	15	15	n1819933154	n947123216		
+door	sydney	204210	Newtown Station	station	2	2	n850685268	n1525333254		
+door	sydney	207010	Lindfield Station	station	6	7	n1803374596	n1824349369 n1841183506		
+door	sydney	207620	Normanhurst Station	station	2	2	n610761792	n853647762		
+door	sydney	207730	Asquith Station	station	1	2	n1029610356	n384288632 n1534700669		
+door	sydney	211420	West Ryde Station	station	4	5	n64409151	n296026400 n1489234970		
+door	sydney	211430	Meadowbank Station	station	4	4	n1388458024	n608181186		
+door	sydney	212010	Thornleigh Station	station	3	3	n1993724610	n1783016858		
+door	sydney	212020	Pennant Hills Station	station	2	5	n580067250	n465164000 n471242109 n668843906 n1296290391		
+door	sydney	212110	Epping Station	station	5	5	n1139356795	n1959874154		
+door	sydney	212210	Eastwood Station	station	5	5	n486414952	n1086565405		
+door	sydney	212710	Olympic Park Station	station	11	11	n991021539 n1533139336	n1416765771 n2117375974		
+door	sydney	213010	Summer Hill Station	station	3	4	n1954221342	n1583898985 n2078909641		
+door	sydney	213410	Burwood Station	station	1	2	n1531279208	n372200219 n1756520041		
+door	sydney	213820	Rhodes Station	station	4	4	n812778072	n333900072		
+door	sydney	214410	Auburn Station	station	3	3	n1482972398	n323384563		
+door	sydney	214710	Seven Hills Station	station	5	5	n1246538826	n1023929423		
+door	sydney	214820	Marayong Station	station	1	4	n2122579142	n116758618 n168796105 n701729827 n1978749721		
+door	sydney	215010	Harris Park Station	station	2	2	n120394263	n1324383781		
+door	sydney	215020	Parramatta Station	station	11	12		n435441802		
+door	sydney	216010	Merrylands Station	station	7	11	n478031406	n227732469 n277683340 n522179432 n970698159 n1956515547		
+door	sydney	216110	Guildford Station	station	4	8	n1746153658	n195433294 n1122092155 n1309231993 n1367742661 n1930827888		
+door	sydney	216120	Yennora Station	station	4	4	n1488120282	n347233587		
+door	sydney	216210	Sefton Station	station	3	4	n518552414	n632564183 n712021483		
+door	sydney	216510	Fairfield Station	station	3	6	n1492890032	n642355964 n1001784124 n1220051469 n1389694122		
+door	sydney	216610	Canley Vale Station	station	4	4	n50339378	n789105837		
+door	sydney	216620	Cabramatta Station	station	4	5	n2086491275	n551014233 n2001366250		
+door	sydney	217010	Warwick Farm Station	station	2	4	n1197799359	n566987375 n1534297309 n1960111623		
+door	sydney	217030	Casula Station	station	4	5	n1111224493	n1429343538 n1982329408		
+door	sydney	217426	Edmondson Park Station	station	1	2		n2021054632		
+door	sydney	220810	Kingsgrove Station	station	2	2	n1995266510	n400611043		
+door	sydney	220910	Beverly Hills Station	station	2	3		n886850440		
+door	sydney	221110	Padstow Station	station	5	5	n878760677	n900840177		
+door	sydney	221320	East Hills Station	station	4	4	n193361742	n660983944		
+door	sydney	221610	Banksia Station	station	4	4	n144488595	n393464315		
+door	sydney	221810	Carlton Station	station	5	5	n809660523	n1847078823		
+door	sydney	222010	Hurstville Station	station	6	6	n1289985884	n1359975384		
+door	sydney	222020	Allawah Station	station	3	5	n1113107913	n106176721 n673704945 n1471197657		
+door	sydney	222310	Mortdale Station	station	6	6	n730593407	n289037348		
+door	sydney	222610	Como Station	station	3	3	n2092045269	n2114938473		
+door	sydney	222620	Jannali Station	station	1	3	n1661664856	n101612675 n858543356 n1369895931		
+door	sydney	223020	Cronulla Station	station	3	3	n732140656	n1926019478		
+door	sydney	223210	Sutherland Station	station	2	3	n435603297	n545361833 n1579983990		
+door	sydney	223220	Loftus Station	station	2	2	n900675354	n1641120821		
+door	sydney	223310	Engadine Station	station	4	4	n1997100062	n637213932		
+door	sydney	223320	Heathcote Station	station	1	2	n84285410	n1402528937 n1659119165		
+door	sydney	256010	Leumeah Station	station	5	6	n1918458448	n354241681 n1881356977		
+door	sydney	256020	Campbelltown Station	station	6	7	n2022690961	n527661509 n1988719740		
+door	sydney	256030	Macarthur Station	station	5	5	n1715259625	n948428405		
+door	sydney	256410	Macquarie Fields Station	station	1	2	n1789548752	n515650867 n1538598017		
+door	sydney	256610	Minto Station	station	6	6	n1275073413	n1703550695		
+door	sydney	274720	Kingswood Station	station	2	4	n284790907	n313632748 n1391128200 n1916984867		
+door	sydney	275010	Penrith Station	station	4	4	n898806689	n1140219519		
+door	sydney	275020	Emu Plains Station	station	4	4	n619629164	n1460284113		
+door	sydney	275620	Windsor Station	station	2	2	n1378825423	n2029990297		
+door	sydney	275630	Clarendon Station	station	1	3	n2064895751	n1710192210 n1974138593 n2122640441		
+door	sydney	276010	St Marys Station	station	4	4	n1418739600	n805938920		
+door	sydney	276220	Schofields Station	station	4	5	n1911841159	n663663218 n1485055852		
+door	sydney	276510	Riverstone Station	station	3	3	n413690742	n1805333515		
+door	sydney	276520	Vineyard Station	station	1	1	n901393587	n1558977186		
+door	sydney	277010	Mount Druitt Station	station	7	11	n810147674 n1672397801	n64813911 n132265715 n480934880 n1356295130 n2013002358 n2031633169		
+door	sydney	277410	Blaxland Station	station	4	5	n1923605652	n67215439 n531310141		
+door	sydney	278310	Lawson Station	station	4	4	n2029173380	n535731278		
+door	sydney	bus:2000183	Martin Place Station	stop	5	4	n29336160			
+paid	sydney								-19_5 u1429733482 False -> True	-33.817915 151.006154
+paid	sydney								-19_5 u1902715452 False -> True	-33.817430 151.004773
+paid	sydney								-19_5 u282591842 False -> True	-33.817144 151.004990
+paid	sydney								-19_5 u217122070 False -> True	-33.818022 151.005783
+paid	sydney								-19_5 u1093780827 False -> True	-33.817472 151.004821
+paid	sydney								-19_5 u1029900172 False -> True	-33.817838 151.006073
+paid	sydney								-19_5 u51104 False -> True	-33.818106 151.005877
+paid	sydney								-19_5 u2038499389 False -> True	-33.818038 151.005762
+paid	sydney								-19_5 u2033182942 False -> True	-33.817091 151.005019
+paid	sydney								-19_5 u935200997 False -> True	-33.818137 151.005885
+paid	sydney								-19_5 u1051897741 False -> True	-33.818022 151.005783
+paid	sydney								-19_5 u40096452 False -> True	-33.817838 151.006073
+paid	sydney								-19_5 u1314346110 False -> True	-33.817850 151.006055
+paid	sydney								-19_5 u605805712 False -> True	-33.817914 151.006170
+paid	sydney								-19_5 u792141122 False -> True	-33.817431 151.004882
+paid	sydney								-19_5 u1377492570 False -> True	-33.817079 151.005028
+off the main piece, city15	sydney		Banksia Station				n144488595			4
+off the main piece, city15	sydney		Hurstville Station				n554531203 n1242180410			6
+off the main piece, city16	sydney		Banksia Station					n393464315		4
+door	melbourne	bus:20983	Southland Shopping Centre/Karen St	stop	9	9	n964711955	n1043621028		
+door	melbourne	tram:19494	RMIT University/Swanston St (stop 7)	stop	2	2	n138643138	n174061132		
+door	melbourne	tram:19498	Collins St/Swanston St (stop 11)	stop	2	2	n2142857172	n110350237		
+door	melbourne	vic:rail:ALP	Alphington Station	station	2	3	n71818569	n1115225181 n1364505791		
+door	melbourne	vic:rail:ARM	Armadale Station	station	4	4	n176287656	n2005562074		
+door	melbourne	vic:rail:ASH	Ashburton Station	station	1	2	n2068713200	n161402664 n1823011782		
+door	melbourne	vic:rail:ASV	Ascot Vale Station	station	2	4	n352235204	n1181720700 n1561825366 n1850173542		
+door	melbourne	vic:rail:ASY	Anstey Station	station	3	3	n979675728	n646872396		
+door	melbourne	vic:rail:AUB	Auburn Station	station	2	2	n1455690974	n1864860365		
+door	melbourne	vic:rail:BAT	Batman Station	station	1	1	n1359102687	n1422587759		
+door	melbourne	vic:rail:BAY	Bayswater Station	station	4	5	n1181031066	n1741565898 n1980397334		
+door	melbourne	vic:rail:BBH	Brighton Beach Station	station	6	6	n1785961110	n602056888		
+door	melbourne	vic:rail:BBN	Blackburn Station	station	5	5	n978323282	n383148976		
+door	melbourne	vic:rail:BEG	Belgrave Station	station	3	3	n1005264641	n327266583		
+door	melbourne	vic:rail:BEL	Bell Station	station	2	2	n1217316165	n920160056		
+door	melbourne	vic:rail:BOX	Box Hill Station	station	1	1	n408503148	n679966167		
+door	melbourne	vic:rail:BWD	Burwood Station	station	1	2	n162058280	n1375101734 n2097648081		
+door	melbourne	vic:rail:BWK	Brunswick Station	station	1	3	n64984867	n70417968 n841678268 n1540602433		
+door	melbourne	vic:rail:CAM	Camberwell Station	station	4	5	n449456572	n83137161 n338397703		
+door	melbourne	vic:rail:CAR	Carrum Station	station	3	4	n1981420822	n451519120 n1339413333		
+door	melbourne	vic:rail:CDN	Croydon Station	station	3	3	n392167873	n1392943284		
+door	melbourne	vic:rail:CHL	Clifton Hill Station	station	4	5	n1523463798	n234090832 n1569146453		
+door	melbourne	vic:rail:CHM	Chatham Station	station	2	2	n286237469	n102780886		
+door	melbourne	vic:rail:COB	Coburg Station	station	2	2	n1525638521	n1679280623		
+door	melbourne	vic:rail:CSA	Chelsea Station	station	5	8	n1871755178	n411897343 n621043158 n1680321911 n1783316719		
+door	melbourne	vic:rail:CTM	Cheltenham Station	station	1	1	n352787158	n1216748397		
+door	melbourne	vic:rail:CXT	Croxton Station	station	6	7	n490793347	n34249950 n1695006580		
+door	melbourne	vic:rail:DBN	Darebin Station	station	2	2	n2003167853	n823484321		
+door	melbourne	vic:rail:DCK	Diamond Creek Station	station	3	3	n1646160558	n635971282		
+door	melbourne	vic:rail:DEN	Dennis Station	station	3	3	n707761231	n2089896947		
+door	melbourne	vic:rail:DLG	Darling Station	station	3	3	n51881739	n879438800		
+door	melbourne	vic:rail:DNG	Dandenong Station	station	6	6	n889894236	n907893142		
+door	melbourne	vic:rail:DRT	Diggers Rest Station	station	4	5	n1214326824	n115215395 n2137996952		
+door	melbourne	vic:rail:EAG	Eaglemont Station	station	2	2	n1631469881	n94691947		
+door	melbourne	vic:rail:ECM	East Camberwell Station	station	4	4	n1430086078	n503231759		
+door	melbourne	vic:rail:ERM	East Richmond Station	station	4	4	n1647896401	n702132691		
+door	melbourne	vic:rail:FAK	Fawkner Station	station	2	2	n1455079637	n1221433123		
+door	melbourne	vic:rail:FFD	Fairfield Station	station	3	4	n43112827	n717970932 n1678300669		
+door	melbourne	vic:rail:FSY	Footscray Station	station	13	15	n1368081168	n49115470 n1162971344 n1170955880		
+door	melbourne	vic:rail:FTG	Ferntree Gully Station	station	1	2	n352125394	n227338981 n1332798158		
+door	melbourne	vic:rail:GBV	Glenbervie Station	station	2	3	n1508571145	n151461595 n151720240		
+door	melbourne	vic:rail:GFE	Glenferrie Station	station	2	2	n1867766133	n901976971		
+door	melbourne	vic:rail:GIN	Ginifer Station	station	3	4	n831484316	n857837147 n2041340206		
+door	melbourne	vic:rail:GRN	Greensborough Station	station	3	3	n121180982	n1875176569		
+door	melbourne	vic:rail:HAM	Hampton Station	station	2	4	n863831572	n775340034 n921902372 n1650420536		
+door	melbourne	vic:rail:HAW	Hawthorn Station	station	2	2	n1754655193	n2028365913		
+door	melbourne	vic:rail:HBE	Hurstbridge Station	station	1	1	n1947713000	n2001417784		
+door	melbourne	vic:rail:HDB	Heidelberg Station	station	3	3	n1436799229	n1565944498		
+door	melbourne	vic:rail:HIG	Highett Station	station	1	2	n2113096545	n232446696 n1567089498		
+door	melbourne	vic:rail:HKN	Hawksburn Station	station	5	5	n880208406	n931624691		
+door	melbourne	vic:rail:HLM	Hallam Station	station	2	3	n665334800	n726348277 n1770767854		
+door	melbourne	vic:rail:HMT	Heathmont Station	station	2	3	n1935086036	n1410977124 n2088873494		
+door	melbourne	vic:rail:HTD	Heatherdale Station	station	3	4	n1527007823	n603402084 n1896458667		
+door	melbourne	vic:rail:HUN	Huntingdale Station	station	4	4	n1515032290	n333205808		
+door	melbourne	vic:rail:HWS	Hawkstowe Station	station	1	2	n1573969188	n22568066 n208114577		
+door	melbourne	vic:rail:IVA	Ivanhoe Station	station	1	3	n1811555032	n155134911 n1414356256 n2077885844		
+door	melbourne	vic:rail:JLI	Jolimont-MCG Station	station	3	4	n1447820393	n912508013 n1783776990		
+door	melbourne	vic:rail:JWL	Jewell Station	station	1	3	n608025522	n806521966 n1274186415 n1328859212		
+door	melbourne	vic:rail:KAN	Kananook Station	station	3	3	n1574753839	n352767161		
+door	melbourne	vic:rail:KPK	Keon Park Station	station	1	2	n213780860	n233196180 n1979301630		
+door	melbourne	vic:rail:KPL	Keilor Plains Station	station	4	4	n1340032144	n981942897		
+door	melbourne	vic:rail:KYG	Kooyong Station	station	2	2	n606422965	n1937278625		
+door	melbourne	vic:rail:LAB	Laburnum Station	station	4	4	n35903643	n1676305812		
+door	melbourne	vic:rail:LIL	Lilydale Station	station	5	7	n36218395	n321600163 n413978073 n896934799		
+door	melbourne	vic:rail:LWA	Leawarra Station	station	1	1	n1565284319	n1458980930		
+door	melbourne	vic:rail:MBN	Middle Brighton Station	station	4	4	n1318786999	n127714198		
+door	melbourne	vic:rail:MCH	Mitcham Station	station	1	2	n828907723	n306456890 n728349355		
+door	melbourne	vic:rail:MDD	Mernda Station	station	2	2	n480032981	n1852792271		
+door	melbourne	vic:rail:MER	Merri Station	station	3	3	n1328980272	n434761774		
+door	melbourne	vic:rail:MLD	Moreland Station	station	3	4	n1683299157	n343544752 n440253722		
+door	melbourne	vic:rail:MMY	Montmorency Station	station	2	3	n1751137214	n394663637 n1502671269		
+door	melbourne	vic:rail:MPD	Moonee Ponds Station	station	1	4	n1131674353	n1285981711 n1335373463 n1408006372 n1680593558		
+door	melbourne	vic:rail:MPK	Merinda Park Station	station	6	6	n785080207	n1150174904		
+door	melbourne	vic:rail:MYN	Merlynston Station	station	2	2	n966503228	n1133738009		
+door	melbourne	vic:rail:NBN	North Brighton Station	station	1	4	n773656266	n1795461132 n1875009971 n1895948663 n2126808672		
+door	melbourne	vic:rail:NCE	Northcote Station	station	3	4	n1389091237	n1514025637 n2079040489		
+door	melbourne	vic:rail:NWA	Narre Warren Station	station	2	2	n2000041590	n691458939		
+door	melbourne	vic:rail:OMD	Ormond Station	station	2	3	n1685524162	n1041549009 n1303928331		
+door	melbourne	vic:rail:PAR	Parliament Station	station	7	7	n543609278	n1681676725		
+door	melbourne	vic:rail:PRA	Prahran Station	station	2	4	n1093505650	n206310014 n291929347 n2128122877		
+door	melbourne	vic:rail:PRE	Preston Station	station	2	2	n1812027298	n105469096		
+door	melbourne	vic:rail:PVL	Pascoe Vale Station	station	3	3	n946380349	n506812985		
+door	melbourne	vic:rail:REG	Regent Station	station	4	5	n2038949720	n463343897 n2060498312		
+door	melbourne	vic:rail:RIP	Ripponlea Station	station	1	4	n1498247943	n366097803 n1025011729 n1076938779 n2097664502		
+door	melbourne	vic:rail:RIV	Riversdale Station	station	2	2	n1232262209	n1224641822		
+door	melbourne	vic:rail:ROS	Rosanna Station	station	4	6	n27904675	n674555356 n1318449982 n1495603638		
+door	melbourne	vic:rail:RUS	Rushall Station	station	4	5	n132499648	n337775410 n964928765		
+door	melbourne	vic:rail:RWD	Ringwood Station	station	7	7	n399253584	n159928834		
+door	melbourne	vic:rail:RWE	Ringwood East Station	station	3	4	n543931451	n295068254 n669762441		
+door	melbourne	vic:rail:RXP	Roxburgh Park Station	station	2	3	n1890221569	n627480359 n1255390867		
+door	melbourne	vic:rail:SAB	St Albans Railway Station (St Albans)	station	1	2	n1005755302	n306853028 n418920604		
+door	melbourne	vic:rail:SEA	Seaford Station	station	2	3	n647811115	n976970933 n1270235591		
+door	melbourne	vic:rail:SEN	Seddon Station	station	5	6	n808565737	n719779752 n842125978		
+door	melbourne	vic:rail:SGS	Showgrounds Station	station	3	3	n541271064	n1604818426		
+door	melbourne	vic:rail:SHE	Seaholme Station	station	1	2	n286839120	n1058155781 n1649522690		
+door	melbourne	vic:rail:SHM	Sandringham Station	station	1	1	n1088051713	n1393561304		
+door	melbourne	vic:rail:SPT	Spotswood Station	station	4	5	n2023710227	n535875609 n1539969607		
+door	melbourne	vic:rail:TBY	Thornbury Station	station	1	2	n1917667365	n518166479 n1907070535		
+door	melbourne	vic:rail:TGA	Tooronga Station	station	1	2	n12945094	n369168776 n466120064		
+door	melbourne	vic:rail:TSN	Thomastown Station	station	7	7	n471648560 n1697204034	n1022275849 n1164914316		
+door	melbourne	vic:rail:UFD	Upfield Station	station	2	2	n964754541	n1037641360		
+door	melbourne	vic:rail:VPK	Victoria Park Station	station	5	6	n1299624951	n31777549 n1457058646		
+door	melbourne	vic:rail:WER	Werribee Station	station	4	4	n1612587108	n537644047		
+door	melbourne	vic:rail:WGS	Watergardens Station	station	7	9	n571597354	n583755848 n873102471 n1188940141		
+door	melbourne	vic:rail:WIL	Williamstown Station	station	1	1	n756635661	n1368808110		
+door	melbourne	vic:rail:WLD	Williams Landing Station	station	4	4	n1901302855	n1586826836		
+door	melbourne	vic:rail:WRM	West Richmond Station	station	1	2	n988328396	n608636347 n2052026091		
+door	melbourne	vic:rail:WTG	Westgarth Station	station	2	4	n117349350	n60428635 n1808726124 n1940391748		
+door	melbourne	vic:rail:WTT	Wattle Glen Station	station	1	1	n2010870475	n232472737		
+door	melbourne	vic:rail:YVE	Yarraville Station	station	4	4	n1070034432	n2027785584		
+paid	melbourne								0_-1 u2100895969 False -> True	-37.817974 144.966641
+paid	melbourne								0_-1 u1741242668 False -> True	-37.818574 144.966912
+paid	melbourne								0_-1 u316703095 False -> True	-37.818555 144.967176
+paid	melbourne								0_-1 u146006506 False -> True	-37.818476 144.966869
+paid	melbourne								0_-1 u1982464514 False -> True	-37.818619 144.966930
+paid	melbourne								0_-1 u1807467091 False -> True	-37.818442 144.966854
+paid	melbourne								0_-1 u1950786501 False -> True	-37.818049 144.966935
+paid	melbourne								0_-1 u364930143 False -> True	-37.818420 144.966844
+paid	melbourne								0_-1 u1373316271 False -> True	-37.818126 144.966711
+paid	melbourne								0_-1 u1397785809 False -> True	-37.818515 144.967156
+paid	melbourne								0_-1 u1642448116 False -> True	-37.818263 144.966775
+paid	melbourne								0_-1 u185476449 False -> True	-37.818182 144.966995
+paid	melbourne								0_-1 u1565197831 False -> True	-37.818115 144.966706
+paid	melbourne								0_-1 u367912606 False -> True	-37.818070 144.966868
+paid	melbourne								0_-1 u2020263988 False -> True	-37.818586 144.966917
+paid	melbourne								0_-1 u1147300276 False -> True	-37.818373 144.967085
+paid	melbourne								0_-1 u1855089081 False -> True	-37.818077 144.966689
+paid	melbourne								0_-1 u480979405 False -> True	-37.818533 144.966896
+paid	melbourne								0_-1 u923773548 False -> True	-37.818373 144.967085
+paid	melbourne								0_-1 u537628409 False -> True	-37.817890 144.966856
+paid	melbourne								0_-1 u192311121 False -> True	-37.818240 144.966765
+paid	melbourne								0_-1 u510996497 False -> True	-37.818532 144.967074
+paid	melbourne								0_-1 u1550307341 False -> True	-37.818416 144.967105
+paid	melbourne								0_-1 u1853452420 False -> True	-37.818287 144.966786
+paid	melbourne								0_-1 u307335331 False -> True	-37.818621 144.967707
+paid	melbourne								0_-1 u1900466349 False -> True	-37.817917 144.966801
+paid	melbourne								0_-1 u91034197 False -> True	-37.818059 144.966863
+paid	melbourne								0_-1 u1365185214 False -> True	-37.818561 144.966907
+paid	melbourne								0_-1 u76149490 False -> True	-37.817974 144.966641
+paid	melbourne								0_-1 u689582989 False -> True	-37.817965 144.966637
+paid	melbourne								0_-1 u1733653404 False -> True	-37.818563 144.967681
+paid	melbourne								0_-1 u602125324 False -> True	-37.818126 144.966711
+paid	melbourne								0_-1 u1768182841 False -> True	-37.818569 144.967685
+paid	melbourne								0_-1 u1787770215 False -> True	-37.818182 144.966995
+paid	melbourne								0_-1 u711726486 False -> True	-37.818150 144.966722
+paid	melbourne								0_-1 u652750 False -> True	-37.817911 144.966829
+paid	melbourne								0_-1 u368858625 False -> True	-37.818263 144.966775
+paid	melbourne								0_-1 u1289918056 False -> True	-37.818115 144.966706
+paid	melbourne								0_-1 u1538553718 False -> True	-37.818586 144.966917
+paid	melbourne								0_-1 u1237153732 False -> True	-37.818204 144.966931
+paid	melbourne								0_-1 u1292531745 False -> True	-37.818378 144.967007
+paid	melbourne								0_-1 u1004853443 False -> True	-37.817956 144.966631
+paid	melbourne								0_-1 u759429375 False -> True	-37.818442 144.966854
+paid	melbourne								0_-1 u723089717 False -> True	-37.818431 144.966849
+paid	melbourne								0_-1 u1268316598 False -> True	-37.818193 144.966925
+paid	melbourne								0_-1 u882498060 False -> True	-37.818225 144.967015
+paid	melbourne								0_-1 u1603197558 False -> True	-37.818086 144.966953
+paid	melbourne								0_-1 u1324514198 False -> True	-37.818515 144.967156
+paid	melbourne								0_-1 u1838169062 False -> True	-37.818049 144.966935
+paid	melbourne								0_-1 u2001632652 False -> True	-37.818251 144.966770
+paid	melbourne								0_-1 u287129082 False -> True	-37.818521 144.967070
+paid	melbourne								0_-1 u1176108540 False -> True	-37.818583 144.967607
+paid	melbourne								0_-1 u1279671847 False -> True	-37.818595 144.967595
+off the main piece, city15	melbourne		Box Hill Station				n408503148			1

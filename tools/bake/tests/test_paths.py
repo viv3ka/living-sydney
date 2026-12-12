@@ -3,12 +3,12 @@ meeting one of them, a footpath mapped beside one stretch, a street with no foot
 path that meets a street between its junctions, and a bus stop, all on ground rising 2% to the east. Needs numpy, shapely and
 scipy, so it runs with the bake's Python (.geo/venv/bin/python -m unittest discover -s tools/bake/tests) and is skipped by a
 Python without them."""
-import collections, os, sys, tempfile, unittest
+import collections, math, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
     import numpy as np
     import shapely
-    from shapely.geometry import LineString, box
+    from shapely.geometry import LineString, Point, box
     import scipy  # noqa: F401
     import paths, ptile
     from conform import split_line
@@ -239,6 +239,36 @@ class AttachEnds(unittest.TestCase):
     def test_of_two_as_near_the_smaller_key(s):
         a, b = s.ends([(0.2, 1), (-0.2, 2)]), s.ends([(-0.2, 2), (0.2, 1)])
         s.assertEqual(a, b); s.assertEqual(a[0], [(-0.2, -10.0), (-0.2, 0.0)])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class EndsOnLine(unittest.TestCase):
+    """An implied crossing whose end the bake puts on a slanted footpath's line, 1 m past the footpath's end on the other side
+    (as `kerb_point` does): exact arithmetic finds the end off the line, so `node_crossings` does not cut the footpath there.
+    ENDS_ON_LINE: `attach_ends` cuts it, as it would an end 0.1 mm or more off; off, as before, it does not."""
+    def run_(s, on, also_cut=False):
+        from unittest import mock
+        F = np.array([(0.0, 0.0), (30.3, 7.1), (61.7, 9.9)]); p = paths.at(F, paths.cum(F), 11.0)[0]
+        s.assertFalse(shapely.Point(p).intersects(shapely.LineString(F)))   # the case: on the line to 1e-15 m, yet not on it
+        q = next(p + v for v in ((2.4, -10.4), (-2.4, 10.4)) if not shapely.LineString([p + v, p]).intersects(shapely.LineString(F)))
+        net = paths.Net()   # the crossing comes from the side its end lies on, so it meets the footpath nowhere by exact arithmetic
+        net.add(F, paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+        net.add([q, p], paths.attrs('crossing', True, False, 0), ('g',), ('x', 2, 6, 0))
+        if also_cut: net.split(0, tuple(p))
+        with mock.patch.object(paths, 'ENDS_ON_LINE', on), mock.patch.object(paths, 'log', lambda *a: None):
+            paths.node_crossings(net); paths.attach_ends(net, 0.3)
+        return net
+
+    def test_on_the_footpath_is_cut_where_the_crossing_ends(s):
+        net = s.run_(True)
+        s.assertEqual(len(net.lines[0].splits), 1)
+        s.assertLess(math.dist(net.lines[0].splits[0][1], net.lines[1].c[-1]), 1e-6)
+
+    def test_off_as_before(s):
+        s.assertEqual(len(s.run_(False).lines[0].splits), 0)
+
+    def test_not_cut_twice(s):
+        s.assertEqual(len(s.run_(True, also_cut=True).lines[0].splits), 1)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
@@ -514,6 +544,17 @@ class FootwayBeside(unittest.TestCase):
         s.assertEqual(len([j for j in s.rep['joins'] if j[0] == 311]), 4)
         s.assertTrue(all(L['walk'] for L in s.L if L['src'][0] == 'r' and L['src'][1] in (310, 312)))
 
+    def test_a_dead_end_is_a_node_its_links_lead_from_to_one_node(s):
+        # a piece drawn twice (twins, 3 cm apart) from (0, 0) to (10, 0), and a line on to (20, 0): with the line on gone, (10, 0)
+        # is a dead end though two links stay at it
+        net = paths.Net()
+        net.add([(0.0, 0.0), (10.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0))
+        net.add([(0.0, 0.0), (5.0, 0.03), (10.0, 0.0)], paths.attrs('street', True, True, 0), ('g',), ('r', 2, 3, 0))
+        net.add([(10.0, 0.0), (20.0, 0.0)], paths.attrs('street', True, True, 0), ('g',), ('r', 3, 3, 0))
+        g = paths.WalkGraph(net); u = int(np.argmin(np.hypot(*(g.XY - [10.0, 0.0]).T)))
+        ks = g.at(u); s.assertEqual(len(ks), 3); s.assertEqual(len(paths.far_ends(g, u, ks)), 2)
+        twins = [k for k in ks if g.LINE[k] in (0, 1)]; s.assertEqual(len(twins), 2); s.assertEqual(len(paths.far_ends(g, u, twins)), 1)
+
     def test_a_footway_beyond_a_building_is_not_beside(s):
         s.assertEqual(s.rep['tests']['a building between'], [320])
         ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 320]; s.assertTrue(ls); s.assertTrue(all(L['walk'] for L in ls))
@@ -653,6 +694,262 @@ class RuleGraph(unittest.TestCase):
         s.assertTrue(all(L.a['walk'] for L in net.lines))
 
 
+    def test_a_side_that_takes_a_join_made_for_the_other_is_judged_with_the_join(s):
+        # Box Hill (-37.8129, 145.1404), made up: a drive's two edges run north from a tip 4 m above a footway (y 0) to a path
+        # across its head (y 40), and meet nothing else at the tip. Dropping the west edge (3) leaves the tip a dead end, joined
+        # to the footway 4 m off; the east edge (4) carries that join with it. Against the network as built (no join) its drop
+        # lengthens no walk; against the network the west edge's drop left, the walk from the footway below the tip to the
+        # drive's head is 40 m by the join and 100 m without. BESIDE_PREV keeps the east edge and the join; off, both go
+        def run(prev):
+            net = s.net((('r', 1, 3, 0), [(0, 4), (-2.5, 9), (-2.5, 35), (0, 40)], []),
+                        (('r', 1, 4, 0), [(0, 4), (2.5, 9), (2.5, 35), (0, 40)], []),
+                        (('w', 2, 0, 0), [(-30, 0), (30, 0)], []), (('w', 3, 0, 0), [(-30, 40), (0, 40), (30, 40)], [(0, 40)]),
+                        (('f', 4, 0, 0), [(-30, 0), (-30, 40)], []), (('f', 5, 0, 0), [(30, 0), (30, 40)], []))
+            g = paths.WalkGraph(net); CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+            old = paths.BESIDE_PREV; paths.BESIDE_PREV = prev
+            try: rep = paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 4.0), (0.0, 40.0)])])
+            finally: paths.BESIDE_PREV = old
+            return rep, net
+        rep, net = run(True)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3)]); s.assertEqual([k[:3] for k in rep['kept']], [(1, 4, 'a longer walk without it')])
+        s.assertEqual([(j[0], j[1], tuple(np.round(j[2], 1)), tuple(np.round(j[3], 1))) for j in rep['joins']], [(1, 3, (0.0, 4.0), (0.0, 0.0))])
+        s.assertEqual(len([L for L in net.lines if L.src[0] == 'b']), 1)
+        rep, net = run(False)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3), (1, 4)]); s.assertEqual(rep['kept'], [])
+        s.assertFalse([L for L in net.lines if L.src[0] == 'b'])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class LooseAcrossWater(unittest.TestCase):
+    """`loose_joins` beside a creek: a path ends 3 m short of a stream, and another runs 3 m beyond it. The loose end is
+    joined across only where a bridge or culvert carries a road or path over the water, or a pier stands, within WATER_NEAR
+    of where the join crosses it."""
+    def joins(s, road=(), culvert=(), pier=(), ford=()):
+        net = paths.Net()
+        net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0))
+        net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 2, 0, 0))
+        L = dict(road=list(road), waterway=[(LineString([(3, -50), (3, 50)]), 'stream', '', False)] + list(culvert), fence=[], water=[], pier=list(pier),
+                 ford=list(ford))
+        paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+        return [(net.lines[i].src[1], net.lines[t].src[1]) for i, e, t, tp in paths.loose_joins(net, [], [])]
+
+    def test_a_join_across_a_creek_needs_a_bridge_or_culvert_near(s):
+        def bridge(y): return (LineString([(-5, y), (12, y)]), 5, False, True, False)
+        s.assertEqual(s.joins(), [])
+        s.assertEqual(s.joins(road=[bridge(6)]), [(1, 2)])
+        s.assertEqual(s.joins(road=[bridge(30)]), [])
+        footway = (LineString([(-5, -4), (12, -4)]), 8, False, False, False)
+        s.assertEqual(s.joins(road=[footway], culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [(1, 2)])
+        s.assertEqual(s.joins(culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [])   # a culvert under nothing
+        s.assertEqual(s.joins(pier=[(box(-2, 2, 8, 6), 'pier', '')]), [(1, 2)])
+
+    def test_a_mapped_ford_lets_a_join_across(s):
+        # a node tagged ford 6 m from where the join crosses the stream (or 14 m), or a way tagged ford across it 8 m off
+        s.assertEqual(s.joins(ford=[(Point(3, 6), 'yes')]), [(1, 2)])
+        s.assertEqual(s.joins(ford=[(Point(3, 14), 'yes')]), [])
+        s.assertEqual(s.joins(ford=[(LineString([(-5, 8), (12, 8)]), 'stepping_stones')]), [(1, 2)])
+
+    def test_a_second_pass_joins_an_end_to_a_join_the_first_laid(s):
+        # LOOSE_TWICE: a footpath's end (0, 0) has nothing within LOOSE; two footpaths' ends 10.2 m from it, 9.8 m apart, are
+        # joined to each other by the first pass, and that join passes 8.9 m from the first end. The first pass's lines are
+        # fixed before it lays a join, so only a second pass joins the end, to the join
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, 0.0), (0.0, -30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-4.9, 8.946), (-4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
+            net.add([(4.9, 8.946), (4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 3, 1, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] not in 'f']
+        net, J = run(False)
+        s.assertFalse([L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01])
+        net, J = run(True)
+        a = [L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01]
+        s.assertEqual(len(a), 1); s.assertAlmostEqual(math.hypot(*np.subtract(a[0].c[-1], a[0].c[0])[:2]), 8.946, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
+
+    def test_the_second_pass_joins_an_end_beside_a_crossing_that_ends_on_its_line(s):
+        # LOOSE_TWICE: a crossing ends on a footpath 0.9 m short of the footpath's end, not cut into it (as at -37.89895,
+        # 145.34786). Each counts the other as met already, so the first pass joins the crossing's end to a footway 9.5 m off
+        # and leaves the footpath's end loose, 0.9 m from the crossing. The second pass, counting lines met only where they
+        # share a node, joins it
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, -2.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-10.0, -0.9), (0.0, -0.9)], paths.attrs('crossing', True, False, 0), ('g',), ('x', 2, 6, 0))
+            net.add([(-30.0, -10.4), (30.0, -10.4)], paths.attrs('footpath', True, False, 0), ('g',), ('w', 3, 0, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] == 'l']
+        def at0(J): return [L for L in J if abs(L.c[0][0]) + abs(L.c[0][1]) < 0.01]
+        net, J = run(False)
+        s.assertEqual(at0(J), [])
+        net, J = run(True)
+        s.assertEqual(len(at0(J)), 1); s.assertAlmostEqual(math.hypot(*np.subtract(at0(J)[0].c[-1], at0(J)[0].c[0])[:2]), 0.9, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
+
+    def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
+        # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or
+        # 15 m) from where the join would. Only a join between two of the bake's own lines along a street is let across by it
+        def joins(src, street_y, kind='drain'):
+            net = paths.Net()
+            net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), (src[0], 1, 1, 0))
+            net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), (src[1], 2, 1, 0))
+            L = dict(road=[], waterway=[(LineString([(3, -50), (3, 50)]), kind, '', False)], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])] if street_y is not None else []
+            CW = [dict(c=5, w=9.0, tn=False, deck=False)] if street_y is not None else []
+            net.stats = collections.Counter()
+            return len(paths.loose_joins(net, ways, CW)), net.stats['loose joins across a creek where a street crosses it']
+        s.assertEqual(joins('ff', None), (0, 0))
+        s.assertEqual(joins('ff', 8), (1, 1))
+        s.assertEqual(joins('fx', 8), (1, 1))
+        s.assertEqual(joins('cj', 8), (1, 1))
+        s.assertEqual(joins('ff', 15), (0, 0))
+        s.assertEqual(joins('wf', 8), (0, 0))   # a mapped path
+        s.assertEqual(joins('ff', 8, 'river'), (0, 0))
+
+    def test_a_creek_whose_line_ends_by_a_street_counts_as_crossed_by_it(s):
+        # the drain's mapped line ends at y 5, 5 m beyond where the join would cross it, and no carriageway crosses it: a street
+        # runs along y 12 (7 m from its end) or y 17 (12 m). With CREEK_END the street crossing within WATER_NEAR of the
+        # line's end lets the bake's own lines join across it, as where it crosses the line
+        def joins(street_y, on=True):
+            net = paths.Net()
+            net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
+            L = dict(road=[], waterway=[], fence=[(LineString([(3, -50), (3, 5)]), 'drain', False, False, '0')], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, w=9.0, tn=False, deck=False)]
+            net.stats = collections.Counter(); was = paths.CREEK_END; paths.CREEK_END = on
+            try: n = len(paths.loose_joins(net, ways, CW))
+            finally: paths.CREEK_END = was
+            return n, net.stats['loose joins across a creek whose line ends by a street']
+        s.assertEqual(joins(12), (1, 1))
+        s.assertEqual(joins(17), (0, 0))
+        s.assertEqual(joins(12, on=False), (0, 0))
+
+    def test_a_state_with_nowalk_and_no_waterx_stops_the_build(s):
+        paths.S = {'NOWALK': []}
+        with s.assertRaises(SystemExit) as e: paths.build()
+        s.assertIn('make it again with paths.py state', str(e.exception))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class IslandMends(unittest.TestCase):
+    """The two mends for pieces of the bake's own footpaths with no way out (Craigend Street, Bourke Street's end), each
+    behind its flag: footpaths beside a link a street meets between its ends (LINK_FOOT), and an untagged piece of a street
+    taking the `no` and `separate` of the next tagged piece (CARRY_SIDEWALK)."""
+    @staticmethod
+    def state(*extra):
+        S = made_up()
+        for oid, pts, c, hw, link, name, t in extra:
+            g = LineString(pts)
+            S['road'].append((g, c, link, False, False, '0', name, '', '', '', '', '', hw, '', '', {}, (oid, dict(t))))
+            S['ROADS'].append((g, c, 0, 7.0, False, 0, False, 2, name, False))
+        return S
+
+    def setUp(s): s.was = paths.LINK_FOOT, paths.CARRY_SIDEWALK, paths.CARRY_NARROW; paths.LINK_FOOT = paths.CARRY_SIDEWALK = paths.CARRY_NARROW = False
+
+    def tearDown(s): paths.LINK_FOOT, paths.CARRY_SIDEWALK, paths.CARRY_NARROW = s.was
+
+    def feet(s, S, oid):
+        paths.S = S; net = paths.build(); s.net = net
+        return [L for L in net.lines if L.src[0] == 'f' and L.src[1] == oid], [L for L in net.lines if L.src[0] == 'r' and L.src[1] == oid and L.a['walk']]
+
+    def test_a_link_a_street_meets_between_its_ends_gets_footpaths(s):
+        S = s.state((11, [(-250, -250), (-250, -180), (-250, -100)], 2, 'primary_link', True, '', {}),
+                    (12, [(-250, -180), (-150, -180)], 5, 'residential', False, 'D Street', {}),
+                    (13, [(250, -250), (250, -100)], 2, 'primary_link', True, '', {}),            # met at its end only
+                    (14, [(250, -100), (150, -100)], 5, 'residential', False, 'E Street', {}),
+                    (15, [(-250, 250), (-250, 180), (-250, 100)], 2, 'primary_link', True, '', {'sidewalk': 'no'}),
+                    (16, [(-250, 180), (-150, 180)], 5, 'residential', False, 'F Street', {}),
+                    (18, [(-150, -180), (-150, 0)], 5, 'residential', False, 'K Street', {}))   # D Street to A Street: the main piece
+        s.assertEqual(paths.opened_links(S['road']), {11})
+        s.assertEqual(s.feet(S, 11)[0], [])
+        paths.LINK_FOOT = True
+        fp = s.feet(S, 11)[0]
+        s.assertEqual(sorted({L.src[2] for L in fp}), [1, 2])
+        s.assertGreater(sum(paths.cum(L.c)[-1] for L in fp), 250)
+        s.assertEqual(s.feet(S, 13)[0], []); s.assertEqual(s.feet(S, 15)[0], [])
+
+    def test_a_link_whose_footpaths_would_stand_off_the_main_piece_is_left_as_before(s):
+        # link 11 and D Street, with nothing joining them to the made-up streets: the footpaths LINK_FOOT lays beside the link
+        # stand off the main piece, so `link_guard` keeps the link as it was, in a second build: no footpaths, its edge unwalked
+        S = s.state((11, [(-250, -250), (-250, -180), (-250, -100)], 2, 'primary_link', True, '', {}),
+                    (12, [(-250, -180), (-150, -180)], 5, 'residential', False, 'D Street', {}))
+        paths.LINK_FOOT = True
+        fp, walked = s.feet(S, 11)
+        s.assertEqual(fp, []); s.assertEqual(walked, [])
+        s.assertEqual(s.net.stats['links kept walked as before'], 1)
+        s.assertEqual([r[:2] for r in s.net.report['links kept walked']], [(11, 'its footpaths off the main piece')])
+
+    def test_the_guard_finds_nodes_a_walked_edge_joined_now_apart(s):
+        # the main piece runs along y 0; link 11's edge, walked before, runs north from it to a footway that goes nowhere else
+        def net(footpath_on_main):
+            n = paths.Net(); n.opened = {11}
+            n.add([(0.0, 0.0), (1000.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0)); n.split(0, (500.0, 0.0))
+            n.add([(500.0, 0.0), (500.0, 100.0)], paths.attrs('street', False, True, 2), ('g',), ('r', 11, 3, 0))
+            n.add([(500.0, 100.0), (550.0, 100.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 17, 0, 0))
+            n.add([(505.0, 0.0) if footpath_on_main else (505.0, 1.0), (505.0, 100.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 11, 2, 0))
+            if footpath_on_main: n.split(0, (505.0, 0.0))
+            return n
+        n = net(True); kept, rep = paths.link_guard(n)
+        s.assertEqual(kept, set())   # no edge walked before: nothing it joined
+        n.was_walked[11].append((LineString([(500.0, 0.0), (500.0, 100.0)]), 'g'))
+        kept, rep = paths.link_guard(n)
+        s.assertEqual(kept, {11}); s.assertEqual(rep[0][1], 'nodes its edge joined no longer reach one another')
+        kept, rep = paths.link_guard(net(False))
+        s.assertEqual(kept, {11}); s.assertEqual(rep[0][1], 'its footpaths off the main piece')
+
+    def test_an_untagged_piece_takes_the_no_and_separate_of_the_next_tagged_piece(s):
+        # G Street from west to east: 21 tagged (left separate, right no), 22 drawn the other way, 23 and 24 untagged; 24 lies
+        # beyond CARRY_REACH of 21 through untagged pieces
+        t = {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}
+        S = s.state((21, [(-250, 250), (-200, 250)], 5, 'residential', False, 'G Street', t),
+                    (22, [(-150, 250), (-200, 250)], 5, 'residential', False, 'G Street', {}),
+                    (23, [(-150, 250), (-100, 250)], 5, 'residential', False, 'G Street', {}),
+                    (24, [(-100, 250), (-40, 250)], 5, 'residential', False, 'G Street', {}),
+                    (25, [(-150, 250), (-150, 200)], 5, 'residential', False, 'H Street', {}))
+        s.assertEqual(paths.carried_sidewalks(S['road']), {22: {'left': 'no', 'right': 'separate'}, 23: {'left': 'separate', 'right': 'no'}})
+        fp, walked = s.feet(S, 22)
+        s.assertEqual(len({L.src[2] for L in fp}), 2); s.assertEqual(walked, [])
+        paths.CARRY_SIDEWALK = True
+        fp, walked = s.feet(S, 22)
+        s.assertEqual(fp, []); s.assertEqual(len({L.src[2] for L in walked}), 1)
+        s.assertEqual(len({L.src[2] for L in s.feet(S, 24)[0]}), 2)
+
+    def test_the_narrow_mend_carries_separate_only_beside_a_mapped_path(s):
+        # as above, with a footway 2.5 m beyond 22's north kerb (its right, as it runs west) and nothing beside 23: of what
+        # the mend carries, only 22's `separate` is kept
+        t = {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}
+        S = s.state((21, [(-250, 250), (-200, 250)], 5, 'residential', False, 'G Street', t),
+                    (22, [(-150, 250), (-200, 250)], 5, 'residential', False, 'G Street', {}),
+                    (23, [(-150, 250), (-100, 250)], 5, 'residential', False, 'G Street', {}),
+                    (25, [(-150, 250), (-150, 200)], 5, 'residential', False, 'H Street', {}))
+        S['road'].append((LineString([(-200, 256), (-150, 256)]), 8, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '', {}, (26, {'footway': 'sidewalk'})))
+        paths.S = S; paths.CARRY_NARROW = True
+        s.assertEqual(paths.carried_sidewalks(S['road']), {22: {'left': None, 'right': 'separate'}})
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class OldLayers(unittest.TestCase):
+    def test_layers_with_no_fence_layer_stop_the_state_and_say_to_extract_them_again(s):
+        class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': []}
+        with s.assertRaises(SystemExit) as e: paths.state(B)
+        s.assertIn('delete osm/layers.pkl to extract them again', str(e.exception))
+
+    def test_layers_with_no_fords_stop_the_state(s):
+        class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': [], 'fence': [], 'station': []}
+        with s.assertRaises(SystemExit) as e: paths.state(B)
+        s.assertIn('no fords', str(e.exception))
+
+
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class BuildingBetween(unittest.TestCase):
     """`footway_beside`'s building test, beside a drive in the open air 60 m long with a footway 6 m north of it: the footway
@@ -671,6 +968,31 @@ class BuildingBetween(unittest.TestCase):
         s.assertEqual(s.took([box(-5, 3, 65, 12)]), ([], [7]))     # 3 m inside
         s.assertEqual(s.took([box(-5, 3.5, 65, 5.5)]), ([7], []))  # a building 2 m deep between
         s.assertEqual(s.took([box(-5, 3, 65, 5.8)]), ([], [7]))    # and 2.8 m deep
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class LinkIds(unittest.TestCase):
+    def test_a_piece_drawn_the_same_keeps_its_id_and_a_changed_piece_gets_a_new_one(self):
+        def links(cut):
+            paths.S = made_up(); net = paths.build()
+            if cut:   # a join landing on A Street's mapped south footpath cuts it, as join_loose cuts the line it joins
+                i = next(i for i, L in enumerate(net.lines) if L.src[:2] == ('w', 4)); net.split(i, (-120.0, -6.0))
+            out = {}
+            for (tx, ty), ls in paths.finish(net).items():
+                for L in ls:
+                    pl = np.round(np.array(L['line'])[:, [0, 2]] * 16).astype(int)
+                    out[(tx, ty, L['id'])] = (L['src'], tuple(pl[0]), tuple(pl[-1]), len(pl))
+            return out
+        before, after = links(False), links(True)
+        same = [k for k in after if k in before]
+        self.assertTrue(same)
+        for k in same: self.assertEqual(before[k], after[k], 'an id that names another piece')
+        drawn = {v: k for k, v in before.items()}
+        self.assertTrue(all(after[k] == before[k] for k in after if after[k] in drawn and drawn[after[k]] == k))
+        moved = [k for k, v in after.items() if v not in drawn]
+        self.assertEqual(sorted(v[0][:2] for k, v in after.items() if k in moved), [('w', 4), ('w', 4)])
+        self.assertTrue(all(k not in before for k in moved))
+        self.assertEqual(len(after), len(before) + 1)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')

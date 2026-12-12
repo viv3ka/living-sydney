@@ -51,8 +51,8 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    | byte | what |
    |---|---|
    | 0 | kind, 1 to 10: footpath, path, shared, cycleway, lane, street, mall, steps, crossing, track |
-   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel, 7 riders walk their bicycles here (with 0 and 1 only) |
-   | 2 | bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake); bits 2-3 the crossing (1 signalised, 2 marked, 3 unmarked); bits 4-5 the side of the carriageway it is beside (1 left, 2 right, of the way's own direction) |
+   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel: below the street (since 10 December 2026 never a building's passage at the street), 7 riders walk their bicycles here (with 0 and 1 only) |
+   | 2 | bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake); bits 2-3 the crossing (1 signalised, 2 marked, 3 unmarked); bits 4-5 the side of the carriageway it is beside (1 left, 2 right, of the way's own direction); bit 6 covered at the street (10 December 2026: a building's passage at the street, or a way tagged covered or indoor, never with byte 1's bit 6); bit 7 inside a station's fare gates (11 December 2026: a train station's paid side, never with byte 1's bit 1) |
    | 3 | the class of the carriageway it is beside plus one (0 motorway … 9 track, as `osm_extract.ROAD`), 0 if none |
    | 4 | width in quarter metres, 0 unknown |
    | 5 | grade in whole per cent along the link (int8) |
@@ -66,13 +66,41 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it. A pedestrian street or square mapped as an area
    as well as a way has the area's width across it, and runs down its middle where nothing else is mapped across it. A
    walk-only link on a walk of at most 30 m between two riding links (`paths.push_gaps`, the model's rule) is opened to
-   riding with bit 7 set: riders walk their bicycles there, and its placeholder week for riding is none.
+   riding with bit 7 set: riders walk their bicycles there, and its placeholder week for riding is none. Byte 2's bit 6 (the
+   contract's amendment of 10 December 2026) marks a link at the street under a building or a roof: a building's passage at
+   the street (`tunnel=building_passage` with no level tag or one of 0 or over, which until then carried the tunnel bit), or a
+   way tagged `covered` or `indoor` that is not below the street. A reader that ignores it sees a link at the street; nothing
+   on the page or in the model reads it yet. Byte 2's bit 7 (the amendment of 11 December 2026) says a link lies on a train
+   station's paid side (`paths.paid_mark`): behind its fare gates where the map's gates close it, else on its platform's own
+   walked ways, since a platform is a paid area by the fare rules in both cities even where no gate stands. A routed walk
+   crosses no such link. Riding links never carry it, and light rail's platforms have none. A reader that ignores it sees a
+   walking link as before. The bake has no `highway=corridor`, elevator or platform way, so where a station's corridors lead
+   to its gates, the map's own walk from the platform says whether the gates close it.
 
    Beside the tiles, `stations.json` (named in `meta.json` as `stations`) gives each station, stop group and wharf of
    `shared/movement/<id>/stations.json` that the bake can place the keys of the nodes people leave it by: `[{ "id", "nodes" }]`,
    found from its entrances, else its platforms in the timetable (never a stop for the buses that replace its trains), else
-   its place (`paths.station_nodes`). Every node it lists is marked in the tiles as its entry's kind (a station's entrance,
-   a stop, a wharf) unless the network had marked it already, so a pulse may start at any marked node an entry lists.
+   its place (`paths.station_nodes`). A station's node that the paid side leaves with no way out (one only marked links
+   meet, or one in a piece the mark cuts off) moves to the nearest node outside, walking through it, and one with none
+   within 150 m is dropped where the station keeps another; a stop's or wharf's never lies there. A station's doors are the
+   entrances of its own stop area in the map (`public_transport=stop_area`, its own where one of the area's names agrees
+   with the station's): an entrance of the list that the map's stop areas give only to another station (or to one being
+   built) is left out, and the station takes no node standing on one. Its own stop area's station entrances (tagged
+   `railway=subway_entrance` or `train_station_entrance`, or in an entrance's role; not a lift's door with `entrance=*`
+   alone) that the list lacks are doors too, each at its own node where that is on the walking network, else where its
+   way meets the network (not one a corridor alone reaches, from inside a building). An entrance the map tags as under construction, disused or
+   proposed (`construction:railway=subway_entrance`, `railway=proposed` with `proposed=subway_entrance`, ...) is no door,
+   whoever's list it is on. A node stays on two stations' lists only where the
+   map gives it to both; where it gives it to neither, on the list of the station whose platforms lie nearest. A train
+   station's entry also carries `"platforms"`, a list of lines `[[east, north], ...]` in the tiles' metres (east as the
+   tiles' east, north as minus their south), to a tenth of a metre: each of its platforms as the map draws it, its outline
+   (closed: the first point repeated last) or its line, a platform its own stop area holds, or else one named for it; the
+   walked ways on a platform stand in only where the map draws neither. Light rail's platforms are no
+   station's, and a stop or wharf has none. A reader that ignores it sees the entry as before. Every node it lists is
+   marked in the tiles as its entry's kind (a station's entrance, a stop, a wharf) unless the network had marked it
+   already, so a pulse may start at any marked node an entry lists. Where a piece of the network holding a station's door
+   is cut off from the rest but for the map's parking aisles and driveways, which are not walked otherwise, the shortest
+   run along them is walked (`paths.aisle_up`).
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the

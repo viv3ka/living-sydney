@@ -2302,6 +2302,1400 @@ network M's next bake runs on unless the loose joins' round makes a sixth.
 - **A missing `fence` layer now stops the bake** (N's 7693e00), with a second guard on a state without the
   bridges over water. The sixth bakes wait for my word.
 
+**Fourth deploy: the counters' mend** (9 December 2026, 5:31 pm). No word came from Viveka by 5:30, so it went as
+told. `sydney` in the main checkout was at 3f8803f and clean; the plan branch at 85ec336 was merged into it as
+58f31aa, whose tree is the plan branch's; `sh deploy/push.sh living-sydney caddy` ran from 5:30 to 5:31:32 pm with
+no city sent. Not pushed: GitHub stays at a72977d.
+
+- **Before**, at 5:30: the three counting feeds ok with no failed poll; 97 pedestrian counters counted and 3 on
+  their usual, 200 count lines on their usual, Casey's 2 and 5.
+- **After**, from 22 seconds up: the same counters in the same standings; by 54 seconds Sydney 39 feeds ok of 52
+  and Melbourne 44 of 57, the thirteen others in each waiting for a key, every Transport for NSW and Transport
+  Victoria feed ok; no `movement` reading; Sydney 324 MB and Melbourne 259 MB. Both pages load with nothing in
+  the console.
+- **To watch tonight:** about 3:14 am, when the count lines' dataset was being rebuilt last night. If the API
+  names an old hour again, the Sources panel should read "count lines: the API's newest hour is the hour from
+  … , older than the hour from … read before" for those minutes and no line should say "silent since" July.
+- **After it, R's two page changes merged** into the plan branch (9db152d; not deployed, and asleep until a city
+  has walking tiles): 5a1d4ce, riders off the road keep within 1.5 m of a wide link's line, and 12315cc, a link's
+  panel says the width it is drawn ("Mapped in OpenStreetMap, drawn 15.5 m wide."). Typecheck clean, Sydney 626
+  and Melbourne 858.
+
+**The far step corrected** (9 December 2026, 5:45 pm). M's first bake with the doors found that the step I approved
+at 4:05 pm, cells 150 to 600 m from the main piece joined to it, joins Cockatoo Island's 28 cells to the mainland
+449 m across the harbour, and that stops whose marked nodes all lie off the main piece lose their walks
+(Showgrounds Station, 2,823 a day). Decided: such a stop joins as a cell does; but a piece off the main one that
+is a place of its own (an island, a town) keeps its cells and stops, and only a fragment's join the main piece.
+M tells the two apart by the piece's length of walking links, chosen at a break in a table of every such piece
+and not by the fit, and shows me the table before the rebake. Cockatoo Island must keep its wharf's 1,790 a day
+on the island; RMIT's tram stop on Swanston Street must join the main piece.
+
+**A place of its own, decided** (9 December 2026, 6:03 pm). M tabulated every walking piece off the main one on
+the fifth bakes (743 in Sydney, 722 in Melbourne; `model-M-pieces-city5.md` in the notes folder). No length
+separates Cockatoo Island (8.2 km of links) from unjoined estates (Chullora 7.0 km, Denham Court 9.7 km), but a
+wharf does. Decided: a place of its own is a piece of 25 km or more (the break in both cities: 18.7 to 32.1 km
+and 20.6 to 392.5 km), or one that holds a wharf and lies beyond the near reach of the main piece. Every other
+piece is a fragment, and its cells and stops join the main piece or the place they lie by. Cockatoo and Scotland
+Islands, Pittwater's western shore and the Bellarine keep their own; a jetty 34 m from the main piece is a
+fragment and its ferry's walkers go ashore; Showgrounds Station's three stubs are fragments. The cost: Herring
+Island, 54 m off by the punt, one cell of weight 2, joined to the bank. The large pieces a metre or a few from
+the main one (Chullora, Fishermans Bend at 1 m) go to N to find why the bake leaves them unjoined.
+
+**And when a point joins a place** (6:12 pm). Built as a pool of the main piece and the places, the rule sent four
+cells on a fragment at Garden Island to Fort Denison across the water, the island being nearer than the
+mainland's streets; M stopped before the rebake, as asked. Decided as M proposed: a cell or a stop joins a place
+only where its own nearest node lies on that place, and every other point joins the main piece alone, by the near
+reach, then the far step, else as before. Every place keeps its own cells (Cockatoo Island 28, Scotland Island
+67, the Bellarine 4,671); thirteen cells on Portarlington's unjoined footpaths stay on their fragments, no worse
+than before the doors.
+
+**N's three rounds read, eight questions decided, the sixth bakes given the word** (9 December 2026, 7:20 pm).
+N handed over 41da9ac, 2a46c3f and d886f2a (code 09a7474, 4d512aa, 82592b5; all measured in scratch on the fifth
+bakes' states, nothing baked). Read here, with N's pictures of Blacktown, Parramatta's light rail precinct and the
+first sheet of joins looked at.
+
+- **The bake's old loose joins across heavy rail are refused.** N looked at the ten busiest and thirty at random
+  in each city on the aerial tiles: 33 of 40 in Sydney and 34 of 40 in Melbourne cannot be crossed, platform to
+  platform or street to platform across the rails. In M's weeks on the fifth bakes they carry about 250,000
+  walker-crossings a weekday in Sydney and 180,000 in Melbourne (Blacktown 17,215, Hornsby 15,592, Footscray
+  18,088, South Yarra 13,439). Taken out of the refusal: a join whose middle lies in a building's outline (a
+  concourse), a join between the bake's own street lines (a street's level crossing), a join on a road's bridge.
+  With those the sample left is 94% uncrossable in Sydney and 92 to 95% in Melbourne. The tests for a cutting and
+  a lower layer, asked for here at 4:05 pm, kept platforms in trenches and are dropped. A join that is a
+  station's only way to the main piece stays and is listed (Bayswater). Tarneit's subway is missing from the map.
+- **An id names one piece** (09a7474): made from the source, both ends and the length, where it was the piece's
+  place along its line, which a join moved. Every id changes once, with the sixth bake.
+- **Cranbourne Station's bus way** lost its walking by rule 1, rightly: a footway runs along the loop's kerb.
+- **One piece drawn twice** (53,185 pairs of nodes in Sydney, 158,716 in Melbourne, most a crossing laid along a
+  mapped way): the less particular twin is dropped at the end of `finish`, its riding, directions, mapped, lit,
+  sealed, kind of crossing and width carried onto the kept one. A plain drop would have made riders push across
+  3,050 and 8,947 shared-path crossings.
+- **Footpaths beside a link that streets open onto** (mend 1) go in, guarded so that a link whose new footpaths
+  would stand apart keeps its edge (the airport's case). It joins Craigend Street's island. The second mend,
+  carrying a street's sidewalk tags into its untagged pieces, took the footpaths off 1,487 and 1,615 ways and
+  left 150 and 97 stops with no walked link: not built in; a narrower one is to be measured.
+- **Pieces of 1 km or more within 25 m of the main one are joined** (`join_apart`): 49 of 67 in Sydney (188 km)
+  and 44 of 55 in Melbourne (123 km), by 588 and 511 m of joins, each drawn on the aerial by N; Chullora and
+  Pittwater's western shore were apart only because a bridge's deck and the ground were never cut where they
+  cross. Pieces under 1 km wait for a look at forty in each city.
+- **Measured before any decision:** the bake's footpaths beside streets closed to walkers (381 and 378 km; `foot=no`,
+  `access=no` and `access=private` each on its own, the last likely kept); and open-air car parks' aisles walked
+  on their middle, which would join Showgrounds Station's three entrances and some 450 and 500 other pieces.
+- **The sixth bakes** (`city6`, `p` only) carry the ids, the rail and water refusals, mend 1, the twins' pass
+  and `join_apart`; compared with the fifth by a `base6` that is city5 under the new ids.
+
+**What the sixth bake's refusals cut off** (9 December 2026, 8:39 pm). N stopped before baking, as told: the
+full sixth cuts seven pieces off the main one that were on it in city5, none holding a station's node. Six are
+stubs of platform or subway the map leaves unjoined, whose only link was a join across the rails (Bayswater's
+island platform, 54 m; Katoomba's subway stub; St Peters; Erskineville). Decided: they are taken as known and
+listed, and the station rule is not widened, since laying those joins back draws what the bake removes. The
+seventh is 343 m of bush track beyond a creek at -33.96226, 150.96810: a mapped ford now counts as a crossing
+for the water rule. N's `base6` is city5 link for link in both cities, and no marked node is left unwalked.
+
+**M's round ten, received** (9 December 2026, 8:47 pm). Code 68d3dfd, hand-over 99f6274: the reviewer's four
+mends (the classes kept in `shared/movement/<city>/classes.json`, the fiftieth on the weekday, the room for
+classes made from counts, twins by kind then key) and the joins rule as it stands (`doors-4`). Written on the
+fifth bakes on two seeds each as `bake18-city5` (the mends, joins off) and `bake20-city5` (the joins as well).
+
+- **Checked here:** the 208 tests on a git archive; the review's `check_write.py` on all eight writes against
+  `city5-pristine`, which is N's city5 with no file differing. With the reviewer as its round ten
+  (`review-m3/r10`); unmerged.
+- **With the classes kept**, two seeds give a busy walking link the same class 87% of the time in Melbourne
+  and 85% in Sydney, where they gave it 12% and 5%.
+- **The joins** (`bake18` to `bake20`): the centre's scale falls 3% in Melbourne and 2% in Sydney; lost walks fall
+  in every component (Melbourne's tram walks 7,260 a weekday to none: RMIT's stop on Swanston Street); no stop
+  loses more than before. Melbourne's 26 moved sites lie about Flinders Street. In Sydney two counts by Central
+  Station move away from what was counted (Chalmers Street ×1.24 to ×1.71, Prince Alfred Park ×1.07 to ×1.66):
+  Central's nearest entrance stands on a 43 m stub off the main piece, so the rule sends its walks out by
+  Devonshire Street. To N: a piece of any length holding a station's node within 25 m of the main piece is
+  joined in the sixth bake.
+- **Melbourne's sentence turns on the seed with the joins:** 1.469 walks a person writes "1.5", seed 2's 1.448
+  writes "1.4". My lean, with the reviewer for its view: a sentence's figure is kept with the parameters and
+  changes only when a bake's own figure lies clear of the kept one's rounding.
+- **When a counted link is observed:** every tested hour within 25% would tie seven of Melbourne's walking sites
+  and one riding site; nine in ten within 25% and none beyond 40% ties RMIT Building 14 alone; Sydney none under
+  either. My lean is the second, with the reviewer for its view.
+- **The screen line** is with a fresh reader, blind to the model (`scratchpad/screen-line/`): M's list of the 24
+  counts in Melbourne and 17 in Sydney whose links the line would change on the fifth network, without volumes.
+
+**M's round ten reviewed and merged; the screen line judged blind** (9 December 2026, 9:24 pm).
+
+- **The review** (the reviewer's round ten, `review-m3/r10`): merge yes, merged as 2a0f0ab (the 208 model tests,
+  typecheck clean, Sydney 626 and Melbourne 858). The kept classes equal bake17-city4's bit for bit and every
+  link keeps that bake's class; a refit runs only when asked, with a reason. Two seeds now read a different word
+  at the peak on 9.6% to 9.9% of steady or busy walking links (11.3% to 12.5% before); about eight points of that
+  are the threshold on volumes that agree within ×1.10, and no clustering mends them.
+- **Found, and run again here:** the far step still joins cells across water (Goat Island's 14 cells 253 to 439 m
+  to Balmain East and Blues Point, 98% of the line over the harbour; Garden Island's northern tip to Mrs
+  Macquaries Point); and a lone mapped door takes a whole building's cells (The Glen's 6,517 to one door 380 m
+  off), while a rooftop car park's foot entrance counts as a door. To M: a far step half or more over water keeps
+  its piece; a car park's entrance and `entrance=no` are not doors; a cell whose nearest door lies beyond 150 m
+  joins as a building with no door does; tests for eight surviving mutants.
+- **Decided:** a sentence's figure is kept with the parameters, and a bake writes the kept figure unless its own
+  lies clear of the kept one's rounding by more than a third of the cell; only a seed-1 bake run to write the
+  parameters may move it (Melbourne's kept at 1.5; "about one and a half", the reviewer's suggestion, is wording
+  for Viveka). A counted link is written observed only where nine in ten of its tested hours lie within 25% of
+  its own count on each kind of day counted and none beyond 40%; RMIT Building 14 is written tied.
+- **The screen line is not adopted.** A reader blind to the model (`scratchpad/screen-line/`) judged M's 41 counts
+  from each source's words, the aerial tiles and the network: today's links are right at 20, the line's at 4, the
+  two the same at 2, neither at 15. The line took a way leaving at a fork, a cycle lane past the kerb, a park's
+  path past a garden bed, a footbridge overhead; its file was measured on chords, not drawn lines. Where the
+  line's extra link was right it was nearly always the link nearest the point (Boyd Park's park path at 1.7 m;
+  St James Road's shared path along the kerb at 3.4 m, today's link a scrap across the carriageway, both looked
+  at here). To M: a City of Melbourne count line is set against the links crossing the source's own line; a
+  survey of one named side against that side's footway within 8 m; elsewhere the link nearest the point within
+  4 m on its drawn line wins over a further parallel one; scored against the blind verdicts before any bake; what
+  is still wrong goes into a kept file of counts' sections, by OpenStreetMap way, from the verdicts.
+- **To N from the reader:** connectors laid twice, footpaths laid in the carriageway at Oxford Street's side
+  streets and along Glebe Point Road, a `foot=no` way walkable at Chalmers Street.
+- **The counts' sections, settled** (10:08 pm). Scored against the blind verdicts, the rule of the nearest link
+  within 4 m mended Boyd Park and Darlinghurst Road but broke two counts the reader judged right (Birrarung
+  Marr's second sensor and Monash Road at Swanston Street, each taking the other path at a fork); no angle to the
+  counted way separates them. It is dropped, and the two it mended are kept sections by hand. A survey of a named
+  side takes the link within 8 m on that side running most nearly along the street (St James Road's kerbside
+  path, where the map draws the road 33° off it). Of Melbourne's other count lines, 22 move to the links their
+  source's own line crosses, and 32 cross no link of their kind: they leave the fit and are listed, to be looked
+  at blind. Right of the reader's 41: today 21, with the count lines' and the named side's rules 27, the rest
+  kept by hand.
+
+**M's round eleven, received and checked** (10 December 2026, 12:38 am). M's six items are committed (c02bf3e to
+cb80b49, the hand-over bb03a6a) and baked as `bake21-city5` on two seeds in both cities. From an archive of bb03a6a
+the 223 tests pass; the reviewer's write check passes on all four writes; city5-pristine equals N's city5 file for
+file. My own run of the counts' matching from the archive scores 40 of the reader's 41 right: all 24 in Melbourne,
+16 of 17 in Sydney, the one left Chalmers Street, where the reader named no right set. 32 of Melbourne's walking
+count lines cross no link and leave the fit; Boyd Park and St James Road are now carried.
+
+- **Melbourne's figure.** Both seeds now give 1.6 walks a person (1.639, 1.624) where `bake20` gave 1.5, and 2.1
+  times the survey's kilometres where it gave twice. The scale rises 8.6%: 2.5% from count lines that now stand
+  on links of their own and enter the fit, lowering the knot from 124,797 to 69,422 people present; 6.0% from the
+  32 leaving it; the water and the doors next to nothing. With the 32 in, the figure is 1.547 and the sentence
+  stays 1.5. So the move hangs on whether the 32 really cross no walked way. The repo keeps 1.5 until the blind
+  reader has judged them and the review is back.
+- **To the blind reader:** the 32, and three count lines rule a moved further from their counts (the Swanston
+  crossing, ×1.05 to ×5.64 on a 3 m piece of crossing; a Grattan Street path, ×0.51 to ×0.11; Flinders Lane,
+  ×0.67 to ×0.44). For each, from the source's own line and the aerial: whether the line lies across the walk or
+  along it, which way is walked across it, and what the network lacks where no link carries it.
+- **To the reviewer, round eleven:** whether the 45° test drops count lines the source draws along a path or across
+  a curve (several of the 32 lie under a metre from a walking link); whether a kept section survives the sixth
+  bake's new ids; whether the knot is too sensitive to which sites are in the fit; the water share, piers and
+  stops; large buildings whose real doors lie beyond the new 150 m; RMIT Building 14 written observed in a class of
+  its own; the Flinders Street underpass walkway carried at a twentieth of its count (822 of 15,785) and
+  Naremburn's offramp at 5 of 66; mutants for the new code.
+- The run on N's sixth network waits for my check of N's hand-over.
+
+**M's round eleven reviewed** (12:59 am). The reviewer's first three findings rerun here from its scripts reproduce
+exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on this bake either.
+
+- **The count lines' rule drops lines its own line would place.** 14 of the 32 lines with no link, 86,311 of their
+  96,974 people a weekday, would take one if the record's kind were not asked of the link (six lines, among them
+  the Southern Cross Bridge path at 17,033 and Elizabeth Street's path at 15,285) or if the line were stretched 3 m
+  rather than 1.5 m (six more), or both (two). None is drawn along a path, and none fails the 45° test. A 3 m
+  stretch is not right everywhere: it would set Swanston Street's steps (1,901) on a footpath carrying 17,215. To M:
+  both variants behind switches, scored against the blind reader's verdicts on the 32 when they come; nothing
+  chosen before.
+- **The knot is a fault in the rule.** Melbourne's lower quartile of people present at the fit's sites sits at the
+  edge of a sparse stretch. Resampling the same 128 sites puts nine in ten of its values between 62,071 and
+  146,697 (Sydney's spread is a fifth as wide). Count lines at one place count it several times. To M: each place
+  once, and a knot whose nine-in-ten range under resampling spans no more than 40% of its value in both cities,
+  measured before any bake.
+- **Kept sections are found by their point alone.** The way named is never read, and four of the fifteen points lie
+  within about 2 m of another link (the Flinders Street underpass's two counts 1.4 m apart). To M: a section takes
+  only a link along its named way and on its level; the report lists any section near another link or whose way
+  is gone.
+- **Water's last step.** A cell refused by the far step, with no piece within 150 m, still crosses the same water by
+  the old last step: 915 Sydney cells of weight 540 and 185 Melbourne cells of 270. To M: the last step too takes
+  no line half or more over water; a cell left with none joins nothing and its trips are counted lost.
+- **Twelve of the reviewer's 47 mutants pass every test.** To M: a test for each.
+- **Settled:** RMIT Building 14 in a class of its own shows its own counted hours, every one within 1.7%, so it is
+  honestly observed. The 150 m door clause strands no large building. The water rule does what it says.
+- **For N later:** the Flinders Street underpass walkway carries a twentieth of its count because the network draws
+  the station's paid concourse as an open path and the routes prefer it. A station's paid side, behind its fare
+  gates, should be walked by rail walks alone. Naremburn's offramp path is a spur where the map closes the freeway
+  cycleway to walkers.
+- **The 35 count lines judged blind** (1:03 am). 29 are screen lines across a walked way, three lie along one, three
+  are sides of boxes drawn round an area. The tiles carry 17. They fail to carry 18:
+  - nine are not mapped in OpenStreetMap (the Anzac Station median, a worn track over Drummond Street's island,
+    the Capital City Trail's walkers beside a cycleway tagged to send them to a sidepath that is not mapped);
+  - four lie on mapped pedestrian areas the tiles draw no link through (the Edge's terrace, the Shrine's
+    forecourt);
+  - three are the edges of an outdoor gym;
+  - two are on the Dixon Veloway, tagged closed to walkers.
+  Four lines named for a path are crossings. Looked at here: the Shrine's "path, south" is the foot of its north
+  stairs, which the map draws as six flights side by side; Swanston Street's steps line sits in City Square 1.7 m
+  short of the square's path. To M: score the four combinations of the count lines' switches against these
+  verdicts. Choose the one with the most of the 17 right that gives none of the 18 a link and breaks none of the
+  41; what it still gets wrong becomes a kept section; I confirm before it is committed.
+- **For N later:** a mapped pedestrian area should be walked across between where its ways meet it.
+- **The knot, decided** (1:09 am, before any figure of walks a person was measured). M counts each place once, a
+  place being a 100 m cell (Melbourne's 128 fit sites are 101 places, Sydney's 115 are 113), and measured six
+  estimators by the reviewer's resampling. No estimator of a lower quartile spans 40% of its value in Melbourne,
+  whose places are sparse at the quiet end. The geometric mean spans 31% and 35% but is not a knot. The knot
+  stands for the quieter end of the counted evidence, and the geometric mean would put a third of Melbourne's
+  places and over half of Sydney's below the full scale. (I first wrote two thirds of Melbourne's, misreading M's
+  figure of 67% at or above it; corrected at 3:09 am, and the choice stands.) The knot is the log-normal quartile of places: the
+  exponential of the mean less 0.6745 standard deviations of the logarithm of the people present (Melbourne 93,414,
+  nine in ten of its resampled values spanning 46% of it; Sydney 66,693, 36%). The bound becomes half the knot's
+  value.
+
+**Round twelve: the count lines settled, the network's seventh bake** (1:44 am). M has committed:
+- the count lines' two switches (886b7a8);
+- each place counted once in the knots (e4e525b);
+- a kept section reading its OpenStreetMap way (92c2d95);
+- water's last step (9e5428b), which leaves 1,007 Sydney cells of weight 546 and 191 Melbourne cells of 274
+  joined to nothing rather than across water;
+- tests for eleven of the twelve surviving mutants (a2992e3; the twelfth cannot arise, and a test holds its
+  premise);
+- the log-normal knot (fe76bbf).
+
+The `least` knot's resampled spread is narrower than the quartile's in both cities (4.8% and 21%), so it stands.
+
+- **The count lines, settled.** Scored against the blind verdicts, only one combination passes: any walking kind,
+  with the 1.5 m stretch. It gets nine of the 17 carried lines right, gives none of the 18 a link and breaks none
+  of the 41. A 3 m stretch gives three of the 18 a link and breaks Batman Avenue's left path. The eight still wrong
+  become kept sections. My own run from an archive, with the named ways passed in, scores all 35 right and the 41
+  as before.
+- **The reader judged one more line,** Swanston Street's road crossing, which the new rule had given a second link.
+  That link is a 2.2 m passage of the underground Town Hall station, drawn at street height with no tunnel flag.
+  It becomes a ninth kept section, on the crossing alone; the station's passages go to N.
+- **N's hand-over of the reader's four faults** (2e3dd61):
+  - Connectors laid twice are taken by the twins' pass.
+  - A `foot=no` path stays closed where the State's network calls it shared (1371d4e: Chalmers Street; 52
+    ways closed in Sydney, 12 in Melbourne, nothing cut off).
+  - The corner laid across a side street's own mouth, which puts Oxford Street's footpaths in the road, cannot
+    simply go. Leaving it out cut 36 pieces off Sydney's main network and 86 off Melbourne's, so it is back
+    (2206715).
+  - Joins laid along the kerb inside a carriageway (1,161 in Sydney, 2,173 in Melbourne) are not changed this
+    round.
+  - **Naremburn, decided:** a way the map tags `foot=no` stays closed whatever a count says. Its walking count
+    stays out of the fit with its reason.
+- **City7 is the candidate network:** city6's p tiles rebaked by the committed code. I am rebaking it here from an
+  archive, state then tiles, before the model runs on it.
+- **To N, measured next round and not baked:**
+  - a narrower corner rule;
+  - a refusal for kerb joins inside a carriageway;
+  - walking across mapped pedestrian areas;
+  - a station's paid side walked by train walks alone (the Flinders Street underpass);
+  - indoor passages below ground drawn at street height.
+
+**The network's seventh bake checked and merged; the candidate run begun** (2:59 am).
+- I rebaked N's 2206715 here from a git archive, state then tiles, in both cities. Its p tiles and stations.json are
+  N's city7 byte for byte. City7 differs from city6 only in the tiles the `foot=no` closures change (41 in Sydney,
+  12 in Melbourne) and in its version (Melbourne 961d66dc70, Sydney e57c8acd7c).
+- 291 bake tests pass from an archive of 2e3dd61, which is merged here at 3353f39. N's later commits behind
+  switches, which are off, are its measures for the next round and are not merged.
+- M's count lines are committed (11ca25e): all 36 of the reader's lines right, the 41 as before.
+- The knot measured on bake21's loads moves Sydney's scale by 4% at most, and the sentence stays 0.7 under every
+  estimator.
+- To M: the candidate run on city7, two seeds in both cities, seed 1 with `--parameters`. Its hand-over goes to
+  the reviewer as round twelve.
+- From N's sixth-bake hand-over, for the next round:
+  - **Box Hill, five places.** Within 80 m of one another by -37.8129, 145.1404, walks are 52 to 61 m longer,
+    because the changed guard drops the edges of three short service ways and a 2 m link with them. Rule 1 promised
+    no walk longer by more than 30.5 m, so the guard is to keep them.
+  - **Joins across tracks.** The rail refusal takes away the joins the model had sent many walkers over (Footscray
+    18,088 a weekday, Blacktown 17,215, Hornsby 15,592). That is right. Where a station then looks badly joined,
+    the map lacks a way: Tarneit has no subway mapped between its platforms. One refused join at no station, in
+    the light rail's corridor by Moore Park (4,303), suggests a crossing missing from the map.
+
+**N's six measures, decided** (3:56 am). N measured six rules on the cities, each behind a switch that is off
+(hand-over 70cf52a, with pictures). City7 stays the model's candidate. The eighth bake waits for the items still to be
+built and measured.
+
+- **The guard at Box Hill: on.** A side of a service way is judged also against the network the sides before it
+  left, joins included. That gives back city5's walks there to within 0.1 m, keeping the walked edge of the
+  townhouses' drive, their only way in. It cuts nothing, lengthens no walk measured by more than 30.5 m, and
+  shortens 840 pairs in Melbourne and 177 in Sydney by over 30 m.
+- **Kerb joins: the move is on, the refusal is not yet.** A join along the kerb that ends in a crossing's middle is
+  taken to the crossing's end. That cuts nothing and lengthens no walk by more than 20.5 m. Refusing the rest would
+  leave 380 mapped lines in Sydney and 803 in Melbourne stopping as dead ends in the road (Glebe Point Road's
+  footways among them). To N: carry such a line to the nearest walked line beside the road, and refuse the kerb
+  join only where that carry exists.
+- **Passages below the street: on, once the pieces it cuts are joined.** Laid as in a tunnel, the passages of an
+  underground station are no longer drawn with walkers on the street above (Town Hall, under Swanston Street). But
+  24 pieces of station passage, 1.7 km, would lose their only way up, joins of the bake's that the map does not
+  have. To N: join each such piece to its station's entrance on the street.
+- **The narrower corner rule: not yet.** Leaving out the corner only where every other arm is walked on mapped
+  footways still cuts 20 pieces in Melbourne (two over a kilometre). The loose-join step chooses its targets
+  before the pass, so ends a few centimetres from a new join stay loose. To N: a second pass over the ends left
+  loose.
+- **Pedestrian areas: not yet.** Straight lines between where the walked links meet an area run along its edges
+  (the Shrine's forecourt). To N: lines down each area's middle, joined to those points, leaving out any area at
+  another level than the ways meeting it.
+- **Flinders Street's paid side: deferred.** The map draws fare gates at 28 of Sydney's stations and two of
+  Melbourne's, and the extract keeps no barrier. Marking a paid side would change the tiles' contract (a spare
+  attribute byte has room) and the model's walks, for routes that save a few metres at most by the paid side. The
+  underpass walkway's count stays far above what the model carries there.
+
+**The network's round seventeen, and the eighth bake begun** (6:13 am). N built the four things asked for, each behind
+a switch, and measured each against the code with the two decisions above on (hand-over f6e369a, 323 tests).
+
+- **Kerb joins carried out of the road: on.** Where a line stops in the road, its join along the kerb is refused
+  if the line already meets a walked line beside the road or can be joined to one. Two lines ending in the road
+  from either side keep their join as the way across. A guard keeps any refused join whose walk round would be
+  over 30 m longer. With the guard, nothing is cut, no mark is lost and no walk is over 30.5 m longer. Glebe Point
+  Road's joins are refused. There are 116 new dead ends in Sydney and 293 in Melbourne, none over 50 m: the map's
+  lines stopping in the road.
+- **Passages below the street: on, with a join to an entrance.** Each passage piece the rule cuts off is joined
+  from its nearest node to the nearest station entrance within 150 m. The join is one straight link in the
+  tunnel, like a lift's shaft. Melbourne keeps every passage and gains the subway under Flinders Street's platforms,
+  which was off the network before. Sydney is left with six pieces cut, 0.17 km, and no mark lost. Walks between
+  the street and the passages under it lengthen, as they should: the joins they took went straight up through the
+  ground. Central's passages reach the street at one place, because the map has no stairs from them; a join to
+  every entrance within reach could join a passage to an entrance it does not lead to.
+- **Lines down pedestrian areas: on.** Each area that no walked line crosses gets lines down its middle, joined to
+  where walked lines meet it. That applies to 83 areas in Sydney and 85 in Melbourne. Areas on a deck, in a tunnel,
+  or at another level are left out. Nothing is cut and no walk lengthens. The Edge's two counts are within a metre
+  of the line, and 59024 at the Shrine within 0.2 m. Countline 1 in the Shrine's west arm stays 14.8 m off, as no
+  walked line meets that arm.
+- **The narrower corner rule: still off.** A second pass of loose joins brings back 8 of Melbourne's 20 cut pieces.
+  The two largest stay cut, because a main road is tagged `sidewalk=separate` on a side with no footway mapped.
+  To N, next round: count such a side as mapped only where a footway lies along it; read a divided road's median
+  side as not walked (Rosebud Lane); and guard a corner whose loss cuts a piece or lengthens a walk by over 30 m.
+- **A finding.** A walk graph built by summing entries weighs two links with the same two ends as their sum; such
+  pairs are 1 to 1.5% of walked links. Round 16's area gains were overstated by it and are replaced. Neither the
+  bake's walks nor the model's are affected. The model's `push_gaps` sums them but runs only on bakes before city7.
+- **To N: bake city8**, with the guard at Box Hill, the kerb move and carry, buried passages and lines down areas.
+  Then the reader's check against city7, with walks lengthened between a passage and the street above it counted
+  apart from all others. I rebake it here from an archive before it goes to the model.
+
+**M's round twelve and N's city8, received** (7:06 am).
+- M ran 11ca25e on city7, two seeds in both cities (bake22-city7, hand-over d1be6fb). I checked it:
+  - the reviewer's write check passes all four writes, and the reports agree with the tiles;
+  - 225 tests pass from an archive;
+  - the network M wrote into is N's city7, with no file differing;
+  - on city7, Melbourne's 18 walking counts with no link are exactly the blind reader's 18, and Sydney's one is
+    Naremburn;
+  - walks from origins that join nothing are 286 a weekday in Melbourne and 702 in Sydney.
+- **Melbourne's figure is 1.6 by the kept rule.** The first seed's own figure is 1.603. That lies beyond 1.5's tenth by
+  more than a third of a tenth, so the kept figure moves. The second seed's 1.534 would have kept either figure.
+  The rules alone, fitted on the fifth network's loads, give 1.557; the seventh network raises the centre's scale by
+  3%. I follow the rule as written: the kept figure is 1.6, and the run on city8 can move it back only by the same
+  rule. Sydney's stays 0.7. Viveka's question on the wording now reads "1.6".
+- To the reviewer as round twelve. My questions:
+  - why Sydney's seeds label 86 links tied on one seed and estimated on the other, by whether a fraction of a walk
+    falls at the Craigend Road count;
+  - whether Arden's two halves and Grattan Street's 61215 and 61216, now on one link each, should be summed rather
+    than all kept out;
+  - why Melbourne's model run now holds 30 GB against 13.
+- To M: walks about a centre whose origin joins nothing are to be counted under `unjoined`. Also, say why no route
+  takes the steps at City Square, Man With The Donkey's entrance or Arden's steps, which count 1,000 to 1,900 a
+  day.
+- **City8** (N's 6cac032, from 5e26fd9; Sydney 9d1556aeba, Melbourne ea750b0a52) differs from city7 in 730 of
+  Sydney's 4,364 walking tiles and 1,049 of Melbourne's 3,769. The reader's check against city7:
+  - in Sydney, six small passage pieces are cut (0.17 km); in Melbourne none;
+  - no stop or station loses its walked link (three marks move 0.4 to 2.7 m);
+  - every walk over 30.5 m longer is between a passage and the street, or on a street tagged below the ground;
+  - stations.json changes one node at Marrickville and one at Showgrounds.
+- A finding: the passage rule also lays below ground the walked edges of streets tagged wholly below it. That is
+  0.37 km in Sydney, lengthening 915 pairs, among them a road under construction at a roundabout in the north-west.
+  To N: measure a narrower rule, paths only, beside the corner rule's three readings.
+- I am rebaking city8 here from an archive of 5e26fd9, the state made afresh. 324 bake tests pass from it.
+
+**M's round twelve reviewed** (7:56 am). The reviewer's findings are in review-m3/r12. I reran the three I act on
+(the seeds' labels from the tiles, Craigend Road's pull in the bytes, and the two pairs hour by hour) and got the
+same outputs. Decided:
+- **A count with almost nothing of the model under it pulls nothing.**
+  - Sydney's Craigend Road count rests on 0.38 of a walk a weekday at scale one on seed 1, and on nothing on seed 2.
+    On seed 1 its ratio, held at ×4, moved 3,348 links and labelled 86 of them tied. 28 links read 3,078 a weekday
+    on seed 1 against 954 on seed 2. So the seed changed figures, not only labels.
+  - Arden's steps do the same in Melbourne on both seeds, on 0.00003 and 0.011 of a walk.
+  - From round thirteen, a count's pull fades in with the model under it: none below one walk, rising to full weight
+    at two. Below one walk the count stands only on its own link. The test is that no link's label differs between
+    two seeds.
+- **Two of the reader's nine sections are withdrawn:** Grattan Street's 61216 and Arden's split2.
+  - 61215 and 61216 are one stream, counted on one path either side of an entrance. Arden's two splits are the
+    path's two branches, whose sum is the entrance's count.
+  - Each section put a second line on a link another count took, and the rule for counts sharing a link then kept
+    all four out. bake21 wrote those two links 11,025 and 1,075, observed; bake22 wrote them 4,095 and 70, tied.
+  - 61215 and split1 take their links again, as in bake21. The other two stay out, with their reason.
+- **A missing way stops the write.** A kept section whose way is absent from the extract, or a missing extract,
+  stops the run before writing. Today it drops those counts silently. Thirteen of the review's 57 mutants survive,
+  and are to be caught.
+- **The sentence figure.** Melbourne's 1.6 stands, from bake22's first seed under the rule as written. The review
+  shows the two seeds' figures (1.603 and 1.534) differ by about the rule's margin, and that the seventh network's
+  move cannot be told from a new draw. The seeds' mean, 1.569, would have kept 1.5. From bake23 the figure a bake
+  finds is the mean of its first two seeds; the tenth and the third of a tenth stand.
+- **Memory**: the 30 GB is riding's loads, laid afresh because city7 renumbered every link. Cities 4 and 5 needed the
+  same. The bake runs on this machine, not the server.
+- **La Trobe Street East's riding count** stays without a link. The crossing it counts is walked, not ridden, and
+  city5 had matched the wrong crossing 39.5 m off.
+- From M's probe: no route takes City Square's steps, Man With The Donkey's entrance or Arden's steps because no
+  trip end sends anyone that way. Arden's case is a missing station: the model has none of the Metro Tunnel's five
+  (Arden, Parkville, State Library, Town Hall, Anzac). Its stations come from patronage counted before the tunnel
+  opened. To S: find an open source of their patronage, or an honest estimate to label as one; report before
+  building.
+- M's round twelve is not merged into the plan branch yet. It goes in with round thirteen's mends, after checking.
+
+**City8 confirmed and merged** (8:02 am). I rebaked city8 here from an archive of 5e26fd9. The state was made
+afresh by the committed command and now carries the pedestrian areas' tags (999 in Sydney, 741 in Melbourne). Every
+file matches N's city8 in both cities, versions included (Sydney 9d1556aeba, Melbourne ea750b0a52). N's 6cac032 is
+merged here at 6730e9a, and the bake tests pass. To M: bake23 on city8, from round thirteen's tip once its tests
+pass, two seeds in both cities, both with `--parameters`. Round thirteen and bake23 come back together.
+
+**The Metro Tunnel's five stations: wait for their entries** (9:02 am). S searched the open sources.
+- Transport Victoria's annual station entries (CC BY 4.0) stop at FY 2024–25, before the tunnel opened on 30 November
+  2025. FY 2025–26 is not yet published.
+- The Department's annual report gives about 10.5 million entries across the five, with no end date. That is
+  40,000 to 64,000 a day depending on the reading.
+- The Premier's releases give opening day's figures per station, a free-travel Sunday.
+- No source says how much patronage moved off Flinders Street, Melbourne Central and Parliament.
+Decided: no station is added on that. A split from one Sunday, with no way to take the riders off the old
+stations, would put walkers on Swanston Street twice. The five go in from the FY 2025–26 entries when they appear.
+Their 14 entrances (S first counted 13) are already marked on city8. Meanwhile, M measures the fit with the sites within 400 m of their
+entrances left out, so I can decide whether those stay out of the fit until the stations are in.
+
+**The network's round eighteen, and city9** (1:01 pm). N measured the corner rule's three parts, a second pass of
+loose joins and a narrower rule for passages (hand-over 6532bdb, 343 tests; with every switch off the code gives city8
+byte for byte).
+- **The corner rule: on, as decided.** It leaves out the corner across a side street's mouth where each other arm is
+  walked on mapped footways. A side tagged `separate` counts as mapped only where a footway lies along it. A divided
+  road's median side counts as not walked. The guard keeps any corner whose loss cuts a piece, or makes a walk within
+  250 m more than 30 m longer or unreached.
+  - The guard had to be rebuilt three times. As first written it judged a corner by its own two ends and missed what
+    hangs off it: a street stub, the loose joins to a footpath cut back, and footpaths of 120 to 300 m on rural roads.
+    It now builds the network with the corners and without them and compares them as the reader's check does, to
+    250 m.
+  - Against city8, in both cities: no piece is cut and no walk is over 30.5 m longer. About 3,150 corners leave
+    Sydney's drawing and 21,200 Melbourne's. The guard keeps 42 and 222.
+- **The narrower rule for passages: on, if it meets the aim with one more rule.** Laying only paths below the
+  street, not streets, gives back the 915 pairs, the 27 m service way and the roundabout. It costs Wynyard Lane,
+  which meets the station's passage at a shared node. To N: keep a street below where it shares a node with a way
+  laid below, then measure.
+- **The second pass of loose joins: off.** One in six or seven of its joins runs along or across a carriageway,
+  nearly all at junctions. Its gain is not shown.
+- **The model's three questions, answered on city8.** The Shrine's south steps are on the main piece, joined by the
+  lines down the forecourt. The Town Hall passage is laid in the tunnel. La Trobe Street East's riding count
+  had matched a crossing drawn twice.
+- To N: bake city9, check it against city8, and send pictures of the corners before and after: places at random,
+  Oxford Street, and two corners the guard keeps.
+
+**M's round thirteen and bake23 on city8, received and checked** (3:20 pm). M built round twelve's four mends and ran
+them on city8, two seeds in both cities (hand-over 3c640a5, code 7bf1f07, 236 tests).
+- I checked: the reviewer's write check passes all four writes; the tests pass from an archive; the network written
+  into is N's city8, byte for byte; Melbourne's counts with no link are the reader's 18 and the two withdrawn second
+  counts.
+- **Melbourne's figure is 1.5** (seeds 1.479 and 1.500, mean 1.4895), and Sydney's 0.7 (0.7195). It moves only a few
+  hundredths at a time, but which side of a margin it falls on turns on single counts:
+  - City Square's steps enter the fit for the first time, at ×5.5 their count, and lower the mean by 0.049; without
+    them 1.6 would stand.
+  - Grattan Street's path, back in the fit, raises it by 0.018.
+  Since bake20 Melbourne has read 1.5, 1.6 and 1.5. The figure the model can support is "about one and a half", the
+  wording Viveka drafted. That goes to her with the sentence sheet.
+- **The fade-in mended Craigend Road and Arden's steps, but 37 labels still turn on the seed.** They are links near a
+  count whose pull lies inside the band. M's candidate ties a link by counts at full pull alone; it makes no label
+  differ and moves no volume. Waiting on the review.
+- **Two loads on city8 look wrong.** A 6 m tunnel link at Flinders Street station's Swanston Street corner carries
+  51,164 walks a weekday. City Square's steps carry 10,468 against 1,901 counted. Both follow the passages laid below
+  the street. To the reviewer: trace those walks. To N: is the link on a station's paid side, and did a join of city8's
+  lay it? If it is the paid side, item d of 3:56 am comes back.
+- **The Metro Tunnel measure.** Leaving out every fit site within 400 m of the five stations' entrances takes 63 of
+  136 sites, 12 of the 13 busiest, and brings the figure to 1.1. That cannot tell missing stations from the CBD's core:
+  before the Big Switch, the riders now at Town Hall and State Library walked from Flinders Street and Melbourne
+  Central, which the model has. To M: leave out only the sites near Parkville, Arden and Anzac, the new catchments.
+- Decided:
+  - The 14 riding counts on crossings whose nearest crossing is walked lose their links, as La Trobe Street East did.
+    They were out of the fit already.
+  - Count lines do not take the lines down pedestrian areas, so four of the 18 stay out: a middle line is drawn
+    where the area's shape puts it.
+  - To C: check the Southern Cross Bridge riding count's record, which says crossing though its name says path.
+- Round thirteen is to the reviewer. M's branch is not merged yet.
+
+**M's round thirteen reviewed: the loads near Flinders Street are one fault** (4:05 pm). The reviewer's findings are in
+review-m3/r13. I reran its look at the joins and the trip ends' joins, and got the same results.
+- **The fault, in two halves.** The model joins a trip-end cell to the six nearest nodes in plan, whatever their
+  level. On city8 the station passages joined the main piece, so the cell at Flinders Street's corner (mass 64,108) now
+  joins the platform stairs and a level −1 passage. City Square's cell joins the foot of Town Hall's escalators at
+  level −3. Their walks leave by the joins that city8's rule laid from a passage to an entrance:
+  - at Flinders Street, 62,055 walks a weekday on a 6 m passage. About 10,000 of them pass through the fare gates'
+    line onto the paid side;
+  - at City Square, 10,476 on the steps against 1,901 counted.
+  Those joins also lack the tunnel flag, so the page would draw 48,692 people a weekday on a 32 m line that does not
+  exist. Melbourne's 1.5 rests on the steps' error: without them the mean is 1.54, which keeps 1.6. The figure is not
+  settled.
+- To M: a trip end joins only nodes with a link not in a tunnel.
+- To N: every join from a passage to an entrance carries the tunnel flag. No join is laid to a piece on a station's
+  paid side as the map's fare gates draw it. These are the first steps of item d: the extract keeps the gates and their
+  gate lines. Nothing paid is marked in the tiles. City9 is held and rebaked with these.
+- **Labels and seeds.** The candidate rule is sound, but a count crossing its one line between seeds turns every link it
+  ties at once. Decided: keep the fade, and read each count's pull from the mean of the two seeds' model under it,
+  recorded with the pair as the figure is. Both written seeds then take the same pulls, and no label can differ between
+  them.
+- **The order of runs could leave words and figure apart.** For example, seed 1 written with `--parameters` writes
+  words on its own figure. Decided: seed 1 with `--parameters` only fits; only seed 2's run judges the figure; every
+  write takes its words from the kept figure; the pair is matched by network, city and the code's commit.
+- Eight of the reviewer's 64 mutants survive, to be caught by tests. A kept section whose way is found but has no link
+  within 2 m is to stop the run. The fade's two sizes go into parameters.json.
+- **The Metro Tunnel measure cannot tell missing stations from the core.** 48 of the 50 sites it left out by Town Hall
+  and State Library lie within 500 m of Flinders Street or Melbourne Central. There the model's shortfall does not
+  grow toward the tunnel's entrances. By Parkville and Arden, with no old station near, the model lays a median of 0.37
+  of the count. M is measuring the fit without those 13 sites.
+- Bake24 runs on the corrected city9 with round fourteen's code.
+
+**Round fourteen received; city9 rebaking with its two mends** (4:35 pm).
+- M built the five mends (code a231e23 to 7cde91d, hand-over 0aada15, 247 tests). On city8, the rule that trip ends
+  join the street changes 44 of Melbourne's origins and 140 of Sydney's, at stations with passages below the street:
+  Central, Wynyard, Chatswood, Strathfield, Redfern and others. Sydney had the fault too.
+- **Parkville and Arden.** Leaving out only the 13 fit sites near Parkville and Arden (none near Anzac was in the fit)
+  moves the figure on bake23's loads from 1.49 to 1.43, and leaves the other 123 sites' score as it was. Decided:
+  a site within 400 m of an entrance of a station the model lacks stays out of the fit, under a rule naming the
+  stations (Parkville, Arden, Anzac) in parameters.json. Town Hall and State Library are not named: their riders were
+  at Flinders Street and Melbourne Central, which the model has.
+- The pair's code is keyed by a digest of the model's code, which identifies what ran even from an archive.
+- Round fourteen is with the reviewer.
+- N's city9 (ab65d14, 358 tests) carries the corner rule and the two mends:
+  - every join from a passage to an entrance has the tunnel flag;
+  - no join goes to a piece on a station's paid side closed by the map's gates, which covers 35 of Sydney's stations
+    and 6 of Melbourne's, Flinders Street and Southern Cross among them.
+  I am rebaking it here from an archive.
+- C found why the Southern Cross Bridge count read as a crossing: any line name containing "cross" was taken for a
+  crossing (ef96940). The live map's adapter has the same rule, so the live counter's panel says crossing too. To C:
+  mend the adapter's copy. That is a visible change, to be told to Viveka before it is deployed.
+
+**C's mend merged; M's rule for stations it lacks built** (4:44 pm).
+- C mended the adapter's copy (d5d3761). Merged into the plan branch at 2c0cebd, with the table's mend; the tests pass.
+  On the live map, the Southern Cross Bridge counter's "On" row changes from crossing to path, and so does its
+  sentence when the line is counted. It goes out with the next deploy, after I tell Viveka.
+- M merged C's table (06568be). It built the rule (352158e, 2af88df): parameters.json names Parkville, Arden and Anzac,
+  with their entrances and a 400 m reach. A site that near is held out of the fit and the knots, scored as its own
+  test, and still corrects the week, since its count is an observation. 252 tests. The rule and the merge are added
+  to round fourteen's review.
+
+**Round fourteen reviewed: the joins' mend falls short; city10 to come** (5:00 pm). The reviewer's findings are in
+review-m3/r14. I reran the joins in Melbourne, the order of runs and the digest, and got the same results.
+- **The trip-end mend cures neither load.** It reads the tunnel flag, and links the bake laid below the street carry
+  none: Town Hall's 2 to 3 m connectors at the foot of its escalators, and city8's joins from a passage to an entrance.
+  Their nodes pass as the street's. There is a second cause at Flinders Street: the model adds each stop's alightings to
+  its cell, so the station's 63,679 riders start at the corner cell's nearest nodes. One of those is the buried end of
+  the 32 m join, which still carries 72,147 a weekday at bake23's scale. City Square's steps still carry their ×5.5.
+- To M (round fifteen):
+  - a stop's riders start their walks about a centre at the stop's own joins: a station's marks, a tram or bus stop's
+    join;
+  - a station's marks, which are entrances, keep their joins at any level. The mend had dropped Edmondson Park's and
+    Mount Kuring-gai's;
+  - a camera is held out whole if any of its lines is within the reach;
+  - tests for the eleven surviving mutants.
+- To N: the tunnel flag says a link is below the street. Every walking link with both ends below carries it, whether
+  mapped or laid by the bake. Steps and lifts up to the street carry none. Measured first, then baked as city10.
+  City9 is kept to compare against. Bake24 runs on city10.
+- **The order of runs holds in ten of twelve orders.** It fails two ways, both through inputs the code's digest does not
+  see. Decided:
+  - the pair's key reads the code as syntax without comments or docstrings, plus the compiled sums, the tiles' reader,
+    the city's frame, the count files and parameters.json's settings;
+  - a pair is closed once written;
+  - seed 2 records the figure and pulls together or not at all.
+- **The rule for stations the model lacks is sound.** Its 38 entrances are all within 1 m of a mapped or timetabled one.
+  Holding a site out touches only the fit, the knots and the tests. The 25 held-out walking counts still correct the
+  week, putting back about 0.9 million walks a weekday where the model has no station.
+- The Southern Cross Bridge's riding count stays out of the fit (it is matched in part to a street) and changes nothing
+  there.
+
+**City9 reproduced; the joins on it** (5:36 pm). Rebaked here from an archive of ab65d14, city9 matches N's byte for byte
+in both cities (Sydney 023a29b8b1, Melbourne de3925762c). I ran round fourteen's joins on Melbourne's city9:
+- the Flinders Street corner cell no longer reaches the 32 m join;
+- City Square's cell still joins six nodes below, by 2 to 3 m connectors the bake laid with no flag;
+- 24 origins (mass 95,290) still join such nodes, against 25 on city8.
+City10's flags are what is left to do. One of the corner cell's joins is on a corridor of the paid side, which still
+reaches the main piece. N is to measure, for each gated station, which links join its paid side to the rest of the
+network, toward item d.
+
+**Round fifteen received** (6:10 pm). M built the six mends (6205609 to 0437907, hand-over d161563, 268 tests).
+- With a stop's riders starting at the stop, the 32 m join at Flinders Street falls from 72,147 walks a weekday to 964
+  at bake23's scale, and the link through the fare gate from 33,781 to 3,000 at scale one.
+- A station's marks keep their joins. Against bake23's code, only tram and bus stops change their joins: Melbourne's
+  RMIT tram stop and two others, and 29 of Sydney's.
+- Decided: a sensor's lines are held out together only within 100 m of a held line. Sensor 10720 counted 1.5 km away
+  in the same month, which is another site.
+- Round fifteen is with the reviewer. N is baking city10.
+
+**City10 received** (6:43 pm). N baked it from c3da257, with hand-over 452a26e.
+- Only the tunnel flag changes from city9: 597 links newly flagged in Sydney (6.05 km) and 331 in Melbourne (3.93 km).
+  Nothing is cut, closed or longer.
+- Nodes where a flagged link meets only unflagged laid links fall from 898 to 185 in Sydney and from 357 to 64 in
+  Melbourne. What remains is tunnel mouths, and joins from below up to the street.
+- At City Square, five connectors are flagged. At Flinders Street's corner, the 32 m join is gone, and the 6 m tunnel
+  link lies on a piece of the paid side, apart from the main piece.
+- I am rebaking city10 from an archive. Bake24 runs on it if it matches.
+- City11, written and measured but baked after bake24:
+  - covered ways under a bridge are at the street and lose the flag;
+  - the passages through buildings at the street carry the flag from their tag. About 15 km of them in Sydney are
+    read by the model as below. N is to measure them and propose either clearing that flag or a mark of their own.
+- **Item d, measured:**
+  - in Sydney, 19 of 35 gated stations' paid sides reach the street without a gate, mostly by joins of 1 to 10 m the
+    bake laid;
+  - a shortest walk crosses a closed paid side at West Ryde (50 m shorter), Southern Cross and Flinders Street.
+  The reviewer counts such walks on bake24.
+
+**Round fifteen reviewed** (6:55 pm). The reviewer's findings are in review-m3/r15. I reran the order of runs and the doors
+at Flinders Street, and got the same results.
+- **The mends hold.**
+  - At the fault, the 32 m join falls to 379 walks a weekday at scale one. None of Flinders Street's 14 joins is inside
+    the paid side.
+  - The key stands on every change that cannot move a result, and moves on every input it lists.
+  - Round fourteen's two ways round the order of runs are shut.
+- **A stop's people now leave by its doors twice.** They leave once on their walk from the train, and again for their
+  walks about a centre: 70% more at Flinders Street's doors. Counts there say it overshoots: Flinders Lane at Degraves
+  Street, 6,111 counted, now 26,131 in the model. Decided: a stop's people present are placed where their walks from
+  the stop end, in the same shares, and start their walks about a centre there. Measured against round fifteen on
+  bake23's knots before bake24.
+- **People present counts a commuter twice,** as an alighting and as a job. It is the model's long-standing definition,
+  and the figure keeps it. M is to measure what share of people set down in the centre go to work, and what the figure
+  would read if they counted once, so that "a person" in the sentence is understood.
+- **The key still misses some inputs.** It misses the joins rule's flag (a pair was judged across a change in it), files
+  in .geo, and the environment. It is also read late in a run. Decided: the joins rule goes into the key and is on by
+  default; the key is read first; every file the run reads is keyed by its content, with the versions of Python,
+  NumPy, SciPy and the compiler.
+- The sensors' rule holds 14 walking sites, not 13. Six mutants survive, to be caught by tests.
+- Round sixteen is with M. Bake24 runs on city10 after it.
+
+**City10 confirmed** (7:21 pm). Rebaked here from an archive of c3da257, city10 matches N's byte for byte in both cities
+(Sydney 1883280511, Melbourne ccf3fb00d6). With round fourteen's joins on Melbourne's city10:
+- City Square's cell joins street nodes 24 to 35 m off, as it did on city7;
+- origins joined at a node where a tunnel link meets only laid links fall from mass 95,290 on city9 to 6,976.
+Bake24 runs on city10 with round sixteen's code, unless round sixteen's measure finds the fit worse. N's branch is
+merged up to city10's hand-over (452a26e) at 4317572, and the bake's 362 tests pass. City11 follows bake24.
+
+**Round sixteen to the reviewer; city11's rules** (7:55 pm).
+- M's round sixteen (8d25daa, 10fb124, 9c4337a) is with the reviewer. M is measuring the placing of a stop's people
+  before bake24.
+- **City11, written but not baked.**
+  - A covered way takes the tunnel flag only where half or more of it lies inside buildings' outlines (d691a12). In
+    the state, 47 of Sydney's covered ways and 50 of Melbourne's move to the street.
+  - Passages through buildings at the street carry the flag from their tag: 470 links in Sydney, 112 in Melbourne. R's
+    drawing hides their walkers, and their panel says "in a tunnel". Decided on N's proposal: they lose the flag, and a
+    spare bit of the tiles means "covered at the street". It goes on them and on every covered or indoor way at the
+    street.
+  - Nothing reads the bit yet, so no new words reach a visitor. The passages' walkers are drawn as at the street. A use
+    of the bit goes to Viveka first.
+
+**Round sixteen reviewed; bake24 running** (8:21 pm). The reviewer's findings are in review-m3/r16, and nothing in them
+holds bake24. I reran the placing's shares in Melbourne and got the same result.
+- **A stop's people are placed exactly where its walks from the stop end,** to a few parts in a hundred million, and
+  none is placed twice or lost.
+  - At Flinders Street's doors, the walks about a centre fall by three quarters. The station's riders now spread over
+    861 cells, a mean 626 m away.
+  - The overshoot at the doors' counts is gone: Flinders Lane at Degraves Street now reads 15,154 against 6,111
+    counted, after 26,131.
+  - The fit's score is level with bake23's at its knots. Over every site it is a little worse: 40 sites are over five
+    times their count, against 35.
+- **The key** is read first and holds the joins rule, every file of .geo the run reads, and the environment. A traced
+  run opened no file outside it. Round seventeen's small mends:
+  - key only the VISTA files read, so a .DS_Store does not refuse a rerun;
+  - Sydney's key adds Melbourne's counts, which it reads for scooters;
+  - seven more mutants, to be caught by tests.
+- **Commuters counted twice.** In VISTA, 47.8% of the people set down in the City of Melbourne on a weekday go to work,
+  so 16.6% of the people present are commuters counted twice. Counted once, the rate would read 1.76, not 1.46. "A
+  person" in the sentence is anyone present: a job, a person set down, or a shop's visit. That goes to Viveka with
+  the sentence sheet and bake24's figure.
+- Bake24 began at 8:17 pm from an archive of 9c4337a, on city10.
+
+**Round 23 of the network, checked** (10 December 2026, 11:29 pm). N committed city11's last two rules (354e14c, hand-over
+c987583) and measured them on the state, tile by tile against city10; nothing is baked. A building's passage at the street
+loses the tunnel flag, which now says only that a link is below the street, and byte 2's bit 6 says "covered at the street"
+on every link without the flag of a way under a building or a roof. I read the diff against the hand-over and reran the
+tests from an archive of 354e14c: 373 bake tests and the page's 24 movement tests pass.
+
+- The flag is cleared on 672 links (14.81 km) in Sydney and 252 (5.74 km) in Melbourne, and no link gains it. Of them, 125
+  and 100 are the network's own lines along passages' service ways, which round 22 had missed.
+- The bit is on 4,859 links (84.24 km) and 3,389 (61.52 km), never with the flag.
+- 255 and 68 more nodes can take a trip end; no node is left where a passage meets only flagged links.
+- No counted site's nearest link changes.
+- **Decided: a passage tagged level 1 or over loses the flag too** (23 links in Sydney, 7 in Melbourne), as N built it. It
+  lies above the street, and the flag means below it. Such a passage takes the bit as well, as do 12.7 km of covered and
+  indoor ways the map puts on an upper floor in Sydney, 5.3 km in Melbourne. The tile holds no level, so "covered at the
+  street" reads loosely there; the bit's first reader decides whether it needs one, and that use goes to Viveka first.
+- **Owed with city11's bake:** the measure built each tile in a box 200 m about it, and 945 links in Sydney (981 in
+  Melbourne) came out with ids city10 lacks, none of them a passage, flagged or covered. N compares the whole bake with
+  city10 by id and traces any that still differ.
+- City11 bakes after bake24.
+
+**Bake24, checked** (10 December 2026, 11:53 pm). M wrote round sixteen (9c4337a) on city10, both seeds afresh in both cities (hand-over e8bdb7a). I reran check_write on all four writes and they pass.
+- **The figures hold.** Melbourne's seeds find 1.585 and 1.588 walks a person, and the kept 1.6 stays (bake23 wrote 1.5).
+  Sydney's find 0.782 and 0.772, and 0.7 stays, 0.006 inside the kept rule's band.
+- The seeds tie the same links in both cities and both modes.
+- **Flinders Street's corner and City Square are mended.** On city10 the tunnel link at the station's Swanston Street
+  corner carries nothing (51,164 on bake23), and City Square's steps carry only their count. But Flinders St (South),
+  counted at 11,514, falls from 12,423 to 4,649. The station's 12 doors carry 124,047 walks to trains a weekday, 42,375 of
+  them at a node about 80 m north of the station across Flinders Street. The reviewer is to place each door on the map.
+- **Commuters counted twice** are 16.7% of the people present. Counted once, Melbourne's rate would read 1.90 rather than
+  1.585. This goes to Viveka with the sentence sheet.
+- **A breach of the contract, never merged.** Since round fourteen (352158e) the model's branch writes
+  `model.stationsMissing.melbourne` as an assumed value that is not null. validate.ts refuses it, and the page's
+  `parameters()` would throw, so the walking and riding layers would fail to start. The plan branch's and `sydney`'s
+  parameters files validate. **Decided:** M mends it as proposed, with the value null and the stations and reach as the
+  fallback. Every run now validates the parameters.json it writes and fails on a breach, and my checks of a write
+  include it.
+- **Decided: a scale within 10% of its bound stands at it** (BOUND_EPS = log 1.1; it was a millionth in logs). Bake24 wrote
+  Melbourne's riding fitted because recreation lay 0.1% inside four times its laid level. Work lay just inside a quarter
+  too (×0.252 and ×0.262), and recreation ×3.996 and ×3.930. The two seeds differ by up to 4.7% in a scale that near its
+  bound, so a narrower margin lets the seed choose the form. The laid model also does better at the 82 sites held out of
+  riding's fit (rms log 1.196 against 1.329). Under the margin Melbourne's riding stands as laid, at 1.41 times the
+  survey's kilometres rather than 2.36, as on bake23. M lists every fitted scale's distance from its bound first, and
+  stops if the margin would stop any other form.
+- The branch carries the next bake's parameters.json once mended; bake23's stays in M's notes.
+- Round eighteen is those two mends. Bake25 is rounds seventeen and eighteen on city11, after city11 is merged and the
+  reviewer's findings on bake24 are in. N began baking city11 at the end of bake24. The reviewer has round seventeen and
+  bake24 (review-m3/r17), with the doors, the paid sides' through walks (item d) and the margin to judge.
+
+**Round eighteen of the model, checked** (11 December 2026, 12:17 am). M made both mends (e7a2529, 81c65ad, 0b47c98, tests
+fab7de1, hand-over 5d651f8). `model.stationsMissing.melbourne` is now null with its stations and reach as the fallback. A
+run checks parameters.json by the contract's rules, copied into Python as `params.breaches`, before it starts and before
+it writes, and stops on a breach. A city's first figure waits as a pending value until its second seed judges it. A scale
+within a tenth of its bound stands at it. M listed every fitted scale on bake24 first: the margin changes only
+Melbourne's riding, which stands as laid. I reran the 294 tests from an archive of 5d651f8 and they pass; validate.ts
+finds its parameters.json good. The reviewer has it after bake24 (review-m3/r18), first to find any input on which the
+Python copy and checkParameters disagree.
+
+**The review of round seventeen, bake24 and round eighteen, decided** (11 December 2026, 12:34 am). The findings are in
+review-m3/r17/findings-round17.txt and r18/findings-round18.txt.
+
+- **A third of Flinders Street's riders start at Town Hall Station's entrance.** The model joins a train station at up to
+  twelve nodes marked as any station's within 400 m (`loads.stop_joins`), not at the doors the bake lists for that station
+  in stations.json. The model has none of the Metro Tunnel's stations, so Town Hall's Swanston Street entrance, 77 m north
+  of the station across Flinders Street, takes 42,266 walks a weekday (33.5%), and Federation Square's entrance 4.7%. Each
+  door is free to start from, so the main entrance under the clocks carries none: every destination is nearer some other
+  door. The Elizabeth Street end has no door at all, though its subway's gates count 10,734 a weekday. 83% of the riders
+  begin north of Flinders Street without crossing it, so Flinders St (South), the station's own footpath, has 74 of them
+  against 11,514 counted. The station's patronage is from 2024–25, before the tunnel opened, so its riders used its own
+  doors. I confirmed the rule in the code and that the model has no Town Hall Station.
+  **Decided:** a station's riders leave by its own doors, the nodes stations.json lists for it. The 400 m rule stays only
+  for a station with no entry, named in the report. A door is not free: a rider pays for the walk from the platforms to
+  it. M proposes how, and measures the split on bake24's loads against the counts at the doors before anything is baked.
+  N lists Flinders Street's doors against the 22 entrances they come from, and says why the Elizabeth Street end has none.
+- **Walks that are not a station's riders cross gated paid sides (item d).** Parramatta's paid side carries 8,367 a
+  weekday, 7,670 of them bus riders; Blacktown's 5,268; Flinders Street's Elizabeth Street Subway 4,608, while the public
+  walkway beside it has 108 of its 15,785 counted; West Ryde's concourse 2,329; Southern Cross's 1,357. Wynyard's carries
+  2,053 of Circular Quay's riders.
+  **Decided:** no routed walk crosses a paid side. Riders begin and end at doors outside the gates, so nobody needs those
+  links. N proposes how the tile marks a paid side's links, for closed and open stations alike, and measures it on city11.
+  M's walking graph then leaves the marked links out. This is a change to the contract, so it is recorded here when made.
+- **Bake24's numbers reproduce:** the figures, the kept rule's verdicts, the tied counts and the commuters' 16.7% (good to
+  about 0.6 points on VISTA's 813 records).
+- **The bound's tenth holds.** It stops only Melbourne's riding, on both seeds; from 5% up the seeds agree, and at 1% they
+  split. Running round eighteen's fit stage on bake24's loads changes nothing else.
+- **Round seventeen's key is sound.** Two of 22 mutants survive (V7, E5); M adds tests for them.
+- **Round eighteen's Python copy of checkParameters disagrees with it on 31 of 70 odd inputs**, none of them in the file:
+  NaN and Infinity, a byte-order mark, weather as an object, shares as strings. **Decided:** the run checks a parameters
+  file with the contract's own validate.ts. It writes to a temporary file with NaN refused, has validate.ts read it, and
+  only then puts it in place. One checker, so the two can't drift apart.
+- Bake25 waits for these mends. City11 is still baking; the paid sides' mark will make a twelfth network, and bake25 runs
+  on it.
+
+**Round nineteen of the model, checked; the door's price decided** (11 December 2026, 1:29 am). M built a station's own
+doors (f849db3, mended in 849b600), the parameters file checked by validate.ts itself (e8c6536), and tests for round
+seventeen's survivors (caf6ec1), with hand-over 2843683. I reran the 302 tests from an archive and they pass. The bake's
+32-bit node keys collide: 1,688 of Melbourne's and 657 of Sydney's each name two nodes, a median 28 km apart. A key
+naming several nodes now names the one nearest the station; without that, four stations had a stray door 11 to 62 km off.
+On city10 every rail stop but Caroline Springs, which has no entrances, has its own doors.
+
+M measured four ways of joining on bake24's loads: as run, own doors free, and own doors priced from the station's point
+(C1) or from the platforms' middle (C2). **Decided: C2.** Each door costs the straight line from the platforms' middle
+times the detour ratio, 1.15. The platforms' middle comes from PTV's timetable in Melbourne and the map's stop positions
+in Sydney. At Flinders Street the main entrance under the clocks takes 31% of the riders, and Town Hall's entrance and
+Federation Square's none. With bake24's other walks the riders come to:
+
+| site | counted | C2 |
+|---|---:|---:|
+| Flinders La-Swanston St (West) | 34,986 | 40,552 |
+| Flinders Ln-Degraves St (Crossing) | 6,111 | 6,415 |
+| Elizabeth St-Flinders St (East) | 27,067 | 19,324 |
+| walks beginning at the underpass's doors, against its gates | 10,734 | 10,041 |
+
+Two misses are recorded, not tuned. Flinders St (South), the station's front, stays at about 50 of 11,514 under every
+price, because a rider leaves by the door nearest their destination. Where each platform's stairs come up might make
+it, and that waits for the paid sides' mark. And the split is sensitive: C1 and C2 differ by 21 m at Flinders Street and
+move 20% of its walks, so the report gives each station's split, for later bakes to be compared against.
+
+**City11 handed over** (9b63c75, Sydney 56e2861ddf, Melbourne b38f12ed80). It changes exactly the links round 23
+measured. Every link has its twin by id across the whole bake, no other field moves, and no counted site's nearest link
+changes. The 945 and 981 unmatched links were the measure's boxes. I am rebaking it here from an archive of 354e14c.
+
+**The paid sides' mark decided; C2 built** (11 December 2026, 2:10 am).
+
+N's round 25 (hand-over bed9fc6) measured the paid sides on city11's state. A closed station's paid side is found by
+flooding from its platforms along the map's walked ways until a gate or the street. Where the flood reaches the street,
+the map's gates leave the station open, and its paid side is the platform's own walked ways alone. Sydney marks 2,228
+links (18.25 km) at 132 stations: 33 closed, 94 on the platform alone. Melbourne marks 708 links (6.21 km) at 63
+stations: 5 closed, 51 on the platform alone. Of the 19 Sydney stations the reviewer found open, 17 are closed, among
+them Parramatta, Bondi Junction and Green Square by the map's gates. The bake has no highway=corridor, elevator or
+platform class (508 corridors near Sydney's platforms, 803 near Melbourne's), so at those three the platforms' ways stop
+short of the gates. Flinders Street is closed by its gates (92 links), the Elizabeth Street Subway among them. Its 11
+doors in stations.json include the main entrance and both Elizabeth Street doors, which the old 400 m rule had ranked
+14th and 15th and left out.
+
+**Decided, the contract's amendment:**
+
+> *Inside a station's fare gates* (11 December 2026). Bit 7 of a link's byte 2 says the link lies on a train station's
+> paid side: behind its fare gates where the map's gates close it, else on its platform's own walked ways. A routed walk
+> crosses no such link. Riding links never carry it. A reader that ignores it sees a walking link as before.
+
+A platform is a paid area by the fare rules in both cities, even where no gate stands, so the platform alone is the least
+the paid side can be. Light rail is left out, and byte 7 stays spare. A station's door that only marked links meet, or
+that the mark cuts off from the rest of the network, moves to the nearest node outside the mark on the main network (22
+in Sydney and 2 in Melbourne are cut off). If a door has nowhere to go within 150 m, it is dropped where the station keeps
+another door. A stop's or wharf's door never takes a marked node. Before baking, N checks the eight largest detours at
+open stations against the map and the aerial: Watsonia +417 m, Eastwood, Ringwood East, Town Hall (Melbourne), Olympic
+Park, Redfern, Oakleigh and South Yarra. A marked platform way that is really a public way across the line must stay
+unmarked. Then N bakes **city12**, city11 with the mark, and compares it with city11 by id. The missing corridors are
+recorded as a gap, to be measured later; malls are mapped with them too.
+
+M built C2 (98b1cdd, tests 1671b34, hand-over ca324ca): each door costs the straight line from the platforms' middle times
+1.15, and the report gives each station's split. On bake24's inputs it reproduces the measure's split at all six stations.
+I reran the 310 tests from an archive and they pass. M's item 5, leaving marked links out of the walking graph, waits for
+city12. Bake25 is rounds seventeen to nineteen with item 5, on city12.
+
+City11 rebaked here from an archive of 354e14c matches N's byte for byte in both cities (Sydney 56e2861ddf,
+Melbourne b38f12ed80), and is merged at d28c007.
+
+**City12 and item 5, checked** (11 December 2026, 3:24 am). N baked city12, city11 with the paid sides' mark (code 6d08238,
+hand-over 6d63a6a: Sydney db77a01c7a, Melbourne 5c488cf714).
+- Bit 7 is on 2,235 links (18.30 km) at 128 stations in Sydney, and 706 (6.17 km) at 56 in Melbourne. It is never on a
+  riding link.
+- Against city11 by id: no link is added or lost, and no field moves but the bit, the node marks of the moved doors, and
+  29 short links (117 m) that city11 had opened to riders walking their bicycles across a paid side.
+- **The eight detours checked on the map and the aerial.** Two are public ways across the line drawn through a
+  platform's outline: Watsonia's footbridge and Eastwood's underpass. The same search found two more, at Denistone and
+  Merrylands. The seed rule is tightened: on a platform at the street, a way that crosses a ground track is not the
+  platform's own. The other six detours are walks along a platform between two doors.
+- **The doors.** 36 station nodes at 25 Sydney stations were cut off; 35 moved, walking 4 to 83 m, and Medlow Bath's one
+  stray node was dropped. In Melbourne four moved. No listed node is left cut off.
+- Central's Platforms 24 & 25, under the Chalmers Street light rail stop, are a train platform and are marked.
+
+I reran the bake's 384 tests and the page's 24 from an archive of 6d08238; they pass. City12 rebaked here from that
+archive matches N's byte for byte in both cities, and is merged.
+
+M built item 5 (4f48959, tests fe9bdd0, hand-over 83d9190). The walking graph leaves out every link with the bit, for
+every walk. Its main piece and places apart are found without those links, so trip ends join no node only marked links
+meet and no piece they cut off. The model's push gaps open no marked link. A station door left inside is named in the
+report and left out. I reran the 318 tests from an archive and they pass, and validate.ts finds the parameters file good.
+Bake25, rounds seventeen to nineteen and item 5 on city12, starts once city12 is confirmed here.
+
+**Bake25, checked** (11 December 2026, 7:38 am). M wrote rounds seventeen to nineteen, C2 and item 5 on city12, both seeds
+afresh in both cities (hand-over e23c2fc). I reran the review's check and validate.ts on the four writes and on the four
+parameters files the runs wrote, and the 318 tests from an archive of e23c2fc; all pass. The untouched network M wrote into
+matches N's city12 and mine, and the fit's folder is as it found it.
+- **Melbourne keeps 1.6.** Its seeds find 1.558 and 1.560 walks a person, inside the kept rule's band.
+- **Sydney's figure moves to 0.8.** Its seeds find 0.819 and 0.827, and the mean, 0.823, lies 0.040 beyond the band about
+  the kept 0.7, so the rule writes 0.8. The sentence reads "eight short walks a day about a centre for every ten jobs".
+  At the fit's sites the trains' riders fell by 11% and the centre's scale rose from 1.19 to 1.25. What moved the figure
+  is not decomposed.
+- **Sydney's clause turns on the seed.** The centre's scale is 1.2471 on seed 1 and 1.2610 on seed 2, either side of
+  ×1.25, so seed 1's page lacks "it lays fewer where fewer are about" and seed 2's has it.
+- **Melbourne's riding is written as laid** on both seeds, at 1.38 times the survey's kilometres (bake24 2.34).
+- **The doors.** At all six stations measured the split among the doors is the C2 measure's within three points. At
+  Flinders Street 31% of the riders' walks begin at the steps under the clocks, and 8,584 at the underpass's doors against
+  10,734 counted at its gates. Flinders St (South) stays at about 50 riders against 11,514 counted.
+- **The paid sides.** No walk or ride is laid on a marked link, and no door is left out. The 18,154 walks a weekday that
+  crossed the five largest paid sides with the marks lifted go round them or choose nearer stops and places, and none is
+  lost.
+- **Parliament's Ulster Lane door**, priced at 233 m from the platforms' middle against Bourke Street's 75 m, takes none
+  of the station's walks (38% on bake24), and the model at Collins Place (North) falls from 6,779 to 2,200 against 6,648
+  counted.
+- In Melbourne the commuters counted twice are 16.7% of the people present, as on city10.
+
+Bake25 goes to the reviewer with round nineteen, C2 and item 5. The clause and Ulster Lane wait for its findings.
+
+**The review of bake25, and round twenty** (11 December 2026, 8:03 am). The reviewer read round nineteen, C2, item 5 and
+bake25 (M's fab7de1 to e23c2fc). The code does what it says. The parameters gate closes the gap round eighteen's review
+found, and no walk or ride is laid inside a station's fare gates in any of the four written cities. The platforms'
+middles are where the platforms are. Sydney's figure is 0.823, and the rule sends it to 0.8. I reran the reviewer's
+measures of the figure, Gadigal and the doors' prices, and they give its numbers. Two findings change what bake25 wrote,
+and two more are smaller.
+- **No far door can win.** A door costs 1.15 times the straight line from the platforms' middle. A street's metre costs
+  1.075 on average, so a door that lies beyond a nearer one, in line from the middle, never wins. Parliament's door at
+  Collins and Spring Streets (the hand-over's "Ulster Lane") takes none of 49,414 walks, and Collins Place (North) falls
+  to 2,200 against 6,648 counted. A single middle also makes a door above it nearly free, though the escalators stand at
+  the platforms' ends. Melbourne Central's La Trobe Street doors take 29.5% of its walks, and La Trobe St (North) reads
+  9,539 against 6,936 counted.
+  **Decided:** a door costs the straight line from the nearest point of its station's platforms, since riders choose the
+  carriage nearest their way out. The factor is 1.075, a street's average metre, so the walk inside a station is neither
+  dearer nor cheaper than the street beside it. The platforms are the ones N's bake marks as the paid side, written into
+  `stations.json` for each train station. A station without them is priced from its middle, as now. M measures the price
+  on bake25's loads before it is baked. The reviewer's indication, at 1.15 from the nearest point: Parliament's far door
+  13.8%, Melbourne Central's La Trobe Street doors 12.8%.
+- **Gadigal's doors.** The bake's `stations.json` gives Gadigal seven entrances that the map gives Town Hall and Museum,
+  and 54% of Gadigal's 35,972 walks a weekday begin at them. No other station in either city has a door nearer another
+  station's platforms than its own. **Decided:** N mends the list. A station's doors are the entrances of its own stop
+  area, and a door is on two stations' lists only where the map gives it to both.
+- **Sydney's clause.** "It lays fewer where fewer are about" is decided on the written seed's own centre scale: 1.2471 on
+  seed 1, under the line at 1.25, and 1.2610 on seed 2. **Decided:** the clause is judged on the two seeds' mean scale,
+  as the figure is. On bake25 that is 1.254, and both pages carry it.
+- **Doors on fragments.** Five stations have listed doors on pieces cut off from the network: Box Hill, Dandenong,
+  Flemington Racecourse, Hurstville and Banksia. Box Hill has no other door, so its walks begin at three ordinary nodes
+  beside it, and the report neither names it nor labels its split for what it is. **Decided:** M names such stations in
+  the report. N finds why each door is cut off and joins it where the map has the way. Box Hill's lies inside the
+  shopping centre, where the bake has no corridors.
+- **For N to look at, not mend:** entrances of a station's own stop area with no door near them. They are Wynyard's three
+  MetCentre entrances, Southern Cross's two on the Bourke Street Footbridge, Melbourne Central's Swanston Street entrance
+  and Parramatta's Westfield Mall exit.
+- **Southern Cross's Docklands Stadium door** keeps a quarter of the station's walks under every price tried. The model
+  at the Southern Cross Bridge path, 30 m from it, reads 37,276 against 17,033 counted. M measures where those walks go.
+- Left as they are: one Sydney cell whose only join is a scrap the marks cut off a fragment, from which nothing can be
+  laid; and a parameters leaf with no `src` key at all, which the contract passes unseen (the contract's to mend later).
+
+Next: N's city13, with the doors' list mended and the platforms in `stations.json`; M's round twenty, with the price, the
+clause, the stations on fragments named, and the two measures. Bake26 is round twenty on city13, once city13 is
+confirmed here.
+
+**City13 and round twenty, and city14 decided** (11 December 2026, 9:50 am).
+
+N baked city13 (code 35bdacb, hand-over ba5c632: Sydney d7dee65e03, Melbourne 26c93b1079). I reran its 401 tests from an
+archive, and they pass.
+- **The doors.** A station's doors are the entrances of its own stop area. Gadigal keeps its own two and loses the seven
+  of Town Hall's and Museum's. The same rule takes one door each from Wynyard, Martin Place, Olympic Park and Westmead.
+  Wynyard's and Martin Place's were the tunnels to Hunter Street, and Olympic Park's was one of Sydney Olympic Park
+  Metro's. The map tags all three as entrances under construction for Metro West, so they are rightly gone. Westmead's
+  was the light rail stop's. No node is on two stations' lists in either city.
+- **The platforms.** Every train station's row in `stations.json` lists its platforms as lines in the bake's metres: 200
+  stations in Sydney, 215 in Melbourne.
+- **Doors on fragments.** Dandenong's and Flemington Racecourse's are joined along the map's parking aisles and
+  driveways, which the bake did not walk. Box Hill's and Hurstville's stay cut off because the bake has no corridors, and
+  Banksia's because the map lacks about 20 m of way.
+- Against city12 by id, nothing moved beyond the doors, the joins and `stations.json`. The new joins are one link at
+  Tempe and two runs in Melbourne, whose cuts renumber two links.
+
+M built round twenty (365b2f3, 73cf59d, a0740e1, 16bcc47, and d0f44ac to read city13's platforms; hand-overs 6b37070,
+d899c1c). I reran the 329 tests from an archive, and they pass.
+- **The measure on bake25's loads**, with stand-in platforms from the map's stop areas:
+  - Parliament's far door takes 21% of the station's walks, and Collins Place (North) rises from 2,200 to 5,038 against
+    6,648 counted.
+  - Melbourne Central's La Trobe Street doors fall from 29.5% to 11.5%. La Trobe St (North) goes from 9,539 to 4,503
+    against 6,936.
+  - Four of Flinders Street's five counts come nearer, and its underpass doors take 13,513 walks against 10,734 counted
+    at the gates.
+  - In Sydney three of five counts move by 1% or less. Druitt and Margaret Streets move 11% and 12% further from theirs.
+- **Southern Cross's Docklands Stadium door** keeps 21.7%. 95% of its walks cross the Bourke Street Footbridge to the
+  jobs within 500 m west, and the model's riders alone outnumber the 17,033 counted there. Recorded as a known miss, to
+  measure later against the trams' share of those jobs.
+- **A door inside a platform's outline costs nothing.** M keeps the area, as the decision words it. The edge would move a
+  door's price by 7.4 m at most.
+
+Checking city13's platforms against the stand-ins, M found three faults in what city13 lists:
+- For an open platform it gives the walked ways on it, not its outline. Central's Elizabeth Street stairs then lie 43 m
+  from a platform rather than 13 m.
+- It lacks Flinders Street's Platform 14, 3.3 m from the door under the clocks.
+- It lacks Martin Place's metro platform 3.
+
+**Decided, city14:**
+1. A platform's line is its outline, or its line where the map draws one, whether it is open or closed. Its walked ways
+   stand in only where the map draws neither.
+2. N finds why Platform 14 and Martin Place's metro platform 3 dropped out, mends the cause, and lists every train
+   platform a station's stop area holds.
+3. A station's doors also include its own stop area's entrances that S's list lacks, taken where the entrance's way meets
+   the walking network. This covers Wynyard's three MetCentre entrances, Melbourne Central's Swanston Street entrance, and
+   Martin Place's metro entrances at Hunter Street and on Castlereagh and Elizabeth Streets.
+4. An entrance tagged as under construction, disused or proposed is no door, whoever's list it is on.
+5. Museum's two doors nearer Gadigal's platforms stay with Museum, as the map gives them. Flemington Racecourse's join
+   through a gate stands, as the bake reads any mapped way.
+
+Bake26 is round twenty on city14, once city14 is confirmed here. City13 rebaked here from an archive of 35bdacb matches
+N's byte for byte in both cities (Sydney d7dee65e03, Melbourne 26c93b1079), and is merged.
+
+**City14, checked** (11 December 2026, 11:19 am). N baked city14 (code 84067c7 and a339d4f, hand-over 4a4ed05: Sydney
+82dc5813c1, Melbourne 9524d42afd). I reran its 412 tests from an archive of a339d4f, and they pass.
+- **The platforms are as the map draws them**, outlines or lines, open or closed. Every train or metro platform a
+  station's own stop area holds is listed: 380 at 186 stations in Sydney, 299 at 127 in Melbourne.
+  - Flinders Street's Platform 14 had been named for the Metro Tunnel's Town Hall, which S does not list. It now goes to
+    Flinders Street, whose stop area holds it.
+  - Martin Place's platform 3 had been given as the walked ways crossing it. It is now its outline.
+  - Wynyard and Olympic Park lose the Metro West platforms that city13 had given them by name.
+- **Doors added:** 20 at 11 stations in Sydney and five at two in Melbourne, each an entrance the map gives a station's
+  own stop area and S's list lacked. They include Martin Place's metro entrances, Wynyard's MetCentre, Melbourne
+  Central's Swanston Street and Southern Cross's two on the Bourke Street Footbridge. Only entrances the map makes a
+  station's are added: lifts and bare doors are not.
+- **Entrances not open** (under construction, disused, proposed or razed) are no doors. On S's lists that is only the
+  three Metro West entrances that city13 had already dropped. Gadigal's two carry both the live tag and the construction
+  one, and are read as open: Gadigal has been open since 2024.
+- Against city13 by id, Sydney's tiles are the same byte for byte. In Melbourne, three link ends at Southern Cross's
+  added footbridge door are newly marked as a station's; nothing else moved.
+
+**Decided on N's questions:**
+- North Sydney's "Greenwood Plaza" entrance, 245 m from its platforms and 211 m from Victoria Cross's, stays with North
+  Sydney, whose stop area holds it. At that distance it will take few walks.
+- Entrances on corridors alone (Parramatta's Westfield exit, Melbourne Central's Elizabeth Street and Shopping Centre,
+  Parliament's Lonsdale St) stay out, with the corridors gap.
+- Bare doors the map gives no entrance's role stay out.
+- N says in its next hand-over whether each stop area that has no station on S's list lies beyond the bake's edge or is
+  missing from that list. Those areas are Richmond, Cowan, Menangle, Menangle Park and Mount Victoria in Sydney, and
+  Officer, Sunbury and West Tarneit in Melbourne. An open station inside the bake with no riders is a gap to mend.
+
+City14 rebaked here from an archive of a339d4f matches N's byte for byte in both cities (Sydney 82dc5813c1, Melbourne
+9524d42afd), and is merged. Of the stop areas with no listed station, seven lie beyond the bake's edge. West Tarneit,
+open since 13 September 2026, lies inside it and is missing from S's Melbourne list, a gap for S to mend later. Bake26,
+round twenty on city14, starts now.
+
+**Bake26, checked** (11 December 2026, 3:23 pm). M baked round twenty (d899c1c) on city14, both seeds afresh in both
+cities (hand-over 10f363a). I reran the review's write check on the four writes and validate.ts on each movement.json
+and on the four parameters files the runs wrote, and all pass. In both cities city14-pristine matches N's city14 and my
+own rebake byte for byte, and the fit's folders are left as they were. From an archive of 10f363a the 329 model tests,
+187 bake tests and 23 page tests pass.
+- **The figures.** Melbourne's seeds find 1.534 and 1.539 walks a person, and 1.6 is kept. Sydney's find 0.794 and
+  0.782. Their mean, 0.788, lies just beyond the band about the branch's 0.7, so 0.8 is written, as on bake25. The
+  clause is now judged on the seeds' mean centre scale: Sydney's is 1.2014, below ×1.25, so neither Sydney page says
+  the model lays fewer where fewer are about. Melbourne's 2.6824 keeps the clause on both of its pages.
+- **The doors.** At Flinders Street and Parliament each door's share is measure 2's to a tenth of a point. Melbourne
+  Central's added Swanston Street entrance takes 13%, and La Trobe St (North) falls to 0.65 of its count. In Sydney the
+  added doors move the splits more than the price does: Wynyard's MetCentre takes 15%, Kings Cross's Darlinghurst Road
+  entrance 28%, and North Sydney's Greenwood Plaza 30%, far more than the few walks I expected of it.
+- **Martin Place.** One entry holds both the trains and the metro, and every rider is priced from the nearest of all
+  its platforms. So the metro's three entrances take 89% of its walks, and Elizabeth Street's exits 5% (59% on bake25).
+  Elizabeth Street between King and Market Streets comes nearer its count (17,335 against 9,056, from 26,336), but for
+  the wrong reason.
+- Nothing is laid on a marked link, and no door is left out. Riding is bake25's in both cities. Commuters counted twice
+  are 16.7% of Melbourne's people present; counted once, its rate would read 1.84.
+
+**Decided on M's questions:**
+1. Sydney's figure is 0.8, and its pages lose the clause. M brings bake26's parameters.json to its branch with round
+   twenty-one, so that 0.8 is kept. Sydney's line on the sentence sheet changes, and it goes to Viveka before any deploy.
+2. A rider is priced from the platforms of the line it rides. Where one entry holds more than one feed, M splits its
+   walks by feed and prices each from that feed's platforms. Where the platforms cannot be told apart, M prices from all
+   of them, as now. N says whether the map marks each listed platform's line, and if so writes it into stations.json.
+   M first measures the rule on bake26's loads, with Martin Place's platforms marked by hand, at every entry that holds
+   two feeds.
+3. Greenwood Plaza stays with North Sydney. The plaza stands over the station's concourse and is a real way in from
+   Miller Street, and its share of walks from the office side is plausible.
+
+Round twenty and bake26 go to the reviewer now.
+
+**The two-feed rule, measured** (11 December 2026, 3:47 pm). N read the map (bda6c11, 06dec68), and M measured the rule on
+bake26's loads (d554345); nothing is built.
+- **The map ties every platform to its feeds.** There are 21 stations S gives two feeds: six in Sydney (trains and
+  metro) and fifteen in Melbourne (V/Line and Metro). N tied each of their 111 platform lines to a feed. In Sydney the
+  stop positions numbered as each platform decide it; in Melbourne mostly the route relations do. Chatswood's two
+  islands each serve both feeds, as do all the platforms at five of Melbourne's stations.
+- **Melbourne's riders split by feed, and Sydney's do not.** Victoria's train counts give each train's mode. Transport
+  for NSW counts a shared station's gates once, and no open source splits them. The ROAM file gives loads in bands of
+  twenty, too coarse to tell.
+- **Martin Place.** Even priced all from the trains' platforms, the doors nearer the metro's still take 69% of the
+  walks, against 93% on bake26. The metro's three entrances alone take half, against 89%. Elizabeth Street between King
+  and Market Streets, counted at 9,056, then carries 25,020 rather than 17,335; Martin Place between Castlereagh and
+  Pitt Streets, counted at 62,960, carries 30,800 rather than 27,297. Elizabeth Street's count on bake26 came nearer
+  for a reason the rule does not undo: those doors lie nearer where people go.
+- **Elsewhere the rule moves little.** At Central, Epping, Sydenham and Bankstown, bake26 already prices every door as
+  the trains' riders would be priced, and no count lies near the last three. In Melbourne no door moves more than ten
+  points, and the count at Southern Cross Station goes further from its 16,771, from 20,051 to 22,229.
+
+Decided: the rule waits. Every entry stays priced from all its platforms. Sydney's split would be an assumption, and the
+counts favour neither end of it. It comes back when a source splits a shared station's riders by line. That could be
+the Opal journeys Transport for NSW assigns to services, or gate counts by gate line. N's ties stay in its hand-over
+for then, and nothing is written into stations.json. M's round twenty-one is bake26's parameters.json, brought to its
+branch after the review.
+
+Sydney's commuters: no open source gives the purpose of trips into the City of Sydney. Borrowing Melbourne's share,
+20% of the people present would be counted twice, and Sydney's figure would read 0.99 counted once rather than 0.79.
+
+**Round twenty and bake26, reviewed** (11 December 2026, 4:02 pm). The reviewer's findings are in
+review-m3/r22/findings-round20.txt. I reran its split, price and clause measures, and they match line for line.
+- **The price is built as decided.** All 1,405 doors measure from city14's platforms what the model and both seeds'
+  reports say, to the hundredth of a metre, and five placed by hand from the map agree. Sydney's pages follow from 1.2014
+  and 0.8, and the lists of stations on fragments, from their middle and from their point are complete.
+- **The doors that take nothing do so by rule.** A door whose every way to the street passes another of the station's
+  doors cannot win a walk beyond it. A door added on a concourse takes next to nothing, as Southern Cross's three do.
+- **The two-feed measure is confirmed,** and it reaches further. At Central the Eastern Suburbs line calls at Platforms
+  24 and 25 alone, so the same mispricing happens inside one feed. When the rule comes back it goes by line, not by
+  feed: S writes each entry's riders by line with the platforms each line calls at, N writes each platform's number, and
+  M matches them.
+- **Domestic Airport's car park doors take 65%** of the station's walks, so about 10,800 a weekday come up in the car
+  park and cross it. Nobody has checked how riders really leave.
+- **Box Hill's fall-back to the nearest nodes** is labelled only in the report and the log. Its one door is off the main
+  piece, under the shopping centre, with the corridors gap.
+- **Three words of the sentence are still each seed's own:** the kilometres ("twice" turns to "2.1 times" at 2.05, and
+  Melbourne's seeds find 2.035 and 2.038), "more" or "fewer" than the survey, and the councils. Only the kilometres are
+  near their turn.
+- **Smaller things.**
+  - City14 lists 23 platforms that serve no rider, such as Macdonaldtown's yard, Lilydale's old station and Belgrave's
+    Puffing Billy platform; none moves a door's price more than 2 m.
+  - The middle's reader claims V/Line's platform codes, which the regional feed lacks.
+  - A bad outline is not refused.
+  - The two seeds' movement.json differ in the weather word of a few classes.
+
+Decided:
+1. M's branch is merged: the code holds, and nothing it wrote breaks the contract.
+2. Round twenty-one for M:
+   - bake26's parameters.json comes to the branch, so 0.8 is kept;
+   - the kilometres' ratio and the median that gives "more" or "fewer" come from the pair's mean, as the figure and the
+     clause do;
+   - M says what the weather word is and whether a visitor reads it, and if so it comes from the pair too;
+   - the middle's reader says what it reads;
+   - a platform list that crosses itself, has a number that is not finite, or has an odd length is refused by name;
+   - the report's clauseScale is rounded.
+   Tests for each. No bake follows until something a visitor sees needs one.
+3. N checks, from the map and NSW's aerial tiles, how riders leave Domestic Airport, and whether the car park doors are
+   where the station meets the street. In its next city N drops the platforms that serve no rider, with nothing baked
+   for that alone.
+
+On M's two questions about round twenty-one:
+- The chain ends by rewriting seed 2 from its cached loads as well, so both seeds' pages take the pair's kilometres and
+  stay identical.
+- A counted site's own class took its weather, tide, daylight and children from the class its first link fell in on
+  that seed. That flipped four classes in Melbourne and six in Sydney, and a visitor's browser reads their rain
+  multipliers. It now takes them from the kept class nearest the site's counted week, compared on the hours it counted,
+  so the choice no longer depends on the seed.
+
+**Domestic Airport, read** (11 December 2026, 4:41 pm). N read the map and NSW's aerial tiles (333c5d9).
+- **How riders leave.** The platforms lie three storeys down. A passage one storey down, 122 m long, runs under the car
+  park to stairs and escalators rising into the fronts of Terminals 2 and 3. A lift rises to the station's small
+  head-house among the bays of the open-air P1 car park. P1 east is a covered stair at the car park's east end. All of
+  the station's own ways are on the walking network.
+- **The car park takes two thirds because the price is a straight line in plan.** Both P1 doors stand over the
+  platforms. The terminals' doors cost 38 m and 91 m, though the walks to them are 84 m and 176 m.
+- **The bake can drop walkers storeys at a time with no stair.** A join the bake laid drops three storeys in 9 m from a
+  stub at the platforms' level to P1's head-house. The joiner tells only ground, tunnel and deck apart, not the map's
+  levels. Laid joins between ways two or more storeys apart number 58 in Sydney, at 19 places, 14 of them stations, and
+  12 in Melbourne, nine of them at Southern Cross.
+- **The platforms that serve no rider** are left out by a new rule, STRAY_PLATFORMS. A dry run of the station step on
+  city14 drops exactly the reviewer's 23 and moves no node. But that run gives one node different from city14's
+  stations.json at nine Sydney entries and seven Melbourne ones, with the rule on or off.
+
+Decided:
+1. Both P1 doors stay: Transport for NSW lists the head-house's stairs and lift, and the photograph shows the east stair.
+2. City15 refuses a laid join between flat ways two or more storeys apart, and leaves out the platforms that serve no
+   rider. Joins one storey apart wait until N has looked at them.
+3. Before city15, N traces the one-node differences. A step that does not give back its own output is not yet a step to
+   build on.
+4. Whether a door is priced along the network, through the station's own passages, rather than by a straight line,
+   waits for a measure. On city14 with the cross-storey joins refused, N measures, at every station in both cities, how
+   many doors the network joins to their platforms through the paid side, and how far each walk differs from the
+   straight line. Then I decide whether stations.json carries each door's walked metres.
+
+**Round twenty-one, checked** (11 December 2026, 4:58 pm). M built it (d0580ad to 3a0164d, hand-over d1593f7), with
+nothing baked. From an archive of d1593f7, 339 model tests and 23 page tests pass, and validate.ts passes
+parameters.json. That file now keeps Sydney at 0.8 and differs from bake26's only in three source strings and the
+pair's record.
+- "More" or "fewer" than the survey, and the kilometres' words, take the two seeds' means. A bake's chain gains a fourth
+  step, seed 2 rewritten from its cached loads, so both pages are the pair's.
+- A counted site's own class now takes its base from the kept class nearest its counted hours, the same on both seeds.
+  On bake26's loads that changes the base of 131 of Melbourne's 183 such classes and 75 of Sydney's 114, and the weather
+  word of 51 in each.
+- Most moves are between commute and utility, which share their rain multipliers and differ only in runners, 0.03
+  against 0.02. But some paths in parks lose recreation's word and with it their runners, 0.12 down to 0.02: Royal Park
+  East and West, the Garden of Appreciation in Kings Domain, beside the Tan, and Rozelle Bay's path at Jubilee Park.
+  Runners come early and after work, as commuters do, so a week's shape cannot tell them apart.
+
+Decided: a counted site whose links the map puts in a park, garden or reserve takes recreation's weather and runners.
+Every other site takes its word from the nearest class, and its tide, daylight, children and scooters from the nearest
+class everywhere. Round twenty-one is merged once that is built and the list of sites it changes is checked. It is
+baked with city15.
+
+**The park rule, checked** (11 December 2026, 5:28 pm). M built it (ef5702a, hand-over 5f7fb01), reading the park areas the
+bake already carries. 341 tests pass from an archive. It touches 32 counted sites in Melbourne and five in Sydney, the
+same on both seeds: Royal Park, Birrarung Marr, Kings Domain, the Shrine's paths, Hyde Park, Prince Alfred Park,
+Sydney Park and the Glebe and Rozelle Bay foreshores. Two riding cases were left to me. A public holiday matters here,
+taking riding's commute class to 0.25 and its recreation class to 1.37.
+
+Decided:
+1. A counted site in a park never shares a class with one that is not. Melbourne has run out of classes, so its sites
+   alike share one, and two such groups joined Royal Park's riders with Exhibition Street's and Princes Walk's with Yarra
+   Promenade West's, giving those streets a park's holidays. Grouping goes closer within each kind instead. If the
+   classes cannot then hold every site, M says how many it is short.
+2. A riding site on a drive through ten hectares of parkland or more is in a park, by the same test as walking's.
+   Boathouse Drive's two riding sites in Alexandra Gardens take recreation.
+
+**Round twenty-one merged; the network's three items checked** (11 December 2026, 6:05 pm). M built both park decisions
+(0b5a81e, a3574d6, hand-over 67544d4). Every site's class still fits in both cities; eight of Melbourne's riding sites
+change class, three of them their word, and nothing in Sydney changes. From an archive of 67544d4, 343 model tests and 23
+page tests pass, and round twenty-one is merged. N's three items are in 30ecc65, and its 421 bake tests pass from an
+archive.
+- **The one-node differences come from the dry run's input, not the step.** Rebuilt from the state city14 was baked
+  from, the station step gives city14's stations.json byte for byte. Run again on city14's tiles, which already carry the
+  marks it made, an entrance can find another entrance's marked door nearer than its own.
+- **The storey rule.** On the state city14 was baked from, it refuses 73 joins in Sydney at 19 places and 11 in Melbourne
+  at three; another join is laid in place of 52 and five of them. Two pieces are stranded: footways on the third level
+  of car parks at Cronulla and Victoria Gardens, with no stair or ramp mapped. No door moves.
+- **Each door's walk to its platforms.** The typical walk is three times the straight line: 34.5 m against 11.2 m in
+  Sydney, and 23.4 m against 8.4 m in Melbourne. Walks over footbridges and round the platforms' ends are the walk as
+  built. But the measure is far out in three places:
+  - where the map's corridors and lifts are not walked (Bondi Junction, Green Square, Hurstville, Katoomba, Dandenong,
+    Flinders Street, Richmond), as at Dandenong's doors, 661 to 723 m against 20 to 34 m;
+  - where a platform has no walkway (134 of Melbourne's 497 platform lines, beside 178 of its 640 doors, and Linden);
+  - where a door is off the main piece (Banksia).
+
+Decided:
+1. City15 is city14 with the storey rule and the platforms that serve no rider left out. N bakes it now, and I rebake it
+   here from an archive.
+2. Doors stay priced by the straight line in plan. Walked metres would be wrong at the largest stations until the bake
+   walks the map's corridors. They come back with the corridors, worked out in the bake's own station step.
+3. Bake27 is round twenty-one on city15, once city15 is confirmed here.
+4. After city15, N measures, read only, what walking the map's corridors and lifts would add and change: the kilometres,
+   the stations and centres it reaches, the doors it joins, and what to do when a centre is shut. It also measures what
+   a walkway along each platform would join, at Linden, Bonbeach and Edithvale.
+
+**City15 confirmed and merged** (11 December 2026, 8:22 pm). N baked city15 from 30ecc65 (hand-over a978556): Sydney
+1159b7e5e3, Melbourne 55a0f2fec5. I rebaked both cities here from an archive of 30ecc65, the state made afresh and the
+tiles laid into a copy of city14, and the result is N's byte for byte: 22,495 files in Sydney and 18,182 in Melbourne,
+none different. The bake is as the dry run said:
+- the storey screen's counts are the dry run's in each of the build's three passes;
+- the platforms left out are the dry run's: 20 in Sydney (17 private ones at Macdonaldtown, one each at Central, Campsie
+  and Wolli Creek) and three in Melbourne (two at Lilydale, one at Belgrave); every station keeps at least one;
+- no door, entry or paid mark moves in either city, and stations.json changes only by the platform lines left out.
+
+The refusals take 66 laid joins out of Sydney's tiles and 10 out of Melbourne's, with other joins laid in their place.
+27 of Sydney's 4,364 walking tiles differ from city14, and 18 of Melbourne's 3,769. Some changes come with no refusal
+near them: links written in another order, short joins taking another id and kind on the same ends, and a few pairs of
+joins re-paired (Olympic Park, St James; near Tarneit, Coolaroo, Mooroolbark and Greensborough). They come from a step
+that reads the whole city, which N has not yet found, and they repeat exactly from run to run.
+
+A correction to the last section: the storey rule strands nothing new. The pieces at Cronulla and Victoria Gardens were
+already off the main piece in city14, which never laid those joins; and Cronulla's are footways on the car park's ground
+level, not its third.
+
+N's branch is merged to a978556. Bake27 starts now: round twenty-one on city15, both seeds afresh, in both cities.
+
+**The corridors and the platforms' walkways measured** (11 December 2026, 8:34 pm). N measured both on city15, read only
+(hand-over cecb95d). The corridors' bakes came from a copy of 30ecc65 changed in one line, which puts `highway=corridor`
+and `highway=elevator` into the walking network with the footways' class unless the way is also a railway. I read the
+change against the archive and the headline figures against N's scratch.
+- **Walking the map's corridors and lifts** adds 25.2 km in Sydney and 60.1 km in Melbourne, and the main piece grows
+  by 24.0 and 69.9 km.
+  - Every door the corridors gap kept from its platforms is joined: Sydney's doors with no path go from 10 to 2
+    (Banksia, the missing way; Linden, the platform's walkway).
+  - Hurstville's two doors and Box Hill's one come onto the main piece.
+  - Dandenong's doors walk 23, 57 and 86 m instead of 723, 690 and 661. Hurstville, Martin Place, Redfern, Richmond
+    and Victoria Park no longer have doors that meet only far away.
+  - 16 doors in Sydney and 14 in Melbourne walk further, mostly because the walk now goes down the mapped passages to
+    deep platforms instead of a laid join from the street above. Martin Place's walk becomes 118 m instead of 4 m, and
+    Melbourne Central's 92 m instead of 6 m. Most of these longer walks are the truer ones.
+  - Three cases are not yet explained: Parliament's door n1128383762, whose escalator passage is still not joined;
+    Parramatta's two doors, whose 7 m passage at level -1 drops off the walk; and Campbelltown, where a footbridge 5 m
+    off the line is not taken.
+- **Where the corridors lead.** In Sydney 10.9 km of them are in 38 shopping centres and 5.1 km in 20 stations; in
+  Melbourne 37.2 km in 92 centres and 7.0 km in 19 stations. The map gives hours for 16 centres in each city and for no
+  station.
+- **A walkway along each platform** joins Linden's door (56 m) and its two doors to each other (158 m instead of a
+  20.6 km road round). Bonbeach's and Edithvale's doors walk 11 to 48 m instead of 131 to 154. With both measures,
+  Sydney's pairs of doors that meet only far away fall from 23 to 8, and Melbourne's from 25 to 7. Six doors now walk
+  0 m because a laid link at ground meets the platform: Penrith, Rhodes, Ashfield, Erskineville, Huntingdale and Prahran.
+  That is right only if each door really is on its platform.
+- **Where the map draws no crossing.** Bonbeach, Edithvale, Flemington Racecourse, Gardiner and Riversdale have doors
+  either side of the tracks with no bridge or subway mapped within 80 m.
+
+Decided:
+1. City16 walks the map's corridors and lifts and a walkway along each platform, each built into the bake behind its
+   own switch with tests, as the storey rule was.
+   - Corridors and lifts that are also railways stay out.
+   - `access=permit` (Sydney Airport's side beyond passport control) and `access=residents` are refused;
+     `access=customers` and `access=permissive` are walked.
+   - The walkways keep the measure's height test, so a stair's top or a footbridge does not land on a platform.
+2. Before baking, N traces the cases that bear on a door's walk:
+   - Parliament n1128383762's escalator passage;
+   - Parramatta's two doors at level -1;
+   - Campbelltown's footbridge w1007515100;
+   - the six doors that walk 0 m.
+   N mends what the build gets wrong and reports what the map draws. Sydney's cases are read against NSW's aerial tiles,
+   Melbourne's against the map alone.
+3. The bake writes, for each walked corridor, the place it belongs to, one building to a place: three Bunnings buildings
+   are three places, not one name. It also writes a small table of each place's kind, its mapped hours where it has
+   them, and where it has none. The bake does not decide when a place shuts.
+4. Whether the walk shuts corridors at night waits for a measure. On city16's first bake, M measures, read only, how
+   much of each hour's walking crosses a corridor whose place would be shut under N's rules, and what a separate night
+   network would cost to run. Under those rules a station keeps its corridors open from first train to last, a centre
+   keeps its mapped hours or else the commonest mapped pattern (marked assumed), airports and hospitals stay open, and
+   other buildings shut from 10 pm to 6 am. Until I decide, city16's corridors are open at every hour. No walking tile
+   is live, so nobody sees them before then.
+5. The station step writes each door's walked metres beside its straight line in stations.json. Doors stay priced by
+   the straight line until M measures pricing by walked metres on city16 against the counts.
+6. Bonbeach, Edithvale, Flemington Racecourse, Gardiner and Riversdale are walked as the map draws them and stay on the
+   list of gaps. No open aerial source for Victoria is in hand to say whether a crossing is missing.
+7. Bake27 on city15 goes on and goes to review. City16 follows: N's bake, my rebake from an archive, then bake28 with
+   M's two measures.
+
+**Frozen at bake28** (11 December 2026, 11:27 pm). Viveka asked why the work had taken days when one run takes an hour.
+The building was done by the evening of 8 December. Since then there have been ten network versions and eleven model
+bakes. Each round took six to eight hours, because every step ran in turn: two seeds in each city, a model run after
+every network change, my rebake, an independent review, and one batch of findings at a time. The rounds found real
+faults, but bake27's headline figures are bake26's: Melbourne 1.537 walks a person (kept at 1.6), Sydney 0.788 (kept
+at 0.8). Her words: "Yes, freeze at bake28".
+
+Decided:
+1. City16 and bake28 are the last round before her sheets. City16 is N's bake from 6ab09fa, handed over as it is. Bake28
+   is M's round twenty-one code on city16, run as it is.
+2. No new code goes into either, except for a fault that stops the bake or leaves a station with no walk. Everything
+   else found from now goes on the list below and is mended after the walking layer is live.
+3. Bake27 is superseded by bake28 and is not reviewed.
+4. My rebake of city16 and the review of bake28 still happen before any deploy, but alongside the sheets, not in front
+   of them.
+5. R renders the sheets from bake28 on city16: bake17's scenes again, beside their old shots, plus Dandenong, Victoria
+   Cross and a shopping centre's corridors at 9 pm. The sheets' list of what is known to be wrong carries the list
+   below.
+6. Doors stay priced by the straight line, and corridors are open at every hour. The two measures planned for bake28
+   (whether centres shut at night matters, and pricing doors by walked metres) move to the list.
+
+**After the walking layer is live**, in no order:
+- shopping centres' corridors shut at night (each place and its mapped hours are already in corridors.json);
+- doors priced by the walked metres stations.json now carries;
+- the stops a new corridor moved (Martin Place's buses, Central's Chalmers Street);
+- Parliament's escalator passage, Parramatta's level -1 passage and Campbelltown's footbridge, unless city16 mends
+  them;
+- Banksia's missing way; the trenches with no mapped crossing (Bonbeach, Edithvale, Flemington Racecourse, Gardiner,
+  Riversdale);
+- the joins one storey apart; Flinders Street (South)'s platform stairs; the Docklands door; West Tarneit; Box Hill's
+  fall-back;
+- a station's riders split by line where a source gives it (the two-feed rule);
+- the contract's missing-src leaf;
+- the covered bit, to Viveka first.
+
+**City16 handed over** (11 December 2026, 11:55 pm). N baked city16 from 6ab09fa (hand-over dd2ea45): Sydney 5a704689a1, Melbourne
+3a97f8e353.
+- **Two mends came before the bake,** each found by a first bake and each behind its own switch:
+  - the platforms' height test now follows a sloping platform (Victoria Cross's north door walked 536 m, now 149.5);
+  - a station whose platforms are tagged a storey up with paths to them untagged starts from the nodes near its
+    platforms (six Melbourne doors had no walk).
+- **Every door has a walk but Banksia's,** which the map leaves off the main piece: Sydney 696 of 697, Melbourne 712 of
+  712. The named doors walk the measure's figures within a few metres, or further where the measure started both ends
+  of a stair at 0 m. Parliament's escalator passage is now walked, 161.5 m.
+- **No visitor sees any of this until walking is live.** The tests pass from a full archive: 440, with one skipped.
+- **Switches off.** With every switch off, the code bakes city15's Olympic Park box byte for byte.
+
+My rebake of city16 from an archive runs now, alongside bake28, which M began at once. The after-launch list gains:
+- the stop step attaching a street stop to a corridor beneath it: Central's Chalmers Street light rail, and Southland's
+  Karen Street bus stop inside the centre;
+- Parramatta's laid 6.5 m join from the concourse to platform 4, which skips the stair, so a walker would rise through
+  the floor;
+- the 53 links the corridors bring inside Flinders Street's paid side, not yet traced;
+- Campbelltown's underpass, `highway=construction` until 14 December 2026, which the first bake after the map marks it
+  open will walk.
+
+**City16 confirmed and merged** (12 December 2026, 1:02 am). I rebaked city16 here from an archive of 6ab09fa, with the
+state made afresh, and it is N's byte for byte: 22,497 files in Sydney and 18,184 in Melbourne, none different (Sydney
+5a704689a1, Melbourne 3a97f8e353). N's branch is merged to dd2ea45.
+
+**Bake28 written; the sheets are with Viveka** (12 December 2026, 3:16 am).
+- **Bake28.** M wrote round twenty-one (67544d4) on city16, both seeds afresh in both cities (hand-over 6714e83). All six
+  writes pass check_write.
+  - Melbourne: 1.6025 walks a person (kept at 1.6), and walking fits its counts better than on bake26. The kilometres
+    come to 2.053 times the survey's on both seeds, so the page now says "2.1 times" where it said "twice".
+  - Sydney: 0.792 (kept at 0.8), with the kilometres still 1.6 times the survey's.
+- **The sheets.** R rendered them from seed 1's writes (hand-over 63f4e8a): 121 pictures, 63 new beside 58 from bake17.
+  Four scenes are new: Victoria Cross's north entrance, Westfield Mt Druitt at 9 pm, Dandenong's doors, and Westfield
+  Doncaster at 9 pm, whose west half the city draws as open car park.
+  - The list of what is known to be wrong carries the after-launch list. The four questions are unchanged.
+  - I opened the page in a browser first: every picture loads, nothing is in the console, and the text is checked
+    against the hand-overs.
+  - Sent as one file at 3:16 am: `scratchpad/sheets-walking/walking-sheets-bake28.html`.
+- **Still before any deploy:** the review of bake28 and the deploy checks. Walking goes live only on her verdict.
+
+**Bake28 reviewed and merged** (12 December 2026, 3:41 am). The reviewer's round r23 (`review-m3/r23/findings-round23.txt`):
+merge yes, and fit to deploy once Viveka's verdict is in. Nothing found blocks by the freeze's rule. Every station with
+riders has a walk (216 of 216 in Melbourne, 253 of 253 in Sydney, on both seeds), and no link inside a station's gates
+carries a volume. The two seeds' pages are the same in every string.
+
+I reran the top three here, and each gives the reviewer's output line for line:
+- check_write and validate.ts on all four writes;
+- the figures from the tiles: Melbourne 1.6025 and 2.053 times the survey's kilometres, Sydney 0.7915 and 1.6115;
+- Sydney's platform walkways left outside the gates.
+
+M's branch is merged at 83e2aeb; only its hand-over changes. The after-launch list gains:
+- **Platform walkways outside the gates carry walks:** 704 links at 113 Melbourne stations and 1,135 at 93 Sydney
+  stations, which a walkway is marked paid only where a node it joins already was.
+  - Central's Platforms 22 and 23 carry 15,592 a weekday. These are Chalmers Street's light rail riders, who join the
+    walkway, so that stop's cause on the list is the walkway, not a corridor.
+  - Hallam and Oakleigh are through-walks by short joins a storey apart.
+- **Corridors the night rule must reach beyond centres:** 37 and 35 corridor links have no place (Pitt Street Mall
+  19,971 a weekday), and the corridors of places of kind "building" carry 7,909 and 3,707 people-km a weekday.
+- **School buildings' corridors carry walking:** 14 in Melbourne and 6 in Sydney; St Leonard's College's Middle School
+  carries 974 a weekday.
+- **Melbourne's "2.1 times" stands 0.13% past its turn,** so a rebake may turn it back to "twice".
+- One corridor tagged `access=no` is walked, and 113 corridor links may be ridden, at most seven riders a weekday.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 

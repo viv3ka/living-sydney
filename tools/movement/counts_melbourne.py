@@ -141,8 +141,9 @@ def pedestrian_counters(sites):
 # ---- the City's count lines ------------------------------------------------------------------------------------------------
 
 def line_kind(name):
-    """What a count line is drawn across, from its name: crossing, cycle lane, road, path or other."""
-    s = name.lower()
+    """What a count line is drawn across, from its name (the source's CountLineName): crossing, cycle lane, road, path or
+    other. Southern Cross is a place: 'S11_SouthernCrossBridge_path_bn003' is a path on the bridge, not a crossing."""
+    s = re.sub(r'southern ?cross', '', name.lower())
     if re.search(r'cross|corss', s):
         return 'crossing'
     if re.search(r'cycle|bike|bicycle', s):

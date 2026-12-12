@@ -6,7 +6,7 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford')}
 # what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
 # walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
 FENCE = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail', 'city_wall')
@@ -64,6 +64,7 @@ for o in fp:
         if t.get('man_made') == 'lighthouse' and 'name' not in t: L['poi'].append((x, y, 'man_made', 'lighthouse', 'Light', '', 0.0, 'n%d' % o.id))
         sk = stop_kind(t)
         if sk: L['stop'].append((sk, x, y, None, 'n%d' % o.id, {k: t[k] for k in STOP_TAGS if k in t}))
+        if t.get('ford') not in (None, 'no'): L['ford'].append((shapely.points(x, y), t['ford']))   # where a way fords water (paths' joins)
         continue
     if o.is_way():
         sk = stop_kind(t)
@@ -74,6 +75,11 @@ for o in fp:
         hw, rw, ww = t.get('highway'), t.get('railway'), t.get('waterway')
         ae, mm = t.get('aeroway'), t.get('man_made')
         bar = t.get('barrier')
+        if t.get('ford') not in (None, 'no'):   # a way that fords water, drawn or not (paths' joins)
+            try:
+                fg = wkb.loads(fab.create_linestring(o), hex=True)
+                if inb(*shapely.get_coordinates(fg)[0]): L['ford'].append((to_local(fg), t['ford']))
+            except Exception: pass
         drawn = hw or rw or ww or ae or mm == 'breakwater' or bar in ('city_wall', 'wall')   # what the layers before 'fence' keep
         fence = not hw and not rw and (bar in FENCE or ww in DITCH)
         if not (drawn or fence): continue
@@ -96,7 +102,7 @@ for o in fp:
         continue
     if o.is_area():
         nat, mm, lu, b = t.get('natural'), t.get('man_made'), t.get('landuse'), t.get('building')
-        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t
+        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b == 'train_station'
         cls = None
         for (k, v), c in AREA.items():
             if t.get(k) == v: cls = c; break
@@ -117,6 +123,7 @@ for o in fp:
             if t.get('intermittent') != 'yes': L['water'].append((g, t.get('water', ''), t.get('name', ''), t.get('salt', ''), t.get('tidal', '')))
         elif mm in ('pier', 'breakwater', 'quay'): L['pier'].append((g, mm, t.get('floating', '')))
         elif cls: L['area'].append((g, cls, t.get('name', ''), t.get('sport', '')))
+        if b == 'train_station': L['station'].append((g, t.get('name', '')))   # a railway station's building, named or not (paths' rail joins)
         if 'building:part' in t: L['part'].append((g, dict((x.k, x.v) for x in t)))
         elif b and 'name' in t: L['named_building'].append((g, t['name'], b, t.get('height', ''), t.get('wikidata', '')))
         if poi:

@@ -160,12 +160,15 @@ const HEADROOM = 1.6, STATION_HEADROOM = 3.5;
 export const MIN_GAP = [1.6, 3, 6, 3];
 /** byte 6's mark for a stop (a tram's or a bus's), and how many smallest gaps apart the places on its way out are */
 const STOP = 2, STOP_SPACING = 2;
+/** Metres: the furthest left of a link's line riders off the road keep (a quarter of 6 m) */
+const RIDE_LAT = 1.5;
 /** Where across a link a stream's people keep: `lat` metres to their left of its middle, spread evenly over `spread` metres
  *  about that. Walkers keep to the left of the middle by a quarter of the width (on a mall, a crossing or anything 6 m wide
  *  or more, nearer the middle and over more of it); riders in traffic on the line itself (the bake lays a riding link along
- *  the carriageway's left edge), or a little left of it where the link is two-way. */
+ *  the carriageway's left edge), or a little left of it where the link is two-way; riders off the road a quarter of the width
+ *  left of the line, but no further than on a link 6 m wide (RIDE_LAT), since a path across a plaza takes the plaza's room. */
 export function band(kind: PathKind, width: number, mode: Mode, oneway: boolean): { lat: number; spread: number } {
-  if (mode === 'ride') return kind === 'street' || kind === 'lane' ? { lat: oneway ? 0 : 1, spread: 0.5 } : { lat: width * 0.25, spread: Math.min(0.5, width * 0.2) };
+  if (mode === 'ride') return kind === 'street' || kind === 'lane' ? { lat: oneway ? 0 : 1, spread: 0.5 } : { lat: Math.min(width * 0.25, RIDE_LAT), spread: Math.min(0.5, width * 0.2) };
   return kind === 'mall' || kind === 'crossing' || width >= 6 ? { lat: width * 0.12, spread: width * 0.7 } : { lat: width * 0.25, spread: width * 0.4 };
 }
 /** A link-direction expected to hold this many people at its busiest gets two walking (or riding) speeds, so that people pass. */
@@ -440,7 +443,8 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   const noun = title.toLowerCase().replace(/,.*$/, ''); // "Street, ridden in traffic" is "this street" in a sentence
   const lines: string[] = [], about: string[] = [], more: string[] = [];
   about.push(L.mapped === 2 ? 'Mapped in OpenStreetMap' : L.mapped === 1 ? 'From a tag on the street in OpenStreetMap' : 'Not mapped: drawn along the street by this map');
-  if (L.width) about.push(`${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
+  // a width may be mapped or the room a forecourt gives a path across it, and a tile cannot say which: it is the width drawn
+  if (L.width) about.push(`${L.mapped ? 'drawn ' : ''}${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
   if (Math.abs(L.grade) >= 4) about.push(`${Math.abs(L.grade)}% grade`);
   lines.push(about.join(', ') + '.');
   let basis: Basis = 'representative', unchecked = false;

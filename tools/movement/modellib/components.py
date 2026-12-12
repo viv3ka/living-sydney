@@ -48,7 +48,8 @@ VISITORS_BY_KIND = {'attraction': 10000, 'museum': 20000, 'gallery': 5000, 'view
 VISITOR_WALKS = 2.0             # walks a visit: to the place and away from it (an assumption); a weekday is a year's 365th
 NEAREST_PATHS = 100.0           # per km: a walk for its own sake goes to the nearest of those paths (one 10 m further weighs e times less)
 # The walks about a centre (decision 9): one walk a day, at scale one, for each person present a weekday, who is one of a cell's
-# jobs, one of the people its stops set down, or one of the visits its shops and places to eat take (the survey's trips to shop
+# jobs, one of the people set down by a train, tram or bus whose walk from the stop ends there (round sixteen), or one of the
+# visits its shops and places to eat take (the survey's trips to shop
 # a person times the box's residents, over the box's shops and places to eat: shop_visits). The decay and reach are the walks
 # between shops' (Sevtsuk et al. 2021: amenities to amenities).
 
@@ -228,7 +229,7 @@ def components(city, root=N.ROOT):
     out.append(Comp('walk.centre', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
                     balanced=True, indoor=True, part='fit',
                     why="the walks about a centre between one thing and the next (shop to shop, office to food, stop to door), which a household "
-                        "survey records too few of: one a day for each person present a weekday (a cell's jobs, the people its stops set down, "
+                        "survey records too few of: one a day for each person present a weekday (a cell's jobs, the people set down whose walk from the stop ends there, "
                         "the visits its shops and places to eat take by the survey's trips to shop), to the places to go round it (shops and "
                         "places to eat by those visits, a place to eat by its seats where the City of Melbourne counts them; a place visitors go "
                         "draws by walk.visitors alone, a visit laid once), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted, where the counts "
@@ -236,8 +237,8 @@ def components(city, root=N.ROOT):
     out.append(Comp('walk.centre.one', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
                     balanced=True, indoor=True, part='one',
                     why="the walks about a centre laid at one walk a person present, the stated assumption, where fewer people are present "
-                        "within 800 m than at the counted streets (decision 10): all of a cell's walks at or below the least of the fit's sites, "
-                        "none at or above their lower quartile, between the two in a straight line against the logarithm of the people present "
+                        "within 800 m than at the counted streets (decision 10): all of a cell's walks at or below the least of the fit's places, "
+                        "none at or above their lower quartile (a log-normal's), between the two in a straight line against the logarithm of the people present "
                         "(Inputs.centre_share)"))
     out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
                     weather='recreation', daylight=0.5, res=100, origin='visitors',
