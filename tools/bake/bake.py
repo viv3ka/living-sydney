@@ -627,11 +627,22 @@ HTREE = STRtree([g for _, g in HOODS])
 I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if C.I3S else {}
 # hand-built models join the official model with the style and tint they are built in, their triangles shared out by tile so
 # each tile hides the footprints under its own part (a bridge spans several)
-for e in (C.MODELS() if hasattr(C, 'MODELS') else []):
+def join_model(e):
     v_, f_ = e[2], e[3]; k_ = np.floor(v_[f_].mean(1)[:, :2] / TILE).astype(int)
     for key in np.unique(k_, axis=0):
         u_, inv_ = np.unique(f_[(k_ == key).all(1)], return_inverse=True)
         I3S.setdefault((int(key[0]), int(key[1])), []).append((e[0], e[1], v_[u_], inv_.reshape(-1, 3).astype('i4'), *e[4:]))
+for e in (C.MODELS() if hasattr(C, 'MODELS') else []): join_model(e)
+# rotundas and bandstands in parks, built from their mapped outlines (rotunda.py); each hides the block Overture drew there
+import rotunda
+_n = 0
+for oid, nm, ll in (rotunda.find(f'{GEO}/osm/city.osm.pbf') if os.path.exists(f'{GEO}/osm/city.osm.pbf') else []):
+    x_, n_ = fwd(ll[:, 0], ll[:, 1])
+    if not (X0 < x_.mean() < X1 and N0 < n_.mean() < N1): continue
+    zg_ = height(x_, n_); es = rotunda.models(oid, nm, np.column_stack([x_, n_]), float(zg_.min()), float(zg_.max()))
+    for e in es: join_model(e)
+    _n += bool(es)
+log('rotundas', _n)
 CB = []   # polygons that give a building's top above ground
 if C.HEIGHT_POLYS:
     hf_, hk_ = C.HEIGHT_POLYS
