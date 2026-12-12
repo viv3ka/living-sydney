@@ -496,6 +496,7 @@ In c46dea4, k also prices edges, at 1 + k × weight.
 | Melbourne, k 0, seed 2 | 91 (105) of 121 | 0.958 | 0.967 | 0.821 | centre, 2.79 |
 | Melbourne, k 0.5 | 88 (104) of 121 | 0.947 | 0.963 | 0.822 | centre, 2.78 |
 | Melbourne, k 1 | 88 (104) of 121 | 0.948 | 0.957 | 0.828 | centre, 2.78 |
+| Melbourne, g 0.5 | 47 (67) of 123 | 0.391 | 1.928 | 0.622 | laid, no centre |
 | Melbourne, g 1 | 43 (68) of 123 | 0.411 | 2.357 | 0.542 | laid, no centre |
 | Sydney, k 0 | 82 (101) of 114 | 1.121 | 0.874 | 0.881 | centre, 1.20 |
 | Sydney, k 0, seed 2 | 83 (101) of 115 | 1.123 | 0.900 | 0.878 | centre, 1.21 |
@@ -504,8 +505,8 @@ In c46dea4, k also prices edges, at 1 + k × weight.
 | Sydney, g 0.5 | 68 (95) of 114 | 1.061 | 1.112 | 0.842 | centre, 2.78 |
 | Sydney, g 1 | 43 (66) of 114 | 0.411 | 2.063 | 0.763 | laid, no centre |
 
-At g 1 the walks about a centre fail the fit's test in both cities, and the fit falls back to the model as laid. In
-Melbourne the walked paths move too, so two sites pass from apart into the fit.
+The walks about a centre fail the fit's test at g 1 in both cities, and at g 0.5 in Melbourne; the fit then falls back
+to the model as laid. In Melbourne the walked paths move too, so two sites pass from apart into the fit.
 
 ### The counters by the road beside
 
@@ -537,6 +538,7 @@ The model at the fit's scales, before any count corrects it. N measured 350,797 
 | Sydney, g 0.5 | 13,636 | 75,760 | 430,074 | 519,994 | 6.74% |
 | Melbourne, k 0 | 7,547 | 15,153 | 225,777 | 248,682 | 4.83% |
 | Melbourne, k 1 | 1,467 | 15,281 | 228,733 | 245,680 | 4.81% |
+| Melbourne, g 0.5 | 1,810 | 11,743 | 137,810 | 151,502 | 5.07% of 2,990,193 |
 | Melbourne, g 1 | 1,262 | 12,303 | 147,571 | 161,281 | 5.43% of 2,972,004 |
 
 ### The three pairs
@@ -568,14 +570,13 @@ each link a line crosses (`ana48-<city>.out`).
   Melbourne, one site and 0.026 in Sydney. k mends Sydney's five tied counters and takes three-quarters of the walkers
   off main roads' edges, but it moves walkers from tied footpaths to untied ones on the same road. No value is chosen: k
   stays 0, and the sites never shown stay unread.
-- **Reaching every kerb footpath at full weight is too blunt.** At k 1 the walks about a centre, the component that
-  carries the centres' footpaths, fail the fit in both cities. At 0.5, Sydney's centre scale rises from 1.2 to 2.78 to
-  make up the loss, and its service roads gain two-thirds (257,078 to 430,074 people-km). Walkers leave the main streets
-  for laneways and service roads, which in these runs cost no more than their metres.
+- **Reaching every kerb footpath at full weight is too blunt.** The walks about a centre, the component that carries
+  the centres' footpaths, fail the fit at k 1 in both cities and at 0.5 in Melbourne. At 0.5, Sydney's centre scale
+  rises from 1.2 to 2.78 to make up the loss, and its service roads gain two-thirds (257,078 to 430,074 people-km).
+  Walkers leave the main streets for laneways and service roads, which in these runs cost no more than their metres.
 - **For `city17`:** the edge price (m) must come with k, so that laneways and service roads are no free way round. k
   smaller, 0.1 to 0.5. The set-back fade rather than all or nothing within 20 m. The plan: m 1 (N's prices) and k at 0.1,
   0.25 and 0.5, against k = m = 0 on the same network, then seed 2 for the value chosen.
-- **Still running:** Melbourne's variant at 0.5.
 - **Later:**
   - Night: a second walking graph for the hours after dark, with lit from byte 1, bit 3.
   - Purpose: the walks for their own sake routed on a graph that favours parks and the foreshore.
