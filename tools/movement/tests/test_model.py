@@ -6942,7 +6942,8 @@ class WalkingBesideARoad(unittest.TestCase):
         net = net_of([(0, 0), (100, 0), (200, 0), (300, 0), (400, 0), (500, 0), (600, 0), (700, 0)],
                      [(i, i + 1) for i in range(len(kinds))], kinds=kinds, beside=beside)
         net.d[:, 5] = np.int8(grade).view(np.uint8)
-        with unittest.mock.patch.object(A, 'WALK_BESIDE', k): return net, A.walk_costs(net, 'tobler')
+        with unittest.mock.patch.object(A, 'WALK_BESIDE', k), unittest.mock.patch.object(A, 'WALK_EDGE_SCALE', 0.0):
+            return net, A.walk_costs(net, 'tobler')
 
     def test_none_leaves_the_costs(self):
         kinds = ['footpath', 'footpath', 'street', 'path', 'crossing']; bes = [2, 5, 2, None, 2]
@@ -6980,7 +6981,7 @@ class WalkingBesideARoad(unittest.TestCase):
         net = net_of(xy, ends, kinds=kinds, beside=bes)
         from scipy.sparse.csgraph import dijkstra
         def way(k):
-            with unittest.mock.patch.object(A, 'WALK_BESIDE', k): G = A.Graph(net, 'walk')
+            with unittest.mock.patch.object(A, 'WALK_BESIDE', k), unittest.mock.patch.object(A, 'WALK_EDGE_SCALE', 0.0): G = A.Graph(net, 'walk')
             M = coo_matrix((G.cost, (G.src, G.dst)), shape=(G.n, G.n)).tocsr()
             _, pred = dijkstra(M, indices=0, return_predecessors=True)
             out, v = [], 3
@@ -7075,6 +7076,17 @@ class WalkingCost(unittest.TestCase):
             again = N.load('test', root=d, city_path=d, procs=1)          # and of its cache
             np.testing.assert_array_equal(again.f, net.f); self.assertEqual(again.version, net.version)
         finally: shutil.rmtree(d, ignore_errors=True)
+
+    def test_the_values_the_counts_chose(self):
+        # walk49 on city18: N's prices as they stand (m 1) cost neither city's fit and take two-thirds of the walking off the
+        # carriageways; k from 0.1 up costs Melbourne's fit, and ties Sydney's at 0.1, so it stays 0
+        self.assertEqual((A.WALK_EDGE_SCALE, A.WALK_BESIDE), (1.0, 0.0))
+        net = self.net(['street', 'footpath'], [5, 2])
+        fw, _ = A.walk_costs(net, 'tobler')
+        np.testing.assert_allclose(fw, [100 * A.WALK_EDGE[5], 100], rtol=1e-6)
+        from modellib import params as Pm
+        c = Pm.choices()
+        self.assertIn('city18', c['walkEdge']['why']); self.assertIn('city18', c['walkBeside']['why'])
 
     def test_the_choices_are_recorded(self):
         from modellib import params as Pm

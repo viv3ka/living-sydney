@@ -195,7 +195,8 @@ RIDE_STREET = {0: 2.0, 1: 2.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.0, 6: 1.0}   # by th
 # is fitted to the counts; the weights by class, the share of a main road's traffic each class carries, and the fade with
 # the set-back are ASSUMED. class (osm_extract.ROAD) -> weight; the classes not named weigh 0.
 WALK_BESIDE_WEIGHT = {0: 1.0, 1: 1.0, 2: 1.0, 3: 0.6, 4: 0.3}
-WALK_BESIDE = 0.0                          # k: 0 leaves a walk's cost its metres and slope
+WALK_BESIDE = 0.0                          # k: 0 leaves a walk's cost its metres and slope; on city18 (walk49) k from 0.1 up
+                                           # cost Melbourne's fit at the counts and at best tied Sydney's, so it stays 0
 WALK_SETBACK_M = 10.0                      # the factor fades as exp(-set-back / this) where section f gives the set-back
 
 # Walking along a carriageway's edge (kinds street and lane), priced by its road: N's measure of 12 December 2026 (a47a3aa,
@@ -203,11 +204,13 @@ WALK_SETBACK_M = 10.0                      # the factor fades as exp(-set-back /
 # metres. N's prices, a starting point to tune: a shared zone x1.2, a service road x1.3, a residential street x1.5, a
 # tertiary road or busier x2.5. A road at 10 km/h or less (section f's speed) is a shared zone; an edge whose road is not
 # known takes a service road's price. ASSUMED, as N's judgement; WALK_EDGE_SCALE m takes 1 + m (price - 1), 0 leaving an
-# edge its metres. A laneway is a service road here: the tile does not say which are lanes.
+# edge its metres. A laneway is a service road here: the tile does not say which are lanes. On city18 (walk49, 13 December
+# 2026) m 1, N's prices as they stand, kept each city's fit at the counts (Sydney 82 of 114 sites within a factor of two
+# on both seeds, Melbourne 90 of 121 against 88) and took two-thirds of the walking off the carriageways, so m is 1.
 WALK_EDGE = {0: 2.5, 1: 2.5, 2: 2.5, 3: 2.5, 4: 2.5, 5: 1.5, 6: 1.3}
 WALK_EDGE_SLOW = (10, 1.2)                 # (km/h or less, price)
 WALK_EDGE_UNKNOWN = 1.3
-WALK_EDGE_SCALE = 0.0
+WALK_EDGE_SCALE = 1.0
 
 
 def edges(net):

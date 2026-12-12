@@ -37,13 +37,16 @@ def choices(ends_at_doors=False):
                               'set-back, so walkers keep to a path set back where one runs near; Basu and Sevtsuk 2022 (read through Itoh 2023\'s translation of their '
                               'tables) find the cost of an arterial alongside insignificant in Boston and about 60 m of walking for each thousand vehicles a day, '
                               'or each 10 mph, in San Francisco, so k is fitted to the counts; the weights by class (the share of a main road\'s traffic each class '
-                              'carries) and the fade are assumed',
+                              'carries) and the fade are assumed; on city18 (walk49) k from 0.1 up costs Melbourne\'s fit at the counts (84 of 121 '
+                              'sites within a factor of two at 0.1, against 90) and at best ties Sydney\'s, so k is 0',
                               f'{M}/assign.py (WALK_BESIDE, WALK_BESIDE_WEIGHT, WALK_SETBACK_M, beside_factor)', unit='k; a weight a class of carriageway; m'),
         'walkEdge': assumed({'scale': A.WALK_EDGE_SCALE, 'byClass': {str(k): v for k, v in sorted(A.WALK_EDGE.items())},
                              'sharedZone': {'atOrUnderKmH': A.WALK_EDGE_SLOW[0], 'price': A.WALK_EDGE_SLOW[1]}, 'roadUnknown': A.WALK_EDGE_UNKNOWN},
                             'a metre walked along a carriageway\'s edge costs 1 + m (price - 1), the price by its road: workstream N\'s judgement of '
                             '12 December 2026 (a shared zone 1.2, a service road 1.3, a residential street 1.5, a tertiary road or busier 2.5), taken as '
-                            'assumed; m is fitted to the counts',
+                            'assumed; on city18 (walk49) m 1, the prices as they stand, keeps each city\'s fit at the counts (Sydney 82 of 114 '
+                            'sites within a factor of two on both seeds, Melbourne 90 of 121 against 88) and takes two-thirds of the walking off '
+                            'the carriageways, so m is 1',
                             f'{M}/assign.py (WALK_EDGE, WALK_EDGE_SLOW, WALK_EDGE_UNKNOWN, WALK_EDGE_SCALE, edge_price)', unit='m; a factor on a metre'),
         'twinsCarry': assumed(list(A.KIND_ORDER), 'of two links joining one pair of nodes at exactly one cost, one piece drawn twice, the walkers and riders go along the more particular kind, a crossing before the footpath that repeats it and a footpath before the street\'s edge under it, then along the link of the least key, one order both ways; a count on either twin is set against the twin that carries; the order is assumed',
                               f'{M}/assign.py (KIND_ORDER, Graph.carried_by), counts.py (carriers)', note='first carries'),
