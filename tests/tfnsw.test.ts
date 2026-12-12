@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUS_COLOR, busBody, busLine, emptySchedule, fleetName, kindOf, lineName, readVehicles, stopName, type Mode, type Route, type Vehicle } from '../server/src/adapters/transit/_tfnsw.ts';
 import { vehicleEntity } from '../server/src/adapters/transit/tfnsw-vehicles.ts';
 import { severity } from '../server/src/adapters/transit/tfnsw-alerts.ts';
-import { clip } from '../server/src/adapters/transit/_shapes.ts';
+import { clip, laid, nearAny, unkink } from '../server/src/adapters/transit/_shapes.ts';
 import { MOVING, RAIL, type Entity } from '../shared/model.ts';
 import { CITY } from '../shared/city.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
@@ -140,5 +140,35 @@ describe.runIf(NSW)('TfNSW shapes', () => {
     const runs = clip([[south - 1, mid], [south + 0.1, mid], [south + 0.2, mid], [north + 1, mid], [north - 0.1, mid], [north - 0.2, mid]]);
     expect(runs).toHaveLength(2);
     expect(runs.map((r) => r.length)).toEqual([2, 2]);
+  });
+});
+
+describe('each direction on its own track', () => {
+  // a 2 km track running north, and its pair 3.4 m to the west (37e-6 degrees of longitude here)
+  const line = (dx: number) => Array.from({ length: 50 }, (_, i) => [-33.9 + i * 4e-4, 151.2 + dx] as [number, number]);
+  const up = line(0), down = line(-37e-6).reverse(), same = [...up].reverse();
+  it('keeps both directions where the timetable lays them a few metres apart (light rail, Metro)', () => {
+    expect(laid('lightrail', [{ d: '0', path: up }, { d: '1', path: down }], 70).map((a) => a.dir)).toEqual([0, 1]);
+  });
+  it('draws a line once where both directions share a centreline (Sydney Trains), or for ferries', () => {
+    expect(laid('suburban', [{ d: '0', path: up }, { d: '1', path: same }], 70)).toEqual([{ path: up }]);
+    expect(laid('ferry', [{ d: '0', path: up }, { d: '1', path: down }], 250)).toEqual([{ path: up }]);
+  });
+  it('draws a line once where the timetable gives no direction', () => {
+    expect(laid('lightrail', [{ d: '', path: up }, { d: '', path: down }], 70)).toEqual([{ path: up }]);
+  });
+});
+
+describe('a line passes its stops straight', () => {
+  // QVB, as TfNSW's L2 shape draws it: points 10 m apart running north, and one 2 m aside on the platform's coordinate
+  const m = 1 / 110574, e = 1 / (111320 * Math.cos((33.87 * Math.PI) / 180)), at = (x: number, y: number) => [-33.8716 + y * m, 151.207 + x * e] as [number, number];
+  const line = [at(-1.3, -18), at(-1.5, -8.1), at(-3.6, -0.3), at(-1.8, 11.9), at(-2, 21.9)], platform = at(-3.6, -0.3);
+  it('drops the step aside to the platform', () => {
+    expect(unkink(line, nearAny([platform]))).toEqual([line[0], line[1], line[3], line[4]]);
+  });
+  it('keeps a point on a platform that lies on the line, and a curve away from any platform', () => {
+    const straight = [at(0, -10), at(0, 0), at(0, 10)];
+    expect(unkink(straight, nearAny([at(0, 0)]))).toEqual(straight);
+    expect(unkink(line, nearAny([at(50, 50)]))).toEqual(line);
   });
 });

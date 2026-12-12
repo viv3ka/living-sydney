@@ -111,7 +111,8 @@ for s in json.load(open(SHAPES)):
             d1, d2 = q[k] - q[k - 1], q[k + 1] - q[k]
             if fl[k] == fl[k - 1] == fl[k + 1] and k % 4 and abs(d1[0] * d2[1] - d1[1] * d2[0]) < 1.2 and abs(d1[2] - d2[2]) < .15: keep[k] = False
         q, fl = q[keep], fl[keep]
-    R = out.setdefault(s['route'], dict(color=s['color'], name=s['name'], type=typ, lines=[])); R['lines'].append([round(float(v), 1) for r in zip(q[:, 0], -q[:, 1], q[:, 2], fl) for v in r])
+    # dirs: each line's direction_id (its trips run along it in order), or -1 for a line drawn once for both directions
+    R = out.setdefault(s['route'], dict(color=s['color'], name=s['name'], type=typ, lines=[], dirs=[])); R['lines'].append([round(float(v), 1) for r in zip(q[:, 0], -q[:, 1], q[:, 2], fl) for v in r]); R['dirs'].append(int(s.get('dir', -1)))
 BR = [g for g, c, link, br, tn, *_ in L['road'] if br and not tn and c <= 5]; BT = STRtree(BR)
 # Bus routes from the city's GTFS, if the bake has one: MBTA's typical route patterns, or else each route and direction's busiest shapes
 GZ = GEO + '/misc/gtfs.zip'; z = zipfile.ZipFile(GZ) if os.path.exists(GZ) else None; rd = lambda f: csv.DictReader(io.TextIOWrapper(z.open(f), 'utf-8-sig'))
