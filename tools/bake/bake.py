@@ -116,15 +116,8 @@ ar_tree = STRtree([a[0] for a in AREAS])
 log('areas', len(AREAS))
 
 # ------------------------------------------------------------------ roads
-WIDTH = {0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.4, 5: 3.2, 6: 3.0, 7: 3.0, 8: 2.0, 9: 2.4}
-DEFL = {0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1}
-def lanes(s, d):
-    try: return max(1, min(8, int(float(s.split(';')[0]))))
-    except Exception: return d
+from roadwidth import WIDTH, DEFL, lanes, width_tag, carriageway   # the carriageway's width, shared with shapes.py
 def key(c): return (round(c[0] * 4), round(c[1] * 4))
-def width_tag(v):
-    try: return float(re.sub(r'\s*m$', '', v.strip()))
-    except Exception: return None
 ROADS = []; JROADS = []; CROSS_DIR = {}
 for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L['road']:
     x = more[0] if more else {}
@@ -132,18 +125,7 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L[
         e = shapely.get_coordinates(g); u = e[-1] - e[0]; nu = math.hypot(*u)
         if nu > 0.5: CROSS_DIR.update({key(q): u / nu for q in e})
     if tn: continue
-    one = ow in ('yes', '1', '-1')
-    d = 1 if link else (DEFL[c] if (not one or c in (0,)) else max(1, DEFL[c] - (1 if c > 3 else 0)))
-    n = lanes(ln, d); w = n * WIDTH[c]
-    if c == 5: w = max(w, 5.0 if one else 7.2) ; w += 1.8 if not one else 2.2
-    if c in (2, 3, 4) and not link: w += 1.5
-    if c == 0 or c == 1: w += 2.2
-    if c == 6: w = 3.2 if svc in ('driveway', 'parking_aisle', 'alley', 'drive-through') else 4.4
-    if c == 8: w = 2.4 if hw in ('cycleway',) else 1.8
-    if c == 7: w = 5
-    # the carriageway's width where OpenStreetMap has it (kerb to kerb), unless it is not a carriageway's
-    wt = width_tag(x.get('width', ''))
-    if c <= 5 and wt and max(3.0, n * 2.5) <= wt <= 40: w = wt
+    w, one, n = carriageway(c, link, ln, ow, svc, hw, x)
     mat = {0: 'highway', 1: 'highway', 2: 'avenue', 3: 'avenue', 4: 'street', 5: 'street', 6: 'service', 7: 'plaza', 8: 'footpath', 9: 'footpath'}[c]
     if hw == 'busway': mat = 'busway'
     try: lyr = int(float(ly))
