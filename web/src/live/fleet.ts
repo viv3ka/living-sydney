@@ -9,6 +9,9 @@ import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 
 export class Path {
   s: Float32Array; len: number; n: number;
+  /** A bus line's kerbside lane: at each point, how far left of the line it lies (shapes.json's kerb), or none. */
+  kerb: Float32Array | null = null;
+  kerbAt(s: number) { const k = this.kerb; if (!k) return -1; let a = 0, b = this.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.s[m] <= s) a = m; else b = m; } const L = this.s[b] - this.s[a] || 1, t = Math.min(1, Math.max(0, (s - this.s[a]) / L)); return k[a] + (k[b] - k[a]) * t; }
   constructor(public p: Float32Array, public dir = -1, public closed = false) { this.n = p.length / 4; this.s = new Float32Array(this.n); for (let i = 1; i < this.n; i++) this.s[i] = this.s[i - 1] + Math.hypot(p[i * 4] - p[i * 4 - 4], p[i * 4 + 1] - p[i * 4 - 3]); this.len = this.s[this.n - 1]; }
   at(s: number, o: { x: number; y: number; z: number; tx: number; tz: number; u: number }) {
     s = Math.min(this.len, Math.max(0, s)); let a = 0, b = this.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.s[m] <= s) a = m; else b = m; }
@@ -40,7 +43,7 @@ export class Fleet {
     const d = await (await fetch('city/shapes.json?v=' + this.en.city.version)).json();
     // dirs: the timetable direction whose trips run along each line, in its order (-1, or no dirs from an older bake: both ways)
     for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[], i: number) => new Path(Float32Array.from(l), r.dirs?.[i] ?? -1)) };
-    for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[]) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } return new Path(p, l[0]); });
+    for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[], j: number) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } const P = new Path(p, l[0]), k = d.kerb?.[id]?.[j]; if (k?.length === n) P.kerb = Float32Array.from(k, (v: number) => v / 10); return P; });
     this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
   }
   /** Route ribbons: quiet on the surface, dashed and x-rayed where they run underground. */
@@ -74,6 +77,9 @@ export class Fleet {
    *  each runs half that to the left; a line drawn for one direction is its track already. Drawn larger than life (scaleOf), two
    *  vehicles stand apart by as much more as they are wider, so they pass each other rather than through. Ferries share a course. */
   keepLeft(t: Track, sc: number) {
+    // a bus keeps to the kerbside lane of the road (shapes.json's kerb; half a lane where an older city has none), and drawn larger
+    // than life, half its width or more, so it passes the other way's
+    if (t.path && t.kind === 'bus' && this.bus[String(t.e.props.route)]) { const k = t.path.kerbAt(t.s); return Math.max(k < 0 ? 1.8 : k, 1.4 * sc); }
     if (!t.path || t.kind === 'ferry' || t.kind === 'silverline' || !this.rail[String(t.e.props.route)]) return 0;
     const h = t.kind === 'lightrail' || t.kind === 'tram' || t.kind === 'subway' ? 1.8 : 2;
     return t.path.dir >= 0 ? h * (sc - 1) : h * sc;

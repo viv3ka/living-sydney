@@ -4,6 +4,7 @@ from shapely import STRtree
 from scipy import ndimage
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
+from roadwidth import carriageway
 GEO, SHAPES, OUT = sys.argv[1:4]
 L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb')); rails = L['rail']; roads = [r for r in L['road'] if r[3] or r[4]]
 _h = gzip.open(OUT + '/height.bin.gz').read()
@@ -114,6 +115,19 @@ for s in json.load(open(SHAPES)):
     # dirs: each line's direction_id (its trips run along it in order), or -1 for a line drawn once for both directions
     R = out.setdefault(s['route'], dict(color=s['color'], name=s['name'], type=typ, lines=[], dirs=[])); R['lines'].append([round(float(v), 1) for r in zip(q[:, 0], -q[:, 1], q[:, 2], fl) for v in r]); R['dirs'].append(int(s.get('dir', -1)))
 BR = [g for g, c, link, br, tn, *_ in L['road'] if br and not tn and c <= 5]; BT = STRtree(BR)
+# Where a bus keeps: Australians drive on the left, and a bus in the kerbside lane. A route's shape runs down the road's middle,
+# both directions along one line, so each point carries how far left of it the kerbside lane's middle lies on the road there, as
+# the ground draws it (roadwidth.py): half the carriageway less 1.7 m, at least 1.6 m. The client sets the bus that far to the left
+# of its way. Busways, tunnels and bridges count; paths and plazas do not.
+def _cw(r):   # a road's (geometry, width, ...), from as many of osm_extract.py's fields as the layer has
+    g, c, link = r[:3]; f = lambda i: r[i] if len(r) > i else ''
+    return (g, *carriageway(c, link, f(7), f(8), f(9), f(12), r[15] if len(r) > 15 and isinstance(r[15], dict) else {}))
+DR = [_cw(r) for r in L['road'] if r[1] <= 6 or (len(r) > 12 and r[12] == 'busway')]
+DT = STRtree([d[0] for d in DR])
+def kerb(p):
+    k = np.full(len(p), 1.8); i, d = DT.query_nearest(shapely.points(p), max_distance=12, return_distance=True, all_matches=False)
+    for (j, r) in i.T: k[j] = min(15, max(1.6, DR[r][1] / 2 - 1.7))
+    return ndimage.median_filter(k, 5, mode='nearest')
 # Bus routes from the city's GTFS, if the bake has one: MBTA's typical route patterns, or else each route and direction's busiest shapes
 GZ = GEO + '/misc/gtfs.zip'; z = zipfile.ZipFile(GZ) if os.path.exists(GZ) else None; rd = lambda f: csv.DictReader(io.TextIOWrapper(z.open(f), 'utf-8-sig'))
 BUS = {'3', '700', '701', '702', '704', '714', '715'}   # bus and the extended bus types, not school services (712)
@@ -131,7 +145,7 @@ elif z:
 pts = collections.defaultdict(list)
 for r in (rd('shapes.txt') if z else []):
     if r['shape_id'] in sh: pts[r['shape_id']].append((int(r['shape_pt_sequence']), float(r['shape_pt_lon']), float(r['shape_pt_lat'])))
-bus = {}; seen = collections.defaultdict(list); XE, NE = GX0 + (GW - 1) * CELL, GN0 + (GH - 1) * CELL
+bus = {}; busk = {}; seen = collections.defaultdict(list); XE, NE = GX0 + (GW - 1) * CELL, GN0 + (GH - 1) * CELL
 for sid, v in pts.items():
     a = np.array(sorted(v)); x, n = fwd(a[:, 1], a[:, 2])
     if not ((x > GX0) & (x < XE) & (n > GN0) & (n < NE)).any(): continue   # a route elsewhere in the state
@@ -147,7 +161,8 @@ for sid, v in pts.items():
         yy, on = on_decks(p, on, height(p[:, 0], p[:, 1]) + ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 50), 3)); yy += .3; vs = [(shapely.line_locate_point(g, shapely.points(c)), c, -1) for c in shapely.get_coordinates(g)] + [(ds[i], p[i], yy[i]) for i in np.where(on)[0]]; vs.sort(key=lambda v: v[0]); L_ = []
         for sd, c, y in vs:
             j = int(round(sd / g.length * (m - 1))); y = y if y >= 0 else (yy[j] if on[j] else -1); L_ += [int(round(c[0])), int(round(-c[1])), round(float(y), 1) if y >= 0 else -1]
-        bus.setdefault(rid, []).append([int(d)] + L_)
+        bus.setdefault(rid, []).append([int(d)] + L_); busk.setdefault(rid, []).append([int(round(v * 10)) for v in kerb(np.array(L_).reshape(-1, 3)[:, :2] * [1, -1])])
 # the bus routes by id: a shape several routes share gives them in a set's order, which changes from run to run
-bus = dict(sorted(bus.items()))
-json.dump(dict(rail=out, bus=bus), open(OUT + '/shapes.json', 'w'), separators=(',', ':')); print(len(out), len(bus), sum(len(b) for v in bus.values() for b in v))
+bus = dict(sorted(bus.items())); busk = {k: busk[k] for k in bus}
+# kerb: for each bus line, at each of its points, the kerbside lane's distance left of the line, in tenths of a metre
+json.dump(dict(rail=out, bus=bus, kerb=busk), open(OUT + '/shapes.json', 'w'), separators=(',', ':')); print(len(out), len(bus), sum(len(b) for v in bus.values() for b in v))
