@@ -12,7 +12,8 @@ import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
 import { loadAdapters, loadRegistry } from './core/load.ts';
-import { DIST, PUBLIC, dataDir } from './core/paths.ts';
+import { BAKED, DIST, PUBLIC, dataDir } from './core/paths.ts';
+import { Bakes, Records, summary } from './geowiki/records.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
@@ -40,6 +41,10 @@ const startPolling = () => runners.sort((a, b) => a.adapter.intervalMs - b.adapt
 for (const a of adapters) if (!registry.some((r) => r.id === a.id)) console.warn(`adapter ${a.id} has no registry record`);
 
 const intel = new Intelligence(store, db);
+// geowiki records, and the alternative bakes of the city made from them (docs/geowiki-tool/RECORDS.md). Posting is off unless
+// RECORDS_POST=1: who may post, and how a post is looked at, are not settled.
+const records = new Records(process.env.RECORDS_DIR || join(DATA, 'records'), CITY.id), bakes = new Bakes(join(PUBLIC, 'bakes'), BAKED);
+const POSTING = process.env.RECORDS_POST === '1';
 const present = presentHour(store, db); // the env reading `movement` (server/src/movement/hour.ts, workstream L)
 const seen = new Map<string, string>();
 const safe = (name: string, fn: () => void) => () => { try { fn(); } catch (e) { console.error(`${name}:`, e); } };
@@ -92,12 +97,15 @@ function index(req: IncomingMessage, res: ServerResponse) {
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400).end(); return; }
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
-  const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
+  // an alternative bake's files, bake/<id>/city/..., are its own where it has them and the base city's otherwise
+  const bk = /^bake\/([0-9a-f]{10})\/city\/(.+)$/.exec(rel.replaceAll('\\', '/'));
+  const city = rel.startsWith('city/') || bk !== null, key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
   if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
-  for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
-    const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
+  const root = city ? PUB : DIST, meta = rel === 'city/meta.json' || bk?.[2] === 'meta.json';
+  for (const f of bk ? bakes.where(bk[1], bk[2]) ?? [] : [join(root, rel)]) for (const enc of ['gzip', ''] as const) {
+    const p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
     const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
-    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
+    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : meta ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
     if (!enc && /\.(js|css|svg|json|webmanifest)$/.test(f) && st.size < 3e6 && /\bbr\b/.test(String(req.headers['accept-encoding'] ?? ''))) { let b = brs.get(p); if (!b) brs.set(p, (b = brotliCompressSync(readFileSync(p), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))); res.writeHead(200, { ...head, 'content-encoding': 'br', vary: 'accept-encoding', 'content-length': String(b.length) }); res.end(req.method === 'HEAD' ? undefined : b); return; }
     // video needs ranges for Safari
@@ -125,8 +133,16 @@ const num = (v: string | null, d: number) => { const n = Number(v); return v && 
 async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
   const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' ? 'lookup' : 'api';
-  if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
+  if (P !== '/api/health' && !allow(key, req.method === 'POST' ? 'lookup' : cls)) return tooMany(res);
+  if (P === '/api/records' && req.method === 'POST') {
+    if (!POSTING) return send(req, res, { error: 'posting records is off on this server' }, 403);
+    let doc: unknown; try { doc = JSON.parse(await readBody(req, 32768)); } catch { return send(req, res, { error: 'a record is a JSON object of at most 32 KB' }, 400); }
+    const [kept, bad] = records.post(doc); return kept ? send(req, res, kept, 201) : send(req, res, { problems: bad }, 400);
+  }
+  if (P.startsWith('/api/records/')) { const r = records.get(P.slice(13)); return r ? send(req, res, r, 200, 'public, max-age=3600') : send(req, res, { error: 'not found' }, 404); }
   switch (u.pathname) {
+    case '/api/records': { const k = q.get('kind'); return send(req, res, records.list().filter((r) => !k || r.kind === k).map(summary), 200, 'public, max-age=10'); }
+    case '/api/bakes': return send(req, res, bakes.list(), 200, 'public, max-age=10');
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
     case '/api/snapshot': { const raw = streams.snapshot().raw; return body(res, await cachedBody('snap', 2000, () => gz(raw, { level: 4 })), 'no-store'); }
     case '/api/health': {
@@ -175,6 +191,14 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   send(req, res, { error: 'not found' }, 404);
 }
 
+/** A request's body, refused past `max` bytes. */
+function readBody(req: IncomingMessage, max: number): Promise<string> {
+  return new Promise((ok, fail) => {
+    const parts: Buffer[] = []; let n = 0;
+    req.on('data', (c: Buffer) => { n += c.length; if (n > max) { fail(new Error('too large')); req.destroy(); } else parts.push(c); });
+    req.on('end', () => ok(Buffer.concat(parts).toString('utf8'))); req.on('error', fail);
+  });
+}
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);
 const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(200, { ...SECURITY, 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(b.length), 'cache-control': cache }); res.end(b); };
 
@@ -207,7 +231,7 @@ function allowedImage(url: string) {
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && u.pathname === '/api/records')) { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });

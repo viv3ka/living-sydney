@@ -45,6 +45,8 @@ prog('Finding everyone', 0.5);
 let people: People | null = null, schools: Float32Array | null = null; const withPeople = offerPeopleLayers(en.city.meta);
 const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
+// an alternative bake of the city (engine/bake.ts) says which it is
+if (en.city.meta.bake) { const b = en.city.meta.bake, n = document.createElement('div'); n.className = 'bake-note'; n.textContent = b.titles.length ? 'Proposed: ' + b.titles.join('; ') : 'With corrections not yet in the city’s own bake'; document.body.append(n); }
 // radar drape
 const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }); };
 // neighbourhood outline

@@ -9,6 +9,7 @@ import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMateria
 import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 import type { People } from './people.ts';
+import { CITY_DIR } from './bake.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
@@ -17,6 +18,8 @@ export interface CityMeta {
   /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
+  /** an alternative bake's: its id, base pin, records and the proposals' titles (engine/bake.ts) */
+  bake?: { id: string; base: string; records: string[]; titles: string[] };
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
@@ -65,7 +68,7 @@ export class City {
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
   }
   async init(onProgress: (s: string) => void) {
-    this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
+    this.meta = await (await fetch(CITY_DIR + 'meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain'); const species = loadSpecies(this.version, this.meta.trees === true);
     const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
@@ -143,7 +146,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++;
-      this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`)
+      this.decode(`${CITY_DIR}${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`)
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; });

@@ -1,0 +1,29 @@
+{
+ "city": "sydney",
+ "base": "66bff25d64",
+ "kind": "correction",
+ "junction": {
+  "name": "Macquarie Road and De Chair Avenue, Springwood",
+  "at": [150.573333, -33.702328],
+  "osm": {"node": 1834159457, "ways": [53541489, 172613215]},
+  "arms": {
+   "nw": {"street": "Macquarie Road", "bearing": 336.4},
+   "se": {"street": "Macquarie Road", "bearing": 155.5},
+   "sw": {"street": "De Chair Avenue", "bearing": 240.5}
+  }
+ },
+ "set": {
+  "nw.left": 4.76, "nw.right": 5.76, "se.left": 5.76, "se.right": 5.54,
+  "sw.bearing": 189.18, "sw.left": 3.68, "sw.right": 3.68, "sw.at": 18.38,
+  "se-sw.radius": 7.4, "sw-nw.radius": 59.93,
+  "se.island1.from": 27.7, "se.island1.to": 33.0, "se.island1.width": 1.6, "se.island1.offset": 0.1,
+  "se.island2.from": 35.5, "se.island2.to": 41.6, "se.island2.width": 1.6, "se.island2.offset": 0.1
+ },
+ "source": {
+  "what": "NSW Spatial Services imagery, Blue Mountains 10 cm, flown 2016-02-24",
+  "licence": "CC BY 4.0",
+  "attribution": "© State of New South Wales (Spatial Services)"
+ },
+ "author": "fit_junction.py, 2026-12-08",
+ "licence": null
+}

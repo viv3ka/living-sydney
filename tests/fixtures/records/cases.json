@@ -1,0 +1,704 @@
+{
+ "canonical": [
+  {
+   "value": {
+    "b": 6.0,
+    "a": [
+     0.1,
+     0.0001,
+     -2.5,
+     123456.75,
+     7
+    ],
+    "é": "line\nnext \"quoted\" ü\t",
+    "n": null,
+    "t": true
+   },
+   "is": "{\"a\":[0.1,0.0001,-2.5,123456.75,7],\"b\":6,\"n\":null,\"t\":true,\"é\":\"line\\nnext \\\"quoted\\\" ü\\t\"}"
+  }
+ ],
+ "valid": {
+  "springwood-correction.json": "17127b5e96fb",
+  "springwood-proposal.json": "65e9faebe13e"
+ },
+ "invalid": [
+  {
+   "because": "kind",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "wish",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "source.licence",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "correction",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      },
+      "se": {
+       "street": "Macquarie Road",
+       "bearing": 155.5
+      },
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      }
+     }
+    },
+    "set": {
+     "nw.left": 4.76,
+     "nw.right": 5.76,
+     "se.left": 5.76,
+     "se.right": 5.54,
+     "sw.bearing": 189.18,
+     "sw.left": 3.68,
+     "sw.right": 3.68,
+     "sw.at": 18.38,
+     "se-sw.radius": 7.4,
+     "sw-nw.radius": 59.93,
+     "se.island1.from": 27.7,
+     "se.island1.to": 33.0,
+     "se.island1.width": 1.6,
+     "se.island1.offset": 0.1,
+     "se.island2.from": 35.5,
+     "se.island2.to": 41.6,
+     "se.island2.width": 1.6,
+     "se.island2.offset": 0.1
+    },
+    "source": {
+     "what": "NSW Spatial Services imagery, Blue Mountains 10 cm, flown 2016-02-24",
+     "licence": "CC BY-NC 4.0",
+     "attribution": "© State of New South Wales (Spatial Services)"
+    },
+    "author": "fit_junction.py, 2026-12-08",
+    "licence": null
+   }
+  },
+  {
+   "because": "source.licence",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "correction",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      },
+      "se": {
+       "street": "Macquarie Road",
+       "bearing": 155.5
+      },
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      }
+     }
+    },
+    "set": {
+     "nw.left": 4.76,
+     "nw.right": 5.76,
+     "se.left": 5.76,
+     "se.right": 5.54,
+     "sw.bearing": 189.18,
+     "sw.left": 3.68,
+     "sw.right": 3.68,
+     "sw.at": 18.38,
+     "se-sw.radius": 7.4,
+     "sw-nw.radius": 59.93,
+     "se.island1.from": 27.7,
+     "se.island1.to": 33.0,
+     "se.island1.width": 1.6,
+     "se.island1.offset": 0.1,
+     "se.island2.from": 35.5,
+     "se.island2.to": 41.6,
+     "se.island2.width": 1.6,
+     "se.island2.offset": 0.1
+    },
+    "source": {
+     "what": "NSW Spatial Services imagery, Blue Mountains 10 cm, flown 2016-02-24",
+     "licence": "CC BY-ND 4.0",
+     "attribution": "© State of New South Wales (Spatial Services)"
+    },
+    "author": "fit_junction.py, 2026-12-08",
+    "licence": null
+   }
+  },
+  {
+   "because": "source:",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "correction",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      },
+      "se": {
+       "street": "Macquarie Road",
+       "bearing": 155.5
+      },
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      }
+     }
+    },
+    "set": {
+     "nw.left": 4.76,
+     "nw.right": 5.76,
+     "se.left": 5.76,
+     "se.right": 5.54,
+     "sw.bearing": 189.18,
+     "sw.left": 3.68,
+     "sw.right": 3.68,
+     "sw.at": 18.38,
+     "se-sw.radius": 7.4,
+     "sw-nw.radius": 59.93,
+     "se.island1.from": 27.7,
+     "se.island1.to": 33.0,
+     "se.island1.width": 1.6,
+     "se.island1.offset": 0.1,
+     "se.island2.from": 35.5,
+     "se.island2.to": 41.6,
+     "se.island2.width": 1.6,
+     "se.island2.offset": 0.1
+    },
+    "author": "fit_junction.py, 2026-12-08",
+    "licence": null
+   }
+  },
+  {
+   "because": "title",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "why",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "not a parameter",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6,
+     "sw.colour": 3
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "names an arm",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6,
+     "e.left": 3
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "from 0 to 100",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 600
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "from 0 to 100",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 1e-05
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "unknown field",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null,
+    "colour": "red"
+   }
+  },
+  {
+   "because": "base",
+   "record": {
+    "city": "sydney",
+    "base": "latest",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "junction.at",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.5
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  },
+  {
+   "because": "not a title",
+   "record": {
+    "city": "sydney",
+    "base": "66bff25d64",
+    "kind": "correction",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      },
+      "se": {
+       "street": "Macquarie Road",
+       "bearing": 155.5
+      },
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      }
+     }
+    },
+    "set": {
+     "nw.left": 4.76,
+     "nw.right": 5.76,
+     "se.left": 5.76,
+     "se.right": 5.54,
+     "sw.bearing": 189.18,
+     "sw.left": 3.68,
+     "sw.right": 3.68,
+     "sw.at": 18.38,
+     "se-sw.radius": 7.4,
+     "sw-nw.radius": 59.93,
+     "se.island1.from": 27.7,
+     "se.island1.to": 33.0,
+     "se.island1.width": 1.6,
+     "se.island1.offset": 0.1,
+     "se.island2.from": 35.5,
+     "se.island2.to": 41.6,
+     "se.island2.width": 1.6,
+     "se.island2.offset": 0.1
+    },
+    "source": {
+     "what": "NSW Spatial Services imagery, Blue Mountains 10 cm, flown 2016-02-24",
+     "licence": "CC BY 4.0",
+     "attribution": "© State of New South Wales (Spatial Services)"
+    },
+    "author": "fit_junction.py, 2026-12-08",
+    "licence": null,
+    "title": "x y z"
+   }
+  },
+  {
+   "because": "city: this is sydney",
+   "record": {
+    "city": "melbourne",
+    "base": "66bff25d64",
+    "kind": "proposal",
+    "junction": {
+     "name": "Macquarie Road and De Chair Avenue, Springwood",
+     "at": [
+      150.573333,
+      -33.702328
+     ],
+     "osm": {
+      "node": 1834159457,
+      "ways": [
+       53541489,
+       172613215
+      ]
+     },
+     "arms": {
+      "sw": {
+       "street": "De Chair Avenue",
+       "bearing": 240.5
+      },
+      "nw": {
+       "street": "Macquarie Road",
+       "bearing": 336.4
+      }
+     }
+    },
+    "set": {
+     "sw-nw.radius": 6
+    },
+    "title": "A tight corner into De Chair Avenue",
+    "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+    "author": "example",
+    "licence": null
+   }
+  }
+ ]
+}

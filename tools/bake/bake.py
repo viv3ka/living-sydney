@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced
+import geo as _geo, tree_hook, junctions, traced, records, layered
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -125,7 +125,7 @@ def key(c): return (round(c[0] * 4), round(c[1] * 4))
 def width_tag(v):
     try: return float(re.sub(r'\s*m$', '', v.strip()))
     except Exception: return None
-ROADS = []; JROADS = []; CROSS_DIR = {}
+ROADS = []; JROADS = []; JWAYS = []; CROSS_DIR = {}
 for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L['road']:
     x = more[0] if more else {}
     if c == 8 and x.get('footway') == 'crossing':   # which way a footway crosses the road, at each of its nodes
@@ -153,6 +153,7 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl, *more in L[
     # junctions join carriageways at ground level; a bridge's deck, a driveway and a car park's aisle are not one of them
     drive = 1 if ow in ('yes', '1', 'true') or (ow != 'no' and (x.get('junction') in ('roundabout', 'circular') or hw == 'motorway')) else -1 if ow == '-1' else 0
     JROADS.append(junctions.Road(g, w, c, drive, n, name, ok=not br and c <= 6 and svc not in ('driveway', 'parking_aisle', 'drive-through')))
+    JWAYS.append(more[1][0] if len(more) > 1 else None)   # its OpenStreetMap way, which a geowiki record may name (layered.py)
 rd_tree = STRtree([r[0] for r in ROADS])
 RAILS = [(g, k, br, tn, n, s) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
 def layer(v):
@@ -305,7 +306,13 @@ log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
 # junctions someone has traced from a photograph (traced.py) take the place of the bake's own there
-TRACES = traced.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'traces', _geo.CITY_ID), fwd)
+# (LIVING_TRACES: another folder of them, for a check that leaves one out)
+TRACES = traced.load(os.environ.get('LIVING_TRACES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'traces', _geo.CITY_ID), fwd)
+# and the geowiki records an alternative bake lays over them (LIVING_RECORDS, written by overlay.py; docs/geowiki-tool/RECORDS.md)
+RECORDED = []
+if records.for_bake():
+    TRACES, RECORDED = layered.layer(JN, TRACES, records.for_bake(), fwd, JWAYS)
+    log('records', [(r['id'], r['status']) for r in RECORDED])
 traced.apply(JN, JROADS, TRACES, skip={k for k, r in enumerate(ROADS) if r[4]})
 TRACED = shapely.union_all(JN.traced) if JN.traced else None
 jn_tree = STRtree([g for g, _ in JN.polys])

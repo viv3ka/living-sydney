@@ -48,7 +48,7 @@ class Fit:
     left_ahead, right_ahead, left_taper, right_taper}; sides [{name, at, bearing, width, radius {left, right}, length if not as far as the street's next junction}]; islands [{from, to, width,
     offset}]. Stations are metres along the through road's centreline from the node, rising toward the arm that bears nearest
     `toward`; left and right are of that direction, and of a side street looking out along it from the junction."""
-    __slots__ = ('name', 'node', 'cl', 'through', 'sides', 'islands')
+    __slots__ = ('name', 'node', 'cl', 'through', 'sides', 'islands', 'doc')
 
 
 def read(doc, fwd):
@@ -68,7 +68,7 @@ def read(doc, fwd):
 
 def read_fit(doc, fwd):
     f = Fit(); f.name = doc.get('name', ''); f.node = np.array([float(v) for v in fwd(*doc['node'])]); f.cl = CLASS.get(doc.get('highway', ''), 5)
-    f.through, f.sides, f.islands = doc['through'], doc.get('sides', []), doc.get('islands', [])
+    f.through, f.sides, f.islands = doc['through'], doc.get('sides', []), doc.get('islands', []); f.doc = doc
     return f
 
 

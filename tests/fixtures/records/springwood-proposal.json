@@ -1,0 +1,19 @@
+{
+ "city": "sydney",
+ "base": "66bff25d64",
+ "kind": "proposal",
+ "junction": {
+  "name": "Macquarie Road and De Chair Avenue, Springwood",
+  "at": [150.573333, -33.702328],
+  "osm": {"node": 1834159457, "ways": [53541489, 172613215]},
+  "arms": {
+   "sw": {"street": "De Chair Avenue", "bearing": 240.5},
+   "nw": {"street": "Macquarie Road", "bearing": 336.4}
+  }
+ },
+ "set": {"sw-nw.radius": 6},
+ "title": "A tight corner into De Chair Avenue",
+ "why": "The 60 m sweep from Macquarie Road lets cars turn into De Chair Avenue without slowing, across a wide mouth to walk over. A 6 m kerb return slows the turn and gives the footpath back.",
+ "author": "example",
+ "licence": null
+}
