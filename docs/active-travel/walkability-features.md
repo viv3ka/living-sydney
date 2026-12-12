@@ -42,10 +42,14 @@ Melbourne (117 MB), against cities of 650 and 630 MB. A tile the page loads grow
 
 Each link is read at points 2 m apart along it.
 
-1. **The road beside.** At each point, the nearest carriageway at the link's level is found (in a tunnel, only roads in
-   tunnels). Its distance is taken to the kerb: its line's distance less half the width the bake draws it.
-   - The set-back is the median of those distances.
-   - The road is the one most often nearest, with its class, its `maxspeed` (`AU:urban` reads as 50) and its `lanes`.
+1. **The road beside.** It is found by a search of the map, not from the link's `beside` tie, which M's walk48 found reaches
+   only about half the footpaths beside main roads. At each point, the carriageways at the link's level are searched: in a
+   tunnel, only roads in tunnels; on a bridge, only roads on bridges; on the ground, neither, so a viaduct overhead does not
+   count. A carriageway's distance is taken to its kerb: its line's distance less half the width the bake draws it.
+   - Of the carriageways whose kerb lies within 25 m, with no building between (Overture's footprints), the point takes the
+     busiest class, and the nearest of that class. Where none lies within 25 m, it takes the nearest within 127 m.
+   - The road is the one most points take, with its class, its `maxspeed` (`AU:urban` reads as 50) and its `lanes`.
+   - The set-back is the median distance to that road from the points that took it.
    - Classes 0 to 5 count. A service road counts only for its own edges and the crossings over it, so a service drive inside
      a park does not hide the main road beyond it.
    - A crossing's road beside is the road it crosses, at 0 m. A carriageway's edge is on its road, at 0 m.

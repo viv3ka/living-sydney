@@ -5922,6 +5922,8 @@ FEAT_STEP = 2.0                # metres between the points at which a link is re
 FEAT_POINTS = 16
 FEAT_PROBES = (1.0, 3.0, 6.0, 10.0, 15.0, 20.0, 25.0)   # metres beyond the link's edge at which each side is read, nearest first
 FEAT_REACH = 127.0             # the road beside is looked for this far; beyond it, none
+FEAT_MAIN_NEAR = 25.0          # within this of a point, with no building between, the busiest road is the road beside, not the
+                               # nearest (M's walk48: College Street's footpaths, beside a park and a main road)
 FEAT_SHOP_NEAR = 15.0          # a building read on a side fronts shops where a shop or a food-and-drink place lies this near the point
 FEAT_CANOPY_MIN = 3.0          # metres: a tree this tall or taller shades a path
 FEAT_OWN_NEAR = 50.0           # a link under no crown is read from the city's own trees where the nearest tree this near is one of them
@@ -5967,15 +5969,16 @@ def feat_sources(out):
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x = r[:16]
         if c > 6 or len(shapely.get_coordinates(g)) < 2 or svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access'): continue
         k = rid.get(id(g)); w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
-        cw.append((g, c, float(w or 6.0), bool(tn), feat_speed(ms), feat_lanes(ln)))
+        cw.append((g, c, float(w or 6.0), bool(tn), feat_speed(ms), feat_lanes(ln), bool(br)))
     CWp = shapely.buffer(np.asarray([r[0] for r in cw], dtype=object), np.array([r[2] for r in cw]) / 2, cap_style='flat')
-    cls = np.array([r[1] for r in cw]); tn = np.array([r[3] for r in cw])
+    cls = np.array([r[1] for r in cw]); tn = np.array([r[3] for r in cw]); brd = np.array([r[6] for r in cw])
     FEAT['cw'] = dict(cls=cls, speed=np.array([r[4] or 0 for r in cw]), lanes=np.array([r[5] or 0 for r in cw]))
     FEAT['cwtree'] = {}
     for t_ in (False, True):
-        for sv in (False, True):
-            k = np.flatnonzero((tn == t_) & ((cls <= 5) | sv))
-            FEAT['cwtree'][(t_, sv)] = (STRtree(CWp[k]), k)
+        for b_ in (False, True):
+            for sv in (False, True):
+                k = np.flatnonzero((tn == t_) & (brd == b_) & ((cls <= 5) | sv))
+                FEAT['cwtree'][(t_, b_, sv)] = (STRtree(CWp[k]), k)
     FEAT['cwall'] = STRtree(CWp)
     pq = os.path.join(S['GEO'], 'overture', 'building.parquet')
     if os.path.exists(pq):
@@ -6069,15 +6072,27 @@ def feat_links(ls):
         P.append(p); U.append(u); own.append(np.full(n, k)); half.append(np.full(n, (a.get('width') or 2.0) / 2)); cut.append(cut[-1] + n)
     P = np.concatenate(P); U = np.concatenate(U); own = np.concatenate(own); half = np.concatenate(half); cut = np.array(cut)
     left = np.column_stack([-U[:, 1], U[:, 0]]); pts = shapely.points(P); npt = len(P)
-    # the road beside: the nearest kerb (a carriageway's polygon) at the link's level; a service way's only for the link's own
+    # the road beside, read at each point from the carriageways at the link's level (in a tunnel, on a bridge, or neither; a
+    # service way's only for the links on it): of those whose kerb (the carriageway's polygon) lies within FEAT_MAIN_NEAR with
+    # no building between, the busiest class, then the nearest; where there is none, the nearest kerb within FEAT_REACH
     best = np.full(npt, np.inf); who = np.full(npt, -1)
-    lk = np.array([(bool(a.get('tunnel')), a['kind'] in ('crossing', 'street', 'lane', 'cycleway')) for a in ls]).reshape(-1, 2)
+    lk = np.array([(bool(a.get('tunnel')), bool(a.get('bridge')), a['kind'] in ('crossing', 'street', 'lane', 'cycleway')) for a in ls]).reshape(-1, 3)
     for key, (tree, kk) in FEAT['cwtree'].items():
-        sel = np.flatnonzero((lk[own, 0] == key[0]) & (lk[own, 1] == key[1]))
+        sel = np.flatnonzero((lk[own, 0] == key[0]) & (lk[own, 1] == key[1]) & (lk[own, 2] == key[2]))
         if not len(sel) or not len(kk): continue
-        (ii, jj), d = tree.query_nearest(pts[sel], max_distance=FEAT_REACH, return_distance=True, all_matches=False)
-        best[sel[ii]] = d; who[sel[ii]] = kk[jj]
-    best = np.where(lk[own, 1] & (who >= 0), 0.0, best)
+        pi, ci = tree.query(pts[sel], predicate='dwithin', distance=FEAT_MAIN_NEAR)
+        if len(pi):
+            GP = tree.geometries[ci]; d = shapely.distance(GP, pts[sel][pi]); ok = np.ones(len(pi), bool)
+            if FEAT['bld'] is not None:
+                bi = FEAT['bld'].query(shapely.shortest_line(pts[sel][pi], GP), predicate='crosses')[0]; ok[bi] = False
+            pi, ci, d = pi[ok], ci[ok], d[ok]
+            o = np.lexsort((d, FEAT['cw']['cls'][kk[ci]], pi)); _, first = np.unique(pi[o], return_index=True); o = o[first]
+            best[sel[pi[o]]] = d[o]; who[sel[pi[o]]] = kk[ci[o]]
+        rest = sel[who[sel] < 0]
+        if len(rest):
+            (ii, jj), d = tree.query_nearest(pts[rest], max_distance=FEAT_REACH, return_distance=True, all_matches=False)
+            best[rest[ii]] = d; who[rest[ii]] = kk[jj]
+    best = np.where(lk[own, 2] & (who >= 0), 0.0, best)
     # each side: what the nearest probe that finds anything finds
     side = {}
     for sg in (1, -1):
@@ -6098,10 +6113,10 @@ def feat_links(ls):
     for k, a in enumerate(ls):
         sl = slice(cut[k], cut[k + 1]); n = cut[k + 1] - cut[k]
         got = who[sl] >= 0; f = dict(setback=None, road=None, speed=None, lanes=None)
-        if got.any():
-            sb = float(np.median(best[sl][got]))
+        if got.any():   # the road most points read, and the median distance to it from those points
+            vals, cnt = np.unique(who[sl][got], return_counts=True); r = int(vals[np.argmax(cnt)])
+            sb = float(np.median(best[sl][who[sl] == r]))
             if sb <= FEAT_REACH:
-                vals, cnt = np.unique(who[sl][got], return_counts=True); r = int(vals[np.argmax(cnt)])
                 f.update(setback=sb, road=int(FEAT['cw']['cls'][r]), speed=int(FEAT['cw']['speed'][r]) or None, lanes=int(FEAT['cw']['lanes'][r]) or None)
         for sg, nm in ((1, 'left'), (-1, 'right')):
             v, cnt = np.unique(side[sg][sl], return_counts=True)
