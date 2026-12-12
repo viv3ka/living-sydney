@@ -1845,3 +1845,297 @@ On the orchestrator's word, after merging the plan branch at da99de3 (4e406ce; n
 - The page itself is not drawn again; nothing is rendered until Viveka answers the four questions.
 - Once 12315cc is merged, the first of those two lines describes the old wording. At the next render it should go, or say that the panel now reads "drawn".
 - 5a1d4ce, the riders' cap, is still waiting for the orchestrator's merge, together with 12315cc.
+
+## Ready for the sheets from bake28 on city16 (11 December 2026, night)
+
+On the orchestrator's word (plan 6071a05, frozen at bake28): the branch is brought up to the plan branch at 6071a05 (a fast
+forward; it already held 5a1d4ce and 12315cc). Nothing under `web/` changed for this round.
+
+**The page and city16's `corridors.json`,** tried on N's `melbourne/city16-trial419`, the one city16 build with the file so far
+(read only, through the scratch harness's route interception, so no port and no server):
+- The page loads the city, never asks for `corridors.json`, and logs nothing but the harness's `/api/` 404s.
+- **Below the street,** a corridor carries the tunnel flag (LEVEL_BURIED, BELOW_FLAG), and the page draws nobody on a
+  flagged link and no ribbon (`people.ts`, byte 1 bit 6), so its walkers are hidden; a click cannot select it.
+- **Inside a building,** at any floor, a corridor is laid at the ground's height (the tiles hold no floor), so its walkers
+  walk at street level inside the building and its walls and roof hide them: Melbourne Central, Dandenong's concourse and
+  Chadstone show only roofs. A click selects the building, since a link is picked only when nearer than the building hit
+  (`main.ts`). Nothing is drawn floating: a corridor is lifted only where the map tags it a bridge.
+- **Where the city draws no building over a mapped corridor,** its walkers walk in the open at street level. Measured on
+  the trial against the city's own building meshes (b and m tiles, a roof 2 m or more above the link):
+  - Melbourne's centres: 10.4 of 34.9 km of corridor in the open; the airport 1.3 of 4.4 km; stations 0.3 of 3.6 km;
+    other buildings 0.1 of 7.7 km.
+  - The most open: Westfield Doncaster 2.7 km, Fountain Gate 1.2 km, Southland 1.2 km.
+  - At Westfield Doncaster the city draws the west half of the centre as open car park. The map gives the centre as a
+    building relation with building parts; why the city draws no building there is for the buildings' owner to say.
+- The tiles mark every corridor with byte 2's bit 6, "covered at the street", which the page does not read. That mark is
+  the plan's "covered bit, to Viveka first".
+- In Sydney no city16 build has `corridors.json` yet. On city15's buildings, Westfield Mt Druitt is drawn as a building
+  over all 21 of the map's corridor and lift ways there, so its walkers will be hidden at 9 pm.
+
+**The scenes.** bake17's scenes and cameras, each picture beside its bake17 picture, and four new ones:
+- Victoria Cross's north entrance (Miller Street at McLaren Street) at 12:30 pm, looking east, since a tower hides it from
+  the south;
+- Westfield Mt Druitt at 9 pm;
+- Dandenong's doors at 12:30 pm;
+- Westfield Doncaster at 9 pm, with the panel of its nearest corridor in the open. Chadstone at 9 pm shows only a roof.
+
+**The scripts,** in the notes folder's `sheets-R/walking-bake28-src/`:
+- `run28.sh <sydney bake> <melbourne bake>` copies the bakes, relinks the panel probes and picks Doncaster's corridor.
+  It then renders both cities and composes the page into `sheets-R/walking-bake28/`.
+- City16 renumbers links in a tile, so `relink.mts` matches each old link by kind and line, and `mk28.py` refuses a match
+  more than 1 m off.
+- `verify28.sh` reads the old list's figures on the new bake.
+- A dry run on N's city15 (Sydney) and city16 trial (Melbourne) gave 63 shots, the page with 121 pictures, none missing,
+  and nothing in the console.
+
+## The sheets from bake28 on city16 (12 December 2026)
+
+Rendered from M's seed 1 (Sydney `v` 7946b4262e, Melbourne 36ac523336), copied into the scratchpad; nothing written in
+M's worktree. The page is `sheets-R/walking-bake28/index.html` in the notes folder, its source in
+`sheets-R/walking-bake28-src/`.
+
+- 63 new shots beside 58 of bake17's: 121 pictures, none missing, every one 1,440 by 900, nothing in the console.
+- The render harness's `look.mjs` had gone from the scratchpad; the copy in the source folder was put back.
+- **Doncaster's panel.** The nearest corridor in the open carried no walk ("Nobody is drawn here"). `corrpick.mts` now
+  wants a walk, and with `BUSY=<m>` takes the busiest corridor in the open within that reach. The panel is of
+  p14_2:2017, 4,521 people a weekday, Steady at 9 pm, rendered alone (`w28c-mel-only.json`).
+- **Changed scenes,** each with a line above its pictures:
+  - Parramatta Square's path: 28,000 people a weekday, where it was 38,000. Its note now says seven to 14 people at a
+    time on the 28 m the panel describes.
+  - The Opera House forecourt: bake17's busiest way, 56,489 a weekday under the podium, now carries nothing. The ways
+    under the podium carry 180 a day at most, and the busiest path in the open (the panel's) about 42,000.
+  - Fitzroy's panel: Melbourne's walks now come to "2.1 times" the survey's kilometres, where bake17 said "twice". Box
+    Hill's and Doncaster's panels show it too; the line is given once.
+- **The list,** the plan's items and bake17's, with bake28's figures:
+  - Mended and dropped: Aird Street (no walk on the lane), the service lanes' edges (rule 1), the width line (12315cc).
+  - Parliament, Campbelltown and Box Hill are dropped on N's dd2ea45. Parramatta's platform 4 has its own line.
+  - Doors: Parliament's n1128383762 is 6.6 m from its platforms in a straight line and 161.5 m by its escalators. 120
+    doors in Sydney and 133 in Melbourne walk 50 m or more beyond their straight line (`stations.json`).
+  - Own-sake paths at 3,000 or more a day: Sydney 1.75 km, Melbourne 0.54 km (bake17: 1.14 and 0.87). Orrs Walk
+    4,095 a day.
+  - Corso 2,151 against the wharf's 14,122. St Kilda's path 688, the Bay Trail 104. Olympic Drive's two stretches still
+    differ (1,679 own-sake against 2,622).
+  - Councils: the counts named by the bake's own sentence ("the City of Sydney and two other councils"), not counted.
+  - Metro Tunnel and West Tarneit: `stations.json` has the same 1,327 entries and ids as bake17.
+  - Words between seeds (`flip28.mts`, Melbourne's seed 1 against seed 2, the page's thresholds at 12:30 pm): 4.3% of
+    Steady or Busy footpaths read another word, "about one in 25". Sydney's seed 2 was still being written.
+  - The Docklands door: no figure. City16 gives Southern Cross four more doors (0 to 9 m from its platforms), and
+    M's 21.7% predates them.
+
+## Under-fives among the walkers (12 December 2026, afternoon)
+
+Viveka's answer of today: "Children under 5 should be in all the places children go, and families should have
+children in parks outside school hours, in holidays and a few outliers". The plan's rule ("What stays out", 0b547a1)
+came in with the merge d336ace. This piece draws the under-fives who walk the streets with an adult. Families at rest,
+school-age children with them in parks, and the outliers are W's.
+
+### The share, and where it comes from
+
+- **Source.** VISTA, the Victorian Integrated Survey of Travel and Activity (Department of Transport and Planning,
+  CC BY 4.0; the registry's `vista-travel-survey`): the person and trip records of 2012–20 and of 2022–23, 2023–24
+  and 2024–25, read from M's download (`.geo/dl/ends/vista/` in M's worktree). An under-five is a person aged 0 to 4.
+  Each walking leg's minutes are laid on the hours they fall in, weighted by the trip's weight for its kind of day;
+  the share is the under-fives' minutes over everyone's, hour by hour, smoothed 1:2:1 over the three hours about each.
+  910 under-fives walk in the records. The scripts are `vista_u5.py` and `vista_u5b.py` in
+  `sheets-R/under-fives-src/` in the notes folder.
+- **By the hour** (`YOUNG_SHARE`). On a weekday none from midnight to 5 am, 1.4% of the people on foot at 7 am, 3.9%
+  at 8, 6.5% at 9, 7.1% at 10, 5.3% at noon, 4.5 to 4.9% through the afternoon, 3.4% at 6 pm and 1.5% at 8 and 9 pm.
+  At the weekend later and flatter: 3.7% at 9 am, 6.1 to 6.7% from 11 to 1, 5.1% at 4 pm, 1.4 to 1.8% from 8 to
+  10 pm. A holiday is read as a Sunday, as the rest of the drawing reads it.
+- **The central city** (`YOUNG_CENTRE`). Legs to or from the City of Melbourne against the rest: 0.29 at a weekday's
+  peaks (7 to 10 am, 4 to 7 pm), 0.45 between them, 0.79 at the weekend. A link counts as central within 1.5 km of
+  the map's origin and not from 3 km, with a smooth step between: the origin is the CBD's middle in Melbourne and
+  Town Hall in Sydney, and the distance stands in for the City of Melbourne's boundary.
+- **Parks** (`YOUNG_PARK`). Legs to outdoor and recreational places from 7 am to 7 pm against all walking: 1.57 on a
+  weekday, 0.80 at the weekend, when more adults walk there without children. It applies where people walk for
+  recreation: a class whose weather row is recreation, the park's rhythm (paths, tracks and shared paths without a
+  class), and a walk the model estimates on the source for paths walked for their own sake. The live pins have eight
+  recreational walking classes in Sydney and 28 in Melbourne.
+- **Sydney** takes Melbourne's figures. The census counts as many under-fives in each state (ABS 2021 General
+  Community Profile, G01, CC BY 4.0: 5.80% of New South Wales's people, 5.78% of Victoria's).
+- **Not split out yet.** VISTA gives shops 4.6% at midday and stations 0.5% at the morning peak. The drawing has no
+  class for either, and a street's figure by day is close to the shops'. M can give a class's share later, as the
+  school `children` share works.
+
+At the sheets' places the share drawn is: Bondi Junction, Chapel Street and Acland Street 7.1% at 10:30 on a
+weekday (one person on foot in 14), 5.7% at 11 on a Saturday, 3.9% at 8:30 am and 1.5% at 9 pm; Glebe Point Road
+(partly central) 5.5%, 5.3%, 2.8% and 1.1%; Darling Harbour and Southbank (central) 3.2%, 4.5%, 1.1% and 0.7%.
+Darling Harbour's two recreational classes take half as many again on a weekday; Southbank's promenade is classed
+with the streets (walk.utility.14).
+
+### How it is drawn
+
+- `people-plan.ts` `youngShare(stream, moment)` gives the share y for walkers, none for runners and riders.
+  `writeDensity` writes the adults' density (the stream's people × (1 − y)) and, in the spare channel of the stream's
+  second texel (sd.w, `dyn[o + 7]`), the share of adults with a child, y / (1 − y). Adults and children together are
+  the link's number of people.
+- The shader (`people-gl.ts`, `lattice`) gives an adult walker a child when hash 11 falls under sd.w, and its form by
+  hash 12: a pram 0.47, carried 0.13, walking 0.40 (`YOUNG_FORMS`). Hash 13 mixes the child's skin with the adult's.
+  Runners, school children (decision 4) and riders never have one. `placeAt` mirrors it (`family`).
+- **Never alone.** The child is drawn as part of an adult's figure and mark, so none can appear without one.
+- **The forms** are R's judgement on the census's even spread of ages: a baby in its first year in a pram (seven in
+  ten) or carried; a one-year-old in a pram (six in ten), carried or walking; a child of two to four walking (six in
+  ten), in a pram, now and then carried. No open source gives how under-fives go.
+- `YOUNG = false` draws none.
+
+### The figure, for W
+
+Parts 6 to 10 of the walker's figure (`figures.ts`, `walkerGeometry`: 11 boxes, 88 vertices; the five collapse to
+nothing for an adult with no child). `fFam` is 1 for a pram, 2 carried, 3 walking. The figure's frame: x forward,
+y up, z to the left, in metres for an adult 1.72 m tall, scaled with the adult; a box runs from a to b with
+half-widths hw (across, and along z).
+
+| fFam | part | what | a | b | hw |
+|---|---|---|---|---|---|
+| 1 | 6 | push bar and frame down to the rear wheels | (.42, 1.00, 0) | (.67, .22, 0) | (.018, .24) |
+| 1 | 7 | body | (.58, .50, 0) | (1.12, .50, 0) | (.17, .24) |
+| 1 | 8 | hood, over the back of the seat | (.50, .97, 0) | (.88, .84, 0) | (.09, .26) |
+| 1 | 9 | rear wheels | (.62, .10, 0) | (.74, .10, 0) | (.10, .27) |
+| 1 | 10 | front wheels | (1.00, .08, 0) | (1.10, .08, 0) | (.08, .25) |
+| 2 | 6 | torso, at the adult's chest | (.20, 1.00, 0) | (.21, 1.30, 0) | (.085, .11) |
+| 2 | 7 | head | (.22, 1.31, 0) | (.22, 1.46, 0) | (.075, .075) |
+| 2 | 8 | legs | (.24, .86, 0) | (.21, 1.02, 0) | (.05, .11) |
+| 3 | 6 | torso, on the adult's right | (0, .41, −.45) | (0, .71, −.45) | (.07, .10) |
+| 3 | 7 | head | (.01, .72, −.45) | (.01, .92, −.45) | (.075, .075) |
+| 3 | 8, 9 | legs, 0.41 m, swinging ±0.45 rad at a 0.8 m stride | (0, .42, −.45 ± .045) | | (.05 to .04, .045) |
+| 3 | 10 | arm up to the adult's hand | (0, .68, −.37) | (.06, .86, −.36) | (.035, .035) |
+
+- **The adult's arms.** Both hands on the pram's bar at (.42, 1.00, ±.20); both about a carried child, hands at
+  (.26, 1.02, ±.06); the right hand down to a walking child's at (.06, .86, −.36).
+- **Colours.** `kidCloth(h)`, brighter than adults' clothes (navy, grey, mid blue, red, ochre, green, cream, black);
+  `pram(h)`, mostly black and charcoal, some navy, stone and olive.
+- **Far away** (the mark). The card widens by the child's room on the side the eye sees it on: 0.75 m for a pram
+  ahead, 0.34 m for a child walking on the right, 0.12 m for one carried in front. The fragment draws the child in
+  metres up the card: a pram's wheels, body, hood and bar; a walking child's legs, top and head; a carried child's
+  top and head at 0.92 to 1.44 m. Under seven pixels it is a block of the child's height. A mark standing for four or
+  sixteen people draws none.
+- **Shadow.** Widened and moved toward a pram or a walking child.
+- **Checked against photographs.** A man pushing a pram (Wikimedia Commons, "West Hollywood, Los Angeles, California
+  - man pushing pram on sidewalk, July 2024"), measured against his height: the bar about 1.05 m up and 0.4 m ahead,
+  the wheels 0.7 to 1.2 m ahead, the hood over the back of the seat about 1.1 m up. The first drawing had the hood
+  rising toward the front like an open lid; it now sits over the back. A walking child is 0.92 m tall, the mean of
+  the walking under-fives' heights by WHO's growth standards (0.78 m at one, 0.87 at two, 0.96 at three, 1.03 at
+  four), weighted by the forms above.
+- **For W.** The parts are one GLSL function in `people-gl.ts`, `UNDER_FIVE`:
+  `underFive(part, fam, t, x, ph, h1, h2, h3, hs, sk, out a, out b, out hw, out col)`, which needs `kidCloth`, `pram`,
+  `skin` and `hair` (in `LATTICE`). A family at rest takes it with the same fam and the adult's frame: a pram parked
+  beside a bench is fam 1 with the adult's hands elsewhere; a child standing is fam 3 with x held still (the legs
+  straight). `FAMILY` and `YOUNG_FORMS` in `people-plan.ts` give the forms and their mix.
+- **Cost.** A near walker has 88 vertices where it had 48; up to 6,000 near figures is 528,000 vertices where it was
+  288,000. Not timed. The processor holds nothing new (the channel was there), so the server's heap is untouched.
+
+### The sheets
+
+`sheets-R/under-fives/index.html` in the notes folder, its source in `sheets-R/under-fives-src/`. Rendered on the live
+pins (Sydney 66bff25d64, Melbourne 4c0c5a2616, unpacked from `release/` into the scratchpad), Thursday 10 December
+and Saturday 12 December 2026.
+
+- 44 pictures and eleven enlargements, none missing, nothing in the console: 18 views before (`YOUNG = false`) and
+  after, and eight close-ups of the figures.
+- Views: each place from 70 m at 10:30 on a weekday and from 130 m at 11 on a Saturday; close up at Bondi Junction and
+  Southbank; Darling Harbour and Southbank at 8:30 am, Glebe Point Road and Chapel Street at 9 pm.
+- **The same people before and after.** The lattice's clock follows the wall's (`People.wall`); the shots hold it at
+  the simulated moment, so both renders place the same adults. A few adults are gone in the after, giving way to the
+  children; the cars still move.
+- **Where the children are.** `famprobe.js` runs the lattice's placing (placeAt's) in the page on the tile plans as
+  written, and projects each child to the screen. Between none and three are on the paths in view in each shot; the
+  page enlarges those that show (a crop is kept only where the pixels changed: a child behind a building or a tree,
+  or in a mark standing for several people, does not show).
+- **The figures close up** come from a scratch build where every adult walker has a child (`debug2.sh`; the source
+  is put back after the build). Seen there and mended: the pram's hood rose toward the front like an open lid, and
+  now sits over the back of the seat; the wheels are smaller; a walking child is 0.92 m where it was 0.88 m. The
+  park factor at first reached only the defaults' park rhythm, which the live pins' classes leave almost unused; it
+  now reaches every recreational class.
+
+## The bodies (12 December 2026, evening)
+
+W (people at rest) draws children too: sitting on a rug, a baby lying, a child standing near an adult, a child in a parked
+pram, school-age children with the group and playing near it. So that the map draws one kind of child, R owns the child's
+proportions and the pram, and W poses them in its own files.
+
+### Where they are
+
+- `web/src/engine/figures.ts`: `Body` (the shape), `BODIES` (`adult`, `school`, `underFive`, `baby`), `BODY_KIND` (0 adult,
+  1 under five, 2 school age, 3 baby: rest-gl.ts's kinds, with the baby after), `Box` and `PRAM`.
+- `web/src/engine/people-gl.ts`: `BODY`, the same numbers in GLSL, written from figures.ts and in the lattice's text:
+  `Body body(int k)` (a struct, members named as in `Body`) and `void pramBox(int i, out vec3 a, out vec3 b, out vec2 hw)`
+  (0 frame, 1 body, 2 hood, 3 rear wheels, 4 front wheels). `UNDER_FIVE` has the walkers' use of them: `underFive` and
+  `kidHand`.
+
+### The numbers
+
+Each body is a share of its standing height h: a part is h × its share long. Standing, foot + shin + thigh + torso + neck
++ head = 1 (the adult's 0.994: its crown is 1.71 m at 1.72). The half-thicknesses are [front to back, side to side] (the
+torso's side to side at the hips, then at the shoulders; a thigh's and a shin's front to back at the top, at the bottom,
+then side to side).
+
+| | adult | school | underFive | baby |
+|---|---|---|---|---|
+| height drawn, m | 1.62 to 1.84 | 1.1 to 1.5 | 0.76 to 1.08 | 0.5 to 0.8 |
+| foot | 0.0233 | 0.0231 | 0.0217 | 0.0182 |
+| shin | 0.2558 | 0.2462 | 0.2174 | 0.1818 |
+| thigh | 0.2442 | 0.2385 | 0.2120 | 0.1818 |
+| torso | 0.3081 | 0.3077 | 0.3261 | 0.3712 |
+| neck | 0.0174 | 0.0154 | 0.0109 | 0.0076 |
+| head | 0.1453 | 0.1692 | 0.2120 | 0.2394 |
+| seat | 0.0698 | 0.0654 | 0.0543 | 0.0530 |
+| shoulderDrop | 0.0174 | 0.0169 | 0.0196 | 0.0212 |
+| shoulderOut | 0.1163 | 0.1115 | 0.1087 | 0.1212 |
+| hipOut | 0.0494 | 0.0477 | 0.0489 | 0.0545 |
+| upperArm | 0.1802 | 0.1769 | 0.1630 | 0.1515 |
+| forearm (with the hand) | 0.1802 | 0.1769 | 0.1630 | 0.1515 |
+| torsoHw | 0.0610, 0.0872, 0.1047 | 0.0554, 0.0808, 0.0962 | 0.0761, 0.1000, 0.1087 | 0.1000, 0.1212, 0.1258 |
+| headHw | 0.0581, 0.0494 | 0.0723, 0.0623 | 0.0902, 0.0815 | 0.1106, 0.0939 |
+| thighHw | 0.0436, 0.0360, 0.0378 | 0.0454, 0.0369, 0.0392 | 0.0543, 0.0467, 0.0489 | 0.0697, 0.0545, 0.0606 |
+| shinHw | 0.0337, 0.0291, 0.0378 | 0.0346, 0.0292, 0.0369 | 0.0457, 0.0402, 0.0457 | 0.0500, 0.0424, 0.0455 |
+| armHw | 0.0262, 0.0233 | 0.0262, 0.0231 | 0.0380, 0.0348 | 0.0455, 0.0394 |
+
+- **The adult** is the walker as drawn since the first figures (at 1.72 m: hip joint 0.9 m, torso's top 1.43, crown 1.71,
+  arm 0.62, shoulders 0.2 out), so moving the walker onto `body(0)` changed no adult. Its seat (0.12 m) and its thigh and
+  shin (0.42, 0.44) are W's seated and standing poses.
+- **Heights** are the WHO medians for the ages each body covers (both sexes; the growth standards to five, the 2007
+  references after): a baby from birth (0.50 m) to about fifteen months; an under-five from walking, about one year
+  (0.76 m), to five (1.08 m), mean 0.92 m; a school-age child from five (1.10 m) to twelve (1.50 m). A figure's height is a
+  hash between the least and the most.
+- **The head** against the height follows the old proportion of heads tall: about four and a half for a baby, five for a
+  child of two or three, six and a half at about eight, seven and a half grown. The head drawn runs from the chin to the
+  crown with a little of the neck, so its share is about a tenth more than the face-and-skull alone.
+- **The legs** are the shorter part of the height the younger the child: sitting on the ground (seat + torso + neck + head),
+  the crown is 0.54 of the height for the adult, 0.56 school age, 0.60 under five, 0.67 a baby. That is the way the growth
+  references' sitting-height curves run (about two thirds at birth, falling to about a half grown). I could not get their
+  tables (Fredriks et al. 2005 gives them only as charts), so these are the bodies' own numbers, to be checked against
+  photographs of children sitting.
+
+**W's stand-ins, and what replaces them.** rest-plan.ts `CHILD` gives heights as shares of an adult's 1.72 m:
+`under5: [0.5, 0.58]` becomes `BODIES.underFive.tall` / 1.72 = [0.442, 0.628]; `school: [0.67, 0.87]` becomes [0.640,
+0.872]; `baby: 0.38` becomes [0.291, 0.465] (a hash between, or 0.378 for the mean, 0.65 m). `head: 1.35` (the head against
+an adult's) becomes the body's head share over the adult's: 1.46 under five, 1.16 school age, 1.65 a baby. Better than
+scaling the adult: build a child's pose from its own body, as below.
+
+**Posing a body.** W's poses (rest-gl.ts `J`) give an adult's joints. For a body of height h, keep each bone's direction
+from the adult's pose and give it the body's length: the hip joint at the pose's place (seated, h × seat above the ground);
+knee = hip + dir(hip→knee) × thigh × h; ankle = knee + dir(knee→ankle) × shin × h, the foot below it; torso's top = hip +
+dir(hip→top) × torso × h; the head from there, neck × h then head × h along the same line; shoulder = torso's top −
+shoulderDrop × h down the torso, shoulderOut × h to each side; elbow = shoulder + dir × upperArm × h; hand = elbow + dir ×
+forearm × h. Hips are hipOut × h to each side. Half-thicknesses are the shares × h. A seated child's crown is then where its
+body puts it, not where an adult's scaled down would.
+
+**The pram** (`PRAM`), in its own frame: x forward from the handle, y up, z to its left, metres. Five boxes, each from a to b
+with half-thicknesses [across the line a–b, side to side]: frame (0, 1, 0)→(0.25, 0.22, 0), 0.018 × 0.24; body (0.16,
+0.5)→(0.7, 0.5), 0.17 × 0.24; hood (0.08, 0.97)→(0.46, 0.84), 0.09 × 0.26; rear wheels (0.2, 0.1)→(0.32, 0.1), 0.1 × 0.27;
+front wheels (0.58, 0.08)→(0.68, 0.08), 0.08 × 0.25. Pushed, its handle is `PRAM.ahead` (0.42 m) before the adult, the
+hands on it at 1 m. Parked it stands the same, nothing on it moving: put it beside the adult with its handle toward them.
+Its colours are people-gl.ts `pram(h)` (body; the hood is 0.7 of it; frame 0.03, wheels 0.02). The child in it is under
+the hood and not drawn.
+
+### What changed in the walkers
+
+- The adult walker and the runner are drawn from `body(0)`: the same as before.
+- **School-bell children** are drawn from `body(2)`, 1.10 to 1.50 m. Before, they were the adult's figure at 0.68 of an
+  adult's height (1.10 to 1.25 m) with a head a quarter wider; now the head is longer as well as wider and the legs shorter
+  for the height, and the stride is as long as the legs allow. This changes a figure that is live: it is on the bodies sheet.
+- **A carried child** is a baby (`body(3)`, 0.50 to 0.80 m; before, a child of about 0.8 m), its height by its own hash
+  (salt 14); **a child walking** is `body(1)` at 0.76 to 1.08 m by the same hash, where all were 0.92 m. The child's hand
+  meets the adult's (`kidHand`) wherever its height puts it. The far mark draws each from the same numbers.
+- **The pram** is the same shape; its numbers moved into `PRAM`. Its far mark runs the pram's full length from the adult's
+  edge (0.93 m; it was 0.75).

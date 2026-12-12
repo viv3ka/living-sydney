@@ -32,6 +32,33 @@ export const SCOOTERS = true;
 /** Decision 11: where no count has checked a link, the panel gives a word (busy, steady, quiet) and no number. `true` gives the
  *  number with its range everywhere. */
 export const NUMBERS_EVERYWHERE = false;
+/** Viveka, 12 December 2026: "Children under 5 should be in all the places children go." An under-five is drawn only with an
+ *  adult walker (in a pram, carried, or walking beside), at YOUNG's share by hour and place. `false` draws none. */
+export const YOUNG = true;
+
+// -------------------------------------------------------------------------------------------------------- under-fives
+/** Under-fives' share of the people on foot, per cent, at each hour, outside the central city: VISTA (the Victorian Integrated
+ *  Survey of Travel and Activity, 2012-20 and 2022-25; Department of Transport and Planning, CC BY 4.0), each walking leg's
+ *  minutes by the hour they fall in, weighted, for legs that neither start nor end in the City of Melbourne, the three hours
+ *  about each smoothed 1:2:1 (tools: the hand-over's "Under-fives"). Weekend days take the weekend's. Sydney takes Melbourne's:
+ *  the census counts as many under-fives in each state (2021: New South Wales 5.80% of its people, Victoria 5.78%). */
+export const YOUNG_SHARE: Record<'weekday' | 'weekend', number[]> = {
+  weekday: [0, 0, 0, 0, 0, 0.16, 0.53, 1.39, 3.85, 6.48, 7.1, 6.56, 5.29, 4.52, 4.75, 4.9, 4.77, 4.03, 3.4, 2.57, 1.46, 1.45, 1.34, 0.45],
+  weekend: [0, 0, 0, 0, 0, 0, 0.27, 1.16, 2.17, 3.73, 5.37, 6.12, 6.71, 6.61, 5.7, 5.33, 5.08, 4.17, 3.56, 2.57, 1.41, 1.62, 1.8, 0.76],
+};
+/** The central city's share against the rest (VISTA, legs to or from the City of Melbourne): on a weekday 0.29 at the peaks
+ *  (7 to 10 am and 4 to 7 pm) and 0.45 between, on a weekend 0.79. A link is central within 1.5 km of the city's middle (the
+ *  map's origin), and not from 3 km, with a blend between. */
+export const YOUNG_CENTRE = { peak: 0.29, offPeak: 0.45, weekend: 0.79, inner: 1500, outer: 3000 } as const;
+/** Where people walk for recreation (a class whose weather row is recreation, a park's path, a path walked for its own
+ *  sake), against all walking (VISTA, legs to outdoor and recreational places from 7 am to 7 pm): 1.57 on a weekday, 0.80
+ *  on a weekend, when more people walk there without children. */
+export const YOUNG_PARK = { weekday: 1.57, weekend: 0.8 } as const;
+/** How an under-five goes with their adult, as shares that add to one: the census gives as many children at each age from
+ *  nought to four; R's judgement is that a baby in its first year goes in a pram (seven in ten) or carried, a one-year-old in a
+ *  pram (six in ten), carried or walking, and a child of two to four walking (six in ten), in a pram or now and then carried.
+ *  The shader (people-gl.ts `lattice`) cuts at these. */
+export const YOUNG_FORMS = { pram: 0.47, carried: 0.13, walking: 0.4 } as const;
 
 // --------------------------------------------------------------------------------------------------------------- rhythms
 /** How a link's people are spread over the week: a class of movement.json, or a default by kind (`own` false). */
@@ -195,6 +222,8 @@ export interface Stream {
   /** how near a school a walking stream is, 1 at the gate to 0 from 400 m (people.ts works it out once the schools load) */
   school: number; schoolDone?: boolean;
   /** the link's middle, in the map's frame, for the field */ mx: number; mz: number;
+  /** how central the link is for the under-fives' share, 1 in the central city to 0 beyond it; whether people walk it for its
+   *  own sake (a park's or a foreshore's path) */ centre: number; park: boolean;
 }
 /** A piece: one stream's link, or a part of it, on which at most 32 of its places can stand at once. Its box in the
  *  map's frame is for choosing the nearest figures. */
@@ -264,6 +293,10 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
       let week = tile.week(i, mode); if (!week) { const v = mode === 'ride' && push ? 0 : NO_WEEK[mode][kind]; week = v ? { volume: Math.round(14 * Math.log2(1 + v)), class: 0, tide: 128, basis: 'representative', source: 0 } : undefined; }
       if (!week || !week.volume) continue;
       const r = rhythmOf(week, kind, mode, movement, D), daily = perDay(week.volume), peak = daily * peakOf(r) * (station ? STATION_HEADROOM : HEADROOM);
+      // for the under-fives: how central, and whether people walk here for recreation (a recreational class, the park's
+      // rhythm, or the model's source for paths walked for their own sake)
+      const centre = 1 - smooth(YOUNG_CENTRE.inner, YOUNG_CENTRE.outer, Math.hypot(mx, mz));
+      const park = r.weather === 'recreation' || (week.basis === 'estimated' && !!sourceFit(movement?.sources[week.source] as MovementSource | null | undefined));
       const dirs: (1 | -1)[] = mode === 'ride' && oneway ? [1] : [1, -1];
       for (const dir of dirs) {
         // the busier way at the tide's height
@@ -303,7 +336,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           if (mark) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / across);
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
-          const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
+          const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz, centre, park };
           // the link in pieces of at most 32 places at once, each reaching over every stretch it needs (the shader finds which)
           const parts: Pend['parts'] = [], need = Math.floor(L / gap + J) + 1, cut = Math.ceil(need / 32);
           for (let p = 0; p < cut; p++) { const b0 = (L * p) / cut, b1 = p === cut - 1 ? L : (L * (p + 1)) / cut; parts.push({ a0: b0, a1: b1, n: Math.floor((b1 - b0) / gap + J) + 1 }); }
@@ -365,15 +398,27 @@ export function childShare(st: Stream, m: Moment): number {
   if (c) { const h = ((m.hour % 24) + 24) % 24, i = Math.floor(h), f = h - i; return c[i] + (c[(i + 1) % 24] - c[i]) * f; }
   return st.school > 0 ? 0.45 * st.school * m.bell : 0;
 }
-/** Writes each slot's density at time t (seconds) and its change a second, and the share of children (childShare) or scooters
- *  (riders, where a class gives the share). `at` gives the moment at another time, for the slope. */
+const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+/** The share of a walking stream's people who are under five now (YOUNG_SHARE by the hour, less in the central city, more or
+ *  fewer on a park's paths), 0 to 1. Every one of them goes with an adult. */
+export function youngShare(st: Stream, m: Moment): number {
+  if (!YOUNG || st.kind !== KIND.walker) return 0;
+  const we = m.day !== 'weekday', h = ((m.hour % 24) + 24) % 24, at = at24(YOUNG_SHARE[we ? 'weekend' : 'weekday'], h);
+  const peak = !we && ((h >= 7 && h < 10) || (h >= 16 && h < 19)), c = we ? YOUNG_CENTRE.weekend : peak ? YOUNG_CENTRE.peak : YOUNG_CENTRE.offPeak;
+  return (at / 100) * (1 + (c - 1) * st.centre) * (st.park ? YOUNG_PARK[we ? 'weekend' : 'weekday'] : 1);
+}
+/** Writes each slot's density at time t (seconds) and its change a second, the share of children (childShare) or scooters
+ *  (riders, where a class gives the share), and the share of adults with an under-five beside them. An under-five is drawn with
+ *  an adult's place, so the places hold the adults: the density is the people's less the under-fives' share, and each adult
+ *  takes a child at y / (1 - y), which keeps the people drawn the link's. `at` gives the moment at another time, for the slope. */
 export function writeDensity(p: Plan, at: (dt: number) => Moment, dt = 60): void {
   const m0 = at(0), m1 = at(dt);
   for (const st of p.streams) {
-    const d0 = density(st, m0), d1 = density(st, m1), slope = (d1 - d0) / dt;
+    const y0 = youngShare(st, m0), y1 = youngShare(st, m1);
+    const d0 = density(st, m0) * (1 - y0), d1 = density(st, m1) * (1 - y1), slope = (d1 - d0) / dt;
     const share = st.kind === KIND.rider ? st.rhythm.scooter : childShare(st, m0);
     const z = st.kind + Math.min(0.99, Math.max(0, share));
-    const o = st.i * 8; p.dyn[o] = d0; p.dyn[o + 1] = slope; p.dyn[o + 2] = z;
+    const o = st.i * 8; p.dyn[o] = d0; p.dyn[o + 1] = slope; p.dyn[o + 2] = z; p.dyn[o + 7] = y0 / (1 - y0);
   }
 }
 
@@ -381,7 +426,9 @@ export function writeDensity(p: Plan, at: (dt: number) => Moment, dt = 60): void
 const hu = (x: number) => { x >>>= 0; x ^= x >>> 16; x = Math.imul(x, 0x7feb352d) >>> 0; x ^= x >>> 15; x = Math.imul(x, 0x846ca68b) >>> 0; x ^= x >>> 16; return x >>> 0; };
 /** The shader's hash (people-gl.ts `hk`): a lattice place, a stream's seed as 24 bits, and a salt, to [0, 1). */
 export const hk = (k: number, s: number, salt: number) => hu((k >>> 0) ^ hu((s + salt) >>> 0)) / 4294967296;
-export interface Placed { on: boolean; km: number; x: number; a: number; kind: number; variant: boolean; p: [number, number, number]; dir: [number, number]; den: number }
+/** How an under-five goes with an adult walker (people-gl.ts `fFam`): none, in a pram, carried, walking beside. */
+export const FAMILY = { none: 0, pram: 1, carried: 2, walking: 3 } as const;
+export interface Placed { on: boolean; km: number; x: number; a: number; kind: number; variant: boolean; family: number; p: [number, number, number]; dir: [number, number]; den: number }
 /** Where `slot` of a plan at stride M puts its person at `pt` seconds into the hour, `since` seconds after the densities were
  *  written: the vertex shader's `lattice()` (people-gl.ts) in double precision, for tests. `p` is in the map's frame. */
 export function placeAt(P: Plan, M: number, slot: number, pt: number, since: number, origin: [number, number]): Placed {
@@ -391,6 +438,9 @@ export function placeAt(P: Plan, M: number, slot: number, pt: number, since: num
   const k = M * Math.ceil((pc[0] / gap - sh - J * 0.5) / M) + M * j, km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
   const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + sd[2]) den += sd[1];
   const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sx[0], a = sa[0] > 0 ? x : L - x;
+  // an adult walker (not a school child, not a runner) with an under-five, and how the child goes
+  const fu = hk(km, S, 12), family = kind === KIND.walker && !variant && hk(km, S, 11) < sd[3]
+    ? (fu < YOUNG_FORMS.pram ? FAMILY.pram : fu < YOUNG_FORMS.pram + YOUNG_FORMS.carried ? FAMILY.carried : FAMILY.walking) : FAMILY.none;
   // the stretch, by halving: the first whose end is at or beyond the place (the shader's search, to 4,096 stretches)
   const r0 = P.off[1] + ri * 4; let lo = 0, hi = Math.round(sx[3]) - 1;
   for (let it = 0; it < 12 && lo < hi; it++) { const mid = (lo + hi) >> 1; if (a <= tx(P.data, r0 + mid * 4 + 3)[3]) hi = mid; else lo = mid + 1; }
@@ -400,7 +450,7 @@ export function placeAt(P: Plan, M: number, slot: number, pt: number, since: num
   const f = Math.min(1, Math.max(0, (a - A[3]) / Math.max(B[3] - A[3], 0.01))), ex = B[0] - A[0], ez = B[2] - A[2], l = Math.max(Math.hypot(ex, ez), 1e-4), g = Math.sign(sa[0]), dx = (ex / l) * g, dz = (ez / l) * g;
   const lat = sa[2] + (hk(km, S, 2) - 0.5) * sx[2];
   const p: [number, number, number] = [origin[0] + A[0] + (B[0] - A[0]) * f + dz * lat, A[1] + (B[1] - A[1]) * f, origin[1] + A[2] + (B[2] - A[2]) * f - dx * lat];
-  return { on: !(x < pc[0] || x >= pc[1] || hk(km, S, 1) >= den), km, x, a, kind, variant, p, dir: [dx, dz], den };
+  return { on: !(x < pc[0] || x >= pc[1] || hk(km, S, 1) >= den), km, x, a, kind, variant, family, p, dir: [dx, dz], den };
 }
 
 // ------------------------------------------------------------------------------------------------------------- the panel

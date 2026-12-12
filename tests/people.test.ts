@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { readPTile, volumeCode, type PLink, type Week } from '../shared/movement/ptile.ts';
 import { parameters } from '../shared/movement/parameters.ts';
-import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, bell, childShare, classRhythm, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
+import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, bell, childShare, youngShare, classRhythm, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
 import { GL, People, init } from '../web/src/engine/people.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../web/src/engine/env.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
@@ -119,7 +119,8 @@ describe('people on the lattice', () => {
       const r = st.rhythm, q = flowNow(st.week, r, lunch.day, lunch.hour), fw = forward(st.week!.tide, r, lunch.day, lunch.hour), way = st.ways === 1 ? 1 : st.dir > 0 ? fw : 1 - fw;
       const sum = sibs.reduce((t, x) => t + (density(x, lunch) * 3600 * x.speed) / x.gap, 0);
       if (sibs.every((x) => density(x, lunch) < 1)) expect(sum).toBeCloseTo(q * way, 6);
-      for (const x of sibs) expect(pl.dyn[x.i * 8]).toBeCloseTo(density(x, lunch), 6);
+      // the places hold the adults, and an adult takes an under-five at y / (1 - y): the two together are the stream's people
+      for (const x of sibs) { const y = youngShare(x, lunch), o = x.i * 8; expect(pl.dyn[o]).toBeCloseTo(density(x, lunch) * (1 - y), 6); expect(pl.dyn[o] * (1 + pl.dyn[o + 7])).toBeCloseTo(density(x, lunch), 6); }
     }
   });
 
