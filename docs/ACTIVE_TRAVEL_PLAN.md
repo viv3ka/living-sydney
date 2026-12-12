@@ -3765,6 +3765,30 @@ sent to her as two files. W merges R's 37ff970 next, takes its bodies and makes 
   woodland draw few or none. On a cool or overcast day people take the sun, and where shade is scarce they sit in the
   open or under shelters.
 
+**City17 decided, and W's shade and children sheet** (12 December 2026, evening).
+
+- **N's roads and tracks measure** (a47a3aa). About 5% of walking lies on carriageway edges in each city (Sydney
+  350,797 people-km a weekday, Melbourne 258,104). Most of it is legitimate (laneways, roads with no footpath either
+  side), but it costs no more than a footpath. The faults:
+  - a one-sided `sidewalk=no` opens that edge (Sydney 47,987, Melbourne 11,513);
+  - implied crossings and joins laid along a road (7,970 and 6,234);
+  - cycleways walked against `foot=no` or `use_sidepath` (6,281 and 3,903; Swanston Street's lanes);
+  - malls carrying a track walked as one link down the rails (George Street, Church Street, Bourke Street Mall);
+  - Central's Railway Colonnade Drive walked beside its colonnade.
+
+  N's features design (6031007) adds a four-byte `f` section per walking link (set-back and the road beside, each
+  side's frontage, canopy, surface; about 6% on the `p` tiles). It also found inferred footpaths in medians
+  (St Kilda Road; Sydney 8,539, Melbourne 11,674 people-km). **City17** = city16 + those five rules + the median rule
+  + `f`, baked now. The states' speed zones and NSW's canopy mapping wait for a later bake, their licences to be checked.
+- **M** fits the walking cost: first by the road beside alone on city16, then on city17 with N's edge prices
+  (×1.2 laneway, ×1.3 service, ×1.5 residential, ×2.5 tertiary or busier) as the starting point.
+- **W's sheet of children and shade** (2a0988e; Sydney 303e6e87dc, Melbourne 5a53a5a428, no existing tile changed)
+  was sent to Viveka. It shows seven parks on a 31 °C December afternoon beside a 15 °C July one, and families up close.
+  Large lone trees are 10 m or taller with no more than two others within 15 m, outside woods, scrub, heath and forest.
+  People seek shade when the sun is 35° up or more, or the air is 26 °C or warmer; otherwise they seek the sun, and
+  the open under an overcast sky. On the hot afternoon 74% to 100% of those near the camera sit in shade; on the cool
+  one, none. The share choosing shade (12 to 1) and the overcast cut-off are W's own guesses.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
