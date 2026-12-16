@@ -248,8 +248,11 @@ export class City {
   buildingMask(box: readonly number[]): MaskList { return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
   /** The near building meshes about a box, each to be drawn with what tells one building from another (Engine.probe). */
   buildingProbe(box: readonly number[]): MaskList { return this.buildingsIn(box, false).map((o) => [o, buildingProbe]); }
-  /** The top of a bridge or viaduct drawn over (x, z): null if none is, undefined if the ground tile there is not loaded. */
-  deck(x: number, z: number): number | null | undefined {
+  /** Whether the ground tile under (x, z) has loaded, and with it the decks drawn there (deck). */
+  groundLoaded(x: number, z: number): boolean { return this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`)?.state === 2; }
+  /** The top of a bridge or viaduct drawn over (x, z), or with `lowest` the lowest of those drawn there, one deck under
+   *  another: null if none is, undefined if the ground tile there is not loaded. */
+  deck(x: number, z: number, lowest = false): number | null | undefined {
     const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`); if (!t || t.state !== 2) return undefined; const D = t.deck; if (!D) return null;
     const P = D.p, I = D.i, lx = (x - t.cx) * 16, lz = (z - t.cz) * 16; let top = -Infinity;
     for (let k = 0; k + 2 < I.length; k += 3) {
@@ -257,7 +260,7 @@ export class City {
       if ((lx < ax && lx < bx && lx < cx) || (lx > ax && lx > bx && lx > cx) || (lz < az && lz < bz && lz < cz) || (lz > az && lz > bz && lz > cz)) continue;
       const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (!d) continue;
       const u = ((bz - cz) * (lx - cx) + (cx - bx) * (lz - cz)) / d, v = ((cz - az) * (lx - cx) + (ax - cx) * (lz - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue;
-      top = Math.max(top, (u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]) / 16);
+      const y = (u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]) / 16; top = top === -Infinity ? y : lowest ? Math.min(top, y) : Math.max(top, y);
     }
     return top > -Infinity ? top : null;
   }
