@@ -16,7 +16,11 @@ def MODELS():
     # no open 3D model of any of them exists
     from cities.sydney_landmarks import all_landmarks
     return all_landmarks()
-HAG = None
+# NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
+# lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
+HAG = 'laz'
+HAG_TOP = 330       # Sydney Tower stands 309 m
+LIDAR_FIRST = True  # Overture's heights here are Microsoft's, which stop near 27 m
 TRANSIT_SHAPES = True
 HEIGHT_POLYS = None
 LIGHTS = None

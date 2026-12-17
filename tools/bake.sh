@@ -34,7 +34,14 @@ if [ "$I3S" = 1 ]; then
   mkdir -p "$G/i3s"; [ -s "$G/i3s/nodes.json" ] || "$PY" tools/bake/fetch_i3s.py "$G/i3s"
   [ -s "$G/i3s_tiles.pkl" ] || "$PY" tools/bake/i3s_split.py "$G/i3s" "$G/i3s_tiles.pkl"
 fi
-[ -z "$HAG" ] || ls "$G/hag" | grep -q hag || "$PY" tools/bake/fetch_hag.py "$G/hag"
+# LiDAR heights: USGS 3DEP fetched (Boston), or point clouds a person ordered and placed in $G/lidar (Sydney's ELVIS order),
+# converted once; tiles added later are converted on the next bake
+if [ "$HAG" = laz ]; then
+  if ls "$G/lidar" 2>/dev/null | grep -qiE '\.(laz|las|zip)$'; then
+    "$PY" -c 'import laspy, lazrs' 2>/dev/null || uv pip install -q --python "$PY" 'laspy[lazrs]'
+    "$PY" tools/bake/lidar_hag.py "$G/lidar" "$G/hag"
+  fi
+elif [ -n "$HAG" ]; then ls "$G/hag" | grep -q hag || "$PY" tools/bake/fetch_hag.py "$G/hag"; fi
 "$PY" tools/bake/inputs.py dtm "$G/hag"
 # extract the layers again when the extractor has changed since (it keeps more than it did)
 [ -s "$G/osm/layers.pkl" ] && [ "$G/osm/layers.pkl" -nt tools/bake/osm_extract.py ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
