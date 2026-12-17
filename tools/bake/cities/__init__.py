@@ -12,7 +12,11 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   MODELS          optional fn() -> [(name, kind, vertices, faces, style, tint)]: hand-built meshes of landmarks no open
                   model covers, vertices in the local frame. The bake treats them as part of the official model. A painted
                   piece (tint 15, 16 or 17) adds its own colour as a seventh item, (red, green, blue): cities/painted.py.
-  HAG             LiDAR height-above-ground source for fetch_hag.py, or None.
+  HAG             LiDAR height-above-ground source, or None: a USGS 3DEP name for fetch_hag.py, or 'laz' for classified point
+                  clouds placed by hand in .geo/<id>/lidar (an ELVIS order), which lidar_hag.py turns into rasters. With
+                  'laz' and no tiles there the city bakes as it would with None.
+  HAG_TOP         optional metres above ground beyond which a LiDAR height is taken for no data. Default 260.
+  LIDAR_FIRST     optional True: a building's LiDAR height wins over its tagged one (for machine-learned tags).
   fetch_dtm       optional fn(dir, (south, west, north, east)): writes bare-earth ground GeoTIFFs named *dtm*.tif into dir,
                   for a city whose LiDAR source gives no ground. Without any, the ground is Terrarium, a surface model in places.
   GROUND_RANGE    optional (lowest, highest) ground in metres that rasters.py keeps; outside it a value is taken for no data

@@ -627,6 +627,8 @@ bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, l
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
+# a city whose tagged heights are mostly machine-learned (Sydney's, from Overture) takes LiDAR's over them where LiDAR has one
+LIDAR_FIRST = getattr(C, 'LIDAR_FIRST', False)
 STOREY, TOP = 3.3, 330   # metres a storey; no building is taller than TOP (Sydney Tower, the tallest in either city, is 309 m)
 def by_levels(n): return n * STOREY + 1
 # OpenStreetMap's building parts (Simple 3D Buildings): a low outline and the towers on it, each part from its own bottom
@@ -764,7 +766,7 @@ def building_tile(tx, ty):
             if len(cell) >= 2:
                 p30, p60, p92 = np.percentile(cell, [30, 60, 92]); med = cell[cell > 2.0]
                 if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
-            if hgt and hgt > 2: h = float(hgt)
+            if hgt and hgt > 2 and not (LIDAR_FIRST and h is not None): h = float(hgt)
             else:
                 cq = CTREE.query(g, predicate='contains')
                 if len(cq): h = max(CB[j][1] for j in cq)

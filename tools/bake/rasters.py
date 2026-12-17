@@ -10,6 +10,8 @@ from rules import C
 src, out = sys.argv[1], sys.argv[2]
 # ground outside this range (metres) is taken for no data; a city with higher ground widens it
 GLO, GHI = getattr(C, 'GROUND_RANGE', (-15, 300))
+# height above ground beyond HAG_TOP (metres) is taken for no data: cranes, masts, a bird
+HAG_TOP = getattr(C, 'HAG_TOP', 260)
 X_END, N_END = (TX1 + 1) * TILE, (TY1 + 1) * TILE
 def grid(res):
     w, h = int((X_END - GX0) / res), int((N_END - GN0) / res)
@@ -40,7 +42,7 @@ if not glob.glob(src + '/*hag*.tif'): sys.exit(print('no height-above-ground ras
 w, h, _ = grid(2)
 hag = np.lib.format.open_memmap(out + '/hag2.npy', mode='w+', dtype='u2', shape=(h, w)); hag[:] = 65535
 def puth(d, s, b):
-    v = np.isfinite(b) & (b > -3) & (b < 260)
+    v = np.isfinite(b) & (b > -3) & (b < HAG_TOP)
     cur = d[s]; new = (np.clip(np.where(v, b, 0), 0, 6000) * 10).astype('u2'); d[s] = np.where(v & (cur == 65535), new, cur)
 mosaic(src + '/*hag*.tif', 2, hag, puth, Resampling.nearest)
 hag.flush()
