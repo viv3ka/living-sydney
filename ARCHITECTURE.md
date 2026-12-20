@@ -167,7 +167,9 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   at half resolution on alternate frames, and the water reflects it: once as a wave-broken mirror, and again as long columns that
   only true light sources throw toward the viewer. No shader features that depend on `flat` interpolation: Direct3D emulates them
   with geometry shaders.
-- **sky**: solar and lunar ephemeris drive light; observed cloud, visibility, precipitation, snow depth, wind and tide bend it.
+- **sky**: solar and lunar ephemeris drive light; observed cloud, visibility, precipitation, snow depth, wind and tide bend it. With `?clouds=shadows`
+  a volumetric deck (`web/src/engine/clouds/`, from Cloud Lab) thinned to the observed cover casts the cloud shadows, through a 2D
+  cloud map that `cloudShadow()` and `cloudCover()` read; stills can march it in full ([plan](docs/VOLUMETRIC_CLOUDS_PLAN.md)).
   City lights come up through sunset.
 - **post**: HDR scene → AO → bloom → grade (AgX) at an internal resolution, then a contrast-adaptive sharpening pass resamples to
   the display's full resolution. The canvas always matches the display; a pixel budget per tier decides the internal size.
