@@ -92,6 +92,10 @@ Three.js with hand-written shaders, one Node process, SQLite, server-sent events
 services. Each source is one small file; adding one needs no core changes. Details: [ARCHITECTURE.md](ARCHITECTURE.md),
 [writing an adapter](docs/ADAPTERS.md).
 
+The optional volumetric cloud deck (`?clouds=shadows`, [the plan](docs/VOLUMETRIC_CLOUDS_PLAN.md)) is built on
+[Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin, under the MIT licence, vendored in
+`web/src/engine/clouds/vendor/`.
+
 ## Data
 
 430 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](registry/sydney/DATA_SOURCES.md). The main ones are the

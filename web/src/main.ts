@@ -99,3 +99,12 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };
+// volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
+// before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
+// also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.
+const cloudMode = new URLSearchParams(location.search).get('clouds') ?? pref('clouds', 'flat');
+if (cloudMode === 'shadows' || cloudMode === 'volumetric') void import('./engine/clouds/clouds.ts').then(async ({ VolumeClouds }) => {
+  const vc = await VolumeClouds.create(en.r); vc.live = cloudMode === 'volumetric'; vc.update(en.time, true); en.post.clouds = vc; weather.cloudsOn = !vc.live; (window as any).lb.clouds = vc;
+  const tick = () => { try { vc.update(en.time); } catch (e) { console.warn('cloud map off:', e); vc.shadows = false; U.uCloudMapOn.value = 0; en.onFrame.splice(en.onFrame.indexOf(tick), 1); } }; en.onFrame.push(tick);
+  en.cloudDiag = () => (en.post.clouds ? ` · clouds: ${vc.live ? `live at ${vc.stats.marchW}×${vc.stats.marchH}` : vc.shadows ? 'deck shadows' : 'deck'}` : '');
+}).catch((e) => { console.warn('volumetric clouds unavailable:', e); U.uCloudMapOn.value = 0; });

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Volumetric clouds: benchmark</title>
+<style>
+  html, body { margin: 0; background: #111; color: #ddd; font: 13px/1.4 ui-monospace, monospace; }
+  #wrap { position: relative; width: 960px; height: 600px; }
+  canvas { width: 960px; height: 600px; display: block; }
+  pre { padding: 8px 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<pre id="out">Loading…</pre>
+<script type="module" src="./src/clouds-bench.ts"></script>
+</body>
+</html>
