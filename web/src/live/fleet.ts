@@ -7,7 +7,7 @@ import { Batch, MODELS, cruiseModel, ghostSel, vehicleSel, type Look } from './m
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
-import { LaneLine, arrange, corner, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
+import { LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
 
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
 const AGAINST = 600;
@@ -47,7 +47,8 @@ export interface Track { e: Entity; kind: EntityKind; x: number; y: number; z: n
   /** metres left of its line it is drawn, and aimed at: its lane, as its LaneLine gives it, less the lanes in traffic puts it */ lat: number; latT: number;
   /** its lane where it is: metres left of its line to the kerb lane's middle, its lanes' spacing, how many run its way, and when last known */ kerb: number; lw: number; nl: number; roadAt: number;
   /** where traffic puts it (arrange()): metres in from the kerb lane; metres back along its heading, drawn and aimed at; stopped since (its fix's time), or 0 */ inward: number; back: number; backT: number; stopAt: number;
-  /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()) */ alpha: number }
+  /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()) */ alpha: number;
+  /** standing, the way along the road under it that it faces (standWay()), or null; and when that was last read */ along: [number, number] | null; alongAt: number }
 /** The kinds that drive on the roads, in the lane by the left kerb (drive()). */
 const DRIVE = new Set<EntityKind>(['bus', 'shuttle']);
 /** A bus reporting less than this speed, metres a second, is standing (at a stop, mostly). */
@@ -132,7 +133,7 @@ export class Fleet {
   }
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
-    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
+    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1, along: null, alongAt: 0 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
     t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
@@ -219,8 +220,8 @@ export class Fleet {
   }
   /** A bus off every route's line follows one laid between its last place and its new fix, so it still runs along a line, its
    *  lane read off the roads under it as on any other: round the corner it turned at, where its heading then and now meet
-   *  between them (corner()); along its reported heading where it stands, or where the fix lies across the way it heads
-   *  (sideways error in a fix, which turned a standing bus across the road); else straight. The fix itself is moved onto the
+   *  between them (corner()); along the road under its fix where it stands, or where the fix lies across the way it heads
+   *  (sideways error in a fix; its reported heading, noise when it stands, turned it across the road: alongRoad()); else straight. The fix itself is moved onto the
    *  nearest road within 30 m where none is drawn under it (a fix in a park). */
   private glide(t: Track, x0: number, z0: number, x1: number, z1: number, e: Entity) {
     [x1, z1] = this.onRoad(x1, z1);
@@ -229,10 +230,21 @@ export class Fleet {
     let pts: [number, number][], s0 = 0;
     const via = known && !t.stopAt && chord >= 15 ? corner(x0, z0, t.hd, x1, z1, e.heading!) : null;
     if (via) pts = [[x0, z0], via, [x1, z1]];
-    else if (t.stopAt || chord < 3 || ahead < chord * 0.5) { const L = Math.max(4, ahead); pts = [[x1 - hx * L, z1 - hz * L], [x1, z1]]; s0 = L - Math.max(0, ahead); }
+    else if (t.stopAt || chord < 3 || ahead < chord * 0.5) { const [ax, az] = this.alongRoad(x1, z1, hx, hz), a = ex * ax + ez * az, L = Math.max(4, a); pts = [[x1 - ax * L, z1 - az * L], [x1, z1]]; s0 = L - Math.max(0, a); }
     else pts = [[x0, z0], [x1, z1]];
     const P = new Path(rounded(Float32Array.from(pts.flatMap(([x, z]) => [x, z, -1, 0]))).p); P.temp = true;
     t.path = P; t.sgn = 1; t.s = t.s0 = Math.max(0, Math.min(P.len, s0)); t.s1 = P.len;
+  }
+  /** The way a bus standing at (x, z), reported heading (hx, hz), stands: along the road under it, the way nearer its heading
+   *  (roadWay()); its heading where no road that runs near it is drawn there, or its ground has not loaded. */
+  private alongRoad(x: number, z: number, hx: number, hz: number): [number, number] {
+    const city = this.en.city, R = this.road; if (!city.groundLoaded(x, z) || !city.road(x, z, city.height(x, z) + 0.25, R, 40)) return [hx, hz];
+    return roadWay(R, hx, hz) ?? [hx, hz];
+  }
+  /** The way along the road under a standing bus at (x, z) that runs within 30 degrees of its line's way (wx, wz), or null. */
+  private standWay(x: number, z: number, wx: number, wz: number): [number, number] | null {
+    const city = this.en.city, R = this.road; if (!city.groundLoaded(x, z) || !city.road(x, z, city.height(x, z) + 0.25, R, 40)) return null;
+    return roadWay(R, wx, wz, 0.87);
   }
   /** The nearest place on a drawn road to (x, z), within 30 m: (x, z) itself where a road is under it, or its ground has not loaded. */
   private onRoad(x: number, z: number): [number, number] {
@@ -256,7 +268,9 @@ export class Fleet {
     else { const b = p.kerbAt(s); t.kerb = p.temp ? 0 : b < 0 ? 1.8 : b; t.nl = 0; }
     t.latT = t.kerb - t.inward; t.lat += (t.latT - t.lat) * e;
     const kl = (sc > 1 ? Math.max(t.lat, 1.4 * sc) : t.lat) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : o.y; t.u = o.u;
-    const hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
+    // standing, it faces along the road under it, as a bus at a stop stands by the kerb, where its line runs a little askew of it
+    let wx = o.tx * t.sgn, wz = o.tz * t.sgn; if (!t.stopAt) t.along = null; else { if (now - t.alongAt > 1000) { t.alongAt = now; t.along = this.standWay(t.x, t.z, wx, wz); } if (t.along) [wx, wz] = t.along; }
+    const hd = Math.atan2(wx, -wz) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
   }
   /** Buses near enough to have their road found keep out of each other's way (arrange()), five times a second. */
   private traffic(now: number) {

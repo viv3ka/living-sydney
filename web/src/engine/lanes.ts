@@ -95,6 +95,13 @@ export function kerbLane(h: RoadHit, dx: number, dz: number): number | null { re
 /** Where a vehicle that was heading h0 (degrees) at (x0, z0) and reports h1 at (x1, z1) turned: where the line it was on
  *  meets the line it is on, if it turned enough and the two meet between the fixes. Off its route's shape, a bus going
  *  straight from one fix to the next cut each corner through the buildings on it. */
+/** The way along the road `h` that lies nearest the heading (hx, hz), a unit vector: where the road runs within `cos`'s angle of
+ *  it (60 degrees) and says which way it runs (not a junction's surface); else null. A standing bus's reported heading is its GPS's
+ *  noise, and a line laid along it stood the bus across its road, out of its lane; a route's shape can run askew of the road too. */
+export function roadWay(h: RoadHit, hx: number, hz: number, cos = 0.5): [number, number] | null {
+  if (h.w <= 0) return null; let rx = h.gz, rz = -h.gx; const c = rx * hx + rz * hz; if (c < 0) { rx = -rx; rz = -rz; }
+  return Math.abs(c) >= cos ? [rx, rz] : null;
+}
 export function corner(x0: number, z0: number, h0: number, x1: number, z1: number, h1: number): [number, number] | null {
   const ex = x1 - x0, ez = z1 - z0, L = Math.hypot(ex, ez); if (L < 15) return null;
   const a0 = (h0 * Math.PI) / 180, a1 = (h1 * Math.PI) / 180, ux = Math.sin(a0), uz = -Math.cos(a0), vx = Math.sin(a1), vz = -Math.cos(a1), cr = ux * vz - uz * vx;
