@@ -3,7 +3,7 @@ import { MOVING, type Entity, type EntityKind } from '../../../shared/model.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
-import { Batch, MODELS, cruiseModel, ghostSel, vehicleSel, type Look } from './models.ts';
+import { Batch, MODELS, boxModel, cruiseModel, ghostSel, vehicleSel, type Look } from './models.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
@@ -288,7 +288,7 @@ export class Fleet {
       // Sydney: every Sydney Trains and NSW TrainLink electric train is double-deck; Metro trains are single-deck
       // Melbourne: Metro Trains and V/Line run single-deck trains; its trams are a kind of their own
       case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Emerald' && EMERALD_2.has(String(p.vehicle)) ? 'emerald2' : SF_CLASS[String(p.fleet)] ?? (p.fleet ? 'sferry' : 'ferry'); c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
-      case 'vessel': t.model = p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : p.class === 'cruise' ? cruiseModel(t.e.label) : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
+      case 'vessel': t.model = p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : p.class === 'cruise' ? cruiseModel(t.e.label) : p.class === 'container' ? boxModel(t.e.label, p.length) : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
     if (c) t.color.set(c);
   }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }

@@ -194,4 +194,13 @@ describe('the ship register', () => {
     expect(b?.label).toBe('WP 26'); expect(b?.props.class).toBe('police');
     expect(c?.props.class).toBe('pleasure');
   });
+
+  it('knows container ships by their lines\' names, Maersk first or last, and Hapag-Lloyd\'s Express only when big', () => {
+    const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx()), cls = (name: string, length: number, type = 71) => {
+      const mmsi = String(563000000 + length + name.length); fleet.learn(mmsi, { name, type, length }); return fleet.entity({ mmsi, lat, lon, t: Date.now() })?.props.class; };
+    for (const name of ['ONE SAN DIEGO', 'ANL GIPPSLAND', 'CNC JAWA', 'HYUNDAI SHANGHAI', 'KOTA LAWA', 'SAN NICOLAS MAERSK', 'MSC DAVAO III']) expect(cls(name, 260)).toBe('container');
+    expect(cls('BERLIN EXPRESS', 335)).toBe('container');
+    expect(cls('SPIRIT EXPRESS', 120)).toBe('cargo');
+    expect(cls('NAVIOS INDIGO', 260)).toBe('cargo');
+  });
 });

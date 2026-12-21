@@ -16,7 +16,9 @@ const NAV: Record<number, string> = {
   0: 'Under way', 1: 'At anchor', 2: 'Not under command', 3: 'Restricted maneuverability', 4: 'Constrained by draft', 5: 'Moored',
   6: 'Aground', 7: 'Fishing', 8: 'Under sail', 11: 'Towing astern', 12: 'Pushing ahead or towing alongside', 14: 'Distress beacon active',
 };
-const BOXES = /^(MSC|MAERSK|COSCO|EVER |OOCL|CMA CGM|ZIM|ONE |YM |HAPAG|APL |HMM)/;
+/** Container lines' own names (Maersk's ex-Hamburg Süd ships put Maersk last). Hapag-Lloyd's "[city] Express" is safe only on a
+ *  big cargo ship: ferries are called Express too. */
+const BOXES = /^(MSC|MAERSK|COSCO|EVER |OOCL|CMA CGM|ZIM|ONE |YM |YANG MING|HAPAG|APL |ANL |CNC |HMM|HYUNDAI |KOTA |WAN HAI)| MAERSK$/;
 
 /** NSW Police Marine Area Command boats broadcast their designation (WP41, WP 26) as their name, whatever type they report. */
 const WATER_POLICE = /^WP ?\d{1,3}$/i;
@@ -39,7 +41,7 @@ export function shipClass(s: Static): { class: string; kindName: string } {
   if (t === 55) return { class: 'other', kindName: 'Law enforcement vessel' };
   if (t === 58) return { class: 'other', kindName: 'Medical transport' };
   if (t >= 60 && t <= 69) return len >= 150 ? { class: 'cruise', kindName: 'Cruise ship' } : { class: 'passenger', kindName: 'Passenger vessel' };
-  if (t >= 70 && t <= 79) return len >= 130 && BOXES.test(n) ? { class: 'container', kindName: 'Container ship' } : { class: 'cargo', kindName: 'Cargo ship' };
+  if (t >= 70 && t <= 79) return len >= 130 && (BOXES.test(n) || (len >= 200 && / EXPRESS$/.test(n))) ? { class: 'container', kindName: 'Container ship' } : { class: 'cargo', kindName: 'Cargo ship' };
   if (t >= 80 && t <= 89) return { class: 'tanker', kindName: 'Tanker' };
   return { class: /^(R\/?V|RV) /.test(n) ? 'research' : 'other', kindName: t >= 90 ? 'Vessel' : 'Vessel (type not reported)' };
 }

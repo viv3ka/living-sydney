@@ -199,7 +199,72 @@ function manly() {
     cabin(b, H + 5, z, 6, 2.1, 4.5, s < 0 ? { ...end, rf: 1.6, ra: 0.4 } : { ...end, rake: 0, rakeA: 0.5, rf: 0.4, ra: 1.6 }); b.box(0, H + 7.4, z, 0.25, 2.5, 0.25, '#ddd').box(0, H + 9.9, z, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); }
   cabin(b, H + 5, 0, 2.4, 3.6, 3.4, { rf: 1, ra: 1, tx: 0.2 }); cabin(b, H + 8.6, 0, 2.05, 0.8, 3, { rf: 0.9, ra: 0.9, hex: '#2a2a2a' }); lights(b, 3.05, H + 6.3, -20.6); return b;
 }
-function container() { const b = new B(), L = 100; hull(b, L, 15, 5, '#27374a', 0.5); const pal = ['#9a4434', '#35627f', '#c08a3a', '#4b7256', '#7d8387', '#a8a294', '#5d3f55']; let k = 0; for (let z = -34; z < 34; z += 6.2) for (let x = -5.2; x <= 5.3; x += 2.6) { const h = 2 + ((k * 7) % 4); for (let y = 0; y < h; y++) b.box(x, 5 + y * 1.35, z, 2.4, 1.25, 5.6, pal[(k * 5 + y * 3) % pal.length]); k++; } b.box(0, 5, 40, 13, 12, 5, '#efeadf').box(0, 14, 39.6, 14.5, 1.6, 5, glass, { glow: 7 }); b.box(0, 17, 41, 2.6, 4, 2.6, '#27374a', { tint: 1 }); b.box(0, 8, -46, 0.4, 4, 0.4, '#ddd').box(0, 12, -46, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
+/** A container line's livery: hull, boot topping, superstructure, the funnel's bands bottom up, and its own boxes' colours (about
+ *  half of what a ship carries; the rest are other lines' and the lessors'). */
+interface BoxLiv { hull: string; boot?: string; sup?: string; funnel: [number, string][]; boxes: string[] }
+const BOXMIX = ['#8e4a36', '#7a3a2e', '#35627f', '#c08a3a', '#4b7256', '#7d8387', '#a8a294', '#5d3f55', '#2f5f9a', '#d9d8d2', '#b3482c', '#3f6b8a'];
+/** Which of n, for the box at bay i, row j, tier k: a fixed shuffle, so every ship of a line is loaded the same. */
+const pick = (i: number, j: number, k: number, n: number) => ((((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) >>> 0) % 9973) % n;
+/** A container ship, drawn L long and W wide, its deck H above the water: a hull with a raked, flared bow, a forecastle with a
+ *  breakwater, and a flat transom; hatch covers and stacks of containers bay by bay, fewer tiers forward and lowest where the
+ *  hull narrows; the deckhouse `house` of the way aft from the bow, its bridge's wings out to the ship's sides, and the funnel
+ *  `funnel` of the way aft on its own (the biggest ships) or just aft of the deckhouse. */
+function boxship(v: BoxLiv, L: number, W: number, tiers: number, house: number, funnel?: number) {
+  const b = new B(), H = W * 0.27, d = W * 0.28, bow = 0.17, rake = L * 0.022, { boot = '#8a2b24', sup = white } = v;
+  const fine = (t: number, sy: number) => Math.min(1, t / bow) ** (0.9 - (0.45 * Math.max(0, sy)) / H);
+  const S = [[0, -d], [0.85, -d], [1, -0.4 * d], [1, 0], [1, 2.4], [1, H]]; S.push(...S.slice(1).reverse().map(([x, y]) => [-x, y]));
+  const T = [0, 0.04, 0.1, 0.2, 0.35, 0.55, 0.75, 1].map((t) => t * bow).concat([0.5, 0.95, 1]), col = new Map([[3, boot], [4, v.hull], [5, '#6b6e70']]);
+  const zAt = (t: number, sy: number) => -L / 2 + t * L + rake * (1 - Math.min(1, t / bow)) * ((H - sy) / (H + d));
+  const rise = (t: number) => 3 * (1 - Math.min(1, t / 0.08)) ** 2; // the forecastle's sheer
+  loft(b, T.map((t) => { const up = rise(t); return S.map(([sx, sy]) => { const stern = t > 0.95 && sy < 0 ? 1 - ((t - 0.95) / 0.05) * 0.3 * (-sy / d) : 1;
+    return [sx * (W / 2) * fine(t, sy) * stern, sy === H ? sy + up : sy, zAt(t, sy)]; }); }), (j) => col.get(j <= 5 ? j : 10 - j) ?? '#7a2b25', { cap1: v.hull });
+  // the forecastle's bulwark, round the bow, and the breakwater aft of it
+  const fo = [0, 0.01, 0.025, 0.045, 0.07], edge = (t: number, s: number) => [s * ((W / 2) * fine(t, H) - 0.05), -L / 2 + t * L, H + rise(t)];
+  wall(b, [...fo.map((t) => edge(t, 1)), ...fo.slice(1).reverse().map((t) => edge(t, -1))], 0, H, () => 2.6, v.hull);
+  const zb = -L / 2 + 0.07 * L + 3, hw = (W / 2) * fine(0.07 + 3 / L, H) - 0.4; wall(b, [[-hw, zb + 2], [0, zb - 1.5], [hw, zb + 2]], 0, H, () => 4.5, '#8c8f91');
+  // the deckhouse and funnel
+  const zh = -L / 2 + house * L, zf = funnel != null ? -L / 2 + funnel * L : zh + 13, hh = 1.5 + tiers * 2.6 + 9, lh = 14;
+  cabin(b, H, zh, W * 0.62, hh, lh, { rf: 0.6, ra: 0.6, hex: sup }); for (let y = H + 3; y < H + hh - 4; y += 2.8) prism(b, plan(W * 0.62 + 0.3, lh + 0.3, 0.7, 0.7), plan(W * 0.62 + 0.3, lh + 0.3, 0.7, 0.7), y, y + 0.9, zh, glass, undefined, 1);
+  b.box(0, H + hh - 3.4, zh - 2, W + 0.6, 2, 6, glass, { glow: 1 }).box(0, H + hh - 1.4, zh - 2, W + 0.8, 0.5, 6.4, sup); lights(b, W / 2 + 0.5, H + hh - 2.4, zh - 2);
+  b.box(0, H + hh, zh + 2, 0.6, 7, 0.6, '#ddd').box(0, H + hh + 7, zh + 2, 1, 0.6, 1, '#fff', { glow: 6 });
+  const fh = funnel != null ? hh - 4 : hh + 4; cabin(b, H, zf, W * 0.32, fh - 4.5, 11, { rf: 0.8, ra: 0.8, hex: sup });
+  let at = H + fh - 4.5; const ft = v.funnel.reduce((s, [k]) => s + k, 0); for (const [k, hex] of v.funnel) { cabin(b, at, zf, W * 0.32 - 0.6, k * (4.5 / ft), 10, { rf: 0.6, ra: 0.6, hex }); at += k * (4.5 / ft); }
+  // bays of 40-foot boxes, 13.2 m apart, from the breakwater aft, round the deckhouse and funnel to the stern
+  const z0 = zb + 3, z1 = L / 2 - 4, pitch = 13.2, rows = Math.floor((W - 2) / 2.5), own = v.boxes;
+  for (let i = 0, z = z0 + 6.3; z + 6.3 < z1; i++, z += pitch) {
+    if (Math.abs(z - zh) < lh / 2 + 6.6 || Math.abs(z - zf) < 5.5 + 6.6) continue;
+    const t = (z + L / 2) / L, half = (W / 2) * Math.min(fine((z - 6.3 + L / 2) / L, H), fine((z + 6.3 + L / 2) / L, H)) - 0.8, nb = Math.max(2, tiers - (t < 0.25 ? 2 : t < 0.33 ? 1 : 0) - (t > 0.9 ? 1 : 0));
+    const n = Math.min(rows, Math.floor((2 * half) / 2.5)); if (n < 2) continue;
+    b.box(0, H, z, n * 2.5 + 0.4, 1.5, 12.6, '#5f6a6e');
+    for (let j = 0; j < n; j++) {
+      const x = (j - (n - 1) / 2) * 2.5, k = nb - (pick(i, j, 7, 5) === 0 ? 1 : 0) - (j === 0 || j === n - 1 ? pick(i, j, 3, 2) : 0), outer = j === 0 || j === n - 1;
+      const hue = (q: number) => (pick(i, j, q, 2) === 0 ? own[pick(i, j, q + 11, own.length)] : BOXMIX[pick(i, j, q + 5, BOXMIX.length)]);
+      if (outer) for (let q = 0; q < k; q++) b.box(x, H + 1.5 + q * 2.6, z, 2.42, 2.55, 12.2, hue(q)); // the sides show every box
+      else b.box(x, H + 1.5, z, 2.42, k * 2.6 - 0.05, 12.2, hue(k)); // the middle shows its top
+    }
+  }
+  return b;
+}
+const BOXLINES: Record<string, BoxLiv> = {
+  generic: { hull: '#27374a', funnel: [[3, white], [1.5, '#1d1d1f']], boxes: BOXMIX }, // chartered ships, and lines we have no livery for
+  maersk: { hull: '#5aa7cf', boot: '#a3272a', funnel: [[4.5, '#3d8fc6']], boxes: ['#8c9196', '#8c9196', '#5aa7cf', '#d9d8d2'] }, // light blue; boxes grey, turning blue
+  msc: { hull: '#18191b', funnel: [[3, '#d6a53a'], [1.5, '#18191b']], boxes: ['#d9b23a', '#d9b23a', '#d9d8d2'] },
+  cma: { hull: '#1a2a4f', funnel: [[3, white], [1.5, '#1a2a4f']], boxes: ['#1f3f7a', '#1f3f7a', '#d9d8d2'] }, // CMA CGM, APL, ANL, CNC
+  hapag: { hull: '#e0631f', boot: '#5c2620', funnel: [[4.5, '#e0631f']], boxes: ['#e0631f', '#e0631f', '#d9d8d2'] },
+  one: { hull: '#c4147a', funnel: [[4.5, '#c4147a']], boxes: ['#c4147a', '#c4147a', '#d9d8d2'] },
+  evergreen: { hull: '#1f6b3a', funnel: [[4.5, '#1f6b3a']], boxes: ['#2f7d4a', '#2f7d4a', '#d9d8d2'] },
+  cosco: { hull: '#1d2c55', funnel: [[3, white], [1.5, '#1d3f8a']], boxes: ['#2a5aa0', '#e2e2de'] },
+};
+/** Three builds, drawn to each ship's own length: 300 m and over, the bridge forward and the funnel aft on its own; 200 to 300 m,
+ *  one block three-quarters aft with a bay or two behind it; feeders under 200 m, everything aft. */
+const BOXSIZES: Record<string, [number, number, number, number, number?]> = { big: [330, 46, 7, 0.37, 0.82], mid: [270, 40, 6, 0.74], feeder: [175, 27, 5, 0.83] };
+/** A container ship's model, from its name as AIS gives it (any case) and its length. */
+export function boxModel(name: unknown, length: unknown): string {
+  const s = String(name ?? '').toLowerCase().trim(), len = Number(length) || 260;
+  const line = /\bmaersk\b/.test(s) ? 'maersk' : /^msc\b/.test(s) ? 'msc' : /^(cma cgm|apl|anl|cnc)\b/.test(s) ? 'cma' : /^one\b/.test(s) ? 'one' : /^ever\b/.test(s) ? 'evergreen'
+    : /^(cosco|oocl)\b/.test(s) ? 'cosco' : /^hapag\b|\bexpress$/.test(s) ? 'hapag' : 'generic';
+  return `box_${line}_${len >= 300 ? 'big' : len >= 200 ? 'mid' : 'feeder'}`;
+}
 function tanker() { const b = new B(); hull(b, 100, 16, 5, '#5c2b26', 0.4); b.box(0, 5.3, -6, 13, 0.6, 72, '#7c4a3d'); b.box(0, 5.9, -6, 1.2, 1, 70, '#8d8d86'); for (let z = -38; z < 28; z += 11) b.box(0, 5.8, z, 11, 0.5, 0.7, '#8d8d86'); b.box(0, 5, 38, 13.5, 10, 8, '#efeadf').box(0, 12.6, 37.4, 15, 1.6, 8, glass, { glow: 7 }); b.box(0, 15, 41, 2.6, 3.4, 2.6, '#333', { tint: 0.7 }); b.box(0, 6, -44, 0.4, 5, 0.4, '#ddd').box(0, 11, -44, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
 /** A cruise line's livery and the build of its ships: the hull's colour, its boot topping up to bootH above the waterline and a
  *  stripe near its top; the superstructure's colour; art on the bow (from t0 to t1 of the length, y0 to y1 up); lifeboats; n balcony
@@ -335,7 +400,7 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry(SF.green, SF.cream), 30], manly: [manly(), 70],
   firstfleet: [firstFleet(), 25.4], emerald: [emerald(), 35], emerald2: [emerald(true), 35], river: [river(), 25], parramatta: [parramatta(), 24.95],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
-  container: [container(), 100], tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
+  container: [boxship(BOXLINES.generic, ...BOXSIZES.mid), 270], ...Object.fromEntries(Object.entries(BOXLINES).flatMap(([k, v]) => Object.entries(BOXSIZES).map(([z, a]) => [`box_${k}_${z}`, [boxship(v, ...a), a[0]]]))), tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
 const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec3 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec3 vS;

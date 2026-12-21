@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELS, cruiseModel } from '../web/src/live/models.ts';
+import { MODELS, boxModel, cruiseModel } from '../web/src/live/models.ts';
 
 describe('cruise ships', () => {
   it('know their line by name, as AIS gives it', () => {
@@ -22,5 +22,22 @@ describe('cruise ships', () => {
   it('have a model for every line they name', () => {
     for (const n of ['Carnival Splendor', 'Carnival Encounter', 'Ovation Of The Seas', 'Royal Princess', 'Celebrity Apex', 'Queen Anne', 'Westerdam', 'Costa Serena', 'AIDAsol', 'Silver Moon', 'Azamara Pursuit', 'Arcadia'])
       expect(MODELS[cruiseModel(n)]).toBeDefined();
+  });
+});
+
+describe('container ships', () => {
+  it('know their line by name, and their build by length', () => {
+    expect(boxModel('MSC Davao III', 299)).toBe('box_msc_mid');
+    expect(boxModel('San Nicolas Maersk', 333)).toBe('box_maersk_big');
+    expect(boxModel('CMA CGM Pelleas', 350)).toBe('box_cma_big');
+    expect(boxModel('ANL Gippsland', 180)).toBe('box_cma_feeder');
+    expect(boxModel('ONE San Diego', 300)).toBe('box_one_big');
+    expect(boxModel('Ever Safety', 210)).toBe('box_evergreen_mid');
+    expect(boxModel('OOCL Brisbane', 260)).toBe('box_cosco_mid');
+    expect(boxModel('Berlin Express', 335)).toBe('box_hapag_big');
+    expect(boxModel('Navios Indigo', 260)).toBe('box_generic_mid');
+  });
+  it('have a model for every one they name', () => {
+    for (const [n, l] of [['MSC X', 150], ['Maersk Y', 250], ['Kota Lawa', 320], [undefined, undefined]] as const) expect(MODELS[boxModel(n, l)]).toBeDefined();
   });
 });
