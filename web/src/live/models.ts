@@ -11,6 +11,13 @@ class B {
     for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(...col, tint); this.g.push(glow); }
   }
   quad(a: number[], b: number[], c: number[], d: number[], col: number[], tint = 0, glow = 0) { this.tri(a, b, c, col, tint, glow); this.tri(a, c, d, col, tint, glow); return this; }
+  /** a quad, or a triangle, wound to face away from `inside` */
+  out(p: number[][], col: number[], inside: number[], glow = 0) {
+    const [a, b, c, d] = p, u = d ? [c[0] - a[0], c[1] - a[1], c[2] - a[2]] : [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = d ? [d[0] - b[0], d[1] - b[1], d[2] - b[2]] : [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length, s[2] + q[2] / p.length], [0, 0, 0]);
+    const q = n[0] * (m[0] - inside[0]) + n[1] * (m[1] - inside[1]) + n[2] * (m[2] - inside[2]) >= 0 ? p : [...p].reverse();
+    this.tri(q[0], q[1], q[2], col, 0, glow); if (q.length === 4) this.tri(q[0], q[2], q[3], col, 0, glow); return this;
+  }
   /** box with optional taper of the top: tx,tz shrink the top face, dz shifts it */
   box(x: number, y: number, z: number, w: number, h: number, l: number, hex: string, o: { tint?: number; glow?: number; tx?: number; tz?: number; dz?: number } = {}) {
     const k = new THREE.Color(hex), col = [k.r, k.g, k.b], { tint = 0, glow = 0, tx = 0, tz = 0, dz = 0 } = o, X = w / 2, Z = l / 2, a = [x - X, y, z - Z], b = [x + X, y, z - Z], c = [x + X, y, z + Z], d = [x - X, y, z + Z], A = [x - X + tx, y + h, z - Z + tz + dz], B_ = [x + X - tx, y + h, z - Z + tz + dz], C = [x + X - tx, y + h, z + Z - tz + dz], D = [x - X + tx, y + h, z + Z - tz + dz];
@@ -59,12 +66,138 @@ function airliner(L: number, span: number, r: number, engines: number, o: { tPro
 function hull(b: B, L: number, W: number, H: number, hex: string, tint = 0, bow = 0.28) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b], st = L / 2, n = 6, rail: number[][] = []; for (let i = 0; i <= n; i++) { const t = i / n; rail.push([(W / 2) * Math.sqrt(1 - (1 - t) ** 2), H * (1 + 0.28 * (1 - t) ** 2), -L / 2 + t * L * bow]); } rail.push([W / 2, H, st]); for (let i = 0; i < rail.length - 1; i++) { const [a, d] = [rail[i], rail[i + 1]], lo = (q: number[]) => [q[0] * 0.8, -1.5, q[2] + (q[2] < -L / 2 + L * bow ? L * 0.02 : 0)]; b.quad(a, d, lo(d), lo(a), c, tint); const m = (q: number[]) => [-q[0], q[1], q[2]]; b.quad(m(d), m(a), m(lo(a)), m(lo(d)), c, tint); b.quad(a, m(a), m(d), d, [0.42, 0.38, 0.33], 0); } b.quad([W / 2, H, st], [-W / 2, H, st], [-W * 0.4, -1.5, st], [W * 0.4, -1.5, st], c, tint); }
 function decker() { const b = bus(12.5, false, 1); b.box(0, 3.0, 0, 2.55, 1.3, 12.3, white); b.box(0, 3.25, 0, 2.6, 0.85, 11.9, glass, { glow: 1 }); b.box(0, 4.25, 0, 2.4, 0.2, 12.1, '#ffffff', { tint: 0.8, tx: 0.15 }); return b; }
 function ferry(hullHex = '#1f3d63', deck = '#f3f1ea') { const b = new B(); for (const s of [-2.9, 2.9]) b.box(s, -1, 0, 2, 2.6, 30, hullHex, { tz: 0.6 }); b.box(0, 1.2, 0.5, 8.6, 0.7, 29, '#e9e7e0', { tz: -0.4 }); b.box(0, 1.9, 1.5, 7.8, 2.5, 22, deck, { tint: 0.0 }); b.box(0, 2.5, 1.5, 7.9, 1.1, 20.5, glass, { glow: 1 }); b.box(0, 4.4, 3, 6.8, 0.3, 18, '#ffffff', { tint: 1 }); b.box(0, 4.7, -3.2, 5.2, 2.1, 6, deck, { tz: 0.5, tx: 0.2 }); b.box(0, 5.3, -3.4, 5.3, 1, 5.6, glass, { glow: 1 }); b.box(0, 6.8, -2.5, 0.25, 3, 0.25, '#ddd').box(0, 9.6, -2.5, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); b.box(-4.2, 2.6, -10, 0.4, 0.4, 0.6, '#f00', { glow: 4 }).box(4.2, 2.6, -10, 0.4, 0.4, 0.6, '#0f0', { glow: 5 }); return b; }
-/** A Freshwater-class Manly ferry: 70 m, double-ended, green hull and cream decks, a wheelhouse at each end. */
+/** Sydney Ferries' livery, shared by every class: green hulls, cream (buff) decks and deckhouses, a yellow band, green-roofed wheelhouses. */
+const SF = { green: '#1e6b3c', dark: '#173f2a', cream: '#efdda6', sand: '#e8cc55', yellow: '#f2c200', roof: '#1e6b3c', deck: '#6c6a62', red: '#8e2b22' };
+type V3 = number[]; type P2 = [number, number];
+const rgb = (hex: string) => { const k = new THREE.Color(hex); return [k.r, k.g, k.b]; };
+const centre = (ps: V3[]) => ps.reduce((m, p) => [m[0] + p[0] / ps.length, m[1] + p[1] / ps.length, m[2] + p[2] / ps.length], [0, 0, 0]);
+/** Rings of points (closed, each as many) skinned in turn, every face wound away from the middle of its two rings; the first and
+ *  last rings capped in cap0 and cap1 when given. */
+function loft(b: B, rings: V3[][], hex: (j: number) => string, o: { cap0?: string; cap1?: string; glow?: number } = {}) {
+  for (let i = 0; i < rings.length - 1; i++) { const A = rings[i], C = rings[i + 1], m = centre([...A, ...C]), n = A.length; for (let j = 0; j < n; j++) { const k = (j + 1) % n; b.out([A[j], A[k], C[k], C[j]], rgb(hex(j)), m, o.glow); } }
+  const cap = (R: V3[], other: V3[], hex?: string) => { if (!hex) return; const c = centre(R), m = centre(other), k = rgb(hex); for (let j = 0; j < R.length; j++) b.out([c, R[j], R[(j + 1) % R.length]], k, m); };
+  cap(rings[0], rings[1], o.cap0); cap(rings[rings.length - 1], rings[rings.length - 2], o.cap1);
+}
+/** A plan outline (x across, z along, forward -z) w by l about the origin, its forward corners rounded rf across and rf * ef along,
+ *  its aft corners ra and ra * ea; n points to a corner. */
+function plan(w: number, l: number, rf: number, ra: number, ef = 1, ea = 1, n = 5): P2[] {
+  const o: P2[] = [], X = w / 2, Z = l / 2, arc = (cx: number, cz: number, rx: number, rz: number, a0: number) => { for (let i = 0; i < n; i++) { const a = a0 + (i / (n - 1)) * (Math.PI / 2); o.push([cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]); } };
+  arc(X - rf, -Z + rf * ef, rf, rf * ef, -Math.PI / 2); arc(X - ra, Z - ra * ea, ra, ra * ea, 0); arc(-X + ra, Z - ra * ea, ra, ra * ea, Math.PI / 2); arc(-X + rf, -Z + rf * ef, rf, rf * ef, Math.PI); return o;
+}
+const ring = (P: P2[], y: number, z: number): V3[] => P.map(([x, zz]) => [x, y, zz + z]);
+/** Outline A at y0 skinned to outline T at y1, centred at z; capped on top in `top`, underneath in `bottom`, when given. */
+function prism(b: B, A: P2[], T: P2[], y0: number, y1: number, z: number, hex: string, top?: string, glow = 0, bottom?: string) { loft(b, [ring(A, y0, z), ring(T, y1, z)], () => hex, { cap0: bottom, cap1: top, glow }); }
+interface Cab { rf?: number; ra?: number; ef?: number; ea?: number; rake?: number; rakeA?: number; tx?: number; hex?: string; glass?: [number, number]; roof?: [string, number, number] }
+/** A deckhouse w by l and h high on a deck at y, centred at z: rounded in plan (rf forward, ra aft), its front raked `rake` aft at
+ *  the top and its back rakeA forward, its sides drawn in tx; a band of glazing glass[1] high from glass[0] up; a roof in roof[0]
+ *  overhanging roof[1], roof[2] thick. */
+function cabin(b: B, y: number, z: number, w: number, h: number, l: number, o: Cab = {}) {
+  const { rf = 0.5, ra = 0.3, ef = 1, ea = 1, rake = 0, rakeA = 0, tx = 0, hex = SF.cream } = o, dz = (rake - rakeA) / 2;
+  const A = plan(w, l, rf, ra, ef, ea), T = plan(w - 2 * tx, l - rake - rakeA, Math.max(0.01, rf - tx), Math.max(0.01, ra - tx), ef, ea).map(([x, zz]): P2 => [x, zz + dz]);
+  const at = (s: number, d: number): P2[] => A.map(([x, zz], i) => { const X = x + (T[i][0] - x) * s, Z = zz + (T[i][1] - zz) * s, c = dz * s; return [X * (1 + d / (w / 2)), c + (Z - c) * (1 + d / (l / 2))]; });
+  prism(b, A, T, y, y + h, z, hex, hex);
+  if (o.glass) prism(b, at(o.glass[0] / h, 0.04), at((o.glass[0] + o.glass[1]) / h, 0.04), y + o.glass[0], y + o.glass[0] + o.glass[1], z, glass, undefined, 1);
+  if (o.roof) { const [rh, ov, th] = o.roof, R = plan(w - 2 * tx + 2 * ov, l - rake - rakeA + 2 * ov, Math.max(0.01, rf - tx + ov), Math.max(0.01, ra - tx + ov), ef, ea).map(([x, zz]): P2 => [x, zz + dz]); prism(b, R, R, y + h, y + h + th, z, rh, rh); }
+}
+/** An upper deck t thick, w by l at z, rounded rf forward and ra aft (along, e times as far): its edge in `edge`, walked on top. */
+function deck(b: B, y: number, z: number, w: number, l: number, rf: number, ra: number, edge: string, t = 0.35, e = 1) { const P = plan(w, l, rf, ra, e, e); prism(b, P, P, y, y + t, z, edge, SF.deck); }
+/** Bulwarks: a wall, both its faces showing, along outline P at z, from y (or a point's own third value) up h(x, z) high (x, z in
+ *  the outline's own terms). */
+function wall(b: B, P: number[][], z: number, y: number, h: (x: number, zz: number) => number, hex: string) {
+  const k = rgb(hex); for (let j = 0; j < P.length; j++) { const [x0, z0, y0 = y] = P[j], [x1, z1, y1 = y] = P[(j + 1) % P.length], q = [[x0, y0, z0 + z], [x1, y1, z1 + z], [x1, y1 + h(x1, z1), z1 + z], [x0, y0 + h(x0, z0), z0 + z]]; b.quad(q[0], q[1], q[2], q[3], k).quad(q[0], q[3], q[2], q[1], k); }
+}
+/** How full a demihull is, as a share of its width, t of the way aft from its stem: fine over its first bowT. */
+const fine = (t: number, bowT: number) => Math.min(1, t / bowT) ** 0.6;
+const BOW = [0, 0.1, 0.23, 0.4, 0.6, 0.8, 1];
+/** One hull of a catamaran centred at x0 and z, L long and hw wide, its deck H above the water and its keel d below: fine over the
+ *  first bowT of its length, its stem raked `rake` aft from deck to keel (less than 0 for a wave-piercer's); a flat transom. Dark
+ *  green below the waterline, green above, walked on top. */
+function demi(b: B, x0: number, z: number, L: number, hw: number, H: number, d: number, bowT = 0.3, rake = 2) {
+  const S = [[0, -d], [0.7, -0.5 * d], [1, 0], [1, H], [-1, H], [-1, 0], [-0.7, -0.5 * d]], T = BOW.map((t) => t * bowT).concat([(bowT + 1) / 2, 1]);
+  loft(b, T.map((t) => { const u = Math.min(1, t / bowT), f = fine(t, bowT); return S.map(([sx, sy]) => [x0 + sx * (hw / 2) * f, sy, z - L / 2 + t * L + rake * (1 - u) * ((H - sy) / (H + d))]); }),
+    (j) => (j === 3 ? SF.deck : j <= 1 || j >= 5 ? SF.dark : SF.green), { cap1: SF.green });
+}
+interface Cat { set?: number; bh?: number; low?: number; cut?: number; bul?: string; bowT?: number; rake?: number }
+/** A Sydney Ferries catamaran's hulls, hw wide, and the deck that spans them, L by W and H above the water. The deck runs out along
+ *  the hulls' sides to `set` aft of the bows, so the hulls' line runs on unbroken to the stems. The bulwarks, in `bul`, follow the
+ *  hulls round the bows and across the deck's forward edge bh high, and step down at z = cut to run aft along the sides `low` high. */
+function catamaran(b: B, L: number, W: number, hw: number, H: number, o: Cat = {}) {
+  const { set = 1.5, bowT = 0.3, bh = 1.1, low = 0.5, cut = -L * (0.5 - bowT), bul = SF.green, rake = 2 } = o, x0 = W / 2 - hw / 2, tf = set / L;
+  const half = (t: number, inset = 0) => Math.max(0, (hw / 2) * fine(t, bowT) - inset), zt = (t: number) => -L / 2 + t * L;
+  for (const s of [-1, 1]) demi(b, s * x0, 0, L, hw, H - 0.04, 1.3, bowT, rake); // the hulls' tops just under the deck's
+  const ahead = BOW.map((t) => t * bowT).filter((t) => t > tf), side = [tf, ...ahead];
+  const right: P2[] = [...side.map((t): P2 => [x0 + half(t, 0.1), zt(t)]), [W / 2 - 0.1, L / 2]], // inside the hulls' sides, clear of them
+    P = [...right, ...right.map(([x, z]): P2 => [-x, z]).reverse()];
+  prism(b, P, P, H - 0.9, H, 0, SF.green, SF.deck, 0, SF.dark);
+  const T = [...BOW.map((t) => t * bowT), (cut + L / 2) / L, (cut + 1.5 + L / 2) / L].sort((a, b) => a - b), out = (t: number): P2 => [x0 + half(t), zt(t)], inn = (t: number): P2 => [x0 - half(t), zt(t)]; // flush with the hulls' sides
+  const R: P2[] = [[W / 2, L / 2], ...[...T].reverse().map(out), ...[...T.slice(1).filter((t) => t < tf), tf].map(inn)];
+  const h = (_x: number, z: number) => low + (bh - low) * Math.min(1, Math.max(0, (cut + 1.5 - z) / 1.5)); // sloping down over 1.5 m
+  wall(b, [...R, ...R.map(([x, z]): P2 => [-x, z]).reverse()], 0, H - 0.04, h, bul);
+}
+/** A wheelhouse w by l on a deck at y: rounded forward, its windows raked and glazed all round under an overhanging green roof; its
+ *  sidelights, and a mast with its light on the roof. */
+function wheel(b: B, y: number, z: number, w: number, l: number, mast = 2.4, hex = SF.cream) {
+  const rf = Math.min(1.2, w / 4); cabin(b, y, z, w, 1.9, l, { rf, ra: 0.3, rake: 0.45, tx: 0.08, hex, glass: [0.7, 1.05], roof: [SF.roof, 0.1, 0.2] });
+  lights(b, w / 2 - 0.05, y + 1.2, z - l / 2 + rf + 0.3); b.box(0, y + 2.1, z + 0.5, 0.22, mast, 0.22, '#ddd').box(0, y + 2.1 + mast, z + 0.5, 0.4, 0.35, 0.4, '#fff', { glow: 6 });
+}
+function lights(b: B, x: number, y: number, z: number) { b.box(-x, y, z, 0.3, 0.3, 0.4, '#f00', { glow: 4 }).box(x, y, z, 0.3, 0.3, 0.4, '#0f0', { glow: 5 }); }
+/** First Fleet class (1984-86), 25.4 m (its beam, unpublished, is read off photographs): a catamaran with a saloon on the main deck
+ *  under a yellow band, a saloon forward on the upper deck and an open deck aft of it, a raised wheelhouse over the upper saloon and a
+ *  cream funnel behind it. */
+function firstFleet() {
+  const b = new B(), L = 25.4, W = 9.4, H = 1.5; catamaran(b, L, W, 2.4, H, { set: 2, cut: -10.4 });
+  cabin(b, H, 0.6, W - 1.2, 2.3, L - 4.6, { rf: 2, ra: 0.5, glass: [1, 1] });
+  deck(b, H + 2.3, 0.4, W - 0.8, L - 4, 2.2, 0.5, SF.yellow, 0.25);
+  cabin(b, H + 2.55, -3.7, W - 1.6, 2.1, 13, { rf: 1.6, ra: 0.3, rake: 0.3, glass: [0.7, 1] }); rail(b, W / 2 - 0.6, H + 2.55, 2.8, L / 2 - 2, 1, SF.yellow); b.box(0, H + 3.5, L / 2 - 2, W - 1.2, 0.05, 0.05, SF.yellow);
+  wheel(b, H + 4.65, -5.6, 6.4, 6.4); cabin(b, H + 4.65, -1.2, 1.4, 3.1, 1.6, { rf: 0.5, ra: 0.5, tx: 0.1 }); cabin(b, H + 7.75, -1.2, 1.3, 0.35, 1.5, { rf: 0.45, ra: 0.45, hex: '#2a2a2a' });
+  return b;
+}
+/** Emerald class, 35 m by 10 m: a full-length saloon on the main deck behind an open bow, a saloon on the upper deck amidships
+ *  with an open deck aft, and the wheelhouse on the saloon's forward end. Generation 2 (2021, the Manly route's Fairlight,
+ *  Balmoral and Clontarf) has wave-piercing bows, a centre bow between the hulls, and green bulwarks swept up at the bow. */
+function emerald(gen2 = false) {
+  const b = new B(), L = 35, W = 10, H = 1.6;
+  catamaran(b, L, W, 2.5, H, gen2 ? { set: 3, bowT: 0.36, rake: -1.2, bh: 1.9, cut: -12.8 } : { set: 2.5, rake: 2.4, cut: -12.8 });
+  if (gen2) demi(b, 0, -L / 2 + 3 + 3.6, 8, 1.6, H - 0.3, 0.4, 0.6, -0.8); // the centre bow, under the deck's forward edge
+  cabin(b, H, 2.2, W - 1, 2.5, L - 6.4, { rf: 2.6, ra: 0.6, glass: [0.9, 1.2] });
+  deck(b, H + 2.5, 2, W - 0.7, L - 6, 2.6, 0.6, SF.yellow, 0.25);
+  cabin(b, H + 2.75, -2.1, W - 1.8, 2.3, 11.2, { rf: 2.2, ra: 0.4, rake: 0.4, glass: [0.8, 1.1] }); rail(b, W / 2 - 0.6, H + 2.75, 3.5, L / 2 - 2.2, 1.1); b.box(0, H + 3.8, L / 2 - 2.2, W - 1.2, 0.05, 0.05, steel);
+  wheel(b, H + 5.05, -5.4, 5.8, 4.6, 3.2); return b;
+}
+/** River class (2021-22), 25 m by 7 m: one deck, a saloon behind tall dark glazing, an open deck with seats on its roof, and a raised
+ *  wheelhouse at the roof's forward end. */
+function river() {
+  const b = new B(), L = 25, W = 7, H = 1.4; catamaran(b, L, W, 1.9, H, { set: 1.8, bul: SF.sand, rake: 1.8, cut: -9 });
+  cabin(b, H, 1.2, W - 0.8, 2.5, L - 6, { rf: 1.8, ra: 0.5, rake: 0.3, hex: SF.sand, glass: [0.5, 1.8] }); deck(b, H + 2.5, 1.2, W - 0.7, L - 5.8, 1.9, 0.5, SF.sand, 0.2); rail(b, W / 2 - 0.35, H + 2.7, -3.6, L / 2 - 2.2, 1.1);
+  for (let z = -2.4; z < L / 2 - 3; z += 2) b.box(0, H + 2.7, z, W - 2.4, 0.45, 0.6, '#3f5a48');
+  wheel(b, H + 2.73, -L / 2 + 5.6, 4.4, 3.2, 2.4, SF.sand); return b;
+}
+/** Parramatta River class (2024-25), 25 m by 7.2 m: a low catamaran for the upper river, a saloon behind dark glazing and a raised
+ *  wheelhouse nearly amidships, an open foredeck. */
+function parramatta() {
+  const b = new B(), L = 24.95, W = 7.2, H = 1.3; catamaran(b, L, W, 1.9, H, { set: 1.6, bul: SF.sand, bh: 1, rake: 1.6, cut: -4.8 });
+  cabin(b, H, 3.4, W - 0.8, 2.3, L * 0.6, { rf: 1.6, ra: 0.6, rake: 0.4, hex: SF.sand, glass: [0.4, 1.7] }); deck(b, H + 2.3, 3.4, W - 0.7, L * 0.6 + 0.1, 1.7, 0.7, SF.sand, 0.18);
+  wheel(b, H + 2.48, -1, 4.6, 4.2, 3, SF.sand); return b;
+}
+/** A double-ended monohull L by W, its deck H above the water and keel d below: fine over `end` of its length at each end, its stems
+ *  raked `rake` in from sheer to keel, its sheer rising `rise` to each stem; red anti-fouling to 0.25 m above the waterline, green above.
+ *  Returns its sheer line, round from the bow, as [x, z, y]. */
+function mono(b: B, L: number, W: number, H: number, d: number, end = 0.18, rake = 2.5, rise = 1.2): number[][] {
+  const S = [[0, -d], [0.55, -d], [0.9, -0.45 * d], [1, 0.25], [1.02, H], [-1.02, H], [-1, 0.25], [-0.9, -0.45 * d], [-0.55, -d]], T = [0, 0.015, 0.04, 0.075, 0.12, 0.18, 0.3, 0.5, 0.7, 0.82, 0.88, 0.925, 0.96, 0.985, 1];
+  loft(b, T.map((t) => { const e = 1 - Math.min(1, Math.min(t, 1 - t) / end), f = (1 - e) ** 0.45, up = rise * e ** 2, sg = t < 0.5 ? 1 : -1; return S.map(([sx, sy]) => { const y = sy === H ? sy + up : sy, k = (H + up - y) / (H + up + d); return [sx * (W / 2) * f, y, -L / 2 + t * L + sg * rake * e * k]; }); }),
+    (j) => (j === 3 || j === 5 ? SF.green : j === 4 ? SF.deck : SF.red));
+  const side = T.map((t) => { const e = 1 - Math.min(1, Math.min(t, 1 - t) / end); return [1.02 * (W / 2) * (1 - e) ** 0.45, -L / 2 + t * L, H + rise * e ** 2]; });
+  return [...side, ...side.slice(1, -1).reverse().map(([x, z, y]) => [-x, z, y])];
+}
+/** A Freshwater-class Manly ferry: 70 m, a double-ended monohull, green over red anti-fouling; saloons with rounded ends on both decks,
+ *  the upper deck edged yellow, a wheelhouse at each end and a funnel amidships. */
 function manly() {
-  const b = new B(), hullHex = '#1f4a33', cream = '#efe5c4'; b.box(0, -1.6, 0, 12.4, 3, 70, hullHex, { tz: -2 }); b.box(0, 1.4, 0, 12.6, 0.5, 69, '#1f4a33');
-  b.box(0, 1.9, 0, 12, 2.6, 62, cream); b.box(0, 2.5, 0, 12.1, 1.2, 58, glass, { glow: 1 }); b.box(0, 4.5, 0, 10.6, 2.4, 44, cream); b.box(0, 5.0, 0, 10.7, 1.1, 42, glass, { glow: 1 }); b.box(0, 6.9, 0, 9.6, 0.3, 40, '#ffffff', { tint: 1 });
-  for (const z of [-19, 19]) b.box(0, 6.9, z, 6, 2.1, 4.5, cream).box(0, 7.5, z, 6.1, 0.9, 4.3, glass, { glow: 1 }); b.box(0, 6.9, 0, 2.4, 3.6, 3.4, cream, { tx: 0.2, tz: 0.2 }).box(0, 10.5, 0, 2.1, 0.8, 3, '#1f4a33');
-  b.box(-6.4, 2.2, -33, 0.4, 0.4, 0.6, '#f00', { glow: 4 }).box(6.4, 2.2, -33, 0.4, 0.4, 0.6, '#0f0', { glow: 5 }); b.box(0, 9.4, -19, 0.25, 2.5, 0.25, '#ddd').box(0, 11.9, -19, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); return b;
+  const b = new B(), H = 1.9; wall(b, mono(b, 70, 12.6, H, 1.6), 0, H, () => 1, SF.green); // bulwarks carrying the hull's sides up
+  cabin(b, H, 0, 12, 2.4, 54, { rf: 5.4, ra: 5.4, ef: 1.5, ea: 1.5, glass: [0.6, 1.2] }); deck(b, H + 2.4, 0, 12.1, 57, 5.4, 5.4, SF.yellow, 0.2, 1.6); // the saloon's roof under the deck, not level with its top
+  cabin(b, H + 2.6, 0, 10.6, 2.4, 44, { rf: 4.4, ra: 4.4, ef: 1.3, ea: 1.3, glass: [0.5, 1.1] });
+  for (const s of [-1, 1]) { const z = s * 19, end = { rake: 0.45, tx: 0.08, glass: [0.6, 1] as [number, number], roof: [SF.roof, 0.1, 0.2] as [string, number, number] };
+    cabin(b, H + 5, z, 6, 2.1, 4.5, s < 0 ? { ...end, rf: 1.6, ra: 0.4 } : { ...end, rake: 0, rakeA: 0.5, rf: 0.4, ra: 1.6 }); b.box(0, H + 7.4, z, 0.25, 2.5, 0.25, '#ddd').box(0, H + 9.9, z, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); }
+  cabin(b, H + 5, 0, 2.4, 3.6, 3.4, { rf: 1, ra: 1, tx: 0.2 }); cabin(b, H + 8.6, 0, 2.05, 0.8, 3, { rf: 0.9, ra: 0.9, hex: '#2a2a2a' }); lights(b, 3.05, H + 6.3, -20.6); return b;
 }
 function container() { const b = new B(), L = 100; hull(b, L, 15, 5, '#27374a', 0.5); const pal = ['#9a4434', '#35627f', '#c08a3a', '#4b7256', '#7d8387', '#a8a294', '#5d3f55']; let k = 0; for (let z = -34; z < 34; z += 6.2) for (let x = -5.2; x <= 5.3; x += 2.6) { const h = 2 + ((k * 7) % 4); for (let y = 0; y < h; y++) b.box(x, 5 + y * 1.35, z, 2.4, 1.25, 5.6, pal[(k * 5 + y * 3) % pal.length]); k++; } b.box(0, 5, 40, 13, 12, 5, '#efeadf').box(0, 14, 39.6, 14.5, 1.6, 5, glass, { glow: 7 }); b.box(0, 17, 41, 2.6, 4, 2.6, '#27374a', { tint: 1 }); b.box(0, 8, -46, 0.4, 4, 0.4, '#ddd').box(0, 12, -46, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
 function tanker() { const b = new B(); hull(b, 100, 16, 5, '#5c2b26', 0.4); b.box(0, 5.3, -6, 13, 0.6, 72, '#7c4a3d'); b.box(0, 5.9, -6, 1.2, 1, 70, '#8d8d86'); for (let z = -38; z < 28; z += 11) b.box(0, 5.8, z, 11, 0.5, 0.7, '#8d8d86'); b.box(0, 5, 38, 13.5, 10, 8, '#efeadf').box(0, 12.6, 37.4, 15, 1.6, 8, glass, { glow: 7 }); b.box(0, 15, 41, 2.6, 3.4, 2.6, '#333', { tint: 0.7 }); b.box(0, 6, -44, 0.4, 5, 0.4, '#ddd').box(0, 11, -44, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
@@ -74,7 +207,7 @@ function sail() { const b = new B(); hull(b, 14, 4, 1.3, '#f2efe6'); b.box(0, 1.
 function boat() { const b = new B(); hull(b, 20, 6, 2, '#f0ede4', 0.35); b.box(0, 2, 1, 4.2, 2.2, 8, '#f4f1e9').box(0, 2.7, 0.8, 4.3, 0.9, 7.6, glass, { glow: 1 }).box(0, 4.2, 1.6, 3, 1.2, 4, '#e6e2d6'); b.box(0, 5.4, 1, 0.2, 2.2, 0.2, '#ddd').box(0, 7.5, 1, 0.5, 0.5, 0.5, '#fff', { glow: 6 }); return b; }
 function fishing() { const b = new B(); hull(b, 24, 7, 2.6, '#2d5f6e', 0.3); b.box(0, 2.6, -4, 4.6, 3.4, 6, '#efe9dc').box(0, 4.2, -4.2, 4.7, 1.1, 5.7, glass, { glow: 1 }); for (const s of [-2.4, 2.4]) b.box(s, 2.6, 6, 0.3, 8, 0.3, '#c9b27a'); b.box(0, 10.2, 6, 5.2, 0.3, 0.3, '#c9b27a'); b.box(0, 6, -4, 0.25, 6, 0.25, '#ddd').box(0, 12, -4, 0.6, 0.6, 0.6, '#fff', { glow: 6 }); return b; }
 /** Guard rails down both sides, x out from the centreline, from z0 to z1: a top bar on posts. */
-function rail(b: B, x: number, y: number, z0: number, z1: number, h: number) { const n = Math.max(2, Math.round((z1 - z0) / 1.2)); for (const s of [-1, 1]) { b.box(s * x, y + h - 0.05, (z0 + z1) / 2, 0.05, 0.05, z1 - z0, steel); for (let i = 0; i <= n; i++) b.box(s * x, y, z0 + ((z1 - z0) * i) / n, 0.05, h, 0.05, steel); } }
+function rail(b: B, x: number, y: number, z0: number, z1: number, h: number, hex = steel) { const n = Math.max(2, Math.round((z1 - z0) / 1.2)); for (const s of [-1, 1]) { b.box(s * x, y + h - 0.05, (z0 + z1) / 2, 0.05, 0.05, z1 - z0, hex); for (let i = 0; i <= n; i++) b.box(s * x, y, z0 + ((z1 - z0) * i) / n, 0.05, h, 0.05, hex); } }
 /** NSW Water Police. The Class 2 patrol boat (Birdon, 2018-19): white hull, a blue sheer band over a black rubbing strake, a
  *  blue-and-white check band aft and on the deckhouse, dark wheelhouse glazing and roof, a white mast aft of the roof. */
 function police() {
@@ -111,7 +244,8 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   // Sydney: a 20 m double-deck car, a 22 m Metropolis car, one 33 m half of a light rail vehicle
   doubledeck: [doubledeck(20), 20], metro: [railcar(22, 3.0, 3.8, '#d6d9db', 'stripe', '#a3a7aa'), 22], tram: [railcar(33, 2.65, 3.4, '#f4f4f2', 'stripe', '#dfe0dc'), 33],
   loco: [(() => { const b = new B(); b.box(0, 0.4, 0, 2.7, 1, 17.5, dark); b.box(0, 1.3, 0.8, 3.05, 3.1, 16, '#b9b6c2', { tint: 0.55 }); b.box(0, 1.3, -8.2, 3.05, 2.4, 2.4, '#80276C', { tint: 0.6, tz: 0.5, dz: 0.5 }); b.box(0, 3, -7.2, 2.8, 0.9, 1.2, glass); b.box(0, 4.4, 2, 1.8, 0.4, 8, '#6f6f73'); for (const s of [-0.9, 0.9]) b.box(s, 1.6, -9.4, 0.4, 0.3, 0.2, '#fff', { glow: 2 }); return b; })(), 18.5],
-  bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry('#1f4a33', '#efe5c4'), 30], manly: [manly(), 70],
+  bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry(SF.green, SF.cream), 30], manly: [manly(), 70],
+  firstfleet: [firstFleet(), 25.4], emerald: [emerald(), 35], emerald2: [emerald(true), 35], river: [river(), 25], parramatta: [parramatta(), 24.95],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));

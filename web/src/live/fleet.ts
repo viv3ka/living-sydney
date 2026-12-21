@@ -36,6 +36,10 @@ export interface Track { e: Entity; kind: EntityKind; x: number; y: number; z: n
 const DRIVE = new Set<EntityKind>(['bus', 'shuttle']);
 /** A bus reporting less than this speed, metres a second, is standing (at a stop, mostly). */
 const STILL = 0.6;
+/** Sydney Ferries' classes, as the TfNSW feed names a vessel's fleet, to their models. */
+const SF_CLASS: Record<string, string> = { Freshwater: 'manly', 'First Fleet': 'firstfleet', Emerald: 'emerald', River: 'river', Parramatta: 'parramatta' };
+/** The feed calls both generations Emerald; the second (2021) is these three, on the Manly route. */
+const EMERALD_2 = new Set(['Fairlight', 'Balmoral', 'Clontarf']);
 /** A bus route's number, from its id: Sydney's 2509_333 is route 333. */
 const busNo = (id: string) => id.slice(id.lastIndexOf('_') + 1);
 /** A 60 m cell of the map, for borrow()'s index of bus lines. */
@@ -237,7 +241,7 @@ export class Fleet {
     switch (e.kind) { case 'subway': t.model = 'subway'; break; case 'lightrail': t.model = nsw ? 'tram' : 'trolley'; break;
       // Sydney: every Sydney Trains and NSW TrainLink electric train is double-deck; Metro trains are single-deck
       // Melbourne: Metro Trains and V/Line run single-deck trains; its trams are a kind of their own
-      case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Freshwater' ? 'manly' : 'sferry'; c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
+      case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Emerald' && EMERALD_2.has(String(p.vehicle)) ? 'emerald2' : SF_CLASS[String(p.fleet)] ?? (p.fleet ? 'sferry' : 'ferry'); c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
       case 'vessel': t.model = p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
     if (c) t.color.set(c);
   }
