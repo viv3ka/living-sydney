@@ -5,7 +5,7 @@ Westfield Sydney block it rises from, hand-built as painted pieces (cities/paint
 What it is, from the outside: a slender shaft of weathering steel stands on the roof of the Centrepoint office block (now
 100 Market Street) and carries a gold turret of nine storeys. The turret is a tapered drum banded with four rows of windows
 (the two revolving restaurants, the function room and the observation deck), cantilevered on a dark ribbed soffit; on its
-roof stand a narrower drum carrying the red "Westfield" script, a white ribbed cove, a gold upper drum (plant and
+roof stand a narrower drum carrying the lettering (here LIVING SYDNEY, in light), a white ribbed cove, a gold upper drum (plant and
 telecommunications, over the tuned-mass water tank) and a white cap, and from the cap the spire: a fluted white base, a
 mast, an antenna frame and the lightning rod. The Skywalk walks round the edge of the turret's roof. 56 cables in two
 families, one twisting each way, run from a ring under the turret, are drawn in to a collar on the shaft about 40 m lower
@@ -61,8 +61,8 @@ What is published and what is read off photographs
     3.7 m, the elliptical tower's cut from 139 m at its east end to 82 m at its west end (read off "Sydney Tower (6)" against
     the turret). These are good to a storey or two.
 Simplified: the shaft's 46 barrel units and its slits (a fluted cylinder), the turret's soffit (32 ribs), the window cleaning
-gantry, the rooftop dishes and aerials (a few poles), the "Westfield" script (strokes of a rough italic; two signs, facing east
-and west, as the photographs from the Domain and from the west show them: their exact bearings are not known here), the Skywalk (a railed walkway and two glass platforms), the
+gantry, the rooftop dishes and aerials (a few poles), the sign (the real drum carries "Westfield" in red script, twice, facing east and west as the
+photographs from the Domain and from the west show; this one says LIVING SYDNEY in Pixelify Sans, in light, in the same two places), the Skywalk (a railed walkway and two glass platforms), the
 podium's patterned panels and canopies (flat), the shops, the office block's louvred bay. The podium is plain massing.
 
 Levels of detail (tools/bake/lod.py): the coarse levels keep solids, not pieces, so the model is built for them. The turret's
@@ -96,7 +96,7 @@ WINDOW = (0.45, 2.85)                     # each row of windows above its floor
 ROWS = 105                                # 420 windows in four rows (fact sheet)
 TERRACE = (11.2, 254.4, 258.0)            # the setback round the sign drum on the turret's roof: radius, from, to
 SKYWALK = (13.9, 15.5, 255.2)             # the walkway on the turret's roof: inner and outer radius, its deck
-SIGN_DRUM = (9.3, 258.0, 267.6)           # the drum the "Westfield" signs are on
+SIGN_DRUM = (9.3, 258.0, 267.6)           # the drum the signs are on
 COVE = [(7.9, 267.6), (7.9, 268.6), (8.3, 270.2), (8.9, 271.2)]   # the white ribbed cove under the upper drum
 UPPER = (8.9, 271.2, 275.4)               # the gold upper drum
 CAP = (8.6, 275.4, 277.2)                 # the white cap
@@ -136,7 +136,7 @@ SHAFT_C = '#3d2f29'                       # weathering steel: dark brown, red-br
 CABLE_C = '#bdb7aa'                       # the cables catch the light: pale grey
 RING_C = '#ada390'                        # the collar's and the intermediate ring's rims
 TURRET_GLASS = '#3b3a3e'
-SIGN = '#d3222b'                          # the Westfield script, lit red at night
+SIGN = '#fff1cf'                          # the lettering: warm white light
 BEACON = '#ff2a1a'
 DECK = '#8a8274'                          # the Skywalk's grating and the roof decks
 OFFICE_GLASS = '#272832'                  # the office block and wings: dark glass ("Market Street 001": #272630)
@@ -283,29 +283,51 @@ def turret(C):
     signs(C['sign'])
 
 
+# Pixelify Sans (Stefie Justprince; SIL Open Font License, Google Fonts), regular: each capital on its 5 by 7 grid of pixels
+# (I is 3 wide), read off the font as a browser draws it, top row first. Letters advance 6.42 pixels, I 4.43.
+PIXELIFY = dict(L=('#....', '#....', '#....', '#....', '#....', '#...#', '.###.'), I=('###', '.#.', '.#.', '.#.', '.#.', '.#.', '###'),
+                V=('#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'), N=('#...#', '##..#', '#.#.#', '#.#.#', '#.#.#', '#..##', '#...#'),
+                G=('.###.', '#...#', '#...#', '#.#..', '#..##', '#...#', '.###.'), S=('.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'),
+                Y=('#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'), D=('###..', '#..#.', '#...#', '#...#', '#...#', '#..#.', '###..'),
+                E=('.###.', '#...#', '#....', '###..', '#....', '#...#', '.###.'))
+SIGN_WORDS, SIGN_PX, SIGN_GAP = ('LIVING', 'SYDNEY'), 0.55, 1.0     # the two lines, a pixel's side (m), and the pixels between the lines
+
+
 def signs(m):
-    """The "Westfield" script in strokes (u along the drum from the word's start, w above its baseline, metres): two signs,
-    back to back, facing east and west, each nearly across the drum seen square on (about 140 degrees of it), the W 8 m high
-    and the small letters 4.2 m ("Sydney Tower (6)", "Sydney Tower March 2022")."""
-    glyphs = [(5.2, [((0, 8), (1.2, 0)), ((1.2, 0), (2.4, 6)), ((2.4, 6), (3.4, 0)), ((3.4, 0), (4.8, 8)), ((-.6, 7.2), (.8, 8.3))]),
-              (2.6, [((.2, 2), (2.2, 2.6)), ((2.2, 2.6), (1.4, 4.2)), ((1.4, 4.2), (.2, 2)), ((.2, 2), (.6, 0)), ((.6, 0), (2.4, .8))]),
-              (2.4, [((2.2, 4), (.6, 3.2)), ((.6, 3.2), (2.0, 1.2)), ((2.0, 1.2), (.2, 0))]),
-              (2.4, [((1.2, 6), (.7, 0)), ((0, 4), (2.2, 4.2))]),
-              (2.6, [((2.4, 7), (1.4, 7)), ((1.4, 7), (.7, 0)), ((0, 4), (2.2, 4.2))]),
-              (1.6, [((.9, 4.2), (.5, 0)), ((1.0, 5.3), (1.1, 6.0))]),
-              (2.6, [((.2, 2), (2.2, 2.6)), ((2.2, 2.6), (1.4, 4.2)), ((1.4, 4.2), (.2, 2)), ((.2, 2), (.6, 0)), ((.6, 0), (2.4, .8))]),
-              (1.8, [((1.4, 7), (.6, 0)), ((.6, 0), (1.4, .6))]),
-              (3.4, [((2.4, 3.8), (.8, 4)), ((.8, 4), (.2, 1)), ((.2, 1), (1.4, 0)), ((1.4, 0), (2.4, 3.8)), ((3.2, 7.2), (2.4, 0))])]
-    sx = 0.96; total = sum(w for w, _ in glyphs) * sx; R = SIGN_DRUM[0] + .3; base = H(SIGN_DRUM[1] + .9)
-    for centre in (0.0, 180.0):                                            # the words' middles, degrees anticlockwise from east
-        u0 = -total / 2
-        for w, strokes in glyphs:
-            for (a, b) in strokes:
-                pa, pb = [polar(R, math.radians(centre) + (u0 + x * sx) / R, base + y) for x, y in (a, b)]
-                if np.linalg.norm(pb - pa) < .1: pb = pb + [0, 0, .3]
-                n = (pa + pb) / 2; n[2] = 0; n /= np.linalg.norm(n)
-                m.beam(pa, pb, n, .75, .4)
-            u0 += w * sx
+    """LIVING over SYDNEY, each line centred, in Pixelify Sans and written in light: this city's own name where the real
+    drum carries its owner's. Two signs back to back, facing east and west, as the real ones do, each about 125 degrees of
+    the drum. A pixel is SIGN_PX square. Each letter is laid as bars, upright runs of pixels first and then the runs across
+    that are left, every bar its own box sunk into the drum: a bar of two pixels or more is 0.9 m deep, so the middle
+    tiles keep it (tools/bake/lod.py), and the far tiles drop the lettering."""
+    px = SIGN_PX; R1, R0 = SIGN_DRUM[0] + .25, SIGN_DRUM[0] - .65; adv = lambda ch: 4.43 if ch == 'I' else 6.42
+    tall = (14 + SIGN_GAP) * px; base = H((SIGN_DRUM[1] + SIGN_DRUM[2]) / 2) - tall / 2
+    def bar(c, u0, u1, w0, w1):
+        """A box on the drum from u0 to u1 metres along it (rightward to someone facing the sign) and w0 to w1 up."""
+        a0, a1 = c + u0 / R1, c + u1 / R1
+        v = [polar(r, a, z) for r in (R1, R0) for z in (w0, w1) for a in ((a0, a1) if z == w0 else (a1, a0))]
+        m.add(v, [0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 1, 5, 6, 1, 6, 2, 4, 0, 3, 4, 3, 7, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0])
+    for centre in (0.0, math.pi):                                          # the signs' middles, anticlockwise from east
+        for line, word in enumerate(SIGN_WORDS):
+            u = -(sum(adv(ch) for ch in word) - 1.42) * px / 2; top = base + tall - line * (7 + SIGN_GAP) * px
+            for ch in word:
+                g = [list(r) for r in PIXELIFY[ch]]; nx = len(g[0])
+                for i in range(nx):                                         # upright runs of two pixels or more
+                    j = 0
+                    while j < 7:
+                        k = j
+                        while k < 7 and g[k][i] == '#': k += 1
+                        if k - j >= 2:
+                            bar(centre, u + i * px, u + (i + 1) * px, top - k * px, top - j * px)
+                            for q in range(j, k): g[q][i] = '.'
+                        j = max(k, j + 1)
+                for j in range(7):                                          # what is left, in runs across
+                    i = 0
+                    while i < nx:
+                        k = i
+                        while k < nx and g[j][k] == '#': k += 1
+                        if k > i: bar(centre, u + i * px, u + k * px, top - (j + 1) * px, top - j * px)
+                        i = max(k, i + 1)
+                u += adv(ch) * px
 
 
 def spire(C):
