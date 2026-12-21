@@ -11,7 +11,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   I3S             True if the city has an official I3S 3D model (fetch_i3s.py and i3s_split.py read it).
   MODELS          optional fn() -> [(name, kind, vertices, faces, style, tint)]: hand-built meshes of landmarks no open
                   model covers, vertices in the local frame. The bake treats them as part of the official model. A painted
-                  piece (tint 15, 16 or 17) adds its own colour as a seventh item, (red, green, blue): cities/painted.py.
+                  piece (tint 15 to 18) adds its own colour as a seventh item, (red, green, blue): cities/painted.py.
   HAG             LiDAR height-above-ground source, or None: a USGS 3DEP name for fetch_hag.py, or 'laz' for classified point
                   clouds placed by hand in .geo/<id>/lidar (an ELVIS order), which lidar_hag.py turns into rasters. With
                   'laz' and no tiles there the city bakes as it would with None.

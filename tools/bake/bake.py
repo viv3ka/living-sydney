@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced
+import geo as _geo, tree_hook, junctions, traced, lod
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -609,11 +609,21 @@ HTREE = STRtree([g for _, g in HOODS])
 I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if C.I3S else {}
 # hand-built models join the official model with the style and tint they are built in, their triangles shared out by tile so
 # each tile hides the footprints under its own part (a bridge spans several)
-for e in (C.MODELS() if hasattr(C, 'MODELS') else []):
-    v_, f_ = e[2], e[3]; k_ = np.floor(v_[f_].mean(1)[:, :2] / TILE).astype(int)
+# A painted model also brings its coarser forms for the middle and far tiles (lod.py), shared out among the same tiles.
+def by_tile(v_, f_, keys=None):
+    out = {}; f_ = np.asarray(f_).reshape(-1, 3)
+    if not len(f_): return out
+    k_ = np.floor(v_[f_].mean(1)[:, :2] / TILE).astype(int)
+    if keys is not None:    # a coarser face whose middle falls in a tile the model has no part in goes to the nearest that has
+        K = np.array(keys); k_ = K[np.abs(k_[:, None, :] - K[None]).sum(2).argmin(1)]
     for key in np.unique(k_, axis=0):
-        u_, inv_ = np.unique(f_[(k_ == key).all(1)], return_inverse=True)
-        I3S.setdefault((int(key[0]), int(key[1])), []).append((e[0], e[1], v_[u_], inv_.reshape(-1, 3).astype('i4'), *e[4:]))
+        u_, inv_ = np.unique(f_[(k_ == key).all(1)], return_inverse=True); out[(int(key[0]), int(key[1]))] = (v_[u_], inv_.reshape(-1, 3).astype('i4'))
+    return out
+for e in (C.MODELS() if hasattr(C, 'MODELS') else []):
+    full_ = by_tile(np.asarray(e[2], 'f8'), e[3]); lv_ = {}
+    if len(e) > 6 and e[1] != 'Building': lv_ = {k: by_tile(*m, list(full_)) for k, m in lod.levels(e[2], e[3]).items()}
+    for key, (v_, f_) in full_.items():
+        I3S.setdefault(key, []).append((e[0], e[1], v_, f_, *e[4:], *([{k: m.get(key) for k, m in lv_.items()}] if lv_ else [])))
 CB = []   # polygons that give a building's top above ground
 if C.HEIGHT_POLYS:
     hf_, hk_ = C.HEIGHT_POLYS
@@ -739,7 +749,12 @@ def building_tile(tx, ty):
         if np.abs(v2[:, :2] - [ox, on]).max() > 2040: continue
         B.add(v2, base, STY[sty], r, f, top, ox, on, tint); nm = '' if nm in DEF_NAME else nm
         rec(lo[0], lo[1], hi[0], hi[1], z0, top, '' if nm.isupper() and len(nm) < 3 else nm.replace('-', ' ') if struct_ else nm)
-        if struct_: M.add(v2, base, STY[sty], r, f, top, ox, on, tint); tall.append((v2, base, STY[sty], r, f, top, 1e6, tint)); continue
+        if struct_:
+            # every level keeps the model's own form; a painted one's middle and far tiles take its coarser forms (lod.py)
+            lv = e[7] if len(e) > 7 else {}; md, fr = lv.get('mid', (v2, f)), lv.get('far', (v2, f))
+            if md is not None: M.add(md[0], base, STY[sty], r, md[1], top, ox, on, tint)
+            if fr is not None: tall.append((fr[0], base, STY[sty], r, fr[1], top, 1e6, tint))
+            continue
         if top - z0 > 2.5 and fa > 20:
             if top - z0 > 26 or fa > 2200 or (len(f) > 300 and top - z0 > 14) or tint:
                 # anything that shapes the skyline keeps its real form at every distance

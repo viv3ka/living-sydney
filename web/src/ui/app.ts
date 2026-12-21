@@ -70,7 +70,7 @@ export class App {
     if (s?.t === 'tree') { SU.uSelAt.value.set(s.x, s.z, 0.25); return () => this.en.city.treeMask(s.x, s.z); }
     if (s?.t === 'building' && s.box) {
       const [x0, z0, x1, z1] = s.box, a = s.attr, h = Math.round(s.top - s.base); SU.uSelBox.value.set(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5);
-      // the face clicked: unless it is a hand-painted piece (tint 15-17) or of another building's height, its chance byte tells this building from its neighbours
+      // the face clicked: unless it is a hand-painted piece (tint 15-18) or of another building's height, its chance byte tells this building from its neighbours
       const painted = !!a && a[2] >= 15 && a[2] <= 17, own = !!a && !painted && Math.abs(a[1] - h) <= Math.max(1.5, h * 0.14); SU.uSelAttr.value.set(own ? a![0] : 0, own ? a![1] : h, own ? 0 : painted ? 2 : 1);
       const box = s.box; return () => this.en.city.buildingMask(box);
     }
