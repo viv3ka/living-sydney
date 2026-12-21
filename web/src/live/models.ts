@@ -338,16 +338,21 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   container: [container(), 100], tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
-const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec2 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS;
+const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec3 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec3 vS;
 void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(instanceMatrix)*normal); vC=col; vG=glow; vT=iTint; vS=iState; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FS = COMMON_FRAG + /* glsl */ `varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS; uniform float uGhost;
+const FS = COMMON_FRAG + /* glsl */ `varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec3 vS; uniform float uGhost; uniform float uFaint;
 void main(){ vec3 N=normalize(vN); vec3 alb=mix(vC.rgb,vC.rgb*vT,vC.a); float g=floor(vG+.5); vec3 c=lit(alb,N,vW,mix(.7,1.,N.y*.5+.5)); vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,N); c+=sky(vec3(R.x,abs(R.y),R.z))*(g==1.?.28:.05)*pow(1.-max(dot(N,V),0.),2.)+uSunCol*pow(max(dot(R,uSunDir),0.),40.)*.12;
   c+=vT*vC.a*.10*(uSkyCol+.05); float L=uLamps; if(g==1.) c+=vec3(1.,.80,.50)*L*1.35; else if(g==7.) c+=vec3(1.,.78,.48)*L*1.5; else if(g==2.) c+=vec3(1.,.95,.82)*(L*7.+.25); else if(g==3.) c+=vec3(1.,.05,.02)*(L*3.+.1); else if(g==4.) c+=vec3(1.,.05,.04)*(L*6.+.3); else if(g==5.) c+=vec3(.1,1.,.3)*(L*5.+.3); else if(g==6.){ float s=smoothstep(.9,1.,sin(uTime*5.+vS.x*40.)); c+=vec3(1.,.9,.85)*s*(L*14.+2.); }
   c+=alb*L*.10*vC.a*vT; c+=(vec3(1.,.90,.62)*.9+c*.25)*vS.y*pow(1.-max(dot(N,V),0.),2.2);
   if(uGhost>.5){ float f=pow(1.-max(dot(N,V),0.),1.4); gl_FragColor=vec4(vT*(.40+.7*f)*(1.+uLamps*.35+uXray*1.4),(.26+.4*f)*(1.+uXray)); return; }
-  gl_FragColor=vec4(fog(c,vW,cameraPosition),1.); }`;
-export const vehicleMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 } }, vertexShader: VS, fragmentShader: FS });
-export const ghostMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 1 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending });
+  gl_FragColor=vec4(fog(c,vW,cameraPosition),uFaint>.5?vS.z:1.); }`;
+export const vehicleMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 }, uFaint: { value: 0 } }, vertexShader: VS, fragmentShader: FS });
+export const ghostMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 1 }, uFaint: { value: 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending });
+/** A vehicle drawn see-through, as solid as its instance's state says (its third part): behind what stands in front of it, unlike
+ *  a ghost, and casting no shadow. A bus racing to catch up with where it really is (fleet.ts drive()) is drawn so. */
+export const faintMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 }, uFaint: { value: 1 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.NormalBlending });
+/** How a batch draws its vehicles: solid; a ghost, underground and seen through everything; or faint, see-through in place. */
+export type Look = 'solid' | 'ghost' | 'faint';
 /* the selected vehicle alone, for the selection mask (select.ts): the fleet marks it in its instance's state (sel 1; 0.6 is a hover) */
 const SEL_VS = `attribute vec2 iState; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; if(iState.y<.95) ${SEL_DROP} }`;
 export const vehicleSel = maskMaterial({ vertexShader: SEL_VS, fragmentShader: SEL_FRAG + 'void main(){ selOut(false); }' });
@@ -358,16 +363,17 @@ export const vehicleDepth = new THREE.ShaderMaterial({ vertexShader: 'void main(
 /** One GPU-instanced batch per miniature. */
 export class Batch {
   mesh: THREE.InstancedMesh; n = 0; private tint: THREE.InstancedBufferAttribute; private state: THREE.InstancedBufferAttribute; cap: number;
-  constructor(private geo: THREE.BufferGeometry, private ghost: boolean, private parent: THREE.Group, private reg: (o: THREE.Object3D, old: THREE.Object3D | null) => void, cap = 32) { this.cap = cap; this.mesh = null!; this.tint = null!; this.state = null!; this.make(); }
+  constructor(private geo: THREE.BufferGeometry, private look: Look, private parent: THREE.Group, private reg: (o: THREE.Object3D, old: THREE.Object3D | null) => void, cap = 32) { this.cap = cap; this.mesh = null!; this.tint = null!; this.state = null!; this.make(); }
   private make() {
-    const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'col', 'glow']) g.setAttribute(k, this.geo.getAttribute(k)); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); this.state = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); g.setAttribute('iTint', this.tint); g.setAttribute('iState', this.state);
-    const m = new THREE.InstancedMesh(g, this.ghost ? ghostMat : vehicleMat, this.cap); m.frustumCulled = false; m.renderOrder = this.ghost ? 40 : 10; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.depth = vehicleDepth; m.matrixAutoUpdate = false; const old = this.mesh; if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array as Float32Array); this.parent.remove(this.mesh); this.mesh.dispose(); this.mesh.visible = false; } this.mesh = m; this.parent.add(m); /* the outgrown mesh leaves the shadow pass too, or it casts its last frame's vehicles there for good */ if (!this.ghost) this.reg(m, old);
+    const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'col', 'glow']) g.setAttribute(k, this.geo.getAttribute(k)); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); this.state = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); g.setAttribute('iTint', this.tint); g.setAttribute('iState', this.state);
+    const m = new THREE.InstancedMesh(g, this.look === 'ghost' ? ghostMat : this.look === 'faint' ? faintMat : vehicleMat, this.cap); m.frustumCulled = false; m.renderOrder = this.look === 'ghost' ? 40 : this.look === 'faint' ? 30 : 10; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.depth = vehicleDepth; m.matrixAutoUpdate = false; const old = this.mesh; if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array as Float32Array); this.parent.remove(this.mesh); this.mesh.dispose(); this.mesh.visible = false; } this.mesh = m; this.parent.add(m); /* the outgrown mesh leaves the shadow pass too, or it casts its last frame's vehicles there for good */ if (this.look === 'solid') this.reg(m, old);
   }
   /** whether the selected vehicle was among those drawn last */
   held = false; private selN = 0;
-  add(m: THREE.Matrix4, c: THREE.Color, seed: number, sel: number) {
+  /** one vehicle: where, its tint, its seed, whether selected (1) or hovered (0.6), and how solid it is drawn (a faint batch's) */
+  add(m: THREE.Matrix4, c: THREE.Color, seed: number, sel: number, a = 1) {
     if (this.n >= this.cap) { const t = this.tint.array.slice(0), s = this.state.array.slice(0); this.cap *= 2; this.make(); (this.tint.array as Float32Array).set(t); (this.state.array as Float32Array).set(s); }
-    m.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16); const i = this.n++; if (sel === 1) this.selN++; this.tint.setXYZ(i, c.r, c.g, c.b); this.state.setXY(i, seed, sel);
+    m.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16); const i = this.n++; if (sel === 1) this.selN++; this.tint.setXYZ(i, c.r, c.g, c.b); this.state.setXYZ(i, seed, sel, a);
   }
   flush() { this.held = this.selN > 0; this.selN = 0; const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { for (const a of [m.instanceMatrix, this.tint, this.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } } this.n = 0; }
 }

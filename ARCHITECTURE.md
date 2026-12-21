@@ -185,7 +185,12 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   A bus is always on a line, and only its distance along it comes from its fixes: their sideways error is thrown away. The
   line is its route's shape (any of its route number's, when the bake lacks its route id), its corners rounded into curves;
   off it, any bus line that runs by both its last place and its new fix; failing that, one laid between them, round the
-  corner where its headings meet, or along its heading where it stands, ending on a road. It drives in the lane by the left
+  corner where its headings meet, or along its heading where it stands, ending on a road. Where a line passes the same street
+  twice (up to a terminus and back), a fix is matched to the pass that runs the way the bus goes, and where it is drawn to the
+  same pass; a line that would still send it further than 2.5 times straight and faster than 25 m/s is the wrong one for that
+  fix, and it goes off it. A bus that has to go faster than a bus could (1.3 times its reported speed, or 20 m/s) to reach
+  where it really is, after a gap in its feed, still goes there as fast, but drawn see-through, as faint as it is implausible
+  (`faintMat`, which unlike a ghost stays behind buildings). It drives in the lane by the left
   kerb, at a distance from its line that the line's LaneLine (`engine/lanes.ts`) reads off the roads the ground tiles draw,
   every 10 m each way, averaged over 30 m so the lane moves across as gradually as a road widens; shapes.json's `kerb`
   stands in where the ground has not loaded.
