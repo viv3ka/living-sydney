@@ -266,7 +266,6 @@ export function boxModel(name: unknown, length: unknown): string {
     : /^(cosco|oocl)\b/.test(s) ? 'cosco' : /^hapag\b|\bexpress$/.test(s) ? 'hapag' : 'generic';
   return `box_${line}_${len >= 300 ? 'big' : len >= 200 ? 'mid' : 'feeder'}`;
 }
-function tanker() { const b = new B(); hull(b, 100, 16, 5, '#5c2b26', 0.4); b.box(0, 5.3, -6, 13, 0.6, 72, '#7c4a3d'); b.box(0, 5.9, -6, 1.2, 1, 70, '#8d8d86'); for (let z = -38; z < 28; z += 11) b.box(0, 5.8, z, 11, 0.5, 0.7, '#8d8d86'); b.box(0, 5, 38, 13.5, 10, 8, '#efeadf').box(0, 12.6, 37.4, 15, 1.6, 8, glass, { glow: 7 }); b.box(0, 15, 41, 2.6, 3.4, 2.6, '#333', { tint: 0.7 }); b.box(0, 6, -44, 0.4, 5, 0.4, '#ddd').box(0, 11, -44, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
 /** A cruise line's livery and the build of its ships: the hull's colour, its boot topping up to bootH above the waterline and a
  *  stripe near its top; the superstructure's colour; art on the bow (from t0 to t1 of the length, y0 to y1 up); lifeboats; n balcony
  *  decks, each stepping back `step` forward and `aft` astern; a funnel's bands, bottom up, and anything else on the top deck. */
@@ -360,18 +359,18 @@ export function cruiseModel(name: unknown): string {
 /** The RAN's greys: Haze Grey on today's surface fleet, the Storm Grey it replaced (from 1954) on the museum ships; decks in
  *  Pewter; black boot topping; red antifouling; dark radar faces; the red kangaroo on a funnel. */
 const HAZE = '#9ea4a6', STORM = '#868e89', PEWTER = '#585c5e', BOOT = '#1d1e20', PANEL = '#3d4447', KANGA = '#c8102e';
-interface WH { L: number; W: number; H: number; d: number; bow?: number; rake?: number; rise?: number; riseT?: number; tw?: number; wl?: number; full?: number; hull: string; bootH?: number; deck?: string; step?: [number, number]; stemW?: number }
+interface WH { L: number; W: number; H: number; d: number; bow?: number; rake?: number; rise?: number; riseT?: number; tw?: number; wl?: number; full?: number; hull: string; bootH?: number; deck?: string; step?: [number, number]; stemW?: number; boot?: string }
 /** A warship's hull, L by W, its deck H above the water at midships and its keel d below: a fine bow, raked `rake` at the
  *  forefoot; the deck's sheer rising `rise` to the stem over the forward riseT of the length; flared sides (the waterline wl of
  *  the beam); a transom tw of the beam wide; the deck stepping down step[1] from step[0] of the way aft (to a flight deck a level
  *  lower); stemW of the beam left at the stem's deck, flaring out over a fine forefoot (a carrier's bow). Gives back the deck: half
  *  its width, its height and z, t of the way aft. */
 function warHull(b: B, o: WH) {
-  const { L, W, H, d, bow = 0.3, rake = L * 0.04, rise = 1.5, riseT = 0.3, tw = 0.8, wl = 0.94, full = 0.75, hull, bootH = 0.9, deck = PEWTER, step, stemW = 0 } = o;
+  const { L, W, H, d, bow = 0.3, rake = L * 0.04, rise = 1.5, riseT = 0.3, tw = 0.8, wl = 0.94, full = 0.75, hull, bootH = 0.9, deck = PEWTER, step, stemW = 0, boot = BOOT } = o;
   const fine = (t: number, sy: number) => { const k = Math.max(0, sy) / H, f0 = Math.min(1, t / bow) ** (full + 0.35 * (1 - k)), f = f0 + (1 - f0) * stemW * k * k; return f * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 1.5 * (1 - tw) * (sy < 0 ? 1.6 : 1) : 1); };
   const up = (t: number) => rise * (1 - Math.min(1, t / riseT)) ** 2 - (step && t > step[0] ? step[1] : 0), z = (t: number) => -L / 2 + t * L;
   const S = [[0, -d], [0.4 * wl, -d], [0.9 * wl, -0.45 * d], [wl, 0], [wl + (1 - wl) * (bootH / H), bootH], [1, H]]; S.push(...S.slice(1).reverse().map(([x, y]) => [-x, y]));
-  const T = [0, 0.03, 0.08, 0.15, 0.25, 0.4, 0.6, 0.8, 1].map((t) => t * bow).concat([0.5, 0.7, 0.8, 0.9, 0.96, 1], step ? [step[0], step[0] + 0.002] : []).sort((a, b) => a - b), col = new Map([[3, BOOT], [4, hull], [5, deck]]);
+  const T = [0, 0.03, 0.08, 0.15, 0.25, 0.4, 0.6, 0.8, 1].map((t) => t * bow).concat([0.5, 0.7, 0.8, 0.9, 0.96, 1], step ? [step[0], step[0] + 0.002] : []).sort((a, b) => a - b), col = new Map([[3, boot], [4, hull], [5, deck]]);
   loft(b, T.map((t) => S.map(([sx, sy]) => [sx * (W / 2) * fine(t, sy), sy === H ? H + up(t) : sy, z(t) + rake * (1 - Math.min(1, t / bow)) * ((H - sy) / (H + d))])), (j) => col.get(j <= 5 ? j : 10 - j) ?? '#6b2b26', { cap0: stemW ? hull : undefined, cap1: hull });
   const half = (t: number) => (W / 2) * fine(t, H), top = (t: number) => H + up(t);
   /** A deckhouse that is part of the hull: from t0 to t1 of the way aft, its sides `inset` in from the deck's edge all along, so it
@@ -621,6 +620,72 @@ export function navyModel(name: unknown, mmsi: unknown, length: unknown): string
   const len = Number(length) || 120;
   return len >= 190 ? 'lhd' : len >= 100 ? 'warship' : len >= 45 ? 'arafura' : 'patrol';
 }
+// ---- Tankers ------------------------------------------------------------------------------------------------------------------
+/** A tanker operator's livery: hull, the red (or other) bottom that shows above the water in ballast, the cargo deck, the
+ *  deckhouse, and the funnel's bands bottom up. */
+interface TankLiv { hull: string; boot?: string; deck?: string; sup?: string; funnel: [number, string][] }
+/** A tanker's build: length, beam, freeboard and draught; the deckhouse's tiers; and what it carries, which sets its deck. */
+interface TankKind { L: number; W: number; H: number; d: number; tiers: number; kind: 'oil' | 'chem' | 'lpg' | 'bunker' }
+/** A tanker, from the photographs of the ships that call at Kurnell, Gore Bay and Port Botany: a full hull, red below the ballast
+ *  waterline; a raised forecastle with the foremast; the cargo deck's pipes the length of it under a raised catwalk, a manifold
+ *  amidships with its hose crane; the deckhouse aft, its bridge wings out to the ship's sides, the funnel behind it, the
+ *  lifeboat at the stern. A chemical tanker adds its cluster of vent posts forward; an LPG carrier its deck tank, domes and
+ *  compressor house; a bunker tanker is low, with a tall yellow hose crane. */
+function tankship(v: TankLiv, k: TankKind) {
+  const { L, W, H, d, tiers, kind } = k, b = new B(), sup = v.sup ?? white, deck = v.deck ?? '#4a6b50', pipe = '#b8b5ac';
+  const h = warHull(b, { L, W, H, d, bow: 0.2, rake: L * 0.035, rise: H * 0.22, riseT: 0.3, tw: 0.86, full: 0.45, hull: v.hull, boot: v.boot ?? v.hull, bootH: H * 0.28, deck }), y = h.top, at = h.z;
+  // the forecastle, the hull's sides carried up round it, and the foremast
+  const yf = h.house(0, 0.085, kind === 'bunker' ? 1.8 : 2.6, { hex: v.hull, roof: deck }); b.box(0, yf, at(0.045), 0.5, 7, 0.5, sup).box(0, yf + 7, at(0.045), 0.5, 0.5, 0.5, '#fff', { glow: 6 });
+  // the cargo deck: pipes the length of it, crossovers, the catwalk over them on posts, the manifold and its hose crane
+  const z0 = at(0.09), z1 = at(0.79), zm = (z0 + z1) / 2, yd = y(0.5);
+  for (const f of [-0.18, -0.08, 0.08, 0.18]) b.box(f * W, yd, zm, 0.6, 0.6, z1 - z0, pipe);
+  for (let z = z0 + 6; z < z1 - 3; z += 9) b.box(0, yd, z, W * 0.46, 0.45, 0.45, pipe);
+  if (kind !== 'bunker') { b.box(0, yd + 2, zm, 1.4, 0.3, z1 - z0, '#d8d5cc'); for (let z = z0 + 3; z < z1; z += 10) b.box(0, yd, z, 0.35, 2, 0.35, pipe); }
+  const zn = at(0.47); b.box(0, yd, zn, W - 4, 1.6, 2.6, pipe);
+  const crane = (x: number, z: number, hgt: number, reach: number, hex: string) => { b.box(x, yd, z, 1.2, hgt, 1.2, hex); b.tube(x, [[z - reach * 0.6, 0.22, yd + hgt + reach * 0.8], [z, 0.35, yd + hgt - 0.3]], 5, hex); };
+  if (kind === 'bunker') crane(W * 0.22, at(0.45), 5, 16, '#e8b417'); else crane(W * 0.3, zn + 3, 4.5, W * 0.4, white);
+  if (kind === 'chem') for (let i = 0; i < 8; i++) b.box((i % 4 - 1.5) * 1.6, yd, at(0.12) + Math.floor(i / 4) * 2, 0.6, H * 2.1 + (i % 3), 0.6, pipe); // the vent posts, taller than the deckhouse
+  if (kind === 'lpg') {
+    const r = W * 0.2, za = at(0.2), zb = at(0.36), yc = yd + r + 0.9; b.tube(0, [[za, 0.1, yc], [za + 1, r, yc], [zb - 1, r, yc], [zb, 0.1, yc]], 12, '#e8e6e0');
+    for (const z of [za + 3, zb - 3]) b.box(0, yd, z, r * 1.6, r * 0.9, 1.2, '#8b8f91');
+    for (const t of [0.46, 0.6]) b.box(0, yd, at(t), 3.2, 2.4, 3.2, '#d8d5cc');
+    b.box(0, yd, at(0.73), W * 0.7, 6.5, 0.1 * L, '#8b8f91'); // the compressor house
+  }
+  // the deckhouse aft, tier on tier, the bridge's wings out to the sides; the funnel, the mast, the lifeboat at the stern
+  const th = 2.9, hh = 1.2 + tiers * th, zA = at(0.8), inset = Math.max(1.2, W * 0.07), ya = h.house(0.8, 0.95, hh, { inset, hex: sup }), yb = ya - hh;
+  const hw = h.half(0.85) - inset;
+  for (let i = 0; i < tiers; i++) { const yy = yb + 1.6 + i * th; b.box(0, yy, zA - 0.06, hw * 1.6, 0.9, 0.14, glass, { glow: 1 }); for (const s of [-1, 1]) b.box(s * (hw + 0.05), yy, at(0.85), 0.1, 0.9, 0.07 * L, glass, { glow: 1 }); }
+  b.box(0, ya - 2.6, zA + 2.4, W + 1, 2.6, 4.8, sup).box(0, ya - 2.1, zA + 2.4, W + 1.1, 1.1, 4.9, glass, { glow: 1 }); lights(b, W / 2 + 0.6, ya - 1.6, zA + 2.4);
+  // the funnel: a casing at the after end of the deckhouse, rising from its lower tiers to well above its roof, in the operator's bands
+  const fk = (hh * 0.75) / v.funnel.reduce((a, [k]) => a + k, 0); stack(b, ya - hh * 0.45, at(0.935), Math.max(3, W * 0.3), Math.max(4, W * 0.26), v.funnel.map(([k, c]): [number, string] => [k * fk, c]), 0.8);
+  b.box(0, ya, zA + 3, 0.5, 6, 0.5, sup).box(0, ya + 4.5, zA + 3, 4, 0.25, 0.3, sup).box(0, ya + 6, zA + 3, 0.5, 0.5, 0.5, '#fff', { glow: 6 });
+  if (kind !== 'bunker') b.box(0, yb + hh * 0.35, at(0.975), 3, 2.8, 0.045 * L, '#ef7a1e', { tx: 0.5 });
+  return b;
+}
+const TANKLINES: Record<string, TankLiv> = {
+  generic: { hull: '#1d1f24', boot: '#8a2b24', funnel: [[4, white], [1.2, '#1d1d1f']] }, // black over red, the commonest
+  sti: { hull: '#a3302c', deck: '#7a3b30', funnel: [[4, white], [1.2, '#2a2d33']] }, // Scorpio: red all over, no boot topping
+  hafnia: { hull: '#1f2d4a', boot: '#8a2b24', funnel: [[3, white], [1.2, '#2d5aa0'], [0.8, white]] },
+  torm: { hull: '#18191b', boot: '#8a2b24', deck: '#7a3b30', sup: '#e2742a', funnel: [[2, '#18191b'], [0.8, RED], [0.8, white], [0.8, RED]] }, // orange deckhouse
+  ardmore: { hull: '#1c2130', boot: '#8a2b24', funnel: [[4.5, '#2c5aa8']] },
+  maersk: { hull: '#1c2130', boot: '#8a2b24', funnel: [[4, white], [1.2, '#1d1d1f']] },
+  golden: { hull: '#2a5aa8', boot: '#8a2b24', funnel: [[4, white], [1.2, '#1d1d1f']] },
+};
+/** The builds, by length: an LR2 (Aframax), an LR1 (Panamax), an MR, a small chemical tanker, an LPG carrier as at Port Botany's
+ *  Elgas berth, and a bunker tanker. */
+const TANKSIZES: Record<string, TankKind> = {
+  lr2: { L: 250, W: 44, H: 15, d: 8, tiers: 6, kind: 'oil' }, lr1: { L: 228, W: 32.2, H: 13.5, d: 7, tiers: 5, kind: 'oil' },
+  mr: { L: 183, W: 32.2, H: 12, d: 6, tiers: 5, kind: 'oil' }, chem: { L: 127, W: 21, H: 9.5, d: 4.5, tiers: 5, kind: 'chem' },
+  lpg: { L: 100, W: 18, H: 8.5, d: 4, tiers: 4, kind: 'lpg' }, bunker: { L: 92, W: 18, H: 6.5, d: 3, tiers: 3, kind: 'bunker' },
+};
+/** A tanker's model, from its name as AIS gives it (any case) and its length: its operator by name, its build by length, and an
+ *  LPG carrier by its name (GasChem, Gas …, Clipper …). */
+export function tankerModel(name: unknown, length: unknown): string {
+  const s = String(name ?? '').toLowerCase().trim(), len = Number(length) || 183;
+  const line = /^sti /.test(s) ? 'sti' : /^hafnia /.test(s) ? 'hafnia' : /^torm /.test(s) ? 'torm' : /^ardmore /.test(s) ? 'ardmore' : /^maersk /.test(s) ? 'maersk' : /^golden /.test(s) ? 'golden' : 'generic';
+  const size = /^(gaschem|gas |clipper |lpg )/.test(s) || /\blpg\b/.test(s) ? 'lpg' : len >= 235 ? 'lr2' : len >= 205 ? 'lr1' : len >= 140 ? 'mr' : len >= 105 ? 'chem' : 'bunker';
+  return `tank_${line}_${size}`;
+}
 function tug() { const b = new B(); hull(b, 28, 10, 3.2, '#23262b', 0.2); b.box(0, 3.2, 0, 7, 3, 12, '#a33f2c', { tint: 0.5 }).box(0, 6.2, -2, 5, 2.8, 5.5, '#efe9dc').box(0, 7, -2, 5.1, 1.1, 5.2, glass, { glow: 1 }).box(0, 6, 4, 2, 4, 2, '#23262b'); b.box(0, 9, -1, 0.3, 4, 0.3, '#ddd').box(0, 13, -1, 0.6, 0.6, 0.6, '#fff', { glow: 6 }); return b; }
 function sail() { const b = new B(); hull(b, 14, 4, 1.3, '#f2efe6'); b.box(0, 1.3, 1, 2.4, 0.8, 5, '#d8c9a8'); b.box(0, 1.3, -0.6, 0.25, 17, 0.25, '#ddd'); b.fin([[0.05, 2.6, 0], [0.05, 17.5, -0.4], [0.5, 2.6, 6.2]], '#f7f4ea', 0); b.fin([[-0.05, 16, -0.8], [-0.4, 1.8, -6.4], [-0.1, 2.2, -0.8]], '#f1ede0', 0.25); return b; }
 function boat() { const b = new B(); hull(b, 20, 6, 2, '#f0ede4', 0.35); b.box(0, 2, 1, 4.2, 2.2, 8, '#f4f1e9').box(0, 2.7, 0.8, 4.3, 0.9, 7.6, glass, { glow: 1 }).box(0, 4.2, 1.6, 3, 1.2, 4, '#e6e2d6'); b.box(0, 5.4, 1, 0.2, 2.2, 0.2, '#ddd').box(0, 7.5, 1, 0.5, 0.5, 0.5, '#fff', { glow: 6 }); return b; }
@@ -666,7 +731,7 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry(SF.green, SF.cream), 30], manly: [manly(), 70],
   firstfleet: [firstFleet(), 25.4], emerald: [emerald(), 35], emerald2: [emerald(true), 35], river: [river(), 25], parramatta: [parramatta(), 24.95],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
-  container: [boxship(BOXLINES.generic, ...BOXSIZES.mid), 270], ...Object.fromEntries(Object.entries(BOXLINES).flatMap(([k, v]) => Object.entries(BOXSIZES).map(([z, a]) => [`box_${k}_${z}`, [boxship(v, ...a), a[0]]]))), tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
+  container: [boxship(BOXLINES.generic, ...BOXSIZES.mid), 270], ...Object.fromEntries(Object.entries(BOXLINES).flatMap(([k, v]) => Object.entries(BOXSIZES).map(([z, a]) => [`box_${k}_${z}`, [boxship(v, ...a), a[0]]]))), tanker: [tankship(TANKLINES.generic, TANKSIZES.mr), 183], ...Object.fromEntries(Object.entries(TANKLINES).flatMap(([k, v]) => Object.entries(TANKSIZES).map(([z, a]) => [`tank_${k}_${z}`, [tankship(v, a), a.L]]))), ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
   // navies: the museum's ships, the RAN's classes, and anyone's frigate or patrol boat; Endeavour and James Craig
   vampire: [vampire(), 118.6], onslow: [onslow(), 89.9], advance: [advance(), 32.8], patrol: [advance(HAZE), 32.8], hobart: [hobart(), 147.2], anzac: [anzac(), 118], warship: [anzac(false), 118],
   lhd: [lhd(), 230.8], choules: [choules(), 176.6], supply: [supply(), 173.9], arafura: [arafura(), 80], barque: [barque(), 50],

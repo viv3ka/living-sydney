@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELS, boxModel, cruiseModel, navyModel } from '../web/src/live/models.ts';
+import { MODELS, boxModel, cruiseModel, navyModel, tankerModel } from '../web/src/live/models.ts';
 
 describe('cruise ships', () => {
   it('know their line by name, as AIS gives it', () => {
@@ -61,5 +61,21 @@ describe('warships', () => {
   });
   it('have a model for every one they name, and for the museum ships', () => {
     for (const k of ['hobart', 'anzac', 'lhd', 'choules', 'supply', 'arafura', 'warship', 'patrol', 'vampire', 'onslow', 'advance', 'barque']) expect(MODELS[k]).toBeDefined();
+  });
+});
+
+describe('tankers', () => {
+  it('know their operator by name, their build by length, and an LPG carrier by its name', () => {
+    expect(tankerModel('STI Symphony', 250)).toBe('tank_sti_lr2');
+    expect(tankerModel('Hafnia Exceed', 228)).toBe('tank_hafnia_lr1');
+    expect(tankerModel('TORM SPLENDID', 183)).toBe('tank_torm_mr');
+    expect(tankerModel('Golden Hachi', 126.8)).toBe('tank_golden_chem');
+    expect(tankerModel('GasChem Homer', 99.9)).toBe('tank_generic_lpg');
+    expect(tankerModel('Gas Kate', 96)).toBe('tank_generic_lpg');
+    expect(tankerModel('ICS Allegiance', 92.7)).toBe('tank_generic_bunker');
+    expect(tankerModel('Proteus Jessica', 250)).toBe('tank_generic_lr2');
+  });
+  it('have a model for every one they name', () => {
+    for (const [n, l] of [['Maersk Cyprus', 183], ['Ardmore Gibraltar', 184], ['Nord Marlin', 250], ['Clipper Neptun', 100], [undefined, undefined]] as const) expect(MODELS[tankerModel(n, l)]).toBeDefined();
   });
 });
