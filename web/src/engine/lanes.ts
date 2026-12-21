@@ -71,17 +71,26 @@ export class RoadIndex {
   }
 }
 
-/** How far to move along the ribbon's +across direction to stand in the lane by the left kerb, travelling (dx, dz): null
- *  where the ribbon says nothing of lanes (a junction's surface) or runs across the way of travel (a side street). Lanes as
- *  the ground shader paints them (ground.ts): the width less a margin, shared evenly among them. */
-export function kerbLane(h: RoadHit, dx: number, dz: number): number | null {
-  if (h.w <= 0) return null;
-  const side = dz * h.gx - dx * h.gz; if (Math.abs(side) < 0.6) return null;
-  const n = Math.max(1, h.lanes || (h.oneway ? 1 : 2)), usable = Math.max(h.w - (h.mat === 32 ? 2.4 : h.mat === 31 ? 1.6 : 2), h.w * 0.6), lw = usable / n;
-  // a two-way street of one lane: keep to its left half
-  const c = n === 1 ? (h.oneway ? 0 : usable / 4) : (usable - lw) / 2;
-  return Math.sign(side) * c - h.d;
+/** The lanes running the way of travel (dx, dz) on a ribbon. */
+export interface Lanes {
+  /** how far to move along the ribbon's +across direction to stand in the lane by the left kerb */ shift: number;
+  /** how many lanes run this way, and how far apart their middles are */ n: number; width: number;
 }
+/** The lanes of a ribbon that run the way of travel (dx, dz), as the ground shader paints them (ground.ts): the width less a
+ *  margin, shared evenly among the lanes, half of them each way on a two-way road. False where the ribbon says nothing of
+ *  lanes (a junction's surface) or runs across the way of travel (a side street). A two-way street of one lane gives each way
+ *  its half. */
+export function lanesOf(h: RoadHit, dx: number, dz: number, out: Lanes): boolean {
+  if (h.w <= 0) return false;
+  const side = dz * h.gx - dx * h.gz; if (Math.abs(side) < 0.6) return false;
+  const n = Math.max(1, h.lanes || (h.oneway ? 1 : 2)), usable = Math.max(h.w - (h.mat === 32 ? 2.4 : h.mat === 31 ? 1.6 : 2), h.w * 0.6);
+  const lw = n === 1 ? (h.oneway ? usable : usable / 2) : usable / n, c = n === 1 ? (h.oneway ? 0 : usable / 4) : (usable - lw) / 2;
+  out.shift = Math.sign(side) * c - h.d; out.n = h.oneway ? n : Math.max(1, Math.floor(n / 2)); out.width = lw; return true;
+}
+const LN: Lanes = { shift: 0, n: 0, width: 0 };
+/** How far to move along the ribbon's +across direction to stand in the lane by the left kerb, travelling (dx, dz) (lanesOf),
+ *  where buses drive and stop in Australia: null where the ribbon says nothing of lanes or runs across the way of travel. */
+export function kerbLane(h: RoadHit, dx: number, dz: number): number | null { return lanesOf(h, dx, dz, LN) ? LN.shift : null; }
 
 /** Where a vehicle that was heading h0 (degrees) at (x0, z0) and reports h1 at (x1, z1) turned: where the line it was on
  *  meets the line it is on, if it turned enough and the two meet between the fixes. Off its route's shape, a bus going
@@ -92,4 +101,58 @@ export function corner(x0: number, z0: number, h0: number, x1: number, z1: numbe
   if (Math.abs(cr) < 0.42) return null;
   const a = (ex * vz - vx * ez) / cr, b = (ux * ez - uz * ex) / cr; if (a < 2 || b < 2 || a > L * 1.5 || b > L * 1.5) return null;
   return [x0 + a * ux, z0 + a * uz];
+}
+
+/** A bus on a road, for arrange(): where its route or fixes put it, which way it heads, and its lanes there. */
+export interface Car {
+  /** where it is before arrange() moves it */ x: number; z: number;
+  /** the way it heads, a unit vector */ dx: number; dz: number;
+  /** metres left of (x, z) to the middle of the lane by the left kerb, its lanes' spacing, and how many run its way */ kerb: number; lw: number; nl: number;
+  len: number; /** stopped since this time, or 0 while moving */ stopAt: number;
+  /** arrange()'s answer: metres in from the kerb lane, and metres back along its heading (negative: forward) */ inward: number; back: number;
+}
+const GAP = 2, LOOK = 14, CELL_A = 40;
+/** Keep buses on a road out of each other's way, as traffic does. A stopped bus stands in the lane by the kerb, and one that
+ *  stops at the same place after it stands behind it, in the order they stopped. A moving bus keeps to the kerb lane until a
+ *  bus is in it within LOOK metres ahead or alongside; then it takes the first inner lane that is clear, and with none it
+ *  pulls out a lane's width to pass a stopped bus, or falls in behind a moving one. Buses heading other ways are no matter. */
+export function arrange(cars: Car[]): void {
+  const order = cars.slice().sort((a, b) => (a.stopAt ? 0 : 1) - (b.stopAt ? 0 : 1) || a.stopAt - b.stopAt);
+  const grid = new Map<number, { c: Car; x: number; z: number }[]>(), key = (q: number, r: number) => q * 100003 + r;
+  const near = (x: number, z: number, f: (p: { c: Car; x: number; z: number }) => void) => { const q = Math.floor(x / CELL_A), r = Math.floor(z / CELL_A); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) grid.get(key(q + i, r + j))?.forEach(f); };
+  for (const c of order) {
+    const lx = c.dz, lz = -c.dx, at = (inward: number, back: number) => [c.x + lx * (c.kerb - inward) - c.dx * back, c.z + lz * (c.kerb - inward) - c.dz * back];
+    // the placed buses in the way of this one, at a lane and a place back
+    const clash = (inward: number, back: number, ahead: number) => {
+      const [x, z] = at(inward, back), out: { c: Car; a: number }[] = [];
+      near(x, z, (p) => {
+        if (p.c.dx * c.dx + p.c.dz * c.dz < 0.7) return;
+        const rx = p.x - x, rz = p.z - z, a = rx * c.dx + rz * c.dz, s = rx * lx + rz * lz, need = (c.len + p.c.len) / 2 + GAP;
+        if (Math.abs(s) < 2.7 && a > -need && a < need + (a > 0 ? ahead : 0)) out.push({ c: p.c, a });
+      });
+      return out;
+    };
+    // behind (or, for a stopped bus that is well ahead of one that stopped first, in front of) whatever is in its lane
+    const queue = (inward: number, frontOk: boolean) => {
+      let back = 0;
+      for (let k = 0; k < 8; k++) {
+        const hit = clash(inward, back, 0); if (!hit.length) break;
+        const { c: p, a } = hit[0], need = (c.len + p.len) / 2 + GAP; back += frontOk && a < -need / 2 ? -(need + a) : need - a;
+      }
+      return Math.max(-30, Math.min(80, back));
+    };
+    let inward = 0, back = 0;
+    if (c.stopAt) back = queue(0, true);
+    else {
+      const k0 = clash(0, 0, LOOK);
+      if (k0.length) {
+        let j = 1; while (j < c.nl && clash(j * c.lw, 0, LOOK).length) j++;
+        if (j < c.nl) inward = j * c.lw;
+        else if (c.nl === 1 && k0.every((h) => h.c.stopAt)) inward = Math.min(c.lw, 3.2);
+        else back = queue(0, false);
+      }
+    }
+    c.inward = inward; c.back = back;
+    const [x, z] = at(inward, back), q = Math.floor(x / CELL_A), r = Math.floor(z / CELL_A), k = key(q, r); (grid.get(k) ?? grid.set(k, []).get(k)!).push({ c, x, z });
+  }
 }

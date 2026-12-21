@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RoadIndex, corner, kerbLane, type RoadHit } from '../web/src/engine/lanes.ts';
+import { RoadIndex, arrange, corner, kerbLane, lanesOf, type Car, type Lanes, type RoadHit } from '../web/src/engine/lanes.ts';
+import { despike } from '../web/src/live/despike.ts';
 
 /** A ribbon as the bake lays one (tools/bake/bake.py ribbon): two vertices a station, at -1 and +1 across (bytes 0 and 255),
  *  positions in 1/16 m from the tile's centre (x, y, z, along). */
@@ -85,5 +86,69 @@ describe('the corner a bus turned between fixes', () => {
     expect(corner(0, 0, 0, 6, -6, 90)).toBeNull();
     expect(corner(0, 0, 0, 60, 60, 90)).toBeNull(); // the new fix is behind where it was heading
     expect(corner(0, 0, 0, 60, -60, 270)).toBeNull(); // it would have to drive away from the new fix
+  });
+});
+
+describe('the lanes each way', () => {
+  it('splits a two-way road\'s lanes between its ways, and gives a one-way road all of its own', () => {
+    const lanes = (w: number, info: number) => { const idx = new RoadIndex(500, -500, [ribbon([[0, 100], [0, -100]], w, 30, info)]), h = hit(), L: Lanes = { shift: 0, n: 0, width: 0 }; idx.at(500, -500, 0, h); lanesOf(h, ...NORTH, L); return L; };
+    expect(lanes(14, 4)).toMatchObject({ n: 2, width: 3 });
+    expect(lanes(14, 4 | 16)).toMatchObject({ n: 4, width: 3 });
+    expect(lanes(6, 1)).toMatchObject({ n: 1, width: 2 });
+  });
+});
+
+describe('buses in traffic', () => {
+  // all heading north (-z) up a street whose kerb lane is 4.5 m left of where they are, lanes 3 m apart
+  const bus = (z: number, o: Partial<Car> = {}): Car => ({ x: 0, z, dx: 0, dz: -1, kerb: 4.5, lw: 3, nl: 2, len: 12, stopAt: 0, inward: 0, back: 0, ...o });
+  const at = (c: Car) => [c.x - (c.kerb - c.inward), c.z + c.back]; // left of north is -x; back is +z
+
+  it('queues buses at one stop in the order they stopped, the later behind', () => {
+    const first = bus(0, { stopAt: 100 }), second = bus(-3, { stopAt: 200 }), third = bus(2, { stopAt: 300 });
+    arrange([third, second, first]);
+    expect(at(first)).toEqual([-4.5, 0]);
+    for (const c of [first, second, third]) expect(c.inward).toBe(0);
+    const z = [first, second, third].map((c) => at(c)[1]);
+    expect(z[1] - z[0]).toBeCloseTo(14, 6); expect(z[2] - z[1]).toBeCloseTo(14, 6); // a bus length and 2 m apart, behind going north
+  });
+
+  it('lets a bus that stopped later stand ahead where its fix is well ahead', () => {
+    const first = bus(0, { stopAt: 100 }), second = bus(-12, { stopAt: 200 }); arrange([first, second]);
+    expect(at(second)[1]).toBeCloseTo(-14, 6);
+  });
+
+  it('passes a stopped bus in the inner lane, and keeps to the kerb once clear', () => {
+    const stopped = bus(0, { stopAt: 100 }), passing = bus(10), clear = bus(-20); arrange([stopped, passing, clear]);
+    expect(passing.inward).toBe(3); expect(passing.back).toBe(0);
+    expect(clear.inward).toBe(0);
+  });
+
+  it('pulls out to pass a stopped bus where there is one lane its way, and falls in behind a moving one', () => {
+    const stopped = bus(0, { stopAt: 100, nl: 1 }), passing = bus(10, { nl: 1 }); arrange([stopped, passing]);
+    expect(passing.inward).toBe(3); expect(passing.back).toBe(0);
+    const ahead = bus(0, { nl: 1 }), behind = bus(8, { nl: 1 }); arrange([ahead, behind]);
+    expect(ahead.back + ahead.inward).toBe(0); expect(behind.inward).toBe(0); expect(at(behind)[1] - at(ahead)[1]).toBeCloseTo(14, 6);
+  });
+
+  it('pays no heed to buses going the other way', () => {
+    const south = bus(0, { dz: 1, stopAt: 100, kerb: -4.5 }), north = bus(0, { stopAt: 200 }); arrange([south, north]);
+    expect(north.back).toBe(0); expect(north.inward).toBe(0);
+  });
+});
+
+describe('a track\'s spikes', () => {
+  const track = (pts: [number, number][]) => Float32Array.from(pts.flatMap(([x, z]) => [x, z, 3, 1]));
+  const pts = (p: Float32Array) => Array.from({ length: p.length / 4 }, (_, i) => [p[i * 4], p[i * 4 + 1]]);
+
+  it('drops a point that steps aside and back (Metro at Martin Place)', () => {
+    const p = track([[139.1, -324.9], [131.4, -253.3], [125.7, -199.5], [118.9, -187.7], [123.2, -175.9], [117.5, -122.2], [113.6, -86.4]]);
+    expect(pts(despike(p))).not.toContainEqual([expect.closeTo(118.9, 3), expect.closeTo(-187.7, 3)]);
+    expect(despike(p).length / 4).toBe(6);
+  });
+
+  it('keeps a tight corner, a gentle curve, and both ends', () => {
+    const corner = track([[0, 100], [0, 20], [4, 4], [20, 0], [100, 0]]), curve = track(Array.from({ length: 12 }, (_, i) => [Math.sin(i / 10) * 300, -Math.cos(i / 10) * 300] as [number, number]));
+    expect(despike(corner)).toBe(corner); expect(despike(curve)).toBe(curve);
+    const short = track([[0, 0], [5, 10], [0, 20]]); expect(despike(short)).toBe(short);
   });
 });
