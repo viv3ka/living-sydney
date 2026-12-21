@@ -18,9 +18,13 @@ const NAV: Record<number, string> = {
 };
 const BOXES = /^(MSC|MAERSK|COSCO|EVER |OOCL|CMA CGM|ZIM|ONE |YM |HAPAG|APL |HMM)/;
 
+/** NSW Police Marine Area Command boats broadcast their designation (WP41, WP 26) as their name, whatever type they report. */
+const WATER_POLICE = /^WP ?\d{1,3}$/i;
+
 /** Ship-and-cargo type (ITU-R M.1371) to the renderer's classes. */
 export function shipClass(s: Static): { class: string; kindName: string } {
   const t = s.type ?? 0, len = s.length ?? 0, n = s.name ?? '';
+  if (WATER_POLICE.test(n.trim())) return { class: 'police', kindName: 'Water Police' };
   if (t === 30) return { class: 'fishing', kindName: 'Fishing vessel' };
   if (t === 31 || t === 32) return { class: 'tug', kindName: 'Towing vessel' };
   if (t === 33) return { class: 'other', kindName: 'Dredger' };
@@ -65,7 +69,7 @@ export class Fleet {
     const [s, w, n, e] = SEA;
     if (!(f.lat >= s && f.lat <= n && f.lon >= w && f.lon <= e)) return;
     const st = this.statics.get(f.mmsi) ?? {}, c = shipClass(st);
-    const priv = (c.class === 'pleasure' || c.class === 'sailing' || !st.type) && !((st.length ?? 0) >= 24);
+    const priv = c.class !== 'police' && (c.class === 'pleasure' || c.class === 'sailing' || !st.type) && !((st.length ?? 0) >= 24);
     const still = f.nav === 1 || f.nav === 5 || (f.sog ?? 0) < 0.3, knots = f.sog != null && f.sog < 102 ? f.sog : undefined;
     const hdg = f.hdg != null && f.hdg < 360 ? f.hdg : f.cog != null && f.cog < 360 && (knots ?? 0) > 0.5 ? f.cog : undefined;
     return {
@@ -82,7 +86,7 @@ export class Fleet {
 }
 /** AIS text is upper case, @-padded and free-form. */
 export const clean = (s: unknown) => String(s ?? '').replace(/@+.*$/, '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || undefined;
-const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Usns|Uscgc|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase());
+const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Usns|Uscgc|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase()).replace(/^Wp(?= ?\d)/, 'WP');
 
 /** Boats the transit feed already draws (MBTA ferries report their own position, route and destination), by name.
  *  An AIS feed skips them, so a ferry is one boat on the water and not two. */

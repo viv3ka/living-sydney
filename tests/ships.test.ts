@@ -186,4 +186,12 @@ describe('the ship register', () => {
     expect(boat?.props.mmsi).toBeUndefined(); expect('wikidata' in (boat?.props ?? {})).toBe(false);
     expect(ship?.props.mmsi).toBe('310661000');
   });
+  it('knows the Water Police by their WP designation, small as their boats are', () => {
+    const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx());
+    fleet.learn('503000041', { name: 'WP41', length: 9 }); fleet.learn('503000026', { name: 'WP 26', type: 55, length: 19 }); fleet.learn('503000027', { name: 'WPX ONE', type: 37, length: 8 });
+    const [a, b, c] = ['503000041', '503000026', '503000027'].map((mmsi) => fleet.entity({ mmsi, lat, lon, t: Date.now() }));
+    expect(a?.label).toBe('WP41'); expect(a?.props.class).toBe('police'); expect(a?.props.type).toBe('Water Police');
+    expect(b?.label).toBe('WP 26'); expect(b?.props.class).toBe('police');
+    expect(c?.props.class).toBe('pleasure');
+  });
 });

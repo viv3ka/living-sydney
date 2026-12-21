@@ -73,6 +73,37 @@ function tug() { const b = new B(); hull(b, 28, 10, 3.2, '#23262b', 0.2); b.box(
 function sail() { const b = new B(); hull(b, 14, 4, 1.3, '#f2efe6'); b.box(0, 1.3, 1, 2.4, 0.8, 5, '#d8c9a8'); b.box(0, 1.3, -0.6, 0.25, 17, 0.25, '#ddd'); b.fin([[0.05, 2.6, 0], [0.05, 17.5, -0.4], [0.5, 2.6, 6.2]], '#f7f4ea', 0); b.fin([[-0.05, 16, -0.8], [-0.4, 1.8, -6.4], [-0.1, 2.2, -0.8]], '#f1ede0', 0.25); return b; }
 function boat() { const b = new B(); hull(b, 20, 6, 2, '#f0ede4', 0.35); b.box(0, 2, 1, 4.2, 2.2, 8, '#f4f1e9').box(0, 2.7, 0.8, 4.3, 0.9, 7.6, glass, { glow: 1 }).box(0, 4.2, 1.6, 3, 1.2, 4, '#e6e2d6'); b.box(0, 5.4, 1, 0.2, 2.2, 0.2, '#ddd').box(0, 7.5, 1, 0.5, 0.5, 0.5, '#fff', { glow: 6 }); return b; }
 function fishing() { const b = new B(); hull(b, 24, 7, 2.6, '#2d5f6e', 0.3); b.box(0, 2.6, -4, 4.6, 3.4, 6, '#efe9dc').box(0, 4.2, -4.2, 4.7, 1.1, 5.7, glass, { glow: 1 }); for (const s of [-2.4, 2.4]) b.box(s, 2.6, 6, 0.3, 8, 0.3, '#c9b27a'); b.box(0, 10.2, 6, 5.2, 0.3, 0.3, '#c9b27a'); b.box(0, 6, -4, 0.25, 6, 0.25, '#ddd').box(0, 12, -4, 0.6, 0.6, 0.6, '#fff', { glow: 6 }); return b; }
+/** Guard rails down both sides, x out from the centreline, from z0 to z1: a top bar on posts. */
+function rail(b: B, x: number, y: number, z0: number, z1: number, h: number) { const n = Math.max(2, Math.round((z1 - z0) / 1.2)); for (const s of [-1, 1]) { b.box(s * x, y + h - 0.05, (z0 + z1) / 2, 0.05, 0.05, z1 - z0, steel); for (let i = 0; i <= n; i++) b.box(s * x, y, z0 + ((z1 - z0) * i) / n, 0.05, h, 0.05, steel); } }
+/** NSW Water Police. The Class 2 patrol boat (Birdon, 2018-19): white hull, a blue sheer band over a black rubbing strake, a
+ *  blue-and-white check band aft and on the deckhouse, dark wheelhouse glazing and roof, a white mast aft of the roof. */
+function police() {
+  const b = new B(), L = 19, W = 5.4, H = 2, blue = '#1e3c9c', bk = '#15171a', bow = 0.32, z0 = -L / 2 + L * bow, zm = (z0 + L / 2) / 2, ln = L / 2 - z0;
+  const side = (y: number) => 0.4 * W + 0.1 * W * (y + 1.5) / (H + 1.5) + 0.03; // the hull's flank, as hull() draws it
+  hull(b, L, W, H, white, 0, bow);
+  for (const s of [-1, 1]) {
+    b.box(s * side(H - 0.45), H - 0.75, zm, 0.06, 0.6, ln, blue).box(s * (W / 2 + 0.05), H - 0.18, zm, 0.14, 0.22, ln + 0.2, bk).box(s * side(-0.45), -0.6, zm, 0.06, 0.3, ln, blue);
+    for (let i = 0; i < 14; i++) for (let r = 0; r < 2; r++) if ((i + r) % 2 === 0) { const y = H - 1.15 - r * 0.38; b.box(s * side(y + 0.19), y, L / 2 - 0.4 - i * 0.38, 0.06, 0.38, 0.38, blue); }
+  }
+  const wz = 0.5, wl = 6.6, ww = W * 0.78;
+  b.box(0, H, wz, ww, 1.25, wl, white); for (const s of [-1, 1]) for (let i = 0; i < 10; i++) for (let r = 0; r < 2; r++) if ((i + r) % 2 === 0) b.box(s * (ww / 2 + 0.02), H + 0.5 + r * 0.34, wz - wl / 2 + 0.6 + i * 0.34, 0.05, 0.34, 0.34, blue);
+  b.box(0, H + 1.25, wz, ww, 1.2, wl, glass, { glow: 1, tx: 0.12, tz: 0.35, dz: 0.2 }).box(0, H + 2.3, wz + 0.15, ww + 0.1, 0.16, wl, blue).box(0, H + 2.45, wz + 0.15, ww + 0.1, 0.2, wl + 0.2, bk);
+  rail(b, W / 2 - 0.25, H, wz + wl / 2 + 0.2, L / 2 - 0.2, 0.95);
+  const mz = wz + 2; b.box(0, H + 2.65, mz, 0.9, 2.3, 1.2, white, { tx: 0.25, tz: 0.35, dz: -0.3 }).box(0, H + 4.7, mz - 0.3, 2.6, 0.15, 0.4, white).box(0, H + 2.65, wz - 1.6, 0.9, 0.5, 0.9, white).box(-0.9, H + 2.65, wz - 2.6, 0.5, 0.3, 0.4, '#2c5bd6').box(0.9, H + 2.65, wz - 2.6, 0.5, 0.3, 0.4, '#2c5bd6');
+  b.box(0, H + 5.1, mz - 0.3, 0.3, 0.3, 0.3, '#fff', { glow: 6 }); b.box(-ww / 2 - 0.08, H + 1.9, wz - wl / 2 + 0.6, 0.2, 0.25, 0.3, '#f00', { glow: 4 }).box(ww / 2 + 0.08, H + 1.9, wz - wl / 2 + 0.6, 0.2, 0.25, 0.3, '#0f0', { glow: 5 });
+  return b;
+}
+/** The smaller Water Police boat (WP41 on Sydney Harbour in 2008): a white twin-outboard cabin boat, a blue POLICE band along its side, a hardtop. */
+function policeboat() {
+  const b = new B(), L = 9, W = 2.9, H = 1.1, blue = '#1e3c9c', bow = 0.38, side = (y: number) => 0.4 * W + 0.1 * W * (y + 1.5) / (H + 1.5) + 0.02;
+  hull(b, L, W, H, white, 0, bow);
+  for (const s of [-1, 1]) { for (const y of [0.35, 0.8]) b.box(s * side(y), y, 1.4, 0.04, 0.07, 5, blue); for (let i = 0; i < 6; i++) b.box(s * side(0.57), 0.45, 3.4 - i * 0.8, 0.04, 0.28, 0.32, blue); }
+  rail(b, W / 2 - 0.12, H, -L / 2 + 1.3, -0.9, 0.5);
+  b.box(0, H, 0, W * 0.7, 1, 2.6, white).box(0, H + 1, -0.75, W * 0.68, 0.55, 1, glass, { tz: 0.25, dz: 0.2 }); for (const x of [-1, 1]) for (const z of [-0.4, 1.6]) b.box(x * 1.05, H + 1, z, 0.06, 1.15, 0.06, steel);
+  b.box(0, H + 2.1, 0.6, W * 0.8, 0.12, 2.6, white).box(0, H + 2.22, 0.5, 0.6, 0.25, 0.6, white).box(0.4, H + 2.22, 1.2, 0.05, 2, 0.05, '#ddd').box(0.4, H + 4.2, 1.2, 0.2, 0.2, 0.2, '#fff', { glow: 6 });
+  for (const x of [-0.55, 0.55]) b.box(x, -0.7, L / 2 + 0.3, 0.42, 1.7, 0.55, '#2a2d31'); b.box(-1.05, H + 1.95, -0.4, 0.15, 0.15, 0.2, '#f00', { glow: 4 }).box(1.05, H + 1.95, -0.4, 0.15, 0.15, 0.2, '#0f0', { glow: 5 });
+  return b;
+}
 function heli() { const b = new B(); b.tube(0, [[-5, 0.2, 2], [-4, 1.1, 2.1], [-1.5, 1.5, 2.4], [1.5, 1.3, 2.5], [3, 0.5, 2.9], [8, 0.18, 3.2]], 8, (i) => (i === 1 ? glass : '#e7e4dc'), { tint: (i) => (i > 2 ? 0.8 : 0.2) }); b.fin([[0, 3.1, 6.8], [0, 4.8, 8], [0, 4.8, 8.6], [0, 2.8, 8.2]], '#ddd', 1); b.box(0, 3.8, 0, 0.4, 0.8, 0.4, dark); b.box(0, 4.5, 0, 0.35, 0.1, 13.5, '#50555a').box(0, 4.5, 0, 13.5, 0.1, 0.35, '#50555a'); for (const s of [-1.1, 1.1]) b.box(s, 0.2, -0.5, 0.2, 0.2, 5.5, dark).box(s, 0.3, -1.5, 0.15, 0.9, 0.15, dark).box(s, 0.3, 1, 0.15, 0.9, 0.15, dark); b.box(0, 1.1, 0, 0.5, 0.3, 0.5, '#f33', { glow: 6 }); return b; }
 function ga() { const b = new B(); b.tube(0, [[-4, 0.25, 1.4], [-3.6, 0.6, 1.5], [-1, 0.75, 1.8], [1, 0.55, 1.8], [4.2, 0.14, 1.9]], 7, white, { tint: (i) => (i > 1 ? 0.5 : 0) }); for (const s of [-1, 1]) b.flat(s > 0 ? [[0, 2.5, -1.3], [0, 2.5, 0.3], [5.4, 2.7, 0.2], [5.4, 2.7, -1]] : [[0, 2.5, -1.3], [-5.4, 2.7, -1], [-5.4, 2.7, 0.2], [0, 2.5, 0.3]], 0.15, '#e8e6df'); b.flat([[-1.7, 2, 3.4], [-1.7, 2, 4.2], [1.7, 2, 4.2], [1.7, 2, 3.4]], 0.1, '#e8e6df'); b.fin([[0, 1.9, 3], [0, 3.4, 4], [0, 3.4, 4.4], [0, 1.9, 4.3]], white, 1); b.box(0, 1.35, -4.1, 1.9, 0.1, 0.1, dark); b.box(0, 2.8, 0, 0.3, 0.2, 0.3, '#f33', { glow: 6 }); return b; }
 export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> = Object.fromEntries(Object.entries({
@@ -82,7 +113,7 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   loco: [(() => { const b = new B(); b.box(0, 0.4, 0, 2.7, 1, 17.5, dark); b.box(0, 1.3, 0.8, 3.05, 3.1, 16, '#b9b6c2', { tint: 0.55 }); b.box(0, 1.3, -8.2, 3.05, 2.4, 2.4, '#80276C', { tint: 0.6, tz: 0.5, dz: 0.5 }); b.box(0, 3, -7.2, 2.8, 0.9, 1.2, glass); b.box(0, 4.4, 2, 1.8, 0.4, 8, '#6f6f73'); for (const s of [-0.9, 0.9]) b.box(s, 1.6, -9.4, 0.4, 0.3, 0.2, '#fff', { glow: 2 }); return b; })(), 18.5],
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry('#1f4a33', '#efe5c4'), 30], manly: [manly(), 70],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
-  container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
+  container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
 const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec2 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS;
