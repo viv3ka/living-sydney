@@ -203,4 +203,12 @@ describe('the ship register', () => {
     expect(cls('SPIRIT EXPRESS', 120)).toBe('cargo');
     expect(cls('NAVIOS INDIGO', 260)).toBe('cargo');
   });
+  it('knows warships by their navy\'s prefix or the word WARSHIP, whatever type they report, and keeps the prefix in capitals', () => {
+    const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx()), see = (name: string, type?: number) => {
+      const mmsi = String(503000000 + name.length * 7 + (type ?? 0)); fleet.learn(mmsi, { name, type, length: 118 }); return fleet.entity({ mmsi, lat, lon, t: Date.now() })!; };
+    for (const name of ['HMAS TOOWOOMBA', 'WARSHIP TOOWOOMBA ', 'AUSTRALIAN WARSHIP', 'NUSHIP PILBARA', 'HMNZS TE MANA', 'US WARSHIP 65', 'JS AKIZUKI']) expect(see(name).props.class).toBe('navy');
+    expect(see('HMAS CANBERRA', 90).label).toBe('HMAS Canberra');
+    expect(see('JS AKIZUKI').label).toBe('JS Akizuki');
+    expect(see('SPIRIT OF THE NAVY', 35).props.type).toBe('Naval vessel');
+  });
 });

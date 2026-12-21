@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELS, boxModel, cruiseModel } from '../web/src/live/models.ts';
+import { MODELS, boxModel, cruiseModel, navyModel } from '../web/src/live/models.ts';
 
 describe('cruise ships', () => {
   it('know their line by name, as AIS gives it', () => {
@@ -39,5 +39,27 @@ describe('container ships', () => {
   });
   it('have a model for every one they name', () => {
     for (const [n, l] of [['MSC X', 150], ['Maersk Y', 250], ['Kota Lawa', 320], [undefined, undefined]] as const) expect(MODELS[boxModel(n, l)]).toBeDefined();
+  });
+});
+
+describe('warships', () => {
+  it('know the RAN\'s classes by name after HMAS, NUSHIP or WARSHIP, and by MMSI when the name is no help', () => {
+    expect(navyModel('HMAS Hobart', '503000999', 147)).toBe('hobart');
+    expect(navyModel('HMAS Sydney', undefined, 147)).toBe('hobart');
+    expect(navyModel('Warship Toowoomba', '503115000', 118)).toBe('anzac');
+    expect(navyModel('Australian Warship', '503778000', 231)).toBe('lhd');
+    expect(navyModel('NUSHIP Pilbara', undefined, 80)).toBe('arafura');
+    expect(navyModel('HMAS Choules', '503688000', 176)).toBe('choules');
+  });
+  it('draw anyone else\'s by size, and never take a foreign Sydney or Canberra for the RAN\'s', () => {
+    expect(navyModel('US Warship', '369970225', 155)).toBe('warship');
+    expect(navyModel('USS Canberra', '369970111', 127)).toBe('warship');
+    expect(navyModel('Warship Canberra', '369970112', 257)).toBe('lhd');
+    expect(navyModel('HMNZS Te Mana', '512000700', 118)).toBe('warship');
+    expect(navyModel('Warship', undefined, 40)).toBe('patrol');
+    expect(navyModel('Warship', undefined, 60)).toBe('arafura');
+  });
+  it('have a model for every one they name, and for the museum ships', () => {
+    for (const k of ['hobart', 'anzac', 'lhd', 'choules', 'supply', 'arafura', 'warship', 'patrol', 'vampire', 'onslow', 'advance', 'barque']) expect(MODELS[k]).toBeDefined();
   });
 });

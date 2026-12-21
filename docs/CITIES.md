@@ -94,6 +94,7 @@ is). A source that needs one asks for it with `setting('harbour')`, and until it
 | `geoidM` | aircraft that report only GPS height are drawn with none taken off |
 | `carriers` | `adsb.lol` shows no aircraft when it has no owner data (adsb.fi, the default provider, is not affected) |
 | `ports` | `portwatch` fails ("no ports are listed for this city") |
+| `hulks` | `hulks` fails ("no museum ships are listed for this city") |
 | `transit`, `form`, `searchHint`, `buildingCredits` | the About panel and search box leave those words out |
 | `nemRegion`, `auroraKp`, `repo`, `squares`, `runways` (empty) | as `shared/city.ts` says for each |
 

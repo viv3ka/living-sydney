@@ -179,6 +179,29 @@
     "adapter": "server/src/adapters/sea/port.ts"
   },
   {
+    "id": "hulks",
+    "name": "Museum ships at the Australian National Maritime Museum",
+    "provider": "OpenStreetMap contributors; Wikidata",
+    "category": "vessels",
+    "docs": "https://www.sea.museum/",
+    "endpoint": "shared/cities/sydney.json (hulks), from OpenStreetMap ways 166230548, 166230547, 173565454 and 488590389",
+    "dataType": "city settings",
+    "coverage": "HMAS Vampire, HMAS Onslow, HMAS Advance and HMB Endeavour at Darling Harbour",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "by hand",
+    "license": "ODbL (positions, from OpenStreetMap); CC0 (Wikidata ids)",
+    "class": "static",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-22",
+      "result": "Each ship's outline in OpenStreetMap (building=ship, historic=ship) gives its berth, heading and length: Vampire 118.5 m, bow 228 degrees."
+    },
+    "limitations": "Moored ships are off the air, so none reports itself: a ship moved (Vampire was docked at Garden Island in early 2023) stays drawn at its berth until the settings change. Advance goes out on event days.",
+    "adapter": "server/src/adapters/sea/hulks.ts"
+  },
+  {
     "id": "sharksmart-listening-stations",
     "name": "SharkSmart tagged-shark listening stations",
     "provider": "NSW DPIRD (SharkSmart)",
