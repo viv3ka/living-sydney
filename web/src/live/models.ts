@@ -87,17 +87,18 @@ function plan(w: number, l: number, rf: number, ra: number, ef = 1, ea = 1, n = 
 const ring = (P: P2[], y: number, z: number): V3[] => P.map(([x, zz]) => [x, y, zz + z]);
 /** Outline A at y0 skinned to outline T at y1, centred at z; capped on top in `top`, underneath in `bottom`, when given. */
 function prism(b: B, A: P2[], T: P2[], y0: number, y1: number, z: number, hex: string, top?: string, glow = 0, bottom?: string) { loft(b, [ring(A, y0, z), ring(T, y1, z)], () => hex, { cap0: bottom, cap1: top, glow }); }
-interface Cab { rf?: number; ra?: number; ef?: number; ea?: number; rake?: number; rakeA?: number; tx?: number; hex?: string; glass?: [number, number]; roof?: [string, number, number] }
-/** A deckhouse w by l and h high on a deck at y, centred at z: rounded in plan (rf forward, ra aft), its front raked `rake` aft at
- *  the top and its back rakeA forward, its sides drawn in tx; a band of glazing glass[1] high from glass[0] up; a roof in roof[0]
- *  overhanging roof[1], roof[2] thick. */
+interface Cab { rf?: number; ra?: number; ef?: number; ea?: number; rake?: number; rakeA?: number; tx?: number; hex?: string; glass?: [number, number]; roof?: [string, number, number]; x?: number }
+/** A deckhouse w by l and h high on a deck at y, centred at z (and x across, if given): rounded in plan (rf forward, ra aft), its
+ *  front raked `rake` aft at the top and its back rakeA forward, its sides drawn in tx; a band of glazing glass[1] high from
+ *  glass[0] up; a roof in roof[0] overhanging roof[1], roof[2] thick. */
 function cabin(b: B, y: number, z: number, w: number, h: number, l: number, o: Cab = {}) {
-  const { rf = 0.5, ra = 0.3, ef = 1, ea = 1, rake = 0, rakeA = 0, tx = 0, hex = SF.cream } = o, dz = (rake - rakeA) / 2;
+  const { rf = 0.5, ra = 0.3, ef = 1, ea = 1, rake = 0, rakeA = 0, tx = 0, hex = SF.cream, x: x0 = 0 } = o, dz = (rake - rakeA) / 2;
+  const prism = (A: P2[], T: P2[], y0: number, y1: number, zz: number, hex: string, top?: string, glow = 0) => loft(b, [ring(A, y0, zz), ring(T, y1, zz)].map((r) => r.map(([x, yy, z]) => [x + x0, yy, z])), () => hex, { cap1: top, glow });
   const A = plan(w, l, rf, ra, ef, ea), T = plan(w - 2 * tx, l - rake - rakeA, Math.max(0.01, rf - tx), Math.max(0.01, ra - tx), ef, ea).map(([x, zz]): P2 => [x, zz + dz]);
   const at = (s: number, d: number): P2[] => A.map(([x, zz], i) => { const X = x + (T[i][0] - x) * s, Z = zz + (T[i][1] - zz) * s, c = dz * s; return [X * (1 + d / (w / 2)), c + (Z - c) * (1 + d / (l / 2))]; });
-  prism(b, A, T, y, y + h, z, hex, hex);
-  if (o.glass) prism(b, at(o.glass[0] / h, 0.04), at((o.glass[0] + o.glass[1]) / h, 0.04), y + o.glass[0], y + o.glass[0] + o.glass[1], z, glass, undefined, 1);
-  if (o.roof) { const [rh, ov, th] = o.roof, R = plan(w - 2 * tx + 2 * ov, l - rake - rakeA + 2 * ov, Math.max(0.01, rf - tx + ov), Math.max(0.01, ra - tx + ov), ef, ea).map(([x, zz]): P2 => [x, zz + dz]); prism(b, R, R, y + h, y + h + th, z, rh, rh); }
+  prism(A, T, y, y + h, z, hex, hex);
+  if (o.glass) prism(at(o.glass[0] / h, 0.04), at((o.glass[0] + o.glass[1]) / h, 0.04), y + o.glass[0], y + o.glass[0] + o.glass[1], z, glass, undefined, 1);
+  if (o.roof) { const [rh, ov, th] = o.roof, R = plan(w - 2 * tx + 2 * ov, l - rake - rakeA + 2 * ov, Math.max(0.01, rf - tx + ov), Math.max(0.01, ra - tx + ov), ef, ea).map(([x, zz]): P2 => [x, zz + dz]); prism(R, R, y + h, y + h + th, z, rh, rh); }
 }
 /** An upper deck t thick, w by l at z, rounded rf forward and ra aft (along, e times as far): its edge in `edge`, walked on top. */
 function deck(b: B, y: number, z: number, w: number, l: number, rf: number, ra: number, edge: string, t = 0.35, e = 1) { const P = plan(w, l, rf, ra, e, e); prism(b, P, P, y, y + t, z, edge, SF.deck); }
@@ -199,7 +200,72 @@ function manly() {
     cabin(b, H + 5, z, 6, 2.1, 4.5, s < 0 ? { ...end, rf: 1.6, ra: 0.4 } : { ...end, rake: 0, rakeA: 0.5, rf: 0.4, ra: 1.6 }); b.box(0, H + 7.4, z, 0.25, 2.5, 0.25, '#ddd').box(0, H + 9.9, z, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); }
   cabin(b, H + 5, 0, 2.4, 3.6, 3.4, { rf: 1, ra: 1, tx: 0.2 }); cabin(b, H + 8.6, 0, 2.05, 0.8, 3, { rf: 0.9, ra: 0.9, hex: '#2a2a2a' }); lights(b, 3.05, H + 6.3, -20.6); return b;
 }
-function container() { const b = new B(), L = 100; hull(b, L, 15, 5, '#27374a', 0.5); const pal = ['#9a4434', '#35627f', '#c08a3a', '#4b7256', '#7d8387', '#a8a294', '#5d3f55']; let k = 0; for (let z = -34; z < 34; z += 6.2) for (let x = -5.2; x <= 5.3; x += 2.6) { const h = 2 + ((k * 7) % 4); for (let y = 0; y < h; y++) b.box(x, 5 + y * 1.35, z, 2.4, 1.25, 5.6, pal[(k * 5 + y * 3) % pal.length]); k++; } b.box(0, 5, 40, 13, 12, 5, '#efeadf').box(0, 14, 39.6, 14.5, 1.6, 5, glass, { glow: 7 }); b.box(0, 17, 41, 2.6, 4, 2.6, '#27374a', { tint: 1 }); b.box(0, 8, -46, 0.4, 4, 0.4, '#ddd').box(0, 12, -46, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
+/** A container line's livery: hull, boot topping, superstructure, the funnel's bands bottom up, and its own boxes' colours (about
+ *  half of what a ship carries; the rest are other lines' and the lessors'). */
+interface BoxLiv { hull: string; boot?: string; sup?: string; funnel: [number, string][]; boxes: string[] }
+const BOXMIX = ['#8e4a36', '#7a3a2e', '#35627f', '#c08a3a', '#4b7256', '#7d8387', '#a8a294', '#5d3f55', '#2f5f9a', '#d9d8d2', '#b3482c', '#3f6b8a'];
+/** Which of n, for the box at bay i, row j, tier k: a fixed shuffle, so every ship of a line is loaded the same. */
+const pick = (i: number, j: number, k: number, n: number) => ((((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) >>> 0) % 9973) % n;
+/** A container ship, drawn L long and W wide, its deck H above the water: a hull with a raked, flared bow, a forecastle with a
+ *  breakwater, and a flat transom; hatch covers and stacks of containers bay by bay, fewer tiers forward and lowest where the
+ *  hull narrows; the deckhouse `house` of the way aft from the bow, its bridge's wings out to the ship's sides, and the funnel
+ *  `funnel` of the way aft on its own (the biggest ships) or just aft of the deckhouse. */
+function boxship(v: BoxLiv, L: number, W: number, tiers: number, house: number, funnel?: number) {
+  const b = new B(), H = W * 0.27, d = W * 0.28, bow = 0.17, rake = L * 0.022, { boot = '#8a2b24', sup = white } = v;
+  const fine = (t: number, sy: number) => Math.min(1, t / bow) ** (0.9 - (0.45 * Math.max(0, sy)) / H);
+  const S = [[0, -d], [0.85, -d], [1, -0.4 * d], [1, 0], [1, 2.4], [1, H]]; S.push(...S.slice(1).reverse().map(([x, y]) => [-x, y]));
+  const T = [0, 0.04, 0.1, 0.2, 0.35, 0.55, 0.75, 1].map((t) => t * bow).concat([0.5, 0.95, 1]), col = new Map([[3, boot], [4, v.hull], [5, '#6b6e70']]);
+  const zAt = (t: number, sy: number) => -L / 2 + t * L + rake * (1 - Math.min(1, t / bow)) * ((H - sy) / (H + d));
+  const rise = (t: number) => 3 * (1 - Math.min(1, t / 0.08)) ** 2; // the forecastle's sheer
+  loft(b, T.map((t) => { const up = rise(t); return S.map(([sx, sy]) => { const stern = t > 0.95 && sy < 0 ? 1 - ((t - 0.95) / 0.05) * 0.3 * (-sy / d) : 1;
+    return [sx * (W / 2) * fine(t, sy) * stern, sy === H ? sy + up : sy, zAt(t, sy)]; }); }), (j) => col.get(j <= 5 ? j : 10 - j) ?? '#7a2b25', { cap1: v.hull });
+  // the forecastle's bulwark, round the bow, and the breakwater aft of it
+  const fo = [0, 0.01, 0.025, 0.045, 0.07], edge = (t: number, s: number) => [s * ((W / 2) * fine(t, H) - 0.05), -L / 2 + t * L, H + rise(t)];
+  wall(b, [...fo.map((t) => edge(t, 1)), ...fo.slice(1).reverse().map((t) => edge(t, -1))], 0, H, () => 2.6, v.hull);
+  const zb = -L / 2 + 0.07 * L + 3, hw = (W / 2) * fine(0.07 + 3 / L, H) - 0.4; wall(b, [[-hw, zb + 2], [0, zb - 1.5], [hw, zb + 2]], 0, H, () => 4.5, '#8c8f91');
+  // the deckhouse and funnel
+  const zh = -L / 2 + house * L, zf = funnel != null ? -L / 2 + funnel * L : zh + 13, hh = 1.5 + tiers * 2.6 + 9, lh = 14;
+  cabin(b, H, zh, W * 0.62, hh, lh, { rf: 0.6, ra: 0.6, hex: sup }); for (let y = H + 3; y < H + hh - 4; y += 2.8) prism(b, plan(W * 0.62 + 0.3, lh + 0.3, 0.7, 0.7), plan(W * 0.62 + 0.3, lh + 0.3, 0.7, 0.7), y, y + 0.9, zh, glass, undefined, 1);
+  b.box(0, H + hh - 3.4, zh - 2, W + 0.6, 2, 6, glass, { glow: 1 }).box(0, H + hh - 1.4, zh - 2, W + 0.8, 0.5, 6.4, sup); lights(b, W / 2 + 0.5, H + hh - 2.4, zh - 2);
+  b.box(0, H + hh, zh + 2, 0.6, 7, 0.6, '#ddd').box(0, H + hh + 7, zh + 2, 1, 0.6, 1, '#fff', { glow: 6 });
+  const fh = funnel != null ? hh - 4 : hh + 4; cabin(b, H, zf, W * 0.32, fh - 4.5, 11, { rf: 0.8, ra: 0.8, hex: sup });
+  let at = H + fh - 4.5; const ft = v.funnel.reduce((s, [k]) => s + k, 0); for (const [k, hex] of v.funnel) { cabin(b, at, zf, W * 0.32 - 0.6, k * (4.5 / ft), 10, { rf: 0.6, ra: 0.6, hex }); at += k * (4.5 / ft); }
+  // bays of 40-foot boxes, 13.2 m apart, from the breakwater aft, round the deckhouse and funnel to the stern
+  const z0 = zb + 3, z1 = L / 2 - 4, pitch = 13.2, rows = Math.floor((W - 2) / 2.5), own = v.boxes;
+  for (let i = 0, z = z0 + 6.3; z + 6.3 < z1; i++, z += pitch) {
+    if (Math.abs(z - zh) < lh / 2 + 6.6 || Math.abs(z - zf) < 5.5 + 6.6) continue;
+    const t = (z + L / 2) / L, half = (W / 2) * Math.min(fine((z - 6.3 + L / 2) / L, H), fine((z + 6.3 + L / 2) / L, H)) - 0.8, nb = Math.max(2, tiers - (t < 0.25 ? 2 : t < 0.33 ? 1 : 0) - (t > 0.9 ? 1 : 0));
+    const n = Math.min(rows, Math.floor((2 * half) / 2.5)); if (n < 2) continue;
+    b.box(0, H, z, n * 2.5 + 0.4, 1.5, 12.6, '#5f6a6e');
+    for (let j = 0; j < n; j++) {
+      const x = (j - (n - 1) / 2) * 2.5, k = nb - (pick(i, j, 7, 5) === 0 ? 1 : 0) - (j === 0 || j === n - 1 ? pick(i, j, 3, 2) : 0), outer = j === 0 || j === n - 1;
+      const hue = (q: number) => (pick(i, j, q, 2) === 0 ? own[pick(i, j, q + 11, own.length)] : BOXMIX[pick(i, j, q + 5, BOXMIX.length)]);
+      if (outer) for (let q = 0; q < k; q++) b.box(x, H + 1.5 + q * 2.6, z, 2.42, 2.55, 12.2, hue(q)); // the sides show every box
+      else b.box(x, H + 1.5, z, 2.42, k * 2.6 - 0.05, 12.2, hue(k)); // the middle shows its top
+    }
+  }
+  return b;
+}
+const BOXLINES: Record<string, BoxLiv> = {
+  generic: { hull: '#27374a', funnel: [[3, white], [1.5, '#1d1d1f']], boxes: BOXMIX }, // chartered ships, and lines we have no livery for
+  maersk: { hull: '#5aa7cf', boot: '#a3272a', funnel: [[4.5, '#3d8fc6']], boxes: ['#8c9196', '#8c9196', '#5aa7cf', '#d9d8d2'] }, // light blue; boxes grey, turning blue
+  msc: { hull: '#18191b', funnel: [[3, '#d6a53a'], [1.5, '#18191b']], boxes: ['#d9b23a', '#d9b23a', '#d9d8d2'] },
+  cma: { hull: '#1a2a4f', funnel: [[3, white], [1.5, '#1a2a4f']], boxes: ['#1f3f7a', '#1f3f7a', '#d9d8d2'] }, // CMA CGM, APL, ANL, CNC
+  hapag: { hull: '#e0631f', boot: '#5c2620', funnel: [[4.5, '#e0631f']], boxes: ['#e0631f', '#e0631f', '#d9d8d2'] },
+  one: { hull: '#c4147a', funnel: [[4.5, '#c4147a']], boxes: ['#c4147a', '#c4147a', '#d9d8d2'] },
+  evergreen: { hull: '#1f6b3a', funnel: [[4.5, '#1f6b3a']], boxes: ['#2f7d4a', '#2f7d4a', '#d9d8d2'] },
+  cosco: { hull: '#1d2c55', funnel: [[3, white], [1.5, '#1d3f8a']], boxes: ['#2a5aa0', '#e2e2de'] },
+};
+/** Three builds, drawn to each ship's own length: 300 m and over, the bridge forward and the funnel aft on its own; 200 to 300 m,
+ *  one block three-quarters aft with a bay or two behind it; feeders under 200 m, everything aft. */
+const BOXSIZES: Record<string, [number, number, number, number, number?]> = { big: [330, 46, 7, 0.37, 0.82], mid: [270, 40, 6, 0.74], feeder: [175, 27, 5, 0.83] };
+/** A container ship's model, from its name as AIS gives it (any case) and its length. */
+export function boxModel(name: unknown, length: unknown): string {
+  const s = String(name ?? '').toLowerCase().trim(), len = Number(length) || 260;
+  const line = /\bmaersk\b/.test(s) ? 'maersk' : /^msc\b/.test(s) ? 'msc' : /^(cma cgm|apl|anl|cnc)\b/.test(s) ? 'cma' : /^one\b/.test(s) ? 'one' : /^ever\b/.test(s) ? 'evergreen'
+    : /^(cosco|oocl)\b/.test(s) ? 'cosco' : /^hapag\b|\bexpress$/.test(s) ? 'hapag' : 'generic';
+  return `box_${line}_${len >= 300 ? 'big' : len >= 200 ? 'mid' : 'feeder'}`;
+}
 function tanker() { const b = new B(); hull(b, 100, 16, 5, '#5c2b26', 0.4); b.box(0, 5.3, -6, 13, 0.6, 72, '#7c4a3d'); b.box(0, 5.9, -6, 1.2, 1, 70, '#8d8d86'); for (let z = -38; z < 28; z += 11) b.box(0, 5.8, z, 11, 0.5, 0.7, '#8d8d86'); b.box(0, 5, 38, 13.5, 10, 8, '#efeadf').box(0, 12.6, 37.4, 15, 1.6, 8, glass, { glow: 7 }); b.box(0, 15, 41, 2.6, 3.4, 2.6, '#333', { tint: 0.7 }); b.box(0, 6, -44, 0.4, 5, 0.4, '#ddd').box(0, 11, -44, 0.8, 0.8, 0.8, '#fff', { glow: 6 }); return b; }
 /** A cruise line's livery and the build of its ships: the hull's colour, its boot topping up to bootH above the waterline and a
  *  stripe near its top; the superstructure's colour; art on the bow (from t0 to t1 of the length, y0 to y1 up); lifeboats; n balcony
@@ -290,6 +356,271 @@ export function cruiseModel(name: unknown): string {
     : /^(viking |seven seas |silver |europa|riviera$|vista$|marina$|insignia$|nautica$|sirena$|regatta$)/.test(s) ? 'small' : '';
   return k ? 'cruise_' + k : 'cruise';
 }
+// ---- Navies -----------------------------------------------------------------------------------------------------------------
+/** The RAN's greys: Haze Grey on today's surface fleet, the Storm Grey it replaced (from 1954) on the museum ships; decks in
+ *  Pewter; black boot topping; red antifouling; dark radar faces; the red kangaroo on a funnel. */
+const HAZE = '#9ea4a6', STORM = '#868e89', PEWTER = '#585c5e', BOOT = '#1d1e20', PANEL = '#3d4447', KANGA = '#c8102e';
+interface WH { L: number; W: number; H: number; d: number; bow?: number; rake?: number; rise?: number; riseT?: number; tw?: number; wl?: number; full?: number; hull: string; bootH?: number; deck?: string; step?: [number, number]; stemW?: number }
+/** A warship's hull, L by W, its deck H above the water at midships and its keel d below: a fine bow, raked `rake` at the
+ *  forefoot; the deck's sheer rising `rise` to the stem over the forward riseT of the length; flared sides (the waterline wl of
+ *  the beam); a transom tw of the beam wide; the deck stepping down step[1] from step[0] of the way aft (to a flight deck a level
+ *  lower); stemW of the beam left at the stem's deck, flaring out over a fine forefoot (a carrier's bow). Gives back the deck: half
+ *  its width, its height and z, t of the way aft. */
+function warHull(b: B, o: WH) {
+  const { L, W, H, d, bow = 0.3, rake = L * 0.04, rise = 1.5, riseT = 0.3, tw = 0.8, wl = 0.94, full = 0.75, hull, bootH = 0.9, deck = PEWTER, step, stemW = 0 } = o;
+  const fine = (t: number, sy: number) => { const k = Math.max(0, sy) / H, f0 = Math.min(1, t / bow) ** (full + 0.35 * (1 - k)), f = f0 + (1 - f0) * stemW * k * k; return f * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 1.5 * (1 - tw) * (sy < 0 ? 1.6 : 1) : 1); };
+  const up = (t: number) => rise * (1 - Math.min(1, t / riseT)) ** 2 - (step && t > step[0] ? step[1] : 0), z = (t: number) => -L / 2 + t * L;
+  const S = [[0, -d], [0.4 * wl, -d], [0.9 * wl, -0.45 * d], [wl, 0], [wl + (1 - wl) * (bootH / H), bootH], [1, H]]; S.push(...S.slice(1).reverse().map(([x, y]) => [-x, y]));
+  const T = [0, 0.03, 0.08, 0.15, 0.25, 0.4, 0.6, 0.8, 1].map((t) => t * bow).concat([0.5, 0.7, 0.8, 0.9, 0.96, 1], step ? [step[0], step[0] + 0.002] : []).sort((a, b) => a - b), col = new Map([[3, BOOT], [4, hull], [5, deck]]);
+  loft(b, T.map((t) => S.map(([sx, sy]) => [sx * (W / 2) * fine(t, sy), sy === H ? H + up(t) : sy, z(t) + rake * (1 - Math.min(1, t / bow)) * ((H - sy) / (H + d))])), (j) => col.get(j <= 5 ? j : 10 - j) ?? '#6b2b26', { cap0: stemW ? hull : undefined, cap1: hull });
+  const half = (t: number) => (W / 2) * fine(t, H), top = (t: number) => H + up(t);
+  /** A deckhouse that is part of the hull: from t0 to t1 of the way aft, its sides `inset` in from the deck's edge all along, so it
+   *  narrows where the hull does, drawn in tx by its top; standing on the deck, down its sheer, and hgt high over the deck at its
+   *  middle; its front raked aft `rake` at the top and its back forward rakeA; a band of glazing glass[1] high from glass[0] above
+   *  its lowest foot. Gives back the height of its roof. */
+  const house = (t0: number, t1: number, hgt: number, o: { inset?: number; tx?: number; rake?: number; rakeA?: number; hex: string; glass?: [number, number]; roof?: string }) => {
+    const { inset = 0, tx = 0, rake = 0, rakeA = 0, hex } = o, n = Math.max(2, Math.ceil((t1 - t0) * 40)), ts = Array.from({ length: n + 1 }, (_, i) => t0 + ((t1 - t0) * i) / n);
+    const yb = Math.min(...ts.map(top)), level = top((t0 + t1) / 2) + hgt;
+    const ring = (y: number | null, out = 0): V3[] => { const k = y == null ? 0 : (y - yb) / (level - yb), side = ts.map((t, i) => [Math.max(0.3, half(t) - inset - tx * k + out), y ?? top(t) - 0.3, z(t) + (i === 0 ? rake * k - out : i === n ? out - rakeA * k : 0)]);
+      return [...side, ...side.slice().reverse().map(([x, yy, zz]) => [-x, yy, zz])]; };
+    loft(b, [ring(null), ring(level)], () => hex, { cap1: o.roof ?? hex });
+    if (o.glass) loft(b, [ring(yb + o.glass[0], 0.05), ring(yb + o.glass[0] + o.glass[1], 0.05)], () => glass, { glow: 1 });
+    return level;
+  };
+  return { half, top, z, house };
+}
+/** A gun on a deck at y, z: a faceted shield w by l and h high, and n barrels len long; `aft`, it trains astern. */
+function gun(b: B, y: number, z: number, w: number, h: number, l: number, n: number, len: number, hex: string, aft = false) {
+  cabin(b, y, z, w, h, l, { rf: aft ? 0.2 : w * 0.35, ra: aft ? w * 0.35 : 0.2, tx: w * 0.1, rake: aft ? 0 : h * 0.6, rakeA: aft ? h * 0.6 : 0, hex });
+  const s = aft ? 1 : -1, yb = y + h * 0.45, z0 = z + s * (l / 2 - 0.6), z1 = z0 + s * len;
+  for (let i = 0; i < n; i++) b.tube(n === 1 ? 0 : (i - (n - 1) / 2) * w * 0.38, [[Math.min(z0, z1), aft ? 0.16 : 0.1, yb], [Math.max(z0, z1), aft ? 0.1 : 0.16, yb]], 6, hex);
+}
+/** A mast at x, z from y: a tapering lattice h high and w across, its yards at fractions of its height, a pole and a masthead light. */
+function mast(b: B, x: number, y: number, z: number, h: number, w: number, hex: string, yards = [0.7]) {
+  b.box(x, y, z, w, h, w, hex, { tx: w * 0.3, tz: w * 0.3 }); for (const f of yards) b.box(x, y + h * f, z, w * 2.5 + h * 0.15, 0.18, 0.25, hex);
+  b.box(x, y + h, z, 0.2, h * 0.2, 0.2, hex).box(x, y + h * 1.2, z, 0.4, 0.4, 0.4, '#fff', { glow: 6 });
+}
+/** A sphere r across at x, y, z: a radome. */
+const ball = (b: B, x: number, y: number, z: number, r: number, hex: string) => b.tube(x, [[z - r, 0.01, y], [z - r * 0.7, r * 0.71, y], [z, r, y], [z + r * 0.7, r * 0.71, y], [z + r, 0.01, y]], 8, hex);
+/** A flat polygon of n sides, r round, centred on c in the plane of unit vectors u and v: an array face. */
+function face(b: B, c: number[], u: number[], v: number[], r: number, hex: string, n = 8) {
+  const P = Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2, p = Math.cos(a) * r, q = Math.sin(a) * r; return [c[0] + u[0] * p + v[0] * q, c[1] + u[1] * p + v[1] * q, c[2] + u[2] * p + v[2] * q]; });
+  b.fin(P, hex);
+}
+/** The red kangaroo of the Roundel of Australia (Wikimedia Commons, File:Roundel_of_Australia.svg), as the RAN paints it on its
+ *  ships: the file's outline flattened from its curves, facing left, nose at 0 and feet at 0, 100 high. */
+const ROO = [
+  40, 75, 42.1, 76.3, 48, 86.9, 55, 93.4, 64.4, 98.4, 74.2, 100, 81.9, 99, 92.4, 93.7, 117.6, 72.8, 125.8, 67.1, 134.5, 62.5, 138.1, 61.6, 143.3,
+  61.5, 147.2, 62.6, 152.2, 66.5, 155.2, 74.8, 156.2, 75.6, 156.8, 75, 157.5, 68.3, 155.4, 62.1, 149.7, 56.6, 142.6, 54.5, 135.1, 54.6, 126.7, 56.2,
+  115.9, 60.7, 103.6, 67.9, 101.1, 68.5, 99.6, 67.8, 87.4, 58.2, 75.7, 52.3, 72.4, 41.3, 71.9, 23.1, 70.8, 20.5, 54.5, 11.2, 42.3, 1.5, 41.5, 3.2,
+  38.2, 1.5, 37.3, 3.1, 33.6, 0, 34.3, 3.2, 40.3, 10.7, 52.4, 16.4, 58.9, 21.3, 61.5, 24.7, 64, 32, 65.5, 51.8, 61.3, 55.7, 54.1, 55.6, 53.2, 54.5,
+  56.2, 42.8, 57.8, 40.2, 59.4, 40.5, 60.3, 42.9, 61.3, 41.4, 61.2, 37.5, 56.1, 36.3, 54.1, 37.6, 45.1, 49, 33.5, 52.9, 20, 63.7, 4.3, 63.6, 1.1,
+  65.3, 0, 68.1, 0.9, 70.3, 9.7, 74.7, 14.4, 78.2, 19.5, 80.1, 26.9, 86.5, 34, 89, 35, 88.8, 34.9, 87.9, 31.5, 82.6, 24.7, 77.8, 31.1, 73.1
+];
+let rooTris: number[][] | undefined;
+/** The kangaroo, s high, on a funnel's or deckhouse's side at x, facing forward on either side, its feet at y and its middle at z. */
+function roo(b: B, x: number, y: number, z: number, s: number) {
+  const P = Array.from({ length: ROO.length / 2 }, (_, i) => new THREE.Vector2(ROO[2 * i], ROO[2 * i + 1]));
+  rooTris ??= THREE.ShapeUtils.triangulateShape(P, []);
+  const at = (i: number) => [x, y + (P[i].y / 100) * s, z - ((78.75 - P[i].x) / 100) * s];
+  for (const [p, q, r] of rooTris) b.fin([at(p), at(q), at(r)], KANGA);
+}
+/** HMAS Vampire (D11), a Daring-class destroyer of 1959, at the Maritime Museum since 1997: flush-decked, her sheer rising to the
+ *  bow; A and B turrets forward, the second raised; the bridge her 1970s refit enclosed; the forward funnel inside the lattice
+ *  foremast (the "mack") under a white radome, a second funnel amidships; the after superstructure with its Bofors; X turret
+ *  trained astern, and the Limbo mortar's well to port. Storm Grey, a black boot topping, black funnel caps. */
+function vampire() {
+  const b = new B(), L = 118.6, W = 13.1, g = STORM, h = warHull(b, { L, W, H: 4.6, d: 4.2, bow: 0.3, rake: 5, rise: 2.4, riseT: 0.45, tw: 0.75, hull: g, bootH: 1 }), y = h.top, at = h.z;
+  gun(b, y(0.17), at(0.17), 4.2, 2.4, 5.6, 2, 5.5, g);
+  cabin(b, y(0.25), at(0.25), 5, 1.9, 5.5, { rf: 2, ra: 0.5, hex: g }); gun(b, y(0.25) + 1.9, at(0.25), 4.2, 2.4, 5.6, 2, 5.5, g);
+  const yb = y(0.33); cabin(b, yb, at(0.45), 8.6, 2.6, 36, { rf: 3, ra: 0.8, tx: 0.3, hex: g }); // the deckhouse from the bridge to the second funnel
+  cabin(b, yb + 2.6, at(0.32), 7.4, 2.8, 7, { rf: 2.5, ra: 0.4, rake: 0.6, hex: g, glass: [0.9, 1.1] }); b.box(0, yb + 5.4, at(0.32), 6, 0.6, 4.5, g);
+  for (const s of [-1, 1]) b.box(s * 3.4, yb + 2.6, at(0.35), 1.4, 1.2, 1.6, g).box(s * 3.4, yb + 3.4, at(0.35) - 1.6, 0.12, 0.12, 2.2, g); // single Bofors on the wings
+  lights(b, 4.4, yb + 3.4, at(0.32));
+  stack(b, yb + 2.6, at(0.41), 3.6, 5, [[4, g], [1, BOOT]], 1); mast(b, 0, yb + 2.6, at(0.41) - 3.2, 13, 1.6, g, [0.55, 0.8]); ball(b, 0, yb + 17, at(0.41) - 3.2, 1.3, '#e9e8e3');
+  stack(b, yb + 2.6, at(0.53), 3.4, 4.6, [[3.4, g], [1, BOOT]], 1);
+  const ya = y(0.65); cabin(b, ya, at(0.65), 7.6, 2.6, 15, { rf: 1, ra: 2, tx: 0.2, hex: g }); mast(b, 0, ya + 2.6, at(0.61), 7, 0.9, g);
+  gun(b, ya + 2.6, at(0.68), 1.6, 1, 1.8, 2, 2, g); // the twin Bofors aft
+  gun(b, y(0.79), at(0.79), 4.2, 2.4, 5.6, 2, 5.5, g, true); b.box(-2.2, y(0.88), at(0.88), 2.2, 1.3, 2.6, g);
+  return b;
+}
+/** HMAS Onslow (SSG 60), an Oberon-class submarine of 1969, beside Vampire: a round hull awash, the bulbous sonar dome at the bow
+ *  her 1980s refit gave her, the flat-topped casing along her back, the tall fin forward of amidships with its periscopes and
+ *  masts, a rudder at the stern. Matt black. */
+function onslow() {
+  const b = new B(), L = 89.9, R = 4.05, k = '#1b1c1e', yc = 1 - R;
+  b.tube(0, [[-L / 2, 0.05, yc - 0.8], [-L / 2 + 0.8, 2.1, yc - 0.6], [-L / 2 + 2.8, 3.5, yc - 0.3], [-L / 2 + 7, R, yc], [L * 0.15, R, yc], [L * 0.3, 3.3, yc + 0.1], [L * 0.42, 1.8, yc + 0.3], [L / 2 - 1, 0.5, yc + 0.4], [L / 2, 0.05, yc + 0.4]], 14, k);
+  cabin(b, yc + R - 1, -L / 2 + 6 + (L * 0.88 - 6) / 2, 3.4, 2.2, L * 0.88 - 6, { rf: 1.7, ra: 1.7, ef: 3, ea: 4, tx: 0.3, hex: k }); // the casing, its top 2.2 m above the water
+  const zf = -L / 2 + 0.39 * L; cabin(b, 2.2, zf, 2.4, 5.5, 11.5, { rf: 1.2, ra: 1.2, ef: 2, ea: 3, tx: 0.2, hex: k });
+  b.box(0, 7.7, zf - 2.5, 0.3, 2.4, 0.3, k).box(0, 7.7, zf - 1, 0.35, 1.8, 0.35, k).box(0, 7.7, zf + 1.4, 0.5, 1.3, 0.9, k).box(0, 10.3, zf - 2.5, 0.3, 0.3, 0.3, '#fff', { glow: 6 });
+  b.fin([[0, yc + 0.4, L / 2 - 6], [0, yc + 4.2, L / 2 - 4.6], [0, yc + 4.2, L / 2 - 3], [0, yc + 0.4, L / 2 - 2.4]], k);
+  lights(b, 1.3, 6.8, zf - 3);
+  return b;
+}
+/** HMAS Advance (P 83), an Attack-class patrol boat of 1968 and the museum's still-working ship: a 40 mm Bofors on the foredeck,
+ *  the bridge 40% aft with an open flying bridge, a pole mast with its radar, and the awning her after deck carries for visitors.
+ *  The same boat in Haze Grey stands for a navy's patrol boats when nothing more is known. */
+function advance(g = STORM) {
+  const b = new B(), L = 32.8, W = 6.1, h = warHull(b, { L, W, H: 2.3, d: 1.9, bow: 0.38, rake: 2.2, rise: 0.8, riseT: 0.4, tw: 0.85, hull: g, bootH: 0.4 }), y = h.top, at = h.z;
+  b.box(0, y(0.16), at(0.16), 1.6, 0.6, 1.6, g); gun(b, y(0.16) + 0.6, at(0.16), 1.4, 1.1, 1.8, 1, 2.6, g);
+  const yb = y(0.4); cabin(b, yb, at(0.4), 4.6, 2.3, 7.5, { rf: 1.4, ra: 0.3, rake: 0.5, hex: g, glass: [1.2, 0.8] }); cabin(b, yb + 2.3, at(0.42), 3.8, 1, 4.5, { rf: 1, ra: 0.3, hex: g });
+  b.box(0, yb + 3.3, at(0.45), 0.25, 4, 0.25, g).box(0, yb + 6.4, at(0.45), 2.2, 0.2, 0.4, PANEL).box(0, yb + 7.3, at(0.45), 0.3, 0.3, 0.3, '#fff', { glow: 6 }); lights(b, 2.4, yb + 1.6, at(0.38));
+  const z0 = at(0.58), z1 = at(0.95); for (const z of [z0, (z0 + z1) / 2, z1]) for (const s of [-1, 1]) b.box(s * 2.2, y(0.8), z, 0.08, 2.1, 0.08, steel);
+  b.box(0, y(0.8) + 2.1, (z0 + z1) / 2, 4.8, 0.1, z1 - z0 + 0.6, '#d9d6cc');
+  return b;
+}
+/** The Hobart-class destroyers (Hobart, Brisbane, Sydney; 2017-20), Navantia's F100 enlarged, as she looks side on: a high, flared
+ *  bow and a long forecastle with the 5-inch gun; the launcher's raised deck before the tall, narrow forward deckhouse, the bridge
+ *  windows across its front and the octagonal SPY-1D faces high up, the kangaroo beside them, a lattice mast of platforms on top;
+ *  a long block amidships flush with the hull's sides, stepped up aft with a pole mast, the uptakes and a satcom dome; then the
+ *  deck a level down for the hangar, with the Phalanx on its roof, and the flight deck over the stern. */
+function hobart() {
+  const b = new B(), L = 147.2, W = 18.6, g = HAZE, h = warHull(b, { L, W, H: 7.2, d: 5, bow: 0.3, rake: 7, rise: 3.6, riseT: 0.42, tw: 0.86, hull: g, step: [0.64, 2.8] }), y = h.top, at = h.z;
+  const wide = (t: number) => 2 * h.half(t) - 0.3;
+  gun(b, y(0.14), at(0.14), 3.4, 2.2, 5.4, 1, 7.5, g);
+  const yv = h.house(0.19, 0.28, 4.5, { inset: 0.5, tx: 0.4, rake: 1.5, hex: g }); b.box(0, yv, at(0.235) + 1, wide(0.2) - 6, 0.25, 8, '#7f8587'); // the 48 cells
+  // the forward deckhouse: 22 m from the deck, its front sloping back and its sides in
+  const yt = y(0.34), zt = at(0.3375), lt = 18.4, ht = 18, wt = W - 2.4, rk = 2.5, tx = 1.5; cabin(b, yt, zt, wt, ht, lt, { rf: 4, ra: 4, tx, rake: rk, rakeA: 0.5, hex: g });
+  const front = (k: number) => zt - lt / 2 + rk * (k / ht), half = (k: number) => wt / 2 - tx * (k / ht);
+  b.out([[-half(7.5) + 1, yt + 7.5, front(7.5) - 0.06], [half(7.5) - 1, yt + 7.5, front(7.5) - 0.06], [half(9) - 1, yt + 9, front(9) - 0.06], [-half(9) + 1, yt + 9, front(9) - 0.06]], rgb(glass), [0, yt + 8, zt], 1);
+  b.box(0, yt + 7, front(7) + 1.6, wt + 2.2, 1.6, 3.2, g); lights(b, wt / 2 + 1.1, yt + 7.8, front(7) + 1.6);
+  // the four SPY faces on the deckhouse's chamfered corners, looking out at 45 degrees fore and aft to either side
+  const k = 12.5, c = 4 * (1 - Math.SQRT1_2) - 0.15, back = (q: number) => zt + lt / 2 - 0.5 * (q / ht);
+  for (const s of [-1, 1]) {
+    for (const [zc, f] of [[front(k) + c, -1], [back(k) - c, 1]]) face(b, [s * (half(k) - c), yt + k, zc], [Math.SQRT1_2, 0, -s * f * Math.SQRT1_2], [0, 1, 0], 2.3, PANEL);
+    roo(b, s * (half(11) + 0.1), yt + 10.6, front(11) + 6, 2.2); ball(b, s * (half(ht) - 1.4), yt + ht + 0.9, front(ht) + 1.8, 1.1, '#dcdedd');
+  }
+  // the lattice mast: a tapering tower of platforms, a topmast over it
+  const mc = '#767c7f', ym0 = yt + ht, zM = zt + 2.5; b.box(0, ym0, zM, 5, 20, 5, mc, { tx: 1.6, tz: 1.6 });
+  for (const [k, w] of [[4, 12], [9.5, 13], [15, 8], [19, 5]]) b.box(0, ym0 + k, zM, w, 0.6, 3, mc);
+  ball(b, 0, ym0 + 16.6, zM - 1.6, 1, '#dcdedd'); b.box(0, ym0 + 20, zM, 0.6, 10, 0.6, mc).box(0, ym0 + 25, zM, 4, 0.25, 0.3, mc).box(0, ym0 + 30, zM, 0.4, 0.4, 0.4, '#fff', { glow: 6 });
+  // amidships, flush with the hull's sides, stepped up aft
+  const ym = y(0.52); h.house(0.4, 0.64, 8, { tx: 0.3, hex: g });
+  const zu = at(0.565); cabin(b, ym + 8, zu, W - 6, 4.5, 0.13 * L, { rf: 0.5, ra: 0.5, tx: 0.3, hex: g });
+  b.box(0, ym + 12.5, at(0.535), 0.5, 10, 0.5, g).box(0, ym + 19.5, at(0.535), 4, 0.2, 0.3, g).box(0, ym + 22.5, at(0.535), 0.4, 0.4, 0.4, '#fff', { glow: 6 });
+  stack(b, ym + 12.5, at(0.585), 3.5, 5, [[2, g], [0.5, BOOT]], 0.5); b.box(0, ym + 12.5, at(0.62), 2, 1.5, 2, g); ball(b, 0, ym + 15.6, at(0.62), 1.8, '#e2e3e1');
+  // a level down: the hangar, the Phalanx on its roof, the flight deck
+  const yh = y(0.7); h.house(0.645, 0.79, 8.3, { tx: 0.4, hex: g }); b.box(0, yh + 8.3, at(0.66), 1.8, 1.4, 1.8, g); ball(b, 0, yh + 10.5, at(0.66), 0.9, '#dcdedd');
+  b.box(0, y(0.9) + 0.03, at(0.9), 0.25, 0.04, 24, white);
+  return b;
+}
+/** The Anzac-class frigates (Arunta to Perth), MEKO 200s, as their 2010s upgrades left them: a raked, flared bow; the 5-inch gun;
+ *  the superstructure from just behind it nearly to the stern, the bridge a deck higher than the rest; the old lattice foremast with
+ *  its domes; amidships the new radar mast, a tapering pylon under a head of CEAFAR panels with a lattice topmast and its antenna;
+ *  the squat funnel raked aft with the kangaroo, satcom domes, the hangar, a short flight deck. Without the kangaroo it stands for
+ *  any navy's frigate. */
+function anzac(ran = true) {
+  const b = new B(), L = 118, W = 14.8, g = HAZE, mc = '#767c7f', h = warHull(b, { L, W, H: 7, d: 4.3, bow: 0.3, rake: 6, rise: 1.8, riseT: 0.4, tw: 0.82, hull: g }), y = h.top, at = h.z;
+  gun(b, y(0.2), at(0.2), 3.4, 2.2, 5.2, 1, 6.5, g);
+  h.house(0.26, 0.32, 4, { inset: 1, tx: 0.3, rake: 0.8, hex: g }); // a step before the bridge
+  const yb = y(0.36); h.house(0.3, 0.42, 10, { inset: 1, tx: 0.5, rake: 1.4, hex: g, glass: [7.4, 1.4] }); lights(b, h.half(0.3) - 0.9, yb + 8, at(0.3));
+  const ym = y(0.65), roof = h.house(0.42, 0.88, 7.5, { inset: 1, tx: 0.3, hex: g });
+  mast(b, 0, roof, at(0.47), 13, 2.4, mc, [0.45, 0.7, 0.88]); for (const s of [-1, 1]) ball(b, s * 2, roof + 6, at(0.47) + 0.8, 1.1, '#dcdedd');
+  for (const s of [-1, 1]) b.box(s * (W / 2 - 0.95), ym + 0.4, at(0.62), 0.1, 3.8, 0.14 * L, '#3a3f42'); // the boat bays
+  // the radar mast: a pylon tapering to a head of CEAFAR faces, a lattice topmast with its antenna
+  const zt = at(0.575); cabin(b, roof, zt, 8, 11, 8, { rf: 2, ra: 2, tx: 1.8, rake: 1.8, rakeA: 1.8, hex: g });
+  const yh = roof + 11; cabin(b, yh, zt, 4.6, 6.5, 4.6, { rf: 1.2, ra: 1.2, tx: -0.9, rake: -0.9, rakeA: -0.9, hex: g }); cabin(b, yh + 6.5, zt, 6.2, 1.2, 6.2, { rf: 1.6, ra: 1.6, tx: 1, rake: 1, rakeA: 1, hex: g });
+  for (const s of [-1, 1]) { face(b, [0, yh + 3.6, zt + s * 3.1], [1, 0, 0], [0, 1, 0], 1.7, PANEL, 4); face(b, [s * 3.1, yh + 3.6, zt], [0, 0, 1], [0, 1, 0], 1.7, PANEL, 4); }
+  b.box(0, yh + 7.7, zt, 1.4, 10, 1.4, mc, { tx: 0.45, tz: 0.45 }).box(0, yh + 11, zt, 6.5, 2.2, 0.4, PANEL).box(0, yh + 17.7, zt, 0.4, 0.4, 0.4, '#fff', { glow: 6 });
+  cabin(b, roof, at(0.665), 4.6, 6, 6.5, { rf: 0.6, ra: 0.6, tx: 0.4, rake: 2.2, rakeA: -2.2, hex: g }); if (ran) for (const s of [-1, 1]) roo(b, s * 2.2, roof + 2, at(0.665) + 1.1, 2);
+  ball(b, 3, roof + 1.3, at(0.72), 1.3, '#dcdedd'); ball(b, -3, roof + 1.3, at(0.78), 1.3, '#dcdedd');
+  b.box(0, y(0.94) + 0.03, at(0.94), 0.25, 0.04, 12, white);
+  return b;
+}
+/** The Canberra-class landing helicopter docks (Canberra, Adelaide; 2014-15): a flight deck the length of the ship, 27.5 m up, its
+ *  ski-jump rising 13 degrees at a broad bow that flares out over a fine forefoot; the long island flush with the starboard side,
+ *  two towers on it under their lattice masts, the bridge in the forward one; side ports, and the well deck's gate in the transom. */
+function lhd() {
+  const b = new B(), L = 230.8, W = 32, H = 27.5, g = HAZE, mc = '#767c7f', h = warHull(b, { L, W, H, d: 7, bow: 0.2, rake: 10, rise: 5.8, riseT: 0.11, tw: 0.95, wl: 0.86, full: 0.3, hull: g, bootH: 1.5, stemW: 0.38 }), at = h.z;
+  const xi = W / 2 - 6.5; cabin(b, H, at(0.61), 13, 10, 0.31 * L, { rf: 1.5, ra: 1.5, tx: 0.4, hex: g, x: xi });
+  const z1 = at(0.51), z2 = at(0.68);
+  cabin(b, H + 10, z1, 12, 12, 22, { rf: 2, ra: 1, tx: 1.2, rake: 2, rakeA: 1, hex: g, glass: [8.4, 1.8], x: xi }); mast(b, xi, H + 22, z1 + 2, 14, 2.6, mc, [0.4, 0.65, 0.85]);
+  cabin(b, H + 10, z2, 11, 10, 18, { rf: 1, ra: 1, tx: 1.2, rake: 1, rakeA: 1.5, hex: g, x: xi }); mast(b, xi, H + 20, z2, 13, 2.2, mc, [0.5, 0.8]);
+  b.box(xi, H + 10, at(0.6), 6, 6, 8, g, { tx: 0.8, tz: 0.8 }); ball(b, xi - 3, H + 11.5, at(0.75), 1.6, '#e2e3e1'); lights(b, xi + 6.2, H + 18, z1 - 9);
+  for (let t = 0.13; t < 0.95; t += 0.03) b.box(0, h.top(t) + 0.03, at(t), 0.4, 0.04, 3.5, white); // the centreline
+  for (let t = 0.3; t < 0.92; t += 0.12) b.box(-W / 2 + 7, H + 0.03, at(t), 5, 0.04, 0.35, white); // landing spots to port
+  // the sides: the catwalk's shadow under the deck edge, and the side ports into the hangar and the vehicle decks
+  const side = (y: number) => (W / 2) * (0.87 + 0.13 * ((y - 1.5) / (H - 1.5))) + 0.06;
+  for (const s of [-1, 1]) { b.box(s * side(H - 1.6), H - 2.1, at(0.55), 0.12, 1.1, L * 0.8, '#5d6365'); for (const [t, y0, w, hh] of [[0.62, 12, 14, 7], [0.78, 7, 10, 6], [0.32, 14, 8, 4]]) b.box(s * side(y0 + hh / 2), y0, at(t), 0.12, hh, w, '#2a2d2f'); }
+  b.box(0, 1, L / 2 + 0.05, 16.8, 10, 0.12, '#2a2d2f');
+  return b;
+}
+/** HMAS Choules (L100), ex-RFA Largs Bay, a Bay-class landing ship docked at Fleet Base East: a short forecastle under a tall block
+ *  of five decks, the bridge windows round its top and masts and a dome on its roof; the crane behind it, its jib reaching up past
+ *  the block; a low deckhouse the length of the dock aft, windows along it, the flight deck on its roof; the stern gate. */
+function choules() {
+  const b = new B(), L = 176.6, W = 26.4, g = HAZE, mc = '#767c7f', h = warHull(b, { L, W, H: 9, d: 5, bow: 0.2, rake: 5, rise: 1, riseT: 0.2, tw: 0.95, hull: g, stemW: 0.15 }), y = h.top, at = h.z;
+  const ya = y(0.25); h.house(0.08, 0.42, 19, { inset: 0.3, tx: 0.2, hex: g, glass: [16.2, 1.7] }); lights(b, h.half(0.1) - 0.3, ya + 17, at(0.1));
+  cabin(b, ya + 19, at(0.2), W - 8, 3, 18, { rf: 2, ra: 0.5, hex: g }); mast(b, 0, ya + 22, at(0.18), 15, 2.2, mc, [0.45, 0.75]); mast(b, 4, ya + 22, at(0.26), 12, 1.6, mc); mast(b, -4, ya + 22, at(0.27), 10, 1.4, mc); ball(b, 0, ya + 23.6, at(0.24), 1.8, '#e2e3e1');
+  const zc = at(0.455), yc = y(0.455); b.box(-7, yc, zc, 3, 9, 3, g); b.tube(-7, [[zc - 22, 0.5, yc + 32], [zc, 0.7, yc + 9]], 6, '#c9cbc8');
+  const yl = y(0.72); h.house(0.47, 0.96, 3, { inset: 0.4, hex: g, glass: [1, 1] }); b.box(0, yl + 3.03, at(0.8), 0.35, 0.04, 30, white);
+  b.box(0, 1, L / 2 + 0.05, 14, 7, 0.12, '#2a2d2f');
+  return b;
+}
+/** The Supply-class replenishment oilers (Supply, Stalwart; 2021), Navantia's Cantabria design: a high, near-plumb bow; the bridge
+ *  block forward, stepped down aft, under a lattice mast; two replenishment gantries over the tank deck's pipes; the after block
+ *  with the tall sloped tower of the funnel and main mast, the kangaroo on it; the hangar and the flight deck over the stern. */
+function supply() {
+  const b = new B(), L = 173.9, W = 23, g = HAZE, mc = '#767c7f', h = warHull(b, { L, W, H: 10, d: 6, bow: 0.22, rake: 4, rise: 0.8, riseT: 0.2, tw: 0.9, hull: g }), y = h.top, at = h.z;
+  const yb = y(0.17); h.house(0.09, 0.25, 11, { inset: 0.6, tx: 0.4, hex: g, glass: [8.8, 1.6] }); h.house(0.245, 0.325, 6, { inset: 1.5, tx: 0.3, hex: g });
+  mast(b, 0, yb + 11, at(0.22), 16, 1.6, mc, [0.45, 0.7, 0.85]); lights(b, (W - 1.5) / 2 + 0.2, yb + 9.5, at(0.12));
+  for (const t of [0.375, 0.585]) { const z = at(t), yy = y(t); for (const s of [-1, 1]) b.box(s * 5, yy, z, 1.4, 17, 1.6, '#3a3e40'); b.box(0, yy + 17, z, 12, 1.2, 1.6, g).box(0, yy, z + 3, 1.4, 14, 1.4, g); }
+  for (const s of [-1, 1]) b.box(s * 3, y(0.48), at(0.48), 0.8, 0.8, L * 0.3, '#7a8082');
+  const ya = y(0.74); h.house(0.62, 0.86, 11, { inset: 0.6, tx: 0.4, hex: g });
+  const zT = at(0.665); cabin(b, ya + 11, zT, W - 9, 11, 12, { rf: 0.6, ra: 0.6, tx: 1, rake: 4, hex: g }); mast(b, 0, ya + 22, zT + 1.5, 14, 1.8, mc, [0.4, 0.7]);
+  for (const s of [-1, 1]) roo(b, s * ((W - 9) / 2 - 0.3), ya + 14, zT + 1, 2.4);
+  b.box(0, y(0.93) + 0.03, at(0.93), 0.3, 0.04, 14, white);
+  return b;
+}
+/** The Arafura-class offshore patrol vessels (Arafura, Eyre; 2022-): a high-sided hull, windows along it aft; a low step, then the
+ *  bridge block amidships under an enclosed, tapering mast and a radome; the exhaust tower behind it, the boat and its crane, the
+ *  long open utility deck aft. */
+function arafura() {
+  const b = new B(), L = 80, W = 13, g = HAZE, mc = '#767c7f', h = warHull(b, { L, W, H: 7.5, d: 4, bow: 0.3, rake: 5, rise: 1, riseT: 0.3, tw: 0.9, hull: g }), y = h.top, at = h.z;
+  for (const t of [0.76, 0.82, 0.88, 0.94]) for (const s of [-1, 1]) b.box(s * (h.half(t) * 0.985 + 0.05), 7.5 - 2.6, at(t), 0.08, 1.1, 3.6, glass, { glow: 1 });
+  h.house(0.25, 0.42, 2, { inset: 1, hex: g });
+  const ys = y(0.5); h.house(0.42, 0.58, 7, { inset: 0.6, tx: 0.4, rake: 1.6, hex: g, glass: [5, 1.4] }); lights(b, (W - 1.5) / 2, ys + 5.5, at(0.45));
+  cabin(b, ys + 7, at(0.53), 3, 8, 3, { rf: 0.7, ra: 0.7, tx: 0.8, rake: 0.8, rakeA: 0.8, hex: g }); b.box(0, ys + 15, at(0.53), 0.9, 4, 0.9, mc, { tx: 0.3, tz: 0.3 }).box(0, ys + 17, at(0.53), 3.4, 0.3, 0.5, PANEL).box(0, ys + 19.2, at(0.53), 0.4, 0.4, 0.4, '#fff', { glow: 6 });
+  ball(b, 2.4, ys + 8, at(0.49), 1.1, '#e2e3e1');
+  cabin(b, y(0.62), at(0.62), 5.5, 11, 6.4, { rf: 0.8, ra: 0.8, tx: 0.6, rakeA: 2.5, hex: g });
+  const zc = at(0.69); b.box(3.5, y(0.69), zc, 1, 4, 1, g); b.tube(3.5, [[zc - 0.4, 0.25, y(0.69) + 4], [zc + 6, 0.2, y(0.69) + 6]], 5, g); b.box(-3.2, y(0.69) + 0.5, zc, 2.6, 1.2, 8, '#2b2e30');
+  rail(b, W / 2 - 0.9, y(0.86), at(0.74), at(0.99), 1.1);
+  return b;
+}
+/** A square-rigged sailing ship, the Endeavour replica or the barque James Craig: a dark hull with a bluff bow, a wooden deck and
+ *  a raised quarterdeck, three masts with their sails furled on the yards (the mizzen a gaff), a bowsprit and the stays to it. */
+function barque() {
+  const b = new B(), L = 40, W = 9, wood = '#8a6a45', spar = '#5e4730', h = warHull(b, { L, W, H: 3.4, d: 3.5, bow: 0.3, rake: 1.5, rise: 1.3, riseT: 0.5, tw: 0.78, full: 0.25, hull: '#2a2522', bootH: 0.3, deck: '#9a8466' }), y = h.top, at = h.z;
+  cabin(b, y(0.86), at(0.86), W * 0.75, 1.2, 9, { rf: 1, ra: 1.8, hex: '#2a2522' });
+  const top = (t: number, mh: number) => y(t) + mh;
+  for (const [t, mh, yards] of [[0.2, 26, 3], [0.45, 30, 3], [0.72, 20, 0]] as const) {
+    const z = at(t); b.box(0, y(t), z, 0.6, mh, 0.6, wood, { tx: 0.2, tz: 0.2 }); b.box(0, top(t, mh), z, 0.3, 0.3, 0.3, '#fff', { glow: t === 0.45 ? 6 : 0 });
+    for (let i = 0; i < yards; i++) { const yy = y(t) + mh * (0.42 + i * 0.2), w = 15 - i * 3.5; b.box(0, yy, z, w, 0.25, 0.25, spar).box(0, yy + 0.25, z, w * 0.9, 0.4, 0.45, '#e9e3d2'); }
+    if (!yards) { b.box(0, y(t) + 2, z + 4, 0.2, 0.2, 8, spar).box(0, y(t) + 2.25, z + 4, 0.35, 0.35, 7.4, '#e9e3d2'); b.tube(0, [[z + 0.2, 0.1, y(t) + mh * 0.6], [z + 7, 0.1, y(t) + mh * 0.75]], 4, spar); }
+    b.tube(0, [[-L / 2 - 9, 0.05, y(0) + 5], [z, 0.05, top(t, mh) * 0.97]], 3, '#2a2522'); // the stay forward
+  }
+  b.tube(0, [[-L / 2 - 10, 0.12, y(0) + 5.2], [-L / 2 + 2, 0.32, y(0) + 0.9]], 6, spar); lights(b, W / 2, y(0.5) + 1, at(0.5));
+  return b;
+}
+/** The RAN's ships by name, as AIS gives it after HMAS, NUSHIP or WARSHIP, and by MMSI where its name says nothing
+ *  ("AUSTRALIAN WARSHIP"; the MMSIs from tracking sites, December 2026). */
+const RAN: Record<string, string> = {
+  hobart: 'hobart', brisbane: 'hobart', sydney: 'hobart', arunta: 'anzac', warramunga: 'anzac', stuart: 'anzac', parramatta: 'anzac', ballarat: 'anzac',
+  toowoomba: 'anzac', perth: 'anzac', canberra: 'lhd', adelaide: 'lhd', choules: 'choules', supply: 'supply', stalwart: 'supply', arafura: 'arafura',
+  eyre: 'arafura', pilbara: 'arafura', vampire: 'vampire', onslow: 'onslow', advance: 'advance',
+};
+const RAN_MMSI: Record<string, string> = {
+  '503778000': 'lhd', '503000021': 'lhd', '503688000': 'choules', '503172000': 'supply', '503171000': 'supply', '503134000': 'arafura',
+  '503115000': 'anzac', '503113000': 'anzac', '503000122': 'hobart', '503000127': 'hobart',
+};
+/** A warship's model: an RAN ship's own class, known by its name or MMSI; anyone else's by its size. */
+export function navyModel(name: unknown, mmsi: unknown, length: unknown): string {
+  const s = String(name ?? '').toLowerCase().trim(), m = String(mmsi ?? ''), n = s.replace(/^(hmas|nuship|warship|australian warship)\b\s*/, '');
+  if (RAN_MMSI[m]) return RAN_MMSI[m];
+  if ((/^503/.test(m) || /^(hmas|nuship) /.test(s)) && RAN[n]) return RAN[n];
+  const len = Number(length) || 120;
+  return len >= 190 ? 'lhd' : len >= 100 ? 'warship' : len >= 45 ? 'arafura' : 'patrol';
+}
 function tug() { const b = new B(); hull(b, 28, 10, 3.2, '#23262b', 0.2); b.box(0, 3.2, 0, 7, 3, 12, '#a33f2c', { tint: 0.5 }).box(0, 6.2, -2, 5, 2.8, 5.5, '#efe9dc').box(0, 7, -2, 5.1, 1.1, 5.2, glass, { glow: 1 }).box(0, 6, 4, 2, 4, 2, '#23262b'); b.box(0, 9, -1, 0.3, 4, 0.3, '#ddd').box(0, 13, -1, 0.6, 0.6, 0.6, '#fff', { glow: 6 }); return b; }
 function sail() { const b = new B(); hull(b, 14, 4, 1.3, '#f2efe6'); b.box(0, 1.3, 1, 2.4, 0.8, 5, '#d8c9a8'); b.box(0, 1.3, -0.6, 0.25, 17, 0.25, '#ddd'); b.fin([[0.05, 2.6, 0], [0.05, 17.5, -0.4], [0.5, 2.6, 6.2]], '#f7f4ea', 0); b.fin([[-0.05, 16, -0.8], [-0.4, 1.8, -6.4], [-0.1, 2.2, -0.8]], '#f1ede0', 0.25); return b; }
 function boat() { const b = new B(); hull(b, 20, 6, 2, '#f0ede4', 0.35); b.box(0, 2, 1, 4.2, 2.2, 8, '#f4f1e9').box(0, 2.7, 0.8, 4.3, 0.9, 7.6, glass, { glow: 1 }).box(0, 4.2, 1.6, 3, 1.2, 4, '#e6e2d6'); b.box(0, 5.4, 1, 0.2, 2.2, 0.2, '#ddd').box(0, 7.5, 1, 0.5, 0.5, 0.5, '#fff', { glow: 6 }); return b; }
@@ -335,7 +666,10 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], decker: [decker(), 12.5], sferry: [ferry(SF.green, SF.cream), 30], manly: [manly(), 70],
   firstfleet: [firstFleet(), 25.4], emerald: [emerald(), 35], emerald2: [emerald(true), 35], river: [river(), 25], parramatta: [parramatta(), 24.95],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
-  container: [container(), 100], tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
+  container: [boxship(BOXLINES.generic, ...BOXSIZES.mid), 270], ...Object.fromEntries(Object.entries(BOXLINES).flatMap(([k, v]) => Object.entries(BOXSIZES).map(([z, a]) => [`box_${k}_${z}`, [boxship(v, ...a), a[0]]]))), tanker: [tanker(), 100], ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [liner(v), 300]])), tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24], police: [police(), 19], policeboat: [policeboat(), 9],
+  // navies: the museum's ships, the RAN's classes, and anyone's frigate or patrol boat; Endeavour and James Craig
+  vampire: [vampire(), 118.6], onslow: [onslow(), 89.9], advance: [advance(), 32.8], patrol: [advance(HAZE), 32.8], hobart: [hobart(), 147.2], anzac: [anzac(), 118], warship: [anzac(false), 118],
+  lhd: [lhd(), 230.8], choules: [choules(), 176.6], supply: [supply(), 173.9], arafura: [arafura(), 80], barque: [barque(), 50],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
 const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec3 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec3 vS;

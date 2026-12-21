@@ -36,6 +36,12 @@
     { "name": "Port Botany", "portwatch": "port161", "lat": -33.9815, "lon": 151.2159 },
     { "name": "Port of Sydney", "portwatch": "port1243", "lat": -33.8532, "lon": 151.1856 }
   ],
+  "hulks": [
+    { "id": "vampire", "name": "HMAS Vampire", "model": "vampire", "type": "Daring-class destroyer, museum ship", "lat": -33.869194, "lon": 151.19981, "heading": 228, "length": 118.6, "wikidata": "Q721087" },
+    { "id": "onslow", "name": "HMAS Onslow", "model": "onslow", "type": "Oberon-class submarine, museum ship", "lat": -33.868984, "lon": 151.199642, "heading": 226, "length": 89.9, "wikidata": "Q5630499" },
+    { "id": "advance", "name": "HMAS Advance", "model": "advance", "type": "Attack-class patrol boat, museum ship", "lat": -33.868625, "lon": 151.200146, "heading": 49, "length": 32.8, "wikidata": "Q5630230" },
+    { "id": "endeavour", "name": "HMB Endeavour", "model": "barque", "type": "Replica of Cook's Endeavour, museum ship", "lat": -33.868363, "lon": 151.199543, "heading": 225, "length": 43.6, "wikidata": "Q312224" }
+  ],
   "carriers": [
     "QFA", "QLK", "QJE", "UTY", "JST", "VOZ", "RXA", "FRE",
     "ANZ", "FJI", "ANG", "ACI", "AVN", "RON",
