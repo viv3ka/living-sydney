@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LaneLine, RoadIndex, arrange, corner, kerbLane, lanesOf, type Car, type Ground, type LaneAt, type Lanes, type Line, type RoadHit } from '../web/src/engine/lanes.ts';
 import { along, despike, rounded } from '../web/src/live/despike.ts';
+import { Path, faintness, runnable } from '../web/src/live/fleet.ts';
 
 /** A ribbon as the bake lays one (tools/bake/bake.py ribbon): two vertices a station, at -1 and +1 across (bytes 0 and 255),
  *  positions in 1/16 m from the tile's centre (x, y, z, along). */
@@ -210,5 +211,36 @@ describe('a bus line\'s lane', () => {
   it('knows nothing where its ground has not loaded, and looks again once it has', () => {
     let loaded = false; const g = ground(); const L = new LaneLine(line(), { ...g, loaded: () => loaded });
     expect(at(L, 40)).toBeNull(); loaded = true; expect(at(L, 40)).not.toBeNull();
+  });
+});
+
+describe('a bus line that passes the same street twice', () => {
+  // up a street on one side to its terminus, and back down the other side 6 m over: the same places, 1 km apart along it
+  const P = new Path(Float32Array.from([[0, 0], [0, -1000], [6, -1000], [6, 0]].flatMap(([x, z]) => [x, z, -1, 0])));
+  it('matches a fix to the nearer pass when it knows nothing else', () => {
+    expect(P.project(3.5, -500)[0]).toBeCloseTo(1506, 0); // the way back, 2.5 m off, not the way up, 3.5 m off
+  });
+  it('matches a fix to the pass that runs the way the bus goes', () => {
+    expect(P.project(3.5, -500, -1, 0, -1)[0]).toBeCloseTo(500, 0); // going north: the way up
+    expect(P.project(2.5, -500, -1, 0, 1)[0]).toBeCloseTo(1506, 0); // going south: the way back, though the way up is nearer
+  });
+  it('matches where a bus is drawn to the pass of the line its fix is on', () => {
+    expect(P.project(3.5, -480, 500)[0]).toBeCloseTo(480, 0);
+    expect(P.project(3.5, -480)[0]).toBeGreaterThan(1000);
+  });
+  it('knows a run along a line that no bus could make', () => {
+    expect(runnable(2197, 121, 14.4)).toBe(false); // sent 2.2 km round a terminus loop in 14 s, its fix 121 m on
+    expect(runnable(824, 798, 22)).toBe(true); // an express on the motorway, 37 m/s along a straight road: as far as straight
+    expect(runnable(400, 50, 20)).toBe(true); // round a turning loop, 20 m/s
+  });
+});
+
+describe('a bus racing to catch up with where it really is', () => {
+  it('is drawn wholly at a speed a bus could go, and fainter the faster it goes past that', () => {
+    expect(faintness(12, 11)).toBe(1); // an ordinary run between fixes
+    expect(faintness(33, 27)).toBe(1); // an express on the motorway, a little faster than it says
+    expect(faintness(40, 6)).toBeCloseTo(0.5); // twice as fast as a bus could go on the streets
+    expect(faintness(60, 6)).toBeCloseTo(1 / 3); // three times as fast
+    expect(faintness(84, 6)).toBe(0.25); // 1.5 km in 18 s after a gap in its feed: as faint as it gets
   });
 });

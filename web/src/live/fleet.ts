@@ -3,12 +3,23 @@ import { MOVING, type Entity, type EntityKind } from '../../../shared/model.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
-import { Batch, MODELS, ghostSel, vehicleSel } from './models.ts';
+import { Batch, MODELS, cruiseModel, ghostSel, vehicleSel, type Look } from './models.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
 import { LaneLine, arrange, corner, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
 
+/** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
+const AGAINST = 600;
+/** Whether a bus can run `ds` metres along its line between two places `chord` metres apart, `sec` seconds apart: no more than
+ *  two and a half times as far as straight, or else no faster than 25 m/s (90 km/h). A run longer and faster than both is the
+ *  wrong line, or the wrong pass of it, for this fix. */
+export const runnable = (ds: number, chord: number, sec: number) => ds <= chord * 2.5 + 100 || ds <= 25 * sec;
+/** How solid a bus is drawn while it runs `run` m/s along its line, reporting `speed`: wholly, up to a speed a bus could go
+ *  there (1.3 times its reported speed, or 20 m/s if that is more); fainter the faster it goes past that, down to a quarter.
+ *  After a gap in its feed a bus stood at its last fix, then raced a kilometre or more to where it really is in 18 s: it still
+ *  goes there as fast, as faint as it is implausible, and is drawn wholly again once it arrives. */
+export const faintness = (run: number, speed: number) => { const can = Math.max(20, 1.3 * speed); return run > can ? Math.max(0.25, can / run) : 1; };
 export class Path {
   s: Float32Array; len: number; n: number;
   /** A bus line's kerbside lane: at each point, how far left of the line it lies (shapes.json's kerb), or none. */
@@ -23,7 +34,11 @@ export class Path {
     s = Math.min(this.len, Math.max(0, s)); let a = 0, b = this.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.s[m] <= s) a = m; else b = m; }
     const L = this.s[b] - this.s[a] || 1, t = (s - this.s[a]) / L, p = this.p, i = a * 4, j = b * 4; o.x = p[i] + (p[j] - p[i]) * t; o.z = p[i + 1] + (p[j + 1] - p[i + 1]) * t; o.y = p[i + 2] < 0 && p[i + 2] === -1 ? -1 : p[j + 2] === -1 ? -1 : p[i + 2] + (p[j + 2] - p[i + 2]) * t; o.tx = (p[j] - p[i]) / L; o.tz = (p[j + 1] - p[i + 1]) / L; o.u = t < 0.5 ? p[i + 3] : p[j + 3]; return o;
   }
-  project(x: number, z: number, hint = -1): [number, number] { let bd = Infinity, bs = 0; const p = this.p; for (let i = 0; i < this.n - 1; i++) { const ax = p[i * 4], az = p[i * 4 + 1], dx = p[i * 4 + 4] - ax, dz = p[i * 4 + 5] - az, l2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), ex = ax + dx * t - x, ez = az + dz * t - z, s = this.s[i] + Math.sqrt(l2) * t; let d = ex * ex + ez * ez; if (hint >= 0) d += Math.min(400, Math.abs(s - hint)) * 4; if (d < bd) { bd = d; bs = s; } } return [bs, Math.sqrt(bd)]; }
+  /** The nearest place along the line to (x, z), and how far off it that is: nearer `hint` along it where the line passes by more
+   *  than once, and, given a way (wx, wz) to go, on a pass that runs that way. A bus line that goes up a street to its terminus and
+   *  back down it passes the same places twice, a few metres apart and kilometres along; matched to the wrong pass, a bus was sent
+   *  round the whole of it before its next fix. */
+  project(x: number, z: number, hint = -1, wx = 0, wz = 0): [number, number] { let bd = Infinity, bs = 0; const p = this.p, way = wx !== 0 || wz !== 0; for (let i = 0; i < this.n - 1; i++) { const ax = p[i * 4], az = p[i * 4 + 1], dx = p[i * 4 + 4] - ax, dz = p[i * 4 + 5] - az, l2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), ex = ax + dx * t - x, ez = az + dz * t - z, s = this.s[i] + Math.sqrt(l2) * t; let d = ex * ex + ez * ez; if (hint >= 0) d += Math.min(400, Math.abs(s - hint)) * 4; if (way && (dx * wx + dz * wz) < -0.3 * Math.sqrt(l2)) d += AGAINST; if (d < bd) { bd = d; bs = s; } } return [bs, Math.sqrt(bd)]; }
 }
 export interface RailRoute { color: string; name: string; type: string; lines: Path[] }
 /** Rendered state of one moving thing. Displayed position chases observed fixes; it never invents new ones. */
@@ -31,11 +46,16 @@ export interface Track { e: Entity; kind: EntityKind; x: number; y: number; z: n
   /** where on its line it is, before drive() moves it into its lane */ bx: number; bz: number;
   /** metres left of its line it is drawn, and aimed at: its lane, as its LaneLine gives it, less the lanes in traffic puts it */ lat: number; latT: number;
   /** its lane where it is: metres left of its line to the kerb lane's middle, its lanes' spacing, how many run its way, and when last known */ kerb: number; lw: number; nl: number; roadAt: number;
-  /** where traffic puts it (arrange()): metres in from the kerb lane; metres back along its heading, drawn and aimed at; stopped since (its fix's time), or 0 */ inward: number; back: number; backT: number; stopAt: number }
+  /** where traffic puts it (arrange()): metres in from the kerb lane; metres back along its heading, drawn and aimed at; stopped since (its fix's time), or 0 */ inward: number; back: number; backT: number; stopAt: number;
+  /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()) */ alpha: number }
 /** The kinds that drive on the roads, in the lane by the left kerb (drive()). */
 const DRIVE = new Set<EntityKind>(['bus', 'shuttle']);
 /** A bus reporting less than this speed, metres a second, is standing (at a stop, mostly). */
 const STILL = 0.6;
+/** Sydney Ferries' classes, as the TfNSW feed names a vessel's fleet, to their models. */
+const SF_CLASS: Record<string, string> = { Freshwater: 'manly', 'First Fleet': 'firstfleet', Emerald: 'emerald', River: 'river', Parramatta: 'parramatta' };
+/** The feed calls both generations Emerald; the second (2021) is these three, on the Manly route. */
+const EMERALD_2 = new Set(['Fairlight', 'Balmoral', 'Clontarf']);
 /** A bus route's number, from its id: Sydney's 2509_333 is route 333. */
 const busNo = (id: string) => id.slice(id.lastIndexOf('_') + 1);
 /** A 60 m cell of the map, for borrow()'s index of bus lines. */
@@ -112,10 +132,15 @@ export class Fleet {
   }
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
-    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
+    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
     t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
-    const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path; this.snap(t, x, z); if (t.path && t.path === op) { t.s0 = t.s; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 12) t.sgn = Math.sign(ds); } else if (t.path) { const [s, d] = t.path.project(ox, oz); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 6) t.sgn = Math.sign(ds); }
+    const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
+    // on a new line it starts from where it is drawn, matched to the pass of the line its fix is on, the way it goes
+    if (t.path && t.path === op) t.s0 = t.s; else if (t.path) { const [s, d] = t.path.project(ox, oz, t.s1, w?.[0] ?? 0, w?.[1] ?? 0); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; }
+    // a bus its line would send further and faster than it can go is on the wrong line, or the wrong pass of it: it goes off it (borrow(), glide())
+    if (t.path && DRIVE.has(t.kind) && !runnable(Math.abs(t.s1 - t.s0), Math.hypot(x - ox, z - oz), Math.max(t.T, g) / 1000)) t.path = null;
+    if (t.path) { const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > (t.path === op ? 12 : 6)) t.sgn = Math.sign(ds); }
     if (DRIVE.has(t.kind)) { const still = e.speed != null ? e.speed < STILL : Math.hypot(x - ox, z - oz) < 3; t.stopAt = still ? t.stopAt || e.t : 0; }
     if (!t.path && DRIVE.has(t.kind) && !this.borrow(t, ox, oz, x, z, e.heading)) this.glide(t, ox, oz, x, z, e);
     // on a new line, it starts from where it is drawn, and takes up the new line's lane from there
@@ -168,14 +193,24 @@ export class Fleet {
     if (!best) return false;
     t.path = best; t.s = t.s0 = b0; t.s1 = b1; t.sgn = Math.sign(b1 - b0) || 1; return true;
   }
-  private snap(t: Track, x: number, z: number) {
+  /** The way a bus is going, a unit vector, to match it to the pass of its line that runs that way: its heading while it moves;
+   *  else the way from where it is drawn to its fix, if that is far enough to tell; else the way it runs along its line. */
+  private wayOf(t: Track, x: number, z: number): [number, number] | null {
+    const e = t.e, moving = e.speed != null ? e.speed >= STILL : true;
+    if (e.heading != null && moving && (e.heading !== 0 || (e.speed ?? 0) > 0)) { const h = (e.heading * Math.PI) / 180; return [Math.sin(h), -Math.cos(h)]; }
+    const dx = x - t.bx, dz = z - t.bz, d = Math.hypot(dx, dz); if (t.fixes > 1 && d > 15) return [dx / d, dz / d];
+    if (t.path) { const o = t.path.at(t.s, this.o); return [o.tx * t.sgn, o.tz * t.sgn]; }
+    return null;
+  }
+  private snap(t: Track, x: number, z: number, w?: [number, number] | null) {
     const r = String(t.e.props.route ?? ''), rr = this.rail[r], list = rr ? rr.lines : this.bus[r] ?? (DRIVE.has(t.kind) ? this.busNo[busNo(r)] : undefined); if (!list || t.kind === 'shuttle') { t.path = null; return; } const lim = rr ? (rr.type === 'ferry' ? 500 : 130) : 42, dir = t.e.props.dir as number; let best: Path | null = null, bd = Infinity, bs = 0;
     // a rail line's two directions lie a few metres apart, closer than a fix's error, so the direction picks the track: the feed's,
     // or failing that the way the vehicle points (its heading, or its travel along the line it is on), against each line's order
     const known = typeof dir === 'number' && dir >= 0, cur = t.path ? t.path.at(t.s, { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 }) : null, h = ((t.e.heading ?? 0) * Math.PI) / 180;
     const way: [number, number] | null = known ? null : t.e.heading != null ? [Math.sin(h), -Math.cos(h)] : cur && t.fixes > 1 ? [cur.tx * t.sgn, cur.tz * t.sgn] : null;
+    const bw = rr ? null : w === undefined ? (DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null) : w;
     for (const p of list) {
-      const [s, d] = p.project(x, z, p === t.path ? t.s : -1); let k = d + (p === t.path ? -14 : 0);
+      const [s, d] = p.project(x, z, p === t.path ? t.s : -1, bw?.[0] ?? 0, bw?.[1] ?? 0); let k = d + (p === t.path ? -14 : 0);
       if (p.dir >= 0 && known && p.dir !== dir) k += rr ? 60 : 9;
       else if (p.dir >= 0 && rr && way) { const o = p.at(s, this.o); if (o.tx * way[0] + o.tz * way[1] < 0) k += 40; }
       if (k < bd) { bd = k; best = p; bs = s; }
@@ -214,6 +249,7 @@ export class Fleet {
   private drive(t: Track, k: number, now: number, dt: number, sc: number) {
     const p = t.path!, o = this.o, city = this.en.city, L = this.laneAt;
     t.s = t.s0 + (t.s1 - t.s0) * k; p.at(t.s, o); t.bx = o.x; t.bz = o.z;
+    const run = k < 1 && this.playback > 0 ? Math.abs(t.s1 - t.s0) / (t.T / 1000) / this.playback : 0; t.alpha += (faintness(run, t.e.speed ?? 0) - t.alpha) * (1 - Math.exp(-dt * 4));
     const e = 1 - Math.exp(-dt * 2.5); t.back += (t.backT - t.back) * e;
     const s = Math.max(0, Math.min(p.len, t.s - t.sgn * t.back)); p.at(s, o);
     if ((p.lanes ??= new LaneLine(p, this.ground)).at(s, t.sgn, L)) { t.kerb = L.kerb; t.lw = L.lw; t.nl = L.nl; t.roadAt = now; }
@@ -237,14 +273,14 @@ export class Fleet {
     switch (e.kind) { case 'subway': t.model = 'subway'; break; case 'lightrail': t.model = nsw ? 'tram' : 'trolley'; break;
       // Sydney: every Sydney Trains and NSW TrainLink electric train is double-deck; Metro trains are single-deck
       // Melbourne: Metro Trains and V/Line run single-deck trains; its trams are a kind of their own
-      case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Freshwater' ? 'manly' : 'sferry'; c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
-      case 'vessel': t.model = p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
+      case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Emerald' && EMERALD_2.has(String(p.vehicle)) ? 'emerald2' : SF_CLASS[String(p.fleet)] ?? (p.fleet ? 'sferry' : 'ferry'); c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
+      case 'vessel': t.model = p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : p.class === 'cruise' ? cruiseModel(t.e.label) : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
     if (c) t.color.set(c);
   }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }
   clear() { this.tracks.clear(); }
   pos(id: string): THREE.Vector3 | null { const t = this.tracks.get(id); return t ? new THREE.Vector3(t.x, t.y, t.z) : null; }
-  private b(k: string, ghost: boolean) { const key = k + (ghost ? '!' : ''); let b = this.batch.get(key); if (!b) this.batch.set(key, (b = new Batch(MODELS[k].geo, ghost, this.group, (o, old) => { const c = this.en.casters, i = old ? c.indexOf(old) : -1; if (i >= 0) c[i] = o; else c.push(o); }))); return b; }
+  private b(k: string, look: Look) { const key = k + (look === 'ghost' ? '!' : look === 'faint' ? '~' : ''); let b = this.batch.get(key); if (!b) this.batch.set(key, (b = new Batch(MODELS[k].geo, look, this.group, (o, old) => { const c = this.en.casters, i = old ? c.indexOf(old) : -1; if (i >= 0) c[i] = o; else c.push(o); }))); return b; }
   /** visual exaggeration so miniatures stay legible as the view widens */
   scaleOf(t: Track, mpp: number): number { const L = t.kind === 'vessel' ? Math.max(8, Number(t.e.props.length) || 20) : MODELS[t.model].len, air = t.kind === 'aircraft' || t.kind === 'helicopter'; const px = air ? (t.model === 'ga' || t.model === 'heli' ? 14 : 22) : t.kind === 'ferry' ? 20 : t.kind === 'vessel' ? 15 : t.kind === 'bus' || t.kind === 'shuttle' ? 9.5 : t.kind === 'commuter' || t.kind === 'amtrak' || t.kind === 'suburban' || t.kind === 'intercity' ? 11 : 10; return Math.max(1, Math.min((px * mpp) / L, air ? 46 : 16)); }
   update(now: number, dt: number, skew: number) {
@@ -266,9 +302,9 @@ export class Fleet {
       if (!this.show(t)) continue; t.fade = Math.min(1, t.fade + dt * 1.5); const sc = this.scaleOf(t, mpp), model = MODELS[t.model]; const air = t.kind === 'aircraft' || t.kind === 'helicopter';
       if (this.trails && (air || t.kind === 'ferry' || t.kind === 'vessel')) { const dtm = air ? 700 : 2500, cap = air ? 110 : 90; if (now - t.tt > dtm / Math.max(1, this.playback)) { t.tt = now; if (Math.hypot(px - t.x, pz - t.z) < 3000 && (t.tn === 0 || Math.hypot(t.trail[((t.ti + cap - 1) % cap) * 3] - t.x, t.trail[((t.ti + cap - 1) % cap) * 3 + 2] - t.z) > (air ? 18 : 5))) { if (!t.trail.length) t.trail = new Float32Array(cap * 3); t.trail.set([t.x, t.y + (air ? 2 * sc : 0.8), t.z], t.ti * 3); t.ti = (t.ti + 1) % cap; t.tn = Math.min(cap, t.tn + 1); } } const L = t.tn; if (L > 1 && (!t.e.props.onGround || !air)) { let lx = t.x, ly = t.y + (air ? 2 * sc : 0.8), lz = t.z; for (let i = 1; i <= L && tn < 39990; i++) { const j = ((t.ti - i + cap) % cap) * 3, a = (1 - i / (L + 1)) ** 1.5 * (t.e.id === this.selected ? 0.95 : 0.42) * t.fade; if (Math.hypot(lx - t.trail[j], lz - t.trail[j + 2]) < 2500) { tp.setXYZ(tn, lx, ly, lz); tp.setXYZ(tn + 1, t.trail[j], t.trail[j + 1], t.trail[j + 2]); tc.setXYZW(tn, 0.95, 0.95, 0.92, a); tc.setXYZW(tn + 1, 0.95, 0.95, 0.92, a * 0.95); tn += 2; } lx = t.trail[j]; ly = t.trail[j + 1]; lz = t.trail[j + 2]; } } }
       sph.center.set(t.x, t.y, t.z); sph.radius = model.len * sc * 6; if (!fr.intersectsSphere(sph)) continue; this.visible.push(t); const sel = t.e.id === this.selected ? 1 : t.e.id === this.hover ? 0.6 : 0, ghost = t.u === 1;
-      if (dotA > 0.01 && !air && this.dotN < 3000) { dp.setXYZ(this.dotN, t.x, t.y + 4 * sc, t.z); dc.setXYZW(this.dotN++, t.color.r, t.color.g, t.color.b, dotA * t.fade * (t.kind === 'bus' ? 0.75 : 1) * (ghost ? 0.6 : 1)); }
+      if (dotA > 0.01 && !air && this.dotN < 3000) { dp.setXYZ(this.dotN, t.x, t.y + 4 * sc, t.z); dc.setXYZW(this.dotN++, t.color.r, t.color.g, t.color.b, dotA * t.fade * t.alpha * (t.kind === 'bus' ? 0.75 : 1) * (ghost ? 0.6 : 1)); }
       if (t.path && this.rail[String(t.e.props.route)] && t.kind !== 'ferry' && t.kind !== 'silverline') this.consist(t, sc, sel, ghost);
-      else { const sx = t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) * sc : sc; this.E.set(pitch, (-t.hd * Math.PI) / 180, -bank); this.Q.setFromEuler(this.E); this.V.set(t.x, t.y, t.z); this.S.setScalar(sx * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(t.model, ghost).add(this.M, t.color, t.seed, sel); }
+      else { const sx = t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) * sc : sc; this.E.set(pitch, (-t.hd * Math.PI) / 180, -bank); this.Q.setFromEuler(this.E); this.V.set(t.x, t.y, t.z); this.S.setScalar(sx * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(t.model, ghost ? 'ghost' : t.alpha < 0.97 ? 'faint' : 'solid').add(this.M, t.color, t.seed, sel, t.alpha); }
       if ((t.kind === 'vessel' || t.kind === 'ferry') && this.wakeN < 128) { const v = t.kind === 'ferry' ? (t.path ? Math.abs(t.s1 - t.s0) / (t.T / 1000) : Math.hypot(t.x1 - t.x0, t.z1 - t.z0) / (t.T / 1000)) : t.speed; if (v > 1 && k < 1.01) { const L = model.len * sc * (t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) : 1); this.E.set(0, (-t.hd * Math.PI) / 180, 0); this.Q.setFromEuler(this.E); this.V.set(t.x, tide + 0.25, t.z); this.S.set(L * 1.5, 1, L * Math.min(6, 1.5 + v * 0.45)); this.M.compose(this.V, this.Q, this.S); this.wake.setMatrixAt(this.wakeN++, this.M); } }
     }
     for (const b of this.batch.values()) b.flush(); for (const a of [dp, dc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.dotN * a.itemSize); a.needsUpdate = this.dotN > 0; } this.dots.geometry.setDrawRange(0, this.dotN); this.dots.visible = this.dotN > 0; for (const a of [tp, tc]) { a.clearUpdateRanges(); a.addUpdateRange(0, tn * a.itemSize); a.needsUpdate = tn > 0; } this.trailMesh.geometry.setDrawRange(0, tn); this.trailMesh.visible = tn > 0; this.wake.count = this.wakeN; this.wake.visible = this.wakeN > 0; this.wake.instanceMatrix.needsUpdate = this.wakeN > 0;
@@ -284,7 +320,7 @@ export class Fleet {
     for (let i = 0; i < shown; i++) {
       const s = t.s - sl * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); this.trackAt(p, s + sl * half, kl, F); this.trackAt(p, s - sl * half, kl, B);
       const dx = F.x - B.x, dy = F.y - B.y, dz = F.z - B.z, h = Math.hypot(dx, dz); p.at(s, o);
-      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1).add(this.M, t.color, t.seed, sel);
+      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : 'solid').add(this.M, t.color, t.seed, sel);
     }
   }
   /** A point on a track, kl metres to its left, carried straight on past either end. */
