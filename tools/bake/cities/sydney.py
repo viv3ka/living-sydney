@@ -18,8 +18,10 @@ def MODELS():
     # (cities/heritage.py has what they share): OpenStreetMap gives these an outline and a height, and no more
     import importlib
     from cities.sydney_landmarks import all_landmarks
-    return all_landmarks() + [e for m, f in HERITAGE for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
+    # and the modern city's landmarks, each built the same way from drawings, published measures and photographs
+    return all_landmarks() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
 HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews')]
+MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower')]
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
 # lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
 HAG = 'laz'
@@ -110,8 +112,13 @@ TIDAL = {'Port Jackson', 'Sydney Harbour', 'Middle Harbour', 'North Harbour', 'P
 def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # Until LiDAR gives deck heights, the high harbour crossings: (lat, lon, radius m, deck metres above sea level), from published clearances
 DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearance
-         (-33.8690, 151.1858, 420, 31),   # Anzac Bridge, 27 m
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
+# the Anzac Bridge's deck follows its real profile, 31 m at mid-span falling to 28 m at the towers and on down to the
+# abutments, as a chain of small circles along its line (cities/sydney_anzac_bridge.py, which builds the towers and stays to it)
+def _anzac_deck():
+    from cities.sydney_anzac_bridge import deck_profile
+    return deck_profile()
+DECKS += _anzac_deck()
 # The council's own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): the City of Sydney's open inventory, read,
 # named and given heights in cities/sydney_trees.py, which fetches it into the cache itself (a paged layer, not one file)
 from cities.sydney_trees import TREES
