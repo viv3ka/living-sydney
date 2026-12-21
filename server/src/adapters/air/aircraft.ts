@@ -1,6 +1,6 @@
 import { defineAdapter, distM, FT, HttpError, MPS_PER_KNOT, ts, type AdapterContext } from '../../core/adapter.ts';
 import { BOUNDS, inBounds, type Entity } from '../../../../shared/model.ts';
-import { AIRLINE, carrierFlight, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
+import { AIRLINE, carrierFlight, isHeli, notAircraft, privateId, withhold, type Ac } from './_privacy.ts';
 import { airlineName, route, warm } from './_routes.ts';
 import { AIRPORT, classify, RunwayLog } from './_runways.ts';
 import { CITY } from '../../../../shared/city.ts';
@@ -65,7 +65,7 @@ export default defineAdapter({
     const qnh = qnhs.length >= 5 ? qnhs[qnhs.length >> 1] : 1013.25;
     const out: Entity[] = [], calls: string[] = []; let withheld = 0;
     for (const a of list) {
-      if (a.lat == null || a.lon == null) continue;
+      if (a.lat == null || a.lon == null || notAircraft(a)) continue;
       const ground = a.alt_baro === 'ground', age = a.seen_pos ?? 0;
       if (age > (ground ? 120 : 60)) continue;
       if (via === 'adsb.lol' ? withhold(a) || !(cleared.has(a.hex) || carrierFlight(a)) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }

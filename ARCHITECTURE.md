@@ -182,12 +182,15 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 - **fleet**: each fix is projected onto its route; the displayed position chases the latest fix over one reporting interval, so motion is
   smooth and lags by about that much. Aircraft and vessels dead-reckon from reported velocity for at most 25 s.
   Nothing is extrapolated along a route beyond the last report. Underground trains are drawn translucent.
-  A bus follows its route's shape (any of its route number's, when the bake lacks its route id); off it, it turns at the
-  corner where its last two headings meet rather than cutting across. On its shape it stands as far left as shapes.json's
-  `kerb` says; near the camera it is then moved sideways into the lane by the left kerb of the road the ground tile draws
-  there (`engine/lanes.ts`), which the tile keeps for lookup.
+  A bus is always on a line, and only its distance along it comes from its fixes: their sideways error is thrown away. The
+  line is its route's shape (any of its route number's, when the bake lacks its route id), its corners rounded into curves;
+  off it, any bus line that runs by both its last place and its new fix; failing that, one laid between them, round the
+  corner where its headings meet, or along its heading where it stands, ending on a road. It drives in the lane by the left
+  kerb, at a distance from its line that the line's LaneLine (`engine/lanes.ts`) reads off the roads the ground tiles draw,
+  every 10 m each way, averaged over 30 m so the lane moves across as gradually as a road widens; shapes.json's `kerb`
+  stands in where the ground has not loaded.
   Nearby buses keep out of each other's way: a stopped bus stands in the kerb lane, a later one behind it, and a moving
-  bus passes in an inner lane, or a lane's width out where there is none. A train's cars each hang between their two ends
+  bus passes in an inner lane, or a lane's width out where there is none; it changes lane, and queues, along its line. A train's cars each hang between their two ends
   on the track, and a timetable shape's out-and-back spikes are dropped as it loads (`live/despike.ts`), ferries' excepted.
 - **world**: glyphs with zoom thresholds and screen-space de-collision; venue light when an event is on.
 - **Exaggeration:** models grow as you zoom out so they stay legible. Aircraft altitude is compressed above 250 m.

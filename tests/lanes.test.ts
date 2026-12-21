@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RoadIndex, arrange, corner, kerbLane, lanesOf, type Car, type Lanes, type RoadHit } from '../web/src/engine/lanes.ts';
-import { despike } from '../web/src/live/despike.ts';
+import { LaneLine, RoadIndex, arrange, corner, kerbLane, lanesOf, type Car, type Ground, type LaneAt, type Lanes, type Line, type RoadHit } from '../web/src/engine/lanes.ts';
+import { along, despike, rounded } from '../web/src/live/despike.ts';
 
 /** A ribbon as the bake lays one (tools/bake/bake.py ribbon): two vertices a station, at -1 and +1 across (bytes 0 and 255),
  *  positions in 1/16 m from the tile's centre (x, y, z, along). */
@@ -150,5 +150,65 @@ describe('a track\'s spikes', () => {
     const corner = track([[0, 100], [0, 20], [4, 4], [20, 0], [100, 0]]), curve = track(Array.from({ length: 12 }, (_, i) => [Math.sin(i / 10) * 300, -Math.cos(i / 10) * 300] as [number, number]));
     expect(despike(corner)).toBe(corner); expect(despike(curve)).toBe(curve);
     const short = track([[0, 0], [5, 10], [0, 20]]); expect(despike(short)).toBe(short);
+  });
+});
+
+describe('a bus line\'s corners', () => {
+  const line = (pts: [number, number, number][]) => Float32Array.from(pts.flatMap(([x, z, y]) => [x, z, y, 0]));
+  it('rounds a right-angle turn into a curve that keeps clear of the corner, its ends where they were', () => {
+    const { p, at } = rounded(line([[0, 100, -1], [0, 0, -1], [100, 0, -1]]));
+    const n = p.length / 4, pts = Array.from({ length: n }, (_, i) => [p[i * 4], p[i * 4 + 1]]);
+    expect(pts[0]).toEqual([0, 100]); expect(pts[n - 1]).toEqual([100, 0]);
+    expect(n).toBeGreaterThan(8);
+    // the curve's middle stands off the corner by about (√2 - 1) of a 14 m radius over √2, as a quadratic does
+    const mid = pts[Math.floor(n / 2)]; expect(Math.hypot(mid[0], mid[1])).toBeGreaterThan(3); expect(Math.hypot(mid[0], mid[1])).toBeLessThan(8);
+    // never cutting further in than the corner's own legs allow, and every point on the ground
+    for (const [x, z] of pts) { expect(x).toBeGreaterThanOrEqual(-1e-3); expect(z).toBeGreaterThanOrEqual(-1e-3); }
+    for (let i = 0; i < n; i++) expect(p[i * 4 + 2]).toBe(-1);
+    expect(at[0]).toBe(0); expect(at[n - 1]).toBe(200); for (let i = 1; i < n; i++) expect(at[i]).toBeGreaterThanOrEqual(at[i - 1]);
+  });
+  it('rounds a turn no wider than its legs allow, and leaves a straight line and a gentle bend alone', () => {
+    const { p } = rounded(line([[0, 10, -1], [0, 0, -1], [10, 0, -1]])), n = p.length / 4;
+    for (let i = 0; i < n; i++) expect(Math.min(p[i * 4], p[i * 4 + 1])).toBeLessThanOrEqual(4.5 + 1e-3);
+    expect(rounded(line([[0, 0, -1], [0, -50, -1], [0, -100, -1]])).p.length / 4).toBe(3);
+    expect(rounded(line([[0, 0, -1], [0, -50, -1], [5, -100, -1]])).p.length / 4).toBe(3);
+  });
+  it('carries values given at each point to the rounded line\'s points', () => {
+    const q = line([[0, 100, -1], [0, 0, -1], [100, 0, -1]]), r = rounded(q), k = along(q, [1, 2, 3], r.at);
+    expect(k[0]).toBe(1); expect(k[k.length - 1]).toBe(3);
+    for (let i = 0; i < k.length; i++) expect(k[i]).toBeCloseTo(1 + r.at[i] / 100, 5);
+  });
+});
+
+describe('a bus line\'s lane', () => {
+  // a line running north along x = 500 from z = -400 to -600, down the middle of a four-lane two-way street 14 m wide, then
+  // (from z = -500) one 22 m wide with six lanes
+  const narrow = ribbon([[0, 100], [0, 0]], 14, 30, 4), wide = ribbon([[0, 0], [0, -100]], 22, 31, 6);
+  const idx = new RoadIndex(500, -500, [narrow, wide]);
+  const ground = (loaded = true): Ground => ({ loaded: () => loaded, height: () => 0, road: (x, z, y, out, reach) => idx.at(x, z, y, out, reach) });
+  const line = (x = 500): Line => ({ len: 200, at: (s, o: any) => { o.x = x; o.z = -400 - s; o.y = -1; o.tx = 0; o.tz = -1; o.u = 0; return o; } });
+  const at = (L: LaneLine, s: number, sgn = 1) => { const o: LaneAt = { kerb: 0, lw: 0, nl: 0 }; return L.at(s, sgn, o) ? o : null; };
+
+  it('gives the kerb lane on the left each way, where the road is all one width', () => {
+    const L = new LaneLine(line(), ground());
+    expect(at(L, 40)).toMatchObject({ kerb: expect.closeTo(4.5, 3), lw: 3, nl: 2 }); // going north, 4.5 m to the west
+    expect(at(L, 40, -1)).toMatchObject({ kerb: expect.closeTo(4.5, 3), nl: 2 }); // going south, as far to its own left, the east
+  });
+
+  it('takes the same lane from a line a few metres off the middle of the road: a fix\'s sideways error is no matter', () => {
+    const on = at(new LaneLine(line(500), ground()), 40)!, off = at(new LaneLine(line(497), ground()), 40)!;
+    expect(500 - on.kerb).toBeCloseTo(497 - off.kerb, 3);
+  });
+
+  it('moves across gradually where the road widens, over tens of metres either side', () => {
+    const L = new LaneLine(line(), ground()), k = [50, 80, 90, 100, 110, 120, 150].map((s) => at(L, s)!.kerb);
+    expect(k[0]).toBeCloseTo(4.5, 3); expect(k[6]).toBeCloseTo(8.5, 3); // 20.4 m usable in six lanes of 3.4 m: 8.5 m out
+    for (let i = 1; i < k.length; i++) expect(k[i]).toBeGreaterThanOrEqual(k[i - 1] - 1e-6);
+    for (let i = 1; i < k.length; i++) expect(k[i] - k[i - 1]).toBeLessThan(2);
+  });
+
+  it('knows nothing where its ground has not loaded, and looks again once it has', () => {
+    let loaded = false; const g = ground(); const L = new LaneLine(line(), { ...g, loaded: () => loaded });
+    expect(at(L, 40)).toBeNull(); loaded = true; expect(at(L, 40)).not.toBeNull();
   });
 });

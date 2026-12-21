@@ -28,6 +28,9 @@ const CALL_AU = /^(HM\d|HEMS|AM\d|FD\d|RSCU|POL\d|ASY\d|PFY)/;
 const REG_POLICE = /^VH-PV[EOQR]$/, REG_MILITARY = /^A\d{1,3}-\d{1,4}$/;
 
 const HELI = /^(A109|A119|A139|A149|A169|A189|ALO[23]|AS3[235B]|AS50|AS55|AS65|B06|B06T|B105|B212|B222|B230|B407|B412|B427|B429|B430|B47[GJ]|B505|BK17|CDUS|CH47|EC\d\d|EN28|EN48|EXPL|G2CA|GAZL|H47|H500|H60|H64|HU50|K126|KMAX|LAMA|LYNX|MD52|MD60|NH90|PUMA|R22|R44|R66|S61|S64|S65|S70|S76|S92|UH1|UH1Y|V22)$/;
+/** Not an aircraft at all: a transmitter fixed on a tower (type TWR, as on Sydney Tower, or GND), or what ADS-B's emitter
+ *  category says is a vehicle on the ground or an obstacle (C1 to C7). One was drawn as an airliner parked in a city street. */
+export const notAircraft = (a: Ac) => a.t === 'TWR' || a.t === 'GND' || (!!a.category && /^C[1-7]$/.test(a.category));
 export const isHeli = (a: Ac) => a.category === 'A7' || (!!a.t && HELI.test(a.t));
 
 /** Why this aircraft must not be shown, or undefined if it may be. Bits: 1 military, 4 PIA, 8 LADD. */

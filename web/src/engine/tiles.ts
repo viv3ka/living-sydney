@@ -268,8 +268,17 @@ export class City {
     }
     return top > -Infinity ? top : null;
   }
-  /** The road ribbon drawn at (x, z) nearest the height y (lanes.ts): false if none is there, or its ground tile is not loaded. */
-  road(x: number, z: number, y: number, out: RoadHit): boolean { const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out); }
+  /** The road ribbon drawn at (x, z) nearest the height y, within `reach` metres of it (lanes.ts): false if none is there, or its
+   *  ground tile is not loaded. */
+  road(x: number, z: number, y: number, out: RoadHit, reach = 6): boolean {
+    // a ribbon belongs to the tile it was laid in and can reach a few metres past its edge, so near an edge the next tile's are read too
+    const tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000), fx = x / 1000 - tx, fy = -z / 1000 - ty, E = 0.04;
+    const di = fx < E ? -1 : fx > 1 - E ? 1 : 0, dj = fy < E ? -1 : fy > 1 - E ? 1 : 0;
+    const tiles: [number, number][] = [[0, 0]]; if (di) tiles.push([di, 0]); if (dj) tiles.push([0, dj]); if (di && dj) tiles.push([di, dj]);
+    for (const [i, j] of tiles) if (this.roadIn(tx + i, ty + j, x, z, y, out, reach)) return true;
+    return false;
+  }
+  private roadIn(tx: number, ty: number, x: number, z: number, y: number, out: RoadHit, reach: number) { const t = this.tiles.get(`g${tx}_${ty}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out, reach); }
   /** Where a ray meets the ground (or water). */
   ground(ray: THREE.Ray, out = new THREE.Vector3()): THREE.Vector3 | null {
     if (ray.direction.y > -0.01) return null; let y = 10;
