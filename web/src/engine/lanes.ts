@@ -82,7 +82,7 @@ export interface Lanes {
  *  its half. */
 export function lanesOf(h: RoadHit, dx: number, dz: number, out: Lanes): boolean {
   if (h.w <= 0) return false;
-  const side = dz * h.gx - dx * h.gz; if (Math.abs(side) < 0.6) return false;
+  const side = dz * h.gx - dx * h.gz; if (Math.abs(side) < 0.8) return false;
   const n = Math.max(1, h.lanes || (h.oneway ? 1 : 2)), usable = Math.max(h.w - (h.mat === 32 ? 2.4 : h.mat === 31 ? 1.6 : 2), h.w * 0.6);
   const lw = n === 1 ? (h.oneway ? usable : usable / 2) : usable / n, c = n === 1 ? (h.oneway ? 0 : usable / 4) : (usable - lw) / 2;
   out.shift = Math.sign(side) * c - h.d; out.n = h.oneway ? n : Math.max(1, Math.floor(n / 2)); out.width = lw; return true;
@@ -154,5 +154,56 @@ export function arrange(cars: Car[]): void {
     }
     c.inward = inward; c.back = back;
     const [x, z] = at(inward, back), q = Math.floor(x / CELL_A), r = Math.floor(z / CELL_A), k = key(q, r); (grid.get(k) ?? grid.set(k, []).get(k)!).push({ c, x, z });
+  }
+}
+
+/** A line a vehicle runs along, as fleet.ts's Path gives it: its length, and its point and direction at a distance along it. */
+export interface Line { len: number; at(s: number, o: { x: number; y: number; z: number; tx: number; tz: number; u: number }): unknown }
+/** What a LaneLine reads of the city: whether the ground at a place has loaded, its height, and its roads (Tiles.road). */
+export interface Ground { loaded(x: number, z: number): boolean; height(x: number, z: number): number; road(x: number, z: number, y: number, out: RoadHit, reach: number): boolean }
+/** Where on a road a bus is, as LaneLine.at gives it: metres left of its line to the middle of the kerb lane, its lanes' spacing
+ *  and how many run its way. */
+export interface LaneAt { kerb: number; lw: number; nl: number }
+/** How far apart a LaneLine looks, and over how far either side of a place it averages what it found. */
+export const LANE_STEP = 10, LANE_SPAN = 30;
+const NOT_YET = 0, FOUND = 1, NONE = 2;
+/** A bus line's kerb lane along its length, each way, from the roads drawn under it: a bus follows the lane, moving from its
+ *  line by what at() gives as it goes, rather than being pushed sideways to it from moment to moment. Read every LANE_STEP
+ *  metres, the first time a bus asks about a stretch whose ground has loaded, and kept: at each place the road there, or the
+ *  nearest one alongside within 12 m running the same way, at the line's height or, failing that, any within 40 m of it (a ramp
+ *  or deck its line does not climb to). A junction's surface, or no road, gives nothing there. at() averages what was found
+ *  within LANE_SPAN metres either side, nearer counting more, so the lane moves across only as fast as a lane does, widening
+ *  or narrowing over tens of metres, and runs straight on through a junction. */
+export class LaneLine {
+  private st: [Uint8Array, Uint8Array]; private kerb: [Float32Array, Float32Array]; private lw: [Float32Array, Float32Array]; private nl: [Uint8Array, Uint8Array];
+  private o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 }; private hit: RoadHit = { d: 0, gx: 0, gz: 0, w: 0, lanes: 0, oneway: false, mat: 0, y: 0 }; private ln: Lanes = { shift: 0, n: 0, width: 0 };
+  constructor(private line: Line, private ground: Ground) {
+    const n = Math.floor(line.len / LANE_STEP) + 1, two = <T>(f: () => T): [T, T] => [f(), f()];
+    this.st = two(() => new Uint8Array(n)); this.kerb = two(() => new Float32Array(n)); this.lw = two(() => new Float32Array(n)); this.nl = two(() => new Uint8Array(n));
+  }
+  /** The kerb lane at s along the line, travelling the way sgn says (1 along its order, -1 against it): false where nothing was
+   *  found within LANE_SPAN metres, or its ground has not loaded. */
+  at(s: number, sgn: number, out: LaneAt): boolean {
+    const d = sgn < 0 ? 1 : 0, n = this.st[d].length, c = s / LANE_STEP, w = LANE_SPAN / LANE_STEP;
+    let W = 0, K = 0, Lw = 0, Nl = 0, near = Infinity;
+    for (let i = Math.max(0, Math.ceil(c - w)); i <= Math.min(n - 1, Math.floor(c + w)); i++) {
+      if (this.st[d][i] === NOT_YET) this.look(i, d);
+      if (this.st[d][i] !== FOUND) continue;
+      const f = 1 - Math.abs(i - c) / (w + 1); W += f; K += f * this.kerb[d][i]; Lw += f * this.lw[d][i];
+      if (Math.abs(i - c) < near) { near = Math.abs(i - c); Nl = this.nl[d][i]; }
+    }
+    if (!W) return false;
+    out.kerb = K / W; out.lw = Lw / W; out.nl = Nl; return true;
+  }
+  private look(i: number, d: number) {
+    const o = this.o; this.line.at(Math.min(i * LANE_STEP, this.line.len), o); const x = o.x, z = o.z, sg = d ? -1 : 1, dx = o.tx * sg, dz = o.tz * sg, lx = dz, lz = -dx;
+    if (!this.ground.loaded(x, z)) return;
+    const y = o.y === -1 ? this.ground.height(x, z) + 0.25 : o.y, R = this.hit, N = this.ln;
+    this.st[d][i] = NONE;
+    for (const reach of [6, 40]) for (const k of [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12]) {
+      if (!this.ground.road(x + lx * k, z + lz * k, y, R, reach)) continue;
+      if (!lanesOf(R, dx, dz, N)) { if (k === 0 && R.w === 0) return; continue; }
+      this.st[d][i] = FOUND; this.kerb[d][i] = Math.max(-12, Math.min(12, k + N.shift * (R.gx * lx + R.gz * lz))); this.lw[d][i] = N.width; this.nl[d][i] = N.n; return;
+    }
   }
 }

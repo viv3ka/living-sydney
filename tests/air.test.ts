@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARRIERS, carrierFlight } from '../server/src/adapters/air/_privacy.ts';
+import { CARRIERS, carrierFlight, notAircraft } from '../server/src/adapters/air/_privacy.ts';
 import { REACH, lolEvery } from '../server/src/adapters/air/aircraft.ts';
 import { distM } from '../server/src/core/adapter.ts';
 import { BOUNDS } from '../shared/model.ts';
@@ -32,5 +32,13 @@ describe('adsb.lol\'s daily allowance', () => {
   it('keeps the cities that share a server within it together', () => {
     for (const n of [2, 3]) { expect(n * calls(lolEvery(false, String(n)))).toBeLessThanOrEqual(500); expect(n * calls(lolEvery(true, String(n)))).toBeLessThanOrEqual(1000); }
     expect(lolEvery(true, 'two')).toBe(lolEvery(true)); expect(lolEvery(true, '0')).toBe(lolEvery(true)); // a setting it cannot read counts as one city
+  });
+});
+
+describe('what is not an aircraft', () => {
+  it('leaves out transmitters on towers and vehicles on the ground, and keeps aircraft', () => {
+    expect(notAircraft({ hex: '7cf7cc', flight: 'SSM1    ', t: 'TWR' })).toBe(true);
+    for (const category of ['C1', 'C2', 'C3']) expect(notAircraft({ hex: '7c0001', category }), category).toBe(true);
+    for (const a of [{ hex: '7c6b2f', t: 'B738', category: 'A3' }, { hex: '7c0002', t: 'EC35', category: 'A7' }, { hex: '7c0003', category: 'B1' }]) expect(notAircraft(a), a.t ?? a.category).toBe(false);
   });
 });
