@@ -16,6 +16,9 @@ const media = join(root, 'media', id);
 const drawing = join(root, 'skyline', id + '.svg');
 if (!existsSync(drawing)) throw new Error(`CITY=${id}: there is no web/skyline/${id}.svg for the loading screen to draw`);
 const chosen = join(shared, 'chosen.ts');
+const calendar = join(root, '../shared/nature/calendar'), birdsong = join(root, '../shared/nature/birdsong');
+const inCalendar = new Set<string>(existsSync(join(calendar, id + '.json')) ? JSON.parse(readFileSync(join(calendar, id + '.json'), 'utf8')).species.map((s: { species: string }) => s.species) : []);
+const songs: Record<string, { file: string }> = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(birdsong, 'songs.json'), 'utf8')) as Record<string, { file: string }>).filter(([k]) => inCalendar.has(k)));
 const traits = join(root, '../shared/nature/trees.json');
 export default defineConfig({
   root,
@@ -29,6 +32,21 @@ export default defineConfig({
     name: 'city-definition',
     enforce: 'pre',
     load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+  }, {
+    // the city's bird calendar (src/ui/calendar.ts), and no other city's; null for a city without one
+    name: 'city-calendar',
+    enforce: 'pre',
+    load: (path) => (path.split('?')[0] === join(calendar, 'chosen.ts') ? (existsSync(join(calendar, id + '.json')) ? `export { default } from ${JSON.stringify(join(calendar, id + '.json'))};\n` : 'export default null;\n') : undefined),
+  }, {
+    // the songs of the birds in the city's calendar (src/live/birdsong.ts), served at birdsong/; none for a city without a calendar
+    name: 'city-birdsong',
+    enforce: 'pre',
+    load: (path) => (path.split('?')[0] === join(birdsong, 'songs.json') ? JSON.stringify(songs) : undefined),
+    generateBundle() { for (const s of Object.values(songs)) this.emitFile({ type: 'asset', fileName: 'birdsong/' + s.file, source: readFileSync(join(birdsong, 'clips', s.file)) }); },
+    configureServer(s) {
+      const files = new Set(Object.values(songs).map((x) => x.file));
+      s.middlewares.use('/birdsong', (req, res, next) => { const f = (req.url ?? '').split('?')[0].slice(1); if (files.has(f)) { res.setHeader('content-type', 'audio/mp4'); createReadStream(join(birdsong, 'clips', f)).pipe(res); } else next(); });
+    },
   }, {
     // the trait table without its citations, which the page never shows (src/engine/trait-table.ts)
     name: 'trait-table',

@@ -139,6 +139,17 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 - `shared/sea-normals/sydney.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
+- `shared/nature/calendar/<city>.json`: how many eBird records each bird has in each week of the year, 2006 to 2025, inside
+  the city's bounds, counted by the **Atlas of Living Australia** from **eBird Australia** (Cornell Lab of Ornithology, Atlas
+  resource dr2009, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Counts only; no records, places or
+  observers are kept. Credit eBird and the Atlas, as the drawer and the About panel do. Rebuild it with
+  `tools/nature/calendar/build.py`.
+- `shared/nature/birdsong/clips/*.m4a`: recordings of birds by contributors to **iNaturalist**, each under the licence its
+  recordist gave it, CC0 1.0, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `songs.json` beside them names each clip's recordist,
+  licence and observation, and the "Birds this week" panel shows them. Changed from the originals: cut to eight seconds or
+  less, background turned down, levelled. A clip made from a CC BY-SA recording is CC BY-SA 4.0 itself. NC and ND recordings
+  are never taken. Rebuild with `tools/nature/birdsong/build.py`.
 - `shared/nature/trees.json`: the tree trait table (form, leaf fall, flowering, autumn colour, height, bark and foliage for
   153 species and 81 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
   cell names its source and the place in it in the row's `src`; credit those sources with the table:
