@@ -111,8 +111,9 @@ describe.runIf(melbourneBaked)('Melbourne\'s baked city', () => {
 describe.runIf(sydneyBaked)('Sydney\'s baked city', () => {
   it('has sane city-centre buildings with real names', () => { const b = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), n = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + n).toString()); expect(b.subarray(0, 4).toString()).toBe('LBT2'); expect(head.names).toContain('Customs House'); expect(head.names).toContain('Chifley Tower'); expect(head.s.info[1] / 7).toBeGreaterThan(200); });
   it('raises towers mapped in parts to their parts\' heights, and builds the Opera House from its hand-made shells', () => {
-    const tall = (f: string, name: string) => { const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf(name), I = s.info as Int16Array; let lo = Infinity, hi = -Infinity; for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); } return hi - lo; };
-    const chifley = tall('0_0', 'Chifley Tower'), tower = tall('-1_-1', 'Westfield Sydney'), opera = tall('0_1', 'Sydney Opera House');
+    const tall = (f: string, ...names: string[]) => { const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), ks = names.map((n) => head.names.indexOf(n)), I = s.info as Int16Array; let lo = Infinity, hi = -Infinity; for (let i = 0; i < I.length; i += 7) if (ks.includes(I[i + 6])) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); } return hi - lo; };
+    // Sydney Tower is built by hand on the centre it stands on, each under its own name: together they are the tower from the street
+    const chifley = tall('0_0', 'Chifley Tower'), tower = tall('-1_-1', 'Sydney Tower', 'Westfield Sydney'), opera = tall('0_1', 'Sydney Opera House');
     expect(chifley).toBeGreaterThan(200); expect(chifley).toBeLessThan(250); expect(tower).toBeGreaterThan(290); expect(tower).toBeLessThan(320);
     // the hand-built shells, not the heightless outline OpenStreetMap maps under them: the tallest shell is 67 m above the harbour
     expect(opera).toBeGreaterThan(60); expect(opera).toBeLessThan(75);
