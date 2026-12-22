@@ -283,6 +283,18 @@ for tag, idxs, arr in (('r', [i for i in BR if ROADS[i][1] <= 5], ROADS), ('t', 
 for k in TEES:
     for t, i, e in NODES[k]: settle(t, i)
 log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len(TEES))
+# Decks whose heights the city's rules know better than a guess: deck_level(way, class, points, heights so far, ground there)
+# gives them, or None to leave the deck be. HAND_DRAWN names the ways a hand-built model draws: riders keep to their heights,
+# but no deck is laid for them here.
+WAY = {id(m[0]): m[-1][0] for m in L['road'] if isinstance(m[-1], tuple)}
+HAND_DRAWN = getattr(C, 'HAND_DRAWN', set()); OVER_ROAD = getattr(C, 'OVER_ROAD', set())
+if hasattr(C, 'deck_level'):
+    known = 0
+    for (tag, i), pr in PROF.items():
+        g, cl = (ROADS[i][0], ROADS[i][1]) if tag == 'r' else (RAILS[i][0], None)
+        z = C.deck_level(WAY.get(id(g)) if tag == 'r' else None, cl, pr[1], pr[2], height(pr[1][:, 0], pr[1][:, 1]))
+        if z is not None: pr[2] = z; known += 1
+    log('decks at heights the city gives', known)
 
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
@@ -290,6 +302,10 @@ JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
 TRACES = traced.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'traces', _geo.CITY_ID), fwd)
 traced.apply(JN, JROADS, TRACES, skip={k for k, r in enumerate(ROADS) if r[4]})
 TRACED = shapely.union_all(JN.traced) if JN.traced else None
+# lines a city paints along a way: way -> (width, pattern, metres to its left), as a cycle path's centre line
+for m in L['road']:
+    for w_, pat_, off_ in getattr(C, 'PAINTED_WAYS', {}).get(m[-1][0], []):
+        g_ = shapely.offset_curve(m[0], off_) if off_ else m[0]; JN.paint.append((shapely.get_coordinates(g_)[:, :2], w_, pat_, 8))
 jn_tree = STRtree([g for g, _ in JN.polys])
 jp_tree = STRtree([shapely.points((p[0] + p[-1]) / 2) for p, _, _, _ in JN.paint])
 JMAT = {0: 'highway', 1: 'highway', 2: 'avenue', 3: 'avenue', 4: 'street', 5: 'street', 6: 'service'}
@@ -511,6 +527,9 @@ def ground_tile(tx, ty):
         for c, s0, caps, plain, flags in pieces(k): ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info | flags, along0=s0, cap=caps, plain=plain)
     for g in JN.islands:   # a traced junction's raised islands, over the roads
         if g.intersects(bx): drape(ov_, shapely.intersection(g, bx), cells, ct, MAT['sidewalk'], height)
+    for k in rk:   # a path built out into a street that is drawn wider than it is (the city's OVER_ROAD) lies over its edge
+        if WAY.get(id(ROADS[k][0])) in OVER_ROAD:
+            for p in clip_lines(ROADS[k][0], bx): c = shapely.get_coordinates(p)[:, :2]; ribbon(ov_, c, ROADS[k][3], ROADS[k][2], height(c[:, 0], c[:, 1]))
     for n in jp_tree.query(bx, predicate='intersects'):   # painted lines, each in the tile its middle is in
         p, w, pat, cl = JN.paint[n]; m = (p[0] + p[-1]) / 2
         if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
@@ -531,7 +550,7 @@ def ground_tile(tx, ty):
     # elevated structures, assigned to the tile containing their midpoint
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
         for k in tree.query(bx, predicate='intersects'):
-            if (tag, k) not in PROF: continue
+            if (tag, k) not in PROF or tag == 'r' and WAY.get(id(ROADS[k][0])) in HAND_DRAWN: continue
             s, p, z = PROF[(tag, k)]; m = p[len(p) // 2]
             if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
             if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
@@ -871,7 +890,7 @@ def osm_trees(tx, ty, x0, n0, mask):
     bx = box(x0, n0, x0 + TILE, n0 + TILE); T2 = Affine(2, 0, x0, 0, -2, n0 + TILE); rng = np.random.default_rng((tx + 100) * 1000 + ty + 100)
     bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1)
     kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
-    kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
+    kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 2) for k in rd_tree.query(bx, predicate='intersects') if WAY.get(id(ROADS[k][0])) in HAND_DRAWN] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
     if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
     wide = area_classes(x0, n0, EDGE); ci = wide[EDGE:EDGE + 500, EDGE:EDGE + 500]
     dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0

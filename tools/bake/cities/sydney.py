@@ -15,7 +15,9 @@ def MODELS():
     # the Opera House, the Harbour Bridge and Luna Park's entrance, built from published dimensions, drawings and photographs:
     # no open 3D model of any of them exists
     from cities.sydney_landmarks import all_landmarks
-    return all_landmarks()
+    # and the bridge's cycleway ramp at Milsons Point, with the viaduct it stands against
+    from cities.sydney_cycle_ramp import cycle_ramp
+    return all_landmarks() + cycle_ramp()
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
 # lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
 HAG = 'laz'
@@ -108,6 +110,17 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearance
          (-33.8690, 151.1858, 420, 31),   # Anzac Bridge, 27 m
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
+# The Harbour Bridge's northern approach, from the pylons past Milsons Point station, and the cycleway's ramp there: their
+# decks' heights, the two ways the model draws itself (the ramp and the stairs beside it), the lines on the cycle paths that lead
+# to it, and the new path on Alfred Street, built out where the street is drawn wider than it now is (cities/sydney_cycle_ramp.py)
+def deck_level(way, cl, p, z, zg):
+    from cities.sydney_cycle_ramp import deck_level as f
+    return f(way, cl, p, z, zg)
+HAND_DRAWN = {1221288557, 153296507}
+OVER_ROAD = {1377140437, 1377140442, 1377140443, 994441027}
+_CENTRE, _CROSSING = [(.1, 2, 0)], [(2.4, 3, 0)]   # junctions.py's patterns: 2 a broken line, 3 two along a strip's edges
+PAINTED_WAYS = {**{w: _CENTRE for w in (1240421948, 1459444639, 1459444640, 1460031640, 1377140437, 994441027, 994441025)},
+                **{w: _CROSSING for w in (1377140438, 1377140441)}}
 # The council's own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): the City of Sydney's open inventory, read,
 # named and given heights in cities/sydney_trees.py, which fetches it into the cache itself (a paged layer, not one file)
 from cities.sydney_trees import TREES
