@@ -56,10 +56,10 @@ vec3 hair(float h, vec3 sk){ return h<.5?vec3(.018,.014,.012):h<.75?vec3(.07,.04
 vec3 helmet(float h){ return h<.3?vec3(.03):h<.55?vec3(.65):h<.7?vec3(.45,.06,.04):h<.82?vec3(.06,.12,.3):h<.9?vec3(.55,.5,.1):vec3(.2); }
 `;
 
-/** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle), never smaller than
+/** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle, each in its own outline), never smaller than
  *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it. */
 export const MARK_V = /* glsl */ `${LATTICE}
-varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront;
+varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vSide, vVar, vHalf;
 void main(){
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
@@ -71,25 +71,44 @@ void main(){
 #endif
   if(fOff||d>uFar){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 toC=cameraPosition-wp; vTc=normalize(vec3(toC.x,0.,toC.z)+1e-5); vRt=vec3(vTc.z,0.,-vTc.x);
-  float w=fKind>1.5?mix(.55,fVar>.5?1.1:1.75,abs(dot(fD,vRt))):(fKind<.5&&fVar>.5?.36:.5);
+  float w=fKind>1.5?mix(fKind>2.5?1.3:.55,fVar>.5?1.1:1.75,abs(dot(fD,vRt))):(fKind<.5&&fVar>.5?.36:.5);
   float sm=m>8.?1.45:m>2.?1.2:1., Hd=max(fH*sm,uLv.z*px), Wd=max(w*Hd/fH,px);
   vAl=clamp(m*fH*fH/(Hd*Hd),0.,1.)*clamp(w*Hd/fH/Wd,0.,1.)*smoothstep(uFar,uFar*.8,d)*fFade;
   float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u); vec3 sk=skin(h3);
-  if(fKind>1.5){ vC0=cloth(fract(h1*3.7)); vC1=vec3(.03,.032,.036); vC2=fVar>.5?hair(h2,sk):helmet(h2); }
+  if(fKind>1.5){ vC0=cloth(fract(h1*3.7)); vC1=legs(h2,sk); vC2=fVar>.5?hair(h2,sk):helmet(h2); }
   else { vC0=cloth(h1); vC1=legs(h2,sk); vC2=mix(sk,hair(fract(h2*5.3),sk),.6); }
-  vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc);
+  vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc); vSide=dot(fD,vRt); vVar=fVar; vHalf=.5*Wd*fH/Hd;
   vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
   vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const MARK_F = /* glsl */ `
-uniform float uA2C; varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront;
+uniform float uA2C; varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vSide, vVar, vHalf;
+${'' /* how far q lies from the line a to b, whose x runs along the bicycle and so narrows as it turns to the eye */}
+float seg(vec2 q, vec2 a, vec2 b){ a.x*=vSide; b.x*=vSide; vec2 d=b-a, e=q-a; return length(e-d*clamp(dot(e,d)/max(dot(d,d),1e-5),0.,1.)); }
+${'' /* a rider's outline, in metres, on the points of the near figure (FIG_V): 1 to 4 the wheels and frame, the legs, the top and the
+      head, 0 the street seen between them. No line is thinner than a pixel, so it closes up into the plain card as it shrinks. */}
+float riderPart(vec2 q, float px){
+  bool sc=vVar>.5, push=vKind>2.5; float s=abs(vSide), thin=max(.022,.6*px);
+  vec2 hip=sc?vec2(0.,1.):vec2(-.12,.95), sh=sc?vec2(.06,1.5):vec2(.22,1.38), bar=sc?vec2(.4,1.05):vec2(.46,1.), ft=sc?vec2(.03,.13):vec2(0.,.3), g=q;
+  if(push){ hip=vec2(-.06,.9); sh=vec2(-.04,1.43); ft=vec2(-.06,.03); g.x-=.46*vFront; }
+  vec2 hd=(g-vec2((sh.x+.07)*vSide,sh.y+.18))/vec2(.1,.14); if(dot(hd,hd)<1.) return 4.;
+  if(seg(g,hip,sh)<mix(.17,.12,s)||seg(g,sh,bar)<max(.045,.6*px)) return 3.;
+  if(seg(g,hip,ft)<mix(.15,.085,s)) return 2.;
+  float R=sc?.11:.34, X=sc?.42:.52, W=R*s+.03;
+  for(int i=0;i<2;i++){ vec2 w=vec2(q.x-(i==0?-X:X)*vSide,q.y-R)/vec2(W,R); float l=length(w); if(l<1.&&(l>1.-max(.2,1.4*px/W))) return 1.; }
+  if(sc) return seg(q,vec2(-.42,.11),vec2(.34,.11))<max(.03,thin)||seg(q,vec2(.42,.12),vec2(.4,1.05))<thin?1.:0.;
+  vec2 Bb=vec2(0.,.28), S=vec2(-.14,.86), H=vec2(.38,.9);
+  return min(min(min(seg(q,vec2(-.52,.34),Bb),seg(q,Bb,S)),min(seg(q,Bb,H),seg(q,S,H))),seg(q,vec2(.52,.34),H))<thin?1.:0.;
+}
 void main(){
   float y=vUv.y, x=abs(vUv.x), al=vAl; bool rider=vKind>1.5;
   ${'' /* a person's outline, once the mark is big enough for one to show: the head narrower than the shoulders */}
-  if(vPh>7.&&((y>.86&&x>.5)||(!rider&&y<.47&&x>.8))) discard;
+  if(vPh>7.&&!rider&&((y>.86&&x>.5)||(y<.47&&x>.8))) discard;
+  float tall=vVar>.5?1.85:1.72, part=rider&&vPh>7.?riderPart(vec2(vUv.x*vHalf,y*tall),tall/vPh):-1.;
+  if(part==0.) discard;
   float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(uA2C<.5){ if(al<dz) discard; al=1.; }
-  vec3 alb=y>.86?vC2:y>(rider?.42:.47)?vC0:vC1;
+  vec3 bike=vec3(.03,.032,.036), alb=part>0.?(part>3.5?vC2:part>2.5?vC0:part>1.5?vC1:bike):y>.86?vC2:y>(rider?.42:.47)?vC0:rider?bike:vC1;
   vec3 N=normalize(vRt*vUv.x*.75+vTc*sqrt(max(1.-x*x,0.))+vec3(0.,.3,0.));
   vec3 c=lit(alb,N,vW,mix(.6,1.,y));
   ${'' /* the street's lamps, as bright as the ground shader lights the link's street; a rider's own lamps, white ahead and red

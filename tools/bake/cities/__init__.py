@@ -41,6 +41,10 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   the road and footways there, with no parapets, girders or posts of its own.
   approaches      optional fn() -> [(polygon, fn(points) whether a line there is on it, fn(x, n, ground) -> heights)]: ground past
                   such a bridge's ends where its road stands higher than the ground as drawn (paths.py asks it too).
+  HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.
+  PAINTED_WAYS    optional {way id: [(width, pattern, metres to its left)]}: lines painted along a path, in junctions.py's
+                  patterns (a cycle path's centre line, a bicycle crossing).
+  OVER_ROAD       optional {way id}: paths laid over the edge of a road that is drawn wider than it is.
   TREE_SOURCES    optional [{id, name, asof, licence, kind, community}]: where the city's own trees come from; `id` is the
                   registry's. A tree panel reads `name` in a sentence ("From the City of Melbourne's tree inventory, as of
                   2025"; "Probably a yellow box, estimated from the State Vegetation Type Map; not surveyed"), and puts "the"

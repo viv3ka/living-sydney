@@ -29,6 +29,10 @@ Sydney (`tools/bake/cities/sydney.py`):
   and the bridge pylons from J. J. C. Bradfield's pylon drawing in the
   [University of Sydney Library](https://digital.library.sydney.edu.au/nodes/view/15445). The Opera House's form is a trade mark
   of the Sydney Opera House Trust, which matters only for commercial use
+- The Harbour Bridge's cycleway ramp at Milsons Point, its stairs and the station's viaduct are modelled by hand
+  (`tools/bake/cities/sydney_cycle_ramp.py`): the course, piers and things at the landing from OpenStreetMap (ODbL), measures
+  from Transport for NSW's published design map and fact sheet, proportions and colours read off its drawings and photographs.
+  Its levels are not published; the file says how they were worked out
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
