@@ -13,7 +13,7 @@
     "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless",
     "updateFrequency": "continuous",
     "observedLatency": "0.46 s",
-    "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0",
+    "license": "adsb.lol (the public site): ODbL 1.0, and the aircraft data made from it is offered under the same licence at api/license. adsb.fi (private copies only): personal, non-commercial use, must cite and link adsb.fi",
     "class": "live",
     "status": "integrated",
     "tested": {
