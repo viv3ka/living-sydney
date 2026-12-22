@@ -13,7 +13,7 @@ try:
     import scipy  # noqa: F401
     import paths
 except ImportError:
-    paths = None
+    raise unittest.SkipTest('needs numpy, shapely and scipy (the bake\'s Python)')     # the tracks below are made as the file loads
 
 TRACK = LineString([(-200.0, 0.0), (200.0, 0.0)])     # east to west through the origin
 SEG = LineString([(0.0, -4.0), (0.0, 4.0)])           # the join, north across it
