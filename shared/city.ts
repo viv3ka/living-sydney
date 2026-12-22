@@ -71,6 +71,9 @@ export interface City {
   /** Ships that sail no more, moored as museums: drawn where they lie (the centre of their outline in OpenStreetMap, where it
    *  maps them as `building=ship`) with their bow to `heading`, as web/src/live/models.ts's `model`, `length` metres long. */
   hulks?: (LatLon & { id: string; name: string; model: string; type: string; heading: number; length: number; wikidata?: string })[];
+  /** Swimming pools and ocean baths drawn whole (web/src/engine/pools.ts): the ground cut away round them and water with a
+   *  floor under it. Outlines are OpenStreetMap's ways; levels, depths and floors are estimated from photographs. */
+  pools?: PoolSite[];
   /** Where the city's form comes from, as one clause for the About panel. */
   form?: string;
   /** This city's own code repository; the About panel links it and its issues when set. */
@@ -100,6 +103,17 @@ export interface City {
     note?: string;
   };
 }
+/** One place to swim: `deck` is its level in metres above the sea, `pad` how far its deck runs out from the water, `ocean` one
+ *  filled by the sea, in a reef the tide covers; `rail` a rail along its seaward wall, steel or a chain between posts; `bank`
+ *  how many metres the rock takes to climb to the ground behind it; `rocks` boulders: metres east and north of the pool's middle,
+ *  length, width, height, and bearing of the length anticlockwise from east; `boardwalk` Wylie's timber one, and `stand` the outline (front
+ *  edge first) of a grandstand to build in place of the block the bake raised there. */
+export interface PoolSite {
+  id: string; name: string; deck: number; pad: number; ocean?: boolean; rail?: 'steel' | 'chain'; bank?: number; rocks?: [number, number, number, number, number, number][]; boardwalk?: boolean; stand?: [number, number][];
+  basins: PoolBasin[];
+}
+/** `way` is OpenStreetMap's; `ring` its outline (longitude, latitude), left open; `deep` the depth at the shallow end and the deep. */
+export interface PoolBasin { way: number; floor: 'tiles' | 'white' | 'rock' | 'sand'; deep: [number, number]; lanes?: number; ropes?: boolean; blocks?: boolean; boom?: boolean; ring: [number, number][] }
 /** Default mixes of trees by where a tree stands, as the bake records it (tools/bake/tree_hook.py): `any` for a setting without a
  *  list of its own, and where the bake recorded none. (A city baked before the bake recorded settings draws as it always did.) */
 export interface TreeMix { any: Record<string, number>; bush?: Record<string, number>; park?: Record<string, number>; street?: Record<string, number> }

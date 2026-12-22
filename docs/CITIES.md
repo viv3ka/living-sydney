@@ -95,6 +95,7 @@ is). A source that needs one asks for it with `setting('harbour')`, and until it
 | `carriers` | `adsb.lol` shows no aircraft when it has no owner data (adsb.fi, the default provider, is not affected) |
 | `ports` | `portwatch` fails ("no ports are listed for this city") |
 | `hulks` | `hulks` fails ("no museum ships are listed for this city") |
+| `pools` | public pools stay as the bake paints them, flat blue shapes with no walls, bed or labels |
 | `transit`, `form`, `searchHint`, `buildingCredits` | the About panel and search box leave those words out |
 | `nemRegion`, `auroraKp`, `repo`, `squares`, `runways` (empty) | as `shared/city.ts` says for each |
 

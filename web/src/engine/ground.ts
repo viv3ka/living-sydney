@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { PAD_GLSL, padUniforms } from './pools.ts';
 import { CITY } from '../../../shared/city.ts';
 
 // index order must match MAT in tools/bake/bake.py  [day colour]
@@ -21,15 +22,17 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
   if(uLift>0.){ vec3 e=cameraPosition-w.xyz; float d=max(length(e),1e-3); vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+e*(min(uLift,d*.5)/d),1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`
   ;
 
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG = COMMON_FRAG + PAD_GLSL + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[42]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft;
+uniform vec3 uPal[42]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
   ${'' /* far tiles give way, cell by cell, to loaded near tiles */}
   REFLCLIP
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  ${'' /* a pool drawn whole (pools.ts) brings its own ground */}
+  if(uPadN>0&&onPad(vW,uOver>.5)) discard;
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
@@ -108,7 +111,7 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
+    uniforms: { ...U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
