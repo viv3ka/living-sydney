@@ -4,7 +4,9 @@ CITY=melbourne .geo/venv/bin/python -m unittest tools/bake/tests/test_melbourne_
 import os, sys, ast, types, unittest
 if os.environ.get('CITY') != 'melbourne': raise unittest.SkipTest("Melbourne's bridges stand in Melbourne's frame: run with CITY=melbourne")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-import numpy as np, shapely
+try:
+    import numpy as np, shapely, scipy, mapbox_earcut  # noqa: F401
+except ImportError: raise unittest.SkipTest("needs the bake's Python (.geo/venv)")
 from shapely.geometry import LineString, box
 from cities import melbourne_bridges as M
 from cities.melbourne_bridges import PRINCES, SANDRIDGE, QUEENS
