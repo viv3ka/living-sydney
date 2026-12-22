@@ -115,6 +115,18 @@ DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearanc
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
 # the Anzac Bridge's deck follows its real profile, 31 m at mid-span falling to 28 m at the towers and on down to the
 # abutments, as a chain of small circles along its line (cities/sydney_anzac_bridge.py, which builds the towers and stays to it)
+# Ways moved from where OpenStreetMap has them: way -> (lon, lat) of a line's two ends and (metres along it from the first,
+# metres to the right of someone walking it) pairs; a vertex of the way moves sideways by the amount its place along the line
+# gives, none before the first pair or after the last (osm_extract.py).
+# The Harbour Bridge's cycleway, on its western edge. Bradfield's deck is 160 ft wide: a 57 ft roadway in the middle, a pair
+# of tracks each side of it (the eastern pair now two more lanes) and a 10 ft footway outside each, the cycleway the western
+# one. The map's roads, tracks and eastern footway fit that about one centre line (sydney_landmarks.py BRIDGE_S), and NSW
+# Spatial Services' centre lines put the tracks where the map does, 16.2 and 23.7 m west of the pylons' line; but the map
+# draws the cycleway 24.5 to 25.3 m west of it, 1.5 m from the outer track's middle and under its bed as the bake draws it,
+# where the footway's middle is 27.3 m west. The cycleway and the approach that carries it on to the south are moved out to
+# that, easing in from where each leaves the span. The line is the pylons' as the map has them, not the bridge's moved one.
+_SHB_CYCLEWAY = ((151.20930, -33.854548), (151.21212, -33.850035), [(-64, 0), (-14, -2.8), (11, -2.8), (552, -2.0), (585, -2.0), (638, 0)])
+WAY_SHIFTS = {142518156: _SHB_CYCLEWAY, 169914141: _SHB_CYCLEWAY}
 def _anzac_deck():
     from cities.sydney_anzac_bridge import deck_profile
     return deck_profile()

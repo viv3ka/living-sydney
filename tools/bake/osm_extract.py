@@ -6,6 +6,13 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
+from rules import C
+SHIFTS = getattr(C, 'WAY_SHIFTS', {})   # ways the city's rules move sideways from where the map has them
+def shifted(g, a, b, table):
+    """The line g with each vertex moved to the right of the line a -> b by what table gives for its place along that line."""
+    a, b = np.array(fwd(*a), float), np.array(fwd(*b), float); d = (b - a) / np.hypot(*(b - a)); c = shapely.get_coordinates(g)
+    k = np.interp((c - a) @ d, [s for s, _ in table], [m for _, m in table], left=0, right=0)
+    return shapely.LineString(c + np.outer(k, [d[1], -d[0]]))
 L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford')}
 # what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
 # walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
@@ -89,6 +96,7 @@ for o in fp:
         c = shapely.get_coordinates(g)
         if not (inb(*c[0]) or inb(*c[-1])): continue
         g = to_local(g)
+        if o.id in SHIFTS: g = shifted(g, *SHIFTS[o.id])
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
         if fence: L['fence'].append((g, bar if bar in FENCE else ww, br, tn, ly))
         if not drawn: continue
