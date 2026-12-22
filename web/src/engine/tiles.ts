@@ -266,6 +266,15 @@ export class City {
     }
     return best;
   }
+  /** How many trees drawn stand within r metres of x,z, and one of them, any as likely as another. */
+  treesAbout(x: number, z: number, r: number): { n: number; tree: { x: number; y: number; z: number } | null } {
+    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) {
+      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
+      const P = T.t, m = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount), ux = x - t.cx, uz = z - t.cz;
+      for (let i = 0; i < m; i++) { const px = P[i * 4] / 16, pz = P[i * 4 + 2] / 16; if ((px - ux) ** 2 + (pz - uz) ** 2 < r * r && Math.random() * ++n < 1) tree = { x: t.cx + px, y: (P[i * 4 + 1] / 16) + P[i * 4 + 3] / 14, z: t.cz + pz }; }
+    }
+    return { n, tree };
+  }
   /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
   treeMask(x: number, z: number): MaskList {
     const out: MaskList = [], tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000);
