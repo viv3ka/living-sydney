@@ -18,7 +18,7 @@ export const SU = {
 };
 
 /** GLSL: write the mask for a fragment of the selected thing: that it is there, and how near (64 over its distance in metres,
- *  so that the nearest wins); `always` for one drawn over everything else (a train underground), which nothing hides. */
+ *  so that the nearest wins); `always` for one drawn over everything else (a train in the underground view), which nothing hides. */
 export const SEL_FRAG = /* glsl */ `
 uniform vec2 uSelClip;
 float selLz(float z){ return uSelClip.x*uSelClip.y/(uSelClip.y-z*(uSelClip.y-uSelClip.x)); }

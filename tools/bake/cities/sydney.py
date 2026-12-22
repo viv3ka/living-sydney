@@ -24,6 +24,21 @@ HAG = 'laz'
 HAG_TOP = 330       # Sydney Tower stands 309 m
 LIDAR_FIRST = True  # Overture's heights here are Microsoft's, which stop near 27 m
 TRANSIT_SHAPES = True
+# How deep the Metro runs (tunnels.py): (place, lat, lon, 'below' the ground there or at a 'level' above the sea, metres, metres
+# each side that lie level). Places are OpenStreetMap's platforms. Depths are as published, for a station as a whole and rounded:
+#   Waterloo 25 the Chatswood to Sydenham EIS (2016); Central 27 "digging deep at Central Station", the box's floor; Gadigal 20
+#   and Martin Place 26 (25 to 27) their Sydney Metro pages; Barangaroo 25 Architectus; Victoria Cross 31 Sydney Metro's 2017
+#   modification report; Crows Nest 25, Hills Showground 25, Castle Hill 25 and Norwest 22 Wikipedia. Sydney Metro has also
+#   given Hills Showground's platforms as about 20 m down, and its precinct plan 16.6 m.
+#   The harbour: "at their deepest point, the tunnels are 40 metres beneath sea level" (sydneymetro.info, 9 December 2019);
+#   that this is midway between Barangaroo and Blues Point is a guess.
+# No published depth was found for the four from North Ryde to Epping: 25 m is a guess, from the others.
+TUNNELS = {'metro': [
+    ('Waterloo', -33.89773, 151.20034, 'below', 25, 90), ('Central', -33.88417, 151.20640, 'below', 27, 90), ('Gadigal', -33.87395, 151.20857, 'below', 20, 90),
+    ('Martin Place', -33.86726, 151.21024, 'below', 26, 90), ('Barangaroo', -33.85970, 151.20264, 'below', 25, 90), ('the harbour', -33.8535, 151.2030, 'level', -40, 0),
+    ('Victoria Cross', -33.83612, 151.20748, 'below', 31, 90), ('Crows Nest', -33.82576, 151.19928, 'below', 25, 90),
+    ('North Ryde', -33.79421, 151.13792, 'below', 25, 90), ('Macquarie Park', -33.78506, 151.12835, 'below', 25, 90), ('Macquarie University', -33.77750, 151.11809, 'below', 25, 90), ('Epping', -33.77374, 151.08250, 'below', 25, 90),
+    ('Castle Hill', -33.73147, 151.00784, 'below', 25, 90), ('Hills Showground', -33.72785, 150.98724, 'below', 25, 90), ('Norwest', -33.73423, 150.96400, 'below', 22, 90)]}
 HEIGHT_POLYS = None
 LIGHTS = None
 

@@ -181,7 +181,11 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 - **fleet**: each fix is projected onto its route; the displayed position chases the latest fix over one reporting interval, so motion is
   smooth and lags by about that much. Aircraft and vessels dead-reckon from reported velocity for at most 25 s.
-  Nothing is extrapolated along a route beyond the last report. Underground trains are drawn translucent.
+  Nothing is extrapolated along a route beyond the last report. Underground trains are drawn translucent, as if the
+  ground were glass (`depth.ts`): after the land and water and before decks, buildings and trees, which hide them as they hide the
+  street. Each car's outline lies on the ground above it, with lines dropping to its roof; the underground view (`U`) draws them over
+  everything. Sydney Metro's depths are its stations' published ones,
+  straight between (`tools/bake/tunnels.py`); other tunnels are a rule of thumb, 12 m down. None is surveyed.
   A bus is always on a line, and only its distance along it comes from its fixes: their sideways error is thrown away. The
   line is its route's shape (any of its route number's, when the bake lacks its route id), its corners rounded into curves;
   off it, any bus line that runs by both its last place and its new fix; failing that, one laid between them, round the

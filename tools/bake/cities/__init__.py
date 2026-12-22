@@ -22,6 +22,9 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   GROUND_RANGE    optional (lowest, highest) ground in metres that rasters.py keeps; outside it a value is taken for no data
                   and filled from Terrarium. Default (-15, 300).
   TRANSIT_SHAPES  True if server/src/adapters/transit/_shapes.ts and .geo/<id>/misc/gtfs.zip give route shapes.
+  TUNNELS         optional {type of line: [(place, lat, lon, 'below' or 'level', metres, metres each side)]}: published depths of
+                  its stations and tunnels, which tunnels.py lays its rails by. Without them a tunnel is 12 m down, and a
+                  metro's or subway's no higher than 3 m above the sea.
   HEIGHT_POLYS    (file, property) of polygons whose property is a building's top above ground, or None.
   LIGHTS          (file, lon column, lat column) of street lights, or None.
   style           fn(hood, height, area, class, subtype, rnd) -> one of bake.py's STY names.

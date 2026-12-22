@@ -5,6 +5,8 @@ from scipy import ndimage
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from roadwidth import carriageway
+from rules import C
+import tunnels
 GEO, SHAPES, OUT = sys.argv[1:4]
 L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb')); rails = L['rail']; roads = [r for r in L['road'] if r[3] or r[4]]
 _h = gzip.open(OUT + '/height.bin.gz').read()
@@ -105,7 +107,7 @@ for s in json.load(open(SHAPES)):
     if typ == 'ferry': q = np.column_stack([x, n, np.zeros(len(x))]); fl = np.zeros(len(x), int)
     else:
         m = max(2, int(g.length / 18) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); z = height(p[:, 0], p[:, 1]); u, b = flags(p, typ)
-        u = ndimage.binary_closing(ndimage.binary_opening(u, iterations=1), iterations=3); h = ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 45), 5); z = on_decks(p, b & ~u, z + np.where(b & ~u, h, 0), ~u)[0]; z = np.where(u, np.minimum(z - 12, 3 if typ in ('subway', 'metro') else z - 8), z + 0.3); z = ndimage.gaussian_filter1d(z, 2.2, mode='nearest')
+        u = ndimage.binary_closing(ndimage.binary_opening(u, iterations=1), iterations=3); h = ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 45), 5); z = on_decks(p, b & ~u, z + np.where(b & ~u, h, 0), ~u)[0]; y = tunnels.levels(p, u, z, tunnels.known_for(C, fwd, typ)); z = np.where(~np.isnan(y), y, np.where(u, np.minimum(z - 12, 3 if typ in ('subway', 'metro') else z - 8), z + 0.3)); z = ndimage.gaussian_filter1d(z, 2.2, mode='nearest')
         q = np.column_stack([p, z]); fl = u.astype(int) + 2 * (b & ~u)
         keep = np.ones(m, bool)   # drop collinear points
         for k in range(1, m - 1):
