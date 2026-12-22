@@ -283,6 +283,22 @@ for tag, idxs, arr in (('r', [i for i in BR if ROADS[i][1] <= 5], ROADS), ('t', 
 for k in TEES:
     for t, i, e in NODES[k]: settle(t, i)
 log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len(TEES))
+# Decks whose heights the city's rules know better than a guess: deck_level(way, class, points, heights so far, ground there)
+# gives them, or None to leave the deck be.
+WAY = {id(m[0]): m[-1][0] for m in L['road'] if isinstance(m[-1], tuple)}
+if hasattr(C, 'deck_level'):
+    known = 0
+    for (tag, i), pr in PROF.items():
+        g, cl = (ROADS[i][0], ROADS[i][1]) if tag == 'r' else (RAILS[i][0], None)
+        z = C.deck_level(WAY.get(id(g)) if tag == 'r' else None, cl, pr[1], pr[2], height(pr[1][:, 0], pr[1][:, 1]))
+        if z is not None: pr[2] = z; known += 1
+    log('decks at heights the city gives', known)
+# Decks a model carries: the bake lays the road and footways on them, and leaves the parapets, girders and piers to the model.
+CARRIED = {k for k, pr in PROF.items() if C.carried(pr[1]) is not None} if hasattr(C, 'carried') else set()
+# Where those bridges' roads run on past their ends above the ground as drawn: (area, whether a line there is on it, its height
+# given the ground's). What is laid there is a deck, in the structure section, so all that travels on it keeps to it.
+APPROACHES = C.approaches() if hasattr(C, 'approaches') else []
+if CARRIED or APPROACHES: log('decks on models', len(CARRIED), 'approaches', len(APPROACHES))
 
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
@@ -422,6 +438,22 @@ def clip_lines(g, bx):
     for p in shapely.get_parts(r):
         if p.geom_type == 'LineString' and p.length > 0.1: yield p
         elif p.geom_type in ('MultiLineString', 'GeometryCollection'): yield from clip_lines(p, bx)
+def lay_line(ov_, ap, bx, c, w, mat, info=0, cap=True, along0=0.0, plain=False, lay=0):
+    """A ribbon on the ground, and where its line runs up a bridge's approach (ap: APPROACHES with four meshes each), on that
+    instead. lay: 0 to 3, what lies over what there."""
+    rest = [(c, along0, cap if isinstance(cap, tuple) else (cap, cap))]
+    for a, on, hf, ms in ap:
+        left = []
+        for q, s0, cp in rest:
+            g = LineString(q)
+            if not a.intersects(g) or not on(q): left.append((q, s0, cp)); continue
+            for h, up in ((shapely.intersection(g, a), True), (shapely.difference(g, a), False)):
+                for p in clip_lines(h, bx.buffer(0.01)):
+                    k = shapely.get_coordinates(p)[:, :2]; s = float(g.project(shapely.Point(k[0]))); cs = (cp[0] and s < .05, cp[1] and s + p.length > g.length - .05)
+                    if up: ribbon(ms[lay], k, w, mat, height(k[:, 0], k[:, 1]), info, cs, s0 + s, plain=plain)
+                    else: left.append((k, s0 + s, cs))
+        rest = left
+    for q, s0, cp in rest: ribbon(ov_, q, w, mat, height(q[:, 0], q[:, 1]), info, cp, s0, plain=plain)
 def land_water(bx, simp=0):
     oc = shapely.union_all([shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')] or [Polygon()])
     wt, tid = [], []
@@ -460,6 +492,8 @@ def ground_tile(tx, ty):
     if not hasland and inl.area < 1: return None
     cells = grid_cells(x0, n0, TILE, 32); ct = STRtree(cells)
     base, ov_, st, wa = Mesh(), Mesh(), Mesh(), Mesh()
+    AP = [(a, on, hf, [Mesh() for _ in range(4)]) for a, on, hf in APPROACHES if a.intersects(bx)]
+    laid = functools.partial(lay_line, ov_, AP, bx)
     shore = Mesh(); drape(base, land, cells, ct, MAT['land'], height, parts=shore); base.take(shore.lay(CELL, height, up=False))
     skirt_edges(base, land, bx, height, 7, MAT['seawall'], CELL)
     po = pr.difference(land).buffer(0)
@@ -498,23 +532,23 @@ def ground_tile(tx, ty):
                 if TRACED is not None and TRACED.intersects(LineString(c)): parts = [(shapely.get_coordinates(q)[:, :2], False) for q in clip_lines(LineString(c).difference(TRACED), bx.buffer(0.01))]
                 else: parts = [(c, True)]
                 for c, cap in parts:
-                    if len(c) > 1: ribbon(ov_, c, w + (4.4 if cl < 5 else 3.4), MAT['sidewalk'], height(c[:, 0], c[:, 1]), cap=cap)
+                    if len(c) > 1: laid(c, w + (4.4 if cl < 5 else 3.4), MAT['sidewalk'], cap=cap)
     for k in surf:   # paths, then the junctions' surfaces, then the carriageways over them
         if ROADS[k][1] >= 7:
             info = min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0) | (32 if ROADS[k][9] else 0)
-            for c, s0, caps, *_ in pieces(k): ribbon(ov_, c, ROADS[k][3], ROADS[k][2], height(c[:, 0], c[:, 1]), info, along0=s0, cap=caps)
+            for c, s0, caps, *_ in pieces(k): laid(c, ROADS[k][3], ROADS[k][2], info, along0=s0, cap=caps, lay=1)
     for n in jn_tree.query(bx, predicate='intersects'):
         g, cl = JN.polys[n]; drape(ov_, shapely.intersection(g, bx), cells, ct, MAT[JMAT.get(cl, 'street')], height)
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
         if cl >= 7: continue
-        for c, s0, caps, plain, flags in pieces(k): ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info | flags, along0=s0, cap=caps, plain=plain)
+        for c, s0, caps, plain, flags in pieces(k): laid(c, w, mat, info | flags, along0=s0, cap=caps, plain=plain, lay=2)
     for g in JN.islands:   # a traced junction's raised islands, over the roads
         if g.intersects(bx): drape(ov_, shapely.intersection(g, bx), cells, ct, MAT['sidewalk'], height)
     for n in jp_tree.query(bx, predicate='intersects'):   # painted lines, each in the tile its middle is in
         p, w, pat, cl = JN.paint[n]; m = (p[0] + p[-1]) / 2
         if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
-        ribbon(ov_, p, w, MAT['paint'], height(p[:, 0], p[:, 1]), pat, cap=False)
+        laid(p, w, MAT['paint'], pat, cap=False, lay=3)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'taxiway':
@@ -526,8 +560,10 @@ def ground_tile(tx, ty):
     for k in rl_tree.query(bx, predicate='intersects'):
         g, kd, br, tn, nm, sv = RAILS[k]
         if br: continue
-        for p in clip_lines(g, bx): c = shapely.get_coordinates(p)[:, :2]; ribbon(ov_, c, 3.0, MAT['rail'], height(c[:, 0], c[:, 1]), 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+        for p in clip_lines(g, bx): c = shapely.get_coordinates(p)[:, :2]; laid(c, 3.0, MAT['rail'], 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), lay=3)
     ov_.lay(CELL, height)
+    for a, on, hf, ms in AP:   # each layer a sixteenth of a metre, the least a tile can store, over the last
+        for j, m in enumerate(ms): m.lay(CELL, lambda x, n, hf=hf, j=j: hf(x, n, height(x, n)) + j / Q); st.take(m)
     # elevated structures, assigned to the tile containing their midpoint
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
         for k in tree.query(bx, predicate='intersects'):
@@ -537,6 +573,9 @@ def ground_tile(tx, ty):
             if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
             else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
             sw_ = cl in (2, 3, 4, 5) and tag == 'r'
+            if (tag, k) in CARRIED:
+                if sw_: ribbon(st, p, w + 3.0, MAT['sidewalk'], z - 0.06, cap=False)
+                ribbon(st, p, w, mat, z + 0.05 + (0.0625 if tag == 't' else 0), info, cap=False); continue
             ribbon(st, p, w + (3.0 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.3 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
             ribbon(st, p, w, mat, z + 0.05, info, cap=False)
             zg = height(p[:, 0], p[:, 1]); up = z - zg

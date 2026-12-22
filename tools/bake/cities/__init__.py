@@ -35,6 +35,12 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   DECKS           optional [(lat, lon, radius m, deck height m)]: high bridges, for a city without LiDAR deck heights.
                   Inside a circle every road and rail bridge is raised toward that height, and a path bridge only if it
                   comes within 40 m of one of them: a walkway on the deck, not a gangway at the crossing's foot.
+  deck_level      optional fn(OpenStreetMap way id or None for a railway, class, points, heights, ground) -> heights or None: a
+                  bridge deck whose height is known better than the bake can guess it. None leaves the deck as it was.
+  carried         optional fn(points) -> not None where a line runs along the deck of a bridge that MODELS builds: the bake lays
+                  the road and footways there, with no parapets, girders or posts of its own.
+  approaches      optional fn() -> [(polygon, fn(points) whether a line there is on it, fn(x, n, ground) -> heights)]: ground past
+                  such a bridge's ends where its road stands higher than the ground as drawn (paths.py asks it too).
   TREE_SOURCES    optional [{id, name, asof, licence, kind, community}]: where the city's own trees come from; `id` is the
                   registry's. A tree panel reads `name` in a sentence ("From the City of Melbourne's tree inventory, as of
                   2025"; "Probably a yellow box, estimated from the State Vegetation Type Map; not surveyed"), and puts "the"

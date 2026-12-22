@@ -18,7 +18,11 @@ def MODELS():
     # bake.py calls this with its own arguments: sys.argv[1] is the city's bake cache
     from cities.melbourne_com import council_models
     from cities.melbourne_landmarks import landmarks
-    return council_models(sys.argv[1]) + landmarks()
+    from cities.melbourne_bridges import bridges
+    return council_models(sys.argv[1]) + landmarks() + bridges()
+def deck_level(*a): from cities.melbourne_bridges import deck_level as f; return f(*a)
+def carried(p): from cities.melbourne_bridges import carried as f; return f(p)
+def approaches(): from cities.melbourne_bridges import approaches as f; return f()
 HAG = None
 # Route shapes come with the transit workstream's branch, which names the network in the city's definition and teaches
 # server/src/adapters/transit/_shapes.ts to write Melbourne's (from PTV's timetable, fetched there; no gtfs.zip in MISC: PTV's is a

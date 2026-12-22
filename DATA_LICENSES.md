@@ -34,6 +34,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
   from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
   Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
+- Seven of Melbourne's bridges over the Yarra (Princes, Queens, Sandridge with its Travellers, Evan Walker, Seafarers, Webb and
+  Morell) are modelled by hand (`tools/bake/cities/melbourne_princes_bridge.py`, `melbourne_bridges.py`), and again only
+  measurements are taken: plans from OpenStreetMap (ODbL), top heights from the City of Melbourne's 2023 building footprints
+  (CC BY 4.0), published dimensions from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in
+  those files and not reproduced. The Travellers are likenesses of Nadim Karam's sculptures, not copies of their outlines.
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,
