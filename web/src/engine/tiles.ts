@@ -3,6 +3,7 @@ import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
+import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
@@ -92,6 +93,30 @@ export class City {
     return a + b > 1 ? h11 + (a - 1) * (h11 - h01) + (b - 1) * (h11 - h10) : h00 + a * (h10 - h00) + b * (h01 - h00);
   }
   waterInView = true; private shoreData: Uint8Array | null = null; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
+  /** Is the finest ground drawn at (x, z), or no ground there to draw? */
+  fine(x: number, z: number) { const k = `${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`, t = this.tiles.get('g' + k); return !this.have.g?.has(k) || (t?.state === 2 && this.frame - t.used < 3); }
+  /** the land of the ground tiles about the pools, kept for landMask() */
+  private land = new Map<string, { p: Int16Array; i: Uint16Array | Uint32Array; cx: number; cz: number }>();
+  /** Where the ground tiles draw land, on an n by n grid of points `step` apart from (x0, z0): 1 on it, 0 in the sea. */
+  landMask(x0: number, z0: number, step: number, n: number): Uint8Array {
+    const out = new Uint8Array(n * n);
+    for (const { p, i: I, cx, cz } of this.land.values()) {
+      if (cx + 520 < x0 || cx - 520 > x0 + n * step || cz + 520 < z0 || cz - 520 > z0 + n * step) continue;
+      for (let t = 0; t < I.length; t += 3) {
+        const q = [0, 1, 2].map((k) => [(p[I[t + k] * 4] / 16 + cx - x0) / step - 0.5, (p[I[t + k] * 4 + 2] / 16 + cz - z0) / step - 0.5]), [a, b, c] = q, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(det) < 1e-6) continue;
+        const i0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))), i1 = Math.min(n - 1, Math.floor(Math.max(a[0], b[0], c[0]))), j0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]))), j1 = Math.min(n - 1, Math.floor(Math.max(a[1], b[1], c[1])));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const u = ((i - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (j - a[1])) / det, v = ((b[0] - a[0]) * (j - a[1]) - (i - a[0]) * (b[1] - a[1])) / det; if (u >= 0 && v >= 0 && u + v <= 1) out[j * n + i] = 1; }
+      }
+    }
+    return out;
+  }
+  /** Which way the sea lies from (x, z), as a unit vector, from the shore raster within 90 m: [0, 0] with sea all round, null with
+   *  none near. */
+  seaward(x: number, z: number): [number, number] | null {
+    const d = this.shoreData; if (!d) return null; const [x0, z0, w, h, nw, nh] = this.shoreBox; let sx = 0, sz = 0, n = 0;
+    for (let r = 25; r <= 90; r += 13) for (let k = 0; k < 24; k++) { const c = Math.cos((k * Math.PI) / 12), s = Math.sin((k * Math.PI) / 12), u = Math.floor(((x + c * r - x0) / w) * nw), q = Math.floor(((z + s * r - z0) / h) * nh); if (u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 0) { sx += c; sz += s; n++; } }
+    const l = Math.hypot(sx, sz); return !n ? null : l < 0.2 * n ? [0, 0] : [sx / l, sz / l];
+  }
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {
     const d = this.shoreData; if (!d) return true; const [x0, z0, w, h, nw, nh] = this.shoreBox, v = new THREE.Vector2(), p = new THREE.Vector3();
@@ -108,6 +133,7 @@ export class City {
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
+      if (s.bp && POOL_TILES.has(`${t.tx}_${t.ty}`)) this.land.set(t.key, { p: s.bp.slice(), i: s.bi.slice(), cx: t.cx, cz: t.cz });
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
@@ -118,7 +144,7 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; }
+      const o = new THREE.Mesh(geom(s.p, s.a, withoutStands(s.p, s.i, t.cx, t.cz), R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; }
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s); }
     else if (t.kind === 't') {
