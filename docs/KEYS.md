@@ -11,7 +11,7 @@ the names below; an adapter whose key is missing stays dormant and says so in th
 | # | Account | Sign up | `.env` name | What it adds | State |
 |---|---|---|---|---|---|
 | 1 | **Transport for NSW Open Data Hub** | https://opendata.transport.nsw.gov.au | `TFNSW_API_KEY` | Trains, metro, light rail, buses, ferries and alerts. On the same key, once the products are added to the application in the Hub: Trip Planner (station departure boards), Car Park (Park&Ride occupancy), Live Traffic Cameras, Live Traffic Hazards, Historical Traffic. | Held. Vehicles and alerts ready; the other products need adapters. One server per key: 5 requests a second, 60,000 a day. |
-| 2 | **TomTom Developer** | https://developer.tomtom.com | `TOMTOM_API_KEY` | Road speeds across the network every 6 minutes, and incidents. No card needed. | Ready |
+| 2 | **TomTom Developer** | https://developer.tomtom.com | `TOMTOM_API_KEY` | Road speeds across the network every 15 minutes, and incidents every 40, so that Sydney and Melbourne fit one free key. No card needed. | Ready |
 | 3 | **Ticketmaster Developer** | https://developer.ticketmaster.com | `TICKETMASTER_API_KEY` | Concerts, theatre and sport for a week ahead. 5,000 calls a day. | Ready, but wants a Sydney venue list first |
 | 4 | **API.NSW** | https://api.nsw.gov.au | (new) | One account, a key and secret per product. Subscribe to **WaterInsights** (dam levels: Warragamba and the rest) and **Fuel API** (FuelCheck prices; the data is CC BY-SA, share-alike). | Needs adapters |
 | 5 | **eBird** | https://ebird.org/api/keygen | `EBIRD_API_KEY` | Bird sightings at public hotspots, and rare-bird notices. | Ready |
