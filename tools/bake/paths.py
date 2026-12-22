@@ -998,7 +998,7 @@ def state(B):
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
-                HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
+                HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, APPROACHES=getattr(B, 'APPROACHES', []), crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
@@ -1062,6 +1062,16 @@ S = None   # the state, global so that forked workers share it
 
 
 def height(x, n): return tri(S['HG'], S['CELL'], S['GX0'], S['GN0'], x, n)
+
+
+def on_ground(c, line=None):
+    """The height of what lies on the ground at points c of a line (all of it, where c is only part): the ground as drawn, or a
+    modelled bridge's approach above it where the line runs up one (bake.py's APPROACHES)."""
+    c = np.asarray(c, float); h = up16(height(c[:, 0], c[:, 1])); line = c if line is None else np.asarray(line, float)
+    for a, on, hf in S.get('APPROACHES', ()):
+        if len(line) < 2 or not shapely.intersects(a, shapely.linestrings(line[:, :2])) or not on(line): continue
+        k = shapely.intersects_xy(a, c[:, 0], c[:, 1]); h = np.where(k, np.maximum(h, up16(hf(c[:, 0], c[:, 1], h))), h)
+    return h
 
 
 def width_of(c, link, hw, ln, ow, svc, x):
@@ -3124,14 +3134,14 @@ def lift(c, z):
     if z[0] == 'd':
         d, fixed = densify(c, DECK_STEP); h = deck_height(z[1], z[2], d)
     else:
-        d, fixed = ground_split(c); h = up16(height(d[:, 0], d[:, 1]))
+        d, fixed = ground_split(c); h = on_ground(d)
     keep = dp_keep(cum(d), h, fixed, TOL)
     return np.column_stack([d[keep], h[keep]])
 
 
-def drawn_height(z, c):
+def drawn_height(z, c, line=None):
     """The height of what a line is drawn on at points c: the ground as drawn, or the deck."""
-    return deck_height(z[1], z[2], c) if z[0] == 'd' else up16(height(c[:, 0], c[:, 1]))
+    return deck_height(z[1], z[2], c) if z[0] == 'd' else on_ground(c, line)
 
 
 def pieces_of(i):
@@ -3353,7 +3363,7 @@ def _links(idx):
         pl = line[:, [0, 2]] * [1, -1]; s = cum(pl)
         ss = np.unique(np.concatenate([np.arange(0, s[-1], DECK_STEP if L.z[0] == 'd' else CHECK_STEP), [s[-1]]]))
         pts = at(pl, s, ss); zl = np.interp(ss, s, line[:, 1])
-        return float(np.abs(zl - drawn_height(L.z, pts)).max())
+        return float(np.abs(zl - drawn_height(L.z, pts, L.c)).max())
     for j in idx:
         i, pi, c3 = P[j]; L = NET.lines[i]
         line, ramp = snapped(c3)
@@ -3878,7 +3888,7 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     def shut(t): return (t.get('access') in ('no', 'private') and not yes(t.get('foot'))) or t.get('foot') in ('no', 'private')
     closed = np.asarray([r[0] for r in road if shut(r[-1][1])], dtype=object); clt = STRtree(closed) if len(closed) else None
 
-    def hgt(i, p): return float(np.asarray(drawn_height(net.lines[i].z, np.asarray([p], float))).ravel()[0])
+    def hgt(i, p): return float(np.asarray(drawn_height(net.lines[i].z, np.asarray([p], float), net.lines[i].c)).ravel()[0])
 
     def leaves(h, seg, ends):   # the join touches carriageway h only at an end that is a line's end on its middle
         for i_, pt in ends:

@@ -14,6 +14,10 @@ Written on 4 December 2026 at the end of workstream C of `docs/MELBOURNE_PLAN.md
   Each tier becomes a prism from one to the other, a gable, hip or pyramid tier gets its roof, and a structure takes its name
   and the class its style follows from the Overture outline it overlaps most. The Arts Centre spire, one thin tier from 52 m
   to 159.5 m, is drawn as a cone. Bridges, jetties, platforms, tram stops, ramps and tunnels are left to OpenStreetMap.
+- **`tools/bake/cities/melbourne_bridges.py`**, with `melbourne_princes_bridge.py` and `bridge_parts.py`: seven bridges over the
+  Yarra. Their decks follow the models (`deck_level`, `carried`), and the roads that lead to them are raised to meet them
+  (`approaches`), because the ground as drawn, 31 m between points, dips behind each abutment. Spencer Street, Kings, Charles
+  Grimes, Swan Street and Hoddle bridges are still the bake's own.
 - **`tools/bake/cities/melbourne_landmarks.py`**: the West Gate and Bolte bridges. Their deck profiles become `DECKS` (a chain
   of 180 small circles along each carriageway), and the parts no footprint holds are modelled by hand: the West Gate's two
   102 m pylons with five backstays and seven forestays each, and the Bolte's two free-standing 140 m towers. The figures are
