@@ -194,4 +194,21 @@ describe('the ship register', () => {
     expect(b?.label).toBe('WP 26'); expect(b?.props.class).toBe('police');
     expect(c?.props.class).toBe('pleasure');
   });
+
+  it('knows container ships by their lines\' names, Maersk first or last, and Hapag-Lloyd\'s Express only when big', () => {
+    const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx()), cls = (name: string, length: number, type = 71) => {
+      const mmsi = String(563000000 + length + name.length); fleet.learn(mmsi, { name, type, length }); return fleet.entity({ mmsi, lat, lon, t: Date.now() })?.props.class; };
+    for (const name of ['ONE SAN DIEGO', 'ANL GIPPSLAND', 'CNC JAWA', 'HYUNDAI SHANGHAI', 'KOTA LAWA', 'SAN NICOLAS MAERSK', 'MSC DAVAO III']) expect(cls(name, 260)).toBe('container');
+    expect(cls('BERLIN EXPRESS', 335)).toBe('container');
+    expect(cls('SPIRIT EXPRESS', 120)).toBe('cargo');
+    expect(cls('NAVIOS INDIGO', 260)).toBe('cargo');
+  });
+  it('knows warships by their navy\'s prefix or the word WARSHIP, whatever type they report, and keeps the prefix in capitals', () => {
+    const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx()), see = (name: string, type?: number) => {
+      const mmsi = String(503000000 + name.length * 7 + (type ?? 0)); fleet.learn(mmsi, { name, type, length: 118 }); return fleet.entity({ mmsi, lat, lon, t: Date.now() })!; };
+    for (const name of ['HMAS TOOWOOMBA', 'WARSHIP TOOWOOMBA ', 'AUSTRALIAN WARSHIP', 'NUSHIP PILBARA', 'HMNZS TE MANA', 'US WARSHIP 65', 'JS AKIZUKI']) expect(see(name).props.class).toBe('navy');
+    expect(see('HMAS CANBERRA', 90).label).toBe('HMAS Canberra');
+    expect(see('JS AKIZUKI').label).toBe('JS Akizuki');
+    expect(see('SPIRIT OF THE NAVY', 35).props.type).toBe('Naval vessel');
+  });
 });

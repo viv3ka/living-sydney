@@ -68,6 +68,9 @@ export interface City {
   carriers?: string[];
   /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */
   ports?: (LatLon & { name: string; portwatch: string })[];
+  /** Ships that sail no more, moored as museums: drawn where they lie (the centre of their outline in OpenStreetMap, where it
+   *  maps them as `building=ship`) with their bow to `heading`, as web/src/live/models.ts's `model`, `length` metres long. */
+  hulks?: (LatLon & { id: string; name: string; model: string; type: string; heading: number; length: number; wikidata?: string })[];
   /** Where the city's form comes from, as one clause for the About panel. */
   form?: string;
   /** This city's own code repository; the About panel links it and its issues when set. */
@@ -83,6 +86,10 @@ export interface City {
   opening: Omit<CityView, 'name'>;
   views: CityView[];
   waters: (LatLon & { name: string; hi: number })[];
+  /** Rivers of still, silty water: brown looked down on, the sky's colour looked along, with stones in the upper shallows; drawn apart from the bay's blue-green (web/src/engine/water.ts).
+   *  `line` runs [lon, lat] from the mouth upstream (OpenStreetMap's, thinned to 12 m); `widths` gives [metres from the mouth, width],
+   *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's. */
+  rivers?: { name: string; widths: [number, number][]; mouth: number; line: [number, number][] }[];
   /** The city's own season (docs/NATURAL_WORLD_PLAN.md, door 3). Each tree keeps its leaves unless its row in the trait table
    *  (shared/nature/trees.json) says it is deciduous, and then it is bare in that row's months; it flowers and turns in that
    *  row's months too. Unset, the city keeps Boston's season: all but a hashed seventh of its trees deciduous on one northern

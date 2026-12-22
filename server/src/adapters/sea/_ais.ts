@@ -16,20 +16,26 @@ const NAV: Record<number, string> = {
   0: 'Under way', 1: 'At anchor', 2: 'Not under command', 3: 'Restricted maneuverability', 4: 'Constrained by draft', 5: 'Moored',
   6: 'Aground', 7: 'Fishing', 8: 'Under sail', 11: 'Towing astern', 12: 'Pushing ahead or towing alongside', 14: 'Distress beacon active',
 };
-const BOXES = /^(MSC|MAERSK|COSCO|EVER |OOCL|CMA CGM|ZIM|ONE |YM |HAPAG|APL |HMM)/;
+/** Container lines' own names (Maersk's ex-Hamburg Süd ships put Maersk last). Hapag-Lloyd's "[city] Express" is safe only on a
+ *  big cargo ship: ferries are called Express too. */
+const BOXES = /^(MSC|MAERSK|COSCO|EVER |OOCL|CMA CGM|ZIM|ONE |YM |YANG MING|HAPAG|APL |ANL |CNC |HMM|HYUNDAI |KOTA |WAN HAI)| MAERSK$/;
 
 /** NSW Police Marine Area Command boats broadcast their designation (WP41, WP 26) as their name, whatever type they report. */
 const WATER_POLICE = /^WP ?\d{1,3}$/i;
+/** Warships by name, whatever type they report (often none, or "unknown"): a navy's prefix (HMAS, NUSHIP for one not yet
+ *  commissioned, HMNZS, USS, JS…) or the words its master may put instead ("WARSHIP CANBERRA", "AUSTRALIAN WARSHIP", "US WARSHIP 65"). */
+const NAVY = /^(HMAS|NUSHIP|HMNZS|HMS|HMCS|USS|USNS|JS|ROKS|KRI|RSS) |\bWARSHIP\b/;
 
 /** Ship-and-cargo type (ITU-R M.1371) to the renderer's classes. */
 export function shipClass(s: Static): { class: string; kindName: string } {
   const t = s.type ?? 0, len = s.length ?? 0, n = s.name ?? '';
   if (WATER_POLICE.test(n.trim())) return { class: 'police', kindName: 'Water Police' };
+  if (NAVY.test(n.trim().toUpperCase())) return { class: 'navy', kindName: 'Warship' };
   if (t === 30) return { class: 'fishing', kindName: 'Fishing vessel' };
   if (t === 31 || t === 32) return { class: 'tug', kindName: 'Towing vessel' };
   if (t === 33) return { class: 'other', kindName: 'Dredger' };
   if (t === 34) return { class: 'other', kindName: 'Dive vessel' };
-  if (t === 35) return { class: 'other', kindName: 'Military vessel' };
+  if (t === 35) return { class: 'navy', kindName: 'Naval vessel' };
   if (t === 36) return { class: 'sailing', kindName: 'Sailing vessel' };
   if (t === 37) return { class: 'pleasure', kindName: 'Pleasure craft' };
   if (t >= 40 && t <= 49) return { class: 'ferry', kindName: 'High-speed craft' };
@@ -39,7 +45,7 @@ export function shipClass(s: Static): { class: string; kindName: string } {
   if (t === 55) return { class: 'other', kindName: 'Law enforcement vessel' };
   if (t === 58) return { class: 'other', kindName: 'Medical transport' };
   if (t >= 60 && t <= 69) return len >= 150 ? { class: 'cruise', kindName: 'Cruise ship' } : { class: 'passenger', kindName: 'Passenger vessel' };
-  if (t >= 70 && t <= 79) return len >= 130 && BOXES.test(n) ? { class: 'container', kindName: 'Container ship' } : { class: 'cargo', kindName: 'Cargo ship' };
+  if (t >= 70 && t <= 79) return len >= 130 && (BOXES.test(n) || (len >= 200 && / EXPRESS$/.test(n))) ? { class: 'container', kindName: 'Container ship' } : { class: 'cargo', kindName: 'Cargo ship' };
   if (t >= 80 && t <= 89) return { class: 'tanker', kindName: 'Tanker' };
   return { class: /^(R\/?V|RV) /.test(n) ? 'research' : 'other', kindName: t >= 90 ? 'Vessel' : 'Vessel (type not reported)' };
 }
@@ -86,7 +92,7 @@ export class Fleet {
 }
 /** AIS text is upper case, @-padded and free-form. */
 export const clean = (s: unknown) => String(s ?? '').replace(/@+.*$/, '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || undefined;
-const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Usns|Uscgc|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase()).replace(/^Wp(?= ?\d)/, 'WP');
+const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Hmas|Nuship|Hmnzs|Hms|Hmcs|Uss|Usns|Uscgc|Js|Roks|Kri|Rss|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase()).replace(/^Wp(?= ?\d)/, 'WP');
 
 /** Boats the transit feed already draws (MBTA ferries report their own position, route and destination), by name.
  *  An AIS feed skips them, so a ferry is one boat on the water and not two. */

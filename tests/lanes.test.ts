@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LaneLine, RoadIndex, arrange, corner, kerbLane, lanesOf, type Car, type Ground, type LaneAt, type Lanes, type Line, type RoadHit } from '../web/src/engine/lanes.ts';
+import { LaneLine, RoadIndex, arrange, corner, kerbLane, lanesOf, roadWay, type Car, type Ground, type LaneAt, type Lanes, type Line, type RoadHit } from '../web/src/engine/lanes.ts';
 import { along, despike, rounded } from '../web/src/live/despike.ts';
 import { Path, faintness, runnable } from '../web/src/live/fleet.ts';
 
@@ -242,5 +242,23 @@ describe('a bus racing to catch up with where it really is', () => {
     expect(faintness(40, 6)).toBeCloseTo(0.5); // twice as fast as a bus could go on the streets
     expect(faintness(60, 6)).toBeCloseTo(1 / 3); // three times as fast
     expect(faintness(84, 6)).toBe(0.25); // 1.5 km in 18 s after a gap in its feed: as faint as it gets
+  });
+});
+
+describe('a standing bus on a line laid for it', () => {
+  // a road running east-west: across it is north-south
+  const road = (w = 9): RoadHit => ({ d: 0, gx: 0, gz: 1, w, lanes: 2, oneway: false, mat: 30, y: 0 });
+  const deg = (h: number): [number, number] => [Math.sin((h * Math.PI) / 180), -Math.cos((h * Math.PI) / 180)];
+  it('stands along its road, not along the heading its GPS reports while it stands', () => {
+    const [x, z] = roadWay(road(), ...deg(70))!; expect(x).toBeCloseTo(1); expect(z).toBeCloseTo(0); // heading 70: east
+    const [x2] = roadWay(road(), ...deg(250))!; expect(x2).toBeCloseTo(-1); // heading 250: west
+  });
+  it('keeps its heading where the road under it runs across it, or says nothing of its way', () => {
+    expect(roadWay(road(), ...deg(10))).toBeNull(); // a cross street at a corner
+    expect(roadWay(road(0), ...deg(80))).toBeNull(); // a junction's surface
+  });
+  it('faces along its road where its route\'s line runs a little askew of it, and no further', () => {
+    const [x] = roadWay(road(), ...deg(102), 0.87)!; expect(x).toBeCloseTo(1); // its line 12 degrees off the road: along the road
+    expect(roadWay(road(), ...deg(130), 0.87)).toBeNull(); // 40 degrees off: its line's way, a turn
   });
 });

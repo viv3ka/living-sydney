@@ -14,12 +14,14 @@ I3S = False
 def MODELS():
     # the Opera House, the Harbour Bridge and Luna Park's entrance, built from published dimensions, drawings and photographs:
     # no open 3D model of any of them exists
+    # and the bridge's cycleway ramp at Milsons Point, with the viaduct it stands against
+    from cities.sydney_cycle_ramp import cycle_ramp
     # and the old town's sandstone, each from its footprint, the ground model, published measures and photographs
     # (cities/heritage.py has what they share): OpenStreetMap gives these an outline and a height, and no more
     import importlib
     from cities.sydney_landmarks import all_landmarks
     # and the modern city's landmarks, each built the same way from drawings, published measures and photographs
-    return all_landmarks() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
+    return all_landmarks() + cycle_ramp() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
 HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews')]
 MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower')]
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
@@ -131,6 +133,17 @@ def _anzac_deck():
     from cities.sydney_anzac_bridge import deck_profile
     return deck_profile()
 DECKS += _anzac_deck()
+# The Harbour Bridge's northern approach, from the pylons past Milsons Point station, and the cycleway's ramp there: their
+# decks' heights, the two ways the model draws itself (the ramp and the stairs beside it), the lines on the cycle paths that lead
+# to it, and the new path on Alfred Street, built out where the street is drawn wider than it now is (cities/sydney_cycle_ramp.py)
+def deck_level(way, cl, p, z, zg):
+    from cities.sydney_cycle_ramp import deck_level as f
+    return f(way, cl, p, z, zg)
+HAND_DRAWN = {1221288557, 153296507}
+OVER_ROAD = {1377140437, 1377140442, 1377140443, 994441027}
+_CENTRE, _CROSSING = [(.1, 2, 0)], [(2.4, 3, 0)]   # junctions.py's patterns: 2 a broken line, 3 two along a strip's edges
+PAINTED_WAYS = {**{w: _CENTRE for w in (1240421948, 1459444639, 1459444640, 1460031640, 1377140437, 994441027, 994441025)},
+                **{w: _CROSSING for w in (1377140438, 1377140441)}}
 # The council's own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): the City of Sydney's open inventory, read,
 # named and given heights in cities/sydney_trees.py, which fetches it into the cache itself (a paged layer, not one file)
 from cities.sydney_trees import TREES
