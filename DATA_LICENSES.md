@@ -134,7 +134,8 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 | Source | Condition |
 |---|---|
-| adsb.fi (aircraft) | Personal, non-commercial use, with citation and link. `AIRCRAFT_PROVIDER=adsb.lol` switches to ODbL data. |
+| adsb.lol (aircraft, on the public site) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Contains information from [adsb.lol](https://adsb.lol), made available here under the Open Database License. The aircraft data this server makes from it, live and past, is a derived database offered under the same licence; `/api/license` on a running server says how to get it and what was changed, and `server/src/adapters/air/` is the code that changes it. A public server must set `AIRCRAFT_PROVIDER=adsb.lol`. |
+| adsb.fi (aircraft, on private copies) | Personal, non-commercial use, with citation and link. The default provider; never mix it into data offered under the ODbL. |
 | Open-Meteo (weather model) | CC BY 4.0, free tier is non-commercial |
 | Transport for NSW (trains, metro, light rail, buses, ferries, alerts; route shapes in the Sydney city package) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW. Needs a free key (`TFNSW_API_KEY`), which allows 5 requests a second and 60,000 a day. |
 | MBTA | MassDOT developers license; no use of MBTA marks or implied endorsement |

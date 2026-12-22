@@ -12,6 +12,7 @@ import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { Corrections } from './core/corrections.ts';
 import { loadEnv } from './core/env.ts';
+import { licenseLink, licenseNotice } from './core/license.ts';
 import { loadAdapters, loadRegistry } from './core/load.ts';
 import { DIST, PUBLIC, dataDir } from './core/paths.ts';
 import { Runner } from './core/runtime.ts';
@@ -135,7 +136,9 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
     if (req.method === 'POST' && !allow(key, 'corrections')) return tooMany(res);
     return corrections.handle(req, res, u);
   }
+  const license = licenseLink(P); if (license) res.setHeader('link', license);
   switch (u.pathname) {
+    case '/api/license': res.writeHead(200, { ...SECURITY, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }).end(licenseNotice(CITY.name, process.env.AIRCRAFT_PROVIDER, FRAME_HOURS)); return;
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
     case '/api/snapshot': { const raw = streams.snapshot().raw; return body(res, await cachedBody('snap', 2000, () => gz(raw, { level: 4 })), 'no-store'); }
     case '/api/health': {
