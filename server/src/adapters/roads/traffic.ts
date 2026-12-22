@@ -47,11 +47,12 @@ export function tilesFor(z: number): [number, number][] {
   return out;
 }
 
-/** Whole-region speeds from TomTom vector flow tiles. ~20 tiles every 6 minutes stays inside the 200,000 free tile requests a month. */
+/** Whole-region speeds from TomTom vector flow tiles. Sydney's 32 tiles and Melbourne's 30 every 15 minutes come to
+ * about 185,000 in a 31-day month, so both cities fit one key's 200,000 free tile requests. */
 const ZOOM = 11;
 const tomtomFlow = defineAdapter({
   id: 'tomtom-flow',
-  intervalMs: 6 * 60e3,
+  intervalMs: 15 * 60e3,
   requires: ['TOMTOM_API_KEY'],
   async poll(ctx) {
     const key = ctx.secret('TOMTOM_API_KEY')!, now = Date.now(), lines: { l: Line; m: number }[] = []; let ok = 0, err: unknown;
@@ -67,7 +68,7 @@ const tomtomFlow = defineAdapter({
     ctx.setEntities([...new Map(lines.slice(0, 900).map(({ l }): [string, Entity] => {
       const path = thin(l.path, 40), c = middle(path), closed = l.props.road_closure === true || l.props.road_closure === 'true', ratio = closed ? 0 : Math.round(Number(l.props.traffic_level ?? 1) * 100) / 100;
       const id = 'tomtom-flow:' + hash([path[0], path.at(-1)].flat().map((v) => v!.toFixed(4)).join() + l.props.road_type);
-      return [id, { id, kind: 'roadsegment', source: 'tomtom-flow', basis: 'observed', label: String(l.props.road_type ?? 'Road'), lat: c[0], lon: c[1], t: now, expires: now + 25 * 60e3, props: { path, ratio, color: hue(ratio, closed), status: closed ? 'Closed' : `${Math.round(ratio * 100)}% of free-flow speed`, attribution: '© TomTom' } }];
+      return [id, { id, kind: 'roadsegment', source: 'tomtom-flow', basis: 'observed', label: String(l.props.road_type ?? 'Road'), lat: c[0], lon: c[1], t: now, expires: now + 40 * 60e3, props: { path, ratio, color: hue(ratio, closed), status: closed ? 'Closed' : `${Math.round(ratio * 100)}% of free-flow speed`, attribution: '© TomTom' } }];
     })).values()]);
   },
 });
@@ -75,7 +76,7 @@ const tomtomFlow = defineAdapter({
 const ICON: Record<number, [string, CityEvent['kind']]> = { 1: ['Crash', 'crash'], 2: ['Fog', 'traffic'], 3: ['Dangerous conditions', 'traffic'], 4: ['Heavy rain', 'traffic'], 5: ['Ice', 'traffic'], 6: ['Congestion', 'traffic'], 7: ['Lane closed', 'traffic'], 8: ['Road closed', 'road-closure'], 9: ['Road works', 'construction'], 10: ['High wind', 'traffic'], 11: ['Flooding', 'flood'], 14: ['Broken-down vehicle', 'traffic'] };
 const tomtomIncidents = defineAdapter({
   id: 'tomtom-incidents',
-  intervalMs: 20 * 60e3, // 2,500 free requests a month
+  intervalMs: 40 * 60e3, // two cities on one key make about 2,230 of the 2,500 free requests a month
   requires: ['TOMTOM_API_KEY'],
   async poll(ctx) {
     const fields = '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description},startTime,endTime,from,to,length,delay,roadNumbers,timeValidity,lastReportTime}}}', now = Date.now();
@@ -86,7 +87,7 @@ const tomtomIncidents = defineAdapter({
       const path = c.map(([lo, la]): P => [la, lo]), [lat, lon] = middle(path), [name, kind] = ICON[p.iconCategory] ?? ['Incident', 'traffic']; if (!inBounds(lat, lon)) continue;
       const mins = Math.round((p.delay ?? 0) / 60); if (p.iconCategory === 6 && mins < 3) continue;
       const road = (p.roadNumbers ?? []).join('/'), where = plain([p.from, p.to && p.to !== p.from ? 'to ' + p.to : ''].filter(Boolean).join(' '), 120);
-      out.push({ id: 'tomtom-incidents:' + p.id, kind, source: 'tomtom-incidents', basis: 'observed', title: plain(`${name}${road ? ' on ' + road : ''}${mins >= 2 ? `, about ${mins} min delay` : ''}`, 110), detail: plain([(p.events ?? []).map((e: any) => e.description).join(', '), where].filter(Boolean).join('. '), 300) || undefined, lat, lon, place: where || undefined, t: ts(p.lastReportTime) ?? ts(p.startTime) ?? now, start: ts(p.startTime), end: ts(p.endTime), severity: p.iconCategory === 8 || p.iconCategory === 1 ? (mins >= 10 ? 2 : 1) : mins >= 15 ? 2 : mins >= 6 ? 1 : 0, expires: now + HOUR, props: { delay: mins || undefined, path: path.length > 1 ? thin(path) : undefined, attribution: '© TomTom' } });
+      out.push({ id: 'tomtom-incidents:' + p.id, kind, source: 'tomtom-incidents', basis: 'observed', title: plain(`${name}${road ? ' on ' + road : ''}${mins >= 2 ? `, about ${mins} min delay` : ''}`, 110), detail: plain([(p.events ?? []).map((e: any) => e.description).join(', '), where].filter(Boolean).join('. '), 300) || undefined, lat, lon, place: where || undefined, t: ts(p.lastReportTime) ?? ts(p.startTime) ?? now, start: ts(p.startTime), end: ts(p.endTime), severity: p.iconCategory === 8 || p.iconCategory === 1 ? (mins >= 10 ? 2 : 1) : mins >= 15 ? 2 : mins >= 6 ? 1 : 0, expires: now + 1.5 * HOUR, props: { delay: mins || undefined, path: path.length > 1 ? thin(path) : undefined, attribution: '© TomTom' } });
     }
     ctx.setEvents(out.sort((a, b) => b.severity - a.severity).slice(0, 350));
   },

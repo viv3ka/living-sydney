@@ -190,7 +190,7 @@
     "coverage": "Global, including Melbourne",
     "auth": "free key",
     "pricing": "free tier",
-    "rateLimit": "200,000 free tile requests a month; adapter uses about 149,000",
+    "rateLimit": "200,000 free tile requests a month; adapter uses about 89,000, and Sydney and Melbourne together about 185,000",
     "updateFrequency": "minutes",
     "observedLatency": null,
     "license": "TomTom terms; attribution required; check caching limits before keeping history",
@@ -200,12 +200,12 @@
       "at": "2026-12-04",
       "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
     },
-    "limitations": "Replaces point flow-segment calls: pricing now gives 20,000 segment calls a month, about one poll of 40 points every 90 minutes, whereas tiles cover the whole network every 6 minutes. TomTom recommends Orbis for new integrations.",
+    "limitations": "Replaces point flow-segment calls: pricing now gives 20,000 segment calls a month, about one poll of 40 points every 90 minutes, whereas tiles cover the whole network every 15 minutes. TomTom recommends Orbis for new integrations.",
     "replaces": [
       "tomtom-flow"
     ],
     "match": "same-source",
-    "adapterWork": "none; the monthly tile budget must be re-checked for Melbourne’s box (similar area to Sydney’s before it grew west), and a second city on one key shares the free allowance"
+    "adapterWork": "none; the periods are set so that Sydney and Melbourne fit one key’s free allowance"
   },
   {
     "id": "tomtom-incidents",
@@ -218,7 +218,7 @@
     "coverage": "Global, including Melbourne",
     "auth": "free key",
     "pricing": "free tier",
-    "rateLimit": "2,500 free requests a month (docs.tomtom.com/pricing); adapter uses about 2,200",
+    "rateLimit": "2,500 free requests a month (docs.tomtom.com/pricing); adapter uses about 1,100, and Sydney and Melbourne together about 2,200",
     "updateFrequency": "1-2 min",
     "observedLatency": null,
     "license": "TomTom terms; attribution required",
@@ -228,12 +228,12 @@
       "at": "2026-12-04",
       "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
     },
-    "limitations": "Older guides quote 2,500 per day; current pricing is monthly, hence the 20-minute period.",
+    "limitations": "Older guides quote 2,500 per day; current pricing is monthly, hence the 40-minute period, which lets two cities share one key.",
     "replaces": [
       "tomtom-incidents"
     ],
     "match": "same-source",
-    "adapterWork": "none; one key shared by two cities halves each city’s share of the 2,500 free requests a month"
+    "adapterWork": "none; the period is set so that Sydney and Melbourne fit one key’s 2,500 free requests a month"
   },
   {
     "id": "tv-bluetooth-travel-time",

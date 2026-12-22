@@ -35,7 +35,7 @@
     "coverage": "Global incl. Sydney",
     "auth": "free key",
     "pricing": "free tier",
-    "rateLimit": "200,000 free tile requests a month; adapter uses about 149,000",
+    "rateLimit": "200,000 free tile requests a month; adapter uses about 95,000, and Sydney and Melbourne together about 185,000",
     "updateFrequency": "minutes",
     "observedLatency": "401 in ~0.3 s",
     "license": "TomTom terms; attribution required; check caching limits before keeping history",
@@ -45,7 +45,7 @@
       "at": "2026-12-03",
       "result": "HTTP 401 'missing valid authentication credentials' with Sydney bbox"
     },
-    "limitations": "Replaces point flow-segment calls: pricing now gives 20,000 segment calls a month, about one poll of 40 points every 90 minutes, whereas tiles cover the whole network every 6 minutes. TomTom recommends Orbis for new integrations.",
+    "limitations": "Replaces point flow-segment calls: pricing now gives 20,000 segment calls a month, about one poll of 40 points every 90 minutes, whereas tiles cover the whole network every 15 minutes. TomTom recommends Orbis for new integrations.",
     "adapter": "tomtom-flow",
     "activation": "TOMTOM_API_KEY (free, no card)"
   },
@@ -60,7 +60,7 @@
     "coverage": "Global incl. Sydney",
     "auth": "free key",
     "pricing": "free tier",
-    "rateLimit": "2,500 free requests a month (docs.tomtom.com/pricing); adapter uses about 2,200",
+    "rateLimit": "2,500 free requests a month (docs.tomtom.com/pricing); adapter uses about 1,100, and Sydney and Melbourne together about 2,200",
     "updateFrequency": "1-2 min",
     "observedLatency": "401 in ~0.3 s",
     "license": "TomTom terms; attribution required",
@@ -70,7 +70,7 @@
       "at": "2026-12-03",
       "result": "HTTP 401 'missing valid authentication credentials' with Sydney bbox"
     },
-    "limitations": "Older guides quote 2,500 per day; current pricing is monthly, hence the 20-minute period.",
+    "limitations": "Older guides quote 2,500 per day; current pricing is monthly, hence the 40-minute period, which lets two cities share one key.",
     "adapter": "tomtom-incidents",
     "activation": "TOMTOM_API_KEY"
   },
