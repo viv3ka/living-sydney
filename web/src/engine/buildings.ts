@@ -25,15 +25,21 @@ void main(){
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
   if(vA.w>14.5&&vA.w<18.5){
-    bool pane=vA.w>17.5; vec3 own=floor(vA.xyz+.5)/255., pe=own*uLamps*(pane?0.:vA.w>16.5?.04:vA.w>15.5?1.:mix(.3,.1,smoothstep(.3,.6,N.y)));   // floodlights are aimed at walls: a roof gets their spill
+    bool pane=vA.w>17.5; vec3 own=floor(vA.xyz+.5)/255., pe=own*uLamps*(pane?0.:vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.1,smoothstep(15.,75.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
     if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,N,vW,1.)+pe*1.15;
     // 18 is a window: the sky in its glass by day; at night a lamp behind most panes, each pane its own
     if(pane){ vec3 R=reflect(-V,N); float fr=.08+.8*pow(1.-max(dot(N,V),0.),4.); pc=mix(pc,sky(vec3(R.x,max(R.y,.02),R.z)),fr*.6*(1.-uPlain));
       // which rooms are lit drifts along the wall and up it, with no grid for a pane to straddle
-      float th=floor(atan(N.x,-N.z)*8.+.5)/8.; vec2 q=vec2(dot(vP.xz,vec2(cos(th),sin(th)))*.0013+th*.37,vP.y*.0016); float on=smoothstep(.34,.46,noise(q));
-      pc+=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5))*uLamps*(.07+.55*on); }
+      float th=floor(atan(N.x,-N.z)*8.+.5)/8.; vec2 q=vec2(dot(vP.xz,vec2(cos(th),sin(th)))*.0013+th*.37,vP.y*.0016);
+      // above the old town's roofs a pane is an office's, and keeps the hours of the offices below: after them about a third stays lit, in
+      // whole floors and parts of floors, some under cool white tubes, and from too far off to tell them apart their light is shared out over the wall
+      float late=smoothstep(15.,45.,vH)*(1.-smoothstep(6.,8.5,uHour)*(1.-smoothstep(17.5,21.5,uHour))); float on=smoothstep(.34,.46,noise(q));
+      vec3 lamp=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5));
+      if(late>0.){ float px=max(length(dFdx(vP)),length(dFdy(vP))), far=smoothstep(1.5,6.,px); vec2 fl=q*vec2(1.6,11.);
+        on=mix(on,mix(smoothstep(.54,.62,noise(fl+.37)),.27,far)*.8,late); lamp=mix(lamp,vec3(.84,.92,1.),late*mix(smoothstep(.5,.6,noise(fl*vec2(.5,1.)+.71)),.35,far)*.8); }
+      pc+=lamp*uLamps*(mix(.07,.015,late)+.55*on); }
     if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
@@ -68,7 +74,7 @@ void main(){
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3); alb=mix(alb,mix(gl,wall*.55,glass*.35),win*(.86));
       if(st!=5&&px<.45&&lod>.5) alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
-      float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
+      float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.2;
       bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
       float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
