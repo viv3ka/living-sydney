@@ -74,7 +74,7 @@
     ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (CC BY 4.0). Emergency warnings: © State of Victoria (", ["VicEmergency", "https://emergency.vic.gov.au/"],
     "). Fire danger ratings: ", ["Country Fire Authority", "https://www.cfa.vic.gov.au/"], " (CC BY 3.0 AU). Air and swimming water: © State Government of Victoria (",
     ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"], ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ",
-    ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ",
+    ["iNaturalist", "https://www.inaturalist.org/"], ", ", ["eBird", "https://ebird.org/australia"], " (the bird calendar, CC0) through the ", ["Atlas of Living Australia", "https://www.ala.org.au/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ",
     ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
     ". Ship details: ", ["Wikidata", "https://www.wikidata.org/"], ", Wikipedia (CC BY-SA 4.0) and Wikimedia Commons (photos credited with each). Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
