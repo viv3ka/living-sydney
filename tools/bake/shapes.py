@@ -6,7 +6,7 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from roadwidth import carriageway
 from rules import C
-import tunnels
+import codec, tunnels
 GEO, SHAPES, OUT = sys.argv[1:4]
 L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb')); rails = L['rail']; roads = [r for r in L['road'] if r[3] or r[4]]
 _h = gzip.open(OUT + '/height.bin.gz').read()
@@ -29,19 +29,9 @@ def _tile(tx, ty, memo={}):
     if (tx, ty) in memo: return memo[tx, ty]
     f = f'{OUT}/g/{tx}_{ty}.bin.gz'; memo[tx, ty] = None
     if not os.path.exists(f): return None
-    b = gzip.open(f).read()
-    if b[:4] != b'LBT2': return None
-    k = int.from_bytes(b[4:8], 'little'); s = json.loads(b[8:8 + k])['s']; o = 8 + k
-    if 'sp' not in s or 'si' not in s: return None
-    def i2(off, cnt, c):   # tools/bake/codec.py's byte planes of zigzag deltas, a column at a time
-        r = cnt // c; out = np.empty((r, c), 'i4')
-        for j in range(c):
-            lo = np.frombuffer(b, 'u1', r, o + off + j * 2 * r).astype('i4'); hi = np.frombuffer(b, 'u1', r, o + off + j * 2 * r + r).astype('i4'); z = lo | (hi << 8)
-            out[:, j] = np.cumsum((z >> 1) ^ -(z & 1)).astype('i2')
-        return out
-    def u(off, cnt, w):
-        z = sum(np.frombuffer(b, 'u1', cnt, o + off + q * cnt).astype('i8') << (8 * q) for q in range(w)); return np.cumsum((z >> 1) ^ -(z & 1)) & ((1 << (8 * w)) - 1)
-    off, cnt, t, c = s['sp']; P = i2(off, cnt, c) / 16; off, cnt, t, _ = s['si']; I = u(off, cnt, int(t[1])).reshape(-1, 3)
+    t = codec.structure(gzip.open(f).read())
+    if t is None: return None
+    P, I = t[0] / 16, t[1]
     V = np.column_stack([P[:, 0] + tx * TILE + TILE / 2, P[:, 2] * -1 + ty * TILE + TILE / 2, P[:, 1]])[I]   # (east, north, height) per corner
     d = (V[:, 1, 1] - V[:, 2, 1]) * (V[:, 0, 0] - V[:, 2, 0]) + (V[:, 2, 0] - V[:, 1, 0]) * (V[:, 0, 1] - V[:, 2, 1]); keep = np.abs(d) > 1e-3   # not the decks' upright sides
     V, d = V[keep], d[keep]; memo[tx, ty] = (V, d, V[:, :, 0].min(1), V[:, :, 0].max(1), V[:, :, 1].min(1), V[:, :, 1].max(1)); return memo[tx, ty]
