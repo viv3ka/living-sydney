@@ -1,0 +1,39 @@
+# A test city beside the live ones, built from whatever commit deploy/test/push.sh sends (docs/PERFORMANCE_PLAN.md).
+# It is its own compose project in its own folder, so the live cities keep the code they were deployed with; it joins their
+# network under the city's id, which is the name the live Caddy's route (deploy/caddy/<id>.caddy) proxies to.
+name: living-test-${CITY}
+services:
+  city:
+    build: { context: ../.., args: { CITY: "${CITY}" } }
+    image: living-test-${CITY}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: ${LIVE_DIR}/.env
+        required: false
+    environment:
+      CITY: ${CITY}
+      PORT: "8787"
+      HOST: 0.0.0.0
+      DATA_DIR: data
+      TRUST_PROXY: ${TRUST_PROXY:-proxy}
+      PUBLIC_URL: ${TEST_PUBLIC_URL}
+      # a test city spends none of the live cities' quota on keyed feeds
+      DISABLE_ADAPTERS: ${TEST_DISABLE_ADAPTERS:-^tfnsw}
+    read_only: true
+    tmpfs: ["/tmp:size=32m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 200
+    ulimits: { nofile: 16384 }
+    stop_grace_period: 15s
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    networks: { live: { aliases: ["${CITY}"] } }
+    volumes:
+      - data:/app/data
+      - ${TEST_DIR}/web/public/${CITY}:/app/web/public/${CITY}:ro
+networks:
+  live: { external: true, name: living-sydney_default }
+volumes:
+  data:

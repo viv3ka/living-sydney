@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 150" fill="none" stroke="#e9c98c" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" style="background:#171c22">
+<!-- Byron Bay from the sea, looking west: Wollumbin and the ranges on the left, the town's low roofs and Norfolk pines, Cape Byron and its lighthouse on the right.
+     The loading screen draws #line in gold, every path at once from its first point, over #sea (web/src/skyline.ts). -->
+<g id="line">
+  <!-- the ranges, with Wollumbin's peak -->
+  <path d="M0 122Q30 112 52 104L70 82 78 58 84 52 92 66 104 88Q130 104 160 108T214 122"/>
+  <!-- the town: low roofs and Norfolk Island pines -->
+  <path d="M214 122H226V114L234 108 242 114V122H256V112H274V122H286M298 122V84M290 116L298 108 306 116M291 106L298 99 305 106M293 96L298 90 303 96M320 122V94M313 117L320 110 327 117M314 107L320 101 326 107"/>
+  <path d="M286 122H340V115H362V122H378"/>
+  <!-- Cape Byron, rising to the lighthouse -->
+  <path d="M378 122Q420 112 452 86L470 74H482"/>
+  <path d="M482 74V50H480V46H483V40Q487 34 491 40V46H494V50H492V74M483 46H491"/>
+  <path d="M492 74H502Q520 84 532 104T560 128"/>
+</g>
+<path id="sea" stroke="#6fa3b866" d="M24 139q14-5 28 0t28 0M150 142q14-5 28 0t28 0 28 0M262 139q14-5 28 0t28 0M420 142q14-5 28 0t28 0 28 0"/>
+</svg>

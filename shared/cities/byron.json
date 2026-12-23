@@ -1,0 +1,260 @@
+{
+  "id": "byron",
+  "name": "Living Byron",
+  "place": "Byron Bay",
+  "region": "the Northern Rivers",
+  "regionWords": [
+    "Byron",
+    "Ballina",
+    "Lismore",
+    "Tweed",
+    "Mullumbimby",
+    "Northern Rivers",
+    "Wollumbin"
+  ],
+  "country": "AU",
+  "state": "New South Wales",
+  "stateCode": "AU-NSW",
+  "networks": {},
+  "center": {
+    "lat": -28.6437,
+    "lon": 153.612
+  },
+  "bounds": {
+    "south": -29.123,
+    "west": 153.068,
+    "north": -28.16,
+    "east": 153.72
+  },
+  "timeZone": "Australia/Sydney",
+  "locale": "en-AU",
+  "units": "metric",
+  "drive": "left",
+  "airport": {
+    "name": "Ballina Byron Gateway Airport",
+    "icao": "YBNA",
+    "lat": -28.8339,
+    "lon": 153.5625,
+    "elevationM": 2,
+    "runways": []
+  },
+  "radioGrid": "QG61",
+  "nemRegion": "NSW1",
+  "fireDistrict": "Far North Coast",
+  "blurb": "a test model for graphics performance, from the Queensland border south past Evans Head and west past Lismore.",
+  "searchHint": "Try “Cape Byron”, “Mullumbimby” or “beach”.",
+  "form": "City form is OpenStreetMap and Overture footprints and heights on NSW Spatial Services’ 5 m elevation model",
+  "credits": [
+    "City form: © ",
+    [
+      "OpenStreetMap contributors",
+      "https://www.openstreetmap.org/copyright"
+    ],
+    ", Overture Maps Foundation. Suburbs and ground: © State of New South Wales (",
+    [
+      "Spatial Services",
+      "https://www.spatial.nsw.gov.au/"
+    ],
+    ", CC BY 4.0). Aircraft: contains information from ",
+    [
+      "adsb.lol",
+      "https://adsb.lol/"
+    ],
+    ", made available here under the ",
+    [
+      "Open Database License",
+      "https://opendatacommons.org/licenses/odbl/1-0/"
+    ],
+    " (",
+    [
+      "how to get the data",
+      "api/license"
+    ],
+    "). Weather: ",
+    [
+      "Open-Meteo",
+      "https://open-meteo.com/"
+    ],
+    " (CC BY 4.0). Code: based on ",
+    [
+      "Living Boston",
+      "https://github.com/RealMithrandir/living-boston"
+    ],
+    " (MIT)."
+  ],
+  "buildingCredits": {
+    "official": null,
+    "other": "Footprint: OpenStreetMap and Overture. Height: OpenStreetMap or estimated. May predate recent construction"
+  },
+  "opening": {
+    "lat": -28.6437,
+    "lon": 153.612,
+    "dist": 4300,
+    "az": 20,
+    "tilt": 24
+  },
+  "views": [
+    {
+      "name": "Byron Bay",
+      "lat": -28.6437,
+      "lon": 153.612,
+      "dist": 3500,
+      "az": 20,
+      "tilt": 32
+    },
+    {
+      "name": "Cape Byron",
+      "lat": -28.6388,
+      "lon": 153.6363,
+      "dist": 1500,
+      "az": 250,
+      "tilt": 22
+    },
+    {
+      "name": "Whole region",
+      "lat": -28.6437,
+      "lon": 153.4,
+      "dist": 150000,
+      "az": 0,
+      "tilt": 55
+    },
+    {
+      "name": "Wollumbin",
+      "lat": -28.3972,
+      "lon": 153.2708,
+      "dist": 9000,
+      "az": 300,
+      "tilt": 20
+    },
+    {
+      "name": "Tweed Heads",
+      "lat": -28.179,
+      "lon": 153.542,
+      "dist": 4500,
+      "az": 340,
+      "tilt": 30
+    },
+    {
+      "name": "Murwillumbah",
+      "lat": -28.327,
+      "lon": 153.396,
+      "dist": 4000,
+      "az": 300,
+      "tilt": 28
+    },
+    {
+      "name": "Mullumbimby",
+      "lat": -28.553,
+      "lon": 153.499,
+      "dist": 3000,
+      "az": 290,
+      "tilt": 30
+    },
+    {
+      "name": "Lennox Head",
+      "lat": -28.795,
+      "lon": 153.593,
+      "dist": 3000,
+      "az": 200,
+      "tilt": 26
+    },
+    {
+      "name": "Ballina",
+      "lat": -28.866,
+      "lon": 153.565,
+      "dist": 5000,
+      "az": 0,
+      "tilt": 34
+    },
+    {
+      "name": "Lismore",
+      "lat": -28.809,
+      "lon": 153.278,
+      "dist": 5000,
+      "az": 0,
+      "tilt": 34
+    },
+    {
+      "name": "Nightcap Range",
+      "lat": -28.55,
+      "lon": 153.3,
+      "dist": 12000,
+      "az": 330,
+      "tilt": 22
+    },
+    {
+      "name": "Evans Head",
+      "lat": -29.115,
+      "lon": 153.43,
+      "dist": 4000,
+      "az": 0,
+      "tilt": 30
+    }
+  ],
+  "waters": [
+    {
+      "name": "Richmond River",
+      "lat": -28.87,
+      "lon": 153.54,
+      "hi": 14
+    },
+    {
+      "name": "Tweed River",
+      "lat": -28.23,
+      "lon": 153.53,
+      "hi": 14
+    },
+    {
+      "name": "Brunswick River",
+      "lat": -28.54,
+      "lon": 153.545,
+      "hi": 10
+    },
+    {
+      "name": "Lake Ainsworth",
+      "lat": -28.783,
+      "lon": 153.593,
+      "hi": 8
+    }
+  ],
+  "season": {
+    "note": "Sydney's grass curve and tree mix, borrowed for a test model.",
+    "grass": [
+      0.86,
+      0.84,
+      0.88,
+      0.93,
+      0.95,
+      0.94,
+      0.92,
+      0.91,
+      0.93,
+      0.95,
+      0.93,
+      0.89
+    ],
+    "mix": {
+      "any": {
+        "lophostemon-confertus": 2,
+        "melaleuca-quinquenervia": 2,
+        "tristaniopsis-laurina": 2,
+        "corymbia-maculata": 2,
+        "angophora-costata": 2
+      },
+      "park": {
+        "lophostemon-confertus": 2,
+        "melaleuca-quinquenervia": 2,
+        "tristaniopsis-laurina": 2,
+        "corymbia-maculata": 2,
+        "angophora-costata": 2,
+        "ficus-macrophylla": 1
+      },
+      "bush": {
+        "eucalyptus": 6,
+        "angophora-costata": 2,
+        "corymbia": 1,
+        "melaleuca": 1
+      }
+    }
+  }
+}
