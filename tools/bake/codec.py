@@ -24,12 +24,27 @@ def tile_lists(tiles):
     """meta.json's tile lists, each layer's tiles west to east and, within a column, south to north: the bake's pool lists
     them as they finish, so two bakes of the same inputs would otherwise list them in different orders."""
     return {k: sorted([int(x), int(y)] for x, y in v) for k, v in tiles.items()}
+def raw(b):
+    """The head and sections of a tile as bake.py writes it (LBT1), before main() below packs the city."""
+    if b[:4] != b'LBT1': raise ValueError(f'not a raw tile: {b[:4]}')
+    n = struct.unpack_from('<I', b, 4)[0]; h = json.loads(b[8:8 + n]); s = {}
+    for k, (o, c, t, w) in h.pop('s').items(): a = np.frombuffer(b, '<' + t, c, 8 + n + o); s[k] = a.reshape(-1, w) if w > 1 else a
+    return h, s
+def structure(b):
+    """A ground tile's bridges and viaducts as (points, triangles), from a tile raw or packed; None where it has none. The bake
+    lays its routes on them before it packs the tiles, and shapes.py run on a finished city finds them packed."""
+    if b[:4] == b'LBT1':
+        s = raw(b)[1]; return (s['sp'].astype('i4'), s['si'].astype('i8').reshape(-1, 3)) if 'sp' in s and 'si' in s else None
+    if b[:4] != b'LBT2': raise ValueError(f'not a tile: {b[:4]}')
+    k = int.from_bytes(b[4:8], 'little'); s = json.loads(b[8:8 + k])['s']; o = 8 + k
+    if 'sp' not in s or 'si' not in s: return None
+    def z(off, cnt, w): v = sum(np.frombuffer(b, 'u1', cnt, o + off + q * cnt).astype('i8') << (8 * q) for q in range(w)); return np.cumsum((v >> 1) ^ -(v & 1))
+    off, cnt, _, c = s['sp']; r = cnt // c; p = np.column_stack([z(off + j * 2 * r, r, 2).astype('i2') for j in range(c)]).astype('i4')
+    off, cnt, t, _ = s['si']; w = int(t[1]); return p, (z(off, cnt, w) & ((1 << (8 * w)) - 1)).reshape(-1, 3)
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] == b'LBT2': return 0
-    n = struct.unpack_from('<I', b, 4)[0]; h = json.loads(b[8:8 + n]); s = {}
-    for k, (o, c, t, w) in h.pop('s').items(): a = np.frombuffer(b, '<' + t, c, 8 + n + o); s[k] = a.reshape(-1, w) if w > 1 else a
-    write(f[:-3], h, s); return 1
+    write(f[:-3], *raw(b)); return 1
 if __name__ == '__main__':
     import sys, glob, os, hashlib; from multiprocessing import Pool
     C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
