@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { MPS_PER_KNOT, type AdapterContext } from '../../core/adapter.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
-import { ships } from './_ships.ts';
+import { ships, validImo } from './_ships.ts';
 
 /** Harbour, bays and the approaches (shared/cities/<id>.json `ocean.ships`): [south, west, north, east].
  *  Boston's was [42.0, -71.15, 42.68, -70.2]. A city that names no ocean has none, and its AIS feeds stop before they ask. */
@@ -50,6 +50,17 @@ export function shipClass(s: Static): { class: string; kindName: string } {
   return { class: /^(R\/?V|RV) /.test(n) ? 'research' : 'other', kindName: t >= 90 ? 'Vessel' : 'Vessel (type not reported)' };
 }
 
+/** The length to believe. A crew keys in its own boat's size, and some drop the decimal point: a yacht of 14.9 m says 149.
+ *  A valid IMO number vouches for a ship's size, and so do a naval, cargo or tanker type. Any other vessel is doubted when it claims
+ *  60 m and gives no beam, or is too slender for its beam. It is taken for a tenth of its claim if that makes a small boat, else its length is unknown. */
+export function saneLength(s: Static): number | undefined {
+  const L = s.length, B = s.beam, t = s.type ?? 0;
+  if (!L || L < 24 || validImo(s.imo) || (t >= 70 && t <= 89) || shipClass(s).class === 'navy') return L;
+  if (B ? L / B <= (t === 36 || t === 37 ? 8 : 12) : L < 60) return L;
+  const m = L / 10;
+  return m >= 4 && m < 24 && (!B || m / B >= 1.3) ? m : undefined;
+}
+
 /** Position + static → entity. Small private boats are shown, but neither named nor numbered. */
 export class Fleet {
   private salt: string;
@@ -74,7 +85,7 @@ export class Fleet {
     if (!/^[2-7]\d{8}$/.test(f.mmsi)) return; // ships only: no shore stations, aids, SAR aircraft or beacons
     const [s, w, n, e] = SEA;
     if (!(f.lat >= s && f.lat <= n && f.lon >= w && f.lon <= e)) return;
-    const st = this.statics.get(f.mmsi) ?? {}, c = shipClass(st);
+    const said = this.statics.get(f.mmsi) ?? {}, st: Static = { ...said, length: saneLength(said) }, c = shipClass(st);
     const priv = c.class !== 'police' && (c.class === 'pleasure' || c.class === 'sailing' || !st.type) && !((st.length ?? 0) >= 24);
     const still = f.nav === 1 || f.nav === 5 || (f.sog ?? 0) < 0.3, knots = f.sog != null && f.sog < 102 ? f.sog : undefined;
     const hdg = f.hdg != null && f.hdg < 360 ? f.hdg : f.cog != null && f.cog < 360 && (knots ?? 0) > 0.5 ? f.cog : undefined;

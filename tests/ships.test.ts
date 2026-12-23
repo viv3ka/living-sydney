@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { author, best, credit, facts, infoFor, match, norm, opening, Register, searches, shipKey, spacing, validImo, worth, type WdItem } from '../server/src/adapters/sea/_ships.ts';
-import { Fleet, SEA } from '../server/src/adapters/sea/_ais.ts';
+import { Fleet, saneLength, SEA } from '../server/src/adapters/sea/_ais.ts';
 import type { AdapterContext } from '../server/src/core/adapter.ts';
 
 /** A Wikidata claim as wbgetentities returns it. */
@@ -210,5 +210,17 @@ describe('the ship register', () => {
     expect(see('HMAS CANBERRA', 90).label).toBe('HMAS Canberra');
     expect(see('JS AKIZUKI').label).toBe('JS Akizuki');
     expect(see('SPIRIT OF THE NAVY', 35).props.type).toBe('Naval vessel');
+  });
+  it('doubts a length keyed in without its decimal point, and keeps every real ship its size', () => {
+    expect(saneLength({ type: 37, length: 149 })).toBe(14.9); // a yacht in a marina berth, drawn as long as a ship
+    expect(saneLength({ type: 36, length: 100, beam: 3 })).toBe(10);
+    expect(saneLength({ type: 50, length: 129, imo: 134381696 })).toBe(12.9); // not a valid IMO number
+    expect(saneLength({ type: 37, length: 650 })).toBeUndefined();
+    expect(saneLength({ type: 37, length: 66, beam: 7 })).toBeUndefined();
+    for (const x of [{ type: 60, length: 330, imo: 9584712 }, { type: 60, length: 60, beam: 17 }, { type: 37, length: 44, beam: 7 }, { type: 71, length: 260 }, { type: 35, length: 118 }, { type: 60, length: 42 }, { type: 37, length: 9 }, {}])
+      expect(saneLength(x)).toBe((x as { length?: number }).length);
+    const [s, w, n, e] = SEA, fleet = new Fleet('test', ctx()); fleet.learn('503000778', { name: 'QUIET TWO', type: 37, length: 149 });
+    const boat = fleet.entity({ mmsi: '503000778', lat: (s + n) / 2, lon: (w + e) / 2, t: Date.now() });
+    expect(boat?.props.length).toBe(14.9); expect(boat?.label).toBe('Pleasure craft'); expect(boat?.props.mmsi).toBeUndefined(); // small again, so not named
   });
 });
