@@ -33,7 +33,7 @@ def _tile(tx, ty, memo={}):
     if t is None: return None
     P, I = t[0] / 16, t[1]
     V = np.column_stack([P[:, 0] + tx * TILE + TILE / 2, P[:, 2] * -1 + ty * TILE + TILE / 2, P[:, 1]])[I]   # (east, north, height) per corner
-    d = (V[:, 1, 1] - V[:, 2, 1]) * (V[:, 0, 0] - V[:, 2, 0]) + (V[:, 2, 0] - V[:, 1, 0]) * (V[:, 0, 1] - V[:, 2, 1]); keep = np.abs(d) > 1e-3   # not the decks' upright sides
+    d = (V[:, 1, 1] - V[:, 2, 1]) * (V[:, 0, 0] - V[:, 2, 0]) + (V[:, 2, 0] - V[:, 1, 0]) * (V[:, 0, 1] - V[:, 2, 1]); keep = d > 1e-3   # what faces up: not a deck's sides, nor its underside, which a route coming up from below is nearer to
     V, d = V[keep], d[keep]; memo[tx, ty] = (V, d, V[:, :, 0].min(1), V[:, :, 0].max(1), V[:, :, 1].min(1), V[:, :, 1].max(1)); return memo[tx, ty]
 def decks_at(x, n):
     """The heights of every deck drawn over (east, north), as the client's deck() finds the top one."""
