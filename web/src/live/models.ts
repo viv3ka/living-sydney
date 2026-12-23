@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import { SEL_DROP, SEL_FRAG, maskMaterial } from '../engine/select.ts';
+import { GLASS, UNDER } from './depth.ts';
 
 /** Procedural miniatures. Forward is -Z, origin on the ground at the centre, metres.
  *  Vertex colour alpha = how much the instance livery tints that part; `glow`: 0 none, 1 cabin windows, 2 headlamp, 3 tail, 4/5 red/green nav, 6 strobe, 7 deck lights */
@@ -743,20 +744,22 @@ const FS = COMMON_FRAG + /* glsl */ `varying vec3 vW; varying vec3 vN; varying v
 void main(){ vec3 N=normalize(vN); vec3 alb=mix(vC.rgb,vC.rgb*vT,vC.a); float g=floor(vG+.5); vec3 c=lit(alb,N,vW,mix(.7,1.,N.y*.5+.5)); vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,N); c+=sky(vec3(R.x,abs(R.y),R.z))*(g==1.?.28:.05)*pow(1.-max(dot(N,V),0.),2.)+uSunCol*pow(max(dot(R,uSunDir),0.),40.)*.12;
   c+=vT*vC.a*.10*(uSkyCol+.05); float L=uLamps; if(g==1.) c+=vec3(1.,.80,.50)*L*1.35; else if(g==7.) c+=vec3(1.,.78,.48)*L*1.5; else if(g==2.) c+=vec3(1.,.95,.82)*(L*7.+.25); else if(g==3.) c+=vec3(1.,.05,.02)*(L*3.+.1); else if(g==4.) c+=vec3(1.,.05,.04)*(L*6.+.3); else if(g==5.) c+=vec3(.1,1.,.3)*(L*5.+.3); else if(g==6.){ float s=smoothstep(.9,1.,sin(uTime*5.+vS.x*40.)); c+=vec3(1.,.9,.85)*s*(L*14.+2.); }
   c+=alb*L*.10*vC.a*vT; c+=(vec3(1.,.90,.62)*.9+c*.25)*vS.y*pow(1.-max(dot(N,V),0.),2.2);
-  if(uGhost>.5){ float f=pow(1.-max(dot(N,V),0.),1.4); gl_FragColor=vec4(vT*(.40+.7*f)*(1.+uLamps*.35+uXray*1.4),(.26+.4*f)*(1.+uXray)); return; }
+  if(uGhost>.5){ float f=pow(1.-max(dot(N,V),0.),1.4); gl_FragColor=vec4(vT*(.40+.7*f)*(1.+uLamps*.35+uXray*1.4),(.2+.32*f)*(1.+uXray*1.6)); return; }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),uFaint>.5?vS.z:1.); }`;
 export const vehicleMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 }, uFaint: { value: 0 } }, vertexShader: VS, fragmentShader: FS });
-export const ghostMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 1 }, uFaint: { value: 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending });
+export const ghostMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 1 }, uFaint: { value: 0 } }, vertexShader: VS, fragmentShader: FS, ...GLASS });
 /** A vehicle drawn see-through, as solid as its instance's state says (its third part): behind what stands in front of it, unlike
  *  a ghost, and casting no shadow. A bus racing to catch up with where it really is (fleet.ts drive()) is drawn so. */
 export const faintMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 }, uFaint: { value: 1 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.NormalBlending });
-/** How a batch draws its vehicles: solid; a ghost, underground and seen through everything; or faint, see-through in place. */
+/** How a batch draws its vehicles: solid; a ghost, underground and seen through the ground but not through what stands on it (depth.ts); or faint, see-through in place. */
 export type Look = 'solid' | 'ghost' | 'faint';
 /* the selected vehicle alone, for the selection mask (select.ts): the fleet marks it in its instance's state (sel 1; 0.6 is a hover) */
 const SEL_VS = `attribute vec2 iState; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; if(iState.y<.95) ${SEL_DROP} }`;
 export const vehicleSel = maskMaterial({ vertexShader: SEL_VS, fragmentShader: SEL_FRAG + 'void main(){ selOut(false); }' });
-/** one underground, drawn over everything */
-export const ghostSel = maskMaterial({ vertexShader: SEL_VS, fragmentShader: SEL_FRAG + 'void main(){ selOut(true); }' });
+/** one underground: as near as the ground it is seen through, where the line from the eye to it goes in, so that what hides that
+ *  hides its outline; in the underground view, drawn over everything */
+export const ghostSel = maskMaterial({ uniforms: { uHeight: U.uHeight, uHeightBox: U.uHeightBox, uXray: U.uXray }, vertexShader: SEL_VS.replace('void main(){', 'varying vec3 vW; void main(){').replace('gl_Position=', 'vW=w.xyz; gl_Position='), fragmentShader: SEL_FRAG + `varying vec3 vW; uniform sampler2D uHeight; uniform vec4 uHeightBox; uniform float uXray;
+void main(){ if(uXray>.5){ selOut(true); return; } vec3 d=cameraPosition-vW; float t=0.; if(d.y>1.) for(int i=0;i<4;i++) t=clamp((texture2D(uHeight,(vW.xz+d.xz*t-uHeightBox.xy)/uHeightBox.zw).r-vW.y)/d.y,0.,.98); gl_FragColor=vec4(1.,64./(selLz(gl_FragCoord.z)*(1.-t)),0.,1.); }` });
 export const vehicleDepth = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'void main(){}', colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
 
 /** One GPU-instanced batch per miniature. */
@@ -765,7 +768,7 @@ export class Batch {
   constructor(private geo: THREE.BufferGeometry, private look: Look, private parent: THREE.Group, private reg: (o: THREE.Object3D, old: THREE.Object3D | null) => void, cap = 32) { this.cap = cap; this.mesh = null!; this.tint = null!; this.state = null!; this.make(); }
   private make() {
     const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'col', 'glow']) g.setAttribute(k, this.geo.getAttribute(k)); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); this.state = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); g.setAttribute('iTint', this.tint); g.setAttribute('iState', this.state);
-    const m = new THREE.InstancedMesh(g, this.look === 'ghost' ? ghostMat : this.look === 'faint' ? faintMat : vehicleMat, this.cap); m.frustumCulled = false; m.renderOrder = this.look === 'ghost' ? 40 : this.look === 'faint' ? 30 : 10; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.depth = vehicleDepth; m.matrixAutoUpdate = false; const old = this.mesh; if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array as Float32Array); this.parent.remove(this.mesh); this.mesh.dispose(); this.mesh.visible = false; } this.mesh = m; this.parent.add(m); /* the outgrown mesh leaves the shadow pass too, or it casts its last frame's vehicles there for good */ if (this.look === 'solid') this.reg(m, old);
+    const m = new THREE.InstancedMesh(g, this.look === 'ghost' ? ghostMat : this.look === 'faint' ? faintMat : vehicleMat, this.cap); m.frustumCulled = false; m.renderOrder = this.look === 'ghost' ? UNDER.train[0] : this.look === 'faint' ? 30 : 10; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.depth = vehicleDepth; m.matrixAutoUpdate = false; const old = this.mesh; if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array as Float32Array); this.parent.remove(this.mesh); this.mesh.dispose(); this.mesh.visible = false; } this.mesh = m; this.parent.add(m); /* the outgrown mesh leaves the shadow pass too, or it casts its last frame's vehicles there for good */ if (this.look === 'solid') this.reg(m, old);
   }
   /** whether the selected vehicle was among those drawn last */
   held = false; private selN = 0;

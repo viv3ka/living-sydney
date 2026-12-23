@@ -69,7 +69,7 @@ export class Post {
             out to where it is .07, so its width is set by the blur and a twig narrower than that is drawn as a stroke of it */}
       float band=0., ink=0.; if(sel>0.){ vec2 sN=texture2D(sn,vUv).rg, sW=texture2D(sw,vUv).rg; float bn=sN.r, bw=sW.r, fw=max(fwidth(bn),.004), in_=smoothstep(.45,.75,bn);
         band=smoothstep(.07-fw,.07+fw,bn)*(1.-smoothstep(.62-fw,.62+fw,bn))*sel; float halo=bw*(1.-in_)*sel;
-        if(band+halo>0.){
+        if(band+halo+in_>0.){
           ${'' /* hidden where the scene is nearer than the thing. The ground before a thing's foot is nearer than its foot by as
                 much as the ground falls away per pixel times the pixels the band reaches from the edge, so that much is let pass;
                 the slope is taken on the gentler side, so that an edge in the depth does not count as one */}
