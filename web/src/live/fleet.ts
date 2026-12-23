@@ -7,9 +7,14 @@ import { Batch, MODELS, boxModel, cruiseModel, ghostSel, navyModel, tankerModel,
 import { DepthLines, GLASS, UNDER, depthMark } from './depth.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
+import { flag } from '../engine/flags.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
-import { LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
+import { LANE_SPAN, LANE_STEP, LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
 
+/** The fleet's switches (docs/performance/C-cpu.md). */
+const LEAN = flag('fleetLean', true, 'the fleet moved and drawn by the same sums with the repeated work kept: a lane not known is not looked for again until its ground loads, a line is walked from where the vehicle was, a trail out of view is not written');
+const CULL = LEAN ? Math.max(1, Math.round(flag('fleetCull', 8, 'a vehicle out of view is moved every this many frames, by all the time since; 1 moves every one every frame', 1))) : 1;
+const FAR = LEAN ? Math.max(1, Math.round(flag('fleetFar', 1, 'a vehicle in view that moves less than half a pixel in this many frames is moved only that often; 1 is off. Not the same picture', 1))) : 1;
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
 const AGAINST = 600;
 /** Whether a bus can run `ds` metres along its line between two places `chord` metres apart, `sec` seconds apart: no more than
@@ -35,6 +40,15 @@ export class Path {
     s = Math.min(this.len, Math.max(0, s)); let a = 0, b = this.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.s[m] <= s) a = m; else b = m; }
     const L = this.s[b] - this.s[a] || 1, t = (s - this.s[a]) / L, p = this.p, i = a * 4, j = b * 4; o.x = p[i] + (p[j] - p[i]) * t; o.z = p[i + 1] + (p[j + 1] - p[i + 1]) * t; o.y = p[i + 2] < 0 && p[i + 2] === -1 ? -1 : p[j + 2] === -1 ? -1 : p[i + 2] + (p[j + 2] - p[i + 2]) * t; o.tx = (p[j] - p[i]) / L; o.tz = (p[j + 1] - p[i + 1]) / L; o.u = t < 0.5 ? p[i + 3] : p[j + 3]; return o;
   }
+  /** at(), looking first at point `i` of the line and walking from there, for a vehicle that was there a frame ago: the point the
+   *  place found follows, which at() would have found by halving. */
+  from(i: number, s: number, o: { x: number; y: number; z: number; tx: number; tz: number; u: number }): number {
+    s = Math.min(this.len, Math.max(0, s)); const S = this.s, e = this.n - 2, p = this.p; let a = i > e ? e : i; if (a < 0) a = 0;
+    if (a < e && S[a + 1] <= s) { let k = 0; while (a < e && S[a + 1] <= s && ++k < 12) a++; if (a < e && S[a + 1] <= s) { let b = e + 1; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } } }
+    else if (a > 0 && S[a] > s) { let k = 0; while (a > 0 && S[a] > s && ++k < 12) a--; if (a > 0 && S[a] > s) { let b = a; a = 0; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } } }
+    const L = S[a + 1] - S[a] || 1, t = (s - S[a]) / L, q = a * 4, j = q + 4; o.x = p[q] + (p[j] - p[q]) * t; o.z = p[q + 1] + (p[j + 1] - p[q + 1]) * t; o.y = p[q + 2] === -1 || p[j + 2] === -1 ? -1 : p[q + 2] + (p[j + 2] - p[q + 2]) * t; o.tx = (p[j] - p[q]) / L; o.tz = (p[j + 1] - p[q + 1]) / L; o.u = t < 0.5 ? p[q + 3] : p[j + 3]; return a;
+  }
+  /** whether any ground under it has been found loaded by its lanes' search (Fleet.lane) */ seen = false;
   /** The nearest place along the line to (x, z), and how far off it that is: nearer `hint` along it where the line passes by more
    *  than once, and, given a way (wx, wz) to go, on a pass that runs that way. A bus line that goes up a street to its terminus and
    *  back down it passes the same places twice, a few metres apart and kilometres along; matched to the wrong pass, a bus was sent
@@ -49,7 +63,13 @@ export interface Track { e: Entity; kind: EntityKind; x: number; y: number; z: n
   /** its lane where it is: metres left of its line to the kerb lane's middle, its lanes' spacing, how many run its way, and when last known */ kerb: number; lw: number; nl: number; roadAt: number;
   /** where traffic puts it (arrange()): metres in from the kerb lane; metres back along its heading, drawn and aimed at; stopped since (its fix's time), or 0 */ inward: number; back: number; backT: number; stopAt: number;
   /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()) */ alpha: number;
-  /** standing, the way along the road under it that it faces (standWay()), or null; and when that was last read */ along: [number, number] | null; alongAt: number }
+  /** standing, the way along the road under it that it faces (standWay()), or null; and when that was last read */ along: [number, number] | null; alongAt: number;
+  /** what style() works out for it once a fix: its length and pixels for scaleOf(), whether it flies, moves by its own speed (DR), drives on roads, follows a drawn rail route, and is moved every frame whether in view or not (it leaves a trail) */ len: number; px: number; air: boolean; dr: boolean; road: boolean; rl: boolean; every: boolean;
+  /** the fleet's time (Fleet.total) it was last moved at; its turn among the frames; the point of its line it follows; metres a second it runs between its fixes */ tot: number; turn: number; ci: number; vel: number; /** a fix has come since it was last moved, and may have set it down elsewhere */ due: boolean;
+  /** the stretch of its line no lane is known on, as first and last of LaneLine's places, and the city's count of tiles built when that was found */ no0: number; no1: number; noAt: number; noP: Path | null; noS: number;
+  /** its trail's bounds: x, z and y, least and most */ tb: Float64Array | null }
+/** Vehicles taken on so far: each new one's turn is the next. */
+let turns = 0;
 /** The kinds that drive on the roads, in the lane by the left kerb (drive()). */
 const DRIVE = new Set<EntityKind>(['bus', 'shuttle']);
 /** A bus reporting less than this speed, metres a second, is standing (at a stop, mostly). */
@@ -72,7 +92,7 @@ const AIRLINE: [RegExp, string][] = [[/^JBU/, '#1b4f9c'], [/^DAL|^EDV/, '#a3132f
 
 export class Fleet {
   tracks = new Map<string, Track>(); rail: Record<string, RailRoute> = {}; bus: Record<string, Path[]> = {}; private busNo: Record<string, Path[]> = {}; private road: RoadHit = { d: 0, gx: 0, gz: 0, w: 0, lanes: 0, oneway: false, mat: 0, y: 0 }; private laneAt: LaneAt = { kerb: 0, lw: 0, nl: 0 };
-  private ground: Ground = { loaded: (x, z) => this.en.city.groundLoaded(x, z), height: (x, z) => this.en.city.height(x, z), road: (x, z, y, out, reach) => this.en.city.road(x, z, y, out, reach) }; private trafficAt = 0; private streets = new Map<number, Path[]>(); group = new THREE.Group(); private batch = new Map<string, Batch>(); hidden = new Set<string>(); selected: string | null = null; hover: string | null = null; trails = true; xray = 0; playback = 1; lines: THREE.Group = new THREE.Group(); private dots: THREE.Points; private dotN = 0; private trailMesh: THREE.LineSegments; private wake: THREE.InstancedMesh; private wakeN = 0; private drops = new DepthLines(); private dropC = new THREE.Color(); visible: Track[] = []; show: (t: Track) => boolean = () => true; stationsY = new Map<string, number>();
+  private ground: Ground = { loaded: (x, z) => (LEAN ? this.loaded(x, z) && (this.saw = true) : this.en.city.groundLoaded(x, z)), height: (x, z) => this.en.city.height(x, z), road: (x, z, y, out, reach) => this.en.city.road(x, z, y, out, reach) }; private trafficAt = 0; private streets = new Map<number, Path[]>(); group = new THREE.Group(); private batch = new Map<string, Batch>(); hidden = new Set<string>(); selected: string | null = null; hover: string | null = null; trails = true; xray = 0; playback = 1; lines: THREE.Group = new THREE.Group(); private dots: THREE.Points; private dotN = 0; private trailMesh: THREE.LineSegments; private wake: THREE.InstancedMesh; private wakeN = 0; private drops = new DepthLines(); private dropC = new THREE.Color(); visible: Track[] = []; show: (t: Track) => boolean = () => true; stationsY = new Map<string, number>();
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(); private o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 }; private F = { x: 0, y: 0, z: 0 }; private B = { x: 0, y: 0, z: 0 };
   constructor(private en: Engine) {
     this.group.matrixAutoUpdate = false; en.scene.add(this.group); const N = 3000, g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['col', 4]] as const) { const a = new THREE.BufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
@@ -94,7 +114,7 @@ export class Fleet {
     const runs = (l: Path, on: (i: number) => boolean) => { for (let i = 0; i < l.n; i++) if (on(i)) { let j = i; while (j + 1 < l.n && on(j + 1)) j++; this.unDecked.push([l, i, j]); i = j; } };
     for (const r of Object.values(this.rail)) if (r.type !== 'ferry') for (const l of r.lines) runs(l, (i) => l.p[i * 4 + 3] === 2);
     for (const ls of Object.values(this.bus)) for (const l of ls) runs(l, (i) => l.p[i * 4 + 2] !== -1);
-    this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
+    this.buildLines(); for (const t of this.tracks.values()) { this.sort(t); this.snap(t, t.x1, t.z1); t.due = true; } this.deckBuilt = -1;
   }
   /** A route's run of points on a bridge or viaduct stands on the deck drawn there. The bake lifts them by LiDAR's height
    *  above the ground, and in a city without LiDAR (Sydney) leaves them on the ground while it draws the decks at guessed
@@ -102,13 +122,15 @@ export class Fleet {
    *  loaded, each of its points below the deck drawn there rises to it: the lowest deck drawn at it, or a few metres to either
    *  side (a timetable's shape strays from the mapped track); the lowest, so a road deck crossing over the line does not lift
    *  it. A point with no deck found takes the height between its run's neighbours that have one. */
-  private unDecked: [Path, number, number][] = []; private deckSweep = 0; private deckedAt = 0; private decked = false;
+  private unDecked: [Path, number, number][] = []; private deckSweep = 0; private deckedAt = 0; private decked = false; private deckBuilt = -1;
   private liftDecks(now: number) {
     if (!this.unDecked.length || now - this.deckSweep < 250) { if (this.decked && now - this.deckedAt > 1500) { this.decked = false; this.deckedAt = now; this.buildLines(); } return; }
     this.deckSweep = now; const city = this.en.city; let budget = 300;
+    // with no tile built since a sweep that reached the end, no more of the runs' ground has loaded
+    if (LEAN) { if (city.built === this.deckBuilt) return; this.deckBuilt = city.built; }
     for (let r = 0; r < this.unDecked.length && budget > 0; r++) {
       const [l, i0, i1] = this.unDecked[r], p = l.p; let ready = true;
-      for (let i = i0; i <= i1 && ready; i++) ready = city.groundLoaded(p[i * 4], p[i * 4 + 1]);
+      for (let i = i0; i <= i1 && ready; i++) ready = LEAN ? this.loaded(p[i * 4], p[i * 4 + 1]) : city.groundLoaded(p[i * 4], p[i * 4 + 1]);
       if (!ready) continue;
       this.unDecked[r--] = this.unDecked[this.unDecked.length - 1]; this.unDecked.pop(); budget -= i1 - i0 + 1;
       const ys: (number | null)[] = [];
@@ -124,6 +146,7 @@ export class Fleet {
         if (y !== null && y > p[i * 4 + 2] + 1) { p[i * 4 + 2] = y + 0.25; this.decked = true; }
       }
     }
+    if (budget <= 0) this.deckBuilt = -1;
   }
   /** Route ribbons: quiet on the surface, dashed and seen through the ground where they run underground (depth.ts). */
   private buildLines() {
@@ -135,8 +158,8 @@ export class Fleet {
   }
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
-    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1, along: null, alongAt: 0 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
-    t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
+    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1, along: null, alongAt: 0, len: 1, px: 1, air: false, dr: false, road: false, rl: false, every: true, tot: this.total, turn: turns++, ci: 0, vel: 0, due: true, no0: 1, no1: 0, noAt: -1, noP: null, noS: 0, tb: null }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
+    if (CULL > 1 || FAR > 1) this.fresh(t); t.due = true; t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
     // on a new line it starts from where it is drawn, matched to the pass of the line its fix is on, the way it goes
@@ -148,6 +171,7 @@ export class Fleet {
     if (!t.path && DRIVE.has(t.kind) && !this.borrow(t, ox, oz, x, z, e.heading)) this.glide(t, ox, oz, x, z, e);
     // on a new line, it starts from where it is drawn, and takes up the new line's lane from there
     if (DRIVE.has(t.kind) && t.path && t.path !== op) { const o = t.path.at(t.s0, this.o), sg = t.sgn; t.lat = Math.max(-15, Math.min(15, (t.x - o.x) * o.tz * sg - (t.z - o.z) * o.tx * sg)); }
+    t.vel = (Math.max(t.path ? Math.abs(t.s1 - t.s0) : 0, Math.hypot(x - ox, z - oz)) / t.T) * 1000;
     this.ownWay(t); this.hold(t); if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = t.bx = x; t.z = t.z0 = t.bz = z; }
   }
   /** A vehicle's direction of travel: the feed's direction_id, or else -1. */
@@ -278,7 +302,7 @@ export class Fleet {
   private traffic(now: number) {
     if (now - this.trafficAt < 200) return; this.trafficAt = now; const cars: Car[] = [], of: Track[] = [];
     for (const t of this.tracks.values()) {
-      if (!DRIVE.has(t.kind)) continue;
+      if (!DRIVE.has(t.kind)) continue; if (t.nl && t.tot !== this.total) this.fresh(t);
       if (!t.nl || now - t.roadAt > 3000) { t.inward = 0; t.backT = 0; continue; }
       const h = (t.hd * Math.PI) / 180; cars.push({ x: t.bx, z: t.bz, dx: Math.sin(h), dz: -Math.cos(h), kerb: t.kerb, lw: t.lw, nl: t.nl, len: MODELS[t.model].len, stopAt: t.stopAt, inward: 0, back: 0 }); of.push(t);
     }
@@ -291,7 +315,12 @@ export class Fleet {
       // Melbourne: Metro Trains and V/Line run single-deck trains; its trams are a kind of their own
       case 'suburban': case 'intercity': t.model = vic ? 'metro' : 'doubledeck'; c ||= '#F6891F'; break; case 'tram': t.model = 'tram'; c ||= '#78BE20'; break; case 'metro': t.model = 'metro'; c ||= '#168388'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = p.body === 'articulated' ? 'artic' : p.body === 'double-decker' ? 'decker' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': if (nsw) { t.model = p.fleet === 'Emerald' && EMERALD_2.has(String(p.vehicle)) ? 'emerald2' : SF_CLASS[String(p.fleet)] ?? (p.fleet ? 'sferry' : 'ferry'); c ||= '#00774B'; } else { t.model = 'ferry'; c = '#2f86a6'; } break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
       case 'vessel': t.model = typeof p.model === 'string' && MODELS[p.model] ? p.model : p.class === 'navy' ? navyModel(t.e.label, p.mmsi, p.length) : /^james craig$/i.test(t.e.label) ? 'barque' : p.class === 'police' ? ((Number(p.length) || 19) < 13 ? 'policeboat' : 'police') : p.class === 'cruise' ? cruiseModel(t.e.label) : p.class === 'container' ? boxModel(t.e.label, p.length) : p.class === 'tanker' ? tankerModel(t.e.label, p.length) : ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', navy: '#9ea4a6', museum: '#868e89', sailing: '#e8dcc0', fishing: '#3d7d78', police: '#1e3c9c' } as any)[String(p.class)] ?? '#56707f'; break; }
-    if (c) t.color.set(c);
+    if (c) t.color.set(c); this.sort(t);
+  }
+  /** What of a vehicle's kind, model and route each frame asks, kept on it. */
+  private sort(t: Track) {
+    t.air = t.kind === 'aircraft' || t.kind === 'helicopter'; t.dr = DR.has(t.kind); t.road = DRIVE.has(t.kind); t.rl = !!this.rail[String(t.e.props.route)]; t.every = t.dr || t.kind === 'ferry';
+    t.len = t.kind === 'vessel' ? Math.max(8, Number(t.e.props.length) || 20) : MODELS[t.model].len; t.px = this.pxOf(t);
   }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }
   clear() { this.tracks.clear(); }
@@ -299,7 +328,10 @@ export class Fleet {
   private b(k: string, look: Look) { const key = k + (look === 'ghost' ? '!' : look === 'faint' ? '~' : ''); let b = this.batch.get(key); if (!b) this.batch.set(key, (b = new Batch(MODELS[k].geo, look, this.group, (o, old) => { const c = this.en.casters, i = old ? c.indexOf(old) : -1; if (i >= 0) c[i] = o; else c.push(o); }))); return b; }
   /** visual exaggeration so miniatures stay legible as the view widens */
   scaleOf(t: Track, mpp: number): number { const L = t.kind === 'vessel' ? Math.max(8, Number(t.e.props.length) || 20) : MODELS[t.model].len, air = t.kind === 'aircraft' || t.kind === 'helicopter'; const px = air ? (t.model === 'ga' || t.model === 'heli' ? 14 : 22) : t.kind === 'ferry' ? 20 : t.kind === 'vessel' ? 15 : t.kind === 'bus' || t.kind === 'shuttle' ? 9.5 : t.kind === 'commuter' || t.kind === 'amtrak' || t.kind === 'suburban' || t.kind === 'intercity' ? 11 : 10; return Math.max(1, Math.min((px * mpp) / L, air ? 46 : 16)); }
-  update(now: number, dt: number, skew: number) {
+  private pxOf(t: Track): number { const air = t.kind === 'aircraft' || t.kind === 'helicopter'; return air ? (t.model === 'ga' || t.model === 'heli' ? 14 : 22) : t.kind === 'ferry' ? 20 : t.kind === 'vessel' ? 15 : t.kind === 'bus' || t.kind === 'shuttle' ? 9.5 : t.kind === 'commuter' || t.kind === 'amtrak' || t.kind === 'suburban' || t.kind === 'intercity' ? 11 : 10; }
+  private scale(t: Track, mpp: number): number { return Math.max(1, Math.min((t.px * mpp) / t.len, t.air ? 46 : 16)); }
+  /** update() as it was before the switches above: every vehicle, every frame. */
+  private updateOld(now: number, dt: number, skew: number) {
     const mpp = this.en.mpp, city = this.en.city, o = this.o, fr = this.en.frustum, sph = new THREE.Sphere(); this.visible.length = 0; this.dotN = 0; this.wakeN = 0; const dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), srv = Date.now() + skew, tide = U.uTide.value;
     const tp = this.trailMesh.geometry.getAttribute('position') as THREE.BufferAttribute, tc = this.trailMesh.geometry.getAttribute('col') as THREE.BufferAttribute; let tn = 0;
     this.liftDecks(now); this.traffic(now);
@@ -326,6 +358,111 @@ export class Fleet {
     }
     this.drops.flush(this.en.post.css); for (const b of this.batch.values()) b.flush(); for (const a of [dp, dc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.dotN * a.itemSize); a.needsUpdate = this.dotN > 0; } this.dots.geometry.setDrawRange(0, this.dotN); this.dots.visible = this.dotN > 0; for (const a of [tp, tc]) { a.clearUpdateRanges(); a.addUpdateRange(0, tn * a.itemSize); a.needsUpdate = tn > 0; } this.trailMesh.geometry.setDrawRange(0, tn); this.trailMesh.visible = tn > 0; this.wake.count = this.wakeN; this.wake.visible = this.wakeN > 0; this.wake.instanceMatrix.needsUpdate = this.wakeN > 0;
   }
+  // ------------------------------------------------------------------------------------------ the frame, by the same sums
+  /** Seconds of frames so far, and the last frame's time: a vehicle out of view is moved by the seconds since it last was. */
+  private total = 0; private frameN = 0; private lastNow = 0; private lastSrv = 0; private saw = false;
+  /** the view's six planes, and whether each square kilometre's ground has loaded, asked once a frame */
+  private pl = new Float64Array(24); private kms = new Map<number, boolean>();
+  private loaded(x: number, z: number): boolean {
+    const k = Math.floor(x / 1000) * 100003 + Math.floor(-z / 1000); let v = this.kms.get(k); if (v === undefined) this.kms.set(k, (v = this.en.city.groundLoaded(x, z))); return v;
+  }
+  private inView(x: number, y: number, z: number, r: number): boolean { const P = this.pl; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -r) return false; return true; }
+  /** 1 - exp(-dt k): how far a value that closes on its aim at rate k goes in dt. One frame's worth is worked out once. */
+  private eDt = -1; private ePb = 1; private e4 = 0; private e25 = 0; private e7 = 0; private e3 = 0; private e16 = 0; private e2 = 0; private e12 = 0;
+  private rates(dt: number) { if (dt === this.eDt && this.playback === this.ePb) return; this.eDt = dt; this.ePb = this.playback; this.e4 = 1 - Math.exp(-dt * 4); this.e25 = 1 - Math.exp(-dt * 2.5); this.e7 = 1 - Math.exp(-dt * 7); this.e3 = 1 - Math.exp(-dt * 3); this.e16 = 1 - Math.exp(-dt * (this.playback !== 1 ? 5 : 1.6)); this.e2 = 1 - Math.exp(-dt * 2); this.e12 = 1 - Math.exp(-dt * 1.2); }
+  /** Moves a vehicle left where it was for some frames to where the last frame would have had it. */
+  private fresh(t: Track) { const dt = this.total - t.tot; if (dt > 0) { this.advance(t, this.lastNow, dt, this.scale(t, this.en.mpp)); t.fade = this.show(t) ? Math.min(1, t.fade + dt * 1.5) : t.fade; } }
+  /** The kerb lane at s along its line, as LaneLine.at gives it; no search where none can be found. A search finds nothing on
+   *  ground that has not loaded, and was made again for each of a line's places near the vehicle every frame: over a whole
+   *  city, where all but a few buses are on such ground, it was most of the fleet's time. */
+  private lane(t: Track, p: Path, s: number): boolean {
+    const n = Math.floor(p.len / LANE_STEP), c = s / LANE_STEP, w = LANE_SPAN / LANE_STEP, a = Math.max(0, Math.ceil(c - w)), b = Math.min(n, Math.floor(c + w)), built = this.en.city.built;
+    if (t.noP === p && t.noS === t.sgn && t.no0 === a && t.no1 === b && t.noAt === built) return false;
+    // a line none of whose ground was ever found loaded has no lane known: one look at the ground about the vehicle settles it
+    let hit = false;
+    if (p.seen || this.near(p, a, b)) { this.saw = false; hit = (p.lanes ??= new LaneLine(p, this.ground)).at(s, t.sgn, this.laneAt); if (this.saw) p.seen = true; }
+    if (hit) t.noP = null; else { t.noP = p; t.noS = t.sgn; t.no0 = a; t.no1 = b; t.noAt = built; } return hit;
+  }
+  /** Whether the ground under any of a line's places from a to b has loaded. */
+  private near(p: Path, a: number, b: number): boolean { const o = this.F2; let i = 0; for (let k = a; k <= b; k++) { i = p.from(k === a ? Math.floor((k / Math.max(1, p.len / LANE_STEP)) * p.n) : i, Math.min(k * LANE_STEP, p.len), o); if (this.loaded(o.x, o.z)) return true; } return false; }
+  private F2 = { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 };
+  /** Where a vehicle is at `now`, dt seconds after it was last moved: what each kind does is said where updateOld() and drive() do it. */
+  private advance(t: Track, now: number, dt: number, sc: number) {
+    this.rates(dt); t.tot = this.total; t.due = false; const k = Math.min(1, (now - t.t0) / t.T), city = this.en.city, o = this.o, p = t.path;
+    if (t.dr) {
+      const age = Math.min(25, Math.max(0, (this.playback !== 1 ? 0 : (this.lastSrv - t.lastFix) / 1000))), tx = t.x1 + t.vx * age, tz = t.z1 + t.vz * age, e = this.e16; if (Math.hypot(tx - t.x, tz - t.z) > 6000) { t.x = tx; t.z = tz; } if (this.playback !== 1) { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; } else { t.x += t.vx * dt; t.z += t.vz * dt; t.x += (tx - t.x) * e; t.z += (tz - t.z) * e; }
+      const hd = t.e.heading ?? t.hd, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e2; this.bank = Math.max(-0.4, Math.min(0.4, dh * 0.03));
+      if (t.kind === 'vessel') t.y = U.uTide.value + Math.sin(now * 0.001 + t.seed * 9) * 0.12; else { const alt = t.y1 === -2 ? -2 : t.y1 + t.vy * age, g = Math.max(0, city.height(t.x, t.z)), ty = alt === -2 ? g + 0.1 : Math.max(g + 0.1, skyY(alt)); t.y += (ty - t.y) * this.e12; this.pitch = alt === -2 ? 0 : Math.max(-0.12, Math.min(0.25, t.vy * 0.016)); if (alt === -2) this.bank = 0; }
+    } else if (p && t.road) {
+      t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); t.bx = o.x; t.bz = o.z;
+      const run = k < 1 && this.playback > 0 ? Math.abs(t.s1 - t.s0) / (t.T / 1000) / this.playback : 0; t.alpha += (faintness(run, t.e.speed ?? 0) - t.alpha) * this.e4;
+      const e = this.e25; t.back += (t.backT - t.back) * e; const s = Math.max(0, Math.min(p.len, t.s - t.sgn * t.back)); if (t.back) p.from(t.ci, s, o);
+      if (this.lane(t, p, s)) { const L = this.laneAt; t.kerb = L.kerb; t.lw = L.lw; t.nl = L.nl; t.roadAt = now; } else { const b = p.kerbAt(s); t.kerb = p.temp ? 0 : b < 0 ? 1.8 : b; t.nl = 0; }
+      t.latT = t.kerb - t.inward; t.lat += (t.latT - t.lat) * e;
+      const kl = (sc > 1 ? Math.max(t.lat, 1.4 * sc) : t.lat) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : o.y; t.u = o.u;
+      let wx = o.tx * t.sgn, wz = o.tz * t.sgn; if (!t.stopAt) t.along = null; else { if (now - t.alongAt > 1000) { t.alongAt = now; t.along = this.standWay(t.x, t.z, wx, wz); } if (t.along) { wx = t.along[0]; wz = t.along[1]; } }
+      const hd = Math.atan2(wx, -wz) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e7; return;
+    } else if (p) {
+      t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); const kl = this.keepLeft(t, sc) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? U.uTide.value : o.y; t.u = o.u; const hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e7; t.bx = t.x; t.bz = t.z;
+    } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? U.uTide.value : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd), dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e3; t.bx = t.x; t.bz = t.z; }
+  }
+  private pitch = 0; private bank = 0; /** the point of the line the train being drawn was last looked up at */ private ck = 0;
+  /** A vehicle's trail: a point laid now and then, and all of it written for this frame unless it lies wholly out of view. */
+  private trail(t: Track, now: number, px: number, pz: number, sc: number, tn: number, tp: Float32Array, tc: Float32Array): number {
+    const air = t.air, up = air ? 2 * sc : 0.8, cap = air ? 110 : 90;
+    if (now - t.tt > (air ? 700 : 2500) / Math.max(1, this.playback)) {
+      t.tt = now; const j = ((t.ti + cap - 1) % cap) * 3;
+      if (Math.hypot(px - t.x, pz - t.z) < 3000 && (t.tn === 0 || Math.hypot(t.trail[j] - t.x, t.trail[j + 2] - t.z) > (air ? 18 : 5))) {
+        if (!t.trail.length) t.trail = new Float32Array(cap * 3); const T = t.trail, q = t.ti * 3; T[q] = t.x; T[q + 1] = t.y + up; T[q + 2] = t.z; t.ti = (t.ti + 1) % cap; t.tn = Math.min(cap, t.tn + 1);
+        const B = (t.tb ??= new Float64Array(6)); B[0] = B[2] = B[4] = Infinity; B[1] = B[3] = B[5] = -Infinity; for (let i = 0; i < t.tn; i++) { const x = T[i * 3], y = T[i * 3 + 1], z = T[i * 3 + 2]; if (x < B[0]) B[0] = x; if (x > B[1]) B[1] = x; if (y < B[2]) B[2] = y; if (y > B[3]) B[3] = y; if (z < B[4]) B[4] = z; if (z > B[5]) B[5] = z; }
+      }
+    }
+    const L = t.tn, B = t.tb; if (L < 2 || !B || (air && t.e.props.onGround)) return tn;
+    let lx = t.x, ly = t.y + up, lz = t.z; const x0 = Math.min(B[0], lx), x1 = Math.max(B[1], lx), y0 = Math.min(B[2], ly), y1 = Math.max(B[3], ly), z0 = Math.min(B[4], lz), z1 = Math.max(B[5], lz), P = this.pl;
+    for (let i = 0; i < 24; i += 4) if (P[i] * (P[i] > 0 ? x1 : x0) + P[i + 1] * (P[i + 1] > 0 ? y1 : y0) + P[i + 2] * (P[i + 2] > 0 ? z1 : z0) + P[i + 3] < -1) return tn;
+    const T = t.trail, w = (t.e.id === this.selected ? 0.95 : 0.42) * t.fade; let j = ((t.ti - 1 + cap) % cap) * 3;
+    for (let i = 1; i <= L && tn < 39990; i++) {
+      const jx = T[j], jy = T[j + 1], jz = T[j + 2], a = (1 - i / (L + 1)) ** 1.5 * w, ex = lx - jx, ez = lz - jz;
+      if (ex * ex + ez * ez < 2500 * 2500) { const q = tn * 3, c = tn * 4; tp[q] = lx; tp[q + 1] = ly; tp[q + 2] = lz; tp[q + 3] = jx; tp[q + 4] = jy; tp[q + 5] = jz; tc[c] = tc[c + 1] = tc[c + 4] = tc[c + 5] = 0.95; tc[c + 2] = tc[c + 6] = 0.92; tc[c + 3] = a; tc[c + 7] = a * 0.95; tn += 2; }
+      lx = jx; ly = jy; lz = jz; j -= 3; if (j < 0) j = (cap - 1) * 3;
+    }
+    return tn;
+  }
+  update(now: number, dt: number, skew: number) {
+    if (!LEAN) return this.updateOld(now, dt, skew);
+    const mpp = this.en.mpp, tide = U.uTide.value, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, DP = dp.array as Float32Array, DC = dc.array as Float32Array;
+    const tp = this.trailMesh.geometry.getAttribute('position') as THREE.BufferAttribute, tc = this.trailMesh.geometry.getAttribute('col') as THREE.BufferAttribute, TP = tp.array as Float32Array, TC = tc.array as Float32Array; let tn = 0;
+    this.visible.length = 0; this.dotN = 0; this.wakeN = 0; this.kms.clear(); this.en.frustum.planes.forEach((p, i) => { const P = this.pl; P[i * 4] = p.normal.x; P[i * 4 + 1] = p.normal.y; P[i * 4 + 2] = p.normal.z; P[i * 4 + 3] = p.constant; });
+    this.liftDecks(now); this.traffic(now); this.total += dt; this.frameN++; this.lastNow = now; this.lastSrv = Date.now() + skew;
+    const over = this.xray ? 1 : 0; this.drops.mesh.renderOrder = UNDER.drop[over]; for (const [k, b] of this.batch) if (k.endsWith('!')) b.mesh.renderOrder = UNDER.train[over];
+    for (const m of this.lines.children as THREE.Mesh[]) { (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = mpp; if (m.userData.under) m.renderOrder = UNDER.line[over]; }
+    const eye = this.en.rig.cam.position, perM = 1 / U.uPx.value;
+    for (const t of this.tracks.values()) {
+      const sc = this.scale(t, mpp), L = MODELS[t.model].len, held = t.e.id === this.selected;
+      // out of view where it last was, with room for how far it has run since: left there until its turn. Moved less than half a pixel by its next turn: likewise, if asked
+      if (!t.every && !held && !t.due) {
+        const since = this.total - t.tot;
+        if (CULL > 1 && (this.frameN + t.turn) % CULL && !this.inView(t.x, t.y, t.z, L * sc * 6 + 60 + t.vel * since * 1.2)) continue;
+        if (FAR > 1 && t.fade >= 1 && (this.frameN + t.turn) % FAR && t.vel * dt * FAR * perM < 0.5 * Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z)) { this.pitch = this.bank = 0; this.draw(t, sc, L, mpp, dotA, DP, DC, tide, now); continue; }
+      }
+      const px = t.x, pz = t.z; this.pitch = this.bank = 0; this.advance(t, now, this.total - t.tot, sc);
+      // whether its layer is on matters to one out of view only while it is fading in, or leaves a trail
+      const seen = this.inView(t.x, t.y, t.z, L * sc * 6); if (!seen && !t.every && t.fade >= 1) continue;
+      if (!this.show(t)) continue; t.fade = Math.min(1, t.fade + this.eDt * 1.5);
+      if (this.trails && t.every) tn = this.trail(t, now, px, pz, sc, tn, TP, TC);
+      if (seen) this.draw(t, sc, L, mpp, dotA, DP, DC, tide, now, true);
+    }
+    this.drops.flush(this.en.post.css); for (const b of this.batch.values()) b.flush(); for (const a of [dp, dc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.dotN * a.itemSize); a.needsUpdate = this.dotN > 0; } this.dots.geometry.setDrawRange(0, this.dotN); this.dots.visible = this.dotN > 0; for (const a of [tp, tc]) { a.clearUpdateRanges(); a.addUpdateRange(0, tn * a.itemSize); a.needsUpdate = tn > 0; } this.trailMesh.geometry.setDrawRange(0, tn); this.trailMesh.visible = tn > 0; this.wake.count = this.wakeN; this.wake.visible = this.wakeN > 0; if (this.wakeN) { this.wake.instanceMatrix.clearUpdateRanges(); this.wake.instanceMatrix.addUpdateRange(0, this.wakeN * 16); this.wake.instanceMatrix.needsUpdate = true; }
+  }
+  /** A vehicle in view, put in its batch, with its dot and its wake. `sure`: known to be in view and shown. */
+  private draw(t: Track, sc: number, L: number, mpp: number, dotA: number, DP: Float32Array, DC: Float32Array, tide: number, now: number, sure = false) {
+    if (!sure && (!this.inView(t.x, t.y, t.z, L * sc * 6) || !this.show(t))) return;
+    this.visible.push(t); const sel = t.e.id === this.selected ? 1 : t.e.id === this.hover ? 0.6 : 0, ghost = t.u === 1, sail = t.kind === 'vessel';
+    if (dotA > 0.01 && !t.air && this.dotN < 3000) { const i = this.dotN++, q = i * 3, c = i * 4; DP[q] = t.x; DP[q + 1] = t.y + 4 * sc; DP[q + 2] = t.z; DC[c] = t.color.r; DC[c + 1] = t.color.g; DC[c + 2] = t.color.b; DC[c + 3] = dotA * t.fade * t.alpha * (t.kind === 'bus' ? 0.75 : 1) * (ghost ? 0.6 : 1); }
+    if (t.path && t.rl && t.kind !== 'ferry' && t.kind !== 'silverline') this.consist(t, sc, sel, ghost);
+    else { const sx = sail ? (t.len / L) * sc : sc; this.E.set(this.pitch, (-t.hd * Math.PI) / 180, -this.bank); this.Q.setFromEuler(this.E); this.V.set(t.x, t.y, t.z); this.S.setScalar(sx * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(t.model, ghost ? 'ghost' : t.alpha < 0.97 ? 'faint' : 'solid').add(this.M, t.color, t.seed, sel, t.alpha); }
+    if ((sail || t.kind === 'ferry') && this.wakeN < 128) { const v = t.kind === 'ferry' ? (t.path ? Math.abs(t.s1 - t.s0) / (t.T / 1000) : Math.hypot(t.x1 - t.x0, t.z1 - t.z0) / (t.T / 1000)) : t.speed; if (v > 1) { const W = L * sc * (sail ? t.len / L : 1); this.E.set(0, (-t.hd * Math.PI) / 180, 0); this.Q.setFromEuler(this.E); this.V.set(t.x, tide + 0.25, t.z); this.S.set(W * 1.5, 1, W * Math.min(6, 1.5 + v * 0.45)); this.M.compose(this.V, this.Q, this.S); this.wake.setMatrixAt(this.wakeN++, this.M); } }
+  }
   /** Multi-car trains bend along the track. */
   private consist(t: Track, sc: number, sel: number, ghost: boolean) {
     const p = t.path!, o = this.o, k = t.kind, r = t.e.props.route, kl = this.keepLeft(t, sc) * t.sgn, raw = Number(t.e.props.cars) || 0;
@@ -333,10 +470,10 @@ export class Fleet {
     const cars = k === 'subway' ? Math.max(raw || 1, r === 'Blue' || r === 'Red' || r === 'Orange' ? 6 : 1) : k === 'lightrail' ? Math.min(2, Math.max(raw || 1, /Citadis/.test(String(t.e.props.fleet ?? '')) ? 2 : 1)) : k === 'metro' ? raw || 6 : k === 'tram' ? 1 : k === 'suburban' || k === 'intercity' ? raw || (t.e.source.startsWith('tv-') ? (k === 'suburban' ? 6 : 3) : 8) : 6, shown = sc > 3 ? Math.min(cars, t.kind === 'lightrail' ? 2 : 4) : cars, M = t.kind === 'commuter' || t.kind === 'amtrak' ? 'coach' : t.model, step = (MODELS[M].len + 0.8) * sc;
     // each car hangs between its two ends on the track (kept left as keepLeft says), so where the track bends or jogs the cars bend with it and stay coupled:
     // one turned to the track's heading at its middle stuck out across a short jog, apart from the cars before and after it
-    const half = (MODELS[M].len * sc) / 2, F = this.F, B = this.B, sl = t.sgn;
+    const half = (MODELS[M].len * sc) / 2, F = this.F, B = this.B, sl = t.sgn; this.ck = t.ci;
     for (let i = 0; i < shown; i++) {
       const s = t.s - sl * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); this.trackAt(p, s + sl * half, kl, F); this.trackAt(p, s - sl * half, kl, B);
-      const dx = F.x - B.x, dy = F.y - B.y, dz = F.z - B.z, h = Math.hypot(dx, dz); p.at(s, o);
+      const dx = F.x - B.x, dy = F.y - B.y, dz = F.z - B.z, h = Math.hypot(dx, dz); if (LEAN) this.ck = p.from(this.ck, s, o); else p.at(s, o);
       this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : 'solid').add(this.M, t.color, t.seed, sel);
       if (ghost || o.u === 1) this.depth(t, sc, F, B, i === 0, i === shown - 1);
     }
@@ -354,7 +491,7 @@ export class Fleet {
     if (last) this.drops.add(B.x - nx, gb, B.z - nz, ab * 0.6, B.x + nx, gb, B.z + nz, ab * 0.6, c, 1);
   }
   /** A point on a track, kl metres to its left, carried straight on past either end. */
-  private trackAt(p: Path, s: number, kl: number, out: { x: number; y: number; z: number }) { const o = p.at(s, this.o), over = s < 0 ? s : s > p.len ? s - p.len : 0; out.x = o.x + o.tx * over + o.tz * kl; out.y = o.y; out.z = o.z + o.tz * over - o.tx * kl; }
+  private trackAt(p: Path, s: number, kl: number, out: { x: number; y: number; z: number }) { const o = this.o; if (LEAN) this.ck = p.from(this.ck, s, o); else p.at(s, o); const over = s < 0 ? s : s > p.len ? s - p.len : 0; out.x = o.x + o.tx * over + o.tz * kl; out.y = o.y; out.z = o.z + o.tz * over - o.tx * kl; }
   /** The batches the selected vehicle was drawn in, for the selection mask (select.ts); their mask materials keep only it. */
   mask(): MaskList { const out: MaskList = []; if (this.selected) for (const [k, b] of this.batch) if (b.held && b.mesh.visible) out.push([b.mesh, k.endsWith('!') ? ghostSel : vehicleSel]); return out; }
   /** nearest visible thing to a screen point */
