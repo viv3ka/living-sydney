@@ -9,6 +9,7 @@ import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
 import { Pools } from './engine/pools.ts';
 import { Live } from './live/store.ts';
+import { Sound } from './live/sound.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
@@ -32,6 +33,7 @@ function fallback(why: string, retry: boolean): never {
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
 if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', true);
 const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } };
+const sound = new Sound(() => pref('birdsong', true)); // from the start, so a touch while the city loads counts
 const canvas = document.getElementById('city') as HTMLCanvasElement;
 let en!: Engine;
 try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : 'The live city needs WebGL 2, which this browser does not offer. Here is a short film of it.', e instanceof SoftwareOnly); }
@@ -90,13 +92,13 @@ let skyT = 0; function sky(dt: number) {
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
 // birds calling from the trees near the view (live/birdsong.ts), loaded once a view first comes close; `sun` is the sky's own
-let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } if (birdsong) birdsong.enabled = v; } };
+let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } v ? sound.wake() : sound.settle(); } };
 function sing() {
   if (birdsong) return birdsong.update(); if (singing || en.rig.pose.dist > 1500) return; singing = true;
   void Promise.all([import('./live/birdsong.ts'), import('./ui/calendar.ts'), import('../../shared/nature/calendar/chosen.ts'), import('../../shared/nature/birdsong/songs.json')]).then(([B, C, cal, songs]) => {
     if (!cal.default) return; const birds = C.curves(cal.default as Parameters<typeof C.curves>[0]), v = new THREE.Vector3();
     const about = () => en.city.treesAbout(en.rig.focus.x, en.rig.focus.z, B.RADIUS);
-    birdsong = new B.Birdsong(pref('birdsong', true), () => ({ trees: fleet.xray ? 0 : about().n, dist: en.rig.pose.dist, sun, morning: hourIn(clock.lightTime()) < 12, rain: weather.rain }),
+    birdsong = new B.Birdsong(sound, () => ({ trees: fleet.xray ? 0 : about().n, dist: en.rig.pose.dist, sun, morning: hourIn(clock.lightTime()) < 12, rain: weather.rain }),
       (s) => B.choir(birds, songs.default as import('./live/birdsong.ts').Songs, C.weekAt(clock.seasonAt ?? clock.now(), CITY.timeZone), s),
       () => { const t = about().tree; return t && { x: t.x, z: t.z, pan: v.set(t.x, t.y, t.z).project(en.rig.cam).x, away: Math.min(1, Math.hypot(t.x - en.rig.focus.x, t.z - en.rig.focus.z) / B.RADIUS) }; });
     (window as any).lb.birdsong = birdsong;
