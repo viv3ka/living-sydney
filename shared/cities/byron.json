@@ -75,7 +75,17 @@
       "Open-Meteo",
       "https://open-meteo.com/"
     ],
-    " (CC BY 4.0). Code: based on ",
+    " (CC BY 4.0). Birds: ",
+    [
+      "eBird",
+      "https://ebird.org/australia"
+    ],
+    " (the bird calendar, CC0) through the ",
+    [
+      "Atlas of Living Australia",
+      "https://www.ala.org.au/"
+    ],
+    ". Code: based on ",
     [
       "Living Boston",
       "https://github.com/RealMithrandir/living-boston"
