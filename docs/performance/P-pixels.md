@@ -65,8 +65,9 @@ the reflection every second frame. `frame` is measured separately, so it is not 
 | `invalidate` | **off** | tells the GPU not to keep multisampled depth or the reflection's depth, nor fetch back what a full-screen pass covers | as the control | none found here: -0.10 ms in one run, +0.07 in another. Meant for phones' tile memory; try `?perf=invalidate` on one |
 | `oneTri` | **off** | one triangle in place of two for each pass | **differs**: 0.8 to 1% of pixels, by up to 4 levels | none found |
 
-Checked at the opening and wide views, 13:00 and 21:00, on high, low and mini; also `triPass` and `invalidate` with a building
-selected by day and at night and in wireframe mode, and the depth read under the pointer. "As the control" means no more pixels
+`triPass`, `depthShadow` and `invalidate` were checked at the opening and wide views, 13:00 and 21:00, on high, low and mini
+(not medium); `skipZero` on high and mini and `keepSize` on high, at the opening view; `triPass` and `invalidate` with a building selected
+ by day and at night and in wireframe mode, and the depth read under the pointer. "As the control" means no more pixels
 differ than between two drawings with nothing changed (exactly 0 at the wide view by day).
 
 ## What did not help
