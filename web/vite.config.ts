@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pageTable } from './src/engine/trait-table.ts';
 import { skyline } from './src/skyline.ts';
@@ -20,7 +21,12 @@ const calendar = join(root, '../shared/nature/calendar'), birdsong = join(root, 
 const inCalendar = new Set<string>(existsSync(join(calendar, id + '.json')) ? JSON.parse(readFileSync(join(calendar, id + '.json'), 'utf8')).species.map((s: { species: string }) => s.species) : []);
 const songs: Record<string, { file: string }> = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(birdsong, 'songs.json'), 'utf8')) as Record<string, { file: string }>).filter(([k]) => inCalendar.has(k)));
 const traits = join(root, '../shared/nature/trees.json');
+// The commit the page is built from, for the benchmark's report: git's, with a + when tracked files differ from it, or, where
+// there is no git (the Docker build), the COMMIT environment variable.
+const git = (...a: string[]) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+let commit = process.env.COMMIT || 'unknown'; try { commit = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--untracked-files=no') ? '+' : ''); } catch { /* no git here */ }
 export default defineConfig({
+  define: { __COMMIT__: JSON.stringify(commit) },
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
   // at a domain's root or under a path such as /living/sydney/ behind a proxy that strips it. tests/city.test.ts keeps it so.

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile, stat as fileStat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -66,7 +66,7 @@ setInterval(() => limiter.prune(), 60000);
 const streams = new Streams(store, +(process.env.MAX_CLIENTS ?? 400), +(process.env.MAX_STREAMS_PER_IP ?? 8));
 const tally = { req: 0, limited: 0, err: 0 };
 /** [tokens per second, burst] per visitor. Sized so an enthusiastic person never notices. */
-const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], corrections: [0.5, 20] } as const;
+const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], corrections: [0.5, 20], bench: [0.05, 6] } as const;
 const allow = (k: string, c: keyof typeof LIMITS) => limiter.take(c + k, LIMITS[c][0], LIMITS[c][1]);
 const tooMany = (res: ServerResponse, s = 10) => { tally.limited++; res.writeHead(429, { 'retry-after': String(s), 'cache-control': 'no-store', 'content-type': 'application/json' }).end('{"error":"slow down"}'); };
 setInterval(() => { const ok = runners.filter((r) => r.health.state === 'ok').length; console.log(`status viewers=${streams.size} peak=${streams.peak} sources=${ok}/${runners.filter((r) => r.health.state !== 'dormant').length} entities=${store.entities.size} events=${store.events.size} req=${tally.req} limited=${tally.limited} err=${tally.err} streamMB=${(streams.sent / 1e6).toFixed(1)} rss=${Math.round(process.memoryUsage().rss / 1e6)}MB`); tally.req = tally.limited = tally.err = 0; streams.sent = 0; streams.peak = streams.size; }, 10 * 60e3);
@@ -136,6 +136,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
     if (req.method === 'POST' && !allow(key, 'corrections')) return tooMany(res);
     return corrections.handle(req, res, u);
   }
+  if (P === '/api/bench') return bench(req, res, key);
   const license = licenseLink(P); if (license) res.setHeader('link', license);
   switch (u.pathname) {
     case '/api/license': res.writeHead(200, { ...SECURITY, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }).end(licenseNotice(CITY.name, process.env.AIRCRAFT_PROVIDER, FRAME_HOURS)); return;
@@ -187,6 +188,23 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   send(req, res, { error: 'not found' }, 404);
 }
 
+// Reports of the benchmark (web/src/engine/bench.ts), kept only where BENCH=on: a line of JSON each in bench.jsonl, until that is full.
+const BENCH = process.env.BENCH === 'on', BENCH_FILE = join(DATA, 'bench.jsonl'), BENCH_BODY = 16e3, BENCH_MAX = 4e6;
+async function bench(req: IncomingMessage, res: ServerResponse, key: string) {
+  if (!BENCH) return send(req, res, { error: 'not found' }, 404);
+  const size = await fileStat(BENCH_FILE).then((s) => s.size, () => 0);
+  if (req.method !== 'POST') { res.writeHead(200, { ...SECURITY, 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' }).end(size ? await readFile(BENCH_FILE) : ''); return; }
+  if (!allow(key, 'bench')) return tooMany(res, 20);
+  // as corrections do, so that no page on another site can write here
+  if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) return send(req, res, { error: 'send application/json' }, 415);
+  if (Number(req.headers['content-length'] ?? 0) > BENCH_BODY) { req.resume(); return send(req, res, { error: 'too large' }, 413); }
+  const parts: Buffer[] = []; let n = 0; for await (const c of req) { n += (c as Buffer).length; if (n > BENCH_BODY) { res.writeHead(413, { connection: 'close' }).end(); return; } parts.push(c as Buffer); }
+  let sent: any; try { sent = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return send(req, res, { error: 'not JSON' }, 400); }
+  if (sent?.v !== 1 || !Array.isArray(sent.stops) || !sent.load || typeof sent.load !== 'object') return send(req, res, { error: 'not a report' }, 400);
+  if (size + n > BENCH_MAX) return send(req, res, { error: 'full' }, 507);
+  await appendFile(BENCH_FILE, JSON.stringify({ received: new Date().toISOString(), ...sent }) + '\n'); send(req, res, { ok: true });
+}
+
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);
 const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(200, { ...SECURITY, 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(b.length), 'cache-control': cache }); res.end(b); };
 
@@ -219,8 +237,8 @@ function allowedImage(url: string) {
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
-  // everything is read-only but corrections, when they are open
-  const writes = corrections !== null && req.method === 'POST' && u.pathname === '/api/corrections';
+  // everything is read-only but corrections, when they are open, and the benchmark's reports, where they are kept
+  const writes = req.method === 'POST' && ((corrections !== null && u.pathname === '/api/corrections') || (BENCH && u.pathname === '/api/bench'));
   if (req.method !== 'GET' && req.method !== 'HEAD' && !writes) { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
