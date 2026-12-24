@@ -36,7 +36,7 @@ While loading, up to the first complete view:
 | Sydney, 2,000 | 654, 245 | 1,681, 288 |
 | Sydney, 8,000 | 627, 236 | 1,989, 331 |
 
-At Sydney's opening and "Greater Sydney" one frame in twenty still takes 20 ms or more after. That cost has not been traced.
+At Sydney's opening and "Greater Sydney" one frame in twenty still took 20 ms or more after. The second piece, at the end, is about those.
 
 ## The profile by section
 
@@ -172,17 +172,70 @@ At 8,000 vehicles it takes the fleet from 5.0 ms to 2.8 at Sydney's opening and 
 People's shared textures come in pages of 10 MB, and the tile budget does not count a page's empty part. In Sydney 55 tiles took
 four pages, 40 MB, where their own textures took about 32 MB.
 
-## Outside these files
+## Second piece: the slow frames
 
-Each is small, and draws the same picture.
+On top of `067020d`. `node tools/dev/cpu.mjs slow <address> fleet=2000 over=12` watches the benchmark's flight and says which
+sections its frames over 12 ms were spent on. In Sydney they were:
 
-1. **`tiles.ts`**: hand three.js only the visible tile meshes, as `People.choose` does. It visits 1,350 to 1,750 a frame, most
-   hidden. `City.update` also allocates about 350 KB a frame, some of it from splitting tile keys.
-2. **`engine.ts` `mpp`** reads `clientHeight` each time it is asked, several times a frame. `resize` could keep it.
-3. **`lanes.ts` `LaneLine.look`** is where the lane search belongs fixed; `Fleet.lane` works round it.
+- **`Fleet.liftDecks`**, up to 25 ms four times a second: `City.deck` read every triangle of a tile's decks for each lookup, up to
+  seven lookups a point.
+- **`Fleet.buildLines`**, up to 29 ms: when any deck had been found, every route ribbon in the city was made again.
+- **`Pools.build`**, up to 253 ms: an ocean pool built in the one frame the eye first came near. This was the Fairy Bower stall.
+- **People tiles**, up to 58 ms: a class of link's weekly rhythm was made again for every stream, and its peak worked out again
+  each time; then the slots were filtered sixteen times over to sort them into cells.
+
+| switch | default | same picture | what it does |
+|---|---|---|---|
+| `deckGrid` | on | yes | A deck looked up among the triangles about the place (`decks.ts`) |
+| `ribbonsRaised` | on | yes | Only the stretch of ribbon a deck was found under is raised, in place |
+| `poolStaged` | on | yes, once built | A pool built about 3 ms a frame. Until it is done the bake's painted pool stands in, as it does farther off |
+| `peopleAdd` | on | yes | Rhythms and their peaks kept from tile to tile; slots sorted into cells in one pass |
+| `modelsLate` | on | yes | A vehicle model made when the first of its kind is drawn, not all of them at load |
+| `onlyShown` | on | yes | three.js handed only the tile meshes being drawn |
+
+`engine.mpp` keeps the canvas's height from `resize()`, without a switch.
+
+### Before and after
+
+`bench.mjs`, Sydney, `stops:3,hold:4,tier:high`, medians of three alternating flights; before is these six switches off. Milliseconds.
+
+| | 2,000 vehicles | none |
+|---|---|---|
+| CPU 95th percentile, opening | 20.9, 5.5 | 20.3, 4.0 |
+| CPU 95th percentile, Greater Sydney | 12.2, 10.7 | 8.8, 8.5 |
+| CPU 95th percentile, Fairy Bower Pool | 4.5, 6.7 | 3.4, 5.5 |
+| CPU 95th percentile, in flight | 23.7, 13.2 | 19.8, 11.1 |
+| time between frames, 99th percentile, all stops | 31.0, 18.6 | 31.3, 18.6 |
+| time between frames, 99th percentile, in flight | 40.0, 22.6 | 37.3, 20.3 |
+| longest task while loading | 220, 108 | 226, 92 |
+| main thread blocked while loading | 284, 132 | 257, 75 |
+
+CPU medians at the stops moved by less than their spread. Fairy Bower's 95th percentile is higher because its pools are now built
+over many frames; its worst frame fell from 160 ms to 41. First frame and first view read faster too, by less than or
+about their spread.
+
+Frames over 12 ms in one flight, before and after: opening 20 and 0, Greater Sydney 12 and 0, Fairy Bower 5 and 3, in flight 149
+and 59.
+
+`bench.mjs --pictures`, the six off against on: the same pictures at Sydney's first eight stops with 1,000 vehicles and Byron's
+three with 300, at 1 pm and 9 pm. `tests/frame-cpu.test.ts` holds the deck lookup and the raised ribbons to the plain ways'
+answers.
+
+### What is left in flight
+
+Part of what remains is the benchmark's own bookkeeping, up to 35 ms in a frame, which no visitor pays. People tiles still take up to
+20 ms, 40 while loading; splitting them over frames, or laying them out in the tile worker, is the next step there. About a third
+of the slow frames' time in flight is in no section timed here.
+
+## In others' files
+
+- `tiles.ts`: the import of `decks.ts`; `deck.at` in `Tile`; the `ONLY_SHOWN` flag above `EARLY`; one line in `deck()`; and one
+  block of two lines near the end of `update()`, after `uKeep`.
+- `engine.ts`: `cssH`, set at the end of `resize()` and read by `mpp`.
+- `lanes.ts` is as it was. Putting the lane search right there would have every bus ask again for each tile built, where
+  `Fleet.lane` settles most of them with one look, so the fix stays in the fleet.
 
 ## Next here
 
-`Fleet.load` through L's `city.shapes()` once that branch is merged; `liftDecks` and the ship models while loading (133 ms and
-about 100 ms in L's profile); allocations in `World.update`, `Pools.update` and `sky()`; `NearTrees` where trees are dense and the
-eye moves (at the views above it took 0.01 ms).
+`Fleet.load` through L's `city.shapes()`; people tiles split over frames or laid out in the worker; allocations in `World.update`,
+`Pools.update` and `sky()`; `NearTrees` where trees are dense and the eye moves.
