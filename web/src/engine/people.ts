@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { U as EnvU } from './env.ts';
+import { flag } from './flags.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
 import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
@@ -44,12 +45,18 @@ const makeUniforms = () => ({
   uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
+const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles share, so that no draw sets its uniforms again; a tile wholly in view drawn in one piece; three.js handed only the meshes being drawn');
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
-  const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}) =>
-    new T.ShaderMaterial({ uniforms: { ...U, ...PU }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines, ...o });
+  const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}, own: Partial<typeof PU> = {}) =>
+    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines, ...o });
   const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+  const paged = (own: Partial<typeof PU>) => ({
+    mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m, PAGED: 1 }, { alphaToCoverage: true }, own)])) as Record<number, THREE.ShaderMaterial>,
+    shadow: mat(SHADOW_V, SHADOW_F, { STRIDE: 1, PAGED: 1 }, multiply, own),
+  });
   return {
+    /** the marks' and shadows' materials for a page, reading its textures (peopleLean) */ paged,
     mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m }, { alphaToCoverage: true })])) as Record<number, THREE.ShaderMaterial>,
     shadow: mat(SHADOW_V, SHADOW_F, { STRIDE: 1 }, multiply),
     walker: mat(FIG_V, FIG_F, { STRIDE: 1, NEAR: 1 }, { alphaToCoverage: true }),
@@ -64,6 +71,26 @@ export function init(d: Deps) { if (T) return; D = d; T = d.T; U = d.U; PU = mak
 
 
 const texture = (a: Float32Array) => { const t = new T.DataTexture(a, ROW, a.length / 4 / ROW, GL.RGBAFormat as THREE.PixelFormat, GL.FloatType as THREE.TextureDataType); t.needsUpdate = true; return t; };
+/** Rows of a run of texels of a texture, to upload at its next use. */
+const rowsOf = (t: THREE.DataTexture, r0: number, rows: number) => { for (let y = r0; y < r0 + rows; y++) t.addUpdateRange(y * ROW * 4, ROW * 4); t.needsUpdate = true; };
+/** Rows of a page's data and of its densities, of ROW texels of 16 bytes: 8 MB and 2 MB. A tile too big for them has a page its size. */
+const PAGE = 512, PAGE_DYN = 128;
+/** Many tiles' data in one pair of textures, each tile in rows of its own, first fit (peopleLean). */
+class Page {
+  readonly data: THREE.DataTexture; readonly dyn: THREE.DataTexture; readonly mats: ReturnType<ReturnType<typeof makeMats>['paged']>; private held: { d0: number; dn: number; y0: number; yn: number }[] = [];
+  constructor(private rd: number, private ry: number) { this.data = texture(new Float32Array(rd * ROW * 4)); this.dyn = texture(new Float32Array(ry * ROW * 4)); this.mats = M.paged({ uData: { value: this.data }, uDyn: { value: this.dyn } }); }
+  private gap(n: number, all: number, at: 'd0' | 'y0', len: 'dn' | 'yn'): number { let y = 0; for (const h of this.held.slice().sort((a, b) => a[at] - b[at])) { if (h[at] - y >= n) return y; y = h[at] + h[len]; } return all - y >= n ? y : -1; }
+  /** Room for a tile's textures, filled; null if there is none. */
+  take(data: Float32Array, dyn: Float32Array): Slab | null {
+    const dn = data.length / 4 / ROW, yn = dyn.length / 4 / ROW, d0 = this.gap(dn, this.rd, 'd0', 'dn'), y0 = this.gap(yn, this.ry, 'y0', 'yn'); if (d0 < 0 || y0 < 0) return null;
+    const h = { d0, dn, y0, yn }; this.held.push(h); (this.data.image.data as Float32Array).set(data, d0 * ROW * 4); rowsOf(this.data, d0, dn); const s: Slab = { page: this, base: d0 * ROW, dyn: y0 * ROW, held: h }; this.write(s, dyn); return s;
+  }
+  write(s: Slab, dyn: Float32Array) { (this.dyn.image.data as Float32Array).set(dyn, s.dyn * 4); rowsOf(this.dyn, s.held.y0, s.held.yn); }
+  free(s: Slab) { this.held.splice(this.held.indexOf(s.held), 1); return !this.held.length; }
+  dispose() { this.data.dispose(); this.dyn.dispose(); for (const m of [...Object.values(this.mats.mark), this.mats.shadow]) m.dispose(); }
+}
+/** A tile's place in a page: its first texel in each texture */
+interface Slab { page: Page; base: number; dyn: number; held: { d0: number; dn: number; y0: number; yn: number } }
 /** The data a mesh of people reads, bound to the shared uniforms just before it draws. */
 interface Bound { data: THREE.DataTexture; dyn: THREE.DataTexture; off: [number, number] }
 function bind(mesh: THREE.Mesh, b: Bound) {
@@ -76,14 +103,19 @@ function instanced(base: THREE.BufferGeometry, slot: THREE.InstancedBufferAttrib
 }
 
 interface Layer { m: number; mark: THREE.Mesh; shadow?: THREE.Mesh }
+/** Which of some layers draws stride m: its own, or the next finer there is, or the finest. */
+const layerFor = (Ls: Layer[], m: number): Layer | undefined => { const L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0]; return L && L.m > m ? Ls[0] : L; };
 /** A cell of a tile: its pieces' bounds, in the map's frame, and its meshes at each stride */
-interface Cell { x0: number; z0: number; x1: number; z1: number; y: number; layers: Layer[] }
+interface Cell { x0: number; z0: number; x1: number; z1: number; y: number; layers: Layer[];
+  /** peopleLean: the layer for strides 1, 4 and 16; the sphere three.js would cull it by; this frame's stride, whether it is in view, and whether it casts shadows */ by: (Layer | undefined)[]; r: number; m: number; vis: boolean; cast: boolean }
 /** Cells a side in a tile */
 const CELLS = 4;
+/** no textures of its own (peopleLean): the tile's are in its page */
+const NONE = {} as { data: THREE.DataTexture; dyn: THREE.DataTexture };
 interface Tile extends Bound {
   key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[];
   /** the whole tile at the coarser strides, one mesh each, drawn when every cell would draw that stride (a far tile) */
-  whole: Layer[]; bytes: number;
+  whole: Layer[]; /** peopleLean: every place in one mesh, drawn when every cell is in view and draws every place */ full?: Layer; slab?: Slab; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
   /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
@@ -108,13 +140,18 @@ class Near {
     for (const [geo, material] of [[walkerGeometry(T), M.walker], [riderGeometry(T), M.rider]] as const) {
       const slot = new Float32Array(room), attr = new T.InstancedBufferAttribute(slot, 1); attr.setUsage(T.DynamicDrawUsage);
       const g = instanced(geo, attr); g.instanceCount = 0;
-      const m = new T.Mesh(g, material); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; m.matrixAutoUpdate = false; bind(m, this.b); group.add(m);
+      const m = new T.Mesh(g, material); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; m.matrixAutoUpdate = false; group.add(m);
+      // these materials draw nothing else, so their textures stay theirs
+      if (LEAN) Object.assign(material.uniforms, { uData: { value: this.b.data }, uDyn: { value: this.b.dyn }, uOff: { value: new T.Vector2(this.b.off[0], this.b.off[1]) } }); else bind(m, this.b);
       this.parts.push({ g, m, slot, attr });
     }
   }
+  private was = { cap: 0, reach: 0, keys: [] as string[], n: 0 };
   /** Choose the nearest pieces again if the eye has moved or the tiles have; `force` after the densities change. */
   update(tiles: Tile[], eye: THREE.Vector3, cap: number, force: boolean): void {
-    let sig = `${cap},${this.reach | 0}`; for (const t of tiles) sig += ',' + t.key;
+    let sig = '';
+    if (LEAN) { const W = this.was; let same = W.cap === cap && W.reach === (this.reach | 0) && W.keys.length === tiles.length; for (let i = 0; same && i < tiles.length; i++) same = W.keys[i] === tiles[i].key; if (!same) { W.cap = cap; W.reach = this.reach | 0; W.keys = tiles.map((t) => t.key); W.n++; } sig = 'n' + W.n; }
+    else { sig = `${cap},${this.reach | 0}`; for (const t of tiles) sig += ',' + t.key; }
     const r = PU.uNear.value.x || this.reach;
     if (!force && sig === this.sig && eye.distanceToSquared(this.last) < Math.max(1, (r * 0.02) ** 2)) return;
     this.sig = sig; this.last.copy(eye);
@@ -220,7 +257,8 @@ export class People {
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
+    const t: Tile = { key, tile, cx, cz, plan: p, ...(LEAN ? NONE : { data: texture(p.data), dyn: texture(p.dyn) }), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
+    if (LEAN && p.n) t.slab = this.room(p.data, p.dyn);
     for (const st of p.streams) {
       if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
       const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);
@@ -233,28 +271,42 @@ export class People {
     });
     const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number, b: (typeof box)[number]) => {
       const g = instanced(QUAD, slot), r = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2 - cx, b.y / b.n + 1, (b.z0 + b.z1) / 2 - cz), r);
+      if (t.slab) {
+        // its bounds kept for update() to cull by; three.js sorts it by the tile's middle. Its matrix is not its parent's to change
+        g.boundingSphere.center.set(0, 0, 0); const o = new T.Mesh(g, order === 3 ? t.slab.page.mats.shadow : t.slab.page.mats.mark[(mat.defines as { STRIDE: number }).STRIDE]), S = t.slab;
+        o.renderOrder = order; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.matrixWorld.set(S.base, S.base + p.off[0], 0, cx, S.dyn, S.base + p.off[1], 0, 0, 0, 0, 0, cz, 0, 0, 0, 1); return o;
+      }
       const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
     if (p.n) box.forEach((b, c) => {
-      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [] };
+      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [], by: [], r: Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30, m: 0, vis: false, cast: false };
       for (const m of STRIDES) {
         const all = p.slots[m]; if (!all?.length) continue; const slots = all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
         const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8, b) };
         if (m === 1) L.shadow = mesh(slot, M.shadow, 3, b);
         cell.layers.push(L); t.bytes += slots.length * 4;
       }
-      if (cell.layers.length) t.cells.push(cell);
+      cell.by = [1, 4, 16].map((m) => layerFor(cell.layers, m)); if (cell.layers.length) t.cells.push(cell);
     });
     // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
     const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
     if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
+    // and, for a tile wholly in view, every place, with every shadow
+    if (t.slab && t.cells.length > 1 && p.slots[1]?.length) { const slot = new T.InstancedBufferAttribute(p.slots[1], 1); t.full = { m: 1, mark: mesh(slot, M.mark[1], 8, all), shadow: mesh(slot, M.shadow, 3, all) }; t.bytes += p.slots[1].length * 4; }
     // its densities for the moment the others show, and for the next if that is being worked out (none while nothing is drawn)
     this.tiles.set(key, t); if (this.denWall) this.writeTile(t, this.denAt); this.next?.todo.push(t); return t.bytes;
   }
+  private pages: Page[] = [];
+  private room(data: Float32Array, dyn: Float32Array): Slab {
+    for (const g of this.pages) { const s = g.take(data, dyn); if (s) return s; }
+    const g = new Page(Math.max(PAGE, data.length / 4 / ROW), Math.max(PAGE_DYN, dyn.length / 4 / ROW)); this.pages.push(g); return g.take(data, dyn)!;
+  }
+  /** A tile's densities, changed: to be sent to the card. */
+  private sent(t: Tile) { if (t.slab) t.slab.page.write(t.slab, t.plan.dyn); else if (!LEAN) t.dyn.needsUpdate = true; }
   drop(key: string) {
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
-    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
-    t.data.dispose(); t.dyn.dispose();
+    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole, ...(t.full ? [t.full] : [])]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
+    if (t.slab) { const g = t.slab.page; if (g.free(t.slab)) { g.dispose(); this.pages.splice(this.pages.indexOf(g), 1); } } else if (!LEAN) { t.data.dispose(); t.dyn.dispose(); }
     if (t.flow) { this.group.remove(t.flow.mesh); t.flow.mesh.geometry.dispose(); }
     this.nearDirty = true;
   }
@@ -279,7 +331,7 @@ export class People {
   private writeTile(t: Tile, at: number, into?: Float32Array) {
     const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
     try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
-    if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
+    if (!into) { this.sent(t); this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
@@ -372,7 +424,7 @@ export class People {
         if (performance.now() - t0 > 1) break;
       }
       if (n && !n.todo.length) {
-        for (const [t, into] of n.done) if (this.tiles.get(t.key) === t) { t.plan.dyn.set(into); t.dyn.needsUpdate = true; this.flowColours(t); }
+        for (const [t, into] of n.done) if (this.tiles.get(t.key) === t) { t.plan.dyn.set(into); this.sent(t); this.flowColours(t); }
         this.denAt = n.at; this.denWall = n.wall; this.next = null; this.nearDirty = true;
       }
     }
@@ -387,6 +439,7 @@ export class People {
     // SHADOW_PX pixels tall: none drawn for a cell beyond either
     const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value, e = cam.position;
     PU.uFar.value = (2200 * quality) / pxScale;
+    if (LEAN) this.choose(cam, frame, any, sun, shadowTo, shown); else
     for (const t of this.tiles.values()) {
       const want = t.seen === frame && t.vis && any; let fine = false, one = -1;
       const pick = (Ls: Layer[], m: number) => { const L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0]; return L && L.m > m ? Ls[0] : L; };
@@ -410,6 +463,39 @@ export class People {
     if (any && shown.length && quality > 0.3) this.near.update(shown, cam.position, Math.round(this.cap * Math.min(1, quality)), this.nearDirty); else if (this.near.drawn || PU.uNear.value.x) this.near.hide();
     this.nearDirty = false;
   }
+
+  /** Which meshes draw, as the loop in update() chooses them, and three.js handed those alone: it visits every child of the group,
+   *  drawn or not, twice a frame, and a few dozen tiles have thousands. Cells are culled here, as three.js culls a mesh by its
+   *  sphere, so that a tile with every cell in view and drawing every place is drawn in one piece. */
+  private choose(cam: THREE.PerspectiveCamera, frame: number, any: boolean, sun: boolean, shadowTo: number, shown: Tile[]) {
+    const px = U.uPx.value, lv = PU.uLv.value, e = cam.position, P = this.planes, A = cam.projectionMatrix.elements, B = cam.matrixWorldInverse.elements, C = this.group.children as THREE.Object3D[]; C.length = 0;
+    // the view's six planes: the fourth row of the projection times the view, plus and minus each of the others
+    for (let c = 0; c < 4; c++) { const at = (r: number) => A[r] * B[c * 4] + A[r + 4] * B[c * 4 + 1] + A[r + 8] * B[c * 4 + 2] + A[r + 12] * B[c * 4 + 3], w = at(3); for (let k = 0; k < 3; k++) { const v = at(k); P[k * 8 + c] = w + v; P[k * 8 + 4 + c] = w - v; } }
+    for (let i = 0; i < 24; i += 4) { const l = 1 / Math.hypot(P[i], P[i + 1], P[i + 2]); P[i] *= l; P[i + 1] *= l; P[i + 2] *= l; P[i + 3] *= l; }
+    const put = (o: THREE.Mesh | undefined) => { if (o) { o.visible = true; C.push(o); } };
+    for (const t of this.tiles.values()) {
+      const here = t.seen === frame && t.vis;
+      if (here && any) {
+        let one = -1, fine = false, all = true, casts = 0;
+        for (const c of t.cells) {
+          const d = Math.hypot(Math.max(c.x0 - e.x, 0, e.x - c.x1), Math.max(Math.abs(c.y - e.y) - 25, 0), Math.max(c.z0 - e.z, 0, e.z - c.z1)), ph = 1.85 / (Math.max(1, d) * px), m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16;
+          one = one === -1 || one === m ? m : 0; if (m === 1) fine = true; c.m = m; c.cast = sun && m === 1 && d < shadowTo && ph >= SHADOW_PX;
+          const x = (c.x0 + c.x1) / 2, y = c.y + 1, z = (c.z0 + c.z1) / 2; c.vis = true; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -c.r) { c.vis = all = false; break; }
+          if (c.cast) casts++;
+        }
+        const whole = one > 1 ? layerFor(t.whole, one) : undefined;
+        if (whole) put(whole.mark);
+        else {
+          const full = all && one === 1 ? t.full : undefined, dark = full && casts === t.cells.length; if (full) put(full.mark); if (dark) put(full.shadow);
+          for (const c of t.cells) { if (!c.vis) continue; const L = c.by[c.m === 1 ? 0 : c.m === 4 ? 1 : 2]; if (!full) put(L?.mark); if (c.cast && !dark) put(L?.shadow); }
+        }
+        if (fine) shown.push(t);
+      }
+      if (t.flow) { t.flow.mesh.visible = here && this.on.flow; if (t.flow.mesh.visible) C.push(t.flow.mesh); } else if (this.on.flow && t.seen === frame) this.makeFlow(t);
+    }
+    for (const p of this.near.parts) C.push(p.m);
+  }
+  private planes = new Float64Array(24);
 
   // ------------------------------------------------------------------------------------------------------- the flow layer
   /** Ribbons along every link of a tile, coloured by the people an hour on it now. Made when the layer is first turned on. */

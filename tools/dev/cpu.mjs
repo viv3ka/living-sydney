@@ -4,7 +4,8 @@
  *    node tools/dev/cpu.mjs prof  url ...        the same, with V8's CPU profile and allocation sample by function
  *    node tools/dev/cpu.mjs diff  url perf=none,none,defaults ...   the picture under each ?perf against the first's, frame for frame
  *
- *  Separate ?perf values with `,`, and switches within one with `+` (perf=none,none+fleetCull). The page's clock is the tool's
+ *  Separate ?perf values with `,`, and switches within one with `+` (perf=none,none+fleetCull);
+ *  `+nopeople` draws no one, to show how much of a picture they are. The page's clock is the tool's
  *  from the moment the city has loaded: each frame advances it a sixtieth of a second, the random numbers are seeded and the
  *  feed is cut, so two runs of the same code see the same vehicles at the same places. */
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -33,7 +34,7 @@ const harness = ([T0, HOUR]) => {
   h.wrapAll = () => { h.wrap('fleet.update', fleet, 'update'); h.wrap('world.update', world, 'update'); h.wrap('labels.update', labels, 'update'); h.wrap('city.update (with people and trees)', city, 'update'); if (city.people) { h.wrap('people.update', city.people, 'update'); } h.wrap('trees near.update', city.near, 'update'); h.wrap('shadow pass', e, 'shadow'); h.wrap('reflection pass', e, 'reflect'); h.wrap('main passes', e.post, 'render');
     // each draw three.js makes, by whose it is
     const own = new Map(), whose = (o) => { let w = own.get(o); if (w) return w; for (let q = o; q; q = q.parent) { if (q === fleet.group || q === fleet.lines) w = 'fleet'; else if (q === world.group) w = 'marks'; else if (city.people && q === city.people.group) w = 'people'; else if (q === city.near.group) w = 'near trees'; else if (q === city.group) w = 'city'; if (w) break; } if (w || o.parent) own.set(o, w ?? 'other'); return w ?? 'other'; };
-    const f = e.r.renderBufferDirect; e.r.renderBufferDirect = (c, sc, g, m, o, gr) => { const t = __real(); f(c, sc, g, m, o, gr); const k = 'draw: ' + whose(o); h.sec[k] = (h.sec[k] ?? 0) + __real() - t; h.sec[k + ' (draws)'] = (h.sec[k + ' (draws)'] ?? 0) + 1; }; };
+    h.objects = () => { const n = (g) => { let c = 0; g?.traverse(() => c++); return c; }; return { people: n(city.people?.group), city: n(city.group), all: n(e.scene) }; }; const f = e.r.renderBufferDirect; e.r.renderBufferDirect = (c, sc, g, m, o, gr) => { const t = __real(); f(c, sc, g, m, o, gr); const k = 'draw: ' + whose(o); h.sec[k] = (h.sec[k] ?? 0) + __real() - t; h.sec[k + ' (draws)'] = (h.sec[k + ' (draws)'] ?? 0) + 1; }; };
   /** a moving eye: a slow turn and drift about the view, the same for every run */
   h.move = null; h.moving = (on) => { h.move = on ? { p: { ...e.rig.pose }, i: 0 } : null; };
   // the scene's own groups, for what each costs to draw: three's renderObjects is not reachable, so hidden and shown in turn by the caller
@@ -59,7 +60,7 @@ const harness = ([T0, HOUR]) => {
     for (const c of cars) tell(c, true); const t0 = performance.now(); for (const c of cars) c.next += t0;
     h.feed = () => { const now = performance.now(), t = __real(); for (const c of cars) if (now >= c.next) { c.next += 15000; tell(c, false); } h.sec['(feeding the fleet)'] = (h.sec['(feeding the fleet)'] ?? 0) + __real() - t; };
   };
-  h.run = async (n) => { h.sec = {}; const all = []; for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); const t = __real(); h.step(); all.push(__real() - t); } const s = all.slice().sort((a, b) => a - b); return { mean: all.reduce((a, b) => a + b, 0) / n, p50: s[n >> 1], p95: s[Math.floor(n * 0.95)], sec: Object.fromEntries(Object.entries(h.sec).map(([k, v]) => [k, v / n])), visible: fleet.visible.length, tracks: fleet.tracks.size, calls: e.r.info.render.calls, tris: e.r.info.render.triangles, people: city.people?.stats?.(), labels: labels.cur.size, list: labels.list.length, mpp: e.mpp }; };
+  h.run = async (n) => { h.sec = {}; const all = []; for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); const t = __real(); h.step(); all.push(__real() - t); } const s = all.slice().sort((a, b) => a - b); return { mean: all.reduce((a, b) => a + b, 0) / n, p50: s[n >> 1], p95: s[Math.floor(n * 0.95)], sec: Object.fromEntries(Object.entries(h.sec).map(([k, v]) => [k, v / n])), visible: fleet.visible.length, tracks: fleet.tracks.size, calls: e.r.info.render.calls, tris: e.r.info.render.triangles, people: city.people?.stats?.(), labels: labels.cur.size, objects: h.objects?.(), list: labels.list.length, mpp: e.mpp }; };
   // what the page asks of WebGL in a frame
   h.count = async (n) => {
     const gl = e.r.getContext(), c = {}, saved = {}; const add = (k, v = 1) => { c[k] = (c[k] ?? 0) + v; };
@@ -74,11 +75,11 @@ const def = JSON.parse((await import('node:fs')).readFileSync(new URL(`../../sha
 async function open(perf) {
   const b = await launch(W, H, ['--js-flags=--expose-gc', '--enable-precise-memory-info']), p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })).newPage();
   const errs = []; p.on('pageerror', (x) => errs.push('PAGE ' + x.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 300)); }); await p.addInitScript(early);
-  const u = new URL(url); if (perf !== 'defaults') u.search = '?perf=' + perf.replaceAll('+', ','); await p.goto(u.href, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && Object.keys(lb.fleet.bus).length > 0, null, { timeout: 90000 });
+  const hide = perf.endsWith('+nopeople'); perf = perf.replace('+nopeople', ''); const u = new URL(url); if (perf !== 'defaults') u.search = '?perf=' + perf.replaceAll('+', ','); await p.goto(u.href, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && Object.keys(lb.fleet.bus).length > 0, null, { timeout: 90000 });
   if (opt.people !== '0') await p.waitForFunction(() => !lb.e.city.meta.tiles.p?.length || lb.people, null, { timeout: 30000 }); await p.waitForFunction(() => lb.labels.list.length > 0, null, { timeout: 30000 }).catch(() => {});
   // the page's degrees to metres (shared/geo.ts), which it does not hand out
   await p.evaluate((C) => { lb.__city = C; const p = (C.center.lat * Math.PI) / 180, La = 111132.954 - 559.822 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p), Lo = 111412.84 * Math.cos(p) - 93.5 * Math.cos(3 * p) + 0.118 * Math.cos(5 * p); lb.__geo = { x: (lon) => (lon - C.center.lon) * Lo, z: (lat) => -(lat - C.center.lat) * La, lon: (x) => x / Lo + C.center.lon, lat: (z) => -z / La + C.center.lat }; }, def);
-  await p.evaluate(harness, [T0, HOUR]); await p.evaluate(() => { document.querySelector('.boot')?.remove(); }); return { b, p, errs };
+  await p.evaluate(harness, [T0, HOUR]); await p.evaluate((hide) => { document.querySelector('.boot')?.remove(); if (hide && lb.people) { lb.people.group.visible = false; lb.people.update = () => {}; } }, hide); return { b, p, errs };
 }
 const go = async (p, v) => { await p.evaluate(`(${POSE})(${JSON.stringify(v)})`).then((q) => p.evaluate(async (q) => { lb.e.rig.snap(q); await __h.settle(); /* the page's own opening flight starts once the city is in */ if (Math.hypot(lb.e.rig.pose.x - q.x, lb.e.rig.pose.z - q.z) > 1 || Math.abs(lb.e.rig.pose.dist - q.dist) > 1) { lb.e.rig.snap(q); await __h.settle(); } const g = lb.e.rig.pose; if (Math.abs(g.dist - q.dist) > 1) throw new Error('the camera is not where it was put: ' + JSON.stringify(g)); }, q)); };
 const f2 = (x) => x.toFixed(2).padStart(7);
@@ -88,18 +89,18 @@ if (mode === 'diff') {
     for (const v of VIEWS) for (const N of FLEETS) {
       await go(p, v); await p.evaluate((N) => { __h.fleet(N); }, N);
       // the same clock for every run however long the city took to load, and what the server's weather left worn off; two moments, two and twenty seconds in
-      const got = await p.evaluate(async (N) => {
+      const got = await p.evaluate(async ([N, CUT]) => {
         const e = lb.e, F = lb.fleet, g = Object.assign(document.createElement('canvas'), { width: e.canvas.width, height: e.canvas.height }).getContext('2d', { willReadFrequently: true }), r = [];
         for (let i = 0; i < 300; i++) { __h.step(0.1); if (i % 30 === 0) await new Promise((r) => requestAnimationFrame(r)); }
         __fake = 5e6; e.time = 0; lb.U.uCloudOff.value.set(0, 0); F.trafficAt = 0; __h.fleet(N);
         for (let i = 1; i <= 1200; i++) {
-          const near = i <= 120 ? i > 114 : i > 1194;
+          if (CUT && i === 1195) { e.rig.snap(CUT); } const near = i <= 120 ? i > 114 : i > 1194;
           if (near) { e.rTick = 0; e.sDirty = true; __h.step(); } else { __fake += 1000 / 60; __h.feed(); e.time += 1 / 60; F.update(performance.now(), 1 / 60, 0); }
           if (i === 120 || i === 1200) { g.drawImage(e.canvas, 0, 0); const rows = []; for (const [k, b] of F.batch) { if (!b.mesh.visible) continue; const m = b.mesh.instanceMatrix.array, st = b.state.array, ti = b.tint.array; for (let j = 0; j < b.mesh.count; j++) rows.push([k, st[j * 3], j, ...m.subarray(j * 16, j * 16 + 16), st[j * 3 + 1], st[j * 3 + 2], ti[j * 3]]); }
             rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1] || a[2] - b[2])); r.push({ png: g.canvas.toDataURL('image/png'), rows }); }
         }
-        return r; }, N);
-      got.forEach((x, i) => { pics[`${v} ${N} t${i ? 20 : 2}`] = x; if (shots) writeFileSync(`${shots}/${perf}-${v}-${N}-${i}.png`, Buffer.from(x.png.split(',')[1], 'base64')); });
+        return r; }, [N, opt.cut === '1' ? await p.evaluate(`(${POSE})('9/-421/900/200/30')`) : null]);
+      got.forEach((x, i) => { pics[`${v} ${N} t${i ? 20 : 2}`] = x; if (shots) writeFileSync(`${shots}/${perf}-${v.replaceAll("/", "_")}-${N}-${i}.png`, Buffer.from(x.png.split(',')[1], 'base64')); });
     }
     if (!first) first = pics; else for (const [k, x] of Object.entries(pics)) {
       const A = first[k].rows, B = x.rows; let far = 0, turn = 0, odd = 0; const id = (r, m) => { const q = r[0] + r[1], n = (m.get(q) ?? 0) + 1; m.set(q, n); return q + '/' + n; }; const m1 = new Map(), m2 = new Map(), at = new Map(A.map((r) => [id(r, m1), r])); let both = 0; const ds = [];
@@ -119,7 +120,7 @@ if (mode === 'diff') {
       await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); await p.evaluate((n) => __h.run(n), FRAMES); const { profile: h } = await cdp.send('HeapProfiler.stopSampling'), al = new Map(); let total = 0; const walk = (n) => { const c = n.callFrame, k = `${c.functionName || '(anon)'} ${c.url.split('/').pop()}:${c.lineNumber + 1}:${c.columnNumber}`, z = n.selfSize / FRAMES / 1024; al.set(k, (al.get(k) ?? 0) + z); total += z; n.children.forEach(walk); }; walk(h.head); r.allocKB = total; r.alloc = [...al].sort((a, b) => b[1] - a[1]).slice(0, 16);
     }
     r.gl = await p.evaluate(() => __h.count(60)); await p.evaluate(() => { if (__h.move) lb.e.rig.snap(__h.move.p); __h.moving(false); }); slot.push(r);
-    console.log(`\n${perf} | ${key} | ${r.visible} of ${r.tracks} in view | frame ${f2(r.mean)} ms mean ${f2(r.p50)} p50 ${f2(r.p95)} p95 | three.js draws ${r.calls} | ${JSON.stringify(r.gl)}${round === 0 && N === FLEETS[0] ? ' | people ' + JSON.stringify(r.people) + ` labels ${r.labels} of ${r.list} at ${r.mpp.toFixed(2)} m/px` : ''}`); console.log('   ' + Object.entries(r.sec).map(([k, x]) => `${k} ${x.toFixed(3)}`).join(' · '));
+    console.log(`\n${perf} | ${key} | ${r.visible} of ${r.tracks} in view | frame ${f2(r.mean)} ms mean ${f2(r.p50)} p50 ${f2(r.p95)} p95 | three.js draws ${r.calls} | ${JSON.stringify(r.gl)}${round === 0 && N === FLEETS[0] ? ' | people ' + JSON.stringify(r.people) + ` objects ${JSON.stringify(r.objects)} labels ${r.labels} of ${r.list} at ${r.mpp.toFixed(2)} m/px` : ''}`); console.log('   ' + Object.entries(r.sec).map(([k, x]) => `${k} ${x.toFixed(3)}`).join(' · '));
     if (mode === 'prof') { console.log('   self ms a frame:'); for (const [k, x] of r.self) console.log('    ' + x.toFixed(3).padStart(7), k); console.log(`   allocated ${r.allocKB.toFixed(0)} KB a frame:`); for (const [k, x] of r.alloc) console.log('    ' + x.toFixed(1).padStart(7), k); }
   } }
   if (errs.length) console.log('ERRORS', perf, [...new Set(errs)].slice(0, 5)); await b.close();
