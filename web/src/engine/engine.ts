@@ -8,6 +8,7 @@ import { SETTINGS, TIERS, guessTier, type Tier } from './device.ts';
 import { treeUniforms } from './trees.ts';
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 import type { MaskList } from './select.ts';
+import { BENCH, gpuScope } from './bench.ts';
 
 export class SoftwareOnly extends Error {}
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
@@ -103,9 +104,9 @@ export class Engine {
     const col = this.r.getClearColor(new THREE.Color()), al = this.r.getClearAlpha(); this.r.setClearColor(0x000000, 0); U.uRefl.value = 1; this.drawList(list, rc, this.post.refl, false); U.uRefl.value = 0; this.r.setClearColor(col, al);
   }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); for (const f of this.onFrame) f(dt, now); this.shadow(); this.reflect();
+  frame(dt: number, now: number) { BENCH?.frameStart(); /* bench hooks: BENCH is null and gpuScope does nothing without ?bench */ this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); BENCH?.tilesDone(); for (const f of this.onFrame) f(dt, now); BENCH?.liveDone(); let gpu = gpuScope('shadow'); this.shadow(); gpu(); gpu = gpuScope('reflection'); this.reflect(); gpu(); BENCH?.shadowDone();
     const sel = this.selection?.() ?? null; this.selK = sel?.length ? Math.min(1, this.selK + dt / 0.25) : 0; this.post.sel = this.selK;
-    this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); }
+    gpu = gpuScope('picture'); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); gpu(); BENCH?.frameEnd(); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0; const loop = () => {
