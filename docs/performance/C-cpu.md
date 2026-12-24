@@ -71,7 +71,7 @@ While loading, milliseconds:
 - `region:2` changes only the views that reach far enough: Greater Sydney's draws, and the flights to and from it.
 - The build was not quite the branch's. Since `8b5586f` a benchmark flight on the merged branch never ends: `Engine.start` draws no frame while `BENCH.flooding`,
   and the stage that sets it ends only from inside a frame. For this build that condition was taken out of `engine.ts` (M's file, so not committed). It governs only the
-  "full speed" stage, whose figures are not given here.
+  "full speed" stage, whose figures are not given here. M has since mended it at `6e33101`.
 - Nothing was measured on a phone.
 
 ### `region:2` with `maskOnce` and `farList`, from 40 to 80 km
