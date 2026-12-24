@@ -61,6 +61,8 @@ const COARSE = flag('coarse', false, 'far tiles before near, near ones from the 
  *  the tier's own distance, at which it is 12 on high and up to 20 on mini. */
 const TREE_PX = flag('treePx', 0, 'pixels wide an 8 m tree must be for the 85-triangle form (try 24, 40, or 9999 for never); 0 for the tier’s own distance');
 const TREE_SHADE = flag('treeShadow', false, 'trees cast their shadows in the 5-triangle form');
+/** The nearest trees, drawn whole (arbor.ts, about 1,900 triangles each), cast the shadow of a cheaper form in place of their own: triangles a tree, 85 or 5. */
+const WHOLE_SHADE = flag('wholeShadow', 0, 'triangles a tree in the shadows of the nearest trees, those drawn whole: 85 or 5; 0 for the whole tree');
 /** The order of asking under COARSE: far ground, far buildings, then the near tiles by distance (`want`); 1e5 and over is out of view, 9e5 the rest of the city's far tiles. */
 const FAR_FIRST = { f: -2e6, l: -1e6 };
 
@@ -72,6 +74,8 @@ const COARSE_LAND = flag('coarseLand', false, 'a sixteenth of the land heights f
  *  without `crossorigin` there, and otherwise downloads the file twice. For the page's own files the mode makes no other difference. */
 const AS_PRELOADED: RequestInit = { mode: 'no-cors', credentials: 'include' };
 
+/** for the shadow map under ?perf=wholeShadow: no tree drawn whole, whatever the eye sees */
+const NOT_WHOLE = { value: new THREE.Vector2(0, 1) };
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
 /** Free the CPU copy once the GPU has it; a lost context reloads the page. */
@@ -98,7 +102,7 @@ export class City {
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** the nearest trees, drawn whole (arbor.ts), if `arbor`; `treeVer` counts their changes, for the shadow; `extraTrees`, trees
    *  of someone else's (a test's) to draw whole too */
-  /** ?perf=treePx and treeShadow, kept here so that a measurement can turn them on one page */ treePx: number = TREE_PX; treeShade: boolean = TREE_SHADE;
+  /** ?perf=treePx and treeShadow, kept here so that a measurement can turn them on one page */ treePx: number = TREE_PX; treeShade: boolean = TREE_SHADE; wholeShade: number = WHOLE_SHADE;
   near = new NearTrees(); arbor = true; treeVer = 0; extraTrees: TreeSource[] = []; private nearSrc: TreeSource[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
@@ -310,9 +314,10 @@ export class City {
       if (b && b.state === 2) shown = b; else { if (!COARSE || !b) this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; if (g.getAttribute('position') !== src.getAttribute('position')) { g.setAttribute('position', src.getAttribute('position')); g.setAttribute('part', src.getAttribute('part')); g.setIndex(src.getIndex()); } const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < TREE * 0.6) this.casters.push(this.treeShade ? this.shade(o as THREE.Mesh, g.instanceCount) : o);
+      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; if (g.getAttribute('position') !== src.getAttribute('position')) { g.setAttribute('position', src.getAttribute('position')); g.setAttribute('part', src.getAttribute('part')); g.setIndex(src.getIndex()); } const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
+        if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
-        if (vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
+        if (holds) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     const whole = REGION > 0 ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
@@ -324,7 +329,8 @@ export class City {
     }
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const F of this.far(kind)) { const t = (F.t ??= this.get(kind, F.tx, F.ty)!); if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
-    this.nearSrc.push(...this.extraTrees); const near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; for (const o of near) this.casters.push(o);
+    this.nearSrc.push(...this.extraTrees); const near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; if (!this.wholeShade) for (const o of near) this.casters.push(o);
+    treeDepth.uniforms.uNear = this.wholeShade ? NOT_WHOLE : treeUniforms.uNear;   // the tiles' trees then leave none of theirs out of the shadow map
     this.waterInView = water || this.seaInView(cam);
     this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) { this.loadedOnce = true; this.seen(); }
     this.pump(); if (this.frame % 120 === 0) this.evict();
@@ -334,13 +340,14 @@ export class City {
     if (ONLY_SHOWN) { const C = this.group.children; C.length = 0; C.push(this.sea, this.near.group); for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) if (o.visible) C.push(o); if (this.region) C.push(...this.region.shown); }
     this.people?.update(cam, this.frame, q, pxScale);
   }
-  /** Under ?perf=treeShadow: a stand-in for a tile's trees that only the shadow map draws, the same trees in the far form, whose discs turn to face the sun there. */
-  private shade(o: THREE.Mesh, n: number): THREE.Mesh {
+  /** Under ?perf=treeShadow or wholeShadow: a stand-in for a tile's trees that only the shadow map draws, the same trees in the near form (0) or the far (1), whose discs turn to face the sun there. */
+  private shade(o: THREE.Mesh, n: number, form = 1): THREE.Mesh {
     let s: THREE.Mesh = o.userData.shade; if (!s) {
-      const g = new THREE.InstancedBufferGeometry(), G = o.geometry, F = this.treeGeo[1]; for (const k of ['inst', 'kind']) g.setAttribute(k, G.getAttribute(k)); for (const k of ['position', 'part']) g.setAttribute(k, F.getAttribute(k)); g.setIndex(F.getIndex()); g.boundingSphere = G.boundingSphere;
+      const g = new THREE.InstancedBufferGeometry(), G = o.geometry; for (const k of ['inst', 'kind']) g.setAttribute(k, G.getAttribute(k)); g.boundingSphere = G.boundingSphere;
       s = o.userData.shade = new THREE.Mesh(g, treeDepth); s.userData = { cast: true, depth: treeDepth, n: o.userData.n }; s.renderOrder = o.renderOrder; s.matrixAutoUpdate = false; s.matrix.copy(o.matrix); s.matrixWorld.copy(o.matrixWorld);
     }
-    (s.geometry as THREE.InstancedBufferGeometry).instanceCount = n; return s;
+    const g = s.geometry as THREE.InstancedBufferGeometry, F = this.treeGeo[form]; if (g.getIndex() !== F.getIndex()) { for (const k of ['position', 'part']) g.setAttribute(k, F.getAttribute(k)); g.setIndex(F.getIndex()); }
+    g.instanceCount = n; return s;
   }
   private region: Region | null = null;
   /** Under ?perf=region: draws the 16 km squares in view further off than `from` as one piece each (region.ts); `of` names them, for their far tiles to be left
