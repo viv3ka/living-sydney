@@ -53,14 +53,15 @@ export class Engine {
     const p = this.canvas.parentElement!, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight), c = SETTINGS[this.tier], dpr = Math.min(devicePixelRatio, c.dpr);
     const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? c.maxPx) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
     this.post.samples = c.samples > 2 && iw * ih > 3.3e6 ? 2 : c.samples; /* dense displays need less multisampling */ const at = `${w},${h},${dpr}`; if (!this.post.keepSize || at !== this.sizeAt) { this.sizeAt = at; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); } this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
-    U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture; this.post.css = ih / h;
+    U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture; this.post.css = ih / h; this.cssH = this.canvas.clientHeight;
   }
   /** One line for the settings panel and bug reports. */
   diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps${this.cloudDiag?.() ?? ''}`; }
   /** a clause for diag() from the volumetric clouds, while they are on */
   cloudDiag: (() => string) | null = null;
+  /** the canvas's height in CSS pixels, kept by resize(): asked for by several things each frame, and reading it can make the page lay itself out */ private cssH = 0;
   /** metres per CSS pixel at the focus */
-  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; }
+  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / (this.cssH || this.canvas.clientHeight); }
   sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0;
   private shadow() {
     const on = (U.uSunCol.value.x + U.uSunCol.value.y) * 0.5 > 0.06; U.uShadowOn.value = on ? 1 : 0; if (!on) return;
