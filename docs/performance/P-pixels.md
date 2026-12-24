@@ -113,6 +113,42 @@ up to 19 (4 levels) or 31 (3 levels) of 255 about lights at night. The passes' c
   medium, in every run (a null change, 6 to 6, showed no bias), and frames drawn one at a time, as a display paces them, did not
   change. I have not found the cause; how the driver overlaps one frame with the next is a guess. Judge this one on the device it is meant for.
 
+**Antialiasing.** `msaa:N` sets the scene's samples a pixel (0, 2 or 4; the default -1 leaves the tier's own: high and medium 4, or 2
+above 3.3 million pixels; low 2; mini 0). `fxaa` smooths edges in the finished picture before the sharpening, with the shader that
+ships with three. Change in ms at 13:00, opening view; `lone` is a whole frame drawn by itself, `frame` one of many back to back.
+
+| tier and size | switch | scene | passes | frame | lone |
+|---|---|---|---|---|---|
+| low at 4800x2700, from 2x (frame 9.0) | `msaa:0` | -1.38 | none | -1.15 | -1.43 |
+| | `msaa:0,fxaa` | -1.32 | +0.67 | -0.68 | -0.81 |
+| | `fxaa` | none | +0.80 | +0.80 | +0.59 [-0.08, 1.63] |
+| | `msaa:4` | +1.05 | none | +1.68 | +1.30 |
+| medium at 2309x1299, from 4x (frame 4.6) | `msaa:2` | -0.63 | -0.05 | -0.57 | -0.76 |
+| | `msaa:0` | -0.95 | none | -1.30 | -1.18 |
+| | `msaa:0,fxaa` | -0.93 | +0.07 | -0.82 | -0.84 |
+| mini at 4800x2700, from none (frame 6.1) | `fxaa` | none | +0.79 | +0.60 | +0.64 |
+
+- Unlike the options above, these shorten the whole frame on this Mac, however it is measured.
+- Memory by arithmetic: the samples take 12 bytes each, so medium's 4x holds 137 MB and `msaa:2` gives back 69 of it; low's 2x holds
+  48 MB. `fxaa` adds one target of 4 bytes a pixel, 8 to 16 MB at the tiers' sizes.
+- To the eye. `msaa:2` for 4: edges step a little more. `msaa:0`: edges step like stairs, thin lines (trunks, railings, masts) break up,
+  and tree crowns fade by a dither. `msaa:0,fxaa`: long edges are smooth, but small windows and road markings blur and thin lines are
+  still broken. `fxaa` over the tier's own samples: edges smoothest, with the same blurring of small detail.
+
+**Ambient occlusion** (high and medium only). It was already traced at half size and blurred along depth. `aoTaps:N` looks at N depths
+about each point, not 10; `aoRes:4` traces at a quarter of the size and spreads that to half size along depth. All of it costs
+1.1 ms at 6400x3600 on medium (a 17 ms frame). Change in ms there:
+
+| switch | passes | frame | lone | what differs to the eye |
+|---|---|---|---|---|
+| `aoTaps:6` | -0.19 [-0.35, -0.12] | -0.15 [-0.35, 0.32] | -0.13 [-0.63, 0.29] | slightly mottled shade in corners; at most 18 levels in 255 |
+| `aoTaps:4` | -0.45 [-0.62, -0.37] | -0.23 [-0.53, -0.17] | -0.16 [-0.49, 0.26] | the same, more so; at most 25 levels |
+| `aoRes:4` | -0.41 [-0.49, -0.33] | -0.38 [-0.52, -0.12] | -0.35 [-0.65, 0.61] | shade is coarser: smudges on finely ribbed walls and along the edges of towers |
+| `aoRes:4,aoTaps:6` | -0.50 [-0.61, -0.42] | -0.48 [-0.85, 0.23] | -0.51 [-0.73, -0.28] | the two together |
+
+At medium's own size `aoTaps:6` and `aoRes:4` save nothing that could be measured here. With these options off, the occlusion pass
+draws 0 pixels differently from its text before them.
+
 ## What did not help
 
 - One large triangle for each pass, as the brief had it. It interpolates the texture coordinate a hair differently, which moves
@@ -121,4 +157,4 @@ up to 19 (4 levels) or 31 (3 levels) of 255 about lights at night. The passes' c
 
 ## Not done
 
-Any device but this Mac. The rest of item 2: MSAA against FXAA, ambient occlusion, EASU and RCAS, `R11F_G11F_B10F`, distant water.
+Any device but this Mac. The cause of the bloom option's slower frames. The rest of item 2: EASU and RCAS, `R11F_G11F_B10F`, distant water.

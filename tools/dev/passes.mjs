@@ -66,7 +66,7 @@ await p.evaluate(() => {
     E.manual = true; const T = [{}, {}], put = (i, k, v) => (T[i][k] ??= []).push(v), slope = (k, f) => (cost(1 + k, f) - cost(1, f)) / k, args = []; const pr = post.render; post.render = function (...a) { args[0] = a; pr.apply(this, a); }; E.frame(1 / 60, performance.now()); delete post.render;
     const noScene = (f) => { const rr = E.r.render, rc = E.r.clear; E.r.render = (x, c) => (x === E.scene ? undefined : R(x, c)); E.r.clear = () => {}; try { return f(); } finally { E.r.render = rr; E.r.clear = rc; } };
     for (let r = 0; r < rounds; r++) for (const i of r % 2 ? [1, 0] : [0, 1]) {
-      Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
+      Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL|msaa|ao[TR]|fxaa/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
       drain(); put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); { let t = 0; for (let k = 0; k < 8; k++) t += cost(1, () => E.frame(1 / 60, performance.now())); put(i, 'lone', t / 8); } put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
       if (U_on()) put(i, 'shadow', slope(6, () => { E.sDirty = true; E.shadow(); })); if (post.reflOn && lb.U.uReflOn.value) put(i, 'reflect', slope(6, () => { E.rTick = 1; E.reflect(); }));
     }
@@ -88,7 +88,8 @@ await p.evaluate(() => {
   const one = (k, v) => {
     if (k in DEF) { readDefs(); if (!(k in defs)) throw new Error('this page has no switch ' + k + ': an old build?'); defs[k] = +v; if (k === 'cloudTile' && +v) E.cloudTile(); let n = 0; for (const m of mats) { const f = m.fragmentShader?.replace(new RegExp(`#define ${DEF[k]} \\d+`), `#define ${DEF[k]} ${+v}`); if (f && f !== m.fragmentShader) { m.fragmentShader = f; m.needsUpdate = true; n++; } } return n; }
     const o = k in post ? post : E; if (!(k in o)) throw new Error('this page has no switch ' + k + ': an old build?'); o[k] = v;
-    if (k === 'invalidate') post.rt.storeMultisampledDepthBuffer = !v; if (k === 'depthShadow') { E.setShadow(E.sRT.width); E.sDirty = true; } if (k === 'bloomLevels') { post.made = ''; E.resize(); }
+    if (k === 'invalidate') post.rt.storeMultisampledDepthBuffer = !v; if (k === 'depthShadow') { E.setShadow(E.sRT.width); E.sDirty = true; } if (['bloomLevels', 'msaa', 'aoRes'].includes(k)) { post.made = ''; E.resize(); }
+    if (k === 'aoTaps') { const m = post.mAo; m.fragmentShader = m.fragmentShader.replace(/#define AO_TAPS \d+/, '#define AO_TAPS ' + v); m.needsUpdate = true; post.cover.progs.delete(m); }
   };
   Q.get = (s) => s.split('+').map((q) => { const k = q.split(':')[0]; return k in DEF ? readDefs()[k] : k in post ? post[k] : E[k]; });
   Q.set = (s, v) => s.split('+').forEach((q, i) => { const [k, x] = q.split(':'); first[k] ??= Q.get(k)[0]; one(k, Array.isArray(v) ? v[i] : x === undefined ? !!v : v ? +x : first[k]); });
@@ -114,7 +115,7 @@ if (mode !== 'mem') for (const tier of tiers) {
       console.log(`\n${at}  ${r.size[0]}x${r.size[1]} -> ${r.size[2]}x${r.size[3]} msaa ${r.samples}  calls ${r.calls} tris ${(r.tris / 1e6).toFixed(2)}M  (ms a time drawn, lower quartile, empty pass ${r.pass.empty[0].toFixed(3)} taken off)`); console.log('  ' + Object.entries(sum).filter(([k]) => k !== 'empty').map(([k, v]) => `${k} ${v.toFixed(2)}`).join('  ')); continue;
     }
     if (mode === 'time') {
-      const r = await p.evaluate((n) => __q.run(n, false), N), g = await p.evaluate((n) => __q.run(n, true), N), order = ['shadow', 'reflect', 'scene', 'ao', 'blur', 'down', 'up', 'grade', 'edge', 'final'], sum = Object.values(r.pass).reduce((a, x) => a + x.mean, 0);
+      const r = await p.evaluate((n) => __q.run(n, false), N), g = await p.evaluate((n) => __q.run(n, true), N), order = ['shadow', 'reflect', 'scene', 'ao', 'blur', 'spread', 'down', 'up', 'grade', 'edge', 'fxaa', 'final'], sum = Object.values(r.pass).reduce((a, x) => a + x.mean, 0);
       console.log(`\n${at}  ${r.size[0]}x${r.size[1]} -> ${r.size[2]}x${r.size[3]} msaa ${r.samples}  calls ${r.calls} tris ${(r.tris / 1e6).toFixed(2)}M  frame() cpu ${r.cpu.toFixed(2)} ms (post.render ${r.postCpu.toFixed(2)})  wall ${g.wall.toFixed(2)} ms  whole-frame gpu ${g.pass.frame?.median.toFixed(2)} ms  sum of passes ${sum.toFixed(2)}`);
       for (const k of [...order, ...Object.keys(r.pass).filter((k) => !order.includes(k))]) if (r.pass[k]) console.log(' ', k.padEnd(9), 'when drawn', f3(r.pass[k].median), ' per frame', f3(r.pass[k].mean), ' drawn in', Math.round(r.pass[k].drew * 100) + '%');
     } else for (const s of sets) {
@@ -127,7 +128,7 @@ if (mode !== 'mem') for (const tier of tiers) {
       } else {
         if (s === 'triPass') for (const on of [false, true]) console.log('  gl calls in the full-screen passes,', s, on, JSON.stringify(await p.evaluate(([s, on]) => { __q.set(s, on); return __q.calls(); }, [s, on])));
         // the passes alone, over one drawing of the scene held still (the scene itself varies by a few pixels from draw to draw)
-        if (/^(triPass|oneTri|skipZero)$/.test(s)) for (const bloom of s === 'skipZero' ? [true, false] : [true]) for (const dof of bloom ? [1] : [1, 0]) {
+        if (/^(triPass|oneTri|skipZero|fxaa|aoTaps:\d+)$/.test(s)) for (const bloom of s === 'skipZero' ? [true, false] : [true]) for (const dof of bloom ? [1] : [1, 0]) {
           const r = await p.evaluate(([s, bloom, dof]) => { const e = lb.e, o = e.post, was = [__q.get(s), o.bloomOn, o.dof], cb = e.onFrame, rr = e.r.render, rc = e.r.clear; __q.shot(); e.onFrame = []; o.bloomOn = bloom; o.dof = dof; const own = [Object.hasOwn(e, 'shadow') && e.shadow, Object.hasOwn(e, 'reflect') && e.reflect]; e.shadow = e.reflect = () => {}; e.r.render = (x, c) => (x === e.scene ? undefined : rr(x, c)); e.r.clear = () => {};
             __q.set(s, false); const a = __q.shot(), a2 = __q.shot(); __q.set(s, true); const b = __q.shot(); e.r.render = rr; e.r.clear = rc; [e.shadow, e.reflect] = own; e.onFrame = cb; o.bloomOn = was[1]; o.dof = was[2]; __q.set(s, was[0]); lb.e.manual = false; return [__q.diff(a, a2), __q.diff(a2, b)]; }, [s, bloom, dof]);
           console.log(at, s.padEnd(10), `held scene${bloom ? '' : `, bloom off, dof ${dof}`}: control ${r[0].differ} px, off/on ${r[1].differ} px, max ${r[1].max}/255`);
