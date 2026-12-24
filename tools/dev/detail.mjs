@@ -1,18 +1,21 @@
 // What each view of the benchmark's flight draws, by kind of tile, by pass and by distance (docs/performance/D-detail.md).
-//   node tools/dev/detail.mjs <url> [--stops=8] [--tier=high] [--hour=13] [--near] [--time] [--json=out.json]
+//   node tools/dev/detail.mjs <url> [--stops=8] [--tier=high] [--hour=13] [--time] [--json=out.json] [--looks="name:lat,lon,dist,az,tilt;…"]
 // Every draw is counted as three.js makes it, the shadow map and the reflection included, whether or not that frame would have drawn them.
 // `px a triangle` is the ground a kind's tiles cover on the screen, over the triangles they spend on it: under one, no display can show them.
+// --looks takes these views in place of the flight's. --sets="name:key=value,key=value;…" sets fields of the City on the one page, turn about with it as it is, and gives each one's
+// triangles, draws and milliseconds; with --shots=folder, its picture at --hours=13 too.
 // --time also gives a frame's milliseconds one at a time with the queue drained, all as it is and with each kind hidden in turn.
-import { chromium } from 'playwright'; import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-const [url, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; })), u = new URL(url), tiers = String(opt.tier ?? 'high').split(',');
+import { chromium } from 'playwright'; import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+const [url, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; })), u = new URL(url), tiers = String(opt.tier ?? 'high').split(',');
 const LOCK = '/tmp/living-bench.lock', alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } }; let held = false; const drop = () => { if (held) rmSync(LOCK, { force: true }); held = false; }; process.on('exit', drop); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
-if (opt.time) for (;;) { try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); held = true; break; } catch (e) { if (e.code !== 'EEXIST') throw e; } const pid = +(existsSync(LOCK) ? readFileSync(LOCK, 'utf8') : 0); if (pid && !alive(pid)) rmSync(LOCK, { force: true }); else await new Promise((r) => setTimeout(r, 1000)); }
+if (opt.time || opt.sets) for (;;) { try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); held = true; break; } catch (e) { if (e.code !== 'EEXIST') throw e; } const pid = +(existsSync(LOCK) ? readFileSync(LOCK, 'utf8') : 0); if (pid && !alive(pid)) rmSync(LOCK, { force: true }); else await new Promise((r) => setTimeout(r, 1000)); }
 const all = []; for (const tier of tiers) {
   u.searchParams.set('bench', `pictures,stops:${opt.stops ?? 8},tier:${tier},fleet:0`);
   const b = await chromium.launch({ executablePath: process.env.LB_CHROME || undefined, headless: false, args: ['--ignore-gpu-blocklist', '--window-size=1600,990', '--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'gl'), '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   try {
     const p = await (await b.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', (e) => console.error('page:', e.message)); await p.goto(u.href, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.bench?.phase === 'done', null, { timeout: 120e3 });
-    const n = await p.evaluate(() => lb.bench.stops.length);
+    if (opt.looks) await p.evaluate((L) => { const m = lb.e.city.meta; lb.bench.stops = L.split(';').map((s) => { const [name, v] = s.split(':'), [lat, lon, dist, az, tilt] = v.split(',').map(Number); return { name, pose: { x: (lon - m.lon0) * m.mLon, z: -(lat - m.lat0) * m.mLat, dist, az, tilt } }; }); }, opt.looks);
+    const n = await p.evaluate(() => lb.bench.stops.length); if (opt.sets) { await sets(p, n, tier); continue; }
     for (let i = 0; i < n; i++) {
       const v = await p.evaluate(async ([i, hour, time]) => {
         const e = lb.e, C = e.city, s = lb.bench.stops[i], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); e.manual = false; lb.clock.setLight(hour); e.rig.snap(s.pose); await sleep(800); for (let k = 0, calm = 0; k < 400 && calm < 6; k++) { calm = C.pending === 0 ? calm + 1 : 0; await sleep(100); }
@@ -39,3 +42,23 @@ const all = []; for (const tier of tiers) {
   } finally { await b.close(); }
 }
 if (opt.json) writeFileSync(opt.json, JSON.stringify(all, null, 1));
+
+/** Each view as it is and under each of --sets: what a frame draws and costs, one at a time with the queue drained, shadow and reflection drawn in each, and frames back to back. */
+async function sets(p, n, tier) {
+  const S = [['as it is', {}], ...String(opt.sets).split(';').map((s) => { const [name, v] = s.split(':'); return [name, Object.fromEntries(v.split(',').map((e) => { const [k, x] = e.split('='); return [k, x === 'true' ? true : x === 'false' ? false : Number(x)]; }))]; })];
+  if (opt.shots) mkdirSync(opt.shots, { recursive: true });
+  for (let i = 0; i < n; i++) {
+    const r = await p.evaluate(async ([i, S, hour]) => {
+      const e = lb.e, C = e.city, s = lb.bench.stops[i], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), was = Object.fromEntries(S.flatMap(([, v]) => Object.keys(v)).map((k) => { if (!(k in C)) throw new Error('the City has no ' + k); return [k, C[k]]; })), put = (v) => Object.assign(C, was, v);
+      e.manual = false; lb.clock.setLight(hour); e.rig.snap(s.pose); await sleep(800); for (let k = 0, calm = 0; k < 400 && calm < 6; k++) { calm = C.pending === 0 ? calm + 1 : 0; await sleep(100); } e.manual = true; await sleep(50);
+      const gl = e.r.getContext(), px = new Uint8Array(4), drain = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }, frame = (shadow) => { e.sDirty = shadow; if (!shadow) e.sAge = 0; e.frame(0, performance.now()); }, med = (a) => a.sort((x, y) => x - y)[a.length >> 1], got = S.map(() => ({ one: [], run: [], still: [] }));
+      for (let round = 0; round < 15; round++) for (let j = 0; j < S.length; j++) {
+        put(S[j][1]); frame(true); e.rTick = 1; frame(true); const g = got[j], I = e.r.info.render; g.draws = I.calls; g.tris = I.triangles; drain(); let t = performance.now(); e.rTick = 1; frame(true); drain(); g.one.push(performance.now() - t);
+        for (const [k, shadow] of [['run', true], ['still', false]]) { t = performance.now(); for (let q = 0; q < 8; q++) frame(shadow); drain(); g[k].push((performance.now() - t) / 8); }
+      }
+      put({}); e.manual = false; return { name: s.name, got: got.map((g) => ({ ...g, one: med(g.one), run: med(g.run), still: med(g.still) })) };
+    }, [i, S, +(opt.hour ?? 13)]);
+    console.log(`\n${tier} · ${r.name}`); r.got.forEach((g, j) => console.log('  ' + S[j][0].padEnd(28) + `${String(g.draws).padStart(5)} draws ${(g.tris / 1e6).toFixed(2).padStart(6)} M triangles   one frame ${g.one.toFixed(2).padStart(6)} ms   back to back, moving ${g.run.toFixed(2).padStart(6)}   still ${g.still.toFixed(2).padStart(6)}`)); all.push({ tier, view: r.name, sets: r.got.map((g, j) => ({ set: S[j][0], ...g })) });
+    if (opt.shots) for (const hour of String(opt.hours ?? 13).split(',').map(Number)) for (const [name, v] of S) { const png = await p.evaluate(async ([i, hour, v]) => { const C = lb.e.city, was = Object.fromEntries(Object.keys(v).map((k) => [k, C[k]])); Object.assign(C, v); lb.e.sDirty = true; const r = await lb.bench.picture(i, hour); Object.assign(C, was); return r.png; }, [i, hour, v]); writeFileSync(`${opt.shots}/${tier}-${r.name}-${hour}-${name}.png`.replace(/ /g, '_'), Buffer.from(png.split(',')[1], 'base64')); }
+  }
+}
