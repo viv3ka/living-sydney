@@ -13,7 +13,7 @@ import { LANE_SPAN, LANE_STEP, LaneLine, arrange, corner, roadWay, type Car, typ
 
 /** The fleet's switches (docs/performance/C-cpu.md). */
 const LEAN = flag('fleetLean', true, 'the fleet moved and drawn by the same sums with the repeated work kept: a lane not known is not looked for again until its ground loads, a line is walked from where the vehicle was, a trail out of view is not written');
-const CULL = LEAN ? Math.max(1, Math.round(flag('fleetCull', 8, 'a vehicle out of view is moved every this many frames, by all the time since; 1 moves every one every frame', 1))) : 1;
+const CULL = LEAN ? Math.max(1, Math.round(flag('fleetCull', 1, 'a vehicle out of view is moved every this many frames, by all the time since; 1 is off. Not the same picture: one turning or changing lane as it comes into view starts a little out of place', 1))) : 1;
 const FAR = LEAN ? Math.max(1, Math.round(flag('fleetFar', 1, 'a vehicle in view that moves less than half a pixel in this many frames is moved only that often; 1 is off. Not the same picture', 1))) : 1;
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
 const AGAINST = 600;
@@ -48,6 +48,8 @@ export class Path {
     else if (a > 0 && S[a] > s) { let k = 0; while (a > 0 && S[a] > s && ++k < 12) a--; if (a > 0 && S[a] > s) { let b = a; a = 0; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } } }
     const L = S[a + 1] - S[a] || 1, t = (s - S[a]) / L, q = a * 4, j = q + 4; o.x = p[q] + (p[j] - p[q]) * t; o.z = p[q + 1] + (p[j + 1] - p[q + 1]) * t; o.y = p[q + 2] === -1 || p[j + 2] === -1 ? -1 : p[q + 2] + (p[j + 2] - p[q + 2]) * t; o.tx = (p[j] - p[q]) / L; o.tz = (p[j + 1] - p[q + 1]) / L; o.u = t < 0.5 ? p[q + 3] : p[j + 3]; return a;
   }
+  /** kerbAt(s), given the point from() found for s; 1.8 where the line has none, as drive() has it. */
+  kerbFrom(a: number, s: number): number { const k = this.kerb!, S = this.s, L = S[a + 1] - S[a] || 1, t = Math.min(1, Math.max(0, (s - S[a]) / L)), v = k[a] + (k[a + 1] - k[a]) * t; return v < 0 ? 1.8 : v; }
   /** whether any ground under it has been found loaded by its lanes' search (Fleet.lane) */ seen = false;
   /** The nearest place along the line to (x, z), and how far off it that is: nearer `hint` along it where the line passes by more
    *  than once, and, given a way (wx, wz) to go, on a pass that runs that way. A bus line that goes up a street to its terminus and
@@ -159,7 +161,7 @@ export class Fleet {
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
     if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1, along: null, alongAt: 0, len: 1, px: 1, air: false, dr: false, road: false, rl: false, every: true, tot: this.total, turn: turns++, ci: 0, vel: 0, due: true, no0: 1, no1: 0, noAt: -1, noP: null, noS: 0, tb: null }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
-    if (CULL > 1 || FAR > 1) this.fresh(t); t.due = true; t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
+    if (this.cull > 1 || FAR > 1) this.fresh(t); t.due = true; t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
     // on a new line it starts from where it is drawn, matched to the pass of the line its fix is on, the way it goes
@@ -360,6 +362,7 @@ export class Fleet {
   }
   // ------------------------------------------------------------------------------------------ the frame, by the same sums
   /** Seconds of frames so far, and the last frame's time: a vehicle out of view is moved by the seconds since it last was. */
+  /** fleetCull, on this fleet: tools/dev/cpu.mjs runs one with it beside one without */ cull = CULL;
   private total = 0; private frameN = 0; private lastNow = 0; private lastSrv = 0; private saw = false;
   /** the view's six planes, and whether each square kilometre's ground has loaded, asked once a frame */
   private pl = new Float64Array(24); private kms = new Map<number, boolean>();
@@ -396,8 +399,8 @@ export class Fleet {
     } else if (p && t.road) {
       t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); t.bx = o.x; t.bz = o.z;
       const run = k < 1 && this.playback > 0 ? Math.abs(t.s1 - t.s0) / (t.T / 1000) / this.playback : 0; t.alpha += (faintness(run, t.e.speed ?? 0) - t.alpha) * this.e4;
-      const e = this.e25; t.back += (t.backT - t.back) * e; const s = Math.max(0, Math.min(p.len, t.s - t.sgn * t.back)); if (t.back) p.from(t.ci, s, o);
-      if (this.lane(t, p, s)) { const L = this.laneAt; t.kerb = L.kerb; t.lw = L.lw; t.nl = L.nl; t.roadAt = now; } else { const b = p.kerbAt(s); t.kerb = p.temp ? 0 : b < 0 ? 1.8 : b; t.nl = 0; }
+      const e = this.e25; t.back += (t.backT - t.back) * e; const s = Math.max(0, Math.min(p.len, t.s - t.sgn * t.back)); const si = t.back ? p.from(t.ci, s, o) : t.ci;
+      if (this.lane(t, p, s)) { const L = this.laneAt; t.kerb = L.kerb; t.lw = L.lw; t.nl = L.nl; t.roadAt = now; } else { t.kerb = p.temp ? 0 : p.kerb ? p.kerbFrom(si, s) : 1.8; t.nl = 0; }
       t.latT = t.kerb - t.inward; t.lat += (t.latT - t.lat) * e;
       const kl = (sc > 1 ? Math.max(t.lat, 1.4 * sc) : t.lat) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : o.y; t.u = o.u;
       let wx = o.tx * t.sgn, wz = o.tz * t.sgn; if (!t.stopAt) t.along = null; else { if (now - t.alongAt > 1000) { t.alongAt = now; t.along = this.standWay(t.x, t.z, wx, wz); } if (t.along) { wx = t.along[0]; wz = t.along[1]; } }
@@ -442,7 +445,7 @@ export class Fleet {
       // out of view where it last was, with room for how far it has run since: left there until its turn. Moved less than half a pixel by its next turn: likewise, if asked
       if (!t.every && !held && !t.due) {
         const since = this.total - t.tot;
-        if (CULL > 1 && (this.frameN + t.turn) % CULL && !this.inView(t.x, t.y, t.z, L * sc * 6 + 60 + t.vel * since * 1.2)) continue;
+        if (this.cull > 1 && (this.frameN + t.turn) % this.cull && !this.inView(t.x, t.y, t.z, L * sc * 6 + 60 + t.vel * since * 1.2)) continue;
         if (FAR > 1 && t.fade >= 1 && (this.frameN + t.turn) % FAR && t.vel * dt * FAR * perM < 0.5 * Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z)) { this.pitch = this.bank = 0; this.draw(t, sc, L, mpp, dotA, DP, DC, tide, now); continue; }
       }
       const px = t.x, pz = t.z; this.pitch = this.bank = 0; this.advance(t, now, this.total - t.tot, sc);

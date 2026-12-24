@@ -4,6 +4,8 @@
  *    node tools/dev/cpu.mjs prof  url ...        the same, with V8's CPU profile and allocation sample by function
  *    node tools/dev/cpu.mjs diff  url perf=none,none,defaults ...   the picture under each ?perf against the first's, frame for frame
  *
+ *    node tools/dev/cpu.mjs entry url views=opening,street,city fleet=2000 cull=8   how far fleetCull puts a vehicle from where it would be, each frame, as the eye moves
+ *
  *  Separate ?perf values with `,`, and switches within one with `+` (perf=none,none+fleetCull);
  *  `+nopeople` draws no one, to show how much of a picture they are. The page's clock is the tool's
  *  from the moment the city has loaded: each frame advances it a sixtieth of a second, the random numbers are seeded and the
@@ -24,13 +26,13 @@ if (mode !== 'diff') while (!held) { try { writeFileSync(LOCK, String(process.pi
 const early = () => {
   const real = performance.now.bind(performance), date = Date.now.bind(Date); window.__real = real; window.__fake = null; window.__epoch = 0;
   performance.now = () => (window.__fake === null ? real() : window.__fake); Date.now = () => (window.__fake === null ? date() : window.__epoch + window.__fake);
-  let s = 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; Math.random = rnd; window.__seed = (n) => { s = n; };
+  let s = 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; Math.random = window.__rnd = rnd; window.__seed = (n) => { s = n; };
   localStorage.setItem('lb.met', 'true'); localStorage.setItem('lb.quality', '"high"'); localStorage.setItem('lb.birdsong', 'false');
 };
 /** in the page: the harness */
 const harness = ([T0, HOUR]) => {
   const { e, fleet, live, world, labels, clock } = lb, city = e.city, h = (window.__h = { sec: {}, n: 0 });
-  e.manual = true; live.es?.close(); live.es = null; live.start = () => {}; live.skew = 0; live.clock = () => {}; live.entities.clear(); live.events.clear(); live.env.clear(); fleet.clear(); world.invalidate(); clock.setLight(HOUR);
+  /* the page is opened with ?bench for its fleet and pinned weather; its flight ends here */ lb.bench.phase = 'done'; e.manual = true; live.es?.close(); live.es = null; live.start = () => {}; live.skew = 0; live.clock = () => {}; live.entities.clear(); live.events.clear(); fleet.clear(); world.invalidate(); clock.setLight(HOUR);
   window.__fake = 1e6; window.__epoch = T0 - 1e6; e.auto = false;
   // sections: each a method timed on its own, inclusive
   h.wrap = (name, o, k) => { const f = o[k]; if (!f || f.__w) return; const w = function (...a) { const t = __real(); try { return f.apply(this, a); } finally { h.sec[name] = (h.sec[name] ?? 0) + __real() - t; } }; w.__w = f; o[k] = w; };
@@ -43,26 +45,28 @@ const harness = ([T0, HOUR]) => {
   // the scene's own groups, for what each costs to draw: three's renderObjects is not reachable, so hidden and shown in turn by the caller
   h.step = (dt = 1 / 60) => { if (h.move) { const { p } = h.move, i = ++h.move.i, a = i * 0.004; e.rig.snap({ ...p, az: p.az + i * 0.06, x: p.x + Math.sin(a) * p.dist * 0.25, z: p.z + (1 - Math.cos(a)) * p.dist * 0.1 }); } window.__fake += dt * 1000; h.feed?.(); e.frame(dt, performance.now()); };
   h.settle = async () => { for (let i = 0, calm = 0; i < 1500 && calm < 20; i++) { h.step(i < 400 ? 0.1 : 1 / 60); calm = city.pending === 0 && city.stats().queue === 0 ? calm + 1 : 0; await new Promise((r) => requestAnimationFrame(r)); } };
-  /** N vehicles on the city's own lines: nine in ten on bus lines, the rest trains, ferries, ships and aircraft, each reporting every 15 s */
+  /** the benchmark's fleet (web/src/engine/bench.ts), of N: a tenth reports each second, through Live.delta as the feeds do */
+  h.synth = (N) => new lb.bench.synth.constructor(N, fleet, lb.bench.stops, T0);
   h.fleet = (N) => {
-    __seed(4242); fleet.clear(); live.entities.clear(); const buses = Object.entries(fleet.bus).flatMap(([r, ls]) => ls.filter((l) => l.len > 800).map((l) => [r, l])), rails = Object.entries(fleet.rail).filter(([, r]) => r.type !== 'ferry').flatMap(([r, x]) => x.lines.filter((l) => l.len > 800).map((l) => [r, l, x.type])), ferries = Object.entries(fleet.rail).filter(([, r]) => r.type === 'ferry').flatMap(([r, x]) => x.lines.map((l) => [r, l]));
-    // a city with no routes baked: its buses start on its streets and go straight on, off every line
-    const streets = lb.app.streets.length ? lb.app.streets : [['', 0, 0]]; const D = lb.__geo, at = { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 }, pick = (l) => l[Math.floor(Math.random() * l.length)], cars = [];
-    for (let i = 0; i < N; i++) {
-      const u = Math.random(), kind = u < 0.9 || !rails.length ? 'bus' : u < 0.96 ? 'rail' : u < 0.97 && ferries.length ? 'ferry' : u < 0.985 ? 'vessel' : 'aircraft', src = kind === 'bus' ? (buses.length ? pick(buses) : null) : kind === 'rail' ? pick(rails) : kind === 'ferry' ? pick(ferries) : null;
-      const c = { i, kind, src, s: src ? Math.random() * src[1].len : 0, v: kind === 'bus' ? 4 + Math.random() * 9 : kind === 'rail' ? 10 + Math.random() * 12 : kind === 'aircraft' ? 80 + Math.random() * 60 : 3 + Math.random() * 5, sg: Math.random() < 0.5 || (src && src[1].dir >= 0) ? 1 : -1, next: Math.random() * 15000, stop: 0, x: (Math.random() - 0.5) * 60000, z: (Math.random() - 0.5) * 40000, h: Math.random() * 360 };
-      if (kind === 'bus' && !buses.length) { const q = pick(streets); c.src = null; c.x = q[1]; c.z = q[2]; } if (kind === 'vessel') { c.x = 3000 + Math.random() * 14000; c.z = -2500 + (Math.random() - 0.5) * 3000; } cars.push(c);
+    Math.random = __rnd; __seed(4242); fleet.clear(); live.entities.clear(); const S = h.synth(N); live.delta({ now: Date.now(), up: S.all(Date.now()) }, false); const t0 = performance.now(); let s = 0;
+    h.feed = () => { const t = __real(); while (performance.now() - t0 >= (s + 1) * 1000) { const now = Date.now(); live.delta({ now, patch: S.turn(s++, now).map(({ id, lat, lon, heading, t }) => ({ id, lat, lon, heading, t })) }, false); } h.sec['(feeding the fleet)'] = (h.sec['(feeding the fleet)'] ?? 0) + __real() - t; };
+  };
+  /** Two fleets side by side on one page, each with lines of its own: one moves every vehicle every frame, one those out of view every
+   *  `cull`th. The eye pans, turns and cuts; each frame every vehicle either draws is compared, in pixels at the size the city is drawn. */
+  h.entry = async (N, cull, frames, poses) => {
+    Math.random = __rnd; __seed(4242); const A = fleet, B = new fleet.constructor(e); await B.load(); B.show = A.show; A.cull = 1; B.cull = cull; B.group.visible = B.lines.visible = false; A.clear(); live.entities.clear();
+    const S = h.synth(N), held = new Map(), give = (l) => { for (const E of l) { A.set({ ...E }); B.set({ ...E }); } }, t0 = performance.now(); give(S.all(Date.now())); let s = 0;
+    // one bus in five stands still for one report in three, as at a stop, which the benchmark's do not
+    h.feed = () => { while (performance.now() - t0 >= (s + 1) * 1000) { const now = Date.now(), T = S.turn(s, now).map((E) => { const i = +E.id.split(':').pop(); if (E.kind === 'bus' && i % 5 === 0 && Math.floor(s / 10) % 3 === 1) { const was = held.get(E.id); return was ? { ...was, t: E.t, speed: 0 } : { ...E, speed: 0 }; } held.set(E.id, E); return E; }); s++; give(T); } };
+    const kinds = {}, flat = [], px = [], first = [], turn = [], fade = []; let odd = 0, seen = 0, worst = null, before = new Set(); const v = e.rig.cam.position.clone(), size = () => e.post.h, scr = (t) => { v.set(t.x, t.y, t.z).project(e.rig.cam); return [(v.x * e.post.w) / 2, (v.y * size()) / 2, v.z]; };
+    let base = poses[0], at = 0; for (let i = 0; i < frames; i++) {
+      if (i % 150 === 0) { base = poses[(i / 150) % poses.length]; at = i; } const k = i - at; e.rig.snap({ ...base, az: base.az + k * 0.25, x: base.x + Math.sin(k * 0.01) * base.dist * 0.5, z: base.z });
+      __fake += 1000 / 60; h.feed(); if (i % 5 === 0 || k < 3) e.frame(1 / 60, performance.now()); else { e.time += 1 / 60; e.rig.update(1 / 60); const c = e.rig.cam; e.frustum.setFromProjectionMatrix(c.projectionMatrix.clone().multiply(c.matrixWorldInverse)); A.update(performance.now(), 1 / 60, 0); }
+      B.update(performance.now(), 1 / 60, 0); const now = new Set(), b = new Map(B.visible.map((t) => [t.e.id, t]));
+      for (const t of A.visible) { const id = t.e.id; now.add(id); const u = b.get(id); if (!u) { odd++; continue; } b.delete(id); seen++; const p = scr(t), q = scr(u); if (p[2] > 1 || Math.abs(p[0]) > e.post.w * 0.55 || Math.abs(p[1]) > size() * 0.55) continue; const d = Math.hypot(p[0] - q[0], p[1] - q[1]); px.push(d); if (!before.has(id)) first.push(d); const dh = Math.abs(((((t.hd - u.hd) % 360) + 540) % 360) - 180), lay = Math.hypot(t.x - u.x, t.z - u.z); turn.push(dh); flat.push(lay); (kinds[t.kind + (t.path ? '' : ' off line') + (t.stopAt ? ' standing' : '')] ??= [0, 0, 0]).forEach((_, j, K) => { K[j] = Math.max(K[j], [d, lay, dh][j]); }); fade.push(Math.abs(t.alpha - u.alpha)); if (!worst || d > worst.px) worst = { px: d, m: Math.hypot(t.x - u.x, t.z - u.z), kind: t.kind, frame: k, lat: [t.lat, u.lat], back: [t.back, u.back], hd: [t.hd, u.hd], dist: v.set(t.x, t.y, t.z).distanceTo(e.rig.cam.position) }; }
+      odd += b.size; before = now; if (i % 30 === 0) await new Promise((r) => requestAnimationFrame(r));
     }
-    const tell = (c, first) => {
-      const dt = first ? 0 : 15; let x, z, hd, sp = c.v;
-      if (c.src) { const P = c.src[1]; c.stop = !first && Math.random() < 0.2; if (c.stop) sp = 0; else c.s += c.sg * c.v * dt; if (c.s > P.len || c.s < 0) { if (P.dir >= 0) c.s = c.s < 0 ? P.len : 0; else { c.sg = -c.sg; c.s = Math.max(0, Math.min(P.len, c.s)); } } P.at(c.s, at); x = at.x + (Math.random() - 0.5) * 6; z = at.z + (Math.random() - 0.5) * 6; hd = ((Math.atan2(at.tx * c.sg, -at.tz * c.sg) * 180) / Math.PI + 360) % 360; }
-      else { const a = (c.h * Math.PI) / 180; c.x += Math.sin(a) * c.v * dt; c.z -= Math.cos(a) * c.v * dt; if (Math.abs(c.x) > 40000 || Math.abs(c.z) > 30000) c.h = (c.h + 180) % 360; x = c.x; z = c.z; hd = c.h; }
-      const k = c.kind === 'rail' ? { commuter: 'commuter', suburban: 'suburban', intercity: 'intercity', metro: 'metro', lightrail: 'lightrail', tram: 'tram', subway: 'metro' }[c.src[2]] ?? 'suburban' : c.kind;
-      const E = { id: 'bench:' + c.i, kind: k, source: c.kind === 'bus' || c.src ? 'tfnsw-bench' : 'bench', label: 'Bench ' + c.i, lat: D.lat(z), lon: D.lon(x), heading: hd, speed: sp, t: Date.now(), basis: 'observed', props: { route: c.src?.[0], ...(c.src && c.src[1].dir >= 0 ? { dir: c.src[1].dir } : {}), ...(c.kind === 'vessel' ? { class: ['cargo', 'tug', 'sailing', 'passenger', 'fishing'][c.i % 5], length: 20 + (c.i % 7) * 25 } : {}), ...(c.kind === 'aircraft' ? { type: ['B738', 'A320', 'DH8D', 'B789', 'C172'][c.i % 5] } : {}) } };
-      if (c.kind === 'aircraft') E.alt = 300 + (c.i % 40) * 200; live.entities.set(E.id, E); fleet.set(E);
-    };
-    for (const c of cars) tell(c, true); const t0 = performance.now(); for (const c of cars) c.next += t0;
-    h.feed = () => { const now = performance.now(), t = __real(); for (const c of cars) if (now >= c.next) { c.next += 15000; tell(c, false); } h.sec['(feeding the fleet)'] = (h.sec['(feeding the fleet)'] ?? 0) + __real() - t; };
+    const q = (a) => { a.sort((x, y) => x - y); const f = (k) => a[Math.min(a.length - 1, Math.floor(a.length * k))] ?? 0; return { n: a.length, p50: f(0.5), p99: f(0.99), p999: f(0.999), max: a.at(-1) ?? 0, overTenth: a.filter((x) => x > 0.1).length, overHalf: a.filter((x) => x > 0.5).length }; }; return { odd, seen, px: q(px), first: q(first), turn: q(turn), metres: q(flat), fade: q(fade), 'most by kind: px, m, degrees': kinds, worst };
   };
   h.run = async (n) => { h.sec = {}; const all = []; for (let i = 0; i < n; i++) { await new Promise((r) => requestAnimationFrame(r)); const t = __real(); h.step(); all.push(__real() - t); } const s = all.slice().sort((a, b) => a - b); return { mean: all.reduce((a, b) => a + b, 0) / n, p50: s[n >> 1], p95: s[Math.floor(n * 0.95)], sec: Object.fromEntries(Object.entries(h.sec).map(([k, v]) => [k, v / n])), visible: fleet.visible.length, tracks: fleet.tracks.size, calls: e.r.info.render.calls, tris: e.r.info.render.triangles, people: city.people && { ...city.people.stats(), pages: city.people.pages?.length }, labels: labels.cur.size, objects: h.objects?.(), list: labels.list.length, mpp: e.mpp }; };
   // what the page asks of WebGL in a frame
@@ -81,7 +85,7 @@ async function open(perf) { try { return await open1(perf); } catch (e) { if (!/
 async function open1(perf) {
   const b = await launch(W, H, ['--js-flags=--expose-gc', '--enable-precise-memory-info']), p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })).newPage();
   const errs = []; p.on('pageerror', (x) => errs.push('PAGE ' + x.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 300)); }); await p.addInitScript(early);
-  const hide = perf.endsWith('+nopeople'); perf = perf.replace('+nopeople', ''); const u = new URL(url); if (perf !== 'defaults') u.search = '?perf=' + perf.replaceAll('+', ','); await p.goto(u.href, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && lb.fleet.lines.children.length > 0, null, { timeout: 30000 });
+  const hide = perf.endsWith('+nopeople'); perf = perf.replace('+nopeople', ''); const u = new URL(url); u.search = '?bench=fleet:1,tier:high' + (perf !== 'defaults' ? '&perf=' + perf.replaceAll('+', ',') : ''); await p.goto(u.href, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && lb.bench?.synth && lb.fleet.lines.children.length > 0, null, { timeout: 30000 });
   if (opt.people !== '0') await p.waitForFunction(() => !lb.e.city.meta.tiles.p?.length || lb.people, null, { timeout: 30000 }); await p.waitForFunction(() => lb.labels.list.length > 0, null, { timeout: 30000 }).catch(() => {});
   // the page's degrees to metres (shared/geo.ts), which it does not hand out
   await p.evaluate((C) => { lb.__city = C; const p = (C.center.lat * Math.PI) / 180, La = 111132.954 - 559.822 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p), Lo = 111412.84 * Math.cos(p) - 93.5 * Math.cos(3 * p) + 0.118 * Math.cos(5 * p); lb.__geo = { x: (lon) => (lon - C.center.lon) * Lo, z: (lat) => -(lat - C.center.lat) * La, lon: (x) => x / Lo + C.center.lon, lat: (z) => -z / La + C.center.lat }; }, def);
@@ -89,7 +93,11 @@ async function open1(perf) {
 }
 const go = async (p, v) => { await p.evaluate(`(${POSE})(${JSON.stringify(v)})`).then((q) => p.evaluate(async (q) => { lb.e.rig.snap(q); await __h.settle(); /* the page's own opening flight starts once the city is in */ if (Math.hypot(lb.e.rig.pose.x - q.x, lb.e.rig.pose.z - q.z) > 1 || Math.abs(lb.e.rig.pose.dist - q.dist) > 1) { lb.e.rig.snap(q); await __h.settle(); } const g = lb.e.rig.pose; if (Math.abs(g.dist - q.dist) > 1) throw new Error('the camera is not where it was put: ' + JSON.stringify(g)); }, q)); };
 const f2 = (x) => x.toFixed(2).padStart(7);
-if (mode === 'diff') {
+if (mode === 'entry') {
+  const { b, p, errs } = await open(PERF[0] === 'none' ? 'defaults' : PERF[0]); for (const v of VIEWS) await go(p, v); const poses = []; for (const v of VIEWS) poses.push(await p.evaluate(`(${POSE})(${JSON.stringify(v)})`));
+  for (const N of FLEETS) { const r = await p.evaluate(([N, c, f, q]) => __h.entry(N, c, f, q), [N, +(opt.cull ?? 8), +(opt.frames ?? 1800), poses]); console.log(`${N} vehicles, one in ${opt.cull ?? 8}:`, JSON.stringify(r, (k, x) => (typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x))); }
+  if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5)); await b.close();
+} else if (mode === 'diff') {
   let first = null; for (const perf of PERF) {
     const { b, p, errs } = await open(perf), pics = {};
     for (const v of VIEWS) for (const N of FLEETS) {
