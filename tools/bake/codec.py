@@ -1,7 +1,10 @@
 """Tile codec LBT2: per-component delta + zigzag + byte planes, then gzip. Same section sizes as raw, decoded in place by the client.
-Run directly to convert a city baked with the old raw format:  codec.py web/public/<id>/city"""
+Run directly to convert a city baked with the old raw format:  codec.py web/public/<id>/city
+BAKE_SLIM=1 also joins its buildings' vertices (weld.py) and packs its ground and trees as LBT3 (slim.py), as those two run on
+a packed city do; only a page that reads LBT3 can show such a city. Without it a city packs as it always has."""
 import struct, json, gzip, zlib, glob, hashlib, os, numpy as np
 import weld, slim
+SLIM = os.environ.get('BAKE_SLIM') == '1'
 def enc(a):
     if a.dtype.kind == 'i' and a.dtype.itemsize == 2:
         a = a.reshape(len(a), -1) if a.ndim > 1 else a.reshape(-1, 1); out = []
@@ -45,7 +48,9 @@ def structure(b):
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] in (b'LBT2', b'LBT3'): return 0
-    h, s = raw(b); d = os.path.dirname(f); k = os.path.basename(d); L = slim.land(os.path.dirname(d)) if k in slim.KINDS else None
+    h, s = raw(b)
+    if not SLIM: write(f[:-3], h, s); return 1
+    d = os.path.dirname(f); k = os.path.basename(d); L = slim.land(os.path.dirname(d)) if k in slim.KINDS else None
     if L: slim.pack(f[:-3], h, s, L); return 1   # ground and trees: what the page can work out left out
     if k in weld.KINDS: s = weld.secs(s)   # buildings: each vertex once
     write(f[:-3], h, s); return 1

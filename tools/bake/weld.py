@@ -5,10 +5,10 @@ corner their own. The building shader reads a vertex's twelve bytes (position, h
 and tint) and takes its normals from the screen, so two vertices of the same twelve bytes are one vertex. Every triangle keeps
 its place and the order of its corners; only one with two corners at one vertex, which covers nothing, goes.
 
-codec.py does this to every building tile (b, m and l) as it packs a city. Run directly, it does the same to a city packed
+With BAKE_SLIM=1 codec.py does this to every building tile (b, m and l) as it packs a city. Run directly, it does the same to a city packed
 before, in place, and gives it its new version:  weld.py web/public/<id>/city [order]
 
-`order` (BAKE_ORDER=1 for a bake) also puts the triangles of dense models in an order the GPU's vertex cache likes. That is an
+`order` (BAKE_ORDER=1 beside BAKE_SLIM=1 for a bake) also puts the triangles of dense models in an order the GPU's vertex cache likes. That is an
 option because it changes the picture, by about a hundred pixels in a million and a half: where two faces come to one depth, the
 later one drawn is seen (the depth test is less-or-equal), and no other order keeps every such tie. Triangles change places
 only within a run of one style, chance, height and tint, in runs of DENSE or more: an extruded footprint is near the best order

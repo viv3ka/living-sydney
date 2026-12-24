@@ -8,7 +8,7 @@ Boxes: Byron Bay town (-28.68,153.57,-28.61,153.65) and central Sydney (-33.90,1
 
 ## First hand-back: buildings
 
-Every building tile (`b`, `m`, `l`) now has each vertex once (`tools/bake/weld.py`, run by `codec.py` as it packs a city). The
+Every building tile (`b`, `m`, `l`) now has each vertex once (`tools/bake/weld.py`, run by `codec.py` as it packs a city with `BAKE_SLIM=1`). The
 picture is the same to the pixel. Over the three kinds together:
 
 | | disk | decoded, and held by the GPU | vertices | vertices shaded |
@@ -146,7 +146,7 @@ Commands, on a packed city, in place (`shuffle` can also be given later, to a ci
 .geo/venv/bin/python tools/bake/slim.py web/public/byron/city shuffle
 ```
 
-Byron took 9 seconds and Sydney 26. A bake does the first by itself, and the second with `BAKE_SHUFFLE=1`. **The page must be deployed before or with the tiles:** an
+Byron took 9 seconds and Sydney 26. A bake does the first with `BAKE_SLIM=1`, and the second with `BAKE_SHUFFLE=1` beside it. **The page must be deployed before or with the tiles:** an
 older page refuses LBT3 tiles, so a page left open from before shows no ground or trees in tiles it loads after the change, until it is reloaded.
 
 ### Proof
@@ -185,11 +185,52 @@ wetland, 34 of grass, 21 of reserve and under 1 of wood; the rest is drawn as pl
 Where woods are mapped they are thinned. A square kilometre of wood asks for 20,000 trees and a tile stops at 5,200 (`tree_hook.CAP`), and 777 of the
 1,844 tiles are at that cap. Sydney has the State's vegetation map and Byron does not. I changed nothing.
 
-## Early numbers for item 4
+## Item 4, the codec trial: keep the tile format; Brotli on the wire is the one saving worth having
 
-On four Sydney tiles, under gzip, LBT2's planes hold the vertices in fewer bytes than meshoptimizer's vertex codec (`b/0_0`
-165 KB against 262, `b/-1_1` 16.0 against 19.2). Its index codec wins on dense models (`b/0_0` 43 KB against 56) and is about even on ordinary tiles;
-it may turn a triangle's corners round, so its picture would have to be proved. Brotli, zstd, the filters and decode time are still to measure.
+**Meshoptimizer's codecs: not adopted.** Trialled at version 1.3.0 on the two boxes, over LBT3, so they gain from the heights left out as the page's own form
+does. Every form was decoded and compared triangle by triangle and tree by tree. MB on the wire, all tiles but paths:
+
+| Form | Byron box gzip | Brotli | zstd | Sydney box gzip | Brotli | zstd |
+|---|---|---|---|---|---|---|
+| LBT3 ground and trees, joined buildings (now) | 2.52 | 2.23 | 2.36 | 16.38 | 14.30 | 14.94 |
+| the same, triangles in the index codec | 2.39 | 2.14 | 2.27 | 15.54 | 14.02 | 14.51 |
+| vertices in the vertex codec as well | 2.42 | 2.32 | 2.38 | 16.18 | 15.40 | 15.70 |
+
+- The index codec saves 5% under gzip and 2 to 4% under Brotli. It turned the corners round in 36% of Byron's triangles and 40% of Sydney's, so its picture would
+  have to be proved. Its form that keeps the corners (`encodeIndexSequence`) saves nothing on the ground, the largest part.
+- The vertex codec (version 1, level 3) is quicker and no smaller than the page's planes. It takes the central Sydney ground tile from 0.67 to 0.38 ms in the worker and
+  the whole Sydney box from 97 to 57 ms, shared among up to three workers. The decoder adds 29 KB of script, 8 zipped.
+- The filters were not run. They turn floating-point normals, rotations, colours and the like into fewer bits; a tile holds none, only small whole numbers.
+- Numbering buildings' vertices by first use, as LBT3 does the ground's, saves nothing over the box: `b` grows and `m` shrinks.
+
+**The compressor.** The same files packed otherwise, with nothing changed in the page. gzip is at level 9, Brotli at 11 and zstd at 19:
+
+| MB | gzip (now) | Brotli | zstd |
+|---|---|---|---|
+| Byron whole, LBT3 | 97.3 | 86.8 (-11%) | 91.1 (-6%) |
+| Sydney whole, LBT3 with `shuffle` | 466.2 | 411.9 (-12%) | 431.0 (-8%) |
+| of which Sydney's `b` and `m` | 96.6 | 73.6 (-24%) | 78.7 (-19%) |
+| unpacking the Sydney box, without paths, ms | 93 | 188 | 63 |
+
+Unpacking was timed on one quiet thread of Node, with Brotli at quality 9 there; decoding in a worker of Chromium. Both are this Mac's times, not a phone's.
+
+**Recommendation.** No new tile version. If the bytes matter, put a Brotli file beside each `.gz` and serve it to browsers that ask for it: 11 to 12% less to fetch,
+for about 0.7 ms more unpacking for a central Sydney ground tile and under 0.2 for a Byron one. It is a change to `server/src/main.ts` (`file`, which now sends a tile's `.gz` to everyone),
+to the packing and to the city archives, none of them mine, and it nearly doubles a city's room on the server, since gzip stays for browsers
+without Brotli. zstd unpacks quickest, but Safari has it only in recent versions ([caniuse](https://caniuse.com/zstd)) and it saves less. Live Sydney and Melbourne are still LBT2, whose size under Brotli was not measured.
+
+To repeat it, with the `meshoptimizer` npm package unpacked somewhere (it is not a dependency):
+
+```bash
+UV_THREADPOOL_SIZE=16 npx tsx tools/bake/codec_trial.ts <package> <city folder> out=<folder>
+node tools/bake/decode_trial.mjs <package> <folder>
+```
+
+## The bake's switch
+
+`BAKE_SLIM=1 npm run bake` ends with buildings joined and ground and trees in LBT3; `BAKE_SHUFFLE=1` and `BAKE_ORDER=1` count only beside it. Without it a city packs as it did
+before this work. Until this commit `codec.py` did both to every bake, asked or not. Checked by packing one raw Byron box four ways: without the switch every file is the
+same bytes as from the codec before any of this work, and with it the same bytes as `weld.py` then `slim.py` run by hand, city version included.
 
 ## Tests
 
@@ -198,5 +239,4 @@ it may turn a triangle's corners round, so its picture would have to be proved. 
 
 ## Next
 
-Item 4, the codec trial, now against LBT3 as well: gzip, Brotli and zstd on the wire, and decode time in the worker. Two things seen on the way:
-paths (`p`, 12 MB in Byron, 89 in Sydney) could lose their heights the same way if the walking code's owner agrees, and overlays' east and south are now the ground's largest part.
+The brief's items are done. Left as ideas: the Brotli files above; and paths (`p`, 12 MB in Byron, 80 to 89 in Sydney) could lose their heights as the ground did, if the walking code's owner agrees.

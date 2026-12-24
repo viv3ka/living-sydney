@@ -1,5 +1,5 @@
 """slim.py: ground and tree tiles in LBT3 hold what LBT2 held. Needs numpy. The page's side is tests/slim.test.ts, on the same fixture."""
-import gzip, os, pathlib, shutil, sys, tempfile, unittest
+import gzip, json, os, pathlib, shutil, struct, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
     import numpy as np
@@ -49,6 +49,17 @@ class Slim(unittest.TestCase):
             C = d + '/city'; shutil.copytree(s.F + '/old', C); [shutil.copy(f'{s.F}/{f}', C) for f in ('meta.json', 'height.bin.gz')]
             for k in 'gft': slim.tile(f'{C}/{k}/0_0.bin.gz'); s.assertEqual(gzip.decompress(pathlib.Path(f'{C}/{k}/0_0.bin.gz').read_bytes()), gzip.decompress(s.read('new', k))); a, b = slim.tile(f'{C}/{k}/0_0.bin.gz'); s.assertEqual(a, b)
             slim.land.cache_clear()
+    def test_a_bake_packs_so_only_when_asked(s):
+        for on, magic in ((False, b'LBT2'), (True, b'LBT3')):
+            with tempfile.TemporaryDirectory() as d:
+                C = d + '/city'; f = C + '/t/0_0.bin'; os.makedirs(C + '/t'); [shutil.copy(f'{s.F}/{n}', C) for n in ('meta.json', 'height.bin.gz')]; h, t = decode(s.read('old', 't'))
+                secs, body = {}, b''
+                for k, a in t.items(): secs[k] = [len(body), int(a.size), a.dtype.str[1:], a.shape[1] if a.ndim > 1 else 1]; body += a.tobytes() + b'\0' * (-a.nbytes % 4)
+                j = json.dumps({**h, 's': secs}).encode(); j += b' ' * (-len(j) % 4); pathlib.Path(f + '.gz').write_bytes(gzip.compress(struct.pack('<4sI', b'LBT1', len(j)) + j + body))
+                was, codec.SLIM = codec.SLIM, on
+                try: codec.convert(f + '.gz')
+                finally: codec.SLIM = was; slim.land.cache_clear()
+                s.assertEqual(gzip.decompress(pathlib.Path(f + '.gz').read_bytes())[:4], magic); s.assertEqual(same_tile(s.read('old', 't'), pathlib.Path(f + '.gz').read_bytes(), 't/0_0', (slim.land(s.F),) * 2), '')
 
 
 if __name__ == '__main__': unittest.main()
