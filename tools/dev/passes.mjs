@@ -2,7 +2,7 @@
 //   node tools/dev/passes.mjs time [url] [--perf=…] [--tier=high,medium] [--px=4.2e6] [--views=…] [--frames=120] [--size=1600x900] [--gl=metal]
 //   node tools/dev/passes.mjs cost [url] …             each pass drawn alone and repeated, with the queue drained about it: use this on a Mac
 //   node tools/dev/passes.mjs ab   [url] --set=a:b      frame time and GPU time with each named Post/Engine property off and on, interleaved on one page
-//                                                     (frame: frames back to back, each overlapping the next; lone: one at a time, as a paced display has them)
+//                                                     (frame: frames back to back, each overlapping the next; lone: one at a time, as a paced display has them; --short times these two only)
 //   node tools/dev/passes.mjs diff [url] --set=…        the picture with each off and on: pixels that differ, and by how much
 //   node tools/dev/passes.mjs mem  [url] [--perf=…]     what the page allocates in textures and renderbuffers, by size and format
 // LB_CHROME names a Chromium to use in place of the one Playwright expects.
@@ -62,12 +62,12 @@ await p.evaluate(() => {
     E.manual = false; return { wall, cpu: med(Q.cpu.slice()), postCpu: med(pc), pass: out, size: [post.w, post.h, post.ow, post.oh], samples: post.samples, tier: E.tier, calls: E.r.info.render.calls, tris: E.r.info.render.triangles, from };
   };
   // a switch off and on by turns: whole frames, the passes after the scene, the shadow map and the reflection, each drained; and the script's own time in the passes
-  Q.ab = async (s, rounds) => {
+  Q.ab = async (s, rounds, short) => {
     E.manual = true; const T = [{}, {}], put = (i, k, v) => (T[i][k] ??= []).push(v), slope = (k, f) => (cost(1 + k, f) - cost(1, f)) / k, args = []; const pr = post.render; post.render = function (...a) { args[0] = a; pr.apply(this, a); }; E.frame(1 / 60, performance.now()); delete post.render;
     const noScene = (f) => { const rr = E.r.render, rc = E.r.clear; E.r.render = (x, c) => (x === E.scene ? undefined : R(x, c)); E.r.clear = () => {}; try { return f(); } finally { E.r.render = rr; E.r.clear = rc; } };
     for (let r = 0; r < rounds; r++) for (const i of r % 2 ? [1, 0] : [0, 1]) {
       Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL|msaa|ao[TR]|fxaa|maxPx|small|fsr|water|rain/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
-      drain(); put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); { let t = 0; for (let k = 0; k < 8; k++) t += cost(1, () => E.frame(1 / 60, performance.now())); put(i, 'lone', t / 8); } put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
+      drain(); if (!short) put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); { let t = 0; for (let k = 0; k < 8; k++) t += cost(1, () => E.frame(1 / 60, performance.now())); put(i, 'lone', t / 8); } if (short) continue; put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
       if (U_on()) put(i, 'shadow', slope(6, () => { E.sDirty = true; E.shadow(); })); if (post.reflOn && lb.U.uReflOn.value) put(i, 'reflect', slope(6, () => { E.rTick = 1; E.reflect(); }));
     }
     E.manual = false; const med = (a) => a.sort((x, y) => x - y)[a.length >> 1]; // the change is taken round by round, since off and on were drawn a moment apart, with a 95% interval on its median from resampling
@@ -124,7 +124,7 @@ if (mode !== 'mem') for (const tier of tiers) {
       if (opt.state === 'select') { for (const [x, y] of [[0.5, 0.55], [0.4, 0.6], [0.6, 0.6], [0.5, 0.7], [0.3, 0.5]]) { await p.mouse.click(w * x, h * y); await p.waitForTimeout(900); if (await p.evaluate(() => lb.e.post.sel >= 1)) break; } console.log('  selected:', await p.evaluate(() => [lb.app.sel?.t, lb.e.post.sel, !!lb.e.post.sm].join(' '))); }
       if (opt.state === 'wire') { await p.evaluate(() => lb.e.setMode('wireframe')); await p.waitForTimeout(1500); console.log('  edge stage at', await p.evaluate(() => lb.e.post.edgeK)); }
       if (mode === 'ab') {
-        const was = await p.evaluate((s) => __q.get(s), s), r = await p.evaluate(([s, n]) => __q.ab(s, n), [s, +(opt.rounds ?? 24)]); await p.evaluate(([s, v]) => __q.set(s, v), [s, was]);
+        const was = await p.evaluate((s) => __q.get(s), s), r = await p.evaluate(([s, n, short]) => __q.ab(s, n, short), [s, +(opt.rounds ?? 24), !!opt.short]); await p.evaluate(([s, v]) => __q.set(s, v), [s, was]);
         console.log(at, s.padEnd(12), Object.entries(r).map(([k, [x, y, d, lo, hi]]) => `\n    ${k.padEnd(8)} ${x.toFixed(3)} -> ${y.toFixed(3)}  change ${d.toFixed(3)} [${lo.toFixed(3)}, ${hi.toFixed(3)}]${lo > 0 || hi < 0 ? ' *' : ''}`).join(''));
       } else {
         if (s === 'triPass') for (const on of [false, true]) console.log('  gl calls in the full-screen passes,', s, on, JSON.stringify(await p.evaluate(([s, on]) => { __q.set(s, on); return __q.calls(); }, [s, on])));
