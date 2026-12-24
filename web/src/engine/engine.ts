@@ -155,6 +155,7 @@ export class Engine {
   private cap = 1; private capUntil = 0; private raisedAt = 0; private dire = 0;
   private adapt(now: number, eased = false) {
     if (this.meter) { const want = this.steering && this.auto; if (this.measured(now, eased) || want) return; }
+    if (eased) return; /* frames were left out at rest: the time between them says nothing of the device */
     if (!this.auto || now < this.settle || this.city.pending > 6) return; const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier);
     const by = this.paced ? this.budget() / (1000 / 60) : 1; if (this.frameMs > 20 * by) { this.slow += this.frameMs > 45 * by ? 2 : 1; this.fast = 0; } else if (this.frameMs < 17.6 * by) { this.fast++; this.slow = Math.max(0, this.slow - 1); } else { this.slow = Math.max(0, this.slow - 1); this.fast = 0; }
     if (now > this.capUntil) this.cap = 1;

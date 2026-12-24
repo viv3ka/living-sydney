@@ -29,7 +29,7 @@ describe('what to give up', () => {
   it('does not hunt: over ten minutes on 400 devices, few changes after the first minute', () => {
     let worst = 0, sum = 0, n = 0, what = '';
     for (const hz of [30, 50, 60, 90]) for (const cpu of [4, 9, 14, 18, 26]) for (const gpu of [6, 11, 14, 17, 25]) for (const [fill, city] of [[0.9, 0.5], [0.6, 0.3], [0.2, 0.1], [0.8, 0]]) { const r = run({ hz, cpu, gpu, fill, city }, { seed: hz * 7919 + cpu * 131 + gpu }), k = r.late(60); sum += k; n++; if (k > worst) { worst = k; what = `${hz} Hz, CPU ${cpu}, GPU ${gpu}, ${fill}, ${city}: ${r.log.map((l) => `${l.t}:${l.act}${l.rung}${l.reach}`).join(' ')}`; } }
-    console.log(`changes after a minute: mean ${(sum / n).toFixed(2)}, most ${worst} (${what})`); expect(n).toBe(400); expect(sum / n).toBeLessThan(4); expect(worst).toBeLessThan(25);
+    console.log(`changes after a minute: mean ${(sum / n).toFixed(2)}, most ${worst} (${what})`); expect(n).toBe(400); expect(sum / n).toBeLessThan(2); expect(worst).toBeLessThan(12);
   });
 });
 

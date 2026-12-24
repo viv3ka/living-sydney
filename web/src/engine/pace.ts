@@ -86,7 +86,7 @@ export class Steer {
       if (late && is > t.was * 0.95 && this[t.axis] > t.from) { this.dead[t.axis] = now + this.rest[t.axis]; this.rest[t.axis] = Math.min(this.rest[t.axis] * 2, 960e3); return this.move(t.axis, t.from, `${t.axis} saved nothing`); }
     }
     if (this.slow >= 4) {
-      const r = this.raised; this.raised = null; if (r && now - r.at < 9000 && this[r.axis] === r.from - 1) { this.hold = now + this.wait; this.wait = Math.min(this.wait * 2, 960e3); return this.move(r.axis, r.from, `${r.axis} did not hold`); }
+      const r = this.raised; this.raised = null; if (r && now - r.at < 30e3 && this[r.axis] === r.from - 1) { this.hold = now + this.wait; this.wait = Math.min(this.wait * 2, 960e3); return this.move(r.axis, r.from, `${r.axis} did not hold`); }
       const by = this.bound(l, T); this.slow = 0; if (!by) { this.why = 'late, and neither CPU nor GPU explains it'; return null; }
       if (by === 'gpu' && this.rung < this.ladder.length - 1 && now > this.dead.rung) {
         const need = (this.ladder[this.rung].work * T * 0.8) / gpu; let to = this.rung + 1; while (to < this.ladder.length - 1 && this.ladder[to].work > need) to++;
@@ -99,7 +99,7 @@ export class Steer {
     if (this.calm < 12 || this.trial || now < this.hold) return null; this.dire = 0; const room = T * 0.8, long = this.calm >= 120 && now > this.hold + this.wait;
     // what a rise would cost at the most: a GPU at rest lowers its clock and reads slow, so after a long calm one is tried all the same
     const fits = (k: number, c: number) => (known ? gpu * k < room : this.calm >= 24) && l.cpu * c < room;
-    const rise = (axis: 'rung' | 'reach'): Act => { this.raised = { axis, from: this[axis], at: now }; return this.move(axis, this[axis] - 1, `room for more ${axis}`); };
+    const rise = (axis: 'rung' | 'reach'): Act => { if (long) { this.hold = now; this.wait = Math.min(this.wait * 2, 960e3); } /* each try on trust waits twice as long as the last, whether or not it held */ this.raised = { axis, from: this[axis], at: now }; return this.move(axis, this[axis] - 1, `room for more ${axis}`); };
     if (this.reach > 0 && (fits(1.2, 1.4) || long)) return rise('reach');
     if (this.rung > 0 && (fits(this.ladder[this.rung - 1].work / this.ladder[this.rung].work, 1) || long)) return rise('rung');
     if (this.rung === 0 && this.reach === 0 && l.tier < this.ceiling && this.calm >= 24 && fits(1.8, 1.4)) { this.calm = 0; this.why = 'room for the next tier'; return 'tier up'; }
