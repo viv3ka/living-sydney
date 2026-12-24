@@ -8,7 +8,7 @@ Boxes: Byron Bay town (-28.68,153.57,-28.61,153.65) and central Sydney (-33.90,1
 
 ## First hand-back: buildings
 
-Every building tile (`b`, `m`, `l`) now has each vertex once (`tools/bake/weld.py`, run by `codec.py` as it packs a city). The
+Every building tile (`b`, `m`, `l`) now has each vertex once (`tools/bake/weld.py`, run by `codec.py` as it packs a city with `BAKE_SLIM=1`). The
 picture is the same to the pixel. Over the three kinds together:
 
 | | disk | decoded, and held by the GPU | vertices | vertices shaded |
@@ -146,7 +146,7 @@ Commands, on a packed city, in place (`shuffle` can also be given later, to a ci
 .geo/venv/bin/python tools/bake/slim.py web/public/byron/city shuffle
 ```
 
-Byron took 9 seconds and Sydney 26. A bake does the first by itself, and the second with `BAKE_SHUFFLE=1`. **The page must be deployed before or with the tiles:** an
+Byron took 9 seconds and Sydney 26. A bake does the first with `BAKE_SLIM=1`, and the second with `BAKE_SHUFFLE=1` beside it. **The page must be deployed before or with the tiles:** an
 older page refuses LBT3 tiles, so a page left open from before shows no ground or trees in tiles it loads after the change, until it is reloaded.
 
 ### Proof

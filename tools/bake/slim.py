@@ -12,10 +12,10 @@ Three things are left out of a tile because the page can work them out:
   repeated corners     each vertex once, as weld.py does for buildings; the land's cells go in a regular order, in which their corners and
                        indices say next to nothing.
 
-codec.py writes ground (g), far ground (f) and tree (t) tiles so as it packs a city. Run directly, it does the same to a city
+With BAKE_SLIM=1 codec.py writes ground (g), far ground (f) and tree (t) tiles so as it packs a city. Run directly, it does the same to a city
 packed before, in place, and gives it its new version:  slim.py web/public/<id>/city [shuffle]
 
-`shuffle` (BAKE_SHUFFLE=1 for a bake) leaves the trees' places out too, and the page shuffles them as it decodes, always the same
+`shuffle` (BAKE_SHUFFLE=1 beside BAKE_SLIM=1 for a bake) leaves the trees' places out too, and the page shuffles them as it decodes, always the same
 way (`shuffle`). That saves about as much again, and is an option because it changes the picture: the trees are the same and any
 first part of them is as even a sample, but it is another sample, so where the page draws only some of a tile's trees it draws others.
 
