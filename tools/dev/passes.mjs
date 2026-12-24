@@ -2,6 +2,7 @@
 //   node tools/dev/passes.mjs time [url] [--perf=…] [--tier=high,medium] [--px=4.2e6] [--views=…] [--frames=120] [--size=1600x900] [--gl=metal]
 //   node tools/dev/passes.mjs cost [url] …             each pass drawn alone and repeated, with the queue drained about it: use this on a Mac
 //   node tools/dev/passes.mjs ab   [url] --set=a:b      frame time and GPU time with each named Post/Engine property off and on, interleaved on one page
+//                                                     (frame: frames back to back, each overlapping the next; lone: one at a time, as a paced display has them)
 //   node tools/dev/passes.mjs diff [url] --set=…        the picture with each off and on: pixels that differ, and by how much
 //   node tools/dev/passes.mjs mem  [url] [--perf=…]     what the page allocates in textures and renderbuffers, by size and format
 // LB_CHROME names a Chromium to use in place of the one Playwright expects.
@@ -66,7 +67,7 @@ await p.evaluate(() => {
     const noScene = (f) => { const rr = E.r.render, rc = E.r.clear; E.r.render = (x, c) => (x === E.scene ? undefined : R(x, c)); E.r.clear = () => {}; try { return f(); } finally { E.r.render = rr; E.r.clear = rc; } };
     for (let r = 0; r < rounds; r++) for (const i of r % 2 ? [1, 0] : [0, 1]) {
       Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
-      drain(); put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
+      drain(); put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); { let t = 0; for (let k = 0; k < 8; k++) t += cost(1, () => E.frame(1 / 60, performance.now())); put(i, 'lone', t / 8); } put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
       if (U_on()) put(i, 'shadow', slope(6, () => { E.sDirty = true; E.shadow(); })); if (post.reflOn && lb.U.uReflOn.value) put(i, 'reflect', slope(6, () => { E.rTick = 1; E.reflect(); }));
     }
     E.manual = false; const med = (a) => a.sort((x, y) => x - y)[a.length >> 1]; // the change is taken round by round, since off and on were drawn a moment apart, with a 95% interval on its median from resampling

@@ -1,7 +1,7 @@
 # P. Pixels: findings
 
 Measured 24 December 2026 on an Apple M1 Ultra (64-core GPU), macOS, Chromium 1228 through ANGLE's Metal back end, Sydney's
-city, no keyed feeds. Byron's city was not baked yet. Four sibling sessions shared the machine, so small differences are given
+city, no keyed feeds; pictures also on Byron's. Four sibling sessions shared the machine, so small differences are given
 with an interval. This GPU is far faster than most: the counts (passes, GL calls, bytes) carry to other devices, the
 milliseconds do not.
 
@@ -70,6 +70,49 @@ the reflection every second frame. `frame` is measured separately, so it is not 
  by day and at night and in wireframe mode, and the depth read under the pointer. "As the control" means no more pixels
 differ than between two drawings with nothing changed (exactly 0 at the wide view by day).
 
+Checked again after Byron's bake, all four default-on switches, at the opening and wide views. **Byron**: 0 pixels of 5.76 million
+differ on high (13:00 and 21:00) and medium, and 0 of 3.24 million on mini (13:00); its scene repeats exactly, so the test there is
+exact. **Medium on Sydney**, 13:00 and 21:00: as the control everywhere, and exactly 0 at the wide view by day and in every test
+that holds the scene.
+
+## Options that change the picture (all off by default)
+
+Try them at `?perf=name:value`, several joined by commas; `?perf=none` is the page as it was. With the options off, the shaders
+draw what the original text draws: compared on every lit material on high and mini at two views, 0 pixels differ where the scene repeats.
+
+**Shadows and clouds.** The scene's change in ms, drawn alone at 4800x2700 on mini (no MSAA) at 13:00, with its 95% interval.
+
+| switch | reads a lit fragment | opening view (4.5 ms) | wide view (5.3 ms) | what differs to the eye |
+|---|---|---|---|---|
+| `shadowTaps:4` | 4 shadow, not 7 | -0.23 [-0.27, -0.20] | -0.28 [-0.30, -0.23] | the soft edge of a shadow is grainier |
+| `shadowTaps:1` | 1 shadow, no random turn | -0.68 [-0.70, -0.67] | -0.80 [-0.80, -0.77] | shadow edges are harder and cleaner, and step with the shadow map's texels close up |
+| `shadowTaps:0` | the tier's own: high 7, medium and low 4, mini 1 | as the row for its number | | as the row for its number |
+| `shadowIgn` | 7, turned without a sine or cosine | -0.05 [-0.15, 0.55] | 0.00 [-0.03, 0.02] | the grain in shadow edges is a regular weave, not random |
+| `cloudTile` | 1 for cloud, not 3 | -0.05 [-0.08, -0.02] | -0.02 [-0.05, 0.02] | cloud shadows lose their finest mottling, under about 180 m; at most 6 levels in 255 |
+| `shadowTaps:4,shadowIgn,cloudTile` | 5, not 10 | -0.33 [-0.43, -0.30] | -0.42 [-0.45, -0.37] | the three together |
+| `shadowTaps:1,cloudTile` | 2, not 10 | -0.72 [-1.15, -0.47] | -0.88 [-0.88, -0.87] | the two together |
+
+- The number of shadow reads is what counts. `shadowIgn` and `cloudTile` alone save nothing sure on this GPU; both take work
+  out of every lit fragment, so a phone may differ.
+- `shadowTaps:0` chooses by a branch in the shader; its mapping is a first guess, in `SETTINGS` (`device.ts`), for her to set. Its
+  own cost was not timed.
+- The cloud pattern repeats every ten units of its noise (182 km), so `cloudTile` holds all of it in one 2048x2048 texture (5.3 MB
+  with its mips), drawn once at the start. Wind moves where it is read and cover is a threshold on what is read, so a change of
+  weather does not redraw it. The clouds drawn in the sky from far off are untouched.
+
+**Bloom levels.** `bloomLevels:N`, 2 to 6 (6 is the page as it was). Fewer levels are weighted up to add as much light in all. To the
+eye, the glow about bright things is narrower and stronger close in; most of the picture shifts by a level or two, and by
+up to 19 (4 levels) or 31 (3 levels) of 255 about lights at night. The passes' change in ms at each tier's own size:
+
+| | passes | high | medium | low | mini | mini at 4800x2700 |
+|---|---|---|---|---|---|---|
+| `bloomLevels:4` | 7, not 11 | -0.25 | -0.22 | -0.22 | -0.23 | -0.12 |
+| `bloomLevels:3` | 5, not 11 | -0.37 | -0.34 | -0.33 | -0.34 | -0.10 |
+
+- **This did not make a whole frame faster on this Mac.** Frames drawn back to back came out 0.3 to 0.6 ms *slower* on high and
+  medium, in every run (a null change, 6 to 6, showed no bias), and frames drawn one at a time, as a display paces them, did not
+  change. I have not found the cause; how the driver overlaps one frame with the next is a guess. Judge this one on the device it is meant for.
+
 ## What did not help
 
 - One large triangle for each pass, as the brief had it. It interpolates the texture coordinate a hair differently, which moves
@@ -78,4 +121,4 @@ differ than between two drawings with nothing changed (exactly 0 at the wide vie
 
 ## Not done
 
-Byron, and any device but this Mac. The options of the brief's item 2, and the per-feature costs of item 3 beyond the table above.
+Any device but this Mac. The rest of item 2: MSAA against FXAA, ambient occlusion, EASU and RCAS, `R11F_G11F_B10F`, distant water.
