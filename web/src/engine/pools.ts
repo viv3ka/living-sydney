@@ -247,6 +247,8 @@ export class Pools {
   /** the pool being built (poolStaged) */ private making: Generator<void, void> | null = null;
   update() {
     if (!this.sites.length || !this.en.city.heightData) return; const c = this.en.rig.cam.position;
+    // no site near and none drawn, which is most frames: nothing to choose
+    if (!this.on.length && !this.making) { let any = false; for (const s of this.sites) if (Math.hypot(s.x - c.x, s.z - c.z, c.y) < NEAR) { any = true; break; } if (!any) return; }
     const near = this.sites.map((s) => ({ s, d: Math.hypot(s.x - c.x, s.z - c.z, c.y) })).filter((q) => q.d < NEAR && this.fits(q.s)).sort((a, b) => a.d - b.d).slice(0, SLOTS).map((q) => q.s);
     if (near.length === this.on.length && near.every((s) => this.on.includes(s))) return;
     // one new site a frame, so that flying up the coast does not stall

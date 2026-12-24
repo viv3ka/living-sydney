@@ -85,8 +85,9 @@ export class World {
     const k = `${Math.round(x)},${Math.round(z)}`; let y = this.grounds.get(k); if (y !== undefined) return y;
     const d = this.en.city.deck(x, z); if (d === undefined) return undefined; y = Math.max(this.en.city.height(x, z), 0, d ?? 0); this.grounds.set(k, y); return y;
   }
+  /** scratch, kept from frame to frame */ private p = new THREE.Vector3(); private v = new THREE.Vector3(); private q = new THREE.Vector3(); private occ = new Map<number, Mark>();
   update(dt: number) {
-    if (this.dirty) this.rebuild(); const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), v = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, L = this.geo.getAttribute('iLift') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
+    if (this.dirty) this.rebuild(); const mpp = this.en.mpp, fr = this.en.frustum, p = this.p, v = this.v, cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, L = this.geo.getAttribute('iLift') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = this.occ; occ.clear();
     const DA = this.dots.getAttribute('iPos') as THREE.InstancedBufferAttribute, DB = this.dots.getAttribute('iCol') as THREE.InstancedBufferAttribute, perPx = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H; let nd = 0, looked = 0;
     for (const m of this.order) {
       const far = (m.far ?? m.layer.far) * (m.state ? 2.6 : 1), want = m.id === this.selected || mpp < far ? 1 : 0, dl = m.layer.dot, dw = dl !== undefined && m.id !== this.selected && mpp > dl ? 1 : 0;
@@ -96,13 +97,13 @@ export class World {
       if (m.d < 1) {
         // four-fifths beyond three-fifths of the layer's reach, and past its reach (live ones are drawn further) smaller still, down to about half that;
         // the hovered or selected one a fifth larger about its own centre, its stem as long as before
-        const reach = m.far ?? m.layer.far; const base = m.size * (mpp > reach * 0.6 ? 0.8 * Math.min(1, Math.max(0.55, (reach / mpp) ** 0.7)) : 1), size = base * (big ? 1.2 : 1), lift = (base * 1.1 + 5) * mpp * m.lift; p.y += lift; const q = p.clone().project(cam), sx = ((q.x + 1) / 2) * W, sy = ((1 - q.y) / 2) * H; const key = Math.round(sx / (base * 1.9)) * 4096 + Math.round(sy / (base * 1.9)); let a = want; const o = occ.get(key); if (o && !big) { a = 0; o.n++; } else { occ.set(key, m); m.n = 1; } m.a += (a - m.a) * Math.min(1, dt * 8);
+        const reach = m.far ?? m.layer.far; const base = m.size * (mpp > reach * 0.6 ? 0.8 * Math.min(1, Math.max(0.55, (reach / mpp) ** 0.7)) : 1), size = base * (big ? 1.2 : 1), lift = (base * 1.1 + 5) * mpp * m.lift; p.y += lift; const q = this.q.copy(p).project(cam), sx = ((q.x + 1) / 2) * W, sy = ((1 - q.y) / 2) * H; const key = Math.round(sx / (base * 1.9)) * 4096 + Math.round(sy / (base * 1.9)); let a = want; const o = occ.get(key); if (o && !big) { a = 0; o.n++; } else { occ.set(key, m); m.n = 1; } m.a += (a - m.a) * Math.min(1, dt * 8);
         if (m.a >= 0.02 && n < MAX) { const k = m.a * (1 - m.d); A.setXYZW(n, p.x, p.y, p.z, size); B.setXYZW(n, m.color.r, m.color.g, m.color.b, k); I.setXYZW(n, m.icon, m.fill, big ? 1 : 0, m.state); L.setX(n, lift); sp.setXYZ(n * 2, m.x, m.y, m.z); sp.setXYZ(n * 2 + 1, p.x, p.y, p.z); sc.setXYZW(n * 2, m.color.r, m.color.g, m.color.b, 0); sc.setXYZW(n * 2 + 1, 0.9, 0.88, 0.84, k * 0.6); n++; m.sx = sx; m.sy = sy; }
       } else m.a += (want - m.a) * Math.min(1, dt * 8);
       if (m.d > 0 && m.a >= 0.02 && nd < MAX) {
         // a dot, R pixels across its radius, resting on the ground: lifted by its radius in metres at its distance
         const R = m.id === this.hover ? 4.5 : 3; v.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const r = R * perPx * -v.z; p.set(m.x, m.y + r + 0.5, m.z);
-        v.copy(p).applyMatrix4(cam.matrixWorldInverse); m.dz = -v.z * (1 - Math.min(r, -v.z / 2) / v.length()); const q = p.clone().project(cam);
+        v.copy(p).applyMatrix4(cam.matrixWorldInverse); m.dz = -v.z * (1 - Math.min(r, -v.z / 2) / v.length()); const q = this.q.copy(p).project(cam);
         DA.setXYZW(nd, p.x, p.y, p.z, R + 1); DB.setXYZW(nd, m.color.r, m.color.g, m.color.b, m.a * m.d); nd++; if (m.d > 0.5) { m.sx = ((q.x + 1) / 2) * W; m.sy = ((1 - q.y) / 2) * H; }
       }
       if (m.a > 0.4 && m.sx !== undefined) this.shown.push(m);
