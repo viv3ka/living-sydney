@@ -7,6 +7,7 @@ import { Batch, MODELS, boxModel, cruiseModel, ghostSel, navyModel, tankerModel,
 import { DepthLines, GLASS, UNDER, depthMark } from './depth.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
+import type { ReadyLine } from '../engine/shapes.ts';
 import { flag } from '../engine/flags.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
 import { LANE_SPAN, LANE_STEP, LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
@@ -14,6 +15,7 @@ import { LANE_SPAN, LANE_STEP, LaneLine, arrange, corner, roadWay, type Car, typ
 /** The fleet's switches (docs/performance/C-cpu.md). */
 const LEAN = flag('fleetLean', true, 'the fleet moved and drawn by the same sums with the repeated work kept: a lane not known is not looked for again until its ground loads, a line is walked from where the vehicle was, a trail out of view is not written');
 const CULL = LEAN ? Math.max(1, Math.round(flag('fleetCull', 1, 'a vehicle out of view is moved every this many frames, by all the time since; 1 is off. Not the same picture: one turning or changing lane as it comes into view starts a little out of place', 1))) : 1;
+const SHAPES = flag('shapesReady', true, 'route lines fetched, parsed and rounded in a tile worker, and taken up over several turns of the page');
 const RAISE = flag('ribbonsRaised', true, 'when a bridge deck is found under a route, that stretch of its ribbon is raised, not every ribbon in the city made again');
 const FAR = LEAN ? Math.max(1, Math.round(flag('fleetFar', 1, 'a vehicle in view that moves less than half a pixel in this many frames is moved only that often; 1 is off. Not the same picture', 1))) : 1;
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
@@ -104,19 +106,32 @@ export class Fleet {
     this.trailMesh = new THREE.LineSegments(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'attribute vec4 col; varying vec4 vC; void main(){ vC=col; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform float uLamps; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb*(1.+uLamps*.8),vC.a); }' })); this.trailMesh.frustumCulled = false; this.trailMesh.renderOrder = 44; this.group.add(this.trailMesh);
     const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); wg.translate(0, 0, 0.5); this.wake = new THREE.InstancedMesh(wg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU=vec2(position.x*2.,position.z); vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0002*gl_Position.w; }', fragmentShader: COMMON_FRAG + 'varying vec2 vU; varying vec3 vW; void main(){ float x=abs(vU.x),t=vU.y; float arm=exp(-pow((x-.12-t*.8)/(.05+t*.12),2.))*(1.-t); float core=exp(-pow(x/(.16+t*.2),2.))*exp(-t*3.); float n=.45+.8*noise(vW.xz*.05); float a=(arm*.5+core*.65)*n*smoothstep(0.,.03,t); gl_FragColor=vec4(vec3(.85,.9,.92)*(uSunCol*.28+uSkyCol*.9+uLamps*.02),a*.62); }' }), 128); this.wake.frustumCulled = false; this.wake.renderOrder = 6; this.group.add(this.wake); this.group.add(this.drops.mesh); en.scene.add(this.lines);
   }
-  async load() {
-    const d = await (await fetch('city/shapes.json?v=' + this.en.city.version)).json();
+  /** shapes.json's lines as load() made them before the tile worker did (engine/shapes.ts, City.shapes); tests/shapes.test.ts holds the two together. */
+  linesOf(d: any): { rail: Record<string, RailRoute>; bus: Record<string, Path[]> } {
+    const rail: Record<string, RailRoute> = {}, bus: Record<string, Path[]> = {};
     // dirs: the timetable direction whose trips run along each line, in its order (-1, or no dirs from an older bake: both ways)
-    for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[], i: number) => new Path(r.type === 'ferry' ? Float32Array.from(l) : despike(Float32Array.from(l)), r.dirs?.[i] ?? -1)) };
-    for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[], j: number) => this.busLine(l, d.kerb?.[id]?.[j]));
+    for (const [id, r] of Object.entries<any>(d.rail)) rail[id] = { ...r, lines: r.lines.map((l: number[], i: number) => new Path(r.type === 'ferry' ? Float32Array.from(l) : despike(Float32Array.from(l)), r.dirs?.[i] ?? -1)) };
+    for (const [id, ls] of Object.entries<any>(d.bus)) bus[id] = ls.map((l: number[], j: number) => this.busLine(l, d.kerb?.[id]?.[j]));
+    return { rail, bus };
+  }
+  async load() {
+    // a turn of the page between stretches of work, so that no frame waits for all of it
+    let t = performance.now(); const turn = async () => { if (SHAPES && performance.now() - t > 5) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
+    const { rail, bus } = SHAPES ? await this.en.city.shapes().then(async (d) => {
+      t = performance.now(); const rail: Fleet['rail'] = {}, bus: Fleet['bus'] = {}, path = (l: ReadyLine) => { const P = new Path(l.p, l.dir); P.kerb = l.kerb; return P; };
+      for (const [id, r] of Object.entries(d.rail)) { rail[id] = { ...r, lines: r.lines.map(path) }; await turn(); } for (const [id, ls] of Object.entries(d.bus)) { bus[id] = ls.map(path); await turn(); } return { rail, bus };
+    }) : this.linesOf(await (await fetch('city/shapes.json?v=' + this.en.city.version)).json());
     // every bus line, by the cells its points fall in: the streets buses drive, for a bus off its own route's (borrow())
-    for (const ls of Object.values(this.bus)) for (const P of ls) { const seen = new Set<number>(); for (let i = 0; i < P.n; i++) { const c = cellOf(P.p[i * 4], P.p[i * 4 + 1]); if (!seen.has(c)) { seen.add(c); (this.streets.get(c) ?? this.streets.set(c, []).get(c)!).push(P); } } }
+    const streets: Fleet['streets'] = new Map(), busNos: Fleet['busNo'] = {}, unDecked: Fleet['unDecked'] = [];
+    for (const ls of Object.values(bus)) { await turn(); for (const P of ls) { const seen = new Set<number>(); for (let i = 0; i < P.n; i++) { const c = cellOf(P.p[i * 4], P.p[i * 4 + 1]); if (!seen.has(c)) { seen.add(c); (streets.get(c) ?? streets.set(c, []).get(c)!).push(P); } } } }
     // a route's number names it whatever operator runs it (Sydney's 2509_333 and 2441_333), so a bus whose route id the bake
     // has not seen (a newer timetable's) follows its number's shapes
-    for (const [id, ls] of Object.entries(this.bus)) (this.busNo[busNo(id)] ??= []).push(...ls);
-    const runs = (l: Path, on: (i: number) => boolean) => { for (let i = 0; i < l.n; i++) if (on(i)) { let j = i; while (j + 1 < l.n && on(j + 1)) j++; this.unDecked.push([l, i, j]); i = j; } };
-    for (const r of Object.values(this.rail)) if (r.type !== 'ferry') for (const l of r.lines) runs(l, (i) => l.p[i * 4 + 3] === 2);
-    for (const ls of Object.values(this.bus)) for (const l of ls) runs(l, (i) => l.p[i * 4 + 2] !== -1);
+    for (const [id, ls] of Object.entries(bus)) (busNos[busNo(id)] ??= []).push(...ls);
+    const runs = (l: Path, on: (i: number) => boolean) => { for (let i = 0; i < l.n; i++) if (on(i)) { let j = i; while (j + 1 < l.n && on(j + 1)) j++; unDecked.push([l, i, j]); i = j; } };
+    await turn(); for (const r of Object.values(rail)) if (r.type !== 'ferry') for (const l of r.lines) runs(l, (i) => l.p[i * 4 + 3] === 2);
+    for (const ls of Object.values(bus)) { await turn(); for (const l of ls) runs(l, (i) => l.p[i * 4 + 2] !== -1); }
+    // all of it taken up in one turn: a vehicle finds every line or none
+    if (SHAPES) await new Promise((r) => setTimeout(r)); this.rail = rail; this.bus = bus; this.streets = streets; this.busNo = busNos; this.unDecked = unDecked;
     this.buildLines(); for (const t of this.tracks.values()) { this.sort(t); this.snap(t, t.x1, t.z1); t.due = true; } this.deckBuilt = -1;
   }
   /** A route's run of points on a bridge or viaduct stands on the deck drawn there. The bake lifts them by LiDAR's height

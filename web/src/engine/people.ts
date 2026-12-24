@@ -3,7 +3,7 @@ import type { U as EnvU } from './env.ts';
 import { flag } from './flags.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
-import { GROUP, GROUPS, PEOPLE_ADD, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
+import { GROUP, GROUPS, PEOPLE_ADD, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, planning, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
@@ -45,6 +45,9 @@ const makeUniforms = () => ({
   uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
+const STAGED = flag('peopleStaged', true, 'a people tile laid out a few milliseconds a frame, and drawn once it is done, not all in the frame it arrives');
+/** Milliseconds a frame for it. */
+const SLICE = 4;
 const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles share, so that no draw sets its uniforms again; three.js handed only the meshes being drawn; a stream measured only against the schools near its tile');
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
@@ -255,14 +258,23 @@ export class People {
   useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }
 
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
-  add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
-    const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
+  add(key: string, tx: number, ty: number, s: Record<string, unknown>, later?: (bytes: number) => void): number {
+    if (!later || !STAGED) { const g = this.laying(key, tx, ty, s); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+    // City gives `later` to be told the bytes when it is done; until then it counts what the tile's sections take, and the tile is not drawn
+    this.jobs.push({ key, g: this.laying(key, tx, ty, s), later }); let n = 0; for (const a of Object.values(s)) n += (a as Uint8Array | undefined)?.byteLength ?? 0; return n;
+  }
+  /** Tiles being laid out, a few milliseconds a frame between them, in the order they came. */
+  private jobs: { key: string; g: Generator<void, number>; later: (bytes: number) => void }[] = [];
+  private lay() { if (!this.jobs.length) return; const end = performance.now() + SLICE; do { const r = this.jobs[0].g.next(); if (r.done) this.jobs.shift()!.later(r.value); } while (this.jobs.length && performance.now() < end); }
+  /** add() in steps. Everything it leaves on the card or in this.tiles is done in the last one, so one dropped half way leaves nothing. */
+  private *laying(key: string, tx: number, ty: number, s: Record<string, unknown>): Generator<void, number> {
+    const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = yield* planning({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
     const t: Tile = { key, tile, cx, cz, plan: p, ...(LEAN ? NONE : { data: texture(p.data), dyn: texture(p.dyn) }), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
-    if (LEAN && p.n) { const S = (t.slab = this.room(p.data, p.dyn)), D = S.page.data.image.data as Float32Array, Y = S.page.dyn.image.data as Float32Array; /* the plan reads its page's copy, and its own goes */ p.data = D.subarray(S.base * 4, S.base * 4 + p.data.length); p.dyn = Y.subarray(S.dyn * 4, S.dyn * 4 + p.dyn.length); }
     for (const st of p.streams) {
       if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
       const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);
     }
+    yield;
     // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
     const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
     p.pieces.forEach((pc, k) => {
@@ -278,8 +290,10 @@ export class People {
       }
       const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
+    yield;
     // each stride's slots by cell, in their order, in one pass
     const byCell = !PEOPLE_ADD ? null : new Map(STRIDES.map((m) => { const all = p.slots[m], at = new Int32Array(CELLS * CELLS + 1); if (!all) return [m, [] as Float32Array[]] as const; for (let i = 0; i < all.length; i++) at[of[all[i] >> 5] + 1]++; for (let c = 0; c < CELLS * CELLS; c++) at[c + 1] += at[c]; const out = new Float32Array(all.length), to = at.slice(); for (let i = 0; i < all.length; i++) out[to[of[all[i] >> 5]]++] = all[i]; return [m, Array.from({ length: CELLS * CELLS }, (_, c) => out.slice(at[c], at[c + 1]))] as const; }));
+    yield; if (LEAN && p.n) { const S = (t.slab = this.room(p.data, p.dyn)), D = S.page.data.image.data as Float32Array, Y = S.page.dyn.image.data as Float32Array; /* the plan reads its page's copy, and its own goes */ p.data = D.subarray(S.base * 4, S.base * 4 + p.data.length); p.dyn = Y.subarray(S.dyn * 4, S.dyn * 4 + p.dyn.length); }
     if (p.n) box.forEach((b, c) => {
       if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [], by: [], r: Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30, m: 0, vis: false, cast: false };
       for (const m of STRIDES) {
@@ -304,6 +318,7 @@ export class People {
   /** A tile's densities, changed: to be sent to the card. */
   private sent(t: Tile) { if (t.slab) t.slab.page.write(t.slab, t.plan.dyn); else if (!LEAN) t.dyn.needsUpdate = true; }
   drop(key: string) {
+    const j = this.jobs.findIndex((x) => x.key === key); if (j >= 0) this.jobs.splice(j, 1);
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
     for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     if (t.slab) { const g = t.slab.page; if (g.free(t.slab)) { g.dispose(); this.pages.splice(this.pages.indexOf(g), 1); } } else if (!LEAN) { t.data.dispose(); t.dyn.dispose(); }
@@ -404,7 +419,7 @@ export class People {
 
   /** Every frame, after City.update: the clock, the densities when due, which tiles draw at which stride, the nearest figures. */
   update(cam: THREE.PerspectiveCamera, frame: number, quality: number, pxScale: number) {
-    const clock = this.at ?? this.now(), wall = this.wall();
+    this.lay(); const clock = this.at ?? this.now(), wall = this.wall();
     // the lattice's clock: the wall's seconds in the hour, the same for every visitor
     PU.uPT.value = (wall / 1000) % 3600;
     const reading = this.reading, live = this.readingAt(clock), schools = this.schools;

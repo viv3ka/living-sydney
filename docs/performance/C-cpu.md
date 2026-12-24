@@ -223,19 +223,73 @@ answers.
 
 ### What is left in flight
 
-Part of what remains is the benchmark's own bookkeeping, up to 35 ms in a frame, which no visitor pays. People tiles still take up to
-20 ms, 40 while loading; splitting them over frames, or laying them out in the tile worker, is the next step there. About a third
-of the slow frames' time in flight is in no section timed here.
+People tiles still took up to 20 ms, 40 while loading, and a third of the time was in no section. The third piece takes up both.
+
+## Third piece: route lines and people tiles
+
+On top of the merge of `ba3001e` and the plan's next commit.
+
+| switch | default | same picture | what it does |
+|---|---|---|---|
+| `shapesReady` | on | yes | `Fleet.load` takes its lines from L's `City.shapes()`, made ready in a tile worker, and takes them up in stretches of about 5 ms with a turn of the page between. The fleet gets all of them at once at the end |
+| `peopleStaged` | on | yes, once laid out | A people tile laid out about 4 ms a frame, in the order tiles came, and drawn only when whole. One dropped half way leaves nothing |
+
+The people tiles stay on the main thread, in steps, rather than in the worker: a tile's plan is thousands of small objects that the page
+reads all the time, and copying them back would cost the page much of what the worker saved.
+
+### Before and after
+
+Cold loads of Sydney, `high`, medians of three alternating; before is these two switches off. Milliseconds from navigation.
+
+| | full speed | processor at a quarter |
+|---|---|---|
+| longest wait between frames | 343, none over 60 | 1,243, 254 |
+| route lines in | 758, 826 | 2,667, 3,514 |
+| first people tile | 898, 625 | 3,232, 2,515 |
+| last people tile | 6,489, 7,025 | 10,402, 8,707 |
+| loading drawing lifted | 3,251, 2,951 | 4,733, 2,886 |
+
+The lift at full speed swung from 1,686 to 3,256 between runs of the same code, so read nothing into that cell.
+
+`bench.mjs`, Sydney, 2,000 vehicles, `stops:3,hold:4,tier:high`, three flights each:
+
+| | defaults | with `start,early,hold,coarse` |
+|---|---|---|
+| CPU 95th percentile, in flight | 12.9, 10.7 | 13.4, 11.1 |
+| time between frames, 99th percentile, in flight | 20.0, 18.6 | 24.1, 20.0 |
+| first view complete | 1,289, 1,041 | 613, 635 |
+
+At the stops nothing moved. In one flight each, frames in flight over 12 ms went from 77 to 41, and the worst people tile from 36 ms in
+one frame to about 12 (6.8 in flight): the 4 ms, the step that ends a tile, and the densities.
+
+`tests/shapes.test.ts` holds the lines the fleet takes up to the plain ones, to the bit, and `tests/frame-cpu.test.ts` a tile laid out in
+steps to one laid out at once.
+
+### Pictures
+
+`bench.mjs --pictures`, the two off against on, at Byron's three stops and Sydney's first eight, 1 pm and 9 pm: the same, but for Anzac
+Bridge, which it marked as different (636 pixels by up to 9 levels at 9 pm). **That is the old page's own flicker.** With both switches off
+on both sides the script gave the same 636 and 9 and the same mark. The scene there settles into one of a few states by the order things
+load, and the one control load can land on the same state as the first. A mark at one view is worth running again with the same address
+twice.
+
+### The untimed third of the slow frames
+
+It was not flight. The benchmark ends each stop with a spell at full speed in which it waits for the GPU after every frame
+(`readPixels`, about 25 ms), and `cpu.mjs slow` counted those frames as in flight. It now names them apart. The second piece's "in flight, 149 and 59"
+includes some 20 of them on each side. Of real frames in flight, a V8 profile puts the largest single cost at `getProgramInfoLog`, about 8 ms a slow frame: a
+shader's first use, waiting for it to link. That is for L's warm-up.
 
 ## In others' files
 
 - `tiles.ts`: the import of `decks.ts`; `deck.at` in `Tile`; the `ONLY_SHOWN` flag above `EARLY`; one line in `deck()`; and one
   block of two lines near the end of `update()`, after `uKeep`.
+- `tiles.ts`, third piece: `build()`'s line for `p` tiles gives `People.add` a function to be told the tile's bytes by.
 - `engine.ts`: `cssH`, set at the end of `resize()` and read by `mpp`.
 - `lanes.ts` is as it was. Putting the lane search right there would have every bus ask again for each tile built, where
   `Fleet.lane` settles most of them with one look, so the fix stays in the fleet.
 
 ## Next here
 
-`Fleet.load` through L's `city.shapes()`; people tiles split over frames or laid out in the worker; allocations in `World.update`,
-`Pools.update` and `sky()`; `NearTrees` where trees are dense and the eye moves.
+Allocations in `World.update`, `Pools.update` and `sky()`; `NearTrees` where trees are dense and the eye moves; ground tiles'
+`RoadIndex`, up to 11 ms when one is built.

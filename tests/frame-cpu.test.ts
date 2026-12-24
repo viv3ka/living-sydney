@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
@@ -38,6 +38,17 @@ describe('people in shared textures', () => {
     for (const t of p.tiles.values()) P.writeTile(t, p.at); right();
     p.drop('p:b'); p.add('p:d', 0, 0, tile); p.add('p:e', 0, 0, tile); for (const t of p.tiles.values()) P.writeTile(t, p.at! + 3600e3); right();
     for (const k of [...p.tiles.keys()]) p.drop(k); expect(P.pages.length).toBe(0);
+  });
+  it('laid out over several frames, are the tile laid out at once; dropped half way, they leave nothing', () => {
+    const p = people(['p:whole']), P = p as any, cam = new THREE.PerspectiveCamera(); let frame = 0, told = 0; const go = () => p.update(cam, ++frame, 0.2, 1);
+    let clock = 0; const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 3)); // two steps a frame
+    try {
+      const guess = p.add('p:slow', 0, 0, tile, (b) => { told = b; }); expect(guess).toBeGreaterThan(0); expect(p.tileOf('p:slow')).toBeNull(); go(); expect(p.tileOf('p:slow')).toBeNull();
+      let n = 1; while (!p.tileOf('p:slow') && n < 1000) { go(); n++; } expect(n).toBeGreaterThan(3); go();
+      const a = p.tileOf('p:whole')! as any, b = p.tileOf('p:slow')! as any; expect(told).toBe(a.bytes); expect(b.bytes).toBe(a.bytes); expect(b.plan.data).toEqual(a.plan.data); expect(b.plan.dyn).toEqual(a.plan.dyn); expect(b.plan.slots).toEqual(a.plan.slots); expect(b.plan.pieces).toEqual(a.plan.pieces); expect([...b.outs.keys()]).toEqual([...a.outs.keys()]);
+      const slots = (t: any) => t.cells.map((c: any) => c.layers.map((L: any) => [L.m, !!L.shadow, [...L.mark.geometry.getAttribute('slot').array]])); expect(slots(b)).toEqual(slots(a));
+      const held = P.pages.reduce((k: number, g: any) => k + g.held.length, 0); p.add('p:gone', 0, 0, tile, () => { throw new Error('told of a tile dropped'); }); go(); go(); p.drop('p:gone'); for (let i = 0; i < 200; i++) go(); expect(p.tileOf('p:gone')).toBeNull(); expect(P.jobs.length).toBe(0); expect(P.pages.reduce((k: number, g: any) => k + g.held.length, 0)).toBe(held);
+    } finally { now.mockRestore(); }
   });
   it('find each walking stream its nearest school within 400 m, as a search of them all does', () => {
     const p = people(['p:a']), t = p.tileOf('p:a')!, S = new Float32Array(600); let s = 3; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
