@@ -64,13 +64,16 @@ def decode(b):
 
 def triangles(s, pre):
     """The multiset of a mesh's triangles: each its three vertices (position and attribute rows, as bytes) in winding order,
-    started from the least, so that a triangle compares equal wherever it sits in the buffers."""
+    started from the least, so that a triangle compares equal wherever it sits in the buffers. One with two corners alike covers
+    nothing and is not counted (weld.py leaves such out)."""
     p, a, i = s[pre + 'p'], s.get(pre + 'a'), s[pre + 'i']
     p = p.reshape(len(p), -1); a = a.reshape(len(p), -1) if a is not None else np.zeros((len(p), 0), 'u1')
     v = [p[j].tobytes() + a[j].tobytes() for j in range(len(p))]
     out = collections.Counter()
     for t in np.asarray(i, 'i8').reshape(-1, 3):
-        r = [v[t[0]], v[t[1]], v[t[2]]]; m = r.index(min(r)); out[tuple(r[m:] + r[:m])] += 1
+        r = [v[t[0]], v[t[1]], v[t[2]]]
+        if len(set(r)) < 3: continue
+        m = r.index(min(r)); out[tuple(r[m:] + r[:m])] += 1
     return out
 
 

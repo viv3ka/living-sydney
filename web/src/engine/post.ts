@@ -1,8 +1,48 @@
 import * as THREE from 'three';
 import type { EdgeLook } from './modes.ts';
 import { SU } from './select.ts';
+import { flag } from './flags.ts';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+
+/**
+ * A full-screen pass with nothing about it: the pass's own program, its uniforms where they have changed, its textures and two
+ * triangles over the target. They are the two of three's PlaneGeometry, because a single larger triangle interpolates vUv a
+ * hair differently, which moves about one pixel in a hundred by a level or two (`one` draws that, to compare). It takes the same materials as three's renderer does and puts GL in the same state for them, through
+ * three's own state cache, so the two can be mixed; what it leaves out is the scene, the camera, the render list and the
+ * matrices, which such a pass has no use for. Should a program not link, every pass goes back to three.
+ */
+class Cover {
+  private gl: WebGL2RenderingContext; private vao: WebGLVertexArrayObject; private progs = new Map<THREE.ShaderMaterial, { p: WebGLProgram; u: [string, WebGLUniformLocation, number, number, Float32Array][] | null }>();
+  constructor(private r: THREE.WebGLRenderer) {
+    const gl = (this.gl = r.getContext() as WebGL2RenderingContext); this.vao = gl.createVertexArray()!; const b = gl.createBuffer(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 1, -1, -1, 1, 1, -1, -1, 1, -1, 1, 1, -1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  /** Start a pass's program compiling; nothing waits for it until it is first drawn. */
+  prepare(m: THREE.ShaderMaterial) {
+    const gl = this.gl, p = gl.createProgram()!, prec = ['float', 'int', 'sampler2D'].map((t) => `precision highp ${t};`).join('');
+    for (const [type, src] of [[gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 at; out vec2 vUv; void main(){ vUv=at*.5+.5; gl_Position=vec4(at,0.,1.); }'], [gl.FRAGMENT_SHADER, `#version 300 es\n#define varying in\n${prec}\nlayout(location=0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\n#define texture2D texture\n${m.fragmentShader}`]] as const) { const sh = gl.createShader(type)!; gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh); gl.deleteShader(sh); }
+    gl.linkProgram(p); const e = { p, u: null }; this.progs.set(m, e); return e as { p: WebGLProgram; u: [string, WebGLUniformLocation, number, number, Float32Array][] | null };
+  }
+  /** Draw `m` over the bound target. False if its program is no good, and then nothing was drawn. */
+  draw(m: THREE.ShaderMaterial, one: boolean): boolean {
+    const gl = this.gl, st = this.r.state, e = this.progs.get(m) ?? this.prepare(m);
+    if (!e.u) {
+      if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) return false; st.useProgram(e.p); e.u = []; let unit = 0;
+      for (let i = 0, n = gl.getProgramParameter(e.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(e.p, i)!, at = gl.getUniformLocation(e.p, a.name)!, tex = a.type === gl.SAMPLER_2D; if (tex) gl.uniform1i(at, unit); e.u.push([a.name, at, a.type, tex ? unit++ : 0, new Float32Array(16).fill(NaN)]); }
+    }
+    st.useProgram(e.p); st.setMaterial(m, false, 0);
+    for (const [name, at, type, unit, was] of e.u) {
+      const v = m.uniforms[name].value;
+      if (type === gl.SAMPLER_2D) st.bindTexture(gl.TEXTURE_2D, v ? (this.r.properties.get(v) as any).__webglTexture : undefined, gl.TEXTURE0 + unit);
+      else if (type === gl.FLOAT) { const x = Math.fround(v); if (x !== was[0]) { was[0] = x; gl.uniform1f(at, x); } }
+      else if (type === gl.FLOAT_VEC2) { const x = Math.fround(v.x), y = Math.fround(v.y); if (x !== was[0] || y !== was[1]) { was[0] = x; was[1] = y; gl.uniform2f(at, x, y); } }
+      else if (type === gl.FLOAT_VEC3) gl.uniform3f(at, v.x, v.y, v.z);
+      else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(at, false, v.elements);
+      else return false;
+    }
+    gl.bindVertexArray(this.vao); one ? gl.drawArrays(gl.TRIANGLES, 6, 3) : gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(null); this.r.info.update(one ? 3 : 6, gl.TRIANGLES, 1); return true;
+  }
+}
 
 /**
  * HDR pipeline. The scene renders at an internal resolution; grading happens there; a final pass resamples to the
@@ -96,14 +136,20 @@ export class Post {
       vec3 k=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(1e-4)),0.,1.))*(-1./mix(8.,5.,sharp));
       gl_FragColor=vec4((c+(n+s+e+w)*k)/(1.+4.*k),1.); }`, { t: null, px: new THREE.Vector2(), sharp: 0.5 });
 
-  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); }
+  /** switches (flags.ts), here so that the measuring tools can turn each over on one page. `invalidate` is identical but no faster on an M1 Ultra; it is meant for phones, whose GPUs work in tile memory, and stays off until one has shown it helps */
+  oneTri = flag('oneTri', false, 'full-screen passes cover the target with one triangle, not two; needs triPass');
+  triPass: boolean = flag('triPass', true, 'full-screen passes drawn by a minimal path, not as a scene');
+  invalidate = flag('invalidate', false, 'tells the GPU which targets need not be kept or fetched back: multisampled depth once resolved, the reflection’s depth, and what a full-screen pass is about to cover');
+  skipZero = flag('skipZero', true, 'bloom passes left out where their result is multiplied by zero'); keepSize = flag('keepSize', true, 'targets and canvas kept when a resize changes nothing'); private cover: Cover; private made = '';
+  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.mBlur, this.mGrade, this.mFinal]) this.cover.prepare(m); }
   private mat(fs: string, u: Record<string, any>) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false }); }
 
   /** w,h: internal render size · ow,oh: canvas size */
   size(w: number, h: number, ow: number, oh: number) {
+    const key = [w, h, ow, oh, this.samples].join(); if (this.keepSize && key === this.made) return; this.made = key;
     this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.dropSel();
     const mk = (a: number, b: number, extra: any = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
-    this.rt = mk(w, h, { depthBuffer: true, samples: this.samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    this.rt = mk(w, h, { depthBuffer: true, samples: this.samples, storeMultisampledDepthBuffer: !this.invalidate }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
     this.ao = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
     this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
@@ -161,7 +207,12 @@ export class Post {
     if (fresh) { const d = (this.r.properties.get(this.mEdge) as any)?.currentProgram?.diagnostics; if (d && !d.runnable) throw new Error('shader did not compile'); }
     return this.ldr2;
   }
-  private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
+  private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
+    this.r.setRenderTarget(to); if (to && this.invalidate) this.drop('COLOR_ATTACHMENT0');
+    if (this.triPass) { if (this.cover.draw(m, this.oneTri)) return; console.warn('a full-screen pass did not link; back to three'); this.triPass = false; } this.quad.material = m; this.r.render(this.scene, this.cam);
+  }
+  /** Say that one attachment of the bound target holds nothing worth keeping. */
+  drop(what: 'COLOR_ATTACHMENT0' | 'DEPTH_ATTACHMENT') { const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
     let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, this.rt); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
@@ -170,12 +221,13 @@ export class Post {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
       u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2);
     }
+    const bloomK = this.bloomOn ? 0.012 + 0.03 * o.night : 0, none = this.skipZero && bloomK === 0, downs = none ? (this.dof * this.dofMax > 0 ? 2 : 0) : this.mips.length; /* depth of field reads the first two of the bloom's levels */
     let src: THREE.WebGLRenderTarget = this.rt;
-    this.mips.forEach((m, i) => { const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, m); src = m; });
+    this.mips.forEach((m, i) => { if (i >= downs) return; const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, m); src = m; });
     let up = this.mips[this.mips.length - 1];
-    for (let i = this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
+    for (let i = none ? -1 : this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
     const u = this.mGrade.uniforms; u.t.value = this.rt.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
-    u.bloom.value = this.bloomOn ? 0.012 + 0.03 * o.night : 0; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded ? 1 : 0;
+    u.bloom.value = bloomK; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded ? 1 : 0;
     u.sel.value = selOn ? this.sel : 0; u.px.value.set(1 / this.w, 1 / this.h); u.bandPx.value = 2.6 * this.css + 2; u.haloPx.value = 33 * this.css; u.sn.value = selOn ? this.sh[2].texture : null; u.sw.value = selOn ? this.sq[0].texture : null;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }

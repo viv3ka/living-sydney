@@ -1,6 +1,7 @@
 """Tile codec LBT2: per-component delta + zigzag + byte planes, then gzip. Same section sizes as raw, decoded in place by the client.
 Run directly to convert a city baked with the old raw format:  codec.py web/public/<id>/city"""
-import struct, json, gzip, zlib, numpy as np
+import struct, json, gzip, zlib, glob, hashlib, os, numpy as np
+import weld
 def enc(a):
     if a.dtype.kind == 'i' and a.dtype.itemsize == 2:
         a = a.reshape(len(a), -1) if a.ndim > 1 else a.reshape(-1, 1); out = []
@@ -44,12 +45,12 @@ def structure(b):
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] == b'LBT2': return 0
-    write(f[:-3], *raw(b)); return 1
-if __name__ == '__main__':
-    import sys, glob, os, hashlib; from multiprocessing import Pool
-    C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
-    with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
-    m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
+    h, s = raw(b)
+    if os.path.basename(os.path.dirname(f)) in weld.KINDS: s = weld.secs(s)   # buildings: each vertex once
+    write(f[:-3], h, s); return 1
+def seal(C):
+    """Gives a packed city its version, from what its files hold, and the zipped forms of its JSON."""
+    fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]; m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
     if raw[:4] != b'LBH2': height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
     H = hashlib.sha256()
     extra = [f for f in ('trees.json', 'stations.json', 'corridors.json') if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py); the stations' nodes, the corridors' places (paths.py)
@@ -57,3 +58,8 @@ if __name__ == '__main__':
     m['v'] = H.hexdigest()[:10]; m['tiles'] = tile_lists(m['tiles']); json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
     for f in ['meta.json', 'places.json', 'shapes.json'] + extra: open(f'{C}/{f}.gz', 'wb').write(gzip.compress(open(f'{C}/{f}', 'rb').read(), 9, mtime=0))
     print('city version', m['v'])
+if __name__ == '__main__':
+    import sys; from multiprocessing import Pool
+    C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
+    with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
+    seal(C)
