@@ -1,14 +1,18 @@
 """Bake settings for the Northern Rivers about Byron Bay, a test model for graphics performance (docs/PERFORMANCE_PLAN.md).
 See cities/__init__.py for what each name means.
 
-OpenStreetMap, Overture, NSW's suburbs and NSW's 5 m ground model, as Sydney's first bake had them: no hand-built
-landmarks, no LiDAR heights, no council trees and no route shapes. The sliver of Queensland north of the border has no
+OpenStreetMap, Overture, NSW's suburbs and NSW's 5 m ground model, as Sydney's first bake had them: one hand-built
+landmark (the lighthouse), no LiDAR heights, no council trees and no route shapes. The sliver of Queensland north of the border has no
 OpenStreetMap here (the extract is New South Wales's) and its ground is Terrarium's.
 """
 OSM = [('https://download.openstreetmap.fr/extracts/oceania/australia/new_south_wales-latest.osm.pbf', None)]
 OSM_CLIP = True
 MISC = {}
 I3S = False
+def MODELS():
+    # Cape Byron Lighthouse, from its 1899 drawing, published measures and photographs: no open 3D model of it exists
+    from cities.byron_lighthouse import byron_lighthouse
+    return byron_lighthouse()
 HAG = None
 TRANSIT_SHAPES = False
 HEIGHT_POLYS = None
