@@ -23,8 +23,8 @@ With the main thread slowed one set of runs put the new page 0.2 s behind; a sec
 
 - `brotli`, **default on**. Off, the tiles, heights and shore are asked for with `&e=gzip` and come as they did. The bytes unpacked are the same.
 - `metav`, **default on**. `meta.json?v=<version>`, by the version the server writes into the page (which is itself never kept), and kept for good. It spares a returning visitor one question to the server after the first minute; within a minute the browser already did not ask.
-- `split`, **default off**. The engine starts before the interface's modules have loaded. **It gains nothing that can be measured**, on any profile: C has since cut what the modules do when first run (the start-up task was 250 ms and is about 100), and the files come together over one connection. The entry's own code is
-  141 KB gzipped where it was 219, the rest in files beside it, fetched at the same time by `modulepreload` in either setting; the longest task before the lift is 70 ms where it was 100, for the code now runs in pieces, and `split` puts that back up to 90. I would drop the switch and keep the files as they are.
+- `split`, **since deleted**; the files stay as they are. With it on, the engine started before the interface's modules had loaded. **It gained nothing that can be measured**, on any profile: C has since cut what the modules do when first run (the start-up task was 250 ms and is about 100), and the files come together over one connection. The entry's own code is
+  141 KB gzipped where it was 219, the rest in files beside it, fetched at the same time by `modulepreload` in either setting; the longest task before the lift is 70 ms where it was 100, for the code now runs in pieces, and `split` put that back up to 90.
 
 The page's code is now `main.ts` (the engine, and the asking for files) and `city.ts` (everything else, moved as it stood); `parts.ts` only names the modules.
 
@@ -37,12 +37,11 @@ The page's code is now `main.ts` (the engine, and the asking for files) and `cit
 - **The page's scripts have a rate limit of their own** (400 at once, 20 a second after). They shared the tiles', so a visitor who had asked for some 2,550 tiles was refused the page's own code. That was the "birdsong TypeError: Failed to fetch dynamically imported module" of `bench.mjs --pictures`: on a fresh server
   the first run was clean and the second gave it, for the same file, and that file answered 429 once the tiles had been used up. Neither `hold` nor the page closing. Two or three runs in a row against one server can still have tiles refused, and those the page asks for again.
 
-**To put Brotli on a server that already holds the city**: run the tool where the city was baked, then send the `.br` files with their times (`rsync -a --include='*/' --include='*.br' --exclude='*'`), and restart the server, which remembers which files exist. `deploy/test/push.sh` sends a city only when its version is new, so it will not send them by itself.
-A city sent whole after the tool has run carries them. I have not changed `tools/pack-city.sh`: a pinned city's tar would grow by nine tenths, and that is Viveka's to say.
+**To put Brotli on a server that already holds the city**: run the tool where the city was baked, then send the `.br` files with their times (`rsync -a --include='*/' --include='*.br' --exclude='*'`), and restart the server, which remembers which files exist. For a test city `deploy/test/push.sh` now does all this itself: it runs the tool before sending, and sends a server that has the city's version whatever Brotli files it lacks. Tried against a stand-in for the server (a first deploy, nothing new, none there, some there, a new version), not yet in a real deploy. I have not changed `tools/pack-city.sh`: a pinned city's tar would grow by nine tenths, and that is Viveka's to say.
 
 Checked: `bench.mjs --pictures`, `perf=none` against the new defaults with the four and `split`, both cities, three views by day and night: the same pictures. `npm run typecheck` and `npm test` pass.
 
-Next: the HTTP/3 note.
+The HTTP/3 note is `L-http3.md`.
 
 ## Third piece, 24 December 2026: `hold` and `coarse` timed again on the merged branch, and the warm-up
 
