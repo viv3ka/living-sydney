@@ -71,8 +71,8 @@ the reflection every second frame. `frame` is measured separately, so it is not 
 differ than between two drawings with nothing changed (exactly 0 at the wide view by day).
 
 Checked again after Byron's bake, all four default-on switches, at the opening and wide views. **Byron**: 0 pixels of 5.76 million
-differ on high (13:00 and 21:00) and medium, and 0 of 3.24 million on mini (13:00); its scene repeats exactly, so the test there is
-exact. **Medium on Sydney**, 13:00 and 21:00: as the control everywhere, and exactly 0 at the wide view by day and in every test
+differ on high (13:00 and 21:00) and medium, and 0 of 3.24 million on mini (13:00); its scene repeated exactly in those runs, so the
+test was exact (in two later runs on medium by day the control itself was 1,400 to 3,500 pixels, on `none` too). **Medium on Sydney**, 13:00 and 21:00: as the control everywhere, and exactly 0 at the wide view by day and in every test
 that holds the scene.
 
 ## Options that change the picture (all off by default)
