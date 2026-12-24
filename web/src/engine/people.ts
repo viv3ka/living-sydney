@@ -3,7 +3,7 @@ import type { U as EnvU } from './env.ts';
 import { flag } from './flags.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
-import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
+import { GROUP, GROUPS, PEOPLE_ADD, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
@@ -278,10 +278,12 @@ export class People {
       }
       const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
+    // each stride's slots by cell, in their order, in one pass
+    const byCell = !PEOPLE_ADD ? null : new Map(STRIDES.map((m) => { const all = p.slots[m], at = new Int32Array(CELLS * CELLS + 1); if (!all) return [m, [] as Float32Array[]] as const; for (let i = 0; i < all.length; i++) at[of[all[i] >> 5] + 1]++; for (let c = 0; c < CELLS * CELLS; c++) at[c + 1] += at[c]; const out = new Float32Array(all.length), to = at.slice(); for (let i = 0; i < all.length; i++) out[to[of[all[i] >> 5]]++] = all[i]; return [m, Array.from({ length: CELLS * CELLS }, (_, c) => out.slice(at[c], at[c + 1]))] as const; }));
     if (p.n) box.forEach((b, c) => {
       if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [], by: [], r: Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30, m: 0, vis: false, cast: false };
       for (const m of STRIDES) {
-        const all = p.slots[m]; if (!all?.length) continue; const slots = all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
+        const all = p.slots[m]; if (!all?.length) continue; const slots = byCell ? byCell.get(m)![c]! : all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
         const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8, b) };
         if (m === 1) L.shadow = mesh(slot, M.shadow, 3, b);
         cell.layers.push(L); t.bytes += slots.length * 4;

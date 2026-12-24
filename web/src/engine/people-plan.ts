@@ -11,6 +11,7 @@
  *
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
+import { flag } from './flags.ts';
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
 import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, SourceFit, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
@@ -77,6 +78,9 @@ export function defaultRhythms(P: Parameters): Record<'street' | 'mall' | 'park'
   };
 }
 
+export const PEOPLE_ADD = flag('peopleAdd', true, 'a people tile laid out with each class of link\'s rhythm, and that rhythm\'s peak, kept from the last, and its slots sorted into cells in one pass');
+/** Each class's rhythm, made once and not for every stream, and each rhythm's busiest rate: a rhythm is not changed once made. */
+const CLASSES = new WeakMap<MovementClass, Rhythm>(), PEAKS = new WeakMap<Rhythm, number>();
 /** A class of movement.json as a rhythm. */
 export function classRhythm(c: MovementClass): Rhythm {
   return { key: c.key, mode: c.mode, weekday: c.weekday, saturday: c.saturday, sunday: c.sunday, level: c.level, tidal: c.tidal, daylight: c.daylight, weather: c.weather, scooter: SCOOTERS ? c.scooter ?? 0 : 0, scooterBasis: c.scooterBasis ?? null,
@@ -86,7 +90,7 @@ export function classRhythm(c: MovementClass): Rhythm {
 /** The rhythm a link's week follows: its class in movement.json, or the default for its kind. */
 export function rhythmOf(week: Week | undefined, kind: PathKind, mode: Mode, movement: MovementFile | null, D: ReturnType<typeof defaultRhythms>): Rhythm {
   const c = week && week.class && movement ? movement.classes[week.class] : null;
-  if (c && c.mode === mode) return classRhythm(c);
+  if (c && c.mode === mode) { if (!PEOPLE_ADD) return classRhythm(c); let r = CLASSES.get(c); if (!r) CLASSES.set(c, (r = classRhythm(c))); return r; }
   if (mode === 'ride') return kind === 'path' || kind === 'track' || kind === 'shared' ? D.rideRecreation : D.rideCommute;
   return kind === 'mall' ? D.mall : kind === 'path' || kind === 'track' || kind === 'shared' ? D.park : D.street;
 }
@@ -245,7 +249,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   type Pend = { st: Stream; st0: number; ns: number; parts: { a0: number; a1: number; n: number }[] };
   const pend: Pend[] = [];
   const peakRate = (r: Rhythm) => { let m = 0; for (const day of ['weekday', 'saturday', 'sunday'] as DayKind[]) for (let h = 0; h < 24; h += 0.5) m = Math.max(m, rate(r, day, h)); return m; };
-  const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
+  const peaks = PEOPLE_ADD ? PEAKS : new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
   for (let i = 0; i < tile.count; i++) {
     const kind = tile.kind(i), a = i * 8, d = s.d, first = tile.first[i], last = tile.first[i + 1] - 1, L = s.v[last * 4 + 3] / 4;
     // a link in a tunnel lies at the height of the ground above it, and no one is drawn on it (the contract's amendments from wave 1)

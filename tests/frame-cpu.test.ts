@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
-import { Path } from '../web/src/live/fleet.ts';
+import { Fleet, Path } from '../web/src/live/fleet.ts';
+import { MODELS } from '../web/src/live/models.ts';
+import { DeckIndex } from '../web/src/engine/decks.ts';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { People, init } from '../web/src/engine/people.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../web/src/engine/env.ts';
@@ -44,4 +46,28 @@ describe('people in shared textures', () => {
     for (const st of t.plan.streams) { if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); const want = Math.max(0, 1 - best / 400); expect(st.school).toBeCloseTo(want, 9); if (want) near++; }
     expect(near).toBeGreaterThan(10);
   });
+});
+
+describe('a deck looked up by where its triangles lie', () => {
+  it('is the deck a search of them all finds, highest and lowest, and none where there is none', () => {
+    let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, V = 900, T = 700, p = new Int16Array(V * 4), i = new Uint16Array(T * 3);
+    for (let v = 0; v < V; v += 3) { const x = (rnd() - 0.5) * 16000, z = (rnd() - 0.5) * 16000, r = rnd() < 0.1 ? 6000 : 900; for (let c = 0; c < 3; c++) { p[(v + c) * 4] = Math.max(-16000, Math.min(16000, x + (rnd() - 0.5) * r)); p[(v + c) * 4 + 1] = rnd() * 900; p[(v + c) * 4 + 2] = Math.max(-16000, Math.min(16000, z + (rnd() - 0.5) * r)); } }
+    for (let t = 0; t < T; t++) { const v = Math.floor(rnd() * (V / 3)) * 3; i.set([v, v + 1, v + 2], t * 3); }
+    const plain = (lx: number, lz: number, lowest: boolean) => { let top = -Infinity; for (let k = 0; k < i.length; k += 3) { const a = i[k] * 4, b = i[k + 1] * 4, c = i[k + 2] * 4, ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (!d) continue; const u = ((bz - cz) * (lx - cx) + (cx - bx) * (lz - cz)) / d, v = ((cz - az) * (lx - cx) + (ax - cx) * (lz - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const y = (u * p[a + 1] + v * p[b + 1] + (1 - u - v) * p[c + 1]) / 16; top = top === -Infinity ? y : lowest ? Math.min(top, y) : Math.max(top, y); } return top > -Infinity ? top : null; };
+    const D = new DeckIndex(p, i); let found = 0; for (let q = 0; q < 4000; q++) { const k = q % 5 ? null : Math.floor(rnd() * V) * 4, x = k === null ? (rnd() - 0.5) * 20000 : p[k], z = k === null ? (rnd() - 0.5) * 20000 : p[k + 2]; for (const low of [true, false]) { const a = plain(x, z, low); expect(D.at(x, z, low)).toBe(a); if (a !== null) found++; } }
+    expect(found).toBeGreaterThan(500); expect(new DeckIndex(p, new Uint16Array(0)).at(0, 0, true)).toBeNull();
+  });
+});
+describe('the route ribbons raised in place', () => {
+  it('stand where ribbons made afresh would', () => {
+    const line = (n: number, under: (i: number) => number) => { const p = new Float32Array(n * 4); for (let i = 0; i < n; i++) p.set([i * 20, Math.sin(i) * 30, 5, under(i)], i * 4); return new Path(p, 0); };
+    const f: any = Object.create(Fleet.prototype), a = line(30, (i) => (i > 20 ? 1 : i > 8 && i < 15 ? 2 : 0)), b = line(12, (i) => (i < 4 ? 1 : 0)), ferry = line(6, () => 0);
+    Object.assign(f, { lines: new THREE.Group(), ribbon: new Map(), raised: new Map(), rail: { A: { color: '#123456', type: 'suburban', lines: [a, b] }, F: { color: '#223344', type: 'ferry', lines: [ferry] } } }); f.buildLines();
+    const heights = () => f.lines.children.map((m: THREE.Mesh) => Array.from(m.geometry.getAttribute('position').array)); const before = heights();
+    for (const [l, i0, i1] of [[a, 9, 14], [a, 19, 23], [b, 0, 0], [b, 11, 11]] as [Path, number, number][]) { for (let i = i0; i <= i1; i++) l.p[i * 4 + 2] = 20 + i; const R = f.raised.get(l); f.raised.set(l, R ? [Math.min(R[0], i0), Math.max(R[1], i1)] : [i0, i1]); }
+    f.raiseLines(); const raised = heights(); expect(raised).not.toEqual(before); f.buildLines(); expect(raised).toEqual(heights());
+  });
+});
+describe('every vehicle model', () => {
+  it('makes a shape when asked, and the same one again', () => { for (const [k, m] of Object.entries(MODELS)) { expect(m.geo.getAttribute('position').count, k).toBeGreaterThan(20); expect(m.geo).toBe(m.geo); expect(m.len, k).toBeGreaterThan(5); } });
 });

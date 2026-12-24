@@ -8,6 +8,7 @@ import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
+import { DECK_GRID, DeckIndex } from './decks.ts';
 import { flag } from './flags.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
@@ -28,7 +29,7 @@ export interface CityMeta {
 type Decoded = { head: any; s: Sections; bytes: number };
 interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
-  deck?: { p: Int16Array; i: Uint16Array | Uint32Array };
+  deck?: { p: Int16Array; i: Uint16Array | Uint32Array; at?: DeckIndex };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
   road?: RoadIndex }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
@@ -37,6 +38,7 @@ export interface TreeHit { x: number; z: number; ground: number; h: number; taxo
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
 const TOGETHER = flag('start', false, 'start-up files fetched together, land heights decoded in a worker');
+const ONLY_SHOWN = flag('onlyShown', true, 'three.js handed the tile meshes being drawn, not every one loaded');
 /** The frame loop begun before the land is in (main.ts), and tiles asked for as soon as meta.json says which there are. Nothing is built, and
  *  the loading drawing does not lift, before the land is in. */
 export const EARLY = flag('early', false, 'frame loop and tile requests begun while the land is still loading');
@@ -270,6 +272,8 @@ export class City {
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
+    // three.js visits every child of a group each frame, drawn or not, and most of the loaded tiles are hidden: it is handed the others
+    if (ONLY_SHOWN) { const C = this.group.children; C.length = 0; C.push(this.sea, this.near.group); for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) if (o.visible) C.push(o); }
     this.people?.update(cam, this.frame, q, pxScale);
   }
   private evict() {
@@ -344,7 +348,7 @@ export class City {
   /** The top of a bridge or viaduct drawn over (x, z), or with `lowest` the lowest of those drawn there, one deck under
    *  another: null if none is, undefined if the ground tile there is not loaded. */
   deck(x: number, z: number, lowest = false): number | null | undefined {
-    const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`); if (!t || t.state !== 2) return undefined; const D = t.deck; if (!D) return null;
+    const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`); if (!t || t.state !== 2) return undefined; const D = t.deck; if (!D) return null; if (DECK_GRID) return (D.at ??= new DeckIndex(D.p, D.i)).at((x - t.cx) * 16, (z - t.cz) * 16, lowest);
     const P = D.p, I = D.i, lx = (x - t.cx) * 16, lz = (z - t.cz) * 16; let top = -Infinity;
     for (let k = 0; k + 2 < I.length; k += 3) {
       const a = I[k] * 4, b = I[k + 1] * 4, c = I[k + 2] * 4, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2];

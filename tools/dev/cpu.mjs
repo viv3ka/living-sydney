@@ -4,6 +4,7 @@
  *    node tools/dev/cpu.mjs prof  url ...        the same, with V8's CPU profile and allocation sample by function
  *    node tools/dev/cpu.mjs diff  url perf=none,none,defaults ...   the picture under each ?perf against the first's, frame for frame
  *
+ *    node tools/dev/cpu.mjs slow  url perf=defaults fleet=2000 over=12   the benchmark's flight, and what its slow frames were spent on
  *    node tools/dev/cpu.mjs entry url views=opening,street,city fleet=2000 cull=8   how far fleetCull puts a vehicle from where it would be, each frame, as the eye moves
  *
  *  Separate ?perf values with `,`, and switches within one with `+` (perf=none,none+fleetCull);
@@ -93,7 +94,21 @@ async function open1(perf) {
 }
 const go = async (p, v) => { await p.evaluate(`(${POSE})(${JSON.stringify(v)})`).then((q) => p.evaluate(async (q) => { lb.e.rig.snap(q); await __h.settle(); /* the page's own opening flight starts once the city is in */ if (Math.hypot(lb.e.rig.pose.x - q.x, lb.e.rig.pose.z - q.z) > 1 || Math.abs(lb.e.rig.pose.dist - q.dist) > 1) { lb.e.rig.snap(q); await __h.settle(); } const g = lb.e.rig.pose; if (Math.abs(g.dist - q.dist) > 1) throw new Error('the camera is not where it was put: ' + JSON.stringify(g)); }, q)); };
 const f2 = (x) => x.toFixed(2).padStart(7);
-if (mode === 'entry') {
+if (mode === 'slow') {
+  // the benchmark's own flight, left to fly: of its frames over `over` ms of script, what they were spent on
+  for (const perf of PERF) {
+    const b = await launch(W, H, []), p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })).newPage(); await p.goto(`${url}?bench=stops:${opt.stops ?? 3},hold:${opt.hold ?? 4},tier:high,fleet:${FLEETS[0]}${perf === 'defaults' ? '' : '&perf=' + perf.replaceAll('+', ',')}`, { waitUntil: 'commit' });
+    await p.waitForFunction(() => window.lb?.bench && lb.fleet, null, { timeout: 60000 }); if (opt.people !== '0') await p.waitForFunction(() => !lb.e.city.meta?.tiles.p?.length || lb.people, null, { timeout: 30000 });
+    await p.evaluate((over) => {
+      const { e, fleet, world, labels, bench } = lb, city = e.city, now = performance.now.bind(performance), S = (window.__slow = { frames: 0, by: {} }), cur = new Map(), stack = [];
+      const wrap = (name, o, k) => { const f = o?.[k]; if (!f) return; o[k] = function (...a) { const t = now(); stack.push(0); try { return f.apply(this, a); } finally { const d = now() - t, inner = stack.pop(); if (stack.length) stack[stack.length - 1] += d; const n = typeof name === 'function' ? name(...a) : name; cur.set(n, (cur.get(n) ?? 0) + d - inner); } }; };
+      for (const [n, o, k] of [['fleet, the rest', fleet, 'update'], ['fleet.liftDecks', fleet, 'liftDecks'], ['fleet.buildLines', fleet, 'buildLines'], ['fleet.traffic', fleet, 'traffic'], ['marks', world, 'update'], ['marks, rebuilt', world, 'rebuild'], ['labels', labels, 'update'], ['city.update, the rest', city, 'update'], [(t) => 'city.build ' + t.kind, city, 'build'], ['people.update', lb.people, 'update'], ['near trees', city.near, 'update'], ['shadow pass', e, 'shadow'], ['reflection pass', e, 'reflect'], ['main passes', e.post, 'render'], ['page ticks', lb.app, 'tick'], ['birdsong', lb.birdsong ?? {}, 'update'], ['clock', lb.clock, 'tick'], ['weather', lb.weather, 'update'], ['treesAbout', city, 'treesAbout'], ['the benchmark itself', bench, 'frameStart'], ['the benchmark itself', bench, 'frameEnd'], ['camera', e.rig, 'update'], ['selection', e, 'selection'], ['city.pump', city, 'pump']]) wrap(n, o, k); e.onFrame.forEach((_, i) => wrap('callback ' + i + ' of ' + e.onFrame.length + ', the rest', e.onFrame, i));
+      const frame = e.frame; e.frame = function (...a) { cur.clear(); const t = now(); frame.apply(this, a); const d = now() - t; S.frames++; if (d < over) return; const at = bench.phase === 'hold' ? bench.stops[bench.i].name : bench.phase === 'load' ? 'loading' : 'in flight', B = (S.by[at] ??= { n: 0, ms: 0, worst: 0, on: {} }); B.n++; B.ms += d; B.worst = Math.max(B.worst, d); for (const [k, v] of cur) { const q = (B.on[k] ??= [0, 0]); q[0] += v; q[1] = Math.max(q[1], v); } };
+    }, +(opt.over ?? 12));
+    await p.waitForFunction(() => lb.bench.report, null, { timeout: 300000, polling: 500 }); const r = await p.evaluate(() => __slow); console.log(`${perf}: ${r.frames} frames`);
+    for (const [at, B] of Object.entries(r.by)) console.log(`  ${at}: ${B.n} over ${opt.over ?? 12} ms, ${(B.ms / B.n).toFixed(1)} on average, worst ${B.worst.toFixed(1)}: ` + Object.entries(B.on).sort((a, b) => b[1][0] - a[1][0]).slice(0, 7).map(([k, [v, m]]) => `${k} ${(v / B.n).toFixed(1)} (${m.toFixed(1)})`).join(', ')); await b.close();
+  }
+} else if (mode === 'entry') {
   const { b, p, errs } = await open(PERF[0] === 'none' ? 'defaults' : PERF[0]); for (const v of VIEWS) await go(p, v); const poses = []; for (const v of VIEWS) poses.push(await p.evaluate(`(${POSE})(${JSON.stringify(v)})`));
   for (const N of FLEETS) { const r = await p.evaluate(([N, c, f, q]) => __h.entry(N, c, f, q), [N, +(opt.cull ?? 8), +(opt.frames ?? 1800), poses]); console.log(`${N} vehicles, one in ${opt.cull ?? 8}:`, JSON.stringify(r, (k, x) => (typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x))); }
   if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5)); await b.close();

@@ -14,6 +14,7 @@ import { LANE_SPAN, LANE_STEP, LaneLine, arrange, corner, roadWay, type Car, typ
 /** The fleet's switches (docs/performance/C-cpu.md). */
 const LEAN = flag('fleetLean', true, 'the fleet moved and drawn by the same sums with the repeated work kept: a lane not known is not looked for again until its ground loads, a line is walked from where the vehicle was, a trail out of view is not written');
 const CULL = LEAN ? Math.max(1, Math.round(flag('fleetCull', 1, 'a vehicle out of view is moved every this many frames, by all the time since; 1 is off. Not the same picture: one turning or changing lane as it comes into view starts a little out of place', 1))) : 1;
+const RAISE = flag('ribbonsRaised', true, 'when a bridge deck is found under a route, that stretch of its ribbon is raised, not every ribbon in the city made again');
 const FAR = LEAN ? Math.max(1, Math.round(flag('fleetFar', 1, 'a vehicle in view that moves less than half a pixel in this many frames is moved only that often; 1 is off. Not the same picture', 1))) : 1;
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
 const AGAINST = 600;
@@ -126,7 +127,7 @@ export class Fleet {
    *  it. A point with no deck found takes the height between its run's neighbours that have one. */
   private unDecked: [Path, number, number][] = []; private deckSweep = 0; private deckedAt = 0; private decked = false; private deckBuilt = -1;
   private liftDecks(now: number) {
-    if (!this.unDecked.length || now - this.deckSweep < 250) { if (this.decked && now - this.deckedAt > 1500) { this.decked = false; this.deckedAt = now; this.buildLines(); } return; }
+    if (!this.unDecked.length || now - this.deckSweep < 250) { if (this.decked && now - this.deckedAt > 1500) { this.decked = false; this.deckedAt = now; if (RAISE) this.raiseLines(); else this.buildLines(); } return; }
     this.deckSweep = now; const city = this.en.city; let budget = 300;
     // with no tile built since a sweep that reached the end, no more of the runs' ground has loaded
     if (LEAN) { if (city.built === this.deckBuilt) return; this.deckBuilt = city.built; }
@@ -145,16 +146,29 @@ export class Fleet {
       for (let k = 0; k < ys.length; k++) {
         const i = i0 + k; let y = ys[k];
         if (y === null) { let a = k - 1, b = k + 1; while (a >= 0 && ys[a] === null) a--; while (b < ys.length && ys[b] === null) b++; if (a >= 0 && b < ys.length) y = ys[a]! + ((ys[b]! - ys[a]!) * (k - a)) / (b - a); }
-        if (y !== null && y > p[i * 4 + 2] + 1) { p[i * 4 + 2] = y + 0.25; this.decked = true; }
+        if (y !== null && y > p[i * 4 + 2] + 1) { p[i * 4 + 2] = y + 0.25; this.decked = true; const R = RAISE ? this.raised.get(l) : undefined; if (R) { R[0] = Math.min(R[0], i); R[1] = Math.max(R[1], i); } else if (RAISE) this.raised.set(l, [i, i]); }
       }
     }
     if (budget <= 0) this.deckBuilt = -1;
   }
+  /** Lines whose points have risen since the ribbons were last drawn, and the first and last of those points; and for each rail line
+   *  where its ribbon starts: each stretch's first vertex, in the surface's mesh, or the underground's as -1 less it. */
+  private raised = new Map<Path, [number, number]>(); private ribbon = new Map<Path, Int32Array>();
+  /** The ribbons' heights where decks have been found, in place: everything else about them is as it was. A bus line has none. */
+  private raiseLines() {
+    const A = (this.lines.children as THREE.Mesh[]).map((m) => m.geometry.getAttribute('position') as THREE.BufferAttribute), over = A[0], under = A[1];
+    for (const [l, [i0, i1]] of this.raised) {
+      const V = this.ribbon.get(l); if (!V || !over) continue; const p = l.p;
+      for (let i = Math.max(0, i0 - 1); i <= Math.min(l.n - 2, i1); i++) { const v = V[i], T = v < 0 ? under : over, k = v < 0 ? -1 - v : v, Y = T.array as Float32Array, a = p[i * 4 + 2] + 1.2, b = p[i * 4 + 6] + 1.2; Y[k * 3 + 1] = Y[k * 3 + 4] = Y[k * 3 + 13] = a; Y[k * 3 + 7] = Y[k * 3 + 10] = Y[k * 3 + 16] = b; T.addUpdateRange(k * 3, 18); T.needsUpdate = true; }
+    }
+    this.raised.clear();
+  }
   /** Route ribbons: quiet on the surface, dashed and seen through the ground where they run underground (depth.ts). */
   private buildLines() {
+    this.ribbon.clear(); this.raised.clear();
     for (const m of this.lines.children.slice() as THREE.Mesh[]) { this.lines.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     const P: number[] = [], C: number[] = [], A: number[] = [], Pu: number[] = [], Cu: number[] = [], Au: number[] = []; const W = 1;
-    for (const r of Object.values(this.rail)) { const k = new THREE.Color(r.color), sv = r.type === 'ferry'; for (const l of r.lines) { const p = l.p; for (let i = 0; i < l.n - 1; i++) { const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A; const q = (e: number, sd: number, s: number) => { O.push(p[e], p[e + 2] + (sv ? 0.8 : 1.2), p[e + 1]); K.push(k.r, k.g, k.b); Q.push(nx * sd * W, nz * sd * W, s, sv ? 1 : r.type === 'commuter' || r.type === 'intercity' ? 2 : r.type === 'silverline' ? 3 : 0); }; q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]); } } }
+    for (const r of Object.values(this.rail)) { const k = new THREE.Color(r.color), sv = r.type === 'ferry'; for (const l of r.lines) { const p = l.p, V = new Int32Array(Math.max(0, l.n - 1)); this.ribbon.set(l, V); for (let i = 0; i < l.n - 1; i++) { const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A; V[i] = u ? -1 - O.length / 3 : O.length / 3; const q = (e: number, sd: number, s: number) => { O.push(p[e], p[e + 2] + (sv ? 0.8 : 1.2), p[e + 1]); K.push(k.r, k.g, k.b); Q.push(nx * sd * W, nz * sd * W, s, sv ? 1 : r.type === 'commuter' || r.type === 'intercity' ? 2 : r.type === 'silverline' ? 3 : 0); }; q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]); } } }
     const mk = (p: number[], c: number[], a: number[], under: boolean) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('ex', new THREE.Float32BufferAttribute(a, 4)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...(under ? GLASS : { transparent: true, depthWrite: false }), uniforms: { ...U, uMpp: { value: 1 }, uUnder: { value: under ? 1 : 0 } }, vertexShader: 'attribute vec3 col; attribute vec4 ex; uniform float uMpp; varying vec3 vC; varying float vS,vK; void main(){ float w=max(ex.w==1.?1.:1.6,uMpp*(ex.w==1.?.5:ex.w==2.?.9:ex.w==3.?.8:1.25)); vC=col; vS=ex.z; vK=ex.w; vec3 p=position; p.xz+=ex.xy*w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position.z-=.0007*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uMpp,uUnder,uLamps,uXray; varying vec3 vC; varying float vS,vK; void main(){ float a=smoothstep(.35,2.6,uMpp)*.55; if(uUnder>.5){ float d=step(.45,fract(vS/(uMpp*9.))); a=mix(a*.30*mix(.12,1.,d),.95,uXray); } else a=max(a,uXray*.9); if(vK==1.){ float d=step(.5,fract(vS/(uMpp*10.))); a*=.1*d*(1.-.6*uLamps); } if(vK==2.) a*=.75; vec3 col=vK==1.?mix(vC,vec3(.72,.86,.92),.55):vC; gl_FragColor=vec4(col*(1.+uLamps*(vK==1.?-.5:.12)+uXray*.6),a); }' })); m.frustumCulled = false; m.userData.under = under; m.renderOrder = under ? UNDER.line[0] : 20; this.lines.add(m); };
     mk(P, C, A, false); mk(Pu, Cu, Au, true);
   }
