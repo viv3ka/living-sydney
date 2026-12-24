@@ -182,3 +182,10 @@ Listed here as they arise, with the measurements that bear on each.
 - **Brotli in city releases** (L). The server sends Brotli tiles when the files are there (9 to 10% less to download); packing
   them into a release's tar nearly doubles it.
 - **Rain's dark dashes** (P found). A fault in the page as it is; the fix will sit behind a switch for her to compare.
+- **Whole-region level** (D). `?perf=region:2`: distant 16 km squares as one coarse mesh each; Greater Sydney 1,262 draws to 106
+  and 7.9 to 2.5 ms of CPU on high (B's figures). Streets fainter by day, roads even lines by night, airfield lights gone.
+  Pictures in docs/performance/detail.
+- **Rain fix** (P). `?perf=rainClamp` removes the dark dashes; pictures in docs/performance/rain-clamp.jpg.
+- **Distant water** (P). `?perf=waterFar:4`, `waterSkip`: no saving on the Mac; delete unless a phone shows one.
+- **HTTP/3** (L). The live Caddy advertises it and cannot serve it (port 443 is open for TCP only). Turn it on (all cities
+  offline a few seconds) or stop advertising: docs/performance/L-http3.md. Changes the live setup, so hers.
