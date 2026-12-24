@@ -31,6 +31,8 @@ Each part is behind a switch, off by default; with all of them off the loop and 
 | `pace:60` | the same, and never more than 60 frames a second; any number |
 | `steer` | what to give up chosen by measured CPU and GPU time. It acts only when the quality setting is automatic |
 | `rest:30` | 30 frames a second at rest; any number from 10 |
+| `heat` | with `steer`: acts on a device that slows with heat before its frames are late |
+| `keepSamples` | with today's controller: a fall in scale no longer raises the samples from 2 to 4 (fault 3 above) |
 
 - **The rate** comes from the time between the browser's calls. A faster rate is believed when seen; a slower one only when the
   page's own work is too short to explain it.
@@ -39,12 +41,18 @@ Each part is behind a switch, off by default; with all of them off the loop and 
 - **The GPU's ladder**: samples from 4 to 2, shadow reads from 7 to 4 (only with `shadowTaps:0`, since the number is otherwise fixed
   in the shader), then pixels by the tier's steps. It goes straight to the rung that should fit. Samples stay down while pixels are.
 - **The CPU's ladder**: how far the detailed city, trees and people reach, by the lower tiers' own values, without reflections where that tier has none. No pixels.
+- **B's levers** (D-detail.md): with `region:2`, a view of the whole region goes to the merged level first, whichever is late, and is held to the
+  detailed one until then. Trees go to the far form at 24 px, then 40 px, once pixels are not enough, and only for the GPU and in a view with trees: they save the script nothing.
+  So the GPU gives up region, samples and pixels, trees, reach; the script region, reach. `steer` sets the trees itself and needs no `treePx` or `treeShadow`.
 - **Neither explains it**: nothing is given up.
 - **Taking back**: only when the measured time, multiplied by the work a rise adds, is under 80% of the budget; otherwise one try after
   three minutes, and each later one after twice the wait. A step that saved nothing while frames were still late is undone.
 - **A tier** goes only when the GPU is the cause, nothing else is left and frames take over 2.16 budgets, as today.
 - **At rest** means: no touch, pointer or key for a second; the camera still; nothing loading or fading; and nothing at 35 m/s, a fast train, moving a CSS pixel
   between two frames. So 30 frames a second comes on beyond about 1.2 m a pixel and 10 beyond 3.5. Closer views always draw every frame.
+
+**The heat guard.** It times the GPU at one view and quality, and once a second a fixed loop of script, each against its own best. A device found
+an eighth slower for half a minute is called hot. It is then held to 75% of the budget and to 60 frames a second, gives up at most one step a minute, and takes nothing back until it has cooled.
 
 **P's levers not used.** `bloomLevels`: P found no whole frame faster for it. `aoTaps`: fixed in the shader, so a change would compile a program in
 mid-flight, for 0.5 ms at most at 6400x3600.
@@ -88,8 +96,26 @@ A minute at rest. The GPU figure is frames a second times the time of a frame dr
 
 Script time moves between runs of the same thing: Byron's Cape view without the switch gave 176 in one and 129 in another.
 
+### B's levers, `keepSamples` and `heat`
+
+One flight each, high tier, 1600x900 at 2x.
+
+| city, load | switches | what happened |
+|---|---|---|
+| Byron, whole region, script 8x slower | `pace,steer,region:2` | the merged level at 2.1 s, nothing after; 60.0 frames a second |
+| Byron, Cape Byron, script 8x slower | the same | nothing given up; 60.0 |
+| Sydney, script 6x slower, 2,000 vehicles | none | scale 0.8 with 4 samples; 50.2 frames a second, a full-speed frame 7.4 ms |
+| | `keepSamples` | scale 0.8 with 2 samples; 50.1, and 6.1 ms |
+| Sydney, script 2x slower, 3x from 45 s | `pace,steer,heat` | called hot; scale 0.9 at 49.5 s and 0.8 at 111.1; no late frames, 60.0 |
+| Byron, nothing slowed, camera swinging, 100 s | the same | never called hot; nothing given up |
+GPUTABLE
+In simulation, five made-up phones warming over half an hour were late for 14, 34.5, 13.5, 0 and 30 s without the guard and 0 with it.
+
+`--pictures` finds the same pictures under `none` and `none,pace,steer,heat,keepSamples` in both cities, three views by day and by night.
+
 ## What did not work
 
+- **`?bench` hung at its first stop** from `8b5586f` to `6e33101`: the loop left out the benchmark's full-speed frames, so the stop never ended. A flight was seen to finish after the mend.
 - **Fences read naively.** With one fence at a time the second frame could go untimed and the next read 21.9 ms for a frame of 15. Timing two together mended it.
 - **The GPU blamed for a slow script.** On a thread that is always busy a fence is not asked after until the next frame's script is done. The
   time after the script now runs only to when the fence was last asked.
@@ -97,9 +123,12 @@ Script time moves between runs of the same thing: Byron's Cape view without the 
 
 ## Not done or not known
 
-- **`speed` needs one line in `city.ts`**, which is not Q's file: without it `rest` takes 35 m/s for the fastest thing, so played-back time and falling rain or snow would
-  step: `en.speed = () => (weather.rain > 0 ? Infinity : 35 * Math.max(1, fleet.playback));`, with snow if `weather` tells of it.
 - A display over 60 Hz was only simulated, as was one of 30 or 50. No phone, Safari or Firefox: whether their fences read true is the first thing to see. The settings panel's line gives the rate and the last reason.
 - Tiers were not seen to change on a real page under `steer`, only in simulation.
 - When neither ladder is enough and the CPU is the cause, frames stay late: nothing more is given up.
-- The guard against slow warming (item 4) is not begun. `steer` already answers a GPU that slows with heat by giving up pixels when frames turn late; what is missing is acting before they do.
+- **The region lever is not live until `tiles.ts` has a field for it** (not Q's file). `engine.ts` leaves the lever out where `merged` is missing, and `region:2` then
+  works as B left it. After `treeShade`: `merged = true;`. Before `const whole`: `if (!this.merged) this.region?.clear();`, and `REGION > 0 && this.merged ? this.squares(`.
+  The page runs below had this patch. Sydney's baked city has no `r` level, so there the lever has nothing to do.
+- No device was seen to grow hot. The guard was tried with a script slowed part way through a flight, and with made-up phones in simulation.
+- The guard can act for nothing: a simulated phone that would have warmed by 40% and never been late lost some of the detailed city's reach.
+- The heavier picture of 9600x5400 with 4 samples was never late on this Mac, and was timed faster than 6400x3600 had been. It is not understood, and nothing here rests on it.
