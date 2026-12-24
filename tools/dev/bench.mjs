@@ -48,6 +48,8 @@ async function take(url) {
   const { b, p, errors } = await open(url, `pictures,stops:${o.stops},tier:${o.tier},fleet:${o.fleet}`);
   try {
     await p.waitForFunction(() => window.lb?.bench?.phase === 'done', null, { timeout: 120e3 }); const odd = await p.evaluate(() => lb.bench.strangers()); if (odd.length) throw new Error(`${url} has no switch ${odd.join(', ')}: is the server serving an old build?`);
+    // what a switch such as hold puts off until the first view is whole: the lines (in before the phase is done), then the place names and people, in a city with people's tiles
+    await p.waitForFunction(() => !lb.e.city.meta.tiles.p?.length || lb.people?.schools, null, { timeout: 15e3 }).catch(() => { throw new Error(`${url}: the people or the place names never came`); });
     const names = await p.evaluate(() => lb.bench.stops.map((s) => s.name)), out = [];
     for (let i = 0; i < names.length; i++) for (const hour of o.hours.split(',').map(Number)) {
       const r = await p.evaluate(async ([i, hour]) => { const r = await lb.bench.picture(i, hour); let s = ''; for (let k = 0; k < r.px.length; k += 32768) s += String.fromCharCode(...r.px.subarray(k, k + 32768)); return { ...r, px: btoa(s) }; }, [i, hour]);
