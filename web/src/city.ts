@@ -62,6 +62,7 @@ fetch('api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
+en.speed = () => (weather.rain > 0 || weather.snow > 0 ? Infinity : 35 * Math.max(1, fleet.playback)); // ?perf=rest: no frame left out while rain or snow falls, and fewer in played-back time
 const shapes = (lines ?? fleet.load()).catch(() => {}); if (BENCH) { BENCH.begin(live, fleet, shapes); void import('./ui/bench.ts').then((m) => m.showBench(BENCH!)); } /* bench: a simulated fleet, not the feeds */ else live.start(); if (new URLSearchParams(location.search).get('perf') === '?') void import('./ui/bench.ts').then((m) => m.showSwitches()); /* bench: the list of switches */
 
 // -------------------------------------------------------------- the world follows the data
