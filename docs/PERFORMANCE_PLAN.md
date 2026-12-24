@@ -201,3 +201,10 @@ Listed here as they arise, with the measurements that bear on each.
   `version()` does not count the region or heights files. Left alone: it touches the walking code.
 - **Safari and phones** (L). The city draws alike in WebKit's, Firefox's and Chromium's engines on the Mac in all three
   cities; Safari itself and phones are untested by any session.
+- **Whole trees out of the picture** (B). `?perf=treeCull`: same picture, up to a third fewer triangles (5.7 to 4.5 million at
+  Minyon on high), no CPU time saved; on the Mac only mini at Minyon got faster. Worth on only if a phone shows a gain.
+- **Pixel options in one table** (P). docs/performance/P-pixels.md, by tier: `maxPx:1` saves most (1.5 to 3.4 ms), then
+  `maxPx:1.5`, `msaa:0`, `shadowTaps:1`; no saving measured from `shadowIgn`, `cloudTile`, `smallFloat:1`, bloom, ambient
+  occlusion or water options on the Mac. One Mac, one view; no phone.
+- **Picture comparison's own noise** (B found). At Lismore and Sydney Heads two loads of the same page can differ by specks
+  of light along streets or finer buildings in a corner; untraced.
