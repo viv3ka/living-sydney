@@ -98,20 +98,20 @@ function brotli(f: string, rel: string, st: Stats): { path?: string; body?: Buff
   if (m === undefined) { made.set(f, null); void readFile(f + '.gz').then((x) => ungz(x)).then((x) => br(x, { params: { [constants.BROTLI_PARAM_QUALITY]: 10, [constants.BROTLI_PARAM_SIZE_HINT]: x.length } })).then((x) => { if (x.length < st.size) made.set(f, x); }).catch((e) => console.warn('brotli', rel, e)); }
   return null;
 }
-/** The baked city's version, height grid and whether it has trees.json, for the page to ask for its start-up files at once (web/src/engine/heights.ts, cityStart). */
-function cityStart() { try { const m = JSON.parse(readFileSync(join(PUB, 'city/meta.json'), 'utf8')); return `${encodeURIComponent(m.v ?? m.built)},${m.gw},${m.gh},${m.trees === true ? 1 : 0}`; } catch { return ''; } }
+/** The baked city's version, height grid, whether it has trees.json and, if its heights are in parts too, how coarse the first are, for the page to ask for its start-up files at once (web/src/engine/heights.ts, cityStart). */
+function cityStart() { try { const m = JSON.parse(readFileSync(join(PUB, 'city/meta.json'), 'utf8')); return `${encodeURIComponent(m.v ?? m.built)},${m.gw},${m.gh},${m.trees === true ? 1 : 0}${m.heights ? ',' + m.heights : ''}`; } catch { return ''; } }
 /** The baked city's version as it goes into an address, once asked for. */
 let cityV: string | null = null;
 /** The page's switches (web/src/engine/flags.ts) that change what it asks for first, and their defaults there: the page's head names those files, so that they are on their way before any script has come. */
-const PAGE = { start: false, metav: true, brotli: true } as const;
+const PAGE = { start: false, metav: true, brotli: true, coarseLand: false } as const;
 const pages = new Map<string, Buffer>();
 function index(req: IncomingMessage, res: ServerResponse, u: URL) {
   const perf = (u.searchParams.get('perf') ?? '').split(',').map((s) => s.trim()), on = (k: keyof typeof PAGE) => (perf.includes('-' + k) || perf.includes(k + ':false') ? false : perf.some((p) => p === k || p.startsWith(k + ':')) ? true : perf.includes('none') ? false : PAGE[k]);
-  const key = [on('start'), on('metav'), on('brotli')].join(); let indexHtml = pages.get(key);
+  const key = [on('start'), on('metav'), on('brotli'), on('coarseLand')].join(); let indexHtml = pages.get(key);
   if (!indexHtml) {
     const c = cityStart(), v = c.split(',')[0], pre = (f: string) => `<link rel="preload" href="city/${f}" as="fetch" crossorigin>`, e = on('brotli') ? '' : '&amp;e=gzip';
     let html = readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL).replaceAll('%CITY_START%', c);
-    if (c) html = html.replace(pre('meta.json'), (on('metav') ? pre('meta.json?v=' + v) : pre('meta.json')) + (on('start') ? pre(`height.bin?v=${v}${e}`) + pre(`shore.bin?v=${v}${e}`) : ''));
+    if (c) html = html.replace(pre('meta.json'), (on('metav') ? pre('meta.json?v=' + v) : pre('meta.json')) + (on('start') ? pre(`${on('coarseLand') && c.split(',')[4] ? 'height4' : 'height'}.bin?v=${v}${e}`) + pre(`shore.bin?v=${v}${e}`) : ''));
     pages.set(key, (indexHtml = Buffer.from(html)));
   }
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);

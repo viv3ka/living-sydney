@@ -9,8 +9,8 @@ describe('heights decoded in the worker', () => {
     expect([...metres]).toEqual([1, 2, 3, 4, -5, 0]); expect([...tex]).toEqual([4, -5, 0, 1, 2, 3].map((v) => DataUtils.toHalfFloat(v)));
   });
   it('reads what the server writes, and nothing from an unfilled page', () => {
-    expect(cityStart('37b4dc7c9f,3457,1921,1')).toEqual({ v: '37b4dc7c9f', gw: 3457, gh: 1921, trees: true });
-    expect(cityStart(encodeURIComponent('2026-12-24, 01:51') + ',10,20,0')).toEqual({ v: '2026-12-24, 01:51', gw: 10, gh: 20, trees: false });
+    expect(cityStart('37b4dc7c9f,3457,1921,1')).toEqual({ v: '37b4dc7c9f', gw: 3457, gh: 1921, trees: true, heights: 0 });
+    expect(cityStart(encodeURIComponent('2026-12-24, 01:51') + ',10,20,0')).toEqual({ v: '2026-12-24, 01:51', gw: 10, gh: 20, trees: false, heights: 0 });
     for (const s of ['%CITY_START%', '', null, undefined]) expect(cityStart(s)).toBeNull();
   });
 });

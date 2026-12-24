@@ -35,7 +35,7 @@ const O = CITY.opening;
 export const OPENING = { x: toX(O.lon), z: toZ(O.lat), ...(isPhone() ? { dist: O.dist * 1.3, az: O.az - 6, tilt: O.tilt + 3 } : { dist: O.dist, az: O.az, tilt: O.tilt }) }, OPEN_FROM = { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 };
 // shareable camera in the URL hash
 export const hash = BENCH ? null : /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
-export const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3));
+en.city.gl = en.r; export const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3), en.rig.focus);
 /** Every program compiled at once, side by side where the browser can (KHR_parallel_shader_compile), and the first frame drawn when they are ready, or after 6 s; tiles are asked for and built meanwhile. */
 const WARM = flag('warm', true, 'shader programs compiled together before the first frame, not each when first drawn');
 export const warmed = WARM ? Promise.race([en.city.warm(en.r, en.scene, en.rig.cam).catch(() => {}), new Promise<void>((ok) => setTimeout(ok, 6000))]) : null;
