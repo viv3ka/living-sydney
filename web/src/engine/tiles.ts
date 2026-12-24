@@ -6,6 +6,8 @@ import { markTall } from './tall.ts';
 import { waterMaterial, shore } from './water.ts';
 import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, type Sections } from './codec.ts';
+import { cityStart } from './heights.ts';
+import { flag } from './flags.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
@@ -31,6 +33,12 @@ interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; 
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
 interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
+
+/** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
+const TOGETHER = flag('start', false, 'start-up files fetched together, land heights decoded in a worker');
+/** The frame loop begun before the land is in (main.ts), and tiles asked for as soon as meta.json says which there are. Nothing is built, and
+ *  the loading drawing does not lift, before the land is in. */
+export const EARLY = flag('early', false, 'frame loop and tile requests begun while the land is still loading');
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
@@ -64,28 +72,48 @@ export class City {
   /** people on foot and on wheels (people.ts), set by main.ts in a city with p tiles: only then are p tiles fetched */
   people: People | null = null;
 
-  private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string): Promise<Decoded> {
-    if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
+  private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: any) => void; no: (e: unknown) => void }>(); private jid = 0;
+  private decode(url: string): Promise<Decoded> { return this.ask({ url: new URL(url, location.href).href }); }
+  /** the workers, begun when first wanted, or ahead of that so that nothing waits on their script */
+  private crew() { if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); } }
+  private ask<R>(job: { url: string } | { buf: ArrayBuffer; grid: [number, number] }): Promise<R> {
+    this.crew();
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }, 'buf' in job ? [job.buf] : []); });
   }
+  /** true once the heights, the shore and the trees' kinds are in: tiles are built only then */
+  private landed = false;
   async init(onProgress: (s: string) => void) {
-    this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
-    for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
-    onProgress('terrain'); const species = loadSpecies(this.version, this.meta.trees === true);
-    const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
-    this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
-    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
-    const t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    if (EARLY) this.makeSea(); if (TOGETHER) await this.together(onProgress); else await this.inTurn(onProgress); if (!EARLY) this.makeSea(); this.landed = true;
+  }
+  private async fetchMeta() { const m: CityMeta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); this.meta = m; return m; }
+  private async together(onProgress: (s: string) => void) {
+    this.crew();
+    const files = (v: string, gw: number, gh: number, trees: boolean) => { const f = { land: fetch('city/height.bin?v=' + v).then((r) => { if (!r.ok) throw new Error('height.bin ' + r.status); return r.arrayBuffer(); }).then((buf) => this.ask<{ metres: Float32Array<ArrayBuffer>; tex: Uint16Array<ArrayBuffer> }>({ buf, grid: [gw, gh] })), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + v).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
+    const s = cityStart(document.querySelector<HTMLMetaElement>('meta[name=city-start]')?.content), first = s && files(s.v, s.gw, s.gh, s.trees), m = await this.fetchMeta(); onProgress('terrain');
+    // the page may be a moment older than the city: what meta.json says is what counts
+    const f = first && s.v === this.version && s.gw === m.gw && s.gh === m.gh && s.trees === (m.trees === true) ? first : files(this.version, m.gw, m.gh, m.trees === true), [land, shoreBin] = await Promise.all([f.land, f.shore]);
+    this.setLand(land.metres, land.tex); if (shoreBin) this.setShore(shoreBin); await f.species;
+  }
+  private async inTurn(onProgress: (s: string) => void) {
+    const m = await this.fetchMeta(); onProgress('terrain'); const species = loadSpecies(this.version, m.trees === true);
+    const h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh), metres = new Float32Array(h.length), tex = new Uint16Array(m.gw * m.gh);
+    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; metres[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
+    this.setLand(metres, tex); const b = await fetch('city/shore.bin?v=' + this.version).then((r) => r.arrayBuffer()).catch(() => null); if (b) this.setShore(b); await species;
+  }
+  private setLand(metres: Float32Array, tex: Uint16Array<ArrayBuffer>) {
+    const m = this.meta, t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); this.heightData = metres; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     U.uHeight.value = t; const z0 = -(m.gn0 + (m.gh - 1) * m.cell); U.uHeightBox.value.set(m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell);
+  }
+  private setShore(b: ArrayBuffer) {
     try {
-      const b = await (await fetch('city/shore.bin?v=' + this.version)).arrayBuffer(), dv = new Float32Array(b, 0, 6), [x, z, w, hh, nw, nh] = dv; this.shoreData = new Uint8Array(b, 24); this.shoreBox = [x, z, w, hh, nw, nh];
+      const dv = new Float32Array(b, 0, 6), [x, z, w, hh, nw, nh] = dv; this.shoreData = new Uint8Array(b, 24); this.shoreBox = [x, z, w, hh, nw, nh];
       const st = new THREE.DataTexture(new Uint8Array(b, 24), nw, nh, THREE.RedFormat); st.minFilter = st.magFilter = THREE.LinearFilter; st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true;
       shore.uShore.value = st; shore.uShoreBox.value.set(x, z, w, hh);
     } catch { /* sea still renders, without depth tint */ }
+  }
+  private makeSea() {
     const sea = Math.max(260000, SPAN.size * 2.4), sg = new THREE.PlaneGeometry(sea, sea, 1, 1); sg.rotateX(-Math.PI / 2); sg.translate(SPAN.x, 0, SPAN.z); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 4; /* after the land, so hidden water costs nothing; before what lies under the harbour (live/depth.ts) */ this.group.add(this.sea); this.group.add(this.near.group);
-    await species;
   }
   height(x: number, z: number): number {
     // the ground as the tiles draw it: each cell two flat triangles, cut from its south-east corner to its north-west one
@@ -185,8 +213,10 @@ export class City {
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */
   update(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, focus: THREE.Vector3, budgetMs = 5) {
+    // before the land is in: the sea alone, and once meta.json is read the first view's tiles asked for and held; `pending` keeps the quality controller waiting
+    if (!this.meta) { this.pending = 99; return; }
     this.frame++;
-    const end = performance.now() + budgetMs; while (this.ready.length && performance.now() < end) this.ready.shift()!();
+    const end = performance.now() + budgetMs; while (this.landed && this.ready.length && performance.now() < end) this.ready.shift()!();
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, sph = new THREE.Sphere();
     const NEAR_G = (3300 * q) / pxScale, FULL = (2100 * q) / pxScale, MID = (6400 * q) / pxScale, TREE = (2700 * q) / pxScale, TREE1 = (1000 * q) / pxScale, PEOPLE = (2200 * q) / pxScale; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
@@ -221,7 +251,7 @@ export class City {
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.nearSrc.push(...this.extraTrees); const near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; for (const o of near) this.casters.push(o);
     this.waterInView = water || this.seaInView(cam);
-    this.pending = miss + this.ready.length; if (!this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
+    this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
