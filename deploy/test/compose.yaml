@@ -4,7 +4,7 @@
 name: living-test-${CITY}
 services:
   city:
-    build: { context: ../.., args: { CITY: "${CITY}" } }
+    build: { context: ../.., args: { CITY: "${CITY}", COMMIT: "${COMMIT:-}" } }
     image: living-test-${CITY}
     restart: unless-stopped
     init: true
@@ -19,6 +19,8 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-proxy}
       PUBLIC_URL: ${TEST_PUBLIC_URL}
       # a test city spends none of the live cities' quota on keyed feeds
+      # benchmark reports from testers' devices collect in the data volume (api/bench)
+      BENCH: "on"
       DISABLE_ADAPTERS: ${TEST_DISABLE_ADAPTERS:-^tfnsw}
     read_only: true
     tmpfs: ["/tmp:size=32m"]

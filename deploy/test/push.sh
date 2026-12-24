@@ -25,7 +25,7 @@ if ! ssh "$H" "grep -qs '\"v\":\"$V\"' $D/web/public/$C/city/meta.json"; then
 fi
 ssh "$H" "set -e; cd $D/code/deploy/test
   SITE=\$(sed -n 's/^SITE=//p' $L/.env | tail -1); TP=\$(sed -n 's/^TRUST_PROXY=//p' $L/.env | tail -1)
-  export CITY=$C LIVE_DIR=$L TEST_DIR=$D TEST_PUBLIC_URL=https://\$SITE$P TRUST_PROXY=\${TP:-proxy}
+  export CITY=$C COMMIT=$REV LIVE_DIR=$L TEST_DIR=$D TEST_PUBLIC_URL=https://\$SITE$P TRUST_PROXY=\${TP:-proxy}
   WAS=\$(docker compose ps -q city 2>/dev/null || true)
   docker compose up -d --build; docker image prune -f >/dev/null
   I=\$(docker compose ps -q city); [ -z '$RESTART' ] || [ \"\$I\" != \"\$WAS\" ] || { echo 'restarting: the city is new and compose left the server running'; docker compose restart city; }
