@@ -7,5 +7,5 @@ describe('what the server knows of the page', () => {
     const page = /const PAGE = (\{[^}]*\})/.exec(read('server/src/main.ts'))![1], tiles = read('web/src/engine/tiles.ts'), names = [...page.matchAll(/(\w+): (true|false)/g)];
     expect(names.map((m) => m[1])).toEqual(['start', 'metav', 'brotli', 'coarseLand']); for (const [, k, v] of names) expect(tiles).toContain(`flag('${k}', ${v},`);
   });
-  it('finds the line it replaces in the page', () => expect(read('web/index.html')).toContain('<link rel="preload" href="city/meta.json" as="fetch" crossorigin>'));
+  it('finds the line it replaces in the page', () => expect(read('web/index.html')).toContain('<link rel="preload" href="city/meta.json" as="fetch">'));
 });

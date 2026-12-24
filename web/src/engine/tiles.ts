@@ -68,6 +68,10 @@ const FAR_FIRST = { f: -2e6, l: -1e6 };
  *  before it is built; and height.bin once the first view is whole. */
 const COARSE_LAND = flag('coarseLand', false, 'a sixteenth of the land heights first, those under near tiles with the tiles, the rest after the first view');
 
+/** How the files named in the page's head as preloads are fetched: Safari's engine uses such a preload only if both are asked for alike, in this mode and
+ *  without `crossorigin` there, and otherwise downloads the file twice. For the page's own files the mode makes no other difference. */
+const AS_PRELOADED: RequestInit = { mode: 'no-cors', credentials: 'include' };
+
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
 /** Free the CPU copy once the GPU has it; a lost context reloads the page. */
@@ -121,28 +125,29 @@ export class City {
   /** what follows ?v= in a file's address */
   private stamp = (v = this.version) => v + (BROTLI ? '' : '&e=gzip');
   private written = cityStart(typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=city-start]')?.content);
-  private async fetchMeta() { const s = this.written, m: CityMeta = await (await (METAV && s ? fetch('city/meta.json?v=' + s.v) : fetch('city/meta.json', { cache: 'no-cache' }))).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); this.meta = m; return m; }
+  private async fetchMeta() { const s = this.written, m: CityMeta = await (await (METAV && s ? fetch('city/meta.json?v=' + s.v, AS_PRELOADED) : fetch('city/meta.json', { ...AS_PRELOADED, cache: 'no-cache' }))).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); this.meta = m; return m; }
   private async together(onProgress: (s: string) => void, at: { x: number; z: number }) {
     this.crew();
-    const files = (v: string, gw: number, gh: number, trees: boolean, every: number) => { const f = { land: this.heights(v, gw, gh, every), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + this.stamp(v)).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
-    const s = TOGETHER ? this.written : null, part = (n?: number) => (COARSE_LAND ? n ?? 0 : 0), first = s && files(s.v, s.gw, s.gh, s.trees, part(s.heights)), m = await this.fetchMeta(), every = part(m.heights); onProgress('terrain');
+    const files = (v: string, gw: number, gh: number, trees: boolean, every: number) => { const f = { land: this.heights(v, gw, gh, every), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + this.stamp(v), AS_PRELOADED).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
+    const s = TOGETHER ? this.written : null, part = (n?: number) => (COARSE_LAND ? n ?? 0 : 0), first = s && files(s.v, s.gw, s.gh, s.trees, part(s.heights)), m = await this.fetchMeta(), every = part(m.heights); if (every) this.parts = new Map(); /* before any tile is asked for (EARLY), so that each near one waits for its square */ onProgress('terrain');
     // the page may be a moment older than the city: what meta.json says is what counts
-    const f = first && s.v === this.version && s.gw === m.gw && s.gh === m.gh && s.trees === (m.trees === true) && part(s.heights) === every ? first : files(this.version, m.gw, m.gh, m.trees === true, every), near = every ? this.fetchSquare(`${Math.floor(at.x / 4000)}_${Math.floor(-at.z / 4000)}`).catch(() => null) : null, [land, shoreBin] = await Promise.all([f.land, f.shore]);
-    this.setLand(land.metres, land.tex); if (every) { this.parts = new Map(); this.lay(await near); void this.rest(); } if (shoreBin) this.setShore(shoreBin); await f.species;
+    const f = first && s.v === this.version && s.gw === m.gw && s.gh === m.gh && s.trees === (m.trees === true) && part(s.heights) === every ? first : files(this.version, m.gw, m.gh, m.trees === true, every), near = this.standing([`${Math.floor(at.x / 4000)}_${Math.floor(-at.z / 4000)}`]).catch(() => {}), [land, shoreBin] = await Promise.all([f.land, f.shore]);
+    this.setLand(land.metres, land.tex); this.grounded(); await near; if (every) void this.rest(); if (shoreBin) this.setShore(shoreBin); await f.species;
   }
-  private heights(v: string, gw: number, gh: number, every: number, priority: RequestPriority = 'auto') { const name = every ? 'height4.bin' : 'height.bin'; return fetch(`city/${name}?v=${this.stamp(v)}`, { priority }).then((r) => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); }).then((buf) => this.ask<Heights>({ buf, grid: [gw, gh], every })); }
+  private heights(v: string, gw: number, gh: number, every: number, priority: RequestPriority = 'auto') { const name = every ? 'height4.bin' : 'height.bin'; return fetch(`city/${name}?v=${this.stamp(v)}`, { ...AS_PRELOADED, priority }).then((r) => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); }).then((buf) => this.ask<Heights>({ buf, grid: [gw, gh], every })); }
+  /** settles when the first heights are in, on which the squares' own are laid */ private grounded!: () => void; private land0 = new Promise<void>((ok) => { this.grounded = ok; });
   /** under COARSE_LAND, the squares whose own heights are in or on their way; null when all of the land's are in */
   private parts: Map<string, Promise<void>> | null = null; /** set by main.ts: puts a square's heights into the texture */ gl: THREE.WebGLRenderer | null = null;
   /** settles when every height is as it was baked: at once, unless they come in parts */ private allIn!: () => void; readonly exact = new Promise<void>((ok) => { this.allIn = ok; });
-  private async fetchSquare(k: string) { const [x, y] = k.split('_').map(Number), at = square(this.meta, x, y); return at && { k, at, ...(await this.ask<Heights>({ url: new URL(`city/h/${k}.bin?v=${this.stamp()}`, location.href).href, priority: 'high', grid: [at[2], at[3]] })) }; }
+  private async fetchSquare(k: string) { const [x, y] = k.split('_').map(Number), at = square(this.meta, x, y); return at && { at, ...(await this.ask<Heights>({ url: new URL(`city/h/${k}.bin?v=${this.stamp()}`, location.href).href, priority: 'high', grid: [at[2], at[3]] })) }; }
   private lay(q: Awaited<ReturnType<City['fetchSquare']>>) {
     if (!q || !this.parts) return; const [c, r, w, h] = q.at, W = this.meta.gw, t = U.uHeight.value as THREE.DataTexture, T = t.image.data as Uint16Array, top = this.meta.gh - r - h;
     for (let j = 0; j < h; j++) { this.heightData.set(q.metres.subarray(j * w, (j + 1) * w), (r + j) * W + c); T.set(q.tex.subarray(j * w, (j + 1) * w), (top + j) * W + c); }
-    this.parts.set(q.k, Promise.resolve()); if (!this.gl) { t.needsUpdate = true; return; }
+    if (!this.gl) { t.needsUpdate = true; return; }
     const s = new THREE.DataTexture(q.tex, w, h, THREE.RedFormat, THREE.HalfFloatType); s.unpackAlignment = 2; s.needsUpdate = true; this.gl.copyTextureToTexture(s, t, null, new THREE.Vector2(c, top)); s.dispose();
   }
   /** Settles once the heights of these squares are in. */
-  private standing(keys: string[]): Promise<unknown> { const P = this.parts; return P ? Promise.all(keys.map((k) => { let p = P.get(k); if (!p) { p = this.fetchSquare(k).then((q) => this.lay(q)); P.set(k, p); p.catch(() => P.delete(k)); } return p; })) : Promise.resolve(); }
+  private standing(keys: string[]): Promise<unknown> { const P = this.parts; return P ? Promise.all(keys.map((k) => { let p = P.get(k); if (!p) { p = Promise.all([this.fetchSquare(k), this.land0]).then(([q]) => this.lay(q)); P.set(k, p); p.catch(() => P.delete(k)); } return p; })) : Promise.resolve(); }
   /** height.bin itself, once the first view is whole (or half a minute has gone), and again later if it does not come. */
   private async rest() {
     await Promise.race([this.whole, new Promise<void>((ok) => setTimeout(ok, 30000))]); const m = this.meta;
@@ -264,10 +269,10 @@ export class City {
       const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.stamp()}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto'); this.flying.set(t, this.jid);
       // a near tile's ground, and what stands on it, wait for their square's own heights (COARSE_LAND)
       const near = this.parts && (t.kind === 'g' || t.kind === 't'), under = near ? this.standing([`${t.tx >> 2}_${t.ty >> 2}`]) : null; under?.catch(() => {});
+      got.catch(() => {}).finally(() => { this.inflight--; this.flying.delete(t); });
       (near ? got.then(async (d) => { await under; await this.standing(squaresUnder(this.meta, d.head, d.s, t.cx, t.cz)); return d; }) : got)
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
-        .catch((e) => { stopped = e === 'stopped'; if (stopped) { this.stopped++; t.state = 0; return; } t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
-        .finally(() => { this.inflight--; this.flying.delete(t); });
+        .catch((e) => { stopped = e === 'stopped'; if (stopped) { this.stopped++; t.state = 0; return; } t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); });
     }
   }
   private at = new THREE.Vector3();
