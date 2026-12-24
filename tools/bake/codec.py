@@ -5,6 +5,7 @@ a packed city do; only a page that reads LBT3 can show such a city. Without it a
 import struct, json, gzip, zlib, glob, hashlib, os, numpy as np
 import weld, slim
 SLIM = os.environ.get('BAKE_SLIM') == '1'
+REGION = os.environ.get('BAKE_REGION') == '1'   # also the level for views of a whole region (region.py)
 def enc(a):
     if a.dtype.kind == 'i' and a.dtype.itemsize == 2:
         a = a.reshape(len(a), -1) if a.ndim > 1 else a.reshape(-1, 1); out = []
@@ -56,7 +57,7 @@ def convert(f):
     write(f[:-3], h, s); return 1
 def seal(C):
     """Gives a packed city its version, from what its files hold, and the zipped forms of its JSON."""
-    fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]; m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
+    fs = [f for k in 'gfbmltpr' for f in glob.glob(f'{C}/{k}/*.gz')] + glob.glob(f'{C}/region.bin.gz'); m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
     if raw[:4] != b'LBH2': height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
     H = hashlib.sha256()
     extra = [f for f in ('trees.json', 'stations.json', 'corridors.json') if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py); the stations' nodes, the corridors' places (paths.py)
@@ -68,4 +69,5 @@ if __name__ == '__main__':
     import sys; from multiprocessing import Pool
     C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
     with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
+    if REGION: import region; region.make(C)
     seal(C)
