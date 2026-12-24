@@ -3,6 +3,7 @@ import { BENCH } from './engine/bench.ts'; // bench: first, to seed the random n
 import * as THREE from 'three';
 import { Engine, SoftwareOnly } from './engine/engine.ts';
 import { EARLY } from './engine/tiles.ts';
+import { flag } from './engine/flags.ts';
 import { isPhone } from './engine/device.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './engine/env.ts';
 import { treeUniforms } from './engine/trees.ts';
@@ -46,6 +47,9 @@ const O = CITY.opening, OPENING = { x: toX(O.lon), z: toZ(O.lat), ...(isPhone() 
 const hash = BENCH ? null : /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
 const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); if (EARLY) en.start(); // draws sky and sea under the loading drawing, and asks for tiles, while the land comes in
 try { await landing; } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
+/** What the first view does not need, kept back until it is whole (or half a minute has gone): the lines vehicles run on, then the names of places, then people. */
+const HOLD = flag('hold', false, 'route shapes, place names and people fetched once the first view is whole'), whole = HOLD ? Promise.race([en.city.whole, new Promise<void>((ok) => setTimeout(ok, 30000))]) : null;
+const placesUrl = 'city/places.json?v=' + en.city.version, lines = whole?.then(() => fleet.load()), places: Promise<any> | undefined = lines?.catch(() => {}).then(() => fetch(placesUrl, { priority: 'low' })).then((r) => r.json());
 const pools = new Pools(en); en.onFrame.push(() => pools.update());
 prog('Finding everyone', 0.5);
 // people on foot and on wheels: offered, loaded and drawn only in a city whose bake wrote p tiles (engine/people.ts)
@@ -59,6 +63,7 @@ const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.Li
 const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if (!r) return; const P: number[] = []; for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0) }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 if (withPeople) void (async () => {
+  if (places) await places.catch(() => {});
   const m = en.city.meta, file = m.movement === true ? 'movement.json' : typeof m.movement === 'string' ? m.movement : null, get = (f: string | null | undefined) => (f ? fetch(`city/${f}?v=${en.city.version}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null);
   const [{ People: P, linkWords, init, LAYER_HINT }, movement, stations] = await Promise.all([import('./engine/people.ts'), get(file), get(m.stations)]);
   init({ T: { BufferGeometry: THREE.BufferGeometry, BufferAttribute: THREE.BufferAttribute, Float32BufferAttribute: THREE.Float32BufferAttribute, InstancedBufferGeometry: THREE.InstancedBufferGeometry, InstancedBufferAttribute: THREE.InstancedBufferAttribute, ShaderMaterial: THREE.ShaderMaterial, Mesh: THREE.Mesh, Group: THREE.Group, Vector2: THREE.Vector2, Vector3: THREE.Vector3, Vector4: THREE.Vector4, Color: THREE.Color, Sphere: THREE.Sphere, DynamicDrawUsage: THREE.DynamicDrawUsage, DataTexture: THREE.DataTexture }, U, COMMON_FRAG, COMMON_VERT, a2c: treeUniforms.uA2C, hourIn, timeZone: CITY.timeZone }); people = new P({ movement, stations: Array.isArray(stations) ? stations : null }); people.now = () => clock.now(); people.wall = () => live.now(); people.schools = schools;
@@ -66,7 +71,7 @@ if (withPeople) void (async () => {
   (window as any).lb.people = people;
 })().catch((e) => console.warn('people', e));
 fetch('api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
-fetch('city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
+(places ?? fetch(placesUrl, { priority: 'low' }).then((r) => r.json())).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
   app.poi = d.poi.map((p: any): Poi => ({ n: p.n, k: K[p.k.split('=')[1]] ?? p.k.split('=')[1].replace(/_/g, ' ').replace(/^./, (c: string) => c.toUpperCase()), x: p.x, z: -p.y, w: p.w })); for (const p of d.places) app.poi.push({ n: p.n, k: p.k[0].toUpperCase() + p.k.slice(1), x: p.x, z: -p.y, w: p.k === 'city' || p.k === 'town' ? 2 : 1 }); app.streets = d.streets.map((s: any) => [s[0], s[1], -s[2]]);
   for (const q of en.city.meta.hoods) L.push({ n: q.n, x: q.x, z: -q.y, rank: 20 - Math.min(9, q.a / 1.2e6), cls: 'hood', lo: 0.9, hi: 13, pad: 20 });
@@ -79,7 +84,7 @@ fetch('city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => 
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-const shapes = fleet.load().catch(() => {}); if (BENCH) { BENCH.begin(live, fleet, shapes); void import('./ui/bench.ts').then((m) => m.showBench(BENCH!)); } /* bench: a simulated fleet, not the feeds */ else live.start(); if (new URLSearchParams(location.search).get('perf') === '?') void import('./ui/bench.ts').then((m) => m.showSwitches()); /* bench: the list of switches */
+const shapes = (lines ?? fleet.load()).catch(() => {}); if (BENCH) { BENCH.begin(live, fleet, shapes); void import('./ui/bench.ts').then((m) => m.showBench(BENCH!)); } /* bench: a simulated fleet, not the feeds */ else live.start(); if (new URLSearchParams(location.search).get('perf') === '?') void import('./ui/bench.ts').then((m) => m.showSwitches()); /* bench: the list of switches */
 
 // -------------------------------------------------------------- the world follows the data
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; const cur = { snow: 0, wet: 0, cloud: 0.3, precip: 0, snowf: 0, vis: 16000 };

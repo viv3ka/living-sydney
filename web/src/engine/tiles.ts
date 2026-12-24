@@ -7,6 +7,7 @@ import { waterMaterial, shore } from './water.ts';
 import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { cityStart } from './heights.ts';
+import type { ReadyShapes } from './shapes.ts';
 import { flag } from './flags.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
@@ -40,6 +41,12 @@ const TOGETHER = flag('start', false, 'start-up files fetched together, land hei
  *  the loading drawing does not lift, before the land is in. */
 export const EARLY = flag('early', false, 'frame loop and tile requests begun while the land is still loading');
 
+/** Every far tile in view before any near one, near ones outward from the middle of the screen, a near tile's middle level of buildings not asked for
+ *  where its full level is wanted (the far tile stands in), and a tile's download stopped once nothing has wanted it for a while. */
+const COARSE = flag('coarse', false, 'far tiles before near, near ones from the middle of the screen out, downloads no longer wanted stopped');
+/** The order of asking under COARSE: far ground, far buildings, then the near tiles by distance (`want`); 1e5 and over is out of view, 9e5 the rest of the city's far tiles. */
+const FAR_FIRST = { f: -2e6, l: -1e6 };
+
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
 /** Free the CPU copy once the GPU has it; a lost context reloads the page. */
@@ -72,11 +79,14 @@ export class City {
   /** people on foot and on wheels (people.ts), set by main.ts in a city with p tiles: only then are p tiles fetched */
   people: People | null = null;
 
-  private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: any) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string): Promise<Decoded> { return this.ask({ url: new URL(url, location.href).href }); }
+  private seen!: () => void; /** settles when the first view is whole (loadedOnce) */ readonly whole = new Promise<void>((ok) => { this.seen = ok; });
+  private workers: Worker[] = []; private flying = new Map<Tile, number>(); /** downloads stopped (COARSE) */ stopped = 0; private jobs = new Map<number, { ok: (d: any) => void; no: (e: unknown) => void }>(); private jid = 0;
+  private decode(url: string, priority: RequestPriority = 'auto'): Promise<Decoded> { return this.ask({ url: new URL(url, location.href).href, priority }); }
+  /** shapes.json fetched, parsed and its lines made ready in a worker, for Fleet.load */
+  shapes(): Promise<ReadyShapes> { return this.ask({ url: new URL('city/shapes.json?v=' + this.version, location.href).href, priority: 'auto', shapes: true }); }
   /** the workers, begun when first wanted, or ahead of that so that nothing waits on their script */
   private crew() { if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); } }
-  private ask<R>(job: { url: string } | { buf: ArrayBuffer; grid: [number, number] }): Promise<R> {
+  private ask<R>(job: { url: string; priority: RequestPriority; shapes?: boolean } | { buf: ArrayBuffer; grid: [number, number] }): Promise<R> {
     this.crew();
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }, 'buf' in job ? [job.buf] : []); });
   }
@@ -198,17 +208,22 @@ export class City {
   }
   private want(t: Tile | null, pri: number) { if (!t) return; t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } }
   private pump() {
+    if (COARSE) for (const [t, id] of this.flying) if (t.wantT < 9e5 && this.frame - t.used > 30) { this.flying.delete(t); this.workers[id % this.workers.length].postMessage({ id, stop: true }); }
     if (this.queue.length > 1) this.queue.sort((a, b) => a.wantT - b.wantT);
     while (this.inflight < 10 && this.queue.length) {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
-      this.inflight++;
-      this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`)
+      this.inflight++; let stopped = false;
+      const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto'); this.flying.set(t, this.jid);
+      got
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
-        .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
-        .finally(() => { this.inflight--; });
+        .catch((e) => { stopped = e === 'stopped'; if (stopped) { this.stopped++; t.state = 0; return; } t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
+        .finally(() => { this.inflight--; this.flying.delete(t); });
     }
   }
+  private at = new THREE.Vector3();
+  /** How far from the middle of the screen a place is drawn: 0 there, 1 at the edge, 2 at most (and behind the eye). */
+  private offCentre(cam: THREE.PerspectiveCamera, x: number, z: number) { const v = this.at.set(x, 0, z).applyMatrix4(cam.matrixWorldInverse); if (v.z > -1) return 2; v.applyMatrix4(cam.projectionMatrix); return Math.min(2, Math.hypot(v.x, v.y)); }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */
@@ -230,10 +245,10 @@ export class City {
       if (d > MID) continue;
       sph.center.set(cx, 60, cz); sph.radius = 800; const vis = frustum.intersectsSphere(sph); sph.radius = 1500; const nearVis = vis || frustum.intersectsSphere(sph);
       if (!nearVis) continue;
-      const pk = `${Math.floor(tx / 4)}_${Math.floor(ty / 4)}`, bit = 2 ** ((((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)), pri = d + (vis ? 0 : 1e5);
+      const pk = `${Math.floor(tx / 4)}_${Math.floor(ty / 4)}`, bit = 2 ** ((((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)), pri = (COARSE ? d * (1 + this.offCentre(cam, cx, cz)) : d) + (vis ? 0 : 1e5);
       if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); if ((g as any).wet) water = true; } gmask.set(pk, (gmask.get(pk) ?? 0) + bit); } else if (vis) miss++; } }
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
-      if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
+      if (b && b.state === 2) shown = b; else { if (!COARSE || !b) this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
       if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; if (g.getAttribute('position') !== src.getAttribute('position')) { g.setAttribute('position', src.getAttribute('position')); g.setAttribute('part', src.getAttribute('part')); g.setIndex(src.getIndex()); } const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < TREE * 0.6) this.casters.push(o);
@@ -244,14 +259,14 @@ export class City {
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
-      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
+      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
     }
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.nearSrc.push(...this.extraTrees); const near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; for (const o of near) this.casters.push(o);
     this.waterInView = water || this.seaInView(cam);
-    this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
+    this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) { this.loadedOnce = true; this.seen(); }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
