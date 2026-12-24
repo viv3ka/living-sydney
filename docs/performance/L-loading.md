@@ -1,5 +1,49 @@
 # L. Loading
 
+## Fourth piece, 24 December 2026: Brotli, versioned `meta.json`, the entry in two
+
+Against ba3001e built and served beside it ("before"). Same machine and method; medians (least to most), milliseconds from the page's first byte to the lift of the loading drawing. "Four" is `?perf=start,early,hold,coarse`.
+
+| | before | now | before, four | now, four | now, four and `split` |
+|---|---|---|---|---|---|
+| Sydney, 4G | 13101 (13093-13458) | 11471 (11271-11678) | 10722 (10708-10746) | 9356 (9327-9500) | 9329 (9325-9358) |
+| the first view whole | 22552 | 19771 | 17974 | 15878 | 15877 |
+| Byron, 4G | 7469 (7401-7567) | 6878 (6871-6928) | 6557 (6541-6581) | 6003 (5989-6006) | |
+| the first view whole | 9084 | 8554 | 7340 | 6819 | |
+| Sydney, full link | 1234 (1223-1251) | 1292 (1231-1314) | 595 (591-639) | 648 (607-666) | 605 (584-642) |
+| Byron, full link | 624 (606-635) | 646 (611-678) | 414 (391-475) | 421 (398-465) | 411 (404-448) |
+| Sydney, main thread /4, headless | | | 1794 (1746-1823) | 1784 (1736-1810) | |
+
+MB asked for before Sydney's lift on 4G: 14.7 before, 12.5 now; with the four, 12.2 and 10.8. No request fewer: with `start`, the heights and the shore set out one round trip and the running of the script sooner.
+
+**On this Mac's own unlimited link Brotli costs about 0.05 s** (598 against 546 with `-brotli`, Sydney, the four on; that run may have overlapped another of mine). On 4G it and the preloads save 0.5 to 1.6 s. Any link a visitor is likely to have is nearer the second.
+With the main thread slowed one set of runs put the new page 0.2 s behind; a second, with the three interleaved, showed no difference (the table's). That second set was headless, because the screen had locked and headed runs with a slowed processor then hung.
+
+### The switches
+
+- `brotli`, **default on**. Off, the tiles, heights and shore are asked for with `&e=gzip` and come as they did. The bytes unpacked are the same.
+- `metav`, **default on**. `meta.json?v=<version>`, by the version the server writes into the page (which is itself never kept), and kept for good. It spares a returning visitor one question to the server after the first minute; within a minute the browser already did not ask.
+- `split`, **default off**. The engine starts before the interface's modules have loaded. **It gains nothing that can be measured**, on any profile: C has since cut what the modules do when first run (the start-up task was 250 ms and is about 100), and the files come together over one connection. The entry's own code is
+  141 KB gzipped where it was 219, the rest in files beside it, fetched at the same time by `modulepreload` in either setting; the longest task before the lift is 70 ms where it was 100, for the code now runs in pieces, and `split` puts that back up to 90. I would drop the switch and keep the files as they are.
+
+The page's code is now `main.ts` (the engine, and the asking for files) and `city.ts` (everything else, moved as it stood); `parts.ts` only names the modules.
+
+### The server
+
+- A file in the city with an `x.br` beside its `x.gz` goes out as Brotli to a browser that takes it. The `.br` counts only while it is as old as the `.gz`, to the second, so a rebake that writes the `.gz` anew cannot serve stale Brotli.
+- **`CITY=byron node tools/brotli-city.mjs`** writes them, at quality 11: 56 s for Byron, 335 s for Sydney with 8 threads here. Byron 100.5 to 91.7 MB (8.7%), Sydney 608.4 to 549.2 (9.7%). The `.gz` stay, for browsers without, so the folder on disk nearly doubles. The city's version does not change.
+- Without the tool, the JSON files and the shore are still sent as Brotli: the server makes them at the first request, which itself goes out as gzip. So a city baked before this gains from the code alone: `shapes.json` 1.26 to about 0.70 MB, `meta.json` 0.40 to 0.22, `shore.bin` 0.32 to 0.15, `places.json` 0.82 to 0.62.
+- With `start` on, the page's head names the heights and the shore, so they set out before any script has come. The server reads `?perf` for that, and holds the defaults of `start`, `metav` and `brotli` in `PAGE`: **turn `start` on in `tiles.ts` and it must be turned on there too**; `tests/server-files.test.ts` fails if they differ.
+- **The page's scripts have a rate limit of their own** (400 at once, 20 a second after). They shared the tiles', so a visitor who had asked for some 2,550 tiles was refused the page's own code. That was the "birdsong TypeError: Failed to fetch dynamically imported module" of `bench.mjs --pictures`: on a fresh server
+  the first run was clean and the second gave it, for the same file, and that file answered 429 once the tiles had been used up. Neither `hold` nor the page closing. Two or three runs in a row against one server can still have tiles refused, and those the page asks for again.
+
+**To put Brotli on a server that already holds the city**: run the tool where the city was baked, then send the `.br` files with their times (`rsync -a --include='*/' --include='*.br' --exclude='*'`), and restart the server, which remembers which files exist. `deploy/test/push.sh` sends a city only when its version is new, so it will not send them by itself.
+A city sent whole after the tool has run carries them. I have not changed `tools/pack-city.sh`: a pinned city's tar would grow by nine tenths, and that is Viveka's to say.
+
+Checked: `bench.mjs --pictures`, `perf=none` against the new defaults with the four and `split`, both cities, three views by day and night: the same pictures. `npm run typecheck` and `npm test` pass.
+
+Next: the HTTP/3 note.
+
 ## Third piece, 24 December 2026: `hold` and `coarse` timed again on the merged branch, and the warm-up
 
 On 067020d, with C's `peopleLean` in. Same machine; medians (least to most) in milliseconds from the page's first byte. "Default" is that branch's page with `-warm`.

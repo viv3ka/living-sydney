@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
 import { appendFile, readFile, stat as fileStat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
+import { brotliCompress, brotliCompressSync, constants, gunzip, gunzipSync, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import type { Entity } from '../../shared/model.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
@@ -24,7 +24,7 @@ import { ships } from './adapters/sea/_ships.ts';
 import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
 loadEnv(); installLog(); startWatchdog();
-const gz = promisify(gzip);
+const gz = promisify(gzip), ungz = promisify(gunzip), br = promisify(brotliCompress);
 const PORT = +(process.env.PORT ?? 8787), HOST = process.env.HOST ?? '0.0.0.0';
 const DATA = dataDir();
 const FRAME_HOURS = +(process.env.FRAME_HOURS ?? 48), EVENT_DAYS = +(process.env.EVENT_DAYS ?? 30), FRAME_MS = 15000;
@@ -66,7 +66,7 @@ setInterval(() => limiter.prune(), 60000);
 const streams = new Streams(store, +(process.env.MAX_CLIENTS ?? 400), +(process.env.MAX_STREAMS_PER_IP ?? 8));
 const tally = { req: 0, limited: 0, err: 0 };
 /** [tokens per second, burst] per visitor. Sized so an enthusiastic person never notices. */
-const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], corrections: [0.5, 20], bench: [0.05, 6] } as const;
+const LIMITS = { tiles: [60, 2500], /* the page's own scripts, apart from the tiles, so that a visitor who has flown far is never refused them */ assets: [20, 400], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], corrections: [0.5, 20], bench: [0.05, 6] } as const;
 const allow = (k: string, c: keyof typeof LIMITS) => limiter.take(c + k, LIMITS[c][0], LIMITS[c][1]);
 const tooMany = (res: ServerResponse, s = 10) => { tally.limited++; res.writeHead(429, { 'retry-after': String(s), 'cache-control': 'no-store', 'content-type': 'application/json' }).end('{"error":"slow down"}'); };
 setInterval(() => { const ok = runners.filter((r) => r.health.state === 'ok').length; console.log(`status viewers=${streams.size} peak=${streams.peak} sources=${ok}/${runners.filter((r) => r.health.state !== 'dormant').length} entities=${store.entities.size} events=${store.events.size} req=${tally.req} limited=${tally.limited} err=${tally.err} streamMB=${(streams.sent / 1e6).toFixed(1)} rss=${Math.round(process.memoryUsage().rss / 1e6)}MB`); tally.req = tally.limited = tally.err = 0; streams.sent = 0; streams.peak = streams.size; }, 10 * 60e3);
@@ -84,32 +84,54 @@ function send(req: IncomingMessage, res: ServerResponse, body: unknown, status =
 const PUB = PUBLIC;
 /** Files never change under a running server, so their stats (and brotli of small text) are cached. */
 const stats = new Map<string, Stats | null>(); const brs = new Map<string, Buffer>(); const tiles = new BodyCache(+(process.env.TILE_CACHE_MB ?? 96) * 1e6);
-const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 20000) stats.clear(); stats.set(p, x); } return x; };
+const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 80000) stats.clear(); stats.set(p, x); } return x; };
 const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=(self)', 'x-frame-options': 'SAMEORIGIN' };
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
-let indexHtml: Buffer | null = null;
+/** Brotli of a city's file, for a browser that takes it: the .br that tools/brotli-city.mjs left beside the .gz and as old as it; or, for the few large files the
+ *  page starts with in a city that has none, one made here the first time it is asked for (that request goes out as gzip). */
+const made = new Map<string, Buffer | null>(), START = /^city\/(\w+\.json|shore\.bin)$/;
+function brotli(f: string, rel: string, st: Stats): { path?: string; body?: Buffer; size: number } | null {
+  const b = stat(f + '.br'); if (b && Math.floor(b.mtimeMs / 1000) === Math.floor(st.mtimeMs / 1000)) return { path: f + '.br', size: b.size };
+  if (!START.test(rel)) return null; const m = made.get(f); if (m) return { body: m, size: m.length };
+  if (m === undefined) { made.set(f, null); void readFile(f + '.gz').then((x) => ungz(x)).then((x) => br(x, { params: { [constants.BROTLI_PARAM_QUALITY]: 10, [constants.BROTLI_PARAM_SIZE_HINT]: x.length } })).then((x) => { if (x.length < st.size) made.set(f, x); }).catch((e) => console.warn('brotli', rel, e)); }
+  return null;
+}
 /** The baked city's version, height grid and whether it has trees.json, for the page to ask for its start-up files at once (web/src/engine/heights.ts, cityStart). */
 function cityStart() { try { const m = JSON.parse(readFileSync(join(PUB, 'city/meta.json'), 'utf8')); return `${encodeURIComponent(m.v ?? m.built)},${m.gw},${m.gh},${m.trees === true ? 1 : 0}`; } catch { return ''; } }
-function index(req: IncomingMessage, res: ServerResponse) {
-  indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL).replaceAll('%CITY_START%', cityStart()));
+/** The baked city's version as it goes into an address, once asked for. */
+let cityV: string | null = null;
+/** The page's switches (web/src/engine/flags.ts) that change what it asks for first, and their defaults there: the page's head names those files, so that they are on their way before any script has come. */
+const PAGE = { start: false, metav: true, brotli: true } as const;
+const pages = new Map<string, Buffer>();
+function index(req: IncomingMessage, res: ServerResponse, u: URL) {
+  const perf = (u.searchParams.get('perf') ?? '').split(',').map((s) => s.trim()), on = (k: keyof typeof PAGE) => (perf.includes('-' + k) || perf.includes(k + ':false') ? false : perf.some((p) => p === k || p.startsWith(k + ':')) ? true : perf.includes('none') ? false : PAGE[k]);
+  const key = [on('start'), on('metav'), on('brotli')].join(); let indexHtml = pages.get(key);
+  if (!indexHtml) {
+    const c = cityStart(), v = c.split(',')[0], pre = (f: string) => `<link rel="preload" href="city/${f}" as="fetch" crossorigin>`, e = on('brotli') ? '' : '&amp;e=gzip';
+    let html = readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL).replaceAll('%CITY_START%', c);
+    if (c) html = html.replace(pre('meta.json'), (on('metav') ? pre('meta.json?v=' + v) : pre('meta.json')) + (on('start') ? pre(`height.bin?v=${v}${e}`) + pre(`shore.bin?v=${v}${e}`) : ''));
+    pages.set(key, (indexHtml = Buffer.from(html)));
+  }
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
 }
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400).end(); return; }
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
-  const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
-  if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
+  const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city ? 'tiles' : rel.startsWith('assets/') ? 'assets' : 'page')) return tooMany(res);
+  if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res, u) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
   for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
-    const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
-    const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
+    const f = join(root, rel), z = enc ? f + '.gz' : f; if (!z.startsWith(root)) continue; const gzs = stat(z); if (!gzs) continue;
+    const takes = enc && city && u.searchParams.get('e') !== 'gzip' && /\bbr\b/.test(String(req.headers['accept-encoding'] ?? '')), b = takes ? brotli(f, rel, gzs) : null, p = b?.path ?? z, st = b ? { size: b.size, mtimeMs: gzs.mtimeMs } : gzs;
+    const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}${b ? '-br' : ''}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v') && (rel !== 'city/meta.json' || u.searchParams.get('v') === decodeURIComponent((cityV ??= cityStart().split(',')[0]))));
     const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
     if (!enc && /\.(js|css|svg|json|webmanifest)$/.test(f) && st.size < 3e6 && /\bbr\b/.test(String(req.headers['accept-encoding'] ?? ''))) { let b = brs.get(p); if (!b) brs.set(p, (b = brotliCompressSync(readFileSync(p), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))); res.writeHead(200, { ...head, 'content-encoding': 'br', vary: 'accept-encoding', 'content-length': String(b.length) }); res.end(req.method === 'HEAD' ? undefined : b); return; }
     // video needs ranges for Safari
     const m = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range ?? '')); if (!enc && m && extname(f) === '.mp4') { const a = +m[1], z = Math.min(m[2] ? +m[2] : st.size - 1, st.size - 1); if (a > z) { res.writeHead(416, { 'content-range': `bytes */${st.size}` }).end(); return; } res.writeHead(206, { ...head, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${st.size}`, 'content-length': String(z - a + 1) }); if (req.method === 'HEAD') res.end(); else pipe(createReadStream(p, { start: a, end: z }), res); return; }
-    res.writeHead(200, { ...head, ...(extname(f) === '.mp4' ? { 'accept-ranges': 'bytes' } : {}), ...(enc ? { 'content-encoding': 'gzip' } : {}), 'content-length': String(st.size) }); if (req.method === 'HEAD') { res.end(); return; }
+    res.writeHead(200, { ...head, ...(extname(f) === '.mp4' ? { 'accept-ranges': 'bytes' } : {}), ...(enc ? { 'content-encoding': b ? 'br' : 'gzip' } : {}), ...(enc && city ? { vary: 'accept-encoding' } : {}), 'content-length': String(st.size) }); if (req.method === 'HEAD') { res.end(); return; }
+    if (b?.body) { res.end(b.body); return; }
     // small files go out from memory in one write, which is several times cheaper than a file stream under load
     if (st.size <= 400e3) { let b = tiles.get(p); if (b) { res.end(b); return; } const slot = p; readFile(slot).then((x) => { tiles.set(slot, x); res.end(x); }, () => res.destroy()); return; }
     pipe(createReadStream(p), res); return;

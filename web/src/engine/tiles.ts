@@ -43,6 +43,11 @@ const ONLY_SHOWN = flag('onlyShown', true, 'three.js handed the tile meshes bein
  *  the loading drawing does not lift, before the land is in. */
 export const EARLY = flag('early', false, 'frame loop and tile requests begun while the land is still loading');
 
+/** Files that have Brotli taken as it, where the browser and the server both can; off, the city's tiles, heights and shore come as gzip, as they did. The server reads this switch
+ *  and the two others it writes preloads for (server/src/main.ts, PAGE), so their defaults stand there too; tests/server-files.test.ts keeps them alike. */
+const BROTLI = flag('brotli', true, 'tiles, heights and shore compressed with Brotli, not gzip');
+/** meta.json asked for by the version the server wrote into the page, and so kept by the browser; off, asked after at every visit. */
+const METAV = flag('metav', true, 'meta.json addressed by its version, so a second visit need not ask for it');
 /** Every far tile in view before any near one, near ones outward from the middle of the screen, a near tile's middle level of buildings not asked for
  *  where its full level is wanted (the far tile stands in), and a tile's download stopped once nothing has wanted it for a while. */
 const COARSE = flag('coarse', false, 'far tiles before near, near ones from the middle of the screen out, downloads no longer wanted stopped');
@@ -97,20 +102,23 @@ export class City {
   async init(onProgress: (s: string) => void) {
     if (EARLY) this.makeSea(); if (TOGETHER) await this.together(onProgress); else await this.inTurn(onProgress); if (!EARLY) this.makeSea(); this.landed = true;
   }
-  private async fetchMeta() { const m: CityMeta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); this.meta = m; return m; }
+  /** what follows ?v= in a file's address */
+  private stamp = (v = this.version) => v + (BROTLI ? '' : '&e=gzip');
+  private written = cityStart(typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=city-start]')?.content);
+  private async fetchMeta() { const s = this.written, m: CityMeta = await (await (METAV && s ? fetch('city/meta.json?v=' + s.v) : fetch('city/meta.json', { cache: 'no-cache' }))).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); this.meta = m; return m; }
   private async together(onProgress: (s: string) => void) {
     this.crew();
-    const files = (v: string, gw: number, gh: number, trees: boolean) => { const f = { land: fetch('city/height.bin?v=' + v).then((r) => { if (!r.ok) throw new Error('height.bin ' + r.status); return r.arrayBuffer(); }).then((buf) => this.ask<{ metres: Float32Array<ArrayBuffer>; tex: Uint16Array<ArrayBuffer> }>({ buf, grid: [gw, gh] })), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + v).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
-    const s = cityStart(document.querySelector<HTMLMetaElement>('meta[name=city-start]')?.content), first = s && files(s.v, s.gw, s.gh, s.trees), m = await this.fetchMeta(); onProgress('terrain');
+    const files = (v: string, gw: number, gh: number, trees: boolean) => { const f = { land: fetch('city/height.bin?v=' + this.stamp(v)).then((r) => { if (!r.ok) throw new Error('height.bin ' + r.status); return r.arrayBuffer(); }).then((buf) => this.ask<{ metres: Float32Array<ArrayBuffer>; tex: Uint16Array<ArrayBuffer> }>({ buf, grid: [gw, gh] })), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + this.stamp(v)).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
+    const s = this.written, first = s && files(s.v, s.gw, s.gh, s.trees), m = await this.fetchMeta(); onProgress('terrain');
     // the page may be a moment older than the city: what meta.json says is what counts
     const f = first && s.v === this.version && s.gw === m.gw && s.gh === m.gh && s.trees === (m.trees === true) ? first : files(this.version, m.gw, m.gh, m.trees === true), [land, shoreBin] = await Promise.all([f.land, f.shore]);
     this.setLand(land.metres, land.tex); if (shoreBin) this.setShore(shoreBin); await f.species;
   }
   private async inTurn(onProgress: (s: string) => void) {
     const m = await this.fetchMeta(); onProgress('terrain'); const species = loadSpecies(this.version, m.trees === true);
-    const h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh), metres = new Float32Array(h.length), tex = new Uint16Array(m.gw * m.gh);
+    const h = decodeHeight(await (await fetch('city/height.bin?v=' + this.stamp())).arrayBuffer(), m.gw, m.gh), metres = new Float32Array(h.length), tex = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; metres[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
-    this.setLand(metres, tex); const b = await fetch('city/shore.bin?v=' + this.version).then((r) => r.arrayBuffer()).catch(() => null); if (b) this.setShore(b); await species;
+    this.setLand(metres, tex); const b = await fetch('city/shore.bin?v=' + this.stamp()).then((r) => r.arrayBuffer()).catch(() => null); if (b) this.setShore(b); await species;
   }
   private setLand(metres: Float32Array, tex: Uint16Array<ArrayBuffer>) {
     const m = this.meta, t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); this.heightData = metres; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -216,7 +224,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++; let stopped = false;
-      const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto'); this.flying.set(t, this.jid);
+      const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.stamp()}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto'); this.flying.set(t, this.jid);
       got
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
         .catch((e) => { stopped = e === 'stopped'; if (stopped) { this.stopped++; t.state = 0; return; } t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
