@@ -111,7 +111,7 @@ brings those to 2.6 and 3.9.
 ## The same picture
 
 - **Vehicles.** The transforms sent to the card, 2 and 20 seconds in, were compared under `none` and the defaults at the three
-  views in both cities, with up to 8,000 vehicles. The same vehicles and cars were drawn (2,220 at most) and none was apart by as
+  views, with up to 8,000 vehicles in Sydney and 2,000 in Byron. The same vehicles and cars were drawn (2,220 at most) and none was apart by as
   much as 0.0001 m. It held through a cut from the city view to a street.
 - **Labels.** The same labels in the same places at the three views in both cities.
 - **Pixels.** Two runs of the old code differ from each other: tiles arrive in a different order. The defaults differ from
