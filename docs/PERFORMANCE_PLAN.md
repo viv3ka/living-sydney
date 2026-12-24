@@ -166,3 +166,9 @@ Listed here as they arise, with the measurements that bear on each.
 - **Bloom levels** (P). `?perf=bloomLevels:4` or `:3`: 0.2 to 0.4 ms in the bloom passes, none seen in whole frames on the Mac.
 - **Vehicles out of view** (C). `?perf=fleetCull:8`: a vehicle turning as it comes into view can start up to 7 m out of place.
 - **Loading order** (L). `?perf=start,early,hold,coarse`: whether each goes on by default, after L's re-timing with C's fix.
+- **Multisampling** (P). `?perf=msaa:2`, `msaa:0`, `msaa:0,fxaa`: on medium 0.8 to 1.2 ms off a whole frame on the Mac, the first
+  pixel option to show there; edges step, thin lines break, FXAA blurs small detail. Shimmer in motion unjudged.
+- **Ambient occlusion** (P). `?perf=aoTaps:6`, `aoTaps:4`, `aoRes:4`: at most 0.5 ms at 6400x3600, nothing measurable at medium's size.
+- **Loading defaults** (L, re-timed). `start,early,coarse` lift no later anywhere and show the same final picture: L recommends on.
+  `hold` halves Sydney's lift at full speed (1.49 to 0.74 s) but names, people and routes come after the first view.
+- **Brotli for tiles** (B measured, L to build). 11 to 12% off a city's download, twice the unpack time, nearly twice the disk.
