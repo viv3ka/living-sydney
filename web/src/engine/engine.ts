@@ -141,7 +141,8 @@ export class Engine {
     if (this.paced || this.steering) this.meter = new Meter(this.r.getContext() as WebGL2RenderingContext); if (this.paced) this.share = new Share(Number(this.paceBy) || 0);
     if (this.rest) for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize'] as const) addEventListener(e, () => { this.stirred = performance.now(); }, { capture: true, passive: true });
     let last = performance.now(), acc = 0, n = 0, called = 0, count = 0, eased = false; const loop = () => {
-      requestAnimationFrame(loop); if (document.hidden || this.manual || BENCH?.flooding) { last = performance.now(); acc = n = called = 0; return; } const now = performance.now();
+      requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = called = 0; return; } const now = performance.now();
+      if (BENCH?.flooding) { const dt = Math.min(0.1, (now - last) / 1000); last = now; acc = n = called = 0; this.frame(dt, now); return; } /* the benchmark's frames back to back: drawn, or its stop never ends, but kept from the controller */
       if (this.meter) { if (called) this.refresh.add(now - called, this.meter.gpu === null ? null : Math.max(this.meter.cpu, this.meter.gpu)); called = now; }
       // a frame left out: this refresh is not the one it is due at, or the picture is at rest and its next is not due yet
       count++; if (this.share && count % this.share.n) return;
