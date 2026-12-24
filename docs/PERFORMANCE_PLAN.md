@@ -189,3 +189,15 @@ Listed here as they arise, with the measurements that bear on each.
 - **Distant water** (P). `?perf=waterFar:4`, `waterSkip`: no saving on the Mac; delete unless a phone shows one.
 - **HTTP/3** (L). The live Caddy advertises it and cannot serve it (port 443 is open for TCP only). Turn it on (all cities
   offline a few seconds) or stop advertising: docs/performance/L-http3.md. Changes the live setup, so hers.
+- **Coarse heights first** (L). `?perf=coarseLand`: a sixteenth of the land's heights first. On 4G the drawing lifts at 7.7 s
+  for 11.4 in Sydney and 4.5 for 7.0 at Byron; with `start,early,hold,coarse` too, 6.1 and 3.5 s (L's figures). Needs
+  `heights.py` run on a city; only Byron has the files.
+- **Quality controller** (M). `?perf=pace,steer` with quality on automatic: holds the frame rate by giving up shadow samples,
+  the merged region, trees' near form and pixels, in that order of cost; `heat` backs off as the device warms.
+- **Frames left out when nothing moves** (C). `?perf=rest:30`: for battery and heat; she judges whether it is ever seen.
+- **Trees close up** (D). `?perf=treePx`, `treeShadow`, `wholeShadow:5`: up to 0.6 ms each in forest; the nearest trees'
+  shadows become rounder patches without limbs (pictures 12 to 14 in docs/performance/detail).
+- **Walking files in a city's version** (B found). `codec.seal` does not count `movement.json`, and the walking model's
+  `version()` does not count the region or heights files. Left alone: it touches the walking code.
+- **Safari and phones** (L). The city draws alike in WebKit's, Firefox's and Chromium's engines on the Mac in all three
+  cities; Safari itself and phones are untested by any session.
