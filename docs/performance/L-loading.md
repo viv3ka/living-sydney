@@ -1,5 +1,60 @@
 # L. Loading
 
+## Fifth piece, 24 December 2026: the land's heights in parts (`coarseLand`)
+
+`height.bin` (4.6 MB as Brotli) was the largest thing the first view waited for. `?perf=coarseLand`, **off by default**, waits for 0.42 MB of it instead, and works with or without the other switches. "Four" is `start,early,hold,coarse`.
+4G, 1600x900, medians of five interleaved runs (least to most), milliseconds from the page's first byte:
+
+| | drawing lifts | holes | first view whole | MB in by the lift |
+|---|---|---|---|---|
+| Sydney, default | 11331 (11312-11375) | 18 | 19833 | 12.6 |
+| `coarseLand` | **7628** (7623-7674) | 18 | 16157 | 8.5 |
+| four | 9384 (9379-9551) | 0 | 15941 | 10.8 |
+| four and `coarseLand` | **6080** (6061-6130) | 0 | 12714 | 6.7 |
+| Byron, default | 6847 (6806-6860) | 9 | 8440 | 6.1 |
+| `coarseLand` | **4492** (4395-4528) | 0 | 4492 | 2.8 |
+| four | 6020 (5987-6059) | 0 | 6803 | 6.1 |
+| four and `coarseLand` | **3536** (3411-3616) | 0 | 3536 | 2.5 |
+
+On this Mac's full link Sydney with the four lifts at 642 (635-694) without it and 616 (607-646) with it, three runs. Other sessions were using the machine during some runs; the ranges are narrow all the same. No request was refused.
+
+### How it works
+
+`python3 tools/bake/heights.py web/public/<id>/city`, after the bake and after `slim.py` or `region.py`, a few seconds a city (then `brotli-city.mjs` again), writes:
+
+- `height4.bin`: every fourth height each way. **A far tile's ground is drawn on exactly these**, so far tiles come out to the bit with this file alone.
+- `h/<x>_<y>.bin`: all the heights of one 4 km square, some 12 kB each. The page asks for a square with the near tiles that stand on it, and builds them only when it has it. Near ground and trees are therefore never on coarse heights.
+  This is needed as well as wished for: an LBT3 tile (`slim.py`) keeps its heights as differences from the land's, so built on other heights it would stay wrong.
+- `"heights": 4` in `meta.json`, and a new version. `height.bin` stays as it is; the city grows by about 5 MB (Byron 96.9 MB as Brotli, Sydney 554.4).
+
+`height.bin` itself is fetched once the first view is whole, or after 30 s, and replaces the rest. A visitor who stays downloads about 0.5 MB more in all. A city without the parts loads as it does today with the switch on or off, and an older page reads a city that has them.
+
+### What the first view lacks until `height.bin` is in
+
+On 4G that is until 20.0 s in Sydney and 8.1 in Byron with the four (21.9 and 9.0 without): 7.3 and 4.5 s after the first view is whole. No wait between frames of 80 ms or more followed the lift when it came.
+
+**At the opening view of either city, nothing**: the picture differs by no more than the scene's own flicker, and clicks, names and vehicles' heights are exact. The same holds wherever the near tiles fill the screen (Katoomba, Lismore tried). Further off, where only far tiles are drawn, `node tools/dev/coarse-land.mjs` found:
+
+| view | ground on screen with its own heights | clicks land off by, px (median, 95th, most) | names, px (95th, most) | vehicles on the ground, px (95th, most) | pixels that differ by >2 / >16 of 255 |
+|---|---|---|---|---|---|
+| Sydney, opening | 100% | 0, 0, 0 | 0, 0 | 0, 0 | 0.03% / 0 (flicker 0.03%) |
+| Sydney, whole city | 56% | 0, 0.2, 6.4 | 0.2, 0.5 | 0.2, 1.1 | 3.5% / 0.03% |
+| Greater Sydney | 2% | 0, 0.1, 1.4 | two names, 0 | 0, 0.3 | 12% / 0.6% |
+| Blue Mountains, 30 km | 9% | 0.2, 0.9, 7.3 | 0.5, 0.5 | 0.3, 0.6 | 32% / 1.1% |
+| Byron, opening | 100% | 0, 0, 0 | 0, 0 | none to try | 0% / 0 |
+| Wollumbin, 9 km | 58% | 0, 2.5, 89 | 0.1, 0.1 | none to try | 20% / 1.1% |
+| Nightcap Range, 12 km | 55% | 0, 4.3, 58 | 1.3, 1.3 | none to try | 29% / 3.5% |
+| Byron, whole region | 3% | 0, 0.1, 1.3 | two names, 0 | none to try | 28% / 3.1% |
+
+- **Picture**: far ground is lit by the slope of the land, which comes from these heights, so distant hills are shaded more softly and sharpen all at once when `height.bin` lands. Shapes do not change. Whether that shows is Viveka's to judge.
+- **Clicks**: the large misses are on steep far slopes seen edge on. A double click there may fly somewhere a little off.
+- **Vehicles**: measured on Sydney's rail and bus lines, not on live vehicles, for the keyed feeds are off here. Byron has no lines.
+- A mark set down on coarse land is set down again when `height.bin` lands. The outline of a suburb chosen before then is not redrawn until it is chosen again.
+
+Checked: all 7,539 of Byron's ground, far ground and tree tiles, built on the parts and on the whole, byte for byte the same; `bench.mjs --pictures`, `perf=none` against the four and `coarseLand` once all is in, both cities: the same pictures; the same heights at the end with a city without parts, with squares refused once and with `height.bin` refused once; `npm run typecheck`, `npm test` and the bake's tests of heights, slim, region and codec. Not tried on a phone, in Safari or Firefox, or on Melbourne.
+
+For B: `codec.seal` does not know of these files, so `heights.py` must run last; run `seal` again alone and the city goes back to the version it had without them. Adding `height4.bin.gz` and `h/*.gz` to the files `seal` hashes would mend that. To turn the switch on by default, change it in `tiles.ts` and in the server's `PAGE` together.
+
 ## Fourth piece, 24 December 2026: Brotli, versioned `meta.json`, the entry in two
 
 Against ba3001e built and served beside it ("before"). Same machine and method; medians (least to most), milliseconds from the page's first byte to the lift of the loading drawing. "Four" is `?perf=start,early,hold,coarse`.
