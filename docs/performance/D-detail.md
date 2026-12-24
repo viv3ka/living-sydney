@@ -170,6 +170,73 @@ Pictures 7 to 11 in `detail/`: in each, today, `treeShadow`; below, both at 24 (
 What either could still save is what trees cost once they are all in the far form: the last two columns. That is **0.3 to 0.7 ms on high, 0.1 to 0.5 on medium, 0.5 or less on low and 0.3 or less on mini**, and neither would save all of it, since the forest's pixels must still be shaded.
 An impostor is 2 triangles to the far form's 5, and its picture must be read and lit, where a disc's is worked out. A merged canopy would replace instances where the forest is closed, but the bake's forests are thinned to 5,200 trees a tile, and between them the ground shows, so it would be a change of look before a saving.
 
-Where trees are still dear is the ones drawn whole: 2.2 million triangles at Wahroonga close up on high, half of them in the shadow map. Those in the far or near form there would be the next saving, again without a bake.
+Where trees are still dear is the ones drawn whole: 2.2 million triangles at Wahroonga close up on high, half of them in the shadow map. The next section is about those.
 
 **In `tiles.ts`:** the two flags; two fields on `City`; `TREE1` in `update` and the line that adds a tree tile to `casters`; the method `shade`, before `squares`; one clause in `evict`.
+
+# The nearest trees' shadows: `wholeShadow`, off by default
+
+Up to 600 trees nearest the eye are drawn whole, about 2,000 triangles each, and again in the shadow map. Under **`?perf=wholeShadow:5`** the shadow map draws them in the far form, 5 triangles, with the rest of their tile; under **`wholeShadow:85`** in the near form.
+The picture the eye sees of the trees themselves is as before. It works beside `treeShadow` and `treePx`: `?perf=treeShadow,treePx:24,wholeShadow:5`.
+
+Close views, measured as above: millions of triangles, and milliseconds a frame moving. "Tiles cheap" is `treeShadow,treePx:24`.
+
+| Tier | View | Now | `wholeShadow:85` | `wholeShadow:5` | Tiles cheap | Tiles cheap and `wholeShadow:5` |
+|---|---|---|---|---|---|---|
+| high | Cape Byron close | 6.44, 4.4 | 5.15, 4.3 | 4.32, 4.0 | 4.38, 3.9 | 3.10, 3.9 |
+| high | Minyon close | 10.14, 4.5 | 8.86, 4.4 | 7.20, 3.9 | 5.24, 3.5 | 3.96, 3.3 |
+| high | Wahroonga close | 6.42, 3.8 | 5.30, 3.9 | 4.92, 3.9 | 3.72, 3.5 | 2.60, 3.4 |
+| high | Lane Cove close | 9.19, 4.3 | 7.90, 4.2 | 6.81, 4.0 | 5.63, 3.9 | 4.34, 3.6 |
+| high | Fairy Bower Pool | 6.90, 4.2 | 5.68, 4.1 | 4.44, 3.9 | 4.81, 3.9 | 3.59, 3.7 |
+| medium | Cape Byron close | 4.73, 3.7 | 3.81, 3.6 | 3.12, 3.4 | 3.37, 3.3 | 2.44, 3.2 |
+| medium | Minyon close | 7.11, 4.1 | 6.19, 3.9 | 4.81, 3.5 | 3.70, 3.1 | 2.79, 2.9 |
+| medium | Wahroonga close | 4.15, 3.1 | 3.34, 3.2 | 3.02, 3.2 | 2.80, 3.0 | 1.99, 2.9 |
+| medium | Lane Cove close | 6.94, 3.8 | 6.01, 3.7 | 5.12, 3.6 | 4.12, 3.2 | 3.20, 2.9 |
+| medium | Fairy Bower Pool | 5.50, 3.6 | 4.61, 3.7 | 4.27, 3.5 | 3.78, 3.4 | 2.90, 3.4 |
+| low | Cape Byron close | 3.38, 2.5 | 2.74, 2.5 | 2.45, 2.3 | 2.23, 2.2 | 1.59, 2.4 |
+| low | Minyon close | 5.05, 2.9 | 4.41, 2.9 | 3.24, 2.5 | 2.53, 2.0 | 1.89, 1.8 |
+| low | Wahroonga close | 2.74, 2.6 | 2.33, 2.5 | 2.11, 2.3 | 1.84, 2.3 | 1.43, 2.3 |
+| low | Lane Cove close | 4.80, 2.9 | 4.16, 2.6 | 3.41, 2.6 | 3.27, 2.5 | 2.64, 2.3 |
+| low | Fairy Bower Pool | 3.48, 2.8 | 3.00, 2.6 | 2.71, 2.7 | 2.58, 2.5 | 2.10, 2.3 |
+| mini | Cape Byron close | 1.98, 2.0 | 1.68, 2.0 | 1.42, 2.1 | 1.46, 2.0 | 1.15, 2.1 |
+| mini | Minyon close | 3.02, 2.3 | 2.56, 2.3 | 1.53, 1.8 | 1.99, 2.2 | 1.53, 1.7 |
+| mini | Wahroonga close | 1.82, 2.2 | 1.70, 1.9 | 1.50, 2.0 | 1.15, 1.9 | 1.03, 1.9 |
+| mini | Lane Cove close | 3.88, 2.4 | 3.42, 2.3 | 2.76, 2.2 | 2.47, 2.2 | 2.01, 2.0 |
+| mini | Fairy Bower Pool | 2.29, 1.9 | 2.25, 1.9 | 1.99, 1.8 | 1.55, 1.7 | 1.50, 1.8 |
+
+- **`wholeShadow:5`** takes 1.5 to 2.9 million triangles out of a frame on high and saves up to 0.6 ms: most at Minyon, on every tier (0.45 to 0.6), about 0.3 at Cape Byron and Lane Cove but for Cape Byron on mini, nothing sure at Wahroonga. Part of it is the other trees of the same tiles, which cast the cheap shadow too.
+  On top of `treeShadow,treePx:24` it adds up to 0.4 ms, mostly in forest.
+- **`wholeShadow:85`** is not worth having: 0.25 ms at most, about the noise, and on top of `treeShadow` it costs, since whole tiles go back to 85 triangles.
+- Seen from further off (Cape Byron at 1.5 km, Killara) few trees or none are drawn whole, and neither does anything.
+
+**What to look for:** pictures 12 to 14 in `detail/`: today, `wholeShadow:85`; below, `wholeShadow:5`, all three switches. A shadow is four round patches and a trunk, without the limbs and the ragged edge, and crowns shade each other in rounder patches. 0.3 to 7.7% of pixels differ by more than 8 of 255 on high, most at Cape Byron close up.
+
+## Better first: do not draw the whole trees that are out of the picture
+
+**The 600 nearest the eye are mostly not in the picture.** The page looks down through a long lens, so what stands about the eye is beneath it and beside it. Of the triangles drawn as whole trees on high, those of trees in view were:
+
+| | Whole trees' triangles, a pass | In view | Whose shadow could be in view |
+|---|---|---|---|
+| Wahroonga close | 1,113k | 102k | 103k |
+| Lane Cove close | 1,289k | 13k | 20k |
+| Fairy Bower Pool | 1,214k | 21k | 563k |
+| Luna Park | 1,120k | 286k | 286k |
+| Killara | 281k | 0 | 0 |
+| Cape Byron close | 1,282k | 301k | 415k |
+| Minyon close | 1,279k | 5k | 5k |
+
+All of them are drawn, for the meshes hold trees from all round the eye and are never culled. On mini, Minyon draws 460k a pass and none is in view.
+
+I tried leaving the others out, from outside on a running page and for a camera standing still; nothing of it is in the code. **The picture stays the same**: in 21 frozen pictures (seven views on high, low and mini) at most 75 pixels of 5.8 million or fewer differ, where drawing the same twice differs by up to 82.
+It takes 0.8 to 2.5 million triangles out of a moving frame at the close views on high, and saves 0 to 0.5 ms: up to 0.3 on medium and mini and 0.5 on low, all with no change of look. High was measured while other sessions were using the Mac, and showed 0.3 at most.
+The cost of sorting out the 600 again as the camera turns is not measured.
+
+It wants an edit to `NearTrees` in `web/src/engine/trees.ts`, which is workstream C's:
+- keep the chosen trees of each part, and each time the camera's view changes write first those in the frustum, then those whose shadow can fall in it (the tree moved down the sun's ray to 60 m below its foot; both ends outside one plane of the frustum is out), and upload only when that order changes;
+- a tree's reach is about 0.55 of its height and 20 m; the shadow map is kept while the camera moves a little (`engine.ts` `shadow`: 2% of the distance, 3°), so its list wants that much more;
+- `instanceCount` is the first number for the eye, and a stand-in mesh that shares the attributes takes the first two for the shadow map, as `shade` does in `tiles.ts`;
+- `changed` must not be set by it, or the shadow map is redrawn at every turn.
+
+With it, `wholeShadow:5` still saves at Minyon, up to 0.45 ms more, from the tiles' other trees.
+
+**In `tiles.ts`:** the flag; the constant `NOT_WHOLE`; the field `wholeShade`; in `update`, the lines that add tree tiles and the near trees to `casters`; `shade`, which now takes the form.

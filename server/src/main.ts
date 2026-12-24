@@ -109,7 +109,7 @@ function index(req: IncomingMessage, res: ServerResponse, u: URL) {
   const perf = (u.searchParams.get('perf') ?? '').split(',').map((s) => s.trim()), on = (k: keyof typeof PAGE) => (perf.includes('-' + k) || perf.includes(k + ':false') ? false : perf.some((p) => p === k || p.startsWith(k + ':')) ? true : perf.includes('none') ? false : PAGE[k]);
   const key = [on('start'), on('metav'), on('brotli'), on('coarseLand')].join(); let indexHtml = pages.get(key);
   if (!indexHtml) {
-    const c = cityStart(), v = c.split(',')[0], pre = (f: string) => `<link rel="preload" href="city/${f}" as="fetch" crossorigin>`, e = on('brotli') ? '' : '&amp;e=gzip';
+    const c = cityStart(), v = c.split(',')[0], pre = (f: string) => `<link rel="preload" href="city/${f}" as="fetch">`, e = on('brotli') ? '' : '&amp;e=gzip';
     let html = readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL).replaceAll('%CITY_START%', c);
     if (c) html = html.replace(pre('meta.json'), (on('metav') ? pre('meta.json?v=' + v) : pre('meta.json')) + (on('start') ? pre(`${on('coarseLand') && c.split(',')[4] ? 'height4' : 'height'}.bin?v=${v}${e}`) + pre(`shore.bin?v=${v}${e}`) : ''));
     pages.set(key, (indexHtml = Buffer.from(html)));
