@@ -48,11 +48,12 @@ What is measured and what is estimated
     (42 ft), the gallery floor (48.2 ft; [HMP]'s 13.5 m to the balcony with the base course), the balustrade's top
     (51.5 ft), the cove's lip (23 ft across), the lantern (13.1 ft across; glazing from 55.8 to 65 ft; dome to 72.3 ft;
     ventilator to 73.5 ft) and the tower's windows and roof door.
-  Estimated from photographs: every colour; the sixteen bays of the balustrade with two sunk panels each and of the glazing
-    (counted on "Top of Cape Byron Lighthouse", where about half the round shows); the catwalk (0.5 m wide, its rail 1 m
-    high); the vane (0.8 m); the turrets' caps, drawn as low pyramids where the built ones are rounded.
+  Estimated from photographs: every colour; the sixteen bays of the balustrade with two sunk panels each (0.34 m square, sunk
+    0.1 m) and of the glazing (counted on "Top of Cape Byron Lighthouse", where about half the round shows); the catwalk
+    (0.5 m wide, its rail 1 m high); the vane (0.8 m); the turrets' caps, low and rounded under a slab ("Light house Byron"),
+    where the drawing has pyramids.
 Simplified: the shaft's three widths are one even taper (5.45 m at the foot to 5.14 m under the roll); block joints are not
-drawn; the sunk panels are dark squares; the catwalk's brackets, the lightning conductor, the downpipes, the date panel
+drawn; the catwalk's brackets, the lightning conductor, the downpipes, the date panel
 and the steps are left out; the lens is a plain drum, lit at night; the panes are left open so that it shows.
 
 The ground. The apron round the building (6 ft wide on the drawing) is drawn as a level terrace at FLOOR with its sides run
@@ -96,8 +97,9 @@ GLAZING, DOME_FOOT, DOME_TOP, VENT_TOP = 55.8 * FT, 65.0 * FT, 72.3 * FT, 73.5 *
 BAYS = 16
 
 WHITE = '#f3f2ec'          # painted concrete and iron
-TRACHYTE = '#463e36'       # the balustrade: unpainted Bowral trachyte, weathered brown-grey
-SUNK = '#231f1c'           # its sunk panels, in shadow
+TRACHYTE = '#2b241d'       # the balustrade: unpainted Bowral trachyte. The app's daylight shows a dark paint about 2.5 times
+                           # lighter, so this is darker than the brown the photographs show (about #6b5a47 in the sun)
+SUNK = '#120f0d'           # its sunk panels, in shadow
 BLUE_C = '#2f5f9f'         # the base course
 ROOF_C = '#a7a59d'         # the flat concrete roof and the gallery's floor
 APRON_C = '#b8b4a8'        # the apron's concrete
@@ -129,13 +131,24 @@ def rbox(W, m, az, r0, r1, hw, w0, w1):
     lo, hi = W.P(q[:, 0], w0, q[:, 1]), W.P(q[:, 0], w1, q[:, 1]); m.loft(lo, hi); m.cap(lo); m.cap(hi)
 
 
+DOME = [(1.0, 0.0), (.87, .5), (.5, .87), (.02, 1.0)]     # a low dome in three rings: (radius, height) as shares of its own
+
+
+def arc(W, m, a0, a1, r0, r1, w0, w1):
+    """A curved block between two azimuths (radians), two radii and two heights, bent on the lathe's 7.5 degree facets."""
+    g = math.radians(7.5); a = np.unique(np.r_[a0, np.arange(math.ceil(a0 / g - 1e-9), math.floor(a1 / g + 1e-9) + 1) * g, a1]); a = a[(a >= a0 - 1e-9) & (a <= a1 + 1e-9)]
+    q = np.vstack([np.column_stack([r0 * np.cos(a), r0 * np.sin(a)]), np.column_stack([r1 * np.cos(a[::-1]), r1 * np.sin(a[::-1])])])
+    lo, hi = W.P(q[:, 0], w0, q[:, 1]), W.P(q[:, 0], w1, q[:, 1]); m.loft(lo, hi); m.cap(lo); m.cap(hi)
+
+
 def octagon(u, d, r): return [(u + r * math.cos(math.radians(22.5 + 45 * k)), d + r * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
 
 
 def turret(W, p, u, d, r=TURRET_R, foot=TURRET_FOOT, top=TURRET_TOP, cap=TURRET_CAP):
-    """An octagonal turret corbelled out of the wall, with a cap [DRG; the built caps are rounded]."""
+    """An octagonal turret corbelled out of the wall, under a slab and a low rounded cap (photographs; [DRG] draws pyramids)."""
     m = p(WHITE); W.prism(m, octagon(u, d, r * .45), foot - .5, foot, 1 / .45); W.prism(m, octagon(u, d, r), foot, top)
-    W.prism(m, octagon(u, d, r + .09), top, top + .14); W.prism(m, octagon(u, d, r + .02), top + .14, cap, .25)
+    W.prism(m, octagon(u, d, r + .09), top, top + .14); h = cap - top - .14
+    for (f0, z0), (f1, z1) in zip(DOME, DOME[1:]): W.prism(m, octagon(u, d, (r + .02) * f0), top + .14 + h * z0, top + .14 + h * z1, f1 / f0)
 
 
 def plan():
@@ -189,15 +202,18 @@ def tower(W, p):
                      (R_TOP, COVE - .15), (R_TOP + .09, COVE - .15), (R_TOP + .09, COVE), *cove, (R_LIP - .06, GALLERY - .25), (R_LIP - .06, GALLERY - .1)])
     # the gallery: its floor, and the trachyte balustrade with its base and coping, piers and sunk panels
     lathe(W, p(ROOF_C, DARK), [(.02, GALLERY - .1), (R_BAL_IN, GALLERY - .1), (R_BAL_IN, GALLERY), (.02, GALLERY)], loop=True)
-    ro = R_BAL_IN + BAL_T; stone = p(TRACHYTE, DARK)
-    lathe(W, stone, [(R_BAL_IN, GALLERY - .1), (R_LIP, GALLERY - .1), (R_LIP, GALLERY + .08), (ro, GALLERY + .08), (ro, BAL_TOP - .1), (ro + .05, BAL_TOP - .1), (ro + .05, BAL_TOP), (R_BAL_IN, BAL_TOP)], loop=True)
-    step = 2 * math.pi / BAYS
+    # The balustrade: a wall whose outer 0.1 m is a frame of rails, stiles and piers, so the panels between are truly sunk
+    # (the bake keeps points to 1/16 m: a panel drawn 2 cm proud of the wall lands anywhere).
+    ro = R_BAL_IN + BAL_T; stone, sunk = p(TRACHYTE, DARK), p(SUNK, DARK); lo, hi, p0, p1 = GALLERY + .08, BAL_TOP - .1, GALLERY + .42, GALLERY + .76
+    lathe(W, stone, [(R_BAL_IN, GALLERY - .1), (R_LIP, GALLERY - .1), (R_LIP, lo), (R_BAL_IN, lo)], loop=True)                      # its base
+    lathe(W, sunk, [(R_BAL_IN + .1, lo), (ro - .1, lo), (ro - .1, hi), (R_BAL_IN + .1, hi)], loop=True)                             # the wall behind the panels
+    lathe(W, stone, [(R_BAL_IN, lo), (R_BAL_IN + .1, lo), (R_BAL_IN + .1, hi), (R_BAL_IN, hi)], loop=True)                          # its inner face
+    lathe(W, stone, [(R_BAL_IN, hi), (ro + .06, hi), (ro + .06, BAL_TOP), (R_BAL_IN, BAL_TOP)], loop=True)                          # the coping
+    for w0, w1 in ((lo, p0), (p1, hi)): lathe(W, stone, [(ro - .1, w0), (ro, w0), (ro, w1), (ro - .1, w1)], loop=True)              # the rails
+    step = 2 * math.pi / BAYS; pier, half = .1 / ro, .17 / ro
     for k in range(BAYS):
-        az = k * step; rbox(W, stone, az, ro - .02, ro + .06, .1, GALLERY + .08, BAL_TOP - .1)
-        for s in (-.26, .26):
-            a2 = az + step / 2 + s / ro
-            rbox(W, p(SUNK, DARK), a2, ro - .02, ro + .02, .17, GALLERY + .42, GALLERY + .76)
-            rbox(W, p(SUNK, DARK), a2, R_BAL_IN - .02, R_BAL_IN + .02, .17, GALLERY + .42, GALLERY + .76)
+        az = k * step; c = az + step / 2; arc(W, stone, az - pier, az + pier, ro - .1, ro + .06, lo, hi)                             # an engaged pier
+        for a0, a1 in ((az + pier, c - .26 / ro - half), (c - .26 / ro + half, c + .26 / ro - half), (c + .26 / ro + half, az + step - pier)): arc(W, stone, a0, a1, ro - .1, ro, p0, p1)
     # windows [DRG elevations]: two on the seaward side at staggered heights and slits below them, one high on the west
     g = p(PANE, GLASS)
     def window(az_deg, w0, w1, hw=.17):
@@ -227,6 +243,19 @@ def lantern(W, p):
                      (.72, VENT_TOP - .2), (.8, VENT_TOP - .2), (.8, VENT_TOP - .14), (.45, VENT_TOP), (.03, VENT_TOP + .05)])
     W.box(iron, -.04, .04, VENT_TOP, VENT_TOP + .8, -.04, .04); W.box(iron, -.5, .5, VENT_TOP + .55, VENT_TOP + .63, -.04, .04); W.box(iron, -.04, .04, VENT_TOP + .55, VENT_TOP + .63, -.5, .5)
 
+
+# The sealed ground round the lighthouse inside its white rail, traced from the NSW orthophoto to about a metre (lon, lat)
+PAVED = [(153.636156, -28.638428), (153.636203, -28.638381), (153.636296, -28.638378), (153.636363, -28.638404), (153.63643, -28.63844), (153.636481, -28.638484),
+         (153.636501, -28.638523), (153.636494, -28.638558), (153.636457, -28.638594), (153.636404, -28.638641), (153.636377, -28.638676), (153.636367, -28.638736),
+         (153.63635, -28.638777), (153.636316, -28.638789), (153.63627, -28.638765), (153.636236, -28.63873), (153.636176, -28.638753), (153.636156, -28.638676)]
+
+
+def clear():
+    """Ground the bake plants no tree of its own on (cities/__init__.py CLEAR): the paved ground and 3 m beyond it, so that
+    no crown hangs over the rail."""
+    from shapely.geometry import Polygon
+    from geo import fwd
+    return [Polygon([tuple(float(v) for v in fwd(*q)) for q in PAVED]).buffer(3.0)]
 
 def terrace(W, p):
     """The apron as a terrace down to BASE. It bears no name, so the lighthouse's height and ground are its own."""
