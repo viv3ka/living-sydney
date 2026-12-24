@@ -50,6 +50,8 @@ async function take(url) {
     await p.waitForFunction(() => window.lb?.bench?.phase === 'done', null, { timeout: 120e3 }); const odd = await p.evaluate(() => lb.bench.strangers()); if (odd.length) throw new Error(`${url} has no switch ${odd.join(', ')}: is the server serving an old build?`);
     // what a switch such as hold puts off until the first view is whole: the lines (in before the phase is done), then the place names and people, in a city with people's tiles
     await p.waitForFunction(() => !lb.e.city.meta.tiles.p?.length || lb.people?.schools, null, { timeout: 15e3 }).catch(() => { throw new Error(`${url}: the people or the place names never came`); });
+    // and under coarseLand the whole of the land's heights, which light the far ground
+    await p.waitForFunction(() => !lb.e.city.parts, null, { timeout: 60e3 }).catch(() => { throw new Error(`${url}: the whole of the land's heights never came`); });
     const names = await p.evaluate(() => lb.bench.stops.map((s) => s.name)), out = [];
     for (let i = 0; i < names.length; i++) for (const hour of o.hours.split(',').map(Number)) {
       const r = await p.evaluate(async ([i, hour]) => { const r = await lb.bench.picture(i, hour); let s = ''; for (let k = 0; k < r.px.length; k += 32768) s += String.fromCharCode(...r.px.subarray(k, k + 32768)); return { ...r, px: btoa(s) }; }, [i, hour]);
