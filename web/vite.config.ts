@@ -67,6 +67,14 @@ export default defineConfig({
         .replaceAll('%CITY_BLURB%', city.blurb ?? 'everything that moves, where it really is.').replaceAll('%CITY_SKYLINE%', line).replaceAll('%CITY_SEA%', sea);
     },
   }, {
+    // what the entry asks for by import() as soon as it runs (src/parts.ts, src/city.ts) is named in the page's head, to come with the entry and not after it
+    name: 'other-half',
+    transformIndexHtml: { order: 'post', handler: (html, ctx) => {
+      const out = ctx.bundle ?? {}, want = new Set<string>(), add = (f: string) => { const c = out[f]; if (!c || c.type !== 'chunk' || want.has(f)) return; want.add(f); c.imports.forEach(add); };
+      for (const [f, c] of Object.entries(out)) if (c.type === 'chunk' && /\/src\/(parts|city)\.ts$/.test(c.facadeModuleId ?? '')) add(f);
+      return [...want].filter((f) => !html.includes(f)).map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: './' + f }, injectTo: 'head' as const }));
+    } },
+  }, {
     name: 'city-media',
     generateBundle() { if (existsSync(media)) for (const f of readdirSync(media)) this.emitFile({ type: 'asset', fileName: 'media/' + f, source: readFileSync(join(media, f)) }); },
     configureServer(s) {
