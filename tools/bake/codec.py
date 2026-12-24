@@ -62,7 +62,12 @@ def seal(C):
     H = hashlib.sha256()
     extra = [f for f in ('trees.json', 'stations.json', 'corridors.json') if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py); the stations' nodes, the corridors' places (paths.py)
     for f in sorted(fs) + [C + '/height.bin.gz', C + '/shore.bin.gz', C + '/shapes.json', C + '/places.json'] + [f'{C}/{f}' for f in extra]: H.update(open(f, 'rb').read())
-    m['v'] = H.hexdigest()[:10]; m['tiles'] = tile_lists(m['tiles']); json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
+    m['v'] = H.hexdigest()[:10]; parts = [f for f in [C + '/height4.bin.gz'] + sorted(glob.glob(C + '/h/*.gz')) if os.path.exists(f)]   # the heights in parts (heights.py), where a city has them
+    if parts:
+        H = hashlib.sha256(m['v'].encode())
+        for f in parts: H.update(open(f, 'rb').read())
+        m['v'] = H.hexdigest()[:10]
+    m['tiles'] = tile_lists(m['tiles']); json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
     for f in ['meta.json', 'places.json', 'shapes.json'] + extra: open(f'{C}/{f}.gz', 'wb').write(gzip.compress(open(f'{C}/{f}', 'rb').read(), 9, mtime=0))
     print('city version', m['v'])
 if __name__ == '__main__':
