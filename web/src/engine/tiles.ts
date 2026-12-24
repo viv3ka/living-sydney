@@ -39,6 +39,9 @@ export interface TreeHit { x: number; z: number; ground: number; h: number; taxo
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
 const TOGETHER = flag('start', false, 'start-up files fetched together, land heights decoded in a worker');
+interface FarTile { k: string; tx: number; ty: number; cx: number; cz: number; t?: Tile }
+const MASK_ONCE = flag('maskOnce', true, 'a far tile\'s uniforms sent again only when its mask differs from the last one\'s, not for every tile');
+const FAR_LIST = flag('farList', true, 'the far tiles walked from a list made once, not by taking each one\'s name apart every frame');
 const ONLY_SHOWN = flag('onlyShown', true, 'three.js handed the tile meshes being drawn, not every one loaded');
 /** The frame loop begun before the land is in (main.ts), and tiles asked for as soon as meta.json says which there are. Nothing is built, and
  *  the loading drawing does not lift, before the land is in. */
@@ -180,7 +183,7 @@ export class City {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     };
-    const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
+    const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; const u = mat.uniforms.uMaskLo, v = (t as any)[which] ?? 0; /* the card has this value already: from the draw before, or with the rest when three.js took up the material */ if (MASK_ONCE && u.value === v) return; u.value = v; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       if (s.bp && POOL_TILES.has(`${t.tx}_${t.ty}`)) this.land.set(t.key, { p: s.bp.slice(), i: s.bi.slice(), cx: t.cx, cz: t.cz });
@@ -274,14 +277,14 @@ export class City {
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     const whole = REGION > 0 ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
-    for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
-      const [tx, ty] = k.split('_').map(Number); if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; const cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
+    for (const kind of ['f', 'l'] as const) for (const F of this.far(kind)) {
+      const { k, tx, ty, cx, cz } = F; if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; sph.center.set(cx, 60, cz); sph.radius = 3000;
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
-      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
+      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = (F.t ??= this.get(kind, tx, ty)!); this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
     }
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
-    if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
+    if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const F of this.far(kind)) { const t = (F.t ??= this.get(kind, F.tx, F.ty)!); if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.nearSrc.push(...this.extraTrees); const near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; for (const o of near) this.casters.push(o);
     this.waterInView = water || this.seaInView(cam);
     this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) { this.loadedOnce = true; this.seen(); }
@@ -306,6 +309,12 @@ export class City {
       else { miss++; of.add(k); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) for (const q of ['f', 'l']) { const f = this.tiles.get(`${q}${tx * 4 + i}_${ty * 4 + j}`); if (f) { f.used = this.frame; (f as any).gmask = (f as any).bmask = 0; this.show(f, true); } } }
     }
     return { of, miss };
+  }
+  /** The far tiles there are of a kind, in meta.json's order: each one's name, place and, once asked for, tile. */
+  private fars = new Map<string, { from: Set<string>; list: FarTile[] }>();
+  private far(kind: 'f' | 'l'): FarTile[] {
+    const from = this.have[kind]; if (!from) return []; const was = this.fars.get(kind); if (FAR_LIST && was?.from === from) return was.list;
+    const list = [...from].map((k): FarTile => { const [tx, ty] = k.split('_').map(Number); return { k, tx, ty, cx: tx * 4000 + 2000, cz: -(ty * 4000 + 2000) }; }); this.fars.set(kind, { from, list }); return list;
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);

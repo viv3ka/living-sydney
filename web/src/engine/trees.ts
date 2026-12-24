@@ -1,3 +1,4 @@
+import { flag } from './flags.ts';
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SKY_CAST, SPECIES, type Form } from './species.ts';
@@ -229,6 +230,7 @@ const SEL_TREE_FRAG = SEL_FRAG + DEPTH_FRAG.replace(/}\s*$/, ' selOut(false); }'
 export const treeSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_BODY), fragmentShader: SEL_TREE_FRAG });
 export const arborSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_ARBOR), fragmentShader: SEL_TREE_FRAG, defines: { ARBOR: 1 } });
 
+const LEAN = flag('nearLean', true, 'the nearest trees chosen without sorting every one within reach, and written straight into place');
 /** A tile's trees as the nearest-trees pass reads them: the tile's instances, its origin, and how many of them it draws. */
 export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; oz: number; count: number }
 /**
@@ -289,7 +291,8 @@ export class NearTrees {
     }
     // the radius the nearest `cap` reach: halfway between the last kept and the first not
     let R0 = this.reach;
-    if (n > cap) { const sorted = this.d.slice(0, n).sort(); R0 = (sorted[cap - 1] + sorted[cap]) / 2; }
+    if (LEAN && n > cap) R0 = this.middle(n, cap); else if (n > cap) { const sorted = this.d.slice(0, n).sort(); R0 = (sorted[cap - 1] + sorted[cap]) / 2; }
+    if (LEAN) return this.fill(sources, eye, n, R0);
     const count = new Int32Array(this.parts.length), pick: number[] = [];
     for (let k = 0; k < n; k++) if (this.d[k] < R0) {
       const S = sources[this.src[k]], i = this.who[k], h = treeHash(S.inst[i * 4], S.inst[i * 4 + 1], S.inst[i * 4 + 2]);
@@ -304,6 +307,27 @@ export class NearTrees {
     this.parts.forEach((p, j) => { p.g.instanceCount = at[j]; p.m.visible = at[j] > 0; this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'org']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, at[j] * a.itemSize); a.needsUpdate = true; } shown.push(p.m); } });
     treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
     return shown;
+  }
+  /** Halfway between the cap-th and the next of the n distances, found by partition: only those two are wanted, not all n in order. */
+  private q = new Float32Array(0);
+  private middle(n: number, cap: number): number {
+    if (this.q.length < n) this.q = new Float32Array(this.d.length); const q = this.q; for (let i = 0; i < n; i++) q[i] = this.d[i];
+    let lo = 0, hi = n - 1; while (lo < hi) { const v = q[(lo + hi) >> 1]; let i = lo, j = hi; while (i <= j) { while (q[i] < v) i++; while (q[j] > v) j--; if (i <= j) { const t = q[i]; q[i] = q[j]; q[j] = t; i++; j--; } } if (cap <= j) hi = j; else if (cap >= i) lo = i; else break; }
+    // q[cap] is in its place, and none before it is greater: the cap-th is the greatest of those
+    let last = -Infinity; for (let i = 0; i < cap; i++) if (q[i] > last) last = q[i]; return (last + q[cap]) / 2;
+  }
+  private at = new Int32Array(0);
+  /** The trees nearer than R0 written straight into their parts, in the order they were found. */
+  private fill(sources: TreeSource[], eye: THREE.Vector3, n: number, R0: number): THREE.Mesh[] {
+    if (!this.at.length) this.at = new Int32Array(this.parts.length); const at = this.at.fill(0), D = this.d;
+    for (let k = 0; k < n; k++) {
+      if (!(D[k] < R0)) continue; const S = sources[this.src[k]], I = S.inst, i = this.who[k] * 4, a = this.who[k] * 2, x = I[i], y = I[i + 1], z = I[i + 2], row = S.kind[a], h = treeHash(x, y, z);
+      const j = this.formOf(row, h) * VARIANTS + (h >>> 8) % VARIANTS, p = this.parts[j], o = at[j]++, q = o * 4, r = o * 2;
+      p.inst[q] = x; p.inst[q + 1] = y; p.inst[q + 2] = z; p.inst[q + 3] = I[i + 3]; p.kind[r] = row; p.kind[r + 1] = S.kind[a + 1]; p.org[r] = S.ox; p.org[r + 1] = S.oz;
+    }
+    const shown = this.shown; shown.length = 0; this.drawn = 0;
+    for (let j = 0; j < this.parts.length; j++) { const p = this.parts[j], c = at[j]; p.g.instanceCount = c; p.m.visible = c > 0; this.drawn += c; if (!c) continue; for (const k of ['inst', 'kind', 'org']) { const b = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; b.clearUpdateRanges(); b.addUpdateRange(0, c * b.itemSize); b.needsUpdate = true; } shown.push(p.m); }
+    treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3)); return shown;
   }
 }
 /** An icosahedron standing on a corner: its top, two rings of five and its bottom, faces wound outward. */

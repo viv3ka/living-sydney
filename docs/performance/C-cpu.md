@@ -280,16 +280,77 @@ It was not flight. The benchmark ends each stop with a spell at full speed in wh
 includes some 20 of them on each side. Of real frames in flight, a V8 profile puts the largest single cost at `getProgramInfoLog`, about 8 ms a slow frame: a
 shader's first use, waiting for it to link. That is for L's warm-up.
 
+## Fourth piece: the whole region, near trees, roads and allocations
+
+On top of `865cafe`.
+
+| switch | default | same picture | what it does |
+|---|---|---|---|
+| `maskOnce` | on | yes | A far tile's uniforms sent again only when its mask differs from the last tile's |
+| `farList` | on | yes | The far tiles walked from a list made once, not by taking each one's name apart every frame |
+| `nearLean` | on | yes | The nearest trees chosen without sorting every one in reach, and written straight into place |
+
+Without switches, since the answers are the same: `RoadIndex` sorts a tile's roads into cells when a place is first asked about, and reads
+materials from a table; `World.update` keeps its scratch vectors and map; `Pools.update` stops at once with no pool near.
+
+### Where the whole region's time goes
+
+Sydney at 165 km, no vehicles, `high`, medians of three rounds, milliseconds:
+
+| | before | `maskOnce` alone | all |
+|---|---|---|---|
+| frame, median | 7.0 | 4.4 | 4.4 |
+| `City.update` | 0.75 | 0.79 | 0.22 |
+| drawing the 1,238 far-tile meshes | 4.0 | 1.7 | 1.9 |
+| uniform calls | 3,459 | 1,299 | 1,299 |
+
+Allocated: 896 KB a frame before, 292 after. In the benchmark (three flights, no vehicles) Greater Sydney's CPU median went from 6.6 to
+3.9 and its 95th percentile from 7.2 to 4.7; in flight 5.8 to 3.5 and 9.4 to 8.0; the other stops moved by less than their spread or about it.
+
+Each far tile set its mask (which near tiles stand in front of it) by having three.js send every uniform of its material again. At that
+height nearly every mask is nought, so nearly every one of those was for nothing.
+
+**What is left is the number of draws**: 1,262, at about 3 µs each here in three.js and the driver, whatever the tier. Nothing
+in these files changes that. What would:
+
+1. **Join far tiles.** Far ground, far water, far overlays and far buildings, sixteen tiles to a mesh, would make about 80 draws of
+   1,238. The bake could write such a level for the region view, or `tiles.ts` could join loaded tiles; either way a joined tile needs
+   positions from a shared middle, and no near tile may stand in it. By the figures above that is worth up to 3 ms of the 4.4 here.
+2. **Leave out what does not show.** Overlays and buildings on tiles a few pixels across. This changes the picture, so it would be an option.
+
+### Near trees
+
+The audit's fear does not hold. At Cape Byron and in the Nightcap forest at 350 m, with the eye moving and 10,000 to 16,000 trees in
+the tiles about it, `NearTrees` chose again in one frame of five, 0.6 to 0.7 ms at the median and 2.5 at worst: 0.04 ms a frame over
+all. `nearLean` makes that 0.03. No rarer choosing was tried, since it would change which trees are drawn whole.
+
+### `RoadIndex`
+
+On eight of Sydney's ground tiles, once warm, 0.24 to 1.9 ms a tile became 0.05 to 0.44 when the tile arrives, and 0.1 to 0.75 the first
+time a bus asks about it; a tile no bus comes to never pays that. The 11 ms seen before was the first tile, run before the browser had compiled the code.
+Old and new gave the same answer to 96,000 questions on those tiles.
+
+### Pictures
+
+`bench.mjs --pictures` marked some views as different in both cities. Each was then loaded six times with the switches off and three
+with them on, at 9 pm, at Byron's twelve stops and Sydney's eight. The old page itself settles into two to five pictures at eleven of the
+twenty, by the order things load. At every one of the twenty the new page gave a picture identical to one of the old's at
+least once, and where it gave others they differed by as much as the old one's differ among themselves.
+One exception: at Byron's whole region the old page gave one picture six times, and one of the new page's three differed from it in six
+pixels, a spot three wide. By day the old page had differed from itself there by two or three.
+
 ## In others' files
 
 - `tiles.ts`: the import of `decks.ts`; `deck.at` in `Tile`; the `ONLY_SHOWN` flag above `EARLY`; one line in `deck()`; and one
   block of two lines near the end of `update()`, after `uKeep`.
 - `tiles.ts`, third piece: `build()`'s line for `p` tiles gives `People.add` a function to be told the tile's bytes by.
+- `tiles.ts`, fourth piece: `masked` in `build()`; `MASK_ONCE`, `FAR_LIST` and `FarTile` above `ONLY_SHOWN`; the two loops over `f` and `l` in
+  `update()`; and `far()` above `evict()`.
 - `engine.ts`: `cssH`, set at the end of `resize()` and read by `mpp`.
-- `lanes.ts` is as it was. Putting the lane search right there would have every bus ask again for each tile built, where
+- `lanes.ts`: `RoadIndex` only. `LaneLine` is as it was: putting the lane search right there would have every bus ask again for each tile built, where
   `Fleet.lane` settles most of them with one look, so the fix stays in the fleet.
 
 ## Next here
 
-Allocations in `World.update`, `Pools.update` and `sky()`; `NearTrees` where trees are dense and the eye moves; ground tiles'
-`RoadIndex`, up to 11 ms when one is built.
+Nothing large is left in these files. The far tiles' draws are the largest cost at a distance, and people's and vehicles' at the middle views
+are each under 1.5 ms at 2,000 vehicles on this Mac. `sky()`'s small arrays were left: a few KB a frame.

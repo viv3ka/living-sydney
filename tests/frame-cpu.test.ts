@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { Fleet, Path } from '../web/src/live/fleet.ts';
 import { MODELS } from '../web/src/live/models.ts';
+import { NearTrees } from '../web/src/engine/trees.ts';
 import { DeckIndex } from '../web/src/engine/decks.ts';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { People, init } from '../web/src/engine/people.ts';
@@ -81,4 +82,11 @@ describe('the route ribbons raised in place', () => {
 });
 describe('every vehicle model', () => {
   it('makes a shape when asked, and the same one again', () => { for (const [k, m] of Object.entries(MODELS)) { expect(m.geo.getAttribute('position').count, k).toBeGreaterThan(20); expect(m.geo).toBe(m.geo); expect(m.len, k).toBeGreaterThan(5); } });
+});
+
+describe('the nearest trees\' reach', () => {
+  it('is halfway between the last tree kept and the first not, as sorting them all gives', () => {
+    let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, near = new NearTrees(4) as any;
+    for (let k = 0; k < 300; k++) { const n = 2 + Math.floor(rnd() * 400), cap = 1 + Math.floor(rnd() * (n - 1)), d = Float32Array.from({ length: n }, () => (k % 3 ? rnd() * 300 : Math.floor(rnd() * 6))), o = d.slice().sort(); near.d = d; expect(near.middle(n, cap)).toBe((o[cap - 1] + o[cap]) / 2); }
+  });
 });
