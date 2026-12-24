@@ -3,6 +3,7 @@ import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import type { EdgeLook } from './modes.ts';
 import { SU } from './select.ts';
 import { flag } from './flags.ts';
+import { EASU, RCAS } from './fsr.ts';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 
@@ -75,6 +76,9 @@ export class Post {
   aoRes: number = flag<number>('aoRes', 2, 'ambient occlusion traced at the picture’s size divided by 2 or 4; at 4, spread to half size again along depth') >= 3 ? 4 : 2;
   fxaa: boolean = flag<boolean>('fxaa', false, 'edges smoothed in the finished picture (FXAA); with msaa:0, in place of multisampling');
   private aa: THREE.WebGLRenderTarget | null = null; private mFxaa = this.mat(FXAAShader.fragmentShader, { tDiffuse: null, resolution: new THREE.Vector2() });
+  fsr: boolean = flag<boolean>('fsr', false, 'the picture enlarged along its edges and then sharpened at full size (AMD FSR 1), in place of one pass that does both');
+  private easu: THREE.WebGLRenderTarget | null = null; private mEasu = this.mat(EASU, { t: null, from: new THREE.Vector2(), to: new THREE.Vector2() }); private mRcas = this.mat(RCAS, { t: null, con: 2 ** -0.2 });
+  smallFloat = Math.min(2, Math.max(0, Math.round(flag<number>('smallFloat', 0, 'light kept in 4 bytes a pixel, not 8 (R11F_G11F_B10F): 1 for the glow, 2 for the scene as well; volumetric clouds need the scene’s alpha and keep it'))));
   private mDown = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 vUv;
     void main(){ vec3 c=vec3(0.); float w=0.;
       for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ vec3 s=texture2D(t,vUv+vec2(x,y)*px).rgb; float k=(x==0?2.:1.)*(y==0?2.:1.);
@@ -156,18 +160,19 @@ export class Post {
   bloomLevels = Math.min(6, Math.max(2, Math.round(flag<number>('bloomLevels', 6, 'how many times the picture is halved for its glow, 2 to 6; two passes each, less one'))));
   invalidate = flag('invalidate', false, 'tells the GPU which targets need not be kept or fetched back: multisampled depth once resolved, the reflection’s depth, and what a full-screen pass is about to cover');
   skipZero = flag('skipZero', true, 'bloom passes left out where their result is multiplied by zero'); keepSize = flag('keepSize', true, 'targets and canvas kept when a resize changes nothing'); private cover: Cover; private made = ''; private levels = 6;
-  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.aoRes > 2 ? this.mSpread : this.mBlur, this.mGrade, ...(this.fxaa ? [this.mFxaa] : []), this.mFinal]) this.cover.prepare(m); }
+  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.aoRes > 2 ? this.mSpread : this.mBlur, this.mGrade, ...(this.fxaa ? [this.mFxaa] : []), ...(this.fsr ? [this.mEasu, this.mRcas] : [this.mFinal])]) this.cover.prepare(m); }
   private mat(fs: string, u: Record<string, any>) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false }); }
 
   /** w,h: internal render size · ow,oh: canvas size */
   size(w: number, h: number, ow: number, oh: number) {
-    const key = [w, h, ow, oh, this.samples, this.aoRes].join(); if (this.keepSize && key === this.made) return; this.made = key;
-    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, this.aa, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.aa = null; this.dropSel();
+    const key = [w, h, ow, oh, this.samples, this.aoRes, this.fsr, this.smallFloat, !!this.clouds].join(); if (this.keepSize && key === this.made) return; this.made = key;
+    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, this.aa, this.easu, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.aa = null; this.easu = null; this.dropSel();
     const mk = (a: number, b: number, extra: any = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
-    this.rt = mk(w, h, { depthBuffer: true, samples: this.samples, storeMultisampledDepthBuffer: !this.invalidate }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    const small = this.r.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : {}, glow = this.smallFloat > 0 ? small : {};
+    this.rt = mk(w, h, { ...(this.smallFloat > 1 && !this.clouds ? small : {}), depthBuffer: true, samples: this.samples, storeMultisampledDepthBuffer: !this.invalidate }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
     this.ao = mk(w / this.aoRes, h / this.aoRes, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
-    this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.levels = i + 1; if (i >= this.bloomLevels) continue; this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
+    this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.levels = i + 1; if (i >= this.bloomLevels) continue; this.mips.push(mk(a, b, glow)); this.ups.push(mk(a, b, glow)); }
   }
   private dRT: THREE.WebGLRenderTarget | null = null; private dBuf = new Float32Array(4);
   private mDepthAt = this.mat('uniform sampler2D d; uniform vec2 at; void main(){ gl_FragColor=vec4(texture2D(d,at).r); }', { d: null, at: new THREE.Vector2() });
@@ -229,6 +234,7 @@ export class Post {
   /** Say that one attachment of the bound target holds nothing worth keeping. */
   drop(what: 'COLOR_ATTACHMENT0' | 'DEPTH_ATTACHMENT') { const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
+    if (this.clouds && this.rt.texture.format === THREE.RGBFormat) this.size(this.w, this.h, this.ow, this.oh); /* clouds came on after the targets were made */
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
     let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, this.rt); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
     const selOn = this.sel > 0 && !!o.mask; if (selOn) this.drawSel(cam, o.mask!); else if (this.selOn) this.dropSel(); this.selOn = selOn;
@@ -248,6 +254,10 @@ export class Post {
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
     if (this.fxaa) { this.aa ??= new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.UnsignedByteType, depthBuffer: false }); const x = this.mFxaa.uniforms; x.tDiffuse.value = out.texture; x.resolution.value.set(1 / this.w, 1 / this.h); this.pass(this.mFxaa, this.aa); out = this.aa; }
+    if (this.fsr) {
+      if (this.ow > this.w || this.oh > this.h) { this.easu ??= new THREE.WebGLRenderTarget(this.ow, this.oh, { type: THREE.UnsignedByteType, depthBuffer: false }); const x = this.mEasu.uniforms; x.t.value = out.texture; x.from.value.set(this.w, this.h); x.to.value.set(this.ow, this.oh); this.pass(this.mEasu, this.easu); out = this.easu; }
+      this.mRcas.uniforms.t.value = out.texture; this.pass(this.mRcas, null); return;
+    }
     const f = this.mFinal.uniforms; f.t.value = out.texture; f.px.value.set(1 / this.w, 1 / this.h); f.sharp.value = this.sharp; this.pass(this.mFinal, null);
   }
 }
