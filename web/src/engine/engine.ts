@@ -9,7 +9,10 @@ import { treeUniforms } from './trees.ts';
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 import type { MaskList } from './select.ts';
 import { BENCH, gpuScope } from './bench.ts';
-import { flag } from './flags.ts';
+import { FLAGS, flag } from './flags.ts';
+import { Meter, Refresh, Share, Steer, rungs, type Act } from './pace.ts';
+
+/** whether the shaders were built to read as many shadow taps as they are told */ const SHADOW_BY_TIER = Number(FLAGS.get('shadowTaps')?.value) === 0;
 
 export class SoftwareOnly extends Error {}
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
@@ -43,7 +46,7 @@ export class Engine {
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); if (this.depthShadow) this.dropColour(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }
   /** Take the colour texture three gives every target off the one that is bound, and free it: the fragments still run where they discard, and write depth alone. */
   private dropColour(rt: THREE.WebGLRenderTarget) { const gl = this.r.getContext() as WebGL2RenderingContext; gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture((this.r.properties.get(rt.texture) as any).__webglTexture); }
-  setQuality(q: Tier | 'auto') { this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
+  setQuality(q: Tier | 'auto') { this.msaa = this.msaa0; this.steerAt = ''; if (this.steer) this.steer.ceiling = 3; this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
   private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; U.uShadowTaps.value = c.taps; this.city.quality = c.city; this.city.budget = c.budget; if (this.sRT?.width !== c.shadow) this.setShadow(c.shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
   /** the clouds' shadow pattern, for ?perf=cloudTile */ private cloudTile() { U.uCloudTile.value ??= makeCloudTile(this.r).texture; }
   private msaa: number = flag<number>('msaa', -1, 'samples a pixel in the scene: 0, 2 or 4; -1 for the tier’s own (high and medium 4, or 2 above 3.3 million pixels; low 2; mini 0)');
@@ -58,7 +61,7 @@ export class Engine {
     U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture; this.post.css = ih / h; this.cssH = this.canvas.clientHeight;
   }
   /** One line for the settings panel and bug reports. */
-  diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps${this.cloudDiag?.() ?? ''}`; }
+  diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps${this.paced ? ` · ${this.refresh.hz} Hz${this.every > 1 ? `, every ${this.every}` : ''}` : ''}${this.steer?.why ? ` · ${this.steer.why}` : ''}${this.cloudDiag?.() ?? ''}`; }
   /** a clause for diag() from the volumetric clouds, while they are on */
   cloudDiag: (() => string) | null = null;
   /** the canvas's height in CSS pixels, kept by resize(): asked for by several things each frame, and reading it can make the page lay itself out */ private cssH = 0;
@@ -113,13 +116,35 @@ export class Engine {
     const col = this.r.getClearColor(new THREE.Color()), al = this.r.getClearAlpha(); this.r.setClearColor(0x000000, 0); U.uRefl.value = 1; this.drawList(list, rc, this.post.refl, false); if (this.post.invalidate) this.post.drop('DEPTH_ATTACHMENT'); U.uRefl.value = 0; this.r.setClearColor(col, al);
   }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { BENCH?.frameStart(); /* bench hooks: BENCH is null and gpuScope does nothing without ?bench */ this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); BENCH?.tilesDone(); for (const f of this.onFrame) f(dt, now); BENCH?.liveDone(); let gpu = gpuScope('shadow'); this.shadow(); gpu(); gpu = gpuScope('reflection'); this.reflect(); gpu(); BENCH?.shadowDone();
+  frame(dt: number, now: number) { BENCH?.frameStart(); /* bench hooks: BENCH is null and gpuScope does nothing without ?bench */ this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); BENCH?.tilesDone(); for (const f of this.onFrame) f(dt, now); BENCH?.liveDone(); this.meter?.begin(); let gpu = gpuScope('shadow'); this.shadow(); gpu(); gpu = gpuScope('reflection'); this.reflect(); gpu(); BENCH?.shadowDone();
     const sel = this.selection?.() ?? null; this.selK = sel?.length ? Math.min(1, this.selK + dt / 0.25) : 0; this.post.sel = this.selK;
     gpu = gpuScope('picture'); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); gpu(); BENCH?.frameEnd(); }
   manual = false;
+  /** pacing and quality by measurement (pace.ts, docs/performance/Q-quality.md); each off leaves the loop and `adapt` as they were */
+  private paceBy = flag('pace', 'off', 'frames paced by the display’s own refresh rate, not 60 Hz; on 90 Hz and more every second refresh before any picture is given up; pace:60 for no more than 60 a second', 'off');
+  private steering = flag('steer', false, 'what is given up chosen by measured CPU and GPU time: samples, shadow reads (with shadowTaps:0) and pixels for the GPU, the detailed city’s reach for the CPU, nothing for neither');
+  private rest = ((n) => (n > 0 ? Math.max(10, n) : 0))(flag<number>('rest', 0, 'frames a second, 10 or more, while the camera is still and nothing moves a pixel between two of them; 0 for no limit'));
+  private paced = this.paceBy !== 'off' && this.paceBy !== 'false'; private meter: Meter | null = null; private refresh = new Refresh(); private share: Share | null = null; private steer: Steer | null = null; private steerAt = ''; private viewN = 0; private viewM = new THREE.Matrix4(); private restM = new THREE.Matrix4(); private stirred = 0;
+  /** the display's rate as measured, how many refreshes a frame is given, and frames drawn since the start */ get hz() { return this.refresh.hz; } get every() { return this.share?.n ?? 1; } drawn = 0; resting = false;
+  /** the greatest speed of anything in view, metres a second, or Infinity where frames must not be left out; none set, a fast train's */ speed: (() => number) | null = null;
+  /** milliseconds a frame may take */ private budget() { return this.paced ? (1000 / this.refresh.hz) * this.every : 1000 / 60; }
+  /** Nothing to see between two frames `1/rest` s apart: no hand on it, the camera where it was and going nowhere, nothing arriving or fading, and the fastest thing in view short of a CSS pixel on. */
+  private still(now: number) {
+    const g = this.rig.goal, p = this.rig.pose; if (now - this.stirred < 1000 || this.city.pending > 0 || !this.city.loadedOnce || this.flash > 0 || this.rig.drift || (this.selection && this.selK < 1) || this.modeK !== (MODES[this.mode].edges ? 1 : 0)) return false;
+    if (Math.abs(g.x - p.x) + Math.abs(g.z - p.z) > p.dist * 1e-4 || Math.abs(g.dist / p.dist - 1) > 1e-4 || Math.abs(g.az - p.az) + Math.abs(g.tilt - p.tilt) > 0.01) return false;
+    return (this.speed?.() ?? 35) / this.mpp / this.rest < 1;
+  }
   start() {
-    let last = performance.now(), acc = 0, n = 0; const loop = () => {
-      requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = 0; return; } const now = performance.now(), raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); acc += raw; n++; if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now); } this.frame(dt, now);
+    if (this.paced || this.steering) this.meter = new Meter(this.r.getContext() as WebGL2RenderingContext); if (this.paced) this.share = new Share(Number(this.paceBy) || 0);
+    if (this.rest) for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize'] as const) addEventListener(e, () => { this.stirred = performance.now(); }, { capture: true, passive: true });
+    let last = performance.now(), acc = 0, n = 0, called = 0, count = 0, eased = false; const loop = () => {
+      requestAnimationFrame(loop); if (document.hidden || this.manual || BENCH?.flooding) { last = performance.now(); acc = n = called = 0; return; } const now = performance.now();
+      if (this.meter) { if (called) this.refresh.add(now - called, this.meter.gpu === null ? null : Math.max(this.meter.cpu, this.meter.gpu)); called = now; }
+      // a frame left out: this refresh is not the one it is due at, or the picture is at rest and its next is not due yet
+      count++; if (this.share && count % this.share.n) return;
+      const calm = this.rest > 0 && this.still(now); if (calm && !this.resting) this.restM.copy(this.rig.cam.matrixWorld); this.resting = calm; if (calm && now - last < 1000 / this.rest - 500 / this.refresh.hz) return;
+      const raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); acc += raw; n++; if (calm) eased = true; if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now, eased); eased = false; } this.frame(dt, now); this.drawn++;
+      if (this.meter) this.meter.end(performance.now() - now); if (calm && !this.restM.equals(this.rig.cam.matrixWorld)) this.stirred = now; /* what the camera follows has set off */
     }; loop();
   }
   /**
@@ -128,16 +153,38 @@ export class Engine {
    * not enough. After a calm spell it tries one step back up, and remembers for a while if that did not hold.
    */
   private cap = 1; private capUntil = 0; private raisedAt = 0; private dire = 0;
-  private adapt(now: number) {
+  private adapt(now: number, eased = false) {
+    if (this.meter) { const want = this.steering && this.auto; if (this.measured(now, eased) || want) return; }
+    if (eased) return; /* frames were left out at rest: the time between them says nothing of the device */
     if (!this.auto || now < this.settle || this.city.pending > 6) return; const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier);
-    if (this.frameMs > 20) { this.slow += this.frameMs > 45 ? 2 : 1; this.fast = 0; } else if (this.frameMs < 17.6) { this.fast++; this.slow = Math.max(0, this.slow - 1); } else { this.slow = Math.max(0, this.slow - 1); this.fast = 0; }
+    const by = this.paced ? this.budget() / (1000 / 60) : 1; if (this.frameMs > 20 * by) { this.slow += this.frameMs > 45 * by ? 2 : 1; this.fast = 0; } else if (this.frameMs < 17.6 * by) { this.fast++; this.slow = Math.max(0, this.slow - 1); } else { this.slow = Math.max(0, this.slow - 1); this.fast = 0; }
     if (now > this.capUntil) this.cap = 1;
     if (this.slow >= 5) {
       this.slow = 0; if (now - this.raisedAt < 9000) { this.cap = this.scale - 0.1; this.capUntil = now + 180e3; }
       if (this.scale > c.minScale + 0.01) { this.scale = Math.max(c.minScale, this.scale - 0.1); this.settle = now + 1500; this.resize(); }
-      else if (i > 0 && this.frameMs > 36 && ++this.dire >= 3) { this.dire = 0; this.ceiling = i - 1; this.apply(TIERS[i - 1]); }
+      else if (i > 0 && this.frameMs > 36 * by && ++this.dire >= 3) { this.dire = 0; this.ceiling = i - 1; this.apply(TIERS[i - 1]); }
     } else if (this.fast >= 24) {
       this.fast = 0; this.dire = 0; if (this.scale < Math.min(1, this.cap) - 0.01) { this.scale = Math.min(1, this.scale + 0.1); this.raisedAt = now; this.settle = now + 1500; this.resize(); } else if (this.scale >= 0.99 && i < this.ceiling) this.apply(TIERS[i + 1]);
     }
+  }
+  /** The same half second by measurement: how many refreshes a frame is given, then what to give up. True when it did something, or is waiting for figures. `eased`: frames were left out at rest, so the time between them says nothing. */
+  private measured(now: number, eased: boolean): boolean {
+    const m = this.meter!, v = this.rig.cam.matrixWorld; if (!this.viewM.equals(v)) { this.viewM.copy(v); this.viewN++; }
+    if (now < this.settle || this.city.pending > 6) { m.clear(); return true; } const busy = this.frameMs > this.budget() * 1.15; if (now - m.at > (busy || m.gpu === null ? 400 : 1900)) m.ask(now);
+    const gap = eased ? this.budget() : this.frameMs; if (this.share?.step(now, this.refresh.hz, gap, m.cpu, m.gpu)) { m.clear(); this.settle = now + 1000; return true; }
+    if (!this.auto || !this.steering) return false;
+    const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier), own = this.fullSize(), key = `${this.tier},${own}`; if (!this.steer) this.steer = new Steer([], 1);
+    if (key !== this.steerAt) { this.steerAt = key; const s = this.msaa0 >= 0 ? this.msaa0 : c.samples > 2 && own > 3.3e6 ? 2 : c.samples; this.steer.reset(rungs(c.minScale, s, SHADOW_BY_TIER ? c.taps : 0), i + 1); this.give(); return true; }
+    const act = this.steer.step(now, { frame: gap, cpu: m.cpu, gpu: m.gpu, tail: m.tail, budget: this.budget(), view: this.viewN, tier: i }); if (act) this.do(act, now, i); return true;
+  }
+  private msaa0 = this.msaa;
+  /** pixels the scene has with nothing given up */ private fullSize() { const p = this.post, c = SETTINGS[this.tier]; return Math.round(Math.min(p.ow * p.oh, this.pxBudget ?? (this.maxPx > 0 ? this.maxPx * 1e6 : c.maxPx))); }
+  private do(act: NonNullable<Act>, now: number, i: number) {
+    this.meter!.clear(); if (act === 'tier up' || act === 'tier down') { this.apply(TIERS[i + (act === 'tier up' ? 1 : -1)]); return; } this.settle = now + 1500; this.give();
+  }
+  /** Put into effect what the controller has given up. */
+  private give() {
+    const s = this.steer!, r = s.ladder[s.rung], i = TIERS.indexOf(this.tier), c = SETTINGS[this.tier], far = SETTINGS[TIERS[Math.max(0, i - s.reach)]];
+    this.city.quality = far.city; this.post.reflOn = c.refl && far.refl; U.uShadowTaps.value = r.taps ? Math.min(r.taps, c.taps) : c.taps; this.msaa = r.samples ?? this.msaa0; this.scale = r.scale; this.resize();
   }
 }
