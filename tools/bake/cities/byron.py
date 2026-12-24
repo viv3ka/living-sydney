@@ -13,6 +13,10 @@ def MODELS():
     # Cape Byron Lighthouse, from its 1899 drawing, published measures and photographs: no open 3D model of it exists
     from cities.byron_lighthouse import byron_lighthouse
     return byron_lighthouse()
+def CLEAR():
+    # the paved ground the lighthouse stands on: the bake's own trees would stand at its door
+    from cities.byron_lighthouse import clear
+    return clear()
 HAG = None
 TRANSIT_SHAPES = False
 HEIGHT_POLYS = None

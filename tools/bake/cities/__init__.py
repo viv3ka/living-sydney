@@ -44,6 +44,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   the road and footways there, with no parapets, girders or posts of its own.
   approaches      optional fn() -> [(polygon, fn(points) whether a line there is on it, fn(x, n, ground) -> heights)]: ground past
                   such a bridge's ends where its road stands higher than the ground as drawn (paths.py asks it too).
+  CLEAR           optional fn() -> [polygon in the local frame]: open ground a hand-built model stands on, where the bake
+                  plants none of its own trees (the city's own surveyed trees are kept). A city without it bakes as before.
   HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.
   PAINTED_WAYS    optional {way id: [(width, pattern, metres to its left)]}: lines painted along a path, in junctions.py's
                   patterns (a cycle path's centre line, a bicycle crossing).
