@@ -136,7 +136,11 @@ that did not help.
   clear win, as a new tile version the page tells apart from the old (both cities' live bakes stay readable).
 - Byron is rebaked for each change that is ready to test; the bake of the live cities is not touched.
 
-### Wave 2 (after the baseline and wave 1's findings; scope to be set then)
+### Wave 2 (begun 24 December: Q with the Measure session, D with the Bake session; S and F not begun)
+
+What wave 1 found that sets its scope: on the Mac the GPU is the larger share (Byron, high tier: 12 ms GPU to 3 ms CPU),
+far views cost the same on every tier (Sydney's whole region is about 1,260 draws on all four), and the options that shorten
+whole frames are pixels and multisampling. Request count has not shown as the limit, so S waits.
 
 - **Q. Quality controller and pacing.** Target the display's measured refresh rate; choose what to give up from measured
   CPU and GPU time rather than frame time alone; a fill-rate probe; render every second frame, or on demand, when the
@@ -172,3 +176,9 @@ Listed here as they arise, with the measurements that bear on each.
 - **Loading defaults** (L, re-timed). `start,early,coarse` lift no later anywhere and show the same final picture: L recommends on.
   `hold` halves Sydney's lift at full speed (1.49 to 0.74 s) but names, people and routes come after the first view.
 - **Brotli for tiles** (B measured, L to build). 11 to 12% off a city's download, twice the unpack time, nearly twice the disk.
+- **Pixel budget and upscaling** (P). `?perf=maxPx:2`, `1.5`, `1` (0.6 to 1.3 ms off a frame on medium; softer, thin lines break);
+  `fsr` costs 0.3 ms alone and is worth having only if it makes a lower `maxPx` acceptable.
+- **Smaller light targets** (P). `?perf=smallFloat:2`: 65 MB of 201 on medium, 0.2 to 0.4 ms; slightly darker and yellower, sky may band.
+- **Brotli in city releases** (L). The server sends Brotli tiles when the files are there (9 to 10% less to download); packing
+  them into a release's tar nearly doubles it.
+- **Rain's dark dashes** (P found). A fault in the page as it is; the fix will sit behind a switch for her to compare.
