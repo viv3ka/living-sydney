@@ -45,7 +45,7 @@ const makeUniforms = () => ({
   uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
-const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles share, so that no draw sets its uniforms again; a tile wholly in view drawn in one piece; three.js handed only the meshes being drawn');
+const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles share, so that no draw sets its uniforms again; three.js handed only the meshes being drawn; a stream measured only against the schools near its tile');
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
   const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}, own: Partial<typeof PU> = {}) =>
@@ -115,7 +115,7 @@ const NONE = {} as { data: THREE.DataTexture; dyn: THREE.DataTexture };
 interface Tile extends Bound {
   key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[];
   /** the whole tile at the coarser strides, one mesh each, drawn when every cell would draw that stride (a far tile) */
-  whole: Layer[]; /** peopleLean: every place in one mesh, drawn when every cell is in view and draws every place */ full?: Layer; slab?: Slab; bytes: number;
+  whole: Layer[]; /** peopleLean: its place in a page */ slab?: Slab; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
   /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
@@ -274,7 +274,7 @@ export class People {
       if (t.slab) {
         // its bounds kept for update() to cull by; three.js sorts it by the tile's middle. Its matrix is not its parent's to change
         g.boundingSphere.center.set(0, 0, 0); const o = new T.Mesh(g, order === 3 ? t.slab.page.mats.shadow : t.slab.page.mats.mark[(mat.defines as { STRIDE: number }).STRIDE]), S = t.slab;
-        o.renderOrder = order; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.matrixWorld.set(S.base, S.base + p.off[0], 0, cx, S.dyn, S.base + p.off[1], 0, 0, 0, 0, 0, cz, 0, 0, 0, 1); return o;
+        o.renderOrder = order; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.matrixWorld.set(S.base, S.base + p.off[0], 0, cx, S.dyn, S.base + p.off[1], 0, 0, 0, 0, 0, cz, 0, 0, 0, 1); o.parent = this.group; return o;
       }
       const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
@@ -291,8 +291,6 @@ export class People {
     // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
     const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
     if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
-    // and, for a tile wholly in view, every place, with every shadow
-    if (t.slab && t.cells.length > 1 && p.slots[1]?.length) { const slot = new T.InstancedBufferAttribute(p.slots[1], 1); t.full = { m: 1, mark: mesh(slot, M.mark[1], 8, all), shadow: mesh(slot, M.shadow, 3, all) }; t.bytes += p.slots[1].length * 4; }
     // its densities for the moment the others show, and for the next if that is being worked out (none while nothing is drawn)
     this.tiles.set(key, t); if (this.denWall) this.writeTile(t, this.denAt); this.next?.todo.push(t); return t.bytes;
   }
@@ -305,7 +303,7 @@ export class People {
   private sent(t: Tile) { if (t.slab) t.slab.page.write(t.slab, t.plan.dyn); else if (!LEAN) t.dyn.needsUpdate = true; }
   drop(key: string) {
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
-    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole, ...(t.full ? [t.full] : [])]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
+    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     if (t.slab) { const g = t.slab.page; if (g.free(t.slab)) { g.dispose(); this.pages.splice(this.pages.indexOf(g), 1); } } else if (!LEAN) { t.data.dispose(); t.dyn.dispose(); }
     if (t.flow) { this.group.remove(t.flow.mesh); t.flow.mesh.geometry.dispose(); }
     this.nearDirty = true;
@@ -336,6 +334,13 @@ export class People {
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
     const S = this.schools; if (!S) return;
+    if (LEAN) {
+      // only a school within 400 m of the tile's streams can count, and a city has over a thousand
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, any = false; for (const st of streams) if (!st.schoolDone) { any = true; x0 = Math.min(x0, st.mx); x1 = Math.max(x1, st.mx); z0 = Math.min(z0, st.mz); z1 = Math.max(z1, st.mz); } if (!any) return;
+      const near: number[] = []; for (let i = 0; i < S.length; i += 2) if (S[i] > x0 - 401 && S[i] < x1 + 401 && S[i + 1] > z0 - 401 && S[i + 1] < z1 + 401) near.push(S[i], S[i + 1]);
+      for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e18; for (let i = 0; i < near.length; i += 2) { const dx = near[i] - st.mx, dz = near[i + 1] - st.mz, d = dx * dx + dz * dz; if (d < best) best = d; } st.school = Math.max(0, 1 - Math.sqrt(best) / 400); }
+      return;
+    }
     for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
@@ -466,7 +471,7 @@ export class People {
 
   /** Which meshes draw, as the loop in update() chooses them, and three.js handed those alone: it visits every child of the group,
    *  drawn or not, twice a frame, and a few dozen tiles have thousands. Cells are culled here, as three.js culls a mesh by its
-   *  sphere, so that a tile with every cell in view and drawing every place is drawn in one piece. */
+   *  sphere: a paged mesh's matrix is not one three.js could move a sphere by. */
   private choose(cam: THREE.PerspectiveCamera, frame: number, any: boolean, sun: boolean, shadowTo: number, shown: Tile[]) {
     const px = U.uPx.value, lv = PU.uLv.value, e = cam.position, P = this.planes, A = cam.projectionMatrix.elements, B = cam.matrixWorldInverse.elements, C = this.group.children as THREE.Object3D[]; C.length = 0;
     // the view's six planes: the fourth row of the projection times the view, plus and minus each of the others
@@ -476,19 +481,15 @@ export class People {
     for (const t of this.tiles.values()) {
       const here = t.seen === frame && t.vis;
       if (here && any) {
-        let one = -1, fine = false, all = true, casts = 0;
+        let one = -1, fine = false;
         for (const c of t.cells) {
           const d = Math.hypot(Math.max(c.x0 - e.x, 0, e.x - c.x1), Math.max(Math.abs(c.y - e.y) - 25, 0), Math.max(c.z0 - e.z, 0, e.z - c.z1)), ph = 1.85 / (Math.max(1, d) * px), m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16;
           one = one === -1 || one === m ? m : 0; if (m === 1) fine = true; c.m = m; c.cast = sun && m === 1 && d < shadowTo && ph >= SHADOW_PX;
-          const x = (c.x0 + c.x1) / 2, y = c.y + 1, z = (c.z0 + c.z1) / 2; c.vis = true; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -c.r) { c.vis = all = false; break; }
-          if (c.cast) casts++;
+          const x = (c.x0 + c.x1) / 2, y = c.y + 1, z = (c.z0 + c.z1) / 2; c.vis = true; for (let i = 0; i < 24; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -c.r) { c.vis = false; break; }
         }
         const whole = one > 1 ? layerFor(t.whole, one) : undefined;
         if (whole) put(whole.mark);
-        else {
-          const full = all && one === 1 ? t.full : undefined, dark = full && casts === t.cells.length; if (full) put(full.mark); if (dark) put(full.shadow);
-          for (const c of t.cells) { if (!c.vis) continue; const L = c.by[c.m === 1 ? 0 : c.m === 4 ? 1 : 2]; if (!full) put(L?.mark); if (c.cast && !dark) put(L?.shadow); }
-        }
+        else for (const c of t.cells) { if (!c.vis) continue; const L = c.by[c.m === 1 ? 0 : c.m === 4 ? 1 : 2]; put(L?.mark); if (c.cast) put(L?.shadow); }
         if (fine) shown.push(t);
       }
       if (t.flow) { t.flow.mesh.visible = here && this.on.flow; if (t.flow.mesh.visible) C.push(t.flow.mesh); } else if (this.on.flow && t.seen === frame) this.makeFlow(t);
