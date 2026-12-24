@@ -64,7 +64,7 @@ the shaft's three widths are one even taper; the panes are left open so the lit 
   (trees no longer stand in the footprint), and `meta.json` (the version). Without the model, `b/2_0` and `m/2_0` are byte
   for byte the cloned full city's, so a full rebake should change the same tiles (its far tile will be the one holding the cape).
 - Clicked in the app: "Cape Byron Lighthouse", height 23 m, ground 98 m.
-- The bake's Python tests (465, 12 skipped) and `npm test` (731, 174 skipped) pass.
+- The bake's Python tests (469 with the lighthouse's four, 12 skipped under `CITY=byron`) and `npm test` (731, 174 skipped) pass.
 
 ## For Viveka to judge, and what is not right yet
 
