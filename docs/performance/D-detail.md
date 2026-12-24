@@ -235,7 +235,7 @@ All of them are drawn, for the meshes hold trees from all round the eye and are 
 The map is kept while the camera moves a little, so the picture is widened for this by as much as the camera can move first: 14% of the distance to the focus and 7.5% of the tree's from the eye. The lower the sun, the more trees stay: at Minyon 567 of 600 with the sun 3° up, 94 at 22°, none of them in view.
 
 - `tests/tree-cull.test.ts`: 60 random views and suns from 2° to 52°. Points all over every tree left out were followed down the sun's ray to the sea; none entered the picture, nor the picture after the camera had moved to the four corners of what the shadow map is kept for.
-- Eight close views at 6:45, 7:30, 13:00 and 17:15, frozen, on one page. Off to on differs by what off to off does: nothing in 23 of the 32, and in the others at most 359 of 1.44 million pixels by 3 of 255, where off to off gave 341.
+- Eight close views at 6:45, 7:30, 13:00 and 17:15, frozen, on one page. Off to on differs by what off to off does: nothing in 24 of the 32, and in the others at most 359 of 1.44 million pixels by 3 of 255, where off to off gave 341.
   To see that the pictures could have shown a mistake, I also left out every shadow from off the screen: up to 353,155 pixels changed, by up to 181. Pictures 15 and 16 in `detail/`: off, on, and that mistake.
 
 **`bench.mjs --pictures`, `perf=none` against `none,treeCull`**, eight views at 7:00, 13:00, 17:00 and 21:00. Byron: 28 of 32 the same; the tool flagged Lismore at all four hours. Sydney: 29 of 32; it flagged Sydney Heads at three. **Neither is the switch's doing.** No tree is drawn whole at either, so it has nothing to leave out.
@@ -258,7 +258,7 @@ Turned on and off on one page, Lismore does not change by a pixel, and Sydney He
 | | Lane Cove, on | 1,810 → 1,652 | 2.1 → 2.3 | 9.3 → 10.2 | 0.02 → 0.04 | 2.7 → 2.7 |
 | | in flight there | 2,124 → 2,117 | 2.3 → 2.4 | 36.3 → 36.8 | 0.06 → 0.09 | |
 
-- **Triangles** fall by a fifth to a quarter on high, a quarter to a third on mini at Minyon and up to a fifth at Lane Cove. The tables count the middle frame, which seldom redraws the shadow map; one that does saves again.
+- **Triangles** fall by 22 to 27% on high, a quarter to a third on mini at Minyon and up to a fifth at Lane Cove. The tables count the middle frame, which seldom redraws the shadow map; one that does saves again.
 - **CPU: no saving, a small cost.** Sorting the trees by the view takes 0.05 to 0.1 ms a frame on high, 0.02 to 0.05 on mini. The frame's own medians move by 0.2 ms or less; on mini at Lane Cove both rose by 0.2, about the spread of the runs (1.8 to 2.4), and more than the sorting accounts for.
 - **Full speed:** on this Mac a gain only at Minyon on mini, 0.25 to 0.4 ms, beyond the runs' spread. The rest go either way by 0.3 or less.
 
