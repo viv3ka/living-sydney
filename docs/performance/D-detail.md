@@ -211,7 +211,7 @@ Close views, measured as above: millions of triangles, and milliseconds a frame 
 
 **What to look for:** pictures 12 to 14 in `detail/`: today, `wholeShadow:85`; below, `wholeShadow:5`, all three switches. A shadow is four round patches and a trunk, without the limbs and the ragged edge, and crowns shade each other in rounder patches. 0.3 to 7.7% of pixels differ by more than 8 of 255 on high, most at Cape Byron close up.
 
-## Better first: do not draw the whole trees that are out of the picture
+## Better first: the whole trees that are out of the picture
 
 **The 600 nearest the eye are mostly not in the picture.** The page looks down through a long lens, so what stands about the eye is beneath it and beside it. Of the triangles drawn as whole trees on high, those of trees in view were:
 
@@ -227,16 +227,41 @@ Close views, measured as above: millions of triangles, and milliseconds a frame 
 
 All of them are drawn, for the meshes hold trees from all round the eye and are never culled. On mini, Minyon draws 460k a pass and none is in view.
 
-I tried leaving the others out, from outside on a running page and for a camera standing still; nothing of it is in the code. **The picture stays the same**: in 21 frozen pictures (seven views on high, low and mini) at most 75 pixels of 5.8 million or fewer differ, where drawing the same twice differs by up to 82.
-It takes 0.8 to 2.5 million triangles out of a moving frame at the close views on high, and saves 0 to 0.5 ms: up to 0.3 on medium and mini and 0.5 on low, all with no change of look. High was measured while other sessions were using the Mac, and showed 0.3 at most.
-The cost of sorting out the 600 again as the camera turns is not measured.
+### `treeCull`: off by default, the picture unchanged
 
-It wants an edit to `NearTrees` in `web/src/engine/trees.ts`, which is workstream C's:
-- keep the chosen trees of each part, and each time the camera's view changes write first those in the frustum, then those whose shadow can fall in it (the tree moved down the sun's ray to 60 m below its foot; both ends outside one plane of the frustum is out), and upload only when that order changes;
-- a tree's reach is about 0.55 of its height and 20 m; the shadow map is kept while the camera moves a little (`engine.ts` `shadow`: 2% of the distance, 3°), so its list wants that much more;
-- `instanceCount` is the first number for the eye, and a stand-in mesh that shares the attributes takes the first two for the shadow map, as `shade` does in `tiles.ts`;
-- `changed` must not be set by it, or the shadow map is redrawn at every turn.
+**`?perf=treeCull`** draws, of the trees chosen to be whole, those in the picture, and into the shadow map those whose shadow may be in it. The choice itself, and so where whole trees give way to clumps, is as it was. It is `NearTrees.view` in `trees.ts`, called after `update` from one line of `tiles.ts`.
 
-With it, `wholeShadow:5` still saves at Minyon, up to 0.45 ms more, from the tiles' other trees.
+**Shadows from off the screen.** A tree is taken as a ball round its trunk and crown. Its shadow lies within that ball moved down the sun's ray as far as the sea, the lowest thing a shadow falls on. A tree is left out of the shadow map only if the ball stays outside one plane of the picture all that way.
+The map is kept while the camera moves a little, so the picture is widened for this by as much as the camera can move first: 14% of the distance to the focus and 7.5% of the tree's from the eye. The lower the sun, the more trees stay: at Minyon 567 of 600 with the sun 3° up, 94 at 22°, none of them in view.
+
+- `tests/tree-cull.test.ts`: 60 random views and suns from 2° to 52°. Points all over every tree left out were followed down the sun's ray to the sea; none entered the picture, nor the picture after the camera had moved to the four corners of what the shadow map is kept for.
+- Eight close views at 6:45, 7:30, 13:00 and 17:15, frozen, on one page. Off to on differs by what off to off does: nothing in 24 of the 32, and in the others at most 359 of 1.44 million pixels by 3 of 255, where off to off gave 341.
+  To see that the pictures could have shown a mistake, I also left out every shadow from off the screen: up to 353,155 pixels changed, by up to 181. Pictures 15 and 16 in `detail/`: off, on, and that mistake.
+
+**`bench.mjs --pictures`, `perf=none` against `none,treeCull`**, eight views at 7:00, 13:00, 17:00 and 21:00. Byron: 28 of 32 the same; the tool flagged Lismore at all four hours. Sydney: 29 of 32; it flagged Sydney Heads at three. **Neither is the switch's doing.** No tree is drawn whole at either, so it has nothing to leave out.
+Turned on and off on one page, Lismore does not change by a pixel, and Sydney Heads changes by no more than off to off does, but for 2 pixels at 17:00. The differences come with loading the page anew, and two loads with the switch off show them too: at Sydney Heads one load had finer buildings in a corner than another; at Lismore specks of light along the streets, which I did not trace further.
+
+**Turning and flying**, a real `?bench` flight between two close views, the camera circling at each (`tools/dev/overtrees.mjs`), 3 runs, medians. "Choosing" is `update` and `view` together, the mean over all frames.
+
+| | | Thousand triangles, off → on | CPU p50, ms | CPU p95 | Choosing, ms | Full speed, ms |
+|---|---|---|---|---|---|---|
+| High | Minyon | 5,748 → 4,465 | 3.2 → 3.1 | 6.1 → 5.9 | 0.16 → 0.23 | 4.5 → 4.3 |
+| | Minyon, on | 5,769 → 4,478 | 3.2 → 3.2 | 6.3 → 6.4 | 0.16 → 0.23 | 3.9 → 4.2 |
+| | in flight there | 9,866 → 7,416 | 3.6 → 3.6 | 5.0 → 5.1 | 0.55 → 0.65 | |
+| | Lane Cove | 5,204 → 3,994 | 3.7 → 3.7 | 20.8 → 20.6 | 0.07 → 0.13 | 4.9 → 5.2 |
+| | Lane Cove, on | 4,810 → 3,708 | 3.8 → 3.7 | 7.7 → 7.7 | 0.06 → 0.12 | 5.0 → 4.8 |
+| | in flight there | 8,263 → 5,991 | 5.6 → 5.7 | 74.0 → 76.3 | 0.39 → 0.46 | |
+| Mini | Minyon | 1,433 → 969 | 2.4 → 2.4 | 4.3 → 4.2 | 0.04 → 0.08 | 2.6 → 2.1 |
+| | Minyon, on | 1,699 → 1,235 | 2.4 → 2.4 | 4.2 → 4.2 | 0.04 → 0.08 | 2.1 → 1.9 |
+| | in flight there | 1,429 → 991 | 2.2 → 2.3 | 4.2 → 4.5 | 0.10 → 0.15 | |
+| | Lane Cove | 1,628 → 1,336 | 1.9 → 2.1 | 7.9 → 10.5 | 0.02 → 0.05 | 2.7 → 2.9 |
+| | Lane Cove, on | 1,810 → 1,652 | 2.1 → 2.3 | 9.3 → 10.2 | 0.02 → 0.04 | 2.7 → 2.7 |
+| | in flight there | 2,124 → 2,117 | 2.3 → 2.4 | 36.3 → 36.8 | 0.06 → 0.09 | |
+
+- **Triangles** fall by 22 to 27% on high, a quarter to a third on mini at Minyon and up to a fifth at Lane Cove. The tables count the middle frame, which seldom redraws the shadow map; one that does saves again.
+- **CPU: no saving, a small cost.** Sorting the trees by the view takes 0.05 to 0.1 ms a frame on high, 0.02 to 0.05 on mini. The frame's own medians move by 0.2 ms or less; on mini at Lane Cove both rose by 0.2, about the spread of the runs (1.8 to 2.4), and more than the sorting accounts for.
+- **Full speed:** on this Mac a gain only at Minyon on mini, 0.25 to 0.4 ms, beyond the runs' spread. The rest go either way by 0.3 or less.
+
+So it is worth most where triangles are dear, which this Mac is not. Whether to turn it on by default wants a phone.
 
 **In `tiles.ts`:** the flag; the constant `NOT_WHOLE`; the field `wholeShade`; in `update`, the lines that add tree tiles and the near trees to `casters`; `shade`, which now takes the form.
