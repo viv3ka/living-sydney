@@ -5,19 +5,19 @@
 disk     bytes of the .gz files, which is what a visitor downloads
 decoded  bytes of the sections as the worker hands them over; for a mesh, what the GPU holds
 shaded   vertices worked out to draw each mesh once, through a first-in first-out cache of 16 (weld.misses)
-packed   each section's planes gzipped alone, so that sections can be compared; they do not add up to disk
+packed   each section's planes gzipped alone as LBT2 packs them, so that sections can be compared; they do not add up to disk
 """
 import collections, glob, gzip, os, sys
 from multiprocessing import Pool
 import numpy as np
-import codec, weld
-from compare_city import decode
+import codec, slim, weld
+from compare_city import content
 
 NAMES = {'g': 'ground', 'f': 'far ground', 'b': 'buildings', 'm': 'mid buildings', 'l': 'far buildings', 't': 'trees', 'p': 'paths'}
 
 
 def one(f):
-    k = os.path.basename(os.path.dirname(f)); _, s = decode(open(f, 'rb').read()); c = collections.Counter({(k, '', 'tiles'): 1, (k, '', 'disk'): os.path.getsize(f)})
+    k = os.path.basename(os.path.dirname(f)); _, s = content(open(f, 'rb').read(), '/'.join(f.split('/')[-2:]), slim.land(os.path.dirname(os.path.dirname(f)))); c = collections.Counter({(k, '', 'tiles'): 1, (k, '', 'disk'): os.path.getsize(f)})
     for n, a in s.items():
         c[k, n, 'decoded'] += a.nbytes; c[k, '', 'decoded'] += a.nbytes; c[k, n, 'packed'] += len(gzip.compress(codec.enc(np.ascontiguousarray(a)), 9)); c[k, n, 'rows'] += len(a)
         if n[-1] == 'i' and n[:-1] + 'p' in s:
