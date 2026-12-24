@@ -157,3 +157,12 @@ that did not help.
 ## Decisions waiting on her
 
 Listed here as they arise, with the measurements that bear on each.
+
+- **Tree shuffle** (B, 2026-12-24). Tree tiles stored in an order that compresses better: Byron's trees 27.2 MB to 17.9 MB,
+  Sydney's 144.9 MB to 74.6 MB. Where the page draws only some of a tile's trees it then picks different ones, spread as evenly.
+  It is in the tiles, not a switch: `slim.py <city> shuffle`. Byron runs without it.
+- **Shadow edges** (P). `?perf=shadowTaps:4` or `:1` (0.25 and 0.75 ms of a 5 ms scene on mini at 4800x2700), `shadowIgn`.
+- **Cloud shadow from one texture** (P). `?perf=cloudTile`: no sure gain measured; loses the finest mottling.
+- **Bloom levels** (P). `?perf=bloomLevels:4` or `:3`: 0.2 to 0.4 ms in the bloom passes, none seen in whole frames on the Mac.
+- **Vehicles out of view** (C). `?perf=fleetCull:8`: a vehicle turning as it comes into view can start up to 7 m out of place.
+- **Loading order** (L). `?perf=start,early,hold,coarse`: whether each goes on by default, after L's re-timing with C's fix.
