@@ -149,12 +149,57 @@ about each point, not 10; `aoRes:4` traces at a quarter of the size and spreads 
 At medium's own size `aoTaps:6` and `aoRes:4` save nothing that could be measured here. With these options off, the occlusion pass
 draws 0 pixels differently from its text before them.
 
+**Pixel budget and upscaling.** `maxPx:N` draws the scene at N million pixels, 0 for the tier's own (high 4.2, medium 3, low 2.1,
+mini 1.5). `fsr` enlarges the graded picture with AMD's EASU and then sharpens it at full size with RCAS (`web/src/engine/fsr.ts`,
+MIT), in place of the one pass that does both by bilinear reads. Change in ms at 13:00, opening view, each tier at its own size.
+
+| tier, canvas | switch | scene | passes | frame | lone |
+|---|---|---|---|---|---|
+| medium, 3200x1800 (frame 4.2) | `maxPx:2` | -0.72 | none | -0.75 | -0.58 |
+| | `maxPx:1.5` | -0.98 | none | -0.95 | -0.91 |
+| | `maxPx:1` | -1.40 | none | -1.43 | -1.29 |
+| | `fsr` | none | +0.07 | +0.27 | +0.34 |
+| | `maxPx:1.5,fsr` | -1.03 | +0.08 | -0.82 | -0.75 |
+| low, 2400x1350 (frame 2.8) | `maxPx:1.5` | -0.35 | none | -0.35 | -0.08 [-0.28, 0.00] |
+| | `maxPx:1` | -0.58 | none | -0.57 | -0.43 |
+| | `maxPx:1,fsr` | -0.57 | +0.08 | -0.57 | -0.34 |
+| mini, 4800x2700 (frame 1.7) | `fsr` | +0.15 | +0.60 | +0.85 | +1.08 |
+
+- `fsr` costs by the size of the canvas, not of the scene: seventeen reads for each pixel shown, against five, and one more target
+  (22 MB at 3200x1800).
+- To the eye. `maxPx` lower: the whole picture is softer, small windows merge into patterns, thin lines break up. `fsr`: long edges are
+  smoother and more continuous; fine grain and small bright points are sharper, and at a low `maxPx` small windows run together into
+  strokes.
+- Against the same view drawn at full size, `fsr` came within 0.3 dB of the present way at each budget (PSNR 25 to 29), so
+  that measure does not separate them. Traffic and rain had moved between those pictures, which makes it a rough one.
+
+**Smaller light targets.** `smallFloat:1` keeps the glow's targets in `R11F_G11F_B10F`, `smallFloat:2` the scene's as well. The
+volumetric clouds need the scene's alpha, so with them on the scene keeps its old format.
+
+| tier at 4800x2700 | switch | scene | passes | frame | lone |
+|---|---|---|---|---|---|
+| mini, no MSAA (frame 5.4) | `smallFloat:1` | none | -0.05 | -0.03 | -0.09 |
+| | `smallFloat:2` | none | -0.19 | -0.15 | -0.18 |
+| low, 2x (frame 7.4) | `smallFloat:2` | -0.27 | -0.19 | -0.45 | -0.41 |
+
+- To the eye: a little darker and yellower. The format rounds towards zero here and keeps fewer bits of blue: red and green fall by about
+  half a level to one level in 255 and blue by 1.3 to 2.6 (0.2 to 0.4, and 0.3 to 1, with `smallFloat:1`). Smooth skies may band; the
+  views checked look down and show little sky.
+- Memory on medium at its own size, targets but not depth textures: 201 MB, and 136 with `smallFloat:2`.
+
 ## What did not help
 
 - One large triangle for each pass, as the brief had it. It interpolates the texture coordinate a hair differently, which moves
   samples that fall on texel edges. `triPass` therefore draws the same two triangles as three's plane.
 - `depthShadow`, `triPass` and `invalidate` do not change whole-frame time measurably on this GPU.
 
+## Found on the way, not mine to change
+
+- **Rain can draw dark dashes.** A streak's opacity is `1.-abs(vU.x)` (`weather.ts`, the falling rain's fragment shader). A streak is
+  thinner than a pixel, multisampling works out `vU.x` at a centre beyond its edge, and the opacity comes out below zero, so the streak
+  takes light away. It shows on dark glass and water, in the page as it was too, and more at fewer pixels. `max(0.,1.-abs(vU.x))`
+  should mend it; that is reasoned from the shader and the pictures, not tried.
+
 ## Not done
 
-Any device but this Mac. The cause of the bloom option's slower frames. The rest of item 2: EASU and RCAS, `R11F_G11F_B10F`, distant water.
+Any device but this Mac. The cause of the bloom option's slower frames. The rest of item 2: distant water.

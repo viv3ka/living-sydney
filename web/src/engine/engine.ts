@@ -47,12 +47,13 @@ export class Engine {
   private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; U.uShadowTaps.value = c.taps; this.city.quality = c.city; this.city.budget = c.budget; if (this.sRT?.width !== c.shadow) this.setShadow(c.shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
   /** the clouds' shadow pattern, for ?perf=cloudTile */ private cloudTile() { U.uCloudTile.value ??= makeCloudTile(this.r).texture; }
   private msaa: number = flag<number>('msaa', -1, 'samples a pixel in the scene: 0, 2 or 4; -1 for the tier’s own (high and medium 4, or 2 above 3.3 million pixels; low 2; mini 0)');
+  private maxPx: number = flag<number>('maxPx', 0, 'millions of pixels the scene is drawn at before it is enlarged to the display, such as 1.5; 0 for the tier’s own (high 4.2, medium 3, low 2.1, mini 1.5)');
   private sizeAt = '';
   /** overrides the tier's pixel budget, for stills */ pxBudget: number | null = null;
   /** The canvas always matches the display. The scene renders inside a pixel budget and is sharpened up to it. */
   resize() {
     const p = this.canvas.parentElement!, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight), c = SETTINGS[this.tier], dpr = Math.min(devicePixelRatio, c.dpr);
-    const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? c.maxPx) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
+    const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? (this.maxPx > 0 ? this.maxPx * 1e6 : c.maxPx)) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
     this.post.samples = this.msaa >= 0 ? this.msaa : c.samples > 2 && iw * ih > 3.3e6 ? 2 : c.samples; /* dense displays need less multisampling */ treeUniforms.uA2C.value = this.post.samples ? 1 : 0; const at = `${w},${h},${dpr}`; if (!this.post.keepSize || at !== this.sizeAt) { this.sizeAt = at; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); } this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
     U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture; this.post.css = ih / h; this.cssH = this.canvas.clientHeight;
   }
