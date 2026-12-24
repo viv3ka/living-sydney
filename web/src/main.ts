@@ -2,6 +2,7 @@ import './style.css';
 import { BENCH } from './engine/bench.ts'; // bench: first, to seed the random numbers before anything draws one
 import * as THREE from 'three';
 import { Engine, SoftwareOnly } from './engine/engine.ts';
+import { EARLY } from './engine/tiles.ts';
 import { isPhone } from './engine/device.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './engine/env.ts';
 import { treeUniforms } from './engine/trees.ts';
@@ -43,7 +44,8 @@ en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); BENCH?.attach(en
 const O = CITY.opening, OPENING = { x: toX(O.lon), z: toZ(O.lat), ...(isPhone() ? { dist: O.dist * 1.3, az: O.az - 6, tilt: O.tilt + 3 } : { dist: O.dist, az: O.az, tilt: O.tilt }) }, OPEN_FROM = { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 };
 // shareable camera in the URL hash
 const hash = BENCH ? null : /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
-try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
+const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); if (EARLY) en.start(); // draws sky and sea under the loading drawing, and asks for tiles, while the land comes in
+try { await landing; } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 const pools = new Pools(en); en.onFrame.push(() => pools.update());
 prog('Finding everyone', 0.5);
 // people on foot and on wheels: offered, loaded and drawn only in a city whose bake wrote p tiles (engine/people.ts)
@@ -117,7 +119,7 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
   if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
-en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, bench: BENCH };
+if (!EARLY) en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, bench: BENCH };
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
 // before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
 // also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.

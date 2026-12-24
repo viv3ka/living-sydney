@@ -90,8 +90,10 @@ const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsi
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
+/** The baked city's version, height grid and whether it has trees.json, for the page to ask for its start-up files at once (web/src/engine/heights.ts, cityStart). */
+function cityStart() { try { const m = JSON.parse(readFileSync(join(PUB, 'city/meta.json'), 'utf8')); return `${encodeURIComponent(m.v ?? m.built)},${m.gw},${m.gh},${m.trees === true ? 1 : 0}`; } catch { return ''; } }
 function index(req: IncomingMessage, res: ServerResponse) {
-  indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));
+  indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL).replaceAll('%CITY_START%', cityStart()));
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
 }
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
