@@ -85,7 +85,7 @@ class Page {
     const dn = data.length / 4 / ROW, yn = dyn.length / 4 / ROW, d0 = this.gap(dn, this.rd, 'd0', 'dn'), y0 = this.gap(yn, this.ry, 'y0', 'yn'); if (d0 < 0 || y0 < 0) return null;
     const h = { d0, dn, y0, yn }; this.held.push(h); (this.data.image.data as Float32Array).set(data, d0 * ROW * 4); rowsOf(this.data, d0, dn); const s: Slab = { page: this, base: d0 * ROW, dyn: y0 * ROW, held: h }; this.write(s, dyn); return s;
   }
-  write(s: Slab, dyn: Float32Array) { (this.dyn.image.data as Float32Array).set(dyn, s.dyn * 4); rowsOf(this.dyn, s.held.y0, s.held.yn); }
+  write(s: Slab, dyn: Float32Array) { const Y = this.dyn.image.data as Float32Array; if (dyn.buffer !== Y.buffer) Y.set(dyn, s.dyn * 4); rowsOf(this.dyn, s.held.y0, s.held.yn); }
   free(s: Slab) { this.held.splice(this.held.indexOf(s.held), 1); return !this.held.length; }
   dispose() { this.data.dispose(); this.dyn.dispose(); for (const m of [...Object.values(this.mats.mark), this.mats.shadow]) m.dispose(); }
 }
@@ -258,7 +258,7 @@ export class People {
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
     const t: Tile = { key, tile, cx, cz, plan: p, ...(LEAN ? NONE : { data: texture(p.data), dyn: texture(p.dyn) }), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
-    if (LEAN && p.n) t.slab = this.room(p.data, p.dyn);
+    if (LEAN && p.n) { const S = (t.slab = this.room(p.data, p.dyn)), D = S.page.data.image.data as Float32Array, Y = S.page.dyn.image.data as Float32Array; /* the plan reads its page's copy, and its own goes */ p.data = D.subarray(S.base * 4, S.base * 4 + p.data.length); p.dyn = Y.subarray(S.dyn * 4, S.dyn * 4 + p.dyn.length); }
     for (const st of p.streams) {
       if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
       const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);

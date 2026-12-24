@@ -28,10 +28,10 @@ describe('people in shared textures', () => {
   const tile = decodeTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer).s as Record<string, unknown>;
   const people = (keys: string[]) => { init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' }); const p = new People({ movement: null }); p.at = Date.parse('2026-12-08T13:05:00+11:00'); for (const k of keys) p.add(k, 0, 0, tile); return p; };
   it('keep each tile apart, where its meshes\' matrices say it lies, through tiles dropped and others taking their room', () => {
-    const p = people(['p:a', 'p:b', 'p:c']); const P = p as any;
+    const p = people(['p:a']), P = p as any, want = p.tileOf('p:a')!.plan.data.slice(); for (const k of ['p:b', 'p:c']) p.add(k, 0, 0, tile);
     const right = () => { const rows: [unknown, number, number][] = []; for (const t of p.tiles.values()) { const x = t as any, g = x.slab.page, D = g.data.image.data as Float32Array, Y = g.dyn.image.data as Float32Array, M = x.cells[0].layers[0].mark.matrixWorld.elements;
       expect(M[0]).toBe(x.slab.base); expect(M[1]).toBe(x.slab.dyn); expect(M[4]).toBe(x.slab.base + x.plan.off[0]); expect(M[5]).toBe(x.slab.base + x.plan.off[1]); expect([M[12], M[13], M[14], M[15]]).toEqual([x.cx, 0, x.cz, 1]);
-      expect(D.subarray(M[0] * 4, M[0] * 4 + x.plan.data.length)).toEqual(x.plan.data); expect(Y.subarray(M[1] * 4, M[1] * 4 + x.plan.dyn.length)).toEqual(x.plan.dyn);
+      expect(D.subarray(M[0] * 4, M[0] * 4 + x.plan.data.length)).toEqual(want); expect(Y.subarray(M[1] * 4, M[1] * 4 + x.plan.dyn.length)).toEqual(x.plan.dyn);
       for (const [q, a, n] of rows) if (q === g) expect(M[0] >= a + n || a >= M[0] + x.plan.data.length / 4).toBe(true); rows.push([g, M[0], x.plan.data.length / 4]); } };
     for (const t of p.tiles.values()) P.writeTile(t, p.at); right();
     p.drop('p:b'); p.add('p:d', 0, 0, tile); p.add('p:e', 0, 0, tile); for (const t of p.tiles.values()) P.writeTile(t, p.at! + 3600e3); right();
