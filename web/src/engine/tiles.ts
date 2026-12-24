@@ -226,6 +226,11 @@ export class City {
   private at = new THREE.Vector3();
   /** How far from the middle of the screen a place is drawn: 0 there, 1 at the edge, 2 at most (and behind the eye). */
   private offCentre(cam: THREE.PerspectiveCamera, x: number, z: number) { const v = this.at.set(x, 0, z).applyMatrix4(cam.matrixWorldInverse); if (v.z > -1) return 2; v.applyMatrix4(cam.projectionMatrix); return Math.min(2, Math.hypot(v.x, v.y)); }
+  /** Start compiling every program a tile is drawn with, by eye, by sun and by water, on stand-ins no scene holds; settles once they, and those of what `scene` holds already, can be used without a wait. */
+  async warm(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
+    const all = new Set<THREE.Material>([...Object.values(this.mats), treeMaterial, lampMaterial, depthMaterial, treeDepth]), g = new THREE.BufferGeometry(), stand = new THREE.Group(); scene.traverse((o) => { if (o.userData.depth) all.add(o.userData.depth); });
+    for (const m of all) stand.add(new THREE.Mesh(g, m)); await Promise.all([r.compileAsync(stand, cam, scene), r.compileAsync(scene, cam)]);
+  }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */

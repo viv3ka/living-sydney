@@ -14,6 +14,7 @@ import { Pools } from './engine/pools.ts';
 import { Live } from './live/store.ts';
 import { Sound } from './live/sound.ts';
 import { Fleet } from './live/fleet.ts';
+import { faintMat, ghostMat, vehicleDepth, vehicleMat } from './live/models.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
 import { offerPeopleLayers } from './live/people-layers.ts';
@@ -45,7 +46,15 @@ en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); BENCH?.attach(en
 const O = CITY.opening, OPENING = { x: toX(O.lon), z: toZ(O.lat), ...(isPhone() ? { dist: O.dist * 1.3, az: O.az - 6, tilt: O.tilt + 3 } : { dist: O.dist, az: O.az, tilt: O.tilt }) }, OPEN_FROM = { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 };
 // shareable camera in the URL hash
 const hash = BENCH ? null : /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
-const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); if (EARLY) en.start(); // draws sky and sea under the loading drawing, and asks for tiles, while the land comes in
+const landing = en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3));
+/** Every program compiled at once, side by side where the browser can (KHR_parallel_shader_compile), and the first frame drawn when they are ready, or after 6 s; tiles are asked for and built meanwhile. */
+const WARM = flag('warm', true, 'shader programs compiled together before the first frame, not each when first drawn');
+const warmed = WARM ? Promise.race([en.city.warm(en.r, en.scene, en.rig.cam).catch(() => {}), new Promise<void>((ok) => setTimeout(ok, 6000))]) : null;
+function begin() {
+  if (!warmed) return en.start(); let go = false; void warmed.then(() => { go = true; }); const view = new THREE.Matrix4();
+  const wait = () => { if (go) return en.start(); requestAnimationFrame(wait); const c = en.rig.cam; en.rig.update(0); en.frustum.setFromProjectionMatrix(view.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); en.city.update(c, en.frustum, en.rig.focus); }; wait();
+}
+if (EARLY) begin(); // draws sky and sea under the loading drawing, and asks for tiles, while the land comes in
 try { await landing; } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 /** What the first view does not need, kept back until it is whole (or half a minute has gone): the lines vehicles run on, then the names of places, then people. */
 const HOLD = flag('hold', false, 'route shapes, place names and people fetched once the first view is whole'), whole = HOLD ? Promise.race([en.city.whole, new Promise<void>((ok) => setTimeout(ok, 30000))]) : null;
@@ -124,7 +133,8 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
   if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
-if (!EARLY) en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, bench: BENCH };
+if (warmed) { /* and those of what has been made since: vehicles, marks, weather */ const some = new THREE.Group(), g = new THREE.BufferGeometry(); for (const m of [vehicleMat, ghostMat, faintMat, vehicleDepth]) some.add(new THREE.InstancedMesh(g, m, 1)); void en.r.compileAsync(some, en.rig.cam, en.scene).catch(() => {}); void en.r.compileAsync(en.scene, en.rig.cam).catch(() => {}); }
+if (!EARLY) begin(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, bench: BENCH };
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
 // before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
 // also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.
