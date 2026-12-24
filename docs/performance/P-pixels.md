@@ -5,6 +5,59 @@ city, no keyed feeds; pictures also on Byron's. Four sibling sessions shared the
 with an interval. This GPU is far faster than most: the counts (passes, GL calls, bytes) carry to other devices, the
 milliseconds do not.
 
+## Every option in one table
+
+What each option saves of a whole frame, in ms, and what it takes from the picture. All are off by default; put `?perf=` before the name.
+Sorted by the mean saving over the tiers it was timed on, a dash counting as nothing.
+
+| option | high | medium | low, enlarged | mini, enlarged | what the eye loses |
+|---|---|---|---|---|---|
+| *whole frame, for scale* | *5.3* | *4.5* | *7.4* | *5.5* | |
+| `maxPx:1` | -2.05 | -1.61 | -3.38 | -1.46 | much softer; small windows merge into patterns, thin lines break up |
+| `maxPx:1,fsr` | -1.77 | -1.39 | -2.65 | -0.84 | as above, but long edges are smooth and continuous; small windows run into strokes |
+| `maxPx:1.5` | -1.67 | -1.25 | -1.79 | its own | softer, the same losses in a smaller degree |
+| `maxPx:2,fsr` | -0.98 | not timed | | | a little softer; long edges smoother, fine grain sharper |
+| `msaa:0` | -0.62 | -0.98 | -1.30 | its own | edges step like stairs; trunks, railings and masts break up; tree crowns fade by a dither |
+| `maxPx:2` | -1.21 | -0.71 | | | a little softer |
+| `maxPx:1.5,fsr` | not timed | -0.89 | not timed | | softer; long edges smoother, fine grain sharper |
+| `shadowTaps:1,cloudTile` | -0.62 | -0.50 | -1.01 | -0.90 | shadow edges harder, stepped close up; cloud shadows lose their finest mottling |
+| `shadowTaps:1` | -0.65 | -0.41 | -0.73 | -0.86 | shadow edges harder and cleaner, stepped close up |
+| `msaa:0,fxaa` | -0.38 | -0.90 | -0.59 | see `fxaa` | long edges stay smooth; small windows and road markings blur, thin lines break up |
+| `msaa:2` | its own | -0.56 | its own | +1.30 | medium: edges step a little more. Mini gains smoother edges |
+| `maxPx:3` | -0.49 | its own | | | slightly softer |
+| `shadowTaps:4,shadowIgn,cloudTile` | - | - | -0.63 | -0.47 | shadow edges grainier, in a regular weave; cloud shadows lose their finest mottling |
+| `smallFloat:2` | - | - | -0.38 | - | a little darker and yellower; smooth skies may band (not checked) |
+| `shadowTaps:4` | - | - | - | -0.24 | shadow edges a little grainier |
+| `shadowIgn` | - | - | - | - | the grain in shadow edges is a regular weave |
+| `cloudTile` | - | - | - | - | cloud shadows lose their finest mottling |
+| `bloomLevels:4`, `:3` | - | - | - | - | the glow about lights is narrower and stronger close in |
+| `aoTaps:6`, `:4` | - | - | no occlusion | no occlusion | shade in corners slightly mottled |
+| `aoRes:4`, alone or with `aoTaps:6` | - | - | no occlusion | no occlusion | shade is coarser: smudges on ribbed walls and tower edges |
+| `smallFloat:1` | - | - | - | - | as `smallFloat:2`, fainter |
+| `waterFar:4`, `:8` | - | - | - | - | far water loses its fine ripples |
+| `waterSkip`, `invalidate`, `oneTri` | - | - | - | - | nothing meant to show |
+| `rainClamp`, timed in rain | - | - | - | - | nothing lost: it mends the dark dashes along the rain |
+| `fsr`, at the tier's own `maxPx` | +0.41 | +0.51 | about +0.7 | about +0.6 | costs time. Long edges smoother, fine grain sharper |
+| `fxaa`, over the tier's own samples | +0.34 | - | +0.69 | +0.72 | costs time. Edges smoothest; small windows and road markings blur |
+| `msaa:4` | +0.68 | its own | +1.28 | not timed | costs time. Edges and thin lines smoother |
+
+- **Reading it.** The number is the mean of two separate runs' `lone` change, a frame drawn by itself, given only where both runs' 95% intervals were
+  clear of zero on the same side. A dash means it could not be told from nothing: under about 0.2 ms, or up to 0.4 where the runs were noisier. An
+  option that changes nothing (`bloomLevels:6`) was timed among them and came out as a dash on every tier. "Its own" is what the tier already does.
+- **Low and mini are timed at 4800x2700, not at their own sizes, so compare them with each other and not with high and medium**, which are at their
+  own sizes on a 3200x1800 canvas. At its own size low's frame takes 3.3 ms here and mini's 2.4, and nearly every option there is lost in the noise. A phone, whose GPU
+  is far slower, should gain more than this Mac does at those sizes; how much is not known. Low's and mini's `maxPx` rows keep the same share of the
+  tier's pixels as the name does at its own size (`maxPx:1` is 1 of low's 2.1 million, 1 of mini's 1.5).
+- `fsr` on low and mini is the difference between the `maxPx:1` rows with and without it, since by itself it enlarges nothing at that size.
+- `shadowTaps:0` gives each tier its own number: nothing changes on high, medium and low are as `:4`, and mini as `:1`. It was not timed.
+- Dashes with something behind them. Drawn back to back, `smallFloat:2` also saved 0.28 on medium, `shadowTaps:4` 0.29 on low, and the
+  three together (`shadowTaps:4,shadowIgn,cloudTile`) 0.17 on high; `bloomLevels:4` and `:3` were 0.17 *slower* on medium.
+  At 6400x3600 on medium `aoRes:4,aoTaps:6` saved 0.51.
+- Two options save memory as well: on medium `smallFloat:2` about 65 MB and `msaa:2` about 69 MB.
+- Savings of options chosen together do not simply add; only the pairs shown were timed. All of this is the opening view of Sydney at 13:00 on one Mac (M1 Ultra);
+  shadows at the wide view are in their own section below. Earlier single runs in the sections below differ a little from this table.
+- To run it again: `passes.mjs ab --short --rounds=16`, with `--size=3200x1800 --perf=maxPx:13` for the enlarged tiers.
+
 ## How it is measured
 
 `tools/dev/passes.mjs` (its head lists the modes). `LB_CHROME` names a Chromium when Playwright's own is not installed.
@@ -202,7 +255,7 @@ which may cost what the branch saves.
 - On medium at its own size, where the water also mirrors the city, `waterSkip` and `waterFar:4` save nothing either.
 - To the eye, `waterFar`: water far off loses its fine ripples and broken highlights and is smoother. `waterSkip`: nothing meant to
   show; a few hundred pixels move by up to 4 levels in 255, so it is not identical and stays off.
-- Worth one try on a phone, whose texture reads may be the limit; if they do not help there, both switches should be deleted.
+- Worth one try on a phone, whose texture reads may be the limit; both switches stay until Viveka has tried them on one.
 
 ## Rain that darkens
 
@@ -211,7 +264,7 @@ is thinner than a pixel, so multisampling can work the opacity out at a centre b
 darkens what is behind it. The switch keeps it from going below zero. On mini, which has no multisampling, it changes no pixel, which
 bears the cause out; on medium it changes about a sixth of the pixels in rain, by up to 64 levels. To the eye: the dark dashes beside and
 along the streaks go, and the light ones stay. Before and after, over dark glass and over water, on medium at 13:00: `rain-clamp.jpg`
-beside this file. Its time was not measured; it adds one `max` to the rain's shader.
+beside this file. It adds one `max` to the rain's shader, and no time that could be measured on any tier.
 
 ## What did not help
 
@@ -221,4 +274,4 @@ beside this file. Its time was not measured; it adds one `max` to the rain's sha
 
 ## Not done
 
-Any device but this Mac. The cause of the bloom option's slower frames.
+Any device but this Mac. Low and mini at their own sizes, beyond the noise. The cause of the bloom option's slower frames.
