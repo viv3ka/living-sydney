@@ -66,7 +66,7 @@ await p.evaluate(() => {
     E.manual = true; const T = [{}, {}], put = (i, k, v) => (T[i][k] ??= []).push(v), slope = (k, f) => (cost(1 + k, f) - cost(1, f)) / k, args = []; const pr = post.render; post.render = function (...a) { args[0] = a; pr.apply(this, a); }; E.frame(1 / 60, performance.now()); delete post.render;
     const noScene = (f) => { const rr = E.r.render, rc = E.r.clear; E.r.render = (x, c) => (x === E.scene ? undefined : R(x, c)); E.r.clear = () => {}; try { return f(); } finally { E.r.render = rr; E.r.clear = rc; } };
     for (let r = 0; r < rounds; r++) for (const i of r % 2 ? [1, 0] : [0, 1]) {
-      Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL|msaa|ao[TR]|fxaa|maxPx|small|fsr/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
+      Q.set(s, !!i); await new Promise(requestAnimationFrame); for (let k = 0; k < (/Taps|Ign|Tile|bloomL|msaa|ao[TR]|fxaa|maxPx|small|fsr|water|rain/.test(s) ? 8 : 2); k++) E.frame(1 / 60, performance.now());
       drain(); put(i, 'scene', slope(6, () => { E.r.setRenderTarget(post.rt); E.r.clear(); R(E.scene, E.rig.cam); })); put(i, 'frame', slope(6, () => E.frame(1 / 60, performance.now()))); { let t = 0; for (let k = 0; k < 8; k++) t += cost(1, () => E.frame(1 / 60, performance.now())); put(i, 'lone', t / 8); } put(i, 'passes', noScene(() => slope(12, () => post.render(...args[0])))); drain(); { const t = performance.now(); noScene(() => { for (let k = 0; k < 40; k++) post.render(...args[0]); }); put(i, 'script', (performance.now() - t) / 40); drain(); }
       if (U_on()) put(i, 'shadow', slope(6, () => { E.sDirty = true; E.shadow(); })); if (post.reflOn && lb.U.uReflOn.value) put(i, 'reflect', slope(6, () => { E.rTick = 1; E.reflect(); }));
     }
@@ -83,20 +83,21 @@ await p.evaluate(() => {
   // A switch is `name`, or `name:value` for one with a number (off is then what the page began with), or several joined by +.
   // Those compiled into the shaders are turned over by rewriting their #define in every material seen drawn.
   const mats = new Set(), direct = E.r.renderBufferDirect; E.r.renderBufferDirect = (c, s, g, m, o, k) => { mats.add(m); return direct(c, s, g, m, o, k); };
-  const DEF = { shadowTaps: 'SHADOW_TAPS', shadowIgn: 'SHADOW_IGN', cloudTile: 'CLOUD_TILE' }, first = {}; let defs = null;
+  const DEF = { shadowTaps: 'SHADOW_TAPS', shadowIgn: 'SHADOW_IGN', cloudTile: 'CLOUD_TILE', waterSkip: 'WATER_SKIP', waterFar: 'WATER_FAR', rainClamp: 'RAIN_CLAMP' }, first = {}; let defs = null;
   const readDefs = () => { if (defs) return defs; defs = {}; for (const m of mats) for (const [k, d] of Object.entries(DEF)) { const x = new RegExp(`#define ${d} (\\d+)`).exec(m.fragmentShader ?? ''); if (x) defs[k] = +x[1]; } return defs; };
   const one = (k, v) => {
     if (k in DEF) { readDefs(); if (!(k in defs)) throw new Error('this page has no switch ' + k + ': an old build?'); defs[k] = +v; if (k === 'cloudTile' && +v) E.cloudTile(); let n = 0; for (const m of mats) { const f = m.fragmentShader?.replace(new RegExp(`#define ${DEF[k]} \\d+`), `#define ${DEF[k]} ${+v}`); if (f && f !== m.fragmentShader) { m.fragmentShader = f; m.needsUpdate = true; n++; } } return n; }
+    if (k === 'noWater') { for (const m of Object.values(E.city.mats)) if (m.fragmentShader?.includes('WATER_SKIP')) m.visible = !v; return; } // not a switch of the page: what all the water costs
     const o = k in post ? post : E; if (!(k in o)) throw new Error('this page has no switch ' + k + ': an old build?'); o[k] = v;
     if (k === 'invalidate') post.rt.storeMultisampledDepthBuffer = !v; if (k === 'depthShadow') { E.setShadow(E.sRT.width); E.sDirty = true; } if (['bloomLevels', 'msaa', 'aoRes', 'maxPx', 'smallFloat', 'fsr'].includes(k)) { post.made = ''; E.resize(); }
     if (k === 'aoTaps') { const m = post.mAo; m.fragmentShader = m.fragmentShader.replace(/#define AO_TAPS \d+/, '#define AO_TAPS ' + v); m.needsUpdate = true; post.cover.progs.delete(m); }
   };
-  Q.get = (s) => s.split('+').map((q) => { const k = q.split(':')[0]; return k in DEF ? readDefs()[k] : k in post ? post[k] : E[k]; });
+  Q.get = (s) => s.split('+').map((q) => { const k = q.split(':')[0]; return k in DEF ? readDefs()[k] : k in post ? post[k] : k === 'noWater' ? false : E[k]; });
   Q.set = (s, v) => s.split('+').forEach((q, i) => { const [k, x] = q.split(':'); first[k] ??= Q.get(k)[0]; one(k, Array.isArray(v) ? v[i] : x === undefined ? !!v : v ? +x : first[k]); });
 });
-const V = { opening: null, wide: { dist: 24000, az: 0, tilt: 42 }, close: { dist: 900, az: 20, tilt: 30 }, inland: { x: -14000, z: 6000, dist: 2500, az: 60, tilt: 36 } }, views = (opt.views ?? 'opening,wide').split(','), lights = (opt.light ?? '13,21').split(',').map(Number);
+const V = { opening: null, wide: { dist: 24000, az: 0, tilt: 42 }, close: { dist: 900, az: 20, tilt: 30 }, harbour: { dist: 9000, az: 70, tilt: 16 }, inland: { x: -14000, z: 6000, dist: 2500, az: 60, tilt: 36 } }, views = (opt.views ?? 'opening,wide').split(','), lights = (opt.light ?? '13,21').split(',').map(Number);
 const place = async (v, light) => {
-  await p.evaluate(([v, light]) => { const O = lb.app.views?.[0], r = lb.e.rig; lb.e.manual = false; r.follow = null; r.drift = 0; window.__open ??= { ...r.goal }; r.snap({ ...window.__open, ...(v ?? {}) }); lb.clock.setLight(light); void O; }, [V[v], light]);
+  await p.evaluate(([v, light, rain]) => { const O = lb.app.views?.[0], r = lb.e.rig; lb.e.manual = false; r.follow = null; r.drift = 0; window.__open ??= { ...r.goal }; r.snap({ ...window.__open, ...(v ?? {}) }); if (rain) lb.clock.preview = 'rain'; lb.clock.setLight(light); void O; }, [V[v], light, opt.weather === 'rain']);
   await p.waitForTimeout(2000); await p.waitForFunction(() => lb.e.city.pending === 0 && lb.e.city.stats().queue === 0, null, { timeout: 90000 }).catch(() => errs.add('tiles pending')); await p.waitForTimeout(1500);
 };
 const f3 = (x) => x.toFixed(3).padStart(8); await p.waitForTimeout(2500); await p.waitForFunction(() => lb.e.city.pending === 0, null, { timeout: 60000 }).catch(() => {}); console.log(await p.evaluate(() => [lb.e.gpu, 'timer ' + __q.ext, lb.e.diag()].join(' | ')));
@@ -133,7 +134,7 @@ if (mode !== 'mem') for (const tier of tiers) {
             __q.set(s, false); const a = __q.shot(), a2 = __q.shot(); __q.set(s, true); const b = __q.shot(); e.r.render = rr; e.r.clear = rc; [e.shadow, e.reflect] = own; e.onFrame = cb; o.bloomOn = was[1]; o.dof = was[2]; __q.set(s, was[0]); lb.e.manual = false; return [__q.diff(a, a2), __q.diff(a2, b)]; }, [s, bloom, dof]);
           console.log(at, s.padEnd(10), `held scene${bloom ? '' : `, bloom off, dof ${dof}`}: control ${r[0].differ} px, off/on ${r[1].differ} px, max ${r[1].max}/255`);
         }
-        if (!/:|Tile|Ign/.test(s)) console.log('  depth under the pointer, off then on:', await p.evaluate((s) => { const o = lb.e.post, was = __q.get(s), at = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.6], [0.5, 0.98]], g = () => at.map(([x, y]) => o.depthAt(x, y)).join(' '); lb.e.manual = true; lb.e.frame(0, 5e6); __q.set(s, false); const a = g(); __q.set(s, true); const b = g(); __q.set(s, was); lb.e.manual = false; return `${a === b ? 'the same' : 'DIFFERENT ' + b} (${a})`; }, s));
+        if (!/:|Tile|Ign|water|rain/.test(s)) console.log('  depth under the pointer, off then on:', await p.evaluate((s) => { const o = lb.e.post, was = __q.get(s), at = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.6], [0.5, 0.98]], g = () => at.map(([x, y]) => o.depthAt(x, y)).join(' '); lb.e.manual = true; lb.e.frame(0, 5e6); __q.set(s, false); const a = g(); __q.set(s, true); const b = g(); __q.set(s, was); lb.e.manual = false; return `${a === b ? 'the same' : 'DIFFERENT ' + b} (${a})`; }, s));
         const d = await p.evaluate((s) => { const was = __q.get(s), cb = lb.e.onFrame; __q.shot(); lb.e.onFrame = []; __q.set(s, false); const a = __q.shot(), a2 = __q.shot(); __q.set(s, true); const b = __q.shot(), b2 = __q.shot(); __q.set(s, was); lb.e.onFrame = cb; lb.e.manual = false; window.__pair = [a2, b]; return { same: __q.diff(a, a2), change: __q.diff(a2, b), after: __q.diff(b, b2), gl: lb.e.r.getContext().getError() }; }, s);
         console.log(at, s.padEnd(10), 'control', d.same.differ, 'px  off/on', `${d.change.differ} of ${d.change.of} px, max ${d.change.max}/255, over 2: ${d.change.over2}, over 8: ${d.change.over8}`, ' control after', d.after.differ, d.gl ? 'GL ERROR ' + d.gl : ''); if (opt.save) for (const i of [0, 1]) writeFileSync(`${opt.save}/${tier}-${v}-${light}-${s.replace(/:/g, '')}-${i ? 'on' : 'off'}.png`, Buffer.from(await p.evaluate((i) => __q.png(__pair[i]), i), 'base64'));
       }

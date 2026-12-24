@@ -187,19 +187,38 @@ volumetric clouds need the scene's alpha, so with them on the scene keeps its ol
   views checked look down and show little sky.
 - Memory on medium at its own size, targets but not depth textures: 201 MB, and 136 with `smallFloat:2`.
 
+**Distant water.** `waterFar:N` draws the waves from their longest swell alone where a pixel covers N metres of water or more, fading
+the two shorter octaves and the sun's sparkle out from 0.7 N. `waterSkip` does not read the noise for foam and whitecaps where they
+are multiplied by zero. **Neither saves anything here.** All the water there is costs 0.4 to 1.0 ms at 4800x2700 on mini, found by
+hiding it, and these take reads out that the GPU was not waiting for. The reads left inside a branch need their gradients given,
+which may cost what the branch saves.
+
+| mini at 4800x2700, frame, back to back | all water hidden | `waterSkip` | `waterFar:8` | `waterFar:4` | `waterSkip,waterFar:4` |
+|---|---|---|---|---|---|
+| Sydney, opening (5.5 ms) | -0.62 | +0.03 [-0.03, 0.03] | +0.05 | +0.05 | +0.05 |
+| Sydney, wide (6.2 ms) | -0.42 | +0.05 [0.00, 0.08] | +0.12 | -0.08 | -0.07 |
+| Byron, opening (4.7 ms) | -0.72 | -0.03 [-0.10, 0.02] | +0.07 | +0.03 [-0.02, 0.05] | +0.02 [0.00, 0.07] |
+
+- On medium at its own size, where the water also mirrors the city, `waterSkip` and `waterFar:4` save nothing either.
+- To the eye, `waterFar`: water far off loses its fine ripples and broken highlights and is smoother. `waterSkip`: nothing meant to
+  show; a few hundred pixels move by up to 4 levels in 255, so it is not identical and stays off.
+- Worth one try on a phone, whose texture reads may be the limit; if they do not help there, both switches should be deleted.
+
+## Rain that darkens
+
+`rainClamp`, off by default because it changes the page as it was. A rain streak's opacity is 1 at its middle and 0 at its edges. A streak
+is thinner than a pixel, so multisampling can work the opacity out at a centre beyond the edge, where it is below zero, and the streak then
+darkens what is behind it. The switch keeps it from going below zero. On mini, which has no multisampling, it changes no pixel, which
+bears the cause out; on medium it changes about a sixth of the pixels in rain, by up to 64 levels. To the eye: the dark dashes beside and
+along the streaks go, and the light ones stay. Before and after, over dark glass and over water, on medium at 13:00: `rain-clamp.jpg`
+beside this file. Its time was not measured; it adds one `max` to the rain's shader.
+
 ## What did not help
 
 - One large triangle for each pass, as the brief had it. It interpolates the texture coordinate a hair differently, which moves
   samples that fall on texel edges. `triPass` therefore draws the same two triangles as three's plane.
 - `depthShadow`, `triPass` and `invalidate` do not change whole-frame time measurably on this GPU.
 
-## Found on the way, not mine to change
-
-- **Rain can draw dark dashes.** A streak's opacity is `1.-abs(vU.x)` (`weather.ts`, the falling rain's fragment shader). A streak is
-  thinner than a pixel, multisampling works out `vU.x` at a centre beyond its edge, and the opacity comes out below zero, so the streak
-  takes light away. It shows on dark glass and water, in the page as it was too, and more at fewer pixels. `max(0.,1.-abs(vU.x))`
-  should mend it; that is reasoned from the shader and the pictures, not tried.
-
 ## Not done
 
-Any device but this Mac. The cause of the bloom option's slower frames. The rest of item 2: distant water.
+Any device but this Mac. The cause of the bloom option's slower frames.
