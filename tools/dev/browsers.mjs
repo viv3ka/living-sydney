@@ -5,6 +5,7 @@
  * (relay.mjs), as visitors do: over plain HTTP some do not ask for Brotli. For each it reports errors and warnings, requests that failed, how the tiles and heights came (encoding), tiles that failed in
  * the workers, and, against the first browser, whether the same tiles are drawn, the land is the same, and how far the pictures differ (?bench=pictures: clocks stopped, tier high).
  * Then it flies through three of the city's views on the ordinary page (tier as it guesses), so that downloads are stopped and workers used as they would be, and reports the same.
+ * On this Mac Playwright's WebKit falls from 60 frames a second to 5 some 30 s after it starts, on any page, a bare WebGL one too: its frame rate, and the tier the page then picks, say nothing after that.
  * --late holds back by 1.5 s every file whose address matches, so that things arrive in another order; what is drawn in the end must not change.
  * WebKit is Playwright's (or any earlier Playwright's here), which is not Safari itself but its engine. Firefox is Playwright's, or else the ordinary one in /Applications, spoken to over WebDriver
  * BiDi in a profile of its own that is deleted after. Start the server with TRUST_PROXY=proxy.

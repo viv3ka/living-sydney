@@ -1,5 +1,33 @@
 # L. Loading
 
+## Sixth piece, 24 December 2026: WebKit and Firefox, and a fault in `coarseLand`
+
+Loaded in WebKit 27.2 (Playwright's build 2336, already on this Mac; Safari's engine, not Safari itself), Firefox 152.0.3 (the ordinary one, in a profile and home folder of its own) and Chromium 149, over HTTPS and HTTP/2, 1600x900: Byron 3999abadfd, Sydney a4c2f17a0c and Melbourne 9cfaa2dea2 (the live 7b89c90d63 with `heights.py` run on it), each with the defaults and with `start,early,hold,coarse,coarseLand`. `node tools/dev/browsers.mjs` does it.
+
+**The city works in all three, in every one of the 18 combinations.** No page error, no failed tile, no WebGL error, no lost context.
+
+- **Tiles**: the same ones drawn as in Chromium, the same land heights and the same vehicles, at three views by day and night.
+- **Picture**: WebKit's is Chromium's, almost to the pixel. Firefox's differs by more than 8 of 255 in at most 3.6% of pixels (Cape Byron by day, the edges of leaves; elsewhere 1.3% or less), and wide views by 1 or 2 of 255 all over. Not judged.
+- **Brotli**: tiles, heights and the JSON arrive as Brotli in all three.
+- **Workers**: all three workers run and decode tiles, squares, heights and `shapes.json`. Stopping a download that is no longer wanted works (108 to 617 in a flight on 4G), and what was stopped comes when wanted again.
+- **Files in another order**: with the near ground, trees and squares held back 1.5 s, the same tiles and land in all three.
+
+### Two faults, both in my files, both mended (1a814e9)
+
+- **`coarseLand` with `early` could build near tiles on coarse heights, for good.** Tiles were asked for before the page had begun to hold them back for their squares. Ground, roads and trees then stood wrong, in any browser, if the files came in an unlucky order: 4% of the pixels of Byron's opening by more than 8 of 255 as merged, 20% with `height4.bin` held back. In add76cd and merged since; the fifth piece's check happened on a lucky order. Mended, `--pictures` finds `none` and the five switches the same on Byron and Sydney, three views by day and night, and Byron's views are the same with each kind of file held back (`--late`).
+- **WebKit fetched the preloaded files twice**: `meta.json` by default, and with `start` the heights and the shore too. It uses a preload only if the page asks for the file in the same mode, and for these only `no-cors` was found to match. The preloads lost their `crossorigin` and the fetches say `no-cors`, which changes nothing else for the page's own files; each file now comes once in all three. Under `?perf=none` WebKit still fetches `meta.json` twice, as it did before.
+
+### For others
+
+- **Whoever owns `device.ts`** (the tiers): Safari says only "Apple GPU", so every Mac starts on medium there, this M1 Ultra too, where Chromium and Firefox start on high. The controller does raise it. Firefox says "Apple M1, or similar" for any newer Apple chip, which reads as high.
+- **P** (shaders): Firefox warns that some shaders pass values nothing reads, and that one attribute is bound but not in its shader. Harmless. three.js warns in all three that textures of render targets cannot be cloned with their uniforms; also harmless, and older than this work.
+- **`warm`, mine**: Firefox lacks `KHR_parallel_shader_compile`, so its programs do not compile side by side. It works, and the first view is whole 0.3 to 0.8 s later than in Chromium (full link). No fallback is needed.
+
+### Not known
+
+- Frame rates in WebKit. This build falls from 60 frames a second to 5 about 30 s after it starts, **on a bare WebGL page with none of our code as well**, so it says nothing about Safari.
+- Safari itself, any iPhone or iPad, Firefox on Windows or Android, touch, sound (birdsong was not played), and the live feeds, which are off here.
+
 ## Fifth piece, 24 December 2026: the land's heights in parts (`coarseLand`)
 
 `height.bin` (4.6 MB as Brotli) was the largest thing the first view waited for. `?perf=coarseLand`, **off by default**, waits for 0.42 MB of it instead, and works with or without the other switches. "Four" is `start,early,hold,coarse`.
