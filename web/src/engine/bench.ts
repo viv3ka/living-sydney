@@ -9,6 +9,7 @@
  *   ?bench=fleet:2000       that many simulated vehicles (500 unless given, 0 for none)
  *   ?bench=stops:3          that many views; stops:all for every one of them
  *   ?bench=hold:12          seconds measured at each stop (8 unless given)
+ *   ?bench=still          the camera does not circle at a stop
  *   ?bench=hour:20          the hour of day it stands at (10 unless given)
  *   ?bench=fleet:0,tier:low several at once
  *   ?bench=pictures         no flight: tools/dev/bench.mjs --pictures asks for each view's picture, every clock stopped (picture())
@@ -161,6 +162,7 @@ class Bench {
   /** As a message from the server would arrive, with all that it costs the page. */
   private feed(d: { now: number; up?: Entity[]; patch?: Partial<Entity>[]; env?: unknown[] }) { (this.live as any).delta(d, false); }
 
+  /** drawing frames back to back: the time between them says nothing of the display */ get flooding() { return this.phase === 'flat'; }
   // ---- hooks in Engine.frame, in their order
   frameStart() {
     if (this.probing) return; const now = performance.now(); if (this.phase !== 'done' && this.live) this.step(now); this.a = performance.now(); const o = this.n * COLS; if (this.n < MAX_ROWS) { this.rows[o + C.interval] = this.broken || !this.last ? 0 : this.a - this.last; this.rows[o + C.gpu] = -1; } this.last = this.a; this.broken = false; gpu.frame(this.n < MAX_ROWS ? this.n : -1, this.phase === 'hold' ? this.i : -1);
@@ -188,7 +190,7 @@ class Bench {
       if (!this.seen && city.pending === 0 && s > 0.1) { this.seen = true; this.waits[this.i] = r1(s); }
       if ((this.seen && city.stats().queue === 0 && (city as any).inflight === 0 && s > 1) || s > PATIENCE) { if (!this.seen) { this.waits[this.i] = null; this.notes.push(`${stop.name} was not complete after ${PATIENCE} s`); } go('hold'); }
     } else if (this.phase === 'hold') {
-      if (s < this.hold) { if (s > STILL) en.rig.snap({ az: stop.pose.az + (s - STILL) * TURN }); return; }
+      if (s < this.hold) { if (s > STILL && !this.opts.has('still')) en.rig.snap({ az: stop.pose.az + (s - STILL) * TURN }); return; }
       go('flat');
     } else if (this.phase === 'flat') {
       if ((this.flats[this.i]?.length ?? 0) < ROUNDS && s < 12) return; this.broken = true;
