@@ -108,10 +108,22 @@ One flight each, high tier, 1600x900 at 2x.
 | | `keepSamples` | scale 0.8 with 2 samples; 50.1, and 6.1 ms |
 | Sydney, script 2x slower, 3x from 45 s | `pace,steer,heat` | called hot; scale 0.9 at 49.5 s and 0.8 at 111.1; no late frames, 60.0 |
 | Byron, nothing slowed, camera swinging, 100 s | the same | never called hot; nothing given up |
-GPUTABLE
+
+**Trees.** No picture this Mac can draw was late enough to reach them, so `quality.mjs --gpu N` multiplies the GPU's measured time, and calls frames as late as that would make them. The saving of each step is
+the Mac's own. GPU milliseconds as the controller read them, opening view, before each step and after it:
+
+| city, GPU's figures | whole | pixels at 0.72 | trees at 24 px | trees at 40 px | then |
+|---|---|---|---|---|---|
+| Sydney, 2.5x | 31.8 | 28.5 | 25.5 | 24.7 | reach to 0.36 by 17.0 s, nothing after |
+| Byron, 2.5x | 24.0 | 19.5 | 17.0 | 16.5 | reach to 0.5 by 43.5 s, nothing after |
+| Sydney, 5x | 51.0 | 56.0 | 48.5 | 56.0 | reach to 0.36 by 11.3 s, the medium tier at 34.8 s, all of its own given up by 49.1 s |
+| Byron, 5x | 47.5 | 38.5 | 32.0 | 33.0 | reach to 0.36 by 16.3 s, nothing after |
+
+The first step to 24 px took 11 to 17% off, the second to 40 px 3% or nothing. One flight each, and Sydney's at 5x are too scattered to say how much any step saves.
+
 In simulation, five made-up phones warming over half an hour were late for 14, 34.5, 13.5, 0 and 30 s without the guard and 0 with it.
 
-`--pictures` finds the same pictures under `none` and `none,pace,steer,heat,keepSamples` in both cities, three views by day and by night.
+`--pictures` finds the same pictures under `none` and `none,pace,steer,heat,keepSamples` in both cities, three views by day and by night, with the tier held (merged build, `c2f5fb0`).
 
 ## What did not work
 
@@ -124,7 +136,8 @@ In simulation, five made-up phones warming over half an hour were late for 14, 3
 ## Not done or not known
 
 - A display over 60 Hz was only simulated, as was one of 30 or 50. No phone, Safari or Firefox: whether their fences read true is the first thing to see. The settings panel's line gives the rate and the last reason.
-- Tiers were not seen to change on a real page under `steer`, only in simulation.
+- **A fall of tier starts again with nothing given up.** At 5x in Sydney the frames went from 36 ms to 49.5 when the medium tier came in at full scale, and were back at 37.5 only 14 s later. There the tier gained nothing. Carrying over
+  what was given up would mend it; it is not done.
 - When neither ladder is enough and the CPU is the cause, frames stay late: nothing more is given up.
 - **The region lever is not live until `tiles.ts` has a field for it** (not Q's file). `engine.ts` leaves the lever out where `merged` is missing, and `region:2` then
   works as B left it. After `treeShade`: `merged = true;`. Before `const whole`: `if (!this.merged) this.region?.clear();`, and `REGION > 0 && this.merged ? this.squares(`.
