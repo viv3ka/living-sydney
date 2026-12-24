@@ -1,0 +1,188 @@
+# C. The frame's CPU time
+
+First hand-back, 24 December 2026, branch `claude/perf-cpu-dc5248`, on top of M's, L's, P's and B's first pieces. Measured on
+an Apple M1 Ultra (20 cores) in headed Chromium (Playwright's build 1228), 1600 by 900 at one device pixel a CSS pixel, the
+`high` tier held. Milliseconds are this Mac's. One table has the processor held to a quarter of its speed, the nearest thing
+here to a phone; nothing was measured on a phone.
+
+"Before" is `?perf=-fleetLean,-peopleLean,-labelsLean`, which keeps the other workstreams' pieces on; "after" is the defaults.
+Each cell gives before, then after, in milliseconds.
+
+## The benchmark's stops
+
+`node tools/dev/bench.mjs "…/?bench=stops:3,hold:4,tier:high,fleet:N" --dpr 1 --n 3`, before and after alternating, medians of
+three flights. CPU is all script in `Engine.frame`; the live part is the callbacks: sky, fleet, marks, labels.
+
+| city, vehicles | stop | CPU, median | CPU, 95th percentile | live part |
+|---|---|---|---|---|
+| Byron, 2,000 | Opening view | 3.1, 2.3 | 3.5, 2.6 | 1.2, 0.7 |
+| Byron, 2,000 | Cape Byron | 4.0, 2.7 | 4.7, 3.0 | 1.9, 0.8 |
+| Byron, 2,000 | Whole region | 7.3, 6.0 | 7.7, 6.3 | 2.2, 1.0 |
+| Byron, 2,000 | in flight | 3.8, 2.9 | 7.4, 6.0 | 1.7, 0.9 |
+| Sydney, 2,000 | Opening view | 7.2, 4.2 | 27.1, 20.4 | 3.8, 1.4 |
+| Sydney, 2,000 | Greater Sydney | 13.7, 10.3 | 23.6, 23.4 | 4.8, 2.2 |
+| Sydney, 2,000 | Fairy Bower Pool | 9.2, 3.7 | 13.3, 4.7 | 3.6, 1.3 |
+| Sydney, 2,000 | in flight | 12.1, 9.1 | 87.6, 24.4 | 4.4, 2.2 |
+| Sydney, 8,000 | Opening view | 17.6, 7.7 | 38.5, 26.1 | 14.1, 4.7 |
+| Sydney, 8,000 | Greater Sydney | 27.0, 14.0 | 40.3, 27.7 | 18.2, 6.9 |
+| Sydney, 8,000 | Fairy Bower Pool | 17.1, 6.5 | 20.4, 7.4 | 12.7, 4.1 |
+| Sydney, 8,000 | in flight | 25.3, 13.3 | 107.2, 28.7 | 14.8, 6.9 |
+
+While loading, up to the first complete view:
+
+| city, vehicles | longest task | main thread blocked |
+|---|---|---|
+| Byron, 2,000 | 236, 246 | 236, 238 |
+| Sydney, 2,000 | 654, 245 | 1,681, 288 |
+| Sydney, 8,000 | 627, 236 | 1,989, 331 |
+
+At Sydney's opening and "Greater Sydney" one frame in twenty still takes 20 ms or more after. That cost has not been traced.
+
+## The profile by section
+
+`tools/dev/cpu.mjs time` puts the benchmark's fleet, at any size, on a clock of its own and times each section. The views are the
+opening, "street" (420 m from the centre of the first of the city's `views`) and "city" (the second of them). The camera is still.
+One run of 90 frames a cell, with other sessions at work on the Mac; repeats moved a frame by 0.6 ms or so, 1.3 ms at 8,000
+vehicles, and Byron's street with 500 vehicles, slower after in every section, is such a run.
+
+Sydney:
+
+| view, vehicles | in view | frame | 95th percentile | fleet | tiles, trees | people | labels | shadow, reflection | main passes |
+|---|---|---|---|---|---|---|---|---|---|
+| opening, 500 | 33 | 4.7, 3.9 | 6.5, 4.9 | 1.17, 0.74 | 0.86, 0.94 | 0.19, 0.05 | 0.21, 0.10 | 0.67, 0.70 | 1.57, 1.29 |
+| opening, 2,000 | 98 | 7.1, 4.4 | 8.4, 5.4 | 3.94, 1.40 | 0.70, 0.72 | 0.43, 0.34 | 0.16, 0.07 | 0.31, 0.34 | 1.77, 1.63 |
+| opening, 8,000 | 346 | 16.8, 8.4 | 18.1, 9.0 | 13.43, 5.01 | 0.60, 0.72 | 0.13, 0.04 | 0.16, 0.07 | 0.31, 0.35 | 1.78, 1.66 |
+| street, 500 | 0 | 3.6, 2.6 | 7.4, 3.2 | 1.11, 0.35 | 0.62, 0.61 | 0.49, 0.36 | 0.69, 0.08 | 0.14, 0.18 | 1.38, 1.23 |
+| street, 2,000 | 9 | 6.1, 3.6 | 9.7, 4.0 | 3.58, 1.18 | 0.57, 0.58 | 0.17, 0.04 | 0.59, 0.11 | 0.18, 0.20 | 1.38, 1.27 |
+| street, 8,000 | 24 | 15.1, 6.8 | 18.5, 7.4 | 12.29, 4.12 | 0.50, 0.58 | 0.16, 0.03 | 0.58, 0.05 | 0.18, 0.21 | 1.49, 1.26 |
+| city, 500 | 115 | 3.8, 2.6 | 5.0, 2.9 | 1.23, 0.43 | 0.64, 0.56 | 0.18, 0.01 | 0.17, 0.05 | 0.14, 0.16 | 1.37, 1.23 |
+| city, 2,000 | 420 | 6.8, 3.9 | 7.8, 4.3 | 4.03, 1.46 | 0.60, 0.58 | 0.49, 0.30 | 0.18, 0.08 | 0.16, 0.17 | 1.44, 1.24 |
+| city, 8,000 | 1,656 | 18.3, 7.2 | 19.6, 7.7 | 15.21, 4.90 | 0.54, 0.57 | 0.18, 0.01 | 0.15, 0.04 | 0.19, 0.15 | 1.55, 1.06 |
+
+Byron:
+
+| view, vehicles | in view | frame | 95th percentile | fleet | tiles, trees | people | labels | shadow, reflection | main passes |
+|---|---|---|---|---|---|---|---|---|---|
+| opening, 500 | 79 | 2.9, 2.3 | 3.3, 2.8 | 0.57, 0.33 | 0.87, 0.84 | 0.17, 0.10 | 0.04, 0.02 | 0.37, 0.34 | 0.80, 0.64 |
+| opening, 2,000 | 310 | 3.9, 2.9 | 4.2, 3.6 | 1.83, 0.74 | 0.64, 0.86 | 0.07, 0.03 | 0.04, 0.02 | 0.15, 0.15 | 0.99, 0.96 |
+| opening, 8,000 | 962 | 9.9, 4.3 | 10.8, 4.8 | 7.73, 2.37 | 0.64, 0.72 | 0.08, 0.03 | 0.05, 0.01 | 0.15, 0.14 | 0.98, 0.78 |
+| street, 500 | 17 | 2.3, 3.1 | 3.6, 4.2 | 0.50, 0.30 | 0.59, 1.03 | 0.09, 0.05 | 0.20, 0.03 | 0.01, 0.02 | 0.94, 1.18 |
+| street, 2,000 | 27 | 3.9, 2.8 | 4.6, 5.4 | 1.97, 0.91 | 0.58, 0.86 | 0.10, 0.04 | 0.13, 0.12 | 0.02, 0.02 | 0.95, 0.97 |
+| street, 8,000 | 25 | 9.1, 4.1 | 10.2, 4.5 | 7.32, 2.37 | 0.54, 0.66 | 0.14, 0.10 | 0.12, 0.01 | 0.01, 0.02 | 0.86, 0.76 |
+| city, 500 | 59 | 3.3, 2.2 | 4.5, 2.7 | 0.66, 0.18 | 0.79, 0.67 | 0.15, 0.09 | 0.22, 0.03 | 0.17, 0.17 | 1.31, 1.03 |
+| city, 2,000 | 187 | 4.5, 3.0 | 5.3, 3.6 | 2.19, 0.73 | 0.67, 0.66 | 0.09, 0.04 | 0.14, 0.09 | 0.15, 0.18 | 1.13, 1.08 |
+| city, 8,000 | 379 | 9.6, 4.7 | 10.8, 5.2 | 7.40, 2.42 | 0.58, 0.67 | 0.07, 0.04 | 0.13, 0.02 | 0.15, 0.18 | 1.08, 1.11 |
+
+Sydney with the eye turning and drifting:
+
+| view, vehicles | in view | frame | 95th percentile | fleet | tiles, trees | people | labels | shadow, reflection | main passes |
+|---|---|---|---|---|---|---|---|---|---|
+| opening, 2,000 | 90 | 7.1, 5.8 | 9.8, 7.7 | 3.72, 2.44 | 1.10, 1.00 | 0.20, 0.05 | 0.27, 0.18 | 0.61, 0.66 | 1.41, 1.22 |
+| street, 2,000 | 9 | 6.2, 3.8 | 10.6, 5.2 | 3.59, 1.23 | 0.60, 0.60 | 0.25, 0.13 | 0.72, 0.12 | 0.19, 0.21 | 1.39, 1.29 |
+| city, 2,000 | 374 | 7.0, 4.1 | 8.1, 5.0 | 4.14, 1.73 | 0.63, 0.59 | 0.19, 0.01 | 0.25, 0.22 | 0.16, 0.18 | 1.38, 1.26 |
+
+Sydney with the processor at a quarter of its speed:
+
+| view, vehicles | in view | frame | 95th percentile | fleet | tiles, trees | people | labels | shadow, reflection | main passes |
+|---|---|---|---|---|---|---|---|---|---|
+| opening, 2,000 | 100 | 29.8, 24.6 | 37.7, 27.5 | 15.42, 9.53 | 3.26, 3.81 | 0.68, 0.31 | 0.91, 0.49 | 2.80, 3.26 | 6.41, 6.03 |
+| street, 2,000 | 9 | 31.3, 16.6 | 53.7, 19.2 | 17.72, 5.57 | 2.62, 2.52 | 0.78, 0.20 | 3.22, 0.32 | 0.90, 0.86 | 7.53, 5.87 |
+
+People, in Sydney:
+
+| | before | after |
+|---|---|---|
+| a new tile's nearest schools, mean and worst | 53 ms, 129 ms | 0.16 ms, 1.6 ms |
+| the same at quarter speed | 223 ms, 554 ms | 0.61 ms, 8.8 ms |
+| meshes three.js visits each frame, opening | 2,029 | 57 |
+| their draws, opening | 0.16 ms for 53 | 0.06 ms for 54 |
+
+## How the tool is used
+
+    LB_CHROMIUM=<path to a Chromium> node tools/dev/cpu.mjs time http://localhost:8824/ perf=none,defaults fleet=500,2000,8000
+    ... time ... move=1 | throttle=4 | city=byron (for a server started with CITY=byron)
+    ... prof ...                   V8's CPU profile and allocation sample as well, by function
+    ... diff ... perf=none,none,defaults views=opening     the picture; the second `none` is the control
+    ... entry ... fleet=2000 cull=8                        what fleetCull changes as vehicles come into view
+
+## What the audit had right and wrong
+
+- **The fleet was the largest cost, for a reason the audit missed.** A bus asks its line for the kerb lane at seven places every
+  frame. On ground not yet loaded the search finds nothing, keeps nothing, and is made again next frame. Over a whole city almost
+  every bus is on such ground. At 2,000 vehicles this search and what it calls were about three quarters of
+  the update.
+- **Batches re-uploaded every frame**: true, but small; only the vehicles in view are sent. The bytes were the trails, written
+  whole for every aircraft and ship in or out of view.
+- **People cost little to draw**: about 50 draws and 0.15 ms, not 32 a tile. Their cost was three.js visiting thousands of hidden
+  meshes, and the school search, which nobody had listed: every walking stream against every school in the city, once for each
+  tile that arrives.
+- **Labels**: writing transforms was the small part. At street level every placing (ten a second) walked 48,515 names and asked
+  the ground's height for each street name.
+
+## Switches
+
+| switch | default | same picture | what it does |
+|---|---|---|---|
+| `fleetLean` | on | yes | The same sums without the repeats: no lane search until ground loads, a line walked from where the vehicle was, a trail out of view not written |
+| `peopleLean` | on | yes | Tiles' data in shared textures, so no draw sets its uniforms again; three.js handed only the meshes being drawn; schools far from a tile passed over |
+| `labelsLean` | on | yes | Names passed over by zoom and distance from plain arrays; the panels looked up only when labels are placed; a transform written only when it changes |
+| `fleetCull:N` | 1 (off) | no, as below | A vehicle out of view is moved every Nth frame, by all the time since |
+| `fleetFar:N` | 1 (off) | no | A vehicle in view that moves under half a pixel in N frames is moved only that often |
+| `labelStep:N` | 0 (off) | no | A label moves only once it is N pixels out of place |
+| `labelShadow` | `full` | no | `one` gives labels a single soft shadow in place of three, `none` gives none |
+
+`hourIn` in `ui/dom.ts` has no switch: it keeps its answer for each minute, and the answer is only ever to the minute. It is in
+both columns of every table here. It took 0.24 ms a frame.
+
+### What `fleetCull` changes
+
+A vehicle is brought up to date in the frame it may come into view, so how far along its line it is comes out the same. How far
+through a turn or a lane change it is does not: those ease towards an aim that moves, and one step of eight frames lands
+elsewhere than eight steps of one. `cpu.mjs entry` ran two fleets of 2,000 side by side, one culled at 8, for 1,500 frames of a
+panning eye that cut to another view every 150. Of 107,772 vehicle positions drawn, 208 were more than a tenth of a pixel out and 58
+more than half a pixel; two fleets both unculled gave 68 and 16. The most was 1.8 pixels, a bus over 3 m from its place just after a cut. Buses
+were at most 7 m out and 11 degrees round, and settle within a second or two. It is off for that reason.
+
+At 8,000 vehicles it takes the fleet from 5.0 ms to 2.8 at Sydney's opening and from 4.9 to 3.5 at the city view; at 2,000, from
+1.4 to 1.0 and from 1.5 to 0.9.
+
+## The same picture
+
+- **Vehicles.** The transforms sent to the card, 2 and 20 seconds in, were compared before and after at the three views, with
+  8,000 vehicles in Sydney and 2,000 in Byron. The same vehicles and cars were drawn (2,566 at most) and none was apart by as
+  much as 0.0001 m.
+- **Labels.** The same labels in the same places at the three views in both cities.
+- **Pixels.** At both cities' street views and over Hyde Park no pixel differs. Elsewhere two runs of the old code differ from
+  each other, since tiles arrive in a different order, and before and after differ by a like amount.
+- **People.** In an earlier check, hiding them at three views chosen for people changed 2,000 to 4,800 pixels by more than 8 levels of
+  255, so the comparison does see them.
+- **Not covered**: playback, the underground view, the flow layer, and live feeds. Pictures were compared with the camera still.
+
+`tests/frame-cpu.test.ts` holds the line walking, the shared textures and the school search to the plain ways' answers.
+
+## Tried, and of little or no use
+
+- **A whole tile of people in one draw** when every cell is in view. No view tried had such a tile. Removed, so people take as
+  many draws as before; each costs about half.
+- **`fleetFar:4`**, beside `fleetCull:8`, saved a further 0.2 to 0.5 ms at 8,000 vehicles, and alters the picture.
+- `labelStep` and `labelShadow` have not been measured.
+
+## Cost
+
+People's shared textures come in pages of 10 MB, and the tile budget does not count a page's empty part. In Sydney 55 tiles took
+four pages, 40 MB, where their own textures took about 32 MB.
+
+## Outside these files
+
+Each is small, and draws the same picture.
+
+1. **`tiles.ts`**: hand three.js only the visible tile meshes, as `People.choose` does. It visits 1,350 to 1,750 a frame, most
+   hidden. `City.update` also allocates about 350 KB a frame, some of it from splitting tile keys.
+2. **`engine.ts` `mpp`** reads `clientHeight` each time it is asked, several times a frame. `resize` could keep it.
+3. **`lanes.ts` `LaneLine.look`** is where the lane search belongs fixed; `Fleet.lane` works round it.
+
+## Next here
+
+`Fleet.load` through L's `city.shapes()` once that branch is merged; `liftDecks` and the ship models while loading (133 ms and
+about 100 ms in L's profile); allocations in `World.update`, `Pools.update` and `sky()`; `NearTrees` where trees are dense and the
+eye moves (at the views above it took 0.01 ms).
