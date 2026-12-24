@@ -5,7 +5,7 @@ import { buildingMaterial, buildingProbe, buildingSel, depthMaterial } from './b
 import { markTall } from './tall.ts';
 import { waterMaterial, shore } from './water.ts';
 import { POOL_TILES, withoutStands } from './pools.ts';
-import { decodeHeight, type Sections } from './codec.ts';
+import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
 import { flag } from './flags.ts';
@@ -164,7 +164,7 @@ export class City {
   }
   /** Scene objects for a loaded tile, hidden until chosen. */
   private build(t: Tile, d: Decoded) {
-    const { head, s } = d; t.bytes = d.bytes;
+    const { head, s } = d; t.bytes = d.bytes; settle(head, s, t.cx, t.cz, this.heightData, this.meta);
     const add = (o: THREE.Mesh, order: number, cast = false) => {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);

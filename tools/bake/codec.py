@@ -1,7 +1,7 @@
 """Tile codec LBT2: per-component delta + zigzag + byte planes, then gzip. Same section sizes as raw, decoded in place by the client.
 Run directly to convert a city baked with the old raw format:  codec.py web/public/<id>/city"""
 import struct, json, gzip, zlib, glob, hashlib, os, numpy as np
-import weld
+import weld, slim
 def enc(a):
     if a.dtype.kind == 'i' and a.dtype.itemsize == 2:
         a = a.reshape(len(a), -1) if a.ndim > 1 else a.reshape(-1, 1); out = []
@@ -36,7 +36,7 @@ def structure(b):
     lays its routes on them before it packs the tiles, and shapes.py run on a finished city finds them packed."""
     if b[:4] == b'LBT1':
         s = raw(b)[1]; return (s['sp'].astype('i4'), s['si'].astype('i8').reshape(-1, 3)) if 'sp' in s and 'si' in s else None
-    if b[:4] != b'LBT2': raise ValueError(f'not a tile: {b[:4]}')
+    if b[:4] not in (b'LBT2', b'LBT3'): raise ValueError(f'not a tile: {b[:4]}')   # LBT3 (slim.py) keeps its bridges as LBT2 does
     k = int.from_bytes(b[4:8], 'little'); s = json.loads(b[8:8 + k])['s']; o = 8 + k
     if 'sp' not in s or 'si' not in s: return None
     def z(off, cnt, w): v = sum(np.frombuffer(b, 'u1', cnt, o + off + q * cnt).astype('i8') << (8 * q) for q in range(w)); return np.cumsum((v >> 1) ^ -(v & 1))
@@ -44,9 +44,10 @@ def structure(b):
     off, cnt, t, _ = s['si']; w = int(t[1]); return p, (z(off, cnt, w) & ((1 << (8 * w)) - 1)).reshape(-1, 3)
 def convert(f):
     b = gzip.open(f).read()
-    if b[:4] == b'LBT2': return 0
-    h, s = raw(b)
-    if os.path.basename(os.path.dirname(f)) in weld.KINDS: s = weld.secs(s)   # buildings: each vertex once
+    if b[:4] in (b'LBT2', b'LBT3'): return 0
+    h, s = raw(b); d = os.path.dirname(f); k = os.path.basename(d); L = slim.land(os.path.dirname(d)) if k in slim.KINDS else None
+    if L: slim.pack(f[:-3], h, s, L); return 1   # ground and trees: what the page can work out left out
+    if k in weld.KINDS: s = weld.secs(s)   # buildings: each vertex once
     write(f[:-3], h, s); return 1
 def seal(C):
     """Gives a packed city its version, from what its files hold, and the zipped forms of its JSON."""
