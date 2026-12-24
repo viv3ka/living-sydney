@@ -15,10 +15,8 @@ import { h } from './ui/dom.ts';
 export const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
 export const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
 prog('Laying out the streets', 0.06);
-/** The entry holds what the first frame needs: the engine, and the asking for files. The vehicles, the marks, the weather and the whole of the interface are in city.ts, fetched at the same time and
- *  run once this has run; off, nothing starts until those are in too, as when they were one file. */
-const SPLIT = flag('split', false, 'the engine started before the interface and the live things have loaded'), others = () => import('./parts.ts');
-if (SPLIT) void others(); else await others();
+// city.ts's own modules first: the engine starts once they are in. Starting it before them was tried and gained nothing (docs/performance/L-loading.md, fourth piece)
+await import('./parts.ts');
 /** Shown when the city cannot run here: the city at dusk, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
   const f = h('div', { class: 'fall' }, h('img', { src: 'media/poster.jpg', alt: `${CITY.name} at dusk` }), h('div', {}, h('h1', {}, CITY.name), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
