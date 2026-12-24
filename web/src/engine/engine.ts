@@ -10,7 +10,8 @@ import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 import type { MaskList } from './select.ts';
 import { BENCH, gpuScope } from './bench.ts';
 import { FLAGS, flag } from './flags.ts';
-import { Meter, Refresh, Share, Steer, rungs, type Act } from './pace.ts';
+import { Heat, Loop, Meter, Refresh, Share, Steer, rungs, type Act } from './pace.ts';
+import { REGION, Region } from './region.ts';
 
 /** whether the shaders were built to read as many shadow taps as they are told */ const SHADOW_BY_TIER = Number(FLAGS.get('shadowTaps')?.value) === 0;
 
@@ -46,22 +47,23 @@ export class Engine {
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); if (this.depthShadow) this.dropColour(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }
   /** Take the colour texture three gives every target off the one that is bound, and free it: the fragments still run where they discard, and write depth alone. */
   private dropColour(rt: THREE.WebGLRenderTarget) { const gl = this.r.getContext() as WebGL2RenderingContext; gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture((this.r.properties.get(rt.texture) as any).__webglTexture); }
-  setQuality(q: Tier | 'auto') { this.msaa = this.msaa0; this.steerAt = ''; if (this.steer) this.steer.ceiling = 3; this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
+  setQuality(q: Tier | 'auto') { this.msaa = this.msaa0; if (this.tree0) { [this.city.treePx, this.city.treeShade] = this.tree0; if ('merged' in this.city) (this.city as any).merged = true; } this.steerAt = ''; if (this.steer) this.steer.ceiling = 3; this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
   private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; U.uShadowTaps.value = c.taps; this.city.quality = c.city; this.city.budget = c.budget; if (this.sRT?.width !== c.shadow) this.setShadow(c.shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
   /** the clouds' shadow pattern, for ?perf=cloudTile */ private cloudTile() { U.uCloudTile.value ??= makeCloudTile(this.r).texture; }
   private msaa: number = flag<number>('msaa', -1, 'samples a pixel in the scene: 0, 2 or 4; -1 for the tier’s own (high and medium 4, or 2 above 3.3 million pixels; low 2; mini 0)');
   private maxPx: number = flag<number>('maxPx', 0, 'millions of pixels the scene is drawn at before it is enlarged to the display, such as 1.5; 0 for the tier’s own (high 4.2, medium 3, low 2.1, mini 1.5)');
+  private keepSamples = flag('keepSamples', false, 'samples a pixel chosen by the tier’s full size, so that a fall in scale does not raise them from 2 to 4 and add work');
   private sizeAt = '';
   /** overrides the tier's pixel budget, for stills */ pxBudget: number | null = null;
   /** The canvas always matches the display. The scene renders inside a pixel budget and is sharpened up to it. */
   resize() {
     const p = this.canvas.parentElement!, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight), c = SETTINGS[this.tier], dpr = Math.min(devicePixelRatio, c.dpr);
     const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? (this.maxPx > 0 ? this.maxPx * 1e6 : c.maxPx)) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
-    this.post.samples = this.msaa >= 0 ? this.msaa : c.samples > 2 && iw * ih > 3.3e6 ? 2 : c.samples; /* dense displays need less multisampling */ treeUniforms.uA2C.value = this.post.samples ? 1 : 0; const at = `${w},${h},${dpr}`; if (!this.post.keepSize || at !== this.sizeAt) { this.sizeAt = at; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); } this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
+    this.post.samples = this.msaa >= 0 ? this.msaa : c.samples > 2 && (iw * ih) / (this.keepSamples ? this.scale ** 2 : 1) > 3.3e6 ? 2 : c.samples; /* dense displays need less multisampling */ treeUniforms.uA2C.value = this.post.samples ? 1 : 0; const at = `${w},${h},${dpr}`; if (!this.post.keepSize || at !== this.sizeAt) { this.sizeAt = at; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); } this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
     U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture; this.post.css = ih / h; this.cssH = this.canvas.clientHeight;
   }
   /** One line for the settings panel and bug reports. */
-  diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps${this.paced ? ` · ${this.refresh.hz} Hz${this.every > 1 ? `, every ${this.every}` : ''}` : ''}${this.steer?.why ? ` · ${this.steer.why}` : ''}${this.cloudDiag?.() ?? ''}`; }
+  diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps${this.paced ? ` · ${this.refresh.hz} Hz${this.every > 1 ? `, every ${this.every}` : ''}` : ''}${this.steer?.why ? ` · ${this.steer.why}` : ''}${this.guard ? ` · ${this.heat.hot ? 'hot' : 'cool'}, ${this.heat.slower.toFixed(2)}` : ''}${this.cloudDiag?.() ?? ''}`; }
   /** a clause for diag() from the volumetric clouds, while they are on */
   cloudDiag: (() => string) | null = null;
   /** the canvas's height in CSS pixels, kept by resize(): asked for by several things each frame, and reading it can make the page lay itself out */ private cssH = 0;
@@ -122,7 +124,8 @@ export class Engine {
   manual = false;
   /** pacing and quality by measurement (pace.ts, docs/performance/Q-quality.md); each off leaves the loop and `adapt` as they were */
   private paceBy = flag('pace', 'off', 'frames paced by the display’s own refresh rate, not 60 Hz; on 90 Hz and more every second refresh before any picture is given up; pace:60 for no more than 60 a second', 'off');
-  private steering = flag('steer', false, 'what is given up chosen by measured CPU and GPU time: samples, shadow reads (with shadowTaps:0) and pixels for the GPU, the detailed city’s reach for the CPU, nothing for neither');
+  private steering = flag('steer', false, 'what is given up chosen by measured CPU and GPU time: samples, shadow reads (with shadowTaps:0) and pixels for the GPU, the detailed city’s reach for the CPU, nothing for neither; the region’s merged level (with region:2) for either, and trees in the far form once pixels are not enough');
+  private guard = flag('heat', false, 'with steer: a device found to be slowing with heat is held to three quarters of its budget and to 60 frames a second, before frames turn late') && this.steering; private heat = new Heat(); private loop = new Loop(); private loopAt = 0; private gpuN = 0;
   private rest = ((n) => (n > 0 ? Math.max(10, n) : 0))(flag<number>('rest', 0, 'frames a second, 10 or more, while the camera is still and nothing moves a pixel between two of them; 0 for no limit'));
   private paced = this.paceBy !== 'off' && this.paceBy !== 'false'; private meter: Meter | null = null; private refresh = new Refresh(); private share: Share | null = null; private steer: Steer | null = null; private steerAt = ''; private viewN = 0; private viewM = new THREE.Matrix4(); private restM = new THREE.Matrix4(); private stirred = 0;
   /** the display's rate as measured, how many refreshes a frame is given, and frames drawn since the start */ get hz() { return this.refresh.hz; } get every() { return this.share?.n ?? 1; } drawn = 0; resting = false;
@@ -138,7 +141,8 @@ export class Engine {
     if (this.paced || this.steering) this.meter = new Meter(this.r.getContext() as WebGL2RenderingContext); if (this.paced) this.share = new Share(Number(this.paceBy) || 0);
     if (this.rest) for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'resize'] as const) addEventListener(e, () => { this.stirred = performance.now(); }, { capture: true, passive: true });
     let last = performance.now(), acc = 0, n = 0, called = 0, count = 0, eased = false; const loop = () => {
-      requestAnimationFrame(loop); if (document.hidden || this.manual || BENCH?.flooding) { last = performance.now(); acc = n = called = 0; return; } const now = performance.now();
+      requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = called = 0; return; } const now = performance.now();
+      if (BENCH?.flooding) { const dt = Math.min(0.1, (now - last) / 1000); last = now; acc = n = called = 0; this.frame(dt, now); return; } /* the benchmark's frames back to back: drawn, or its stop never ends, but kept from the controller */
       if (this.meter) { if (called) this.refresh.add(now - called, this.meter.gpu === null ? null : Math.max(this.meter.cpu, this.meter.gpu)); called = now; }
       // a frame left out: this refresh is not the one it is due at, or the picture is at rest and its next is not due yet
       count++; if (this.share && count % this.share.n) return;
@@ -171,20 +175,27 @@ export class Engine {
   private measured(now: number, eased: boolean): boolean {
     const m = this.meter!, v = this.rig.cam.matrixWorld; if (!this.viewM.equals(v)) { this.viewM.copy(v); this.viewN++; }
     if (now < this.settle || this.city.pending > 6) { m.clear(); return true; } const busy = this.frameMs > this.budget() * 1.15; if (now - m.at > (busy || m.gpu === null ? 400 : 1900)) m.ask(now);
-    const gap = eased ? this.budget() : this.frameMs; if (this.share?.step(now, this.refresh.hz, gap, m.cpu, m.gpu)) { m.clear(); this.settle = now + 1000; return true; }
+    const gap = eased ? this.budget() : this.frameMs; if (this.share?.step(now, this.refresh.hz, gap, m.cpu, m.gpu, this.heat.hot)) { m.clear(); this.settle = now + 1000; return true; }
     if (!this.auto || !this.steering) return false;
-    const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier), own = this.fullSize(), key = `${this.tier},${own}`; if (!this.steer) this.steer = new Steer([], 1);
-    if (key !== this.steerAt) { this.steerAt = key; const s = this.msaa0 >= 0 ? this.msaa0 : c.samples > 2 && own > 3.3e6 ? 2 : c.samples; this.steer.reset(rungs(c.minScale, s, SHADOW_BY_TIER ? c.taps : 0), i + 1); this.give(); return true; }
-    const act = this.steer.step(now, { frame: gap, cpu: m.cpu, gpu: m.gpu, tail: m.tail, budget: this.budget(), view: this.viewN, tier: i }); if (act) this.do(act, now, i); return true;
+    const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier), own = this.fullSize(), key = `${this.tier},${own}`; if (!this.steer) this.steer = new Steer([], { region: 0, trees: 0, reach: 0 });
+    if (key !== this.steerAt) { this.steerAt = key; const s = this.msaa0 >= 0 ? this.msaa0 : c.samples > 2 && own > 3.3e6 ? 2 : c.samples; this.steer.reset(rungs(c.minScale, s, SHADOW_BY_TIER ? c.taps : 0), { region: REGION > 0 && 'merged' in this.city && this.city.meta?.tiles.r?.length ? 1 : 0, trees: 2, reach: i }); this.give(); return true; }
+    if (this.guard) this.feel(now, m); const q = this.rig.pose.dist, wide = 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360);
+    const act = this.steer.step(now, { far: REGION > 0 && q * 1.4 > Region.from(wide), leafy: q < (2700 * this.city.quality) / wide, hot: this.heat.hot, frame: gap, cpu: m.cpu, gpu: m.gpu, tail: m.tail, budget: this.budget(), view: this.viewN, tier: i }); if (act) this.do(act, now, i); return true;
   }
-  private msaa0 = this.msaa;
+  /** Give the heat guard its readings: the GPU's, for one view at one quality, and the loop's, once a second and only where the frame leaves room for it. */
+  private feel(now: number, m: Meter) {
+    if (m.gpu !== null && m.sampled !== this.gpuN) { this.gpuN = m.sampled; this.heat.add('gpu', `${this.viewN},${this.tier},${Object.values(this.steer!.at)},${this.every}`, m.gpu); }
+    if (now - this.loopAt > 950 && m.cpu < this.budget() * 0.6) { this.loopAt = now; const ms = this.loop.time(); if (ms !== null) this.heat.add('cpu', String(Math.round((m.cpu / this.budget()) * 5)), ms); } this.heat.step(now);
+  }
+  private msaa0 = this.msaa; private tree0: [number, boolean] | null = null;
   /** pixels the scene has with nothing given up */ private fullSize() { const p = this.post, c = SETTINGS[this.tier]; return Math.round(Math.min(p.ow * p.oh, this.pxBudget ?? (this.maxPx > 0 ? this.maxPx * 1e6 : c.maxPx))); }
   private do(act: NonNullable<Act>, now: number, i: number) {
     this.meter!.clear(); if (act === 'tier up' || act === 'tier down') { this.apply(TIERS[i + (act === 'tier up' ? 1 : -1)]); return; } this.settle = now + 1500; this.give();
   }
   /** Put into effect what the controller has given up. */
   private give() {
-    const s = this.steer!, r = s.ladder[s.rung], i = TIERS.indexOf(this.tier), c = SETTINGS[this.tier], far = SETTINGS[TIERS[Math.max(0, i - s.reach)]];
+    const s = this.steer!, r = s.ladder[s.at.rung], i = TIERS.indexOf(this.tier), c = SETTINGS[this.tier], far = SETTINGS[TIERS[Math.max(0, i - s.at.reach)]];
+    const C = this.city, k = s.at.trees; this.tree0 ??= [C.treePx, C.treeShade]; C.treePx = k ? Math.max(this.tree0[0], k > 1 ? 40 : 24) : this.tree0[0]; C.treeShade = k > 0 || this.tree0[1]; if ('merged' in C) C.merged = !s.most.region || s.at.region > 0; this.sDirty = true;
     this.city.quality = far.city; this.post.reflOn = c.refl && far.refl; U.uShadowTaps.value = r.taps ? Math.min(r.taps, c.taps) : c.taps; this.msaa = r.samples ?? this.msaa0; this.scale = r.scale; this.resize();
   }
 }
