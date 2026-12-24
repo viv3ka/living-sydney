@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import type { EdgeLook } from './modes.ts';
 import { SU } from './select.ts';
 import { flag } from './flags.ts';
@@ -48,7 +49,7 @@ class Cover {
  * HDR pipeline. The scene renders at an internal resolution; grading happens there; a final pass resamples to the
  * display's full resolution with contrast-adaptive sharpening, so a large window costs sharpness gracefully instead of detail.
  *
- *   scene (HDR, MSAA) → AO → [selection mask → its blurs] → bloom pyramid → grade (AO, focus, bloom, glow, AgX, ink) → [edges] → sharpen + upscale → canvas
+ *   scene (HDR, MSAA) → AO → [selection mask → its blurs] → bloom pyramid → grade (AO, focus, bloom, glow, AgX, ink) → [edges] → [FXAA] → sharpen + upscale → canvas
  *
  * The selection stage runs only while something is selected (select.ts). The selected thing's whole shape is drawn alone into
  * a mask with how near it is, and blurred twice at lower resolution: narrowly, for a band about its outline, and widely, for a
@@ -70,6 +71,10 @@ export class Post {
   clouds: { draw(cam: THREE.PerspectiveCamera, rt: THREE.WebGLRenderTarget): boolean } | null = null;
   aoOn = true; bloomOn = true; reflOn = true; dof = 1; dofMax = 1; samples = 4; sharp = 0.5; w = 1; h = 1; ow = 1; oh = 1;
 
+  aoTaps = Math.min(16, Math.max(2, Math.round(flag<number>('aoTaps', 10, 'depths looked at about each point for ambient occlusion, 2 to 16'))));
+  aoRes: number = flag<number>('aoRes', 2, 'ambient occlusion traced at the picture’s size divided by 2 or 4; at 4, spread to half size again along depth') >= 3 ? 4 : 2;
+  fxaa: boolean = flag<boolean>('fxaa', false, 'edges smoothed in the finished picture (FXAA); with msaa:0, in place of multisampling');
+  private aa: THREE.WebGLRenderTarget | null = null; private mFxaa = this.mat(FXAAShader.fragmentShader, { tDiffuse: null, resolution: new THREE.Vector2() });
   private mDown = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 vUv;
     void main(){ vec3 c=vec3(0.); float w=0.;
       for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ vec3 s=texture2D(t,vUv+vec2(x,y)*px).rgb; float k=(x==0?2.:1.)*(y==0?2.:1.);
@@ -78,20 +83,29 @@ export class Post {
   private mUp = this.mat(/* glsl */ `uniform sampler2D t,b; uniform vec2 px; varying vec2 vUv;
     void main(){ vec3 c=vec3(0.); float w=0.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float k=(x==0?2.:1.)*(y==0?2.:1.); c+=texture2D(t,vUv+vec2(x,y)*px).rgb*k; w+=k; }
       gl_FragColor=vec4(texture2D(b,vUv).rgb+c/w,1.); }`, { t: null, b: null, px: new THREE.Vector2() });
-  private mAo = this.mat(/* glsl */ `precision highp float; uniform highp sampler2D d; uniform vec2 px; uniform mat4 ip; uniform float rad; varying vec2 vUv;
+  private mAo = this.mat(/* glsl */ `
+    #define AO_TAPS ${this.aoTaps}
+    precision highp float; uniform highp sampler2D d; uniform vec2 px; uniform mat4 ip; uniform float rad; varying vec2 vUv;
     vec3 vp(vec2 u){ u=(floor(u/px+.25)+.5)*px; float z=texture2D(d,u).r; vec4 p=ip*vec4(vec3(u,z)*2.-1.,1.); return p.xyz/p.w; }
     void main(){ float z=texture2D(d,vUv).r; if(z>=.99999){ gl_FragColor=vec4(1.); return; }
       vec3 P=vp(vUv), r=vp(vUv+vec2(px.x,0.))-P, l=P-vp(vUv-vec2(px.x,0.)), u=vp(vUv+vec2(0.,px.y))-P, b=P-vp(vUv-vec2(0.,px.y));
       vec3 N=normalize(cross(abs(r.z)<abs(l.z)?r:l, abs(u.z)<abs(b.z)?u:b));
       float a=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283, occ=0., sr=clamp(rad/(-P.z)*.9/px.y,3.,64.);
-      for(int i=0;i<10;i++){ float t=(float(i)+.5)/10., an=a+float(i)*2.39996; vec3 v=vp(vUv+vec2(cos(an),sin(an))*sr*sqrt(t)*px)-P; float L=length(v);
+      for(int i=0;i<AO_TAPS;i++){ float t=(float(i)+.5)/float(AO_TAPS), an=a+float(i)*2.39996; vec3 v=vp(vUv+vec2(cos(an),sin(an))*sr*sqrt(t)*px)-P; float L=length(v);
         occ+=max(0.,dot(N,v/max(L,1e-3))-.07)*smoothstep(1.,0.,L/(rad*2.4)); }
-      gl_FragColor=vec4(vec3(clamp(1.-occ/10.*2.6,0.,1.)),1.); }`, { d: null, px: new THREE.Vector2(), ip: new THREE.Matrix4(), rad: 20 });
+      gl_FragColor=vec4(vec3(clamp(1.-occ/float(AO_TAPS)*2.6,0.,1.)),1.); }`, { d: null, px: new THREE.Vector2(), ip: new THREE.Matrix4(), rad: 20 });
   private mBlur = this.mat(/* glsl */ `uniform sampler2D t; uniform highp sampler2D d; uniform vec2 px; uniform float near,far; varying vec2 vUv;
     float lz(float z){ return near*far/(far-z*(far-near)); }
     void main(){ float c=0.,w=0.,z0=lz(texture2D(d,vUv+px*.12).r);
       for(int x=-2;x<=1;x++) for(int y=-2;y<=1;y++){ vec2 u=vUv+(vec2(x,y)+.5)*px; float k=exp(-abs(lz(texture2D(d,u+px*.12).r)-z0)/(z0*.006)); c+=texture2D(t,u).r*k; w+=k; }
       gl_FragColor=vec4(vec3(c/max(w,1e-4)),1.); }`, { t: null, d: null, px: new THREE.Vector2(), near: 1, far: 2 });
+  /** in place of mBlur where the occlusion was traced at a quarter: the sixteen traced points about this one, by nearness and by
+   *  how close their depth is to its own; the small constant keeps a point none of them matches from going dark */
+  private mSpread = this.mat(/* glsl */ `uniform sampler2D t; uniform highp sampler2D d; uniform vec2 ap,px; uniform float near,far; varying vec2 vUv;
+    float lz(float z){ return near*far/(far-z*(far-near)); }
+    void main(){ float c=0.,w=0.,z0=lz(texture2D(d,vUv+px*.24).r); vec2 g=vUv/ap-.5, b=floor(g), f=g-b;
+      for(int x=-1;x<=2;x++) for(int y=-1;y<=2;y++){ vec2 at=vec2(x,y), u=(b+at+.5)*ap, n=1.-abs(at-f)*.5; float k=n.x*n.y*(exp(-abs(lz(texture2D(d,u+px*.24).r)-z0)/(z0*.006))+1e-3); c+=texture2D(t,u).r*k; w+=k; }
+      gl_FragColor=vec4(vec3(c/max(w,1e-6)),1.); }`, { t: null, d: null, ap: new THREE.Vector2(), px: new THREE.Vector2(), near: 1, far: 2 });
   private mGrade = this.mat(/* glsl */ `precision highp float; uniform sampler2D t,a,b,m1,m2,sn,sw; uniform highp sampler2D d; uniform vec2 px; uniform float bloom,aoK,night,soft,dof,time,expo,near,far,foc,flash,sel,bandPx,haloPx,clouded; varying vec2 vUv;
     float lz(float z){ return near*far/(far-z*(far-near)); }
     vec3 agx(vec3 v){
@@ -142,17 +156,17 @@ export class Post {
   bloomLevels = Math.min(6, Math.max(2, Math.round(flag<number>('bloomLevels', 6, 'how many times the picture is halved for its glow, 2 to 6; two passes each, less one'))));
   invalidate = flag('invalidate', false, 'tells the GPU which targets need not be kept or fetched back: multisampled depth once resolved, the reflection’s depth, and what a full-screen pass is about to cover');
   skipZero = flag('skipZero', true, 'bloom passes left out where their result is multiplied by zero'); keepSize = flag('keepSize', true, 'targets and canvas kept when a resize changes nothing'); private cover: Cover; private made = ''; private levels = 6;
-  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.mBlur, this.mGrade, this.mFinal]) this.cover.prepare(m); }
+  constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.aoRes > 2 ? this.mSpread : this.mBlur, this.mGrade, ...(this.fxaa ? [this.mFxaa] : []), this.mFinal]) this.cover.prepare(m); }
   private mat(fs: string, u: Record<string, any>) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false }); }
 
   /** w,h: internal render size · ow,oh: canvas size */
   size(w: number, h: number, ow: number, oh: number) {
-    const key = [w, h, ow, oh, this.samples].join(); if (this.keepSize && key === this.made) return; this.made = key;
-    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.dropSel();
+    const key = [w, h, ow, oh, this.samples, this.aoRes].join(); if (this.keepSize && key === this.made) return; this.made = key;
+    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, this.aa, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.aa = null; this.dropSel();
     const mk = (a: number, b: number, extra: any = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
     this.rt = mk(w, h, { depthBuffer: true, samples: this.samples, storeMultisampledDepthBuffer: !this.invalidate }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
-    this.ao = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
+    this.ao = mk(w / this.aoRes, h / this.aoRes, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
     this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.levels = i + 1; if (i >= this.bloomLevels) continue; this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
   }
   private dRT: THREE.WebGLRenderTarget | null = null; private dBuf = new Float32Array(4);
@@ -220,7 +234,8 @@ export class Post {
     const selOn = this.sel > 0 && !!o.mask; if (selOn) this.drawSel(cam, o.mask!); else if (this.selOn) this.dropSel(); this.selOn = selOn;
     if (this.aoOn) {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
-      u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2);
+      if (this.aoRes > 2) { u = this.mSpread.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.ap.value.set(1 / this.ao.width, 1 / this.ao.height); u.px.value.set(1 / this.w, 1 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mSpread, this.ao2); }
+      else { u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2); }
     }
     const bloomK = this.bloomOn ? (0.012 + 0.03 * o.night) * (this.levels / this.mips.length) : 0, /* each level adds the same light, so fewer are weighted up to add as much in all */ none = this.skipZero && bloomK === 0, downs = none ? (this.dof * this.dofMax > 0 ? 2 : 0) : this.mips.length; /* depth of field reads the first two of the bloom's levels */
     let src: THREE.WebGLRenderTarget = this.rt;
@@ -232,6 +247,7 @@ export class Post {
     u.sel.value = selOn ? this.sel : 0; u.px.value.set(1 / this.w, 1 / this.h); u.bandPx.value = 2.6 * this.css + 2; u.haloPx.value = 33 * this.css; u.sn.value = selOn ? this.sh[2].texture : null; u.sw.value = selOn ? this.sq[0].texture : null;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
+    if (this.fxaa) { this.aa ??= new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.UnsignedByteType, depthBuffer: false }); const x = this.mFxaa.uniforms; x.tDiffuse.value = out.texture; x.resolution.value.set(1 / this.w, 1 / this.h); this.pass(this.mFxaa, this.aa); out = this.aa; }
     const f = this.mFinal.uniforms; f.t.value = out.texture; f.px.value.set(1 / this.w, 1 / this.h); f.sharp.value = this.sharp; this.pass(this.mFinal, null);
   }
 }
