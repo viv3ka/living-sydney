@@ -6,7 +6,7 @@ high. Four other sessions were working on the machine (load 20 to 29), so its mi
 Boxes: Byron Bay town (-28.68,153.57,-28.61,153.65) and central Sydney (-33.90,151.17,-33.83,151.25). Whole cities: Sydney
 37b4dc7c9f, and Byron as the orchestrator baked it on 24 December.
 
-## Result
+## First hand-back: buildings
 
 Every building tile (`b`, `m`, `l`) now has each vertex once (`tools/bake/weld.py`, run by `codec.py` as it packs a city). The
 picture is the same to the pixel. Over the three kinds together:
@@ -110,6 +110,81 @@ it would break the same ties; its effect on speed was not measured.
 - Byron differs from Sydney: whole, its ground is 74.8 MB on disk, its trees 35.1 and all its buildings 13.0. Items 2 and 3
   matter more there than this one.
 
+## Second hand-back: ground and trees in tile version LBT3
+
+`tools/bake/slim.py` packs ground (`g`), far ground (`f`) and tree (`t`) tiles as LBT3, which the page tells from LBT2 by the first four
+bytes. It leaves out what the page can work out:
+
+- **Heights.** The bake rounds its height grid to sixteenths of a metre and lays the land, the overlays and the trees on it, and the page has
+  that grid from `height.bin`. A cell is 500 sixteenths across, so the drawn ground can be worked out in whole numbers, the same in
+  Python and on the page. Tiles hold the difference: none for all but 50 of 540,832 overlay vertices in a twelfth of Byron.
+- **The land's repeated corners.** Its cells each had corners of their own, 71% of its vertices in that sample. They are joined, and the land's cells
+  put in a regular order. Joining alone made the ground's files larger; joining and ordering make them much smaller.
+- **The random order of trees.** Trees are held in strips 16 m deep, west to east, each with its place in the old order.
+
+| Bytes on disk, MB | ground | far ground | trees | the three |
+|---|---|---|---|---|
+| Byron, whole | 74.8 → 38.7 (−48%) | 7.4 → 4.4 | 35.1 → 27.2 (−22%) | 117.3 → 70.3 (−40%) |
+| Byron, `shuffle` | the same | the same | 35.1 → 17.9 (−49%) | 117.3 → 61.0 (−48%) |
+| Sydney, whole, `shuffle` | 257.0 → 189.7 (−26%) | 24.3 → 17.9 | 144.9 → 74.6 (−49%) | 426.2 → 282.3 (−34%) |
+
+| Ground and far ground | decoded, and held by the GPU | vertices | vertices shaded |
+|---|---|---|---|
+| Byron, whole | 473.6 → 287.4 MB (−39%) | 29.2 → 13.7 M (−53%) | 30.9 → 16.3 M (−47%) |
+| Sydney, whole | 1,152.7 → 962.8 MB (−16%) | 66.2 → 50.4 M (−24%) | 72.8 → 58.1 M (−20%) |
+
+**`shuffle` is an option and changes the picture.** It drops the trees' old places too, and the page shuffles them itself. The trees are the same, but where the page
+draws only the first part of a tile's trees it draws other ones: up to 555,000 of 1.44 million pixels differ in Byron's opening view, none at
+Luna Park, where all are drawn. No order that packs can keep the old sample without saying what it was, which is what the
+default pays 9.3 MB for in Byron. The new samples are as even: over 184 Byron tiles the unevenness of the first 22% and 50% is
+0.93 and 0.91, against 0.96 and 0.97 for the old order, where pure chance is 1. Half the bytes was the aim, and only this reaches it. Hers to judge.
+
+Commands, on a packed city, in place (`shuffle` can also be given later, to a city already converted without it):
+
+```
+.geo/venv/bin/python tools/bake/slim.py web/public/byron/city
+.geo/venv/bin/python tools/bake/slim.py web/public/byron/city shuffle
+```
+
+Byron took 9 seconds and Sydney 26. A bake does the first by itself, and the second with `BAKE_SHUFFLE=1`. **The page must be deployed before or with the tiles:** an
+older page refuses LBT3 tiles, so a page left open from before shows no ground or trees in tiles it loads after the change, until it is reloaded.
+
+### Proof
+
+- The converter reads every tile back and compares it with what it was before it keeps it.
+- `tools/bake/same_tiles.ts` reads both cities with the page's own decoder: 0 of 15,891 tiles differ in Byron by default, 0 of 15,891 with
+  `shuffle` and 0 of 18,119 in Sydney with `shuffle`, its trees and the land's triangles compared as sets.
+- Pictures (`same_picture.mjs`, which now exchanges every kind of tile), by default, both boxes, 16 views by day and night. With ground alone and no trees, 31 of
+  32 are the same to the pixel and one has 1 pixel, as has its control. With everything exchanged, the rest are the same but for Byron's
+  daylight flicker and three Sydney pictures of 1 to 3 pixels: one has the same in its control, and the other two came out the same when taken again.
+- The Byron box baked again through the codec holds the same ground and tree files, byte for byte, as the box converted.
+
+### Cost
+
+In Node on this Mac, one thread. The heights are put back on the main thread, in `build`: 0.03 ms for an average Byron ground tile, 0.32 for one
+in central Sydney and 0.7 at worst. The worker takes 0.67 ms for a central Sydney ground tile where it took 0.58, and up to 0.2 ms for a
+tree tile where it took 0.02 to 0.03, most of that the shuffle. If the main thread's share shows on a slow phone, the worker could do it given the height grid; that is L's file.
+Frame time was not measured again.
+
+## Item 3, merging coplanar overlay triangles: not worth doing
+
+Two triangles can only become one, with the surface unchanged, where they are alike in every attribute and lie in exactly one plane. Pairs
+that do are 10.3% as many as the overlays' triangles in Byron and 2.8% in Sydney, and each merge removes one triangle at best. Most
+of those cannot go: a merge must also remove a vertex, and only 1.2% of vertices in the Byron sample and under 0.1% in Sydney lie inside such a surface.
+Those on its outline are corners of its neighbours too, and taking them from one side opens cracks. Heights rounded to a sixteenth of a metre are what
+puts neighbours out of plane. Merging within a sixteenth would reach 15% of Sydney's triangles at most and would change the picture. What made the overlays heavy
+on disk was partly their heights, which are now gone.
+
+## Why Byron has trees in only 1,844 of its 5,322 ground tiles
+
+Yes: bush that OpenStreetMap does not map as such is bare. Without LiDAR, a tree inventory or a vegetation map, which Byron's rules do not
+give, the bake places trees only on OpenStreetMap's woods, reserves, scrub, parks, cemeteries, golf courses, housing and
+campuses (`bake.py` `TREE_LAND`), and its own single mapped trees. The 3,478 tiles without trees hold 3,441 km² of land. Mapped on them are 204 km² of
+wetland, 34 of grass, 21 of reserve and under 1 of wood; the rest is drawn as plain land, whether it is pasture, cane or forest.
+
+Where woods are mapped they are thinned. A square kilometre of wood asks for 20,000 trees and a tile stops at 5,200 (`tree_hook.CAP`), and 777 of the
+1,844 tiles are at that cap. Sydney has the State's vegetation map and Byron does not. I changed nothing.
+
 ## Early numbers for item 4
 
 On four Sydney tiles, under gzip, LBT2's planes hold the vertices in fewer bytes than meshoptimizer's vertex codec (`b/0_0`
@@ -118,11 +193,10 @@ it may turn a triangle's corners round, so its picture would have to be proved. 
 
 ## Tests
 
-- `npm run typecheck` passes. The bake's Python tests pass, with six new ones in `tools/bake/tests/test_weld.py`.
-- `npm test`: 717 pass and 2 fail, and `tests/calendar.test.ts` cannot load. Two of these are this branch's before my change: Byron has
-  no `shared/nature/calendar/byron.json` and no share card. The third counts Sydney's transit routes and fails on a box, which has 182 of
-  the 300 it wants; with the whole of Sydney, buildings joined, in its place, it passes.
+- `npm run typecheck` and `npm test` pass with the whole of Sydney in place, its ground and trees in LBT3. With a Sydney box in place one test fails, since it counts the whole city's transit routes.
+- The bake's Python tests pass. New: `tests/test_weld.py`, `tests/test_slim.py` and, for the page's decoder on the same fixture, `tests/slim.test.ts`.
 
 ## Next
 
-Item 2 (trees), then item 3 (ground overlays).
+Item 4, the codec trial, now against LBT3 as well: gzip, Brotli and zstd on the wire, and decode time in the worker. Two things seen on the way:
+paths (`p`, 12 MB in Byron, 89 in Sydney) could lose their heights the same way if the walking code's owner agrees, and overlays' east and south are now the ground's largest part.
