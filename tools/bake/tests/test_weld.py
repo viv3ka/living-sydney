@@ -42,7 +42,8 @@ class Weld(unittest.TestCase):
         s.assertEqual(len(weld.join(p, a, np.arange(6))[0]), 6); a[:] = 0; s.assertEqual(len(weld.join(p, a, np.arange(6))[0]), 3)
     def test_a_dense_run_costs_the_cache_less_and_a_small_one_keeps_its_order(s):
         p, a, t = weld.join(s.p, s.a, s.i); o = weld.ordered(a, t); s.assertLess(weld.misses(o[:1800]), .5 * weld.misses(t[:1800])); s.assertTrue((o[1800:1832] == t[1800:1832]).all())
-    def test_the_codec_joins_buildings_and_leaves_the_ground(s):
+    def test_the_codec_asked_to_joins_buildings_and_leaves_the_ground(s):
+        was, codec.SLIM = codec.SLIM, True; s.addCleanup(setattr, codec, 'SLIM', was)
         with tempfile.TemporaryDirectory() as d:
             for k in 'bg':
                 os.mkdir(f'{d}/{k}'); f = f'{d}/{k}/0_0.bin.gz'; pathlib.Path(f).write_bytes(gzip.compress(tile({'p': s.p, 'a': s.a, 'i': s.i}))); s.assertEqual(codec.convert(f), 1)
