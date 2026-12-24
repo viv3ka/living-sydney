@@ -139,8 +139,9 @@ export class Post {
   /** switches (flags.ts), here so that the measuring tools can turn each over on one page. `invalidate` is identical but no faster on an M1 Ultra; it is meant for phones, whose GPUs work in tile memory, and stays off until one has shown it helps */
   oneTri = flag('oneTri', false, 'full-screen passes cover the target with one triangle, not two; needs triPass');
   triPass: boolean = flag('triPass', true, 'full-screen passes drawn by a minimal path, not as a scene');
+  bloomLevels = Math.min(6, Math.max(2, Math.round(flag<number>('bloomLevels', 6, 'how many times the picture is halved for its glow, 2 to 6; two passes each, less one'))));
   invalidate = flag('invalidate', false, 'tells the GPU which targets need not be kept or fetched back: multisampled depth once resolved, the reflection’s depth, and what a full-screen pass is about to cover');
-  skipZero = flag('skipZero', true, 'bloom passes left out where their result is multiplied by zero'); keepSize = flag('keepSize', true, 'targets and canvas kept when a resize changes nothing'); private cover: Cover; private made = '';
+  skipZero = flag('skipZero', true, 'bloom passes left out where their result is multiplied by zero'); keepSize = flag('keepSize', true, 'targets and canvas kept when a resize changes nothing'); private cover: Cover; private made = ''; private levels = 6;
   constructor(private r: THREE.WebGLRenderer) { this.quad.frustumCulled = false; this.scene.add(this.quad); this.cover = new Cover(r); if (this.triPass) for (const m of [this.mDown, this.mUp, this.mAo, this.mBlur, this.mGrade, this.mFinal]) this.cover.prepare(m); }
   private mat(fs: string, u: Record<string, any>) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false }); }
 
@@ -152,7 +153,7 @@ export class Post {
     this.rt = mk(w, h, { depthBuffer: true, samples: this.samples, storeMultisampledDepthBuffer: !this.invalidate }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
     this.ao = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
-    this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
+    this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.levels = i + 1; if (i >= this.bloomLevels) continue; this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
   }
   private dRT: THREE.WebGLRenderTarget | null = null; private dBuf = new Float32Array(4);
   private mDepthAt = this.mat('uniform sampler2D d; uniform vec2 at; void main(){ gl_FragColor=vec4(texture2D(d,at).r); }', { d: null, at: new THREE.Vector2() });
@@ -221,7 +222,7 @@ export class Post {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
       u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2);
     }
-    const bloomK = this.bloomOn ? 0.012 + 0.03 * o.night : 0, none = this.skipZero && bloomK === 0, downs = none ? (this.dof * this.dofMax > 0 ? 2 : 0) : this.mips.length; /* depth of field reads the first two of the bloom's levels */
+    const bloomK = this.bloomOn ? (0.012 + 0.03 * o.night) * (this.levels / this.mips.length) : 0, /* each level adds the same light, so fewer are weighted up to add as much in all */ none = this.skipZero && bloomK === 0, downs = none ? (this.dof * this.dofMax > 0 ? 2 : 0) : this.mips.length; /* depth of field reads the first two of the bloom's levels */
     let src: THREE.WebGLRenderTarget = this.rt;
     this.mips.forEach((m, i) => { if (i >= downs) return; const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, m); src = m; });
     let up = this.mips[this.mips.length - 1];
