@@ -100,4 +100,76 @@ Flown out from Sydney's opening view in two seconds, the whole region was comple
 
 ## Tests
 
-`tools/bake/tests/test_region.py` and `tests/region.test.ts` are new. `npm run typecheck` passes, and so does `npm test` with both whole cities in place, the level in them. Of the bake's Python tests I ran those of the packing, the comparison and the fixed order.
+`tools/bake/tests/test_region.py` and `tests/region.test.ts` are new, and for the trees `tests/tree-forms.test.ts`. `npm run typecheck` passes, and so does `npm test` with both whole cities in place, the level in them. Of the bake's Python tests I ran those of the packing, the comparison and the fixed order.
+
+# Trees: the cheap form sooner, and in the shadow map
+
+A tree has three forms: whole, for the nearest 600 or fewer; near, 85 triangles; far, 5 triangles, each clump a disc turned to the eye. Two switches, **both off by default**, use the far form more. No bake, and they work in any city.
+
+- **`?perf=treeShadow`**: the shadow map draws every tile's trees in the far form, its discs turned to the sun. The trees drawn whole still cast whole shadows. It saves only in frames that redraw the shadow, which is most of them while the camera moves.
+- **`?perf=treePx:24`**: a tile's trees take the near form only where a tree 8 m across is at least that many of the scene's pixels wide at the tile's near edge, and never sooner than the tier's own distance. That distance is 12 pixels on high, 14 on medium, 17 on low and 20 on mini,
+  so 24 changes high much and mini little. `treePx:40` keeps the near form for about the nearest 900 m on high; `treePx:9999` never uses it. A tile changes form as a whole, as now. Its shadows follow, so this saves in the shadow map too.
+- Together: `?perf=treeShadow,treePx:24`.
+
+## What they save
+
+`detail.mjs --looks=… --sets=…`: 1 pm, each setting in turn on one page, 15 rounds, medians. In each cell, millions of triangles in a frame that draws shadow and reflection, and milliseconds a frame, back to back, with the shadow redrawn in every one, as when moving. The Mac is the one above.
+Differences under about 0.15 ms are noise, on low and mini 0.3.
+
+| Tier | View | Now | `treeShadow` | `treePx:24` | Both, 24 | Both, 40 | Both, never near | No trees at all |
+|---|---|---|---|---|---|---|---|---|
+| high | Cape Byron | 3.40, 4.3 | 2.15, 4.1 | 1.70, 3.7 | 1.27, 3.6 | 0.83, 3.4 | 0.83, 3.3 | 0.46, 2.8 |
+| high | Byron Bay | 5.49, 4.5 | 3.19, 4.1 | 0.89, 3.5 | 0.89, 3.5 | 0.89, 3.5 | 0.89, 3.5 | 0.39, 3.0 |
+| high | Minyon forest | 7.74, 5.0 | 3.73, 4.2 | 2.58, 3.5 | 1.74, 3.4 | 1.33, 3.2 | 0.91, 3.1 | 0.17, 2.5 |
+| high | Nightcap forest | 3.96, 4.0 | 1.57, 3.5 | 0.81, 3.3 | 0.81, 3.3 | 0.81, 3.3 | 0.81, 3.2 | 0.19, 2.6 |
+| high | Killara | 6.10, 4.0 | 4.19, 3.7 | 3.99, 3.7 | 3.15, 3.5 | 2.54, 3.3 | 1.94, 3.3 | 1.02, 3.0 |
+| high | Lane Cove valley | 7.25, 5.2 | 4.80, 4.8 | 4.93, 4.5 | 3.68, 4.2 | 2.85, 4.0 | 2.44, 4.0 | 1.78, 3.3 |
+| high | Wahroonga close | 6.42, 3.8 | 5.22, 3.6 | 4.92, 3.6 | 3.72, 3.4 | 3.62, 3.4 | 3.42, 3.3 | 0.86, 2.9 |
+| high | Mosman | 5.95, 4.3 | 4.33, 3.9 | 4.15, 3.8 | 3.43, 3.7 | 2.87, 3.5 | 2.71, 3.4 | 2.43, 3.2 |
+| medium | Cape Byron | 2.04, 3.4 | 1.36, 3.2 | 1.40, 3.1 | 1.04, 3.0 | 0.67, 2.8 | 0.67, 2.8 | 0.45, 2.5 |
+| medium | Byron Bay | 1.94, 3.2 | 1.30, 3.0 | 0.66, 2.9 | 0.66, 2.9 | 0.66, 2.9 | 0.66, 2.9 | 0.37, 2.7 |
+| medium | Minyon forest | 3.94, 3.7 | 1.97, 3.2 | 1.32, 2.8 | 0.97, 2.8 | 0.63, 2.7 | 0.63, 2.7 | 0.17, 2.2 |
+| medium | Nightcap forest | 1.07, 3.0 | 0.43, 3.0 | 0.43, 2.9 | 0.43, 3.0 | 0.43, 2.9 | 0.43, 2.9 | 0.14, 2.5 |
+| medium | Killara | 3.42, 3.2 | 2.49, 3.0 | 2.47, 3.0 | 2.01, 2.9 | 1.74, 2.8 | 1.24, 2.8 | 0.98, 2.7 |
+| medium | Lane Cove valley | 5.18, 4.1 | 3.58, 3.8 | 4.11, 3.7 | 3.08, 3.5 | 2.38, 3.3 | 2.04, 3.3 | 1.68, 2.8 |
+| medium | Wahroonga close | 4.15, 3.1 | 3.15, 2.9 | 3.71, 3.1 | 2.80, 2.9 | 2.73, 2.9 | 2.63, 2.8 | 0.77, 2.5 |
+| medium | Mosman | 3.75, 3.3 | 3.07, 3.2 | 2.65, 3.0 | 2.52, 3.0 | 2.52, 3.0 | 2.38, 3.0 | 2.18, 2.8 |
+| low | Cape Byron | 1.02, 2.6 | 0.71, 2.5 | 1.02, 2.6 | 0.71, 2.5 | 0.41, 2.3 | 0.41, 2.3 | 0.29, 1.9 |
+| low | Byron Bay | 0.42, 2.5 | 0.42, 2.5 | 0.42, 2.3 | 0.42, 2.3 | 0.42, 2.4 | 0.42, 2.4 | 0.29, 2.2 |
+| low | Minyon forest | 1.46, 2.6 | 0.90, 2.5 | 0.92, 2.1 | 0.63, 2.1 | 0.34, 2.1 | 0.34, 2.2 | 0.12, 1.8 |
+| low | Nightcap forest | 0.18, 2.1 | 0.18, 2.2 | 0.18, 2.0 | 0.18, 2.0 | 0.18, 2.0 | 0.18, 2.1 | 0.10, 1.9 |
+| low | Killara | 2.45, 2.8 | 1.90, 2.6 | 1.66, 2.6 | 1.50, 2.7 | 1.50, 2.6 | 1.08, 2.5 | 0.92, 2.2 |
+| low | Lane Cove valley | 3.05, 2.9 | 2.20, 2.8 | 1.93, 2.8 | 1.64, 2.7 | 1.35, 2.7 | 1.35, 2.7 | 1.15, 2.3 |
+| low | Wahroonga close | 2.74, 2.5 | 1.90, 2.5 | 2.61, 2.5 | 1.84, 2.5 | 1.78, 2.5 | 1.70, 2.6 | 0.71, 2.1 |
+| low | Mosman | 2.40, 2.9 | 1.93, 2.8 | 1.70, 2.6 | 1.58, 2.5 | 1.47, 2.5 | 1.47, 2.6 | 1.35, 2.6 |
+| mini | Cape Byron | 0.76, 2.2 | 0.52, 2.0 | 0.27, 2.0 | 0.27, 2.0 | 0.27, 2.0 | 0.27, 2.0 | 0.23, 1.7 |
+| mini | Byron Bay | 0.25, 1.5 | 0.25, 1.5 | 0.25, 1.4 | 0.25, 1.4 | 0.25, 1.4 | 0.25, 1.6 | 0.21, 1.3 |
+| mini | Minyon forest | 0.68, 1.8 | 0.44, 1.6 | 0.68, 1.8 | 0.44, 1.5 | 0.20, 1.4 | 0.20, 1.4 | 0.09, 1.3 |
+| mini | Nightcap forest | 0.09, 1.5 | 0.09, 1.5 | 0.09, 1.5 | 0.09, 1.5 | 0.09, 1.5 | 0.09, 1.5 | 0.08, 1.5 |
+| mini | Killara | 1.38, 2.0 | 1.25, 1.9 | 1.38, 2.0 | 1.25, 2.0 | 0.95, 2.0 | 0.87, 1.9 | 0.79, 1.8 |
+| mini | Lane Cove valley | 1.60, 2.4 | 1.34, 2.4 | 1.60, 2.4 | 1.34, 2.1 | 1.08, 2.2 | 1.08, 2.2 | 0.97, 2.1 |
+| mini | Wahroonga close | 1.82, 2.2 | 1.15, 2.1 | 1.73, 2.2 | 1.15, 2.1 | 1.11, 2.1 | 1.03, 2.1 | 0.66, 1.9 |
+| mini | Mosman | 1.47, 2.1 | 1.38, 2.0 | 1.47, 2.0 | 1.38, 2.0 | 1.28, 2.0 | 1.28, 2.0 | 1.22, 1.9 |
+
+- **High:** both at 24 save 0.5 to 1.6 ms of 3.8 to 5.2 when moving, and three fifths to five sixths of the triangles at Byron's views, 40 to 50% on the north shore. With the camera still, 0.2 to 0.6 ms, all of it from `treePx`.
+- **Medium:** up to 0.9 ms. **Low:** at most 0.5. **Mini:** at most 0.3, about the noise, though triangles fall by up to two thirds at the Cape. This GPU makes light of triangles; a phone's may not, so the count is the better guide there.
+- `treeShadow` alone: 0.2 to 0.8 ms on high, moving.
+- `treePx:40` beyond 24: up to 0.2 ms more. Never near, beyond 40: 0.1 or less.
+
+## What to look for
+
+Pictures 7 to 11 in `detail/`: in each, today, `treeShadow`; below, both at 24 (40 on mini), both with no near form.
+
+- `treeShadow` is hard to tell from today: 0.5 to 5.6% of pixels differ by more than 8 of 255 on high, at the edges of shadows and in crowns' shading of each other.
+- `treePx` shows: in the far form crowns are a little smaller and rounder and stand on a bare trunk with no limbs, so open forest looks thinner. At 24 it is 0.5 to 27% of pixels on high, most at Minyon, where the forest is open and fills the view.
+- On mini at 24 most views do not change; the Cape does.
+- With `treePx`, a tile changes form nearer the eye than it does now, so the change is larger on the screen. I judged no motion.
+
+## Impostors or a merged canopy: not worth a bake now
+
+What either could still save is what trees cost once they are all in the far form: the last two columns. That is **0.3 to 0.7 ms on high, 0.1 to 0.5 on medium, 0.5 or less on low and 0.3 or less on mini**, and neither would save all of it, since the forest's pixels must still be shaded.
+An impostor is 2 triangles to the far form's 5, and its picture must be read and lit, where a disc's is worked out. A merged canopy would replace instances where the forest is closed, but the bake's forests are thinned to 5,200 trees a tile, and between them the ground shows, so it would be a change of look before a saving.
+
+Where trees are still dear is the ones drawn whole: 2.2 million triangles at Wahroonga close up on high, half of them in the shadow map. Those in the far or near form there would be the next saving, again without a bake.
+
+**In `tiles.ts`:** the two flags; two fields on `City`; `TREE1` in `update` and the line that adds a tree tile to `casters`; the method `shade`, before `squares`; one clause in `evict`.
