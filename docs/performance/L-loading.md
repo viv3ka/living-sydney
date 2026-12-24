@@ -1,5 +1,61 @@
 # L. Loading
 
+## Third piece, 24 December 2026: `hold` and `coarse` timed again on the merged branch, and the warm-up
+
+On 067020d, with C's `peopleLean` in. Same machine; medians (least to most) in milliseconds from the page's first byte. "Default" is that branch's page with `-warm`.
+
+### Two mistakes in the measuring, mended
+
+- **Refused tiles.** The server allows one visitor 2,500 files at once and 60 a second after. A run asks for about 950, so from the third run or so on, tiles were refused, and the page asks again after 2 s: lifts fell into two groups 2 s apart, in every variant.
+  Each run is now a visitor of its own (start the server with `TRUST_PROXY=proxy`) and `startup.mjs` says if any were refused. Of the tables below only the first piece's Sydney full link had any (10 of some 900 at most). `bench.mjs` flights from one address can meet the same limit.
+- **"Blocked" missed work.** Chromium's long-task report leaves out work done in a promise's callback, as `Fleet.load`'s is. "Lost" below is counted from the frames instead: waits of 80 ms or more, less 50 ms each. The second piece's figures for blocking after the lift are therefore too low by `Fleet.load`, about 0.3 s, wherever `hold` was on without C's change to it.
+
+### `hold` and `coarse` again
+
+| | Sydney lift, full link | Sydney lift, 4G | whole, 4G | holes, 4G | Byron lift, 4G | whole, 4G | holes, 4G |
+|---|---|---|---|---|---|---|---|
+| default | 1491 (1436-1500) | 13263 (13227-13270) | 22730 | 18 | 7632 (7589-8334) | 9348 | 9 |
+| `start,early` | 1425 (1404-1438) | | | | | | |
+| `start,early,coarse` | 1417 (1387-1437) | 12695 (12601-12734) | 21800 | 0 | 6893 (6750-6901) | 8118 | 0 |
+| `start,early,hold` | 757 (738-795) | 10828 (10735-10836) | 18745 | 18 | 6740 (6604-6779) | 7963 | 9 |
+| `start,early,hold,coarse` | 736 (735-759) | 10870 (10863-10889) | 18152 | 0 | 6776 (6709-6792) | 7541 | 0 |
+| with `warm` too | 675 (666-679) | 10863 (10860-10912) | | 0 | | | |
+
+Byron on the full link: default 749 (738-808), `start,early` 667 (666-704), four 582 (576-595), five 505 (503-530). Sydney at /4 on the full link: default 5996 (5955-6278), `start,early` 5870 (5847-5992), four 2355 (2223-2359), five 2272 (2235-2297).
+
+What `hold` costs now: one wait of 0.30 s between frames just after the lift in Sydney, all of it `Fleet.load` (none in Byron, which has no lines). In a scratch copy with `Fleet.load` taking its lines from `City.shapes()`, the longest wait after the lift was 0.1 s. The two seconds the second piece warned of are gone.
+
+**Recommended:**
+- `start`, `early` and `coarse` on by default together. The final picture is the same, the drawing lifts no later on any profile timed on this branch, and it lifts on no holes. Left off here, because they change the order things arrive in, and that is for the orchestrator to settle.
+- `hold` is the largest single gain (half Sydney's lift on the full link, 2 s on 4G), but **Viveka should choose**: names, people and the lines vehicles run on come only once the first view is whole. Better after C's change to `Fleet.load`.
+
+### `warm`, default on
+
+Every program a tile, a vehicle, a mark or the weather is drawn with starts compiling at once (`compileAsync`; side by side where the browser has `KHR_parallel_shader_compile`), those of tiles, sky and sea before the first frame and the rest once what uses them is made. The first frame waits until the first lot are
+ready, or 6 s; meanwhile tiles are asked for and built. P's `Cover.prepare` already does this for the full-screen passes. Nothing about the picture or the order of arrival changes, so it is on.
+
+| | lift | ms waiting on programs after the first frame, to the lift | waits between frames before the lift ("lost") | longest |
+|---|---|---|---|---|
+| Sydney, full link, `-warm` | 1541 (1500-1550) | 86 | 305 | 355 |
+| `warm` alone | 1391 (1388-1412) | 38 | 257 | 307 |
+| `start,early,hold,coarse`, -warm, main thread /4 | 2355 (2223-2359) | 83 | 1003 | 911 |
+| and `warm`, main thread /4 | 2272 (2235-2297) | 37 | 90 | 101 |
+
+At /4 on its own it changes nothing measurable (5866 against 5887). Part of the fall in "lost" is that the first frame now comes after the page's own scripts have run, so a wait that stood between two frames stands before the first.
+
+In M's benchmark (three stops, one run each, the four other switches on): programs compiled at the first view 12, then 31; in all 33, then 46; time in shader calls 537 ms, then 183. The longest task does not shrink (245 and 252 ms): it is the page's modules being
+run, below. The 13 more programs are ones this flight never draws. The people's are still compiled when first drawn: their materials are not given out by `people.ts` (C).
+
+**A first draw with each program was not added.** Each program's first draw was logged against the frames, and no wait followed one. That is Metal; Direct3D, where compiling is slower and the gain should be greater, was not tested, nor any phone.
+
+### What is left on the main thread before the lift
+
+About 250 ms (at full speed) running the page's modules, before anything is drawn: ship models about 50 (C), the engine 54, the near trees' meshes 30, the rest three.js and the UI. Then `RoadIndex`, 45 (`lanes.ts`, unowned).
+
+Checked: `bench.mjs --pictures`, `perf=none` against the new default and against all five switches, both cities, three views by day and night: the same pictures. `npm run typecheck` and `npm test` pass.
+
+Next: Brotli and versioned `meta.json`, then the HTTP/3 note; then splitting the entry chunk, for those 250 ms.
+
 ## Second piece, 24 December 2026: what blocks the page, what the first view can wait for, coarse first
 
 Same machine and method as the first piece, below. Cities: Sydney 37b4dc7c9f, Byron 0bbd169873. All of it is behind switches that are **off by
@@ -78,12 +134,11 @@ The picture against `?perf=none`, at three views of each city with the clock sto
 by up to 10 where the old page had none). 24 jumps across Sydney with every tile delayed 0.7 s stopped 297 downloads, and a second such run 494: none failed, none was lost.
 `npm run typecheck` and `npm test` pass.
 
-### Next
+### Next, as it stood then
 
-1. Warm the programs with `compileAsync`; split what the modules do when first run.
-2. Brotli for what the server sends. Measured at quality 11 against today's gzip: `shapes.json` 1.26 to 0.70 MB, `meta.json` 0.40 to 0.22, `shore.bin` 0.32 to 0.15, `places.json` 0.82 to 0.62, `height.bin` 4.92 to 4.57; tiles about a tenth. zstd at 19 is behind Brotli on every file.
-3. `height.bin` is the largest thing left: a coarse grid first and the fine one after, or a better predictor in the bake (B).
-4. Versioned `meta.json`; the HTTP/3 note.
+1. Brotli for what the server sends. Measured at quality 11 against today's gzip: `shapes.json` 1.26 to 0.70 MB, `meta.json` 0.40 to 0.22, `shore.bin` 0.32 to 0.15, `places.json` 0.82 to 0.62, `height.bin` 4.92 to 4.57; tiles about a tenth. zstd at 19 is behind Brotli on every file.
+2. `height.bin` is the largest thing left: a coarse grid first and the fine one after, or a better predictor in the bake (B).
+3. Versioned `meta.json`; the HTTP/3 note.
 
 ## First piece, 24 December 2026: the start-up files together, heights in a worker
 
