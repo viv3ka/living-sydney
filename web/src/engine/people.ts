@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { U as EnvU } from './env.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
-import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
+import { CHILD_LINK, GROUP, GROUPS, ROW, bell, schoolNear, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
@@ -86,6 +86,7 @@ interface Tile extends Bound {
   whole: Layer[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
+  /** laid out knowing where the schools are (plan's `schools`) */ schooled: boolean;
   /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
   outs: Map<number, Stream[]>;
 }
@@ -210,6 +211,7 @@ export class People {
   private seen: { clock: number; wall: number; at: number | null } = { clock: 0, wall: 0, at: null };
   private readingSeen: unknown = null; private fieldOf: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
   private stations: Map<string, Set<number>> | null = null;
+  /** tiles to lay out again now that the schools are known */ private again: string[] = [];
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
     if (o.stations) this.useStations(o.stations);
@@ -218,9 +220,10 @@ export class People {
   useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }
 
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
-  add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
-    const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
+  add(key: string, tx: number, ty: number, s: Record<string, unknown>): number { return this.build(key, readPTile(s, tx, ty)); }
+  private build(key: string, tile: PTile): number {
+    const [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES, schools: this.schools });
+    const t: Tile = { key, tile, cx, cz, plan: p, schooled: !!this.schools, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
     for (const st of p.streams) {
       if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
       const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);
@@ -352,7 +355,14 @@ export class People {
     if (reading !== this.fieldOf) { this.fieldOf = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; }
     // a new reading, or this one's end: a pass for it, a tile a frame
     if (live !== this.readingSeen) { this.readingSeen = live; this.stale = true; }
-    if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
+    if (schools !== this.schoolsSeen) {
+      this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false;
+      // tiles laid out before the schools were known: those with a link near one are laid out again, one a frame, so that
+      // the link is walked at a child's pace (people-plan.ts childLink)
+      if (schools) for (const t of this.tiles.values()) if (!t.schooled && t.plan.streams.some((st) => st.mode === 'walk' && st.kind === 0 && !st.pace && schoolNear(schools, st.mx, st.mz) >= CHILD_LINK)) this.again.push(t.key);
+    }
+    const redo = this.again.pop(), old = redo ? this.tiles.get(redo) : undefined;
+    if (old && !old.schooled && this.schools) { this.drop(old.key); this.build(old.key, old.tile); const t = this.tiles.get(old.key)!; t.seen = old.seen; t.vis = old.vis; t.near = old.near; }
     // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn and when the
     // clock jumps: a seek, going live, the still's time changing (a frame whose clock moves JUMP more than its wall). Otherwise
     // in passes, a tile a frame (more if they fit in a millisecond) into copies, shown together when all are done, so that

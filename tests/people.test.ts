@@ -128,7 +128,8 @@ describe('people on the lattice', () => {
     writeDensity(Q, () => ({ ...lunch, hour: 8.6, bell: 1 }));
     const walkers = Q.streams.filter((s) => s.kind === 0), riders = Q.streams.filter((s) => s.kind === 2);
     expect(walkers.length).toBeGreaterThan(0);
-    for (const s of walkers) expect(Q.dyn[s.i * 8 + 2] % 1).toBeCloseTo(CHILDREN ? 0.45 : 0, 6);
+    // on a link with two walking speeds they are all in the slower stream (childShare)
+    for (const s of walkers) expect(Q.dyn[s.i * 8 + 2] % 1).toBeCloseTo(CHILDREN ? ((s.pace ?? 0) > 0 ? 0 : (s.pace ?? 0) < 0 ? 0.9 : 0.45) : 0, 6);
     writeDensity(Q, () => lunch); for (const s of walkers) expect(Q.dyn[s.i * 8 + 2] % 1).toBe(0);
     for (const s of riders) expect(Q.dyn[s.i * 8 + 2] % 1).toBeCloseTo(Math.min(0.99, s.rhythm.scooter), 6);
     expect(typeof SCOOTERS).toBe('boolean');
@@ -344,3 +345,61 @@ describe('the panel\'s words', () => {
   });
 });
 void rhythmOf;
+
+describe('the figures\' shapes', () => {
+  it('cost no more vertices than before they had knees and the bicycle its fittings, and hold every part the shader draws', async () => {
+    const { walkerGeometry, riderGeometry, WALKER_PARTS, RIDER_PARTS, WHEEL, LAMP } = await import('../web/src/engine/figures.ts');
+    for (const [g, parts, most] of [[walkerGeometry(THREE), WALKER_PARTS, 48], [riderGeometry(THREE), RIDER_PARTS, 142]] as const) {
+      const fig = g.getAttribute('fig'), idx = g.getIndex()!, seen = new Set<number>();
+      expect(fig.count).toBeLessThanOrEqual(most);
+      for (let i = 0; i < fig.count; i++) { seen.add(fig.getX(i)); if (fig.getX(i) === 1 || fig.getX(i) >= WHEEL) expect(fig.getY(i)).toBe(2); else expect(fig.getY(i)).toBeLessThanOrEqual(1); }
+      expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: parts }, (_, i) => i));
+      // every triangle of one part, and every vertex in a triangle
+      const used = new Set<number>();
+      for (let k = 0; k < idx.count; k += 3) { const [a, b, c] = [idx.getX(k), idx.getX(k + 1), idx.getX(k + 2)]; expect(fig.getX(a)).toBe(fig.getX(b)); expect(fig.getX(a)).toBe(fig.getX(c)); used.add(a).add(b).add(c); }
+      expect(used.size).toBe(fig.count);
+    }
+    expect(LAMP).toBe(WHEEL + 2);
+  });
+  it('are drawn by the shader part for part: the parts it names are the shapes\' own', async () => {
+    const { FIG_V } = await import('../web/src/engine/people-gl.ts'), { WHEEL, LAMP } = await import('../web/src/engine/figures.ts');
+    expect(FIG_V).toContain(`else if(part<${WHEEL + 2}){ float r=scoot`); expect(FIG_V).toContain(`bool fr=part==${LAMP};`);
+  });
+});
+
+describe('the figures\' faces', () => {
+  it('turn outward: every side of a tube faces away from its axis, as the shader stands it', async () => {
+    const { riderGeometry } = await import('../web/src/engine/figures.ts');
+    const g = riderGeometry(THREE), fig = g.getAttribute('fig'), idx = g.getIndex()!;
+    // a tube up the figure's own height: the shader's n is then straight ahead, and the frame (ahead, up, left) is left-handed
+    const at = (i: number) => new THREE.Vector3(fig.getZ(i), fig.getY(i) * 4, -fig.getW(i));
+    let sides = 0;
+    for (let k = 0; k < idx.count; k += 3) {
+      const [a, b, c] = [idx.getX(k), idx.getX(k + 1), idx.getX(k + 2)]; if (fig.getY(a) === 2) continue;
+      const A = at(a), n = at(b).sub(A).cross(at(c).sub(A)), mid = at(a).add(at(b)).add(at(c)).divideScalar(3);
+      if (Math.abs(n.y) > 1e-6 && Math.hypot(n.x, n.z) < 1e-6) { expect(n.y * (mid.y - 2)).toBeGreaterThan(0); continue; } // an end
+      expect(n.x * mid.x + n.z * mid.z).toBeGreaterThan(0); sides++;
+    }
+    expect(sides).toBeGreaterThan(100);
+  });
+});
+
+describe('children on a busy link', () => {
+  it('all walk in the slower of its two streams, as many as the two would have held, and none in the faster', () => {
+    const kids = Array.from({ length: 24 }, (_, h) => (h === 8 ? 0.3 : 0)), m = { day: 'weekday', hour: 8, reading: null, field: {}, school: true, bell: 1 } as unknown as Moment;
+    const st = (pace: -1 | 0 | 1) => ({ kind: 0, school: 0, pace, rhythm: { children: kids } }) as unknown as Parameters<typeof childShare>[0];
+    expect(childShare(st(0), m)).toBeCloseTo(0.3, 6); expect(childShare(st(-1), m)).toBeCloseTo(0.6, 6); expect(childShare(st(1), m)).toBe(0);
+  });
+});
+
+describe('a link children walk', () => {
+  it('is walked at a child\'s pace where it has one walking speed and a school is near, and as before where none is', () => {
+    const Q0 = plan({ tile, P, D, movement: null }), far = plan({ tile, P, D, movement: null, schools: new Float32Array([1e7, 1e7]) });
+    expect(far.streams.map((s) => s.speed)).toEqual(Q0.streams.map((s) => s.speed));
+    const one = Q0.streams.find((s) => s.mode === 'walk' && s.kind === 0 && !s.pace && s.speed > 1.25)!; expect(one).toBeTruthy();
+    const Q1 = plan({ tile, P, D, movement: null, schools: new Float32Array([one.mx, one.mz]) }), same = Q1.streams.find((s) => s.link === one.link && s.dir === one.dir && s.kind === 0 && s.mode === 'walk')!;
+    if (CHILDREN) { expect(same.speed).toBeLessThan(one.speed); expect(same.speed).toBeLessThan(1.25); } else expect(same.speed).toBe(one.speed);
+    // a link with two speeds keeps both
+    const two = Q0.streams.filter((s) => s.pace), two1 = Q1.streams.filter((s) => s.pace); expect(two1.map((s) => s.speed)).toEqual(two.map((s) => s.speed));
+  });
+});
