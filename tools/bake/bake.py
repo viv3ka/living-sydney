@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod
+import geo as _geo, tree_hook, junctions, traced, lod, decks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -341,6 +341,14 @@ CARRIED = {k for k, pr in PROF.items() if C.carried(pr[1]) is not None} if hasat
 # given the ground's). What is laid there is a deck, in the structure section, so all that travels on it keeps to it.
 APPROACHES = C.approaches() if hasattr(C, 'approaches') else []
 if CARRIED or APPROACHES: log('decks on models', len(CARRIED), 'approaches', len(APPROACHES))
+# Where decks overlap at one height each place is given to one of them (decks.py)
+def deck_widths(k):
+    """A deck's surface and slab widths, and whether the slab is its footways."""
+    if k[0] == 't': return 3.6, 4.4, False
+    _, cl, _, w, *_ = ROADS[k[1]]; sw = cl in (2, 3, 4, 5); return w, w + (3.0 if sw else 0.8), sw
+is_path = lambda k: k[0] == 'r' and ROADS[k[1]][1] >= 6
+DECKS_CUT = decks.Decks([(k, np.asarray(pr[1])[:, :2], pr[2], *deck_widths(k)[:2], 0 if k[0] == 't' else 1e4 * (1 + is_path(k)) - ROADS[k[1]][3])
+                         for k, pr in PROF.items() if k[0] == 't' or WAY.get(id(ROADS[k[1]][0])) not in HAND_DRAWN])
 
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
@@ -446,7 +454,7 @@ def densify(c, step):
     for k in range(len(d)):
         for j in range(1, n[k] + 1): out.append(c[k] + (c[k + 1] - c[k]) * (j / n[k]))
     return np.asarray(out)
-def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None, plain=False):
+def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, plain=False):
     """c: (k,2) centreline, z: (k,) heights. across stored 0..255, along in 1/4 m. cap: round ends, both or (start, end).
     plain: no lines and no cars painted on it (its width is stored as 0, which the ground shader reads as plain)."""
     if len(c) < 2: return
@@ -455,10 +463,8 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
         keep = np.concatenate([[True], ok]); c, z = c[keep], z[keep]
         if len(c) < 2: return
         d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1])
-    u = d / ln[:, None]; nrm = np.column_stack([-u[:, 1], u[:, 0]]); a = np.vstack([nrm[:1], nrm]); b = np.vstack([nrm, nrm[-1:]])
-    m = a + b; ml = np.hypot(m[:, 0], m[:, 1]); m = np.where(ml[:, None] < 0.3, b, m / np.maximum(ml, 1e-6)[:, None])
-    k = np.clip(1 / np.maximum((m * b).sum(1), 0.5), 1, 1.8)[:, None]; hw = w / 2
-    l, r = c + m * hw * k, c - m * hw * k; s = along0 + np.concatenate([[0], np.cumsum(ln)]); sv = np.mod(s, 8000) * 4
+    u = d / ln[:, None]; hw = w / 2
+    l, r = decks.sides(c, w); s = along0 + np.concatenate([[0], np.cumsum(ln)]); sv = np.mod(s, 8000) * 4
     if s[-1] - s[0] < 8000 and sv[-1] < sv[0]: sv = s * 4 - (s[0] // 8000) * 32000
     N = len(c); w8 = 0 if plain else min(255, int(round(w * 4))); caps = cap if isinstance(cap, tuple) else (cap, cap)
     v = np.empty((2 * N, 4)); v[0::2, :2] = l; v[1::2, :2] = r; v[0::2, 2] = v[1::2, 2] = z; v[0::2, 3] = v[1::2, 3] = sv
@@ -472,13 +478,17 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
             pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, np.full(5, z[e]), np.full(5, sv[e])])
             ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
-    if skirt:
-        for side, sg in ((l, 1), (r, -1)):
-            V = np.empty((2 * N, 4)); V[0::2, :2] = V[1::2, :2] = side; V[0::2, 2] = z + (0.75 if skmat is not None else 0); V[1::2, 2] = z - skirt; V[:, 3] = 0
-            A = np.tile([skmat if skmat is not None else MAT['deckside'], 128, 0, 0], (2 * N, 1)); j = np.arange(N - 1) * 2
-            I = np.column_stack([j, j + 1, j + 2, j + 1, j + 3, j + 2]) if sg > 0 else np.column_stack([j, j + 2, j + 1, j + 1, j + 2, j + 3]); mesh.add(V, A, I)
-        V = np.empty((2 * N, 4)); V[0::2, :2] = l; V[1::2, :2] = r; V[0::2, 2] = V[1::2, 2] = z - skirt; V[:, 3] = 0
-        mesh.add(V, np.tile([MAT['deckside'], 128, 0, 0], (2 * N, 1)), np.column_stack([i, i + 3, i + 1, i, i + 2, i + 3]))
+def deck_edges(mesh, k, c, w, z, skirt, parapet):
+    """A deck's sides, with a parapet 0.75 m high where nothing carries on beyond them (decks.py), and its underside."""
+    ok = np.concatenate([[True], np.hypot(*np.diff(c, axis=0).T) > 0.02]); c, z = c[ok], z[ok]
+    if len(c) < 2: return
+    l, r = decks.sides(c, w); N = len(c); att = lambda n: np.tile([MAT['deckside'], 128, 0, 0], (n, 1)); solid = (lambda o: True) if is_path(k) else (lambda o: not is_path(o))
+    for side, sg in ((l, 1), (r, -1)):
+        for q, h, wall in DECKS_CUT.edge(k, side, z - decks.SLAB, solid):
+            h = h + decks.SLAB; top = h + (0.75 if parapet and wall else 0)
+            mesh.add(np.column_stack([np.repeat(q, 2, 0), np.column_stack([top, h - skirt]).reshape(-1), np.zeros(4)]), att(4), [0, 1, 2, 1, 3, 2] if sg > 0 else [0, 2, 1, 1, 2, 3])
+    V = np.empty((2 * N, 4)); V[0::2, :2] = l; V[1::2, :2] = r; V[0::2, 2] = V[1::2, 2] = z - skirt; V[:, 3] = 0; i = np.arange(N - 1) * 2
+    mesh.add(V, att(2 * N), np.column_stack([i, i + 3, i + 1, i, i + 2, i + 3]))
 def clip_lines(g, bx):
     r = shapely.intersection(g, bx)
     for p in shapely.get_parts(r):
@@ -627,14 +637,19 @@ def ground_tile(tx, ty):
             if (tag, k) not in PROF or tag == 'r' and WAY.get(id(ROADS[k][0])) in HAND_DRAWN: continue
             s, p, z = PROF[(tag, k)]; m = p[len(p) // 2]
             if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
-            if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
-            else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
-            sw_ = cl in (2, 3, 4, 5) and tag == 'r'
-            if (tag, k) in CARRIED:
-                if sw_: ribbon(st, p, w + 3.0, MAT['sidewalk'], z - 0.06, cap=False)
-                ribbon(st, p, w, mat, z + 0.05 + (0.0625 if tag == 't' else 0), info, cap=False); continue
-            ribbon(st, p, w + (3.0 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.3 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
-            ribbon(st, p, w, mat, z + 0.05, info, cap=False)
+            if tag == 'r': mat, info = ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
+            else: mat, info, cl = MAT['rail'], 0, 2
+            w, wide, sw_ = deck_widths((tag, k)); on_model = (tag, k) in CARRIED
+            def lay(width, mt, up_, inf=0, slab=False):   # what no other deck covers of a surface or a slab's top
+                m = Mesh(); ribbon(m, p, width, mt, z + up_, inf, cap=False)
+                if m.n:
+                    V_, A_, I_ = DECKS_CUT.cut((tag, k), np.concatenate(m.v), np.concatenate(m.a), np.concatenate(m.i), slab)
+                    if len(I_): st.add(V_, A_, I_)
+            if on_model:
+                if sw_: lay(wide, MAT['sidewalk'], decks.SLAB, slab=True)
+                lay(w, mat, decks.TOP + (0.0625 if tag == 't' else 0), info); continue
+            lay(wide, MAT['sidewalk'] if sw_ else MAT['deckside'], decks.SLAB, slab=True); deck_edges(st, (tag, k), p, wide, z + decks.SLAB, 1.3 if cl < 6 else 0.5, cl < 6)
+            lay(w, mat, decks.TOP, info)
             zg = height(p[:, 0], p[:, 1]); up = z - zg
             if cl < 6 or tag == 't':
                 for j in range(3, len(p) - 3, 4 if cl > 1 else 5):

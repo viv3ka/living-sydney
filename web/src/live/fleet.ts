@@ -8,6 +8,7 @@ import { DepthLines, GLASS, UNDER, depthMark } from './depth.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
+import { Bodies } from './hit.ts';
 import { LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
 
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
@@ -300,7 +301,7 @@ export class Fleet {
   /** visual exaggeration so miniatures stay legible as the view widens */
   scaleOf(t: Track, mpp: number): number { const L = t.kind === 'vessel' ? Math.max(8, Number(t.e.props.length) || 20) : MODELS[t.model].len, air = t.kind === 'aircraft' || t.kind === 'helicopter'; const px = air ? (t.model === 'ga' || t.model === 'heli' ? 14 : 22) : t.kind === 'ferry' ? 20 : t.kind === 'vessel' ? 15 : t.kind === 'bus' || t.kind === 'shuttle' ? 9.5 : t.kind === 'commuter' || t.kind === 'amtrak' || t.kind === 'suburban' || t.kind === 'intercity' ? 11 : 10; return Math.max(1, Math.min((px * mpp) / L, air ? 46 : 16)); }
   update(now: number, dt: number, skew: number) {
-    const mpp = this.en.mpp, city = this.en.city, o = this.o, fr = this.en.frustum, sph = new THREE.Sphere(); this.visible.length = 0; this.dotN = 0; this.wakeN = 0; const dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), srv = Date.now() + skew, tide = U.uTide.value;
+    const mpp = this.en.mpp, city = this.en.city, o = this.o, fr = this.en.frustum, sph = new THREE.Sphere(); this.visible.length = 0; this.bodies.clear(); this.dotN = 0; this.wakeN = 0; const dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), srv = Date.now() + skew, tide = U.uTide.value;
     const tp = this.trailMesh.geometry.getAttribute('position') as THREE.BufferAttribute, tc = this.trailMesh.geometry.getAttribute('col') as THREE.BufferAttribute; let tn = 0;
     this.liftDecks(now); this.traffic(now);
     const over = this.xray ? 1 : 0; this.drops.mesh.renderOrder = UNDER.drop[over]; for (const [k, b] of this.batch) if (k.endsWith('!')) b.mesh.renderOrder = UNDER.train[over];
@@ -321,7 +322,7 @@ export class Fleet {
       sph.center.set(t.x, t.y, t.z); sph.radius = model.len * sc * 6; if (!fr.intersectsSphere(sph)) continue; this.visible.push(t); const sel = t.e.id === this.selected ? 1 : t.e.id === this.hover ? 0.6 : 0, ghost = t.u === 1;
       if (dotA > 0.01 && !air && this.dotN < 3000) { dp.setXYZ(this.dotN, t.x, t.y + 4 * sc, t.z); dc.setXYZW(this.dotN++, t.color.r, t.color.g, t.color.b, dotA * t.fade * t.alpha * (t.kind === 'bus' ? 0.75 : 1) * (ghost ? 0.6 : 1)); }
       if (t.path && this.rail[String(t.e.props.route)] && t.kind !== 'ferry' && t.kind !== 'silverline') this.consist(t, sc, sel, ghost);
-      else { const sx = t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) * sc : sc; this.E.set(pitch, (-t.hd * Math.PI) / 180, -bank); this.Q.setFromEuler(this.E); this.V.set(t.x, t.y, t.z); this.S.setScalar(sx * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(t.model, ghost ? 'ghost' : t.alpha < 0.97 ? 'faint' : 'solid').add(this.M, t.color, t.seed, sel, t.alpha); }
+      else { const sx = t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) * sc : sc; this.E.set(pitch, (-t.hd * Math.PI) / 180, -bank); this.Q.setFromEuler(this.E); this.V.set(t.x, t.y, t.z); this.S.setScalar(sx * t.fade); this.M.compose(this.V, this.Q, this.S); this.bodies.add(t, model.geo, this.M, ghost); this.b(t.model, ghost ? 'ghost' : t.alpha < 0.97 ? 'faint' : 'solid').add(this.M, t.color, t.seed, sel, t.alpha); }
       if ((t.kind === 'vessel' || t.kind === 'ferry') && this.wakeN < 128) { const v = t.kind === 'ferry' ? (t.path ? Math.abs(t.s1 - t.s0) / (t.T / 1000) : Math.hypot(t.x1 - t.x0, t.z1 - t.z0) / (t.T / 1000)) : t.speed; if (v > 1 && k < 1.01) { const L = model.len * sc * (t.kind === 'vessel' ? (Math.max(8, Number(t.e.props.length) || 20) / model.len) : 1); this.E.set(0, (-t.hd * Math.PI) / 180, 0); this.Q.setFromEuler(this.E); this.V.set(t.x, tide + 0.25, t.z); this.S.set(L * 1.5, 1, L * Math.min(6, 1.5 + v * 0.45)); this.M.compose(this.V, this.Q, this.S); this.wake.setMatrixAt(this.wakeN++, this.M); } }
     }
     this.drops.flush(this.en.post.css); for (const b of this.batch.values()) b.flush(); for (const a of [dp, dc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.dotN * a.itemSize); a.needsUpdate = this.dotN > 0; } this.dots.geometry.setDrawRange(0, this.dotN); this.dots.visible = this.dotN > 0; for (const a of [tp, tc]) { a.clearUpdateRanges(); a.addUpdateRange(0, tn * a.itemSize); a.needsUpdate = tn > 0; } this.trailMesh.geometry.setDrawRange(0, tn); this.trailMesh.visible = tn > 0; this.wake.count = this.wakeN; this.wake.visible = this.wakeN > 0; this.wake.instanceMatrix.needsUpdate = this.wakeN > 0;
@@ -337,7 +338,7 @@ export class Fleet {
     for (let i = 0; i < shown; i++) {
       const s = t.s - sl * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); this.trackAt(p, s + sl * half, kl, F); this.trackAt(p, s - sl * half, kl, B);
       const dx = F.x - B.x, dy = F.y - B.y, dz = F.z - B.z, h = Math.hypot(dx, dz); p.at(s, o);
-      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : 'solid').add(this.M, t.color, t.seed, sel);
+      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.bodies.add(t, MODELS[M].geo, this.M, ghost || o.u === 1); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : 'solid').add(this.M, t.color, t.seed, sel);
       if (ghost || o.u === 1) this.depth(t, sc, F, B, i === 0, i === shown - 1);
     }
   }
@@ -357,6 +358,12 @@ export class Fleet {
   private trackAt(p: Path, s: number, kl: number, out: { x: number; y: number; z: number }) { const o = p.at(s, this.o), over = s < 0 ? s : s > p.len ? s - p.len : 0; out.x = o.x + o.tx * over + o.tz * kl; out.y = o.y; out.z = o.z + o.tz * over - o.tx * kl; }
   /** The batches the selected vehicle was drawn in, for the selection mask (select.ts); their mask materials keep only it. */
   mask(): MaskList { const out: MaskList = []; if (this.selected) for (const [k, b] of this.batch) if (b.held && b.mesh.visible) out.push([b.mesh, k.endsWith('!') ? ghostSel : vehicleSel]); return out; }
-  /** nearest visible thing to a screen point */
-  pick(px: number, py: number, cam: THREE.Camera, w: number, h: number, r = 18): Track | null { let best: Track | null = null, bd = r * r; const v = this.V, mpp = this.en.mpp; for (const t of this.visible) { v.set(t.x, t.y + 1.5 * this.scaleOf(t, mpp), t.z).project(cam); const dx = ((v.x + 1) / 2) * w - px, dy = ((1 - v.y) / 2) * h - py, d = dx * dx + dy * dy; if (d < bd && v.z < 1) { bd = d; best = t; } } return best; }
+  private bodies = new Bodies<Track>();
+  /** The vehicle at a screen point: one drawn there, however large, unless a wall (its distance along the ray) stands in front;
+   *  else one whose middle is within reach, since from afar they are a few pixels long; else a train drawn under the ground there. */
+  pick(ray: THREE.Ray, wall: () => number, px: number, py: number, cam: THREE.Camera, w: number, h: number): Track | null {
+    const b = this.bodies.hit(ray, false); if (b && b.dist < wall()) return b.of;
+    return this.nearest(px, py, cam, w, h) ?? this.bodies.hit(ray, true)?.of ?? null;
+  }
+  private nearest(px: number, py: number, cam: THREE.Camera, w: number, h: number, r = 18): Track | null { let best: Track | null = null, bd = r * r; const v = this.V, mpp = this.en.mpp; for (const t of this.visible) { v.set(t.x, t.y + 1.5 * this.scaleOf(t, mpp), t.z).project(cam); const dx = ((v.x + 1) / 2) * w - px, dy = ((1 - v.y) / 2) * h - py, d = dx * dx + dy * dy; if (d < bd && v.z < 1) { bd = d; best = t; } } return best; }
 }

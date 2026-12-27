@@ -9,6 +9,7 @@ import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
 import { Pools } from './engine/pools.ts';
 import { Live } from './live/store.ts';
+import { Sound } from './live/sound.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
@@ -32,6 +33,7 @@ function fallback(why: string, retry: boolean): never {
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
 if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', true);
 const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } };
+const sound = new Sound(() => pref('birdsong', true)); // from the start, so a touch while the city loads counts
 const canvas = document.getElementById('city') as HTMLCanvasElement;
 let en!: Engine;
 try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : 'The live city needs WebGL 2, which this browser does not offer. Here is a short film of it.', e instanceof SoftwareOnly); }
@@ -90,13 +92,13 @@ let skyT = 0; function sky(dt: number) {
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
 // birds calling from the trees near the view (live/birdsong.ts), loaded once a view first comes close; `sun` is the sky's own
-let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } if (birdsong) birdsong.enabled = v; } };
+let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } v ? sound.wake() : sound.settle(); } };
 function sing() {
   if (birdsong) return birdsong.update(); if (singing || en.rig.pose.dist > 1500) return; singing = true;
   void Promise.all([import('./live/birdsong.ts'), import('./ui/calendar.ts'), import('../../shared/nature/calendar/chosen.ts'), import('../../shared/nature/birdsong/songs.json')]).then(([B, C, cal, songs]) => {
     if (!cal.default) return; const birds = C.curves(cal.default as Parameters<typeof C.curves>[0]), v = new THREE.Vector3();
     const about = () => en.city.treesAbout(en.rig.focus.x, en.rig.focus.z, B.RADIUS);
-    birdsong = new B.Birdsong(pref('birdsong', true), () => ({ trees: fleet.xray ? 0 : about().n, dist: en.rig.pose.dist, sun, morning: hourIn(clock.lightTime()) < 12, rain: weather.rain }),
+    birdsong = new B.Birdsong(sound, () => ({ trees: fleet.xray ? 0 : about().n, dist: en.rig.pose.dist, sun, morning: hourIn(clock.lightTime()) < 12, rain: weather.rain }),
       (s) => B.choir(birds, songs.default as import('./live/birdsong.ts').Songs, C.weekAt(clock.seasonAt ?? clock.now(), CITY.timeZone), s),
       () => { const t = about().tree; return t && { x: t.x, z: t.z, pan: v.set(t.x, t.y, t.z).project(en.rig.cam).x, away: Math.min(1, Math.hypot(t.x - en.rig.focus.x, t.z - en.rig.focus.z) / B.RADIUS) }; });
     (window as any).lb.birdsong = birdsong;
@@ -107,12 +109,13 @@ setTimeout(() => { if (!boot.classList.contains('out')) { boot.classList.add('ou
 
 // -------------------------------------------------------------- pointing at things
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
-canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null;
+const vehicle = (e: PointerEvent | MouseEvent) => { const ray = en.rig.ray(e.clientX, e.clientY), [x, y] = at(e); return fleet.pick(ray, () => (en.mpp < 5 ? en.city.pick(ray)?.point.distanceTo(ray.origin) : null) ?? Infinity, x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); };
+canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : vehicle(e); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null;
   // a link of people on foot or riding, if nearer than the building or tree: a click finds the link, never a person
   const lk = people && en.mpp < 3 ? people.pick(ray, en.mpp, Math.min(b ? b.point.distanceTo(ray.origin) : Infinity, tr ? tr.dist : Infinity)) : null;
   if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) }); else app.select(null); });
-canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
+canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as

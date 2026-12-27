@@ -4,6 +4,7 @@
  * the year (ui/calendar.ts), by the hour, and by how many trees stand about. No bird heard is a sighting.
  * The first half is the choosing, plain functions; Birdsong plays what they choose.
  */
+import type { Sound } from './sound.ts';
 import type { Bird, curves } from '../ui/calendar.ts';
 
 export interface Song { name: string; file: string; where: 'any' | 'bush'; when: 'day' | 'night' | 'always'; by: string; licence: string; observation: number }
@@ -46,41 +47,34 @@ export function draw<T extends { w: number; song: Song }>(list: T[], r: number, 
 export interface Tree { x: number; z: number; pan: number; away: number }
 
 export class Birdsong {
-  private ctx: AudioContext | null = null; private out!: GainNode; private clips = new Map<string, Promise<AudioBuffer | null>>(); private playing = 0; private recent: string[] = []; private loud = 0; private on: boolean;
+  private out: GainNode | null = null; private clips = new Map<string, Promise<AudioBuffer | null>>(); private playing = 0; private recent: string[] = []; private loud = 0;
   /** the last calls, newest first: what was heard and from where, for the console */ heard: { name: string; x: number; z: number; at: number }[] = [];
   /** `scene` and `trees` are asked for four times a second while the view is close; `birds` is the week's choir. */
-  constructor(on: boolean, private scene: () => Scene, private choir: (s: Scene) => Voice[], private tree: () => Tree | null) {
-    this.on = on;
-    // a browser lets a page make sound only once someone has touched it
-    const wake = () => { if (!this.on) return; if (!this.ctx) { this.ctx = new AudioContext(); this.out = this.ctx.createGain(); this.out.gain.value = 0; this.out.connect(this.ctx.destination); } if (!document.hidden) void this.ctx.resume(); };
-    for (const k of ['pointerup', 'keydown', 'touchend']) addEventListener(k, wake, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (this.ctx) void (document.hidden || !this.on ? this.ctx.suspend() : this.ctx.resume()); });
-  }
-  get enabled() { return this.on; }
-  set enabled(v: boolean) { this.on = v; if (!v) void this.ctx?.suspend(); else if (this.ctx) void this.ctx.resume(); }
-  get state() { return this.ctx?.state ?? 'none'; }
+  constructor(private sound: Sound, private scene: () => Scene, private choir: (s: Scene) => Voice[], private tree: () => Tree | null) { sound.want(); }
+  get state() { return this.sound.ctx?.state ?? 'none'; }
   private last = 0;
   /** Once a frame, timed by the sound's own clock, so a slow drawing does not slow the birds. */
   update() {
-    const c = this.ctx; if (!c || !this.on || c.state !== 'running') return; const step = Math.min(2, c.currentTime - this.last); if (step < 0.25) return; this.last = c.currentTime;
+    const c = this.sound.ctx; if (!c || c.state !== 'running') return; const step = Math.min(2, c.currentTime - this.last); if (step < 0.25) return; this.last = c.currentTime;
+    if (!this.out) { this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination); }
     const s = this.scene(), near = s.trees ? closeness(s.dist) : 0;
     if (near !== this.loud) { this.loud = near; this.out.gain.setTargetAtTime(near * 0.8, c.currentTime, 0.6); }
     if (this.playing < 4 && Math.random() < 1 - Math.exp(-callRate(s) * step)) void this.call(s);
   }
   private clip(file: string) {
     let p = this.clips.get(file); this.clips.delete(file);
-    p ??= fetch('birdsong/' + file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => this.ctx!.decodeAudioData(b)).catch(() => { this.clips.delete(file); return null; });
+    p ??= fetch('birdsong/' + file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => this.sound.ctx!.decodeAudioData(b)).catch(() => { this.clips.delete(file); return null; });
     this.clips.set(file, p); if (this.clips.size > 16) this.clips.delete(this.clips.keys().next().value!); return p;
   }
   private async call(s: Scene) {
-    const pick = draw(this.choir(s), Math.random(), this.recent), t = this.tree(), c = this.ctx!; if (!pick || !t) return;
+    const pick = draw(this.choir(s), Math.random(), this.recent), t = this.tree(), c = this.sound.ctx!; if (!pick || !t) return;
     this.recent = [pick.song.file, ...this.recent].slice(0, 4); this.playing++;
     try {
-      const b = await this.clip(pick.song.file); if (!b || !this.on) return;
+      const b = await this.clip(pick.song.file); if (!b || c.state !== 'running') return;
       const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); src.buffer = b;
       // a farther bird is fainter and duller
       g.gain.value = 0.9 - 0.65 * t.away; f.type = 'lowpass'; f.frequency.value = 12000 - 7500 * t.away; p.pan.value = Math.max(-0.8, Math.min(0.8, t.pan));
-      src.connect(f).connect(g).connect(p).connect(this.out); src.start();
+      src.connect(f).connect(g).connect(p).connect(this.out!); src.start();
       this.heard = [{ name: pick.song.name, x: t.x, z: t.z, at: Date.now() }, ...this.heard].slice(0, 20);
       await new Promise((r) => { src.onended = r; });
     } finally { this.playing--; }
