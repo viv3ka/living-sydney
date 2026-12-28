@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod
+import geo as _geo, tree_hook, junctions, traced, lod, underground
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -707,6 +707,10 @@ if C.HEIGHT_POLYS:
 CTREE = STRtree([c[0].representative_point() for c in CB])
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb, id from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
+# What is mapped as a building under the ground (a station's concourse beneath a park, a covered reservoir) is not raised, and is
+# no building to anything after this: no footprint that clears the trees over it or takes room from a plaza (underground.py)
+if 'underground' not in L: log('the layers have no underground buildings: delete osm/layers.pkl to extract them again')
+UNDER = underground.below(bg, L.get('underground', [])); rows = [r for r, u in zip(rows, UNDER) if not u]; bg = bg[~UNDER]
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
@@ -732,7 +736,7 @@ NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_bu
 # (shared/cities/<id>.json `hulks`), so no building stands in their outline
 SHIPS = [g for g, n, b, h, wd in L['named_building'] if b == 'ship']; ON_SHIP = np.zeros(len(rows), bool)
 if SHIPS: ON_SHIP[STRtree(SHIPS).query(shapely.points(cent), predicate='within')[0]] = True
-log('overture buildings', len(rows), 'with parts', len(PARTS), sum(len(v) for v in PARTS.values()), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
+log('overture buildings', len(rows), 'under the ground and not raised', int(UNDER.sum()), 'with parts', len(PARTS), sum(len(v) for v in PARTS.values()), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''

@@ -32,7 +32,8 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    from Terrarium, which is a surface model in places and lifts a dense centre on its own buildings. Building heights then come
    from Overture and OSM tags. A building mapped in parts (OSM's `building:part`, which Overture publishes as building parts) rises
    part by part, each from its own bottom to its own top, and its outline stands only where no part reaches the ground: that is
-   how Sydney's towers get their height above podiums mapped low or not at all.
+   how Sydney's towers get their height above podiums mapped low or not at all. A building mapped under the ground (OSM's
+   `location=underground`: a station's concourse beneath a park, a covered reservoir) is not raised at all (`underground.py`).
 3. `bake` emits tiles, 18 processes, 5 minutes:
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima, or
