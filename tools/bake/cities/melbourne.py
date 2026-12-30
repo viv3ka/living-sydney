@@ -174,5 +174,5 @@ DECKS = decks()
 # The councils' own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): ten open inventories read, named and given
 # heights in cities/melbourne_trees.py; their files join MISC so `inputs.py misc` fetches them into the cache. After them,
 # Vicmap's trees found from the air, and where that survey reaches (cities/vicmap_trees.py, fetched on its own)
-from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, FILES as _TREE_FILES
+from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, stands_in, FILES as _TREE_FILES
 MISC.update(_TREE_FILES)
