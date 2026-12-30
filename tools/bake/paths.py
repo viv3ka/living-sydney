@@ -321,6 +321,7 @@ APART_CLOSED = 0.5             # a piece with this share of its length or more w
 APART_CLOSED_NEAR = 8.0        # is left apart (the bake's footpaths beside a closed street stand 5 to 7 m off its middle)
 STOP_REACH ={'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
+FLOOR_STEP = 2.0               # metres between the points at which a line on a raised deck (RAISED) takes the floor's height
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
 CHECK_STEP = 1.0               # metres between the points at which the ground check compares a link with what it is drawn on
 DECK_STEP = 0.25   # a deck's height bends where a line beside its road curves: lines on decks are laid and checked this finely
@@ -998,7 +999,7 @@ def state(B):
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
-                HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
+                HG=B.HG, FLOORS=getattr(B, 'FLOORS', []), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
@@ -1061,7 +1062,13 @@ def service_buildings(road, bg):
 S = None   # the state, global so that forked workers share it
 
 
-def height(x, n): return tri(S['HG'], S['CELL'], S['GX0'], S['GN0'], x, n)
+def height(x, n):
+    """The ground as drawn, or the floor of a raised deck (the city's RAISED), as bake.py's `stand` has it."""
+    h = tri(S['HG'], S['CELL'], S['GX0'], S['GN0'], x, n)
+    for area, floor in S.get('FLOORS') or ():
+        on = np.atleast_1d(shapely.contains_xy(area, x, n))
+        if on.any(): h = np.array(h, ndmin=1); h[on] = floor(np.atleast_1d(x)[on], np.atleast_1d(n)[on]); h = h if np.ndim(x) else h[0]
+    return h
 
 
 def width_of(c, link, hw, ln, ow, svc, x):
@@ -3124,7 +3131,10 @@ def lift(c, z):
     if z[0] == 'd':
         d, fixed = densify(c, DECK_STEP); h = deck_height(z[1], z[2], d)
     else:
-        d, fixed = ground_split(c); h = up16(height(d[:, 0], d[:, 1]))
+        d, fixed = ground_split(c)
+        if any(shapely.intersects(area, shapely.linestrings(c[:, :2])) for area, _ in S.get('FLOORS') or ()):   # a deck's floor bends anywhere, not only at the ground's cells
+            e, own = densify(d, FLOOR_STEP); own[own] = fixed; d, fixed = e, own
+        h = up16(height(d[:, 0], d[:, 1]))
     keep = dp_keep(cum(d), h, fixed, TOL)
     return np.column_stack([d[keep], h[keep]])
 

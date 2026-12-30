@@ -51,7 +51,7 @@ WINDOW, DOOR, IRON, GLOBE = '#27313b', '#3a2a1c', '#22282a', '#fff3d6'
 
 
 def parliament_house():
-    F = Frame(LON, LAT, AXIS); p = Paint(); s, t, sh, blue, step, slate, lead = (p(c) for c in (STONE, TRIM, SHADE, BLUESTONE, STEP, SLATE, LEAD)); gl = p(WINDOW, GLASS); door = p(DOOR, DARK); iron = p(IRON); globe = p(GLOBE, LIT)
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.4); s, t, sh, blue, step, slate, lead = (p(c) for c in (STONE, TRIM, SHADE, BLUESTONE, STEP, SLATE, LEAD)); gl = p(WINDOW, GLASS); door = p(DOOR, DARK); iron = p(IRON); globe = p(GLOBE, LIT)
     at = lambda W, u, d=0.0: [float((W.P(u, 0, d) - F.O) @ k) for k in (F.B, F.A)]
     side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
     def bay(W, u, balcony=True):

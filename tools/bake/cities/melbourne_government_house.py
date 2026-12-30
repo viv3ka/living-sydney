@@ -55,7 +55,7 @@ SLATE, LEAD, ZINC, BLUESTONE, WINDOW, DOOR = '#5f5860', '#9a9fa3', '#a9b2b8', '#
 
 
 def government_house():
-    F = Frame(LON, LAT, AXIS); p = Paint(); s, t, sh, blue, slate, lead, dark = p(STUCCO), p(TRIM), p(SHADE), p(BLUESTONE), p(SLATE), p(LEAD), p(DOOR, DARK); gl = p(WINDOW, GLASS)
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.05); s, t, sh, blue, slate, lead, dark = p(STUCCO), p(TRIM), p(SHADE), p(BLUESTONE), p(SLATE), p(LEAD), p(DOOR, DARK); gl = p(WINDOW, GLASS)
     win = lambda W, u, w0, w1, hw, head='hood', d=0.0: window(W, u, w0, w1, hw, t, gl, head, d)
     side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
     def body(q, top, h=1.0, out=.6, dentil=1.15, skip=(), finial=None, bal=True, bay=3.2):

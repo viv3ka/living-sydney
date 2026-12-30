@@ -171,6 +171,8 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # The high crossings' decks, laid along their lines from published clearances (cities/melbourne_landmarks.py)
 from cities.melbourne_landmarks import decks
 DECKS = decks()
+from cities.melbourne_federation_square import raised
+RAISED = raised()                     # Federation Square's floor, over the railway
 # Overture has a machine-drawn building of 1,600 m2 on the open gravel between the Royal Exhibition Building and Melbourne Museum;
 # the council's 2023 survey and Vicmap's aerial show nothing there
 NOT_THERE = [(-37.80421, 144.97220)]

@@ -42,7 +42,7 @@ def pointed(u, w0, w1, hw, n=6):
 
 
 def cathedral():
-    F = Frame(LON, LAT, AXIS); p = Paint(); blue, dark, sand, sand2, slate, lead = (p(c) for c in (BLUE, BLUE2, SAND, SAND2, SLATE, LEAD)); gl = p(WINDOW, GLASS); lou = p('#3b3732', DARK)
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.4); blue, dark, sand, sand2, slate, lead = (p(c) for c in (BLUE, BLUE2, SAND, SAND2, SLATE, LEAD)); gl = p(WINDOW, GLASS); lou = p('#3b3732', DARK)
     at = lambda W, u, d=0.0: [float((W.P(u, 0, d) - F.O) @ k) for k in (F.B, F.A)]
     octo = lambda b, a, r: gon(b, a, r / math.cos(math.pi / 8), 8)
     def cone(m, b, a, r0, r1, z0, z1, n=8): F.plan(m, gon(b, a, r0 / math.cos(math.pi / n), n), z0, z1, taper=r1 / r0, about=(b, a))

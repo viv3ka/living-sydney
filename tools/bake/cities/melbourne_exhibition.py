@@ -47,7 +47,7 @@ WINDOW = '#2b333a'
 
 
 def exhibition_building():
-    F = Frame(LON, LAT, AXIS); p = Paint(); s, t, sh, iron, zinc, slate, stone = (p(c) for c in (WALL, TRIM, SHADE, IRON, ZINC, SLATE, STONE)); gl = p(WINDOW, GLASS); green = p(GREEN)
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.08); s, t, sh, iron, zinc, slate, stone = (p(c) for c in (WALL, TRIM, SHADE, IRON, ZINC, SLATE, STONE)); gl = p(WINDOW, GLASS); green = p(GREEN)
     at = lambda W, u, d=0.0: [float((W.P(u, 0, d) - F.O) @ k) for k in (F.B, F.A)]
     side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
     grown = lambda q, g: (q[0] - g, q[1] + g, q[2] - g, q[3] + g)

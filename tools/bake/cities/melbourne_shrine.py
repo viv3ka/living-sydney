@@ -51,7 +51,7 @@ COPPER, VERDIGRIS, BRONZE, PAVING, DOOR = '#6f6a66', '#87999a', '#33383a', '#8d8
 
 def shrine():
     F = Frame(LON, LAT, AXIS); F.O = F.O + F.A * MID; F._plan = F.wall(0, 0, 'N')
-    p = Paint(); g, pale, stain, shade = p(GRANITE), p(PALE), p(STAIN), p(SHADE); z = {k: FLOOR + v for k, v in Z.items()}
+    p = Paint(seen=1.3); g, pale, stain, shade = p(GRANITE), p(PALE), p(STAIN), p(SHADE); z = {k: FLOOR + v for k, v in Z.items()}
     sq = lambda h: (-h, h, -h, h)
     # ---- the terraces: the outer one walled round, open at the four flights; the inner court a few steps higher
     s0 = rect(-18.8, -18.8, 18.8, 18.8); outer = s0.buffer(TERRACE - 18.8, quad_segs=5)

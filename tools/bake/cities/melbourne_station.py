@@ -31,7 +31,10 @@ from cities.sydney_landmarks import UP
 AXIS, _T = 70.03, math.radians(.53)
 def T(q): return [(b * math.cos(_T) - a * math.sin(_T), a * math.cos(_T) + b * math.sin(_T)) for b, a in q]
 
-BRICK, CREAM, PALE, SHADE, COPPER, RIB, ROOF = '#8e4136', '#dcb884', '#e8cb9e', '#bf9a69', '#809a88', '#9cb19f', '#b4b5b1'
+# The render is the sandy yellow of 1910, put back in the repainting finished about 2018 (before it, the station was a deep mustard).
+# The app takes paint as linear light, so a colour given as it looks on a screen comes out washed out: these are read off photographs
+# taken since (the wall in overcast light is #c9ab86), made linear and brightened by 1.4, and checked against them in the app.
+BRICK, CREAM, PALE, SHADE, COPPER, RIB, ROOF = '#7a2c1f', '#d29552', '#dfaa68', '#b07838', '#66705c', '#7f9a80', '#b4b5b1'
 # Storeys, m AHD: awning, first-floor windows, belt, second floor, third floor's arched windows, cornice, parapet
 W1, H1, BELT, W2, H2, W3, H3, CORN, PAR = 11.5, 14.1, 15.0, 16.6, 19.3, 20.9, 23.3, 24.9, 27.3
 FRONT, BACK = -16.9, -5.5
@@ -46,7 +49,7 @@ def _band(u, w, a, b, a1, b1, n, t0=0, t1=180):
 
 def flinders_street_station():
     F = Frame(144.96590, -37.81822, AXIS); p = Paint(); brick, cream, pale, shade, copper, rib = (p(c) for c in (BRICK, CREAM, PALE, SHADE, COPPER, RIB))
-    roof, grey, dark, glass = p(ROOF, DARK), p('#8f9190', DARK), p('#34332f', DARK), p('#2c3a38', GLASS); frame = p('#3f5147'); stone = p('#6f7072'); darkbrick = p('#7b3a31', DARK)
+    roof, grey, dark, glass = p(ROOF, DARK), p('#8f9190', DARK), p('#34332f', DARK), p('#2c3a38', GLASS); frame = p('#3f5147'); stone = p('#6f7072'); darkbrick = p('#692a20', DARK)
     P = lambda b, a, z: F.O + F.B * b + F.A * a + UP * z
     ext = lambda m, q, z0, z1: F.extrude(m, q if isinstance(q, Polygon) else Polygon(q).buffer(0), z0, z1)
 
@@ -60,11 +63,12 @@ def flinders_street_station():
         if 2 in rows: W.box(glass, u - .72, u + .72, W2, H2, -.1, .04); W.box(cream, u - .95, u + .95, H2, H2 + .42, -.1, .16); W.box(frame, u - .04, u + .04, W2, H2, 0, .09); W.box(frame, u - .72, u + .72, 18.35, 18.45, 0, .09)
         if 3 in rows:
             W.relief(pale, arch(u, 22.2, H3 + .32, 1.0, 7).difference(arch(u, 20, H3, .68, 7)), .18, -.1); W.relief(glass, arch(u, W3, H3, .68, 7), .04, -.1); W.box(frame, u - .68, u + .68, 22.2, 22.32, 0, .1)
-    def triple(W, u, h=2.45):
-        """The arched bay between rusticated piers: three lights on each floor, the top ones under one round arch."""
-        W.box(brick, u - h, u + h, W1 - .6, CORN - .6, -.1, .05); W.relief(pale, arch(u, 21.1, 24.05, 2.3, 11).difference(arch(u, 18, 23.55, 1.78, 11)), .3, -.1); W.relief(glass, arch(u, W3 + .1, 23.55, 1.78, 11), .1, -.1)
-        for x in (-.7, .7): W.box(pale, u + x - .16, u + x + .16, W3, 23.2, -.1, .24); W.box(pale, u + x - .18, u + x + .18, W2, H2, -.1, .24); W.box(pale, u + x - .15, u + x + .15, W1, H1 + .1, -.1, .24)
-        W.box(pale, u - 1.8, u + 1.8, 22.2, 22.45, -.1, .24); W.box(cream, u - 2.2, u + 2.2, H2 + .1, W3 + .1, -.1, .2); W.box(glass, u - 1.7, u + 1.7, W2, H2, -.1, .1); W.box(glass, u - 1.6, u + 1.6, W1, H1, -.1, .1); W.box(cream, u - 2, u + 2, H1 + .05, H1 + .45, -.1, .2)
+    def triple(W, u, h=2.45, low=True):
+        """The arched bay between rusticated piers: three lights on each floor, the top ones under one round arch; low: on the first floor too."""
+        W.box(brick, u - h, u + h, W1 - .6 if low else BELT, CORN - .6, -.1, .05); W.relief(pale, arch(u, 21.1, 24.05, 2.3, 11).difference(arch(u, 18, 23.55, 1.78, 11)), .3, -.1); W.relief(glass, arch(u, W3 + .1, 23.55, 1.78, 11), .1, -.1)
+        for x in (-.7, .7): W.box(pale, u + x - .16, u + x + .16, W3, 23.2, -.1, .24); W.box(pale, u + x - .18, u + x + .18, W2, H2, -.1, .24); W.box(pale, u + x - .15, u + x + .15, W1, H1 + .1, -.1, .24) if low else None
+        W.box(pale, u - 1.8, u + 1.8, 22.2, 22.45, -.1, .24); W.box(cream, u - 2.2, u + 2.2, H2 + .1, W3 + .1, -.1, .2); W.box(glass, u - 1.7, u + 1.7, W2, H2, -.1, .1); 
+        if low: W.box(glass, u - 1.6, u + 1.6, W1, H1, -.1, .1); W.box(cream, u - 2, u + 2, H1 + .05, H1 + .45, -.1, .2)
         W.relief(pale, _band(u, H2 - .25, .95, .62, .6, .3, 6), .27, 0); W.box(pale, u - .2, u + .2, 23.5, 24.4, -.1, .42)
     def bands(W, u0, u1, z=CORN, brackets=True):
         """The mouldings that run through: a plinth over the awning, the belt under the second floor, the frieze and the cornice."""
@@ -122,7 +126,7 @@ def flinders_street_station():
         for i in range(n):
             u = u0 + (i + .5) * s; X.box(glass, u - .6, u + .6, W1, H1 - .4, -.1, .04); X.box(glass, u - .6, u + .6, W2, H2, -.1, .04); X.box(cream, u - .8, u + .8, H2, H2 + .3, -.1, .14); X.box(cream, u - .8, u + .8, H1 - .4, H1 - .15, -.1, .14)
             X.relief(pale, arch(u, W3, H3 + .25, .95, 7).difference(arch(u, 20, H3, .62, 7)), .14, -.1); X.relief(glass, arch(u, W3, H3, .62, 7), .04, -.1)
-    for a0, a1 in ((77.9, 85.9), (-36.2, -28.6)): F.block(p('#8e4136', DARK), (-12.8, -8.0, a0, a1), 26.5, 29.4); F.block(roof, (-12.8, -8.0, a0, a1), 29.4, 29.8, .4)
+    for a0, a1 in ((77.9, 85.9), (-36.2, -28.6)): F.block(p(BRICK, DARK), (-12.8, -8.0, a0, a1), 26.5, 29.4); F.block(roof, (-12.8, -8.0, a0, a1), 29.4, 29.8, .4)
 
     # ---------------------------------------------------------------- the pavilions opposite Degraves and Elizabeth Streets
     def pavilion(narrow, arches):
@@ -168,7 +172,9 @@ def flinders_street_station():
     for q0, q1, big in (((-15.95, 101.1), (-15.95, 109.8), True), ((-15.1, 109.8), (-11.0, 113.5), False), ((1.3, 125.3), (5.6, 129.7), False), ((6.1, 130.3), (14.3, 130.4), True), ((14.2, 130.4), (14.2, 120.5), True)):
         X, half = face(q0, q1)
         if big: triple(X, 0, 2.3); [rusticated(X, e * (half - .85) - .85, e * (half - .85) + .85, 9.7, C2 - .2, .26) for e in (-1, 1)]
-        else: triple(X, 0, min(2.3, half - .1))
+        else:                                                                              # beside the great arch, a lesser one each side with its own clocks
+            triple(X, 0, min(2.3, half - .1), False); X.relief(pale, arch(0, 6.5, 13.0, 2.35, 13).difference(arch(0, 5.5, 12.4, 1.8, 13)), .32, -.1); X.relief(p('#1b1c1a', DARK), arch(0, 6.5, 12.4, 1.8, 13), .2, -.1)
+            X.box(p('#e0b32a', LIT), -1.6, 1.6, 10.2, 10.6, .1, .3); [(X.relief(white, Polygon(gon(x, 11.0, .34, 10)), .34, .1), X.box(hand, x - .03, x + .03, 11.0, 11.26, .3, .4)) for x in (-1.2, -.4, .4, 1.2)]
     X, half = face((14.15, 120.5), (14.1, 100.9)); Y, h2 = face((14.1, 100.9), (-5.1, 100.9))      # toward the concourse and the tracks: brick
     for Z, hh in ((X, half), (Y, h2)):
         Z.box(brick, -hh + 1.2, hh - 1.2, 14, C2 - .6, -.1, .06); Z.box(cream, -hh, hh, W3 - .5, W3 - .1, -.1, .16); n = round((2 * hh - 2.4) / 3.0)
@@ -185,7 +191,7 @@ def flinders_street_station():
     X.box(p('#24372f'), -4.55, 4.55, 12.75, 13.55, 0, .4); X.box(p('#e9c65a', LIT), -2.9, 2.9, 13.0, 13.3, .3, .44); X.box(p('#f0c93d', LIT), -4.55, 4.55, 11.35, 11.85, 0, .4); X.box(frame, -4.6, 4.6, 11.8, 12.8, 0, .32)
     for i in range(9): X.relief(white, Polygon(gon((i - 4) * 1.0, 12.28, .38, 10)), .42, .2); X.box(hand, (i - 4) * 1.0 - .03, (i - 4) * 1.0 + .03, 12.28, 12.56, .4, .46)
     X.box(cream, -5.9, 5.9, 19.3, 19.7, -.1, .4); X.box(p('#2c3a38', GLASS), -5.3, 5.3, 19.8, 22.0, -.1, .1); X.box(pale, -5.9, 5.9, 22.0, 22.5, -.1, .55)
-    for i in range(5): x = (i - 2) * 2.62; X.relief(p('#6f7a70'), rect(x - .3, 19.75, x + .3, 22.0), .5, 0); X.box(cream, x + .3, x + .75, 19.75, 22, -.1, .16) if i < 4 else None; X.box(cream, x - .75, x - .3, 19.75, 22, -.1, .16) if i else None
+    for i in range(5): x = (i - 2) * 2.62; X.relief(p('#6a6055'), rect(x - .3, 19.75, x + .3, 22.0), .5, 0); X.box(cream, x + .3, x + .75, 19.75, 22, -.1, .16) if i < 4 else None; X.box(cream, x - .75, x - .3, 19.75, 22, -.1, .16) if i else None
     X.relief(cream, Polygon([(-8.3, C2 + .1), (8.3, C2 + .1), (0, 29.4)]), .1, -2.2); [X.relief(pale, Polygon([(e * 8.9, C2 + .5), (0, 29.3), (0, 30.1), (e * 9.1, C2 + 1.15)]), .95, -2.3) for e in (-1, 1)]
     Y = X.moved(d=1.05); _clock(Y, 0, 26.5, .95, pale, white, hand); Y.relief(cream, Polygon(gon(0, 26.5, 1.75, 12)), .02, -1.2)
     for e in (-1, 1): q = X.P(e * 7.1, 0, -.9) - F.O; knob(float(q @ F.B), float(q @ F.A), P2 - .3, 1.05)

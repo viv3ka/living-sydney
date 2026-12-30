@@ -62,6 +62,8 @@ land10 = ndimage.gaussian_filter(land10, 0.9)
 land10 = np.maximum(land10, 1.15)
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
 HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
+for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
+    jj, ii = np.nonzero(shapely.contains_xy(area_, *np.meshgrid(gx, gn))); HG[jj, ii] = np.maximum(HG[jj, ii], level_(gx[ii], gn[jj])) if len(jj) else HG[jj, ii]
 HG = np.round(HG * Q) / Q
 LOWG = ndimage.minimum_filter(ndimage.gaussian_filter(HG, 1), 13); LOWG = ndimage.gaussian_filter(LOWG, 4)
 log('height grid', HG.shape, HG.min(), HG.max())
@@ -70,6 +72,14 @@ def bil(G, x, n):
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return tri(HG, CELL, GX0, GN0, x, n)   # the ground as drawn: flat triangles, not bil's curved cells
+FLOORS = [(area_, floor_) for area_, _, floor_ in getattr(C, 'RAISED', None) or []]
+def stand(x, n):
+    """What a thing at (x, n) stands on: the ground as drawn, or the floor of a raised deck, which follows its own slopes."""
+    h = height(x, n)
+    for area_, floor_ in FLOORS:
+        on = shapely.contains_xy(area_, x, n)
+        if on.any(): h = np.array(h); h[on] = floor_(x[on], n[on])
+    return h
 HG4 = HG[::4, ::4]   # the far tiles' 125 m grid, on every fourth node (GX0, GN0 are whole kilometres)
 def far_height(x, n): return tri(HG4, CELL * 4, GX0, GN0, x, n)
 # LiDAR height above ground, if the city has it; without it every cell reads as no data
@@ -956,11 +966,11 @@ def building_tile(tx, ty):
     pts = HOOK.merge(tx, ty, pts, sat, tree_hook.mask_at(bm, TILE) if bm is not None else None)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
-        z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
+        z = stand(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
         perm = np.random.default_rng((tx + 100) * 1000 + ty + 100).permutation(len(tr)); tr, pts = tr[perm], pts[perm]
     li = LIGHTS.get((tx, ty)); la = np.zeros((0, 4), 'i2')
     if li is not None:
-        z = height(li[:, 0], li[:, 1]); la = np.zeros((len(li), 4), 'i2'); la[:, 0] = np.round((li[:, 0] - ox) * Q); la[:, 1] = np.round(z * Q); la[:, 2] = np.round(-(li[:, 1] - on) * Q)
+        z = stand(li[:, 0], li[:, 1]); la = np.zeros((len(li), 4), 'i2'); la[:, 0] = np.round((li[:, 0] - ox) * Q); la[:, 1] = np.round(z * Q); la[:, 2] = np.round(-(li[:, 1] - on) * Q)
     if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None, **(tree_hook.sections(tr, pts) if len(tr) else {})})
     keep = [t for t in tall if t[5] - t[1] > 11 or t[6] > 380]
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)

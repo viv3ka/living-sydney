@@ -33,7 +33,7 @@ M = 1.2                                                    # the portico's middl
 
 
 def state_library():
-    F = Frame(144.96549, -37.80972, AXIS); p = Paint(); stone, trim, shade, cap = (p(c) for c in ('#ad9779', '#c4b092', '#927e64', '#b8a486')); gl = p('#2b333a', GLASS); conc = p('#cbbd9f'); ctrim = p('#d9ccb0')
+    F = Frame(144.96549, -37.80972, AXIS); p = Paint(seen=1.35); stone, trim, shade, cap = (p(c) for c in ('#aa9780', '#c1b099', '#8f7e6a', '#b5a48d')); gl = p('#2b333a', GLASS); conc = p('#cbbd9f'); ctrim = p('#d9ccb0')
     slate, pale, tan, dark, blue = (p(c, DARK) for c in ('#767c80', '#a9adac', '#9b9080', '#3b3936', '#8d99a3')); side, sdark = p('#b7a68a', DARK), p('#8f8069', DARK); bronze = p('#39403a')
     Pt = lambda b, a, z: F.O + F.B * b + F.A * a + UP * z
     G, FLOOR, BASE, TOPC, ENT, PAR = 22.5, 25.7, 26.7, 36.4, 39.1, 41.0

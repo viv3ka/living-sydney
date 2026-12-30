@@ -64,7 +64,7 @@ def _mansard(F, m, trim, crown, b, a, r0, r1, z0, z1, steps=4):
 
 
 def princess_theatre():
-    F = Frame(144.97232158, -37.81072594, AXIS); p = Paint(); wall, trim, shade, slate, lead, iron, gold = (p(c) for c in ('#d9c08c', '#e8d6ab', '#c4a974', '#70737a', '#8f959b', '#cfd5d8', '#d9a62e')); gl = p(WINDOW, GLASS); grey, dark = p('#8f9592', DARK), p('#5a5c5e', DARK)
+    F = Frame(144.97232158, -37.81072594, AXIS); p = Paint(seen=1.17); wall, trim, shade, slate, lead, iron, gold = (p(c) for c in ('#d9c08c', '#e8d6ab', '#c4a974', '#70737a', '#8f959b', '#cfd5d8', '#d9a62e')); gl = p(WINDOW, GLASS); grey, dark = p('#8f9592', DARK), p('#5a5c5e', DARK)
     G, FLOOR1, SILL, HEAD, CORN, TOP = 31.0, 38.0, 39.9, 43.4, 46.3, 48.2; f = 21.0; ctr = 0.0
     side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
     # ---------------------------------------------------------------- behind the front: the auditorium, the side range, the fly tower
@@ -135,7 +135,7 @@ def princess_theatre():
 
 
 def hotel_windsor():
-    F = Frame(144.97293484, -37.81200530, AXIS); p = Paint(); wall, trim, shade, low, slate, roof, iron, plain = (p(c) for c in ('#b7ab95', '#cfc5b0', '#a2967f', '#8b8171', '#59606f', '#b3a582', '#3a3a3e', '#cbbfa6')); gl = p(WINDOW, GLASS); deep = p('#6d6558')
+    F = Frame(144.97293484, -37.81200530, AXIS); p = Paint(seen=1.4); wall, trim, shade, low, slate, roof, iron, plain = (p(c) for c in ('#b7ab95', '#cfc5b0', '#a2967f', '#8b8171', '#59606f', '#b3a582', '#3a3a3e', '#cbbfa6')); gl = p(WINDOW, GLASS); deep = p('#6d6558')
     G = 32.0; Z = [34.0, 38.6, 43.1, 47.6, 51.5, 55.4]; side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
     old = Polygon([(-19.0, -46.2), (17.9, -46.2), (17.9, -42), (16.35, -42), (16.35, -25.1), (17.5, -25.1), (17.5, -5), (16.35, -5), (16.35, 12.1), (17.9, 12.1), (17.9, 20), (-19, 20)], [[(-7.8, -35), (2.2, -35), (2.2, 6.5), (-7.8, 6.5)], [(-7.8, 17.7), (1.0, 17.7), (1.0, 19.9), (-7.8, 19.9)]])
     new = Polygon([(-18.8, 20), (17.9, 20), (18.0, 46.9), (16.4, 48.7), (-18.7, 49.0)], [[(-7.8, 20.1), (1.0, 20.1), (1.0, 37.2), (-7.8, 37.2)]])
@@ -225,7 +225,7 @@ def hotel_windsor():
 
 
 def old_treasury():
-    F = Frame(144.97438849, -37.81319457, AXIS); p = Paint(); wall, trim, shade, stone, blue, roof, iron = (p(c) for c in ('#bf9f73', '#d2b58a', '#a98a60', '#8d7554', '#5e5f61', '#8a8d92', '#a9a59c')); gl = p(WINDOW, GLASS); deep = p('#7e6545')
+    F = Frame(144.97438849, -37.81319457, AXIS); p = Paint(seen=1.4); wall, trim, shade, stone, blue, roof, iron = (p(c) for c in ('#bca07c', '#d0b693', '#a68b69', '#8b755b', '#5e5f61', '#8a8d92', '#a9a59c')); gl = p(WINDOW, GLASS); deep = p('#7e6545')
     FOOT, FLOOR, BELT1, BELT2, CORN, EAVE = 28.0, 32.0, 36.9, 43.0, 46.8, 48.2; M = .2; b0, b1, a0, a1 = -8.4, 9.0, -30.5, 30.9
     rec = (M - 12.7, M + 12.7); body = Polygon([(b0, a0), (b1, a0), (b1, -24.1), (7.2, -24.1), (7.2, 24.5), (b1, 24.5), (b1, a1), (b0, a1), (b0, rec[1]), (b0 + 3.0, rec[1]), (b0 + 3.0, rec[0]), (b0, rec[0])])
     full = Polygon([(b0, a0), (b1, a0), (b1, -24.1), (7.2, -24.1), (7.2, 24.5), (b1, 24.5), (b1, a1), (b0, a1)]); g = lambda q, k: q.buffer(k, join_style='mitre')

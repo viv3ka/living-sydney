@@ -41,7 +41,7 @@ WEDGES = [([(-97.4, -17.8), (-118.1, -20.0), (-103.2, -58.0), (-62.5, -54.6), (-
 
 
 def melbourne_museum():
-    F = Frame(LON, LAT, AXIS); p = Paint(); k = lambda c: p(c, DARK); gl = p(GLAZE, GLASS)
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.15); k = lambda c: p(c, DARK); gl = p(GLAZE, GLASS)
     P = lambda b, a, z: F.O + F.B * b + F.A * a + UP * z
     pale, white, steel, metal, zinc, brown, plant, panel, mul, under = (k(c) for c in (PALE, WHITE, STEEL, METAL, ZINC, BROWN, PLANT, PANEL, MULLION, UNDER))
     def slab(m, b0, b1, a0, a1, z, t):

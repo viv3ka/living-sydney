@@ -2,7 +2,8 @@
 the entrance to Luna Park with the Scenic Railway round it, painted, with its own note on sources. The classical
 landmarks have files of their own: cities/melbourne_shrine.py, melbourne_government_house.py, melbourne_parliament.py and
 melbourne_exhibition.py; so have the buildings that stand round them, in melbourne_museum.py, melbourne_cathedral.py and
-melbourne_spring_street.py; and Flinders Street Station and the State Library, in melbourne_station.py and melbourne_library.py.
+melbourne_spring_street.py; and Flinders Street Station and the State Library, in melbourne_station.py and melbourne_library.py;
+and St Paul's Cathedral and Federation Square, in melbourne_st_pauls.py and melbourne_federation_square.py.
 
 OpenStreetMap gives the decks' lines and no heights, and Melbourne has no LiDAR in the bake, so cities/melbourne.py's DECKS
 come from here: a profile along each bridge's line, from published clearances, given to the bake as a chain of small circles
@@ -267,4 +268,6 @@ def landmarks():
     from cities.melbourne_spring_street import spring_street
     from cities.melbourne_station import flinders_street_station
     from cities.melbourne_library import state_library
-    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library()
+    from cities.melbourne_st_pauls import st_pauls
+    from cities.melbourne_federation_square import federation_square
+    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square()
