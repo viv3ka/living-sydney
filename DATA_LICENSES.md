@@ -33,6 +33,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/sydney_cycle_ramp.py`): the course, piers and things at the landing from OpenStreetMap (ODbL), measures
   from Transport for NSW's published design map and fact sheet, proportions and colours read off its drawings and photographs.
   Its levels are not published; the file says how they were worked out
+- The Walsh Bay wharves (Pier One, 2/3, 4/5, 6/7 and 8/9), their shore sheds and piles are modelled by hand
+  (`tools/bake/cities/sydney_walsh_bay.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), the
+  aprons' edge from Overture Maps, ridges and monitors from NSW Spatial Services' orthophoto, the posts' spacing from Wikipedia,
+  and the rest read off photographs on Wikimedia Commons, which are named in that file and not reproduced. No heights are
+  published: they are estimates, scaled from the posts, and the file says how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
