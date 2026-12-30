@@ -6,7 +6,7 @@ a parser against. The record is `tramtracker-pids` in `registry/melbourne/transi
 
 ## What the service did
 
-17:37 to 18:33 Melbourne time, about 25 calls, one at a time, user agent `open-data-client/1.0`:
+17:37 to 19:10 Melbourne time, about 29 calls, one at a time, user agent `open-data-client/1.0`:
 
 | Call | Answer |
 |---|---|
@@ -15,13 +15,16 @@ a parser against. The record is `tramtracker-pids` in `registry/melbourne/transi
 | `GetMainRoutes` with no header | "Request Denied: Client header not defined.", after 13 s, then 42 s |
 | The same with client version `abc` | refused by name after 42 s |
 | The same with no `ClientType` | HTTP 500 after 122 s |
-| Complete header: `GetMainRoutes`, `GetNextPredictedRoutesCollection` for stop 3001 (10 calls) | one HTTP 500 after 126 s, nine with no reply in 40 to 150 s |
+| Complete header: `GetMainRoutes`, `GetNextPredictedRoutesCollection` for stop 3001, `GetNextPredictedArrivalTimeAtStopsForTramNo` for tram 3020 (14 calls) | ten with no reply in 40 to 150 s, three HTTP 500 after 107 to 126 s, one HTTP 200 after 110 s with an empty `validationResult` and no result |
 | `TestGetNextPredictedRoutesCollection`, `TestGetNextPredictedArrivalTimeAtStopsForTramNo` | an empty response element |
 
-Even calls that need no data wait 42 s, and those that do need it wait about three times that and fail. That is how a web server
-behaves when it cannot reach something behind it. It is an inference, not something the service says. It does not look like a
-refusal: refusals come back in words. Not known: whether it is a passing outage or a service left to decay, and whether
-`ClientType` `open-data-client` would be accepted.
+One of the errors came with its trace. The service failed in `GetListOfPidsClientTypes`, which by its name reads the list of client
+types it accepts, and then tried to e-mail the failure to its own mail server, which did not answer. So the header check fails on
+their side before our `ClientType` is judged, and much of the waiting is for that mail server. Why the list cannot be read the
+trace does not say. Refusals come back in words, and none was received for a complete header.
+
+Not known: whether `open-data-client` would be accepted, and whether this is a passing fault or a service no longer looked after.
+Nobody was contacted.
 
 ## Requests an adapter would make
 
