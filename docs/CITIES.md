@@ -90,6 +90,7 @@ is). A source that needs one asks for it with `setting('harbour')`, and until it
 |---|---|
 | `harbour` | `sea-state` (tides, waves) fails; harbour stories are left out |
 | `ocean` | `sea-temp`, `argo-floats`, `aisstream`, `aishub` and `openwaters` fail; sea-temperature stories are left out |
+| `pasture` | `aussiegrass` fails; pasture stories are left out |
 | `iodaRegion` | `ioda` fails |
 | `geoidM` | aircraft that report only GPS height are drawn with none taken off |
 | `carriers` | `adsb.lol` shows no aircraft when it has no owner data (adsb.fi, the default provider, is not affected) |
