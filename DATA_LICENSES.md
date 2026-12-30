@@ -65,7 +65,7 @@ Sydney (`tools/bake/cities/sydney.py`):
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
-surveyed buildings (CC BY 4.0), Vicmap's ground and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+surveyed buildings (CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none

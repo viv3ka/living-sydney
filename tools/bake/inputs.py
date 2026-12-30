@@ -27,6 +27,8 @@ elif sys.argv[1] == 'misc':
     for f, u in C.MISC.items(): get(u, f'{d}/{f}')
     h = f'{d}/hoods.geojson'
     if not os.path.exists(h) and hasattr(C, 'fetch_hoods'): C.fetch_hoods(h, (S, W, N, E))
+    b = f'{d}/banks.geojson'
+    if not os.path.exists(b) and hasattr(C, 'fetch_banks'): C.fetch_banks(b, (S, W, N, E))
 elif sys.argv[1] == 'dtm':
     d = sys.argv[2]
     if hasattr(C, 'fetch_dtm'): C.fetch_dtm(d, (S, W, N, E))

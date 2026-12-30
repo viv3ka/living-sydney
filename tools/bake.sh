@@ -20,7 +20,7 @@ eval "$("$PY" tools/bake/inputs.py env)"
 # check has no record of its bounds, so it is rebuilt once.
 if [ "$(cat "$G/bounds" 2>/dev/null)" != "$BOUNDS" ]; then
   echo "bake: bounds are now $BOUNDS; dropping the inputs cut to the old ones"
-  rm -rf "$G/osm" "$G/overture" "$G/ras"; rm -f "$G/misc/hoods.geojson" "$G/tidal.pkl"
+  rm -rf "$G/osm" "$G/overture" "$G/ras"; rm -f "$G/misc/hoods.geojson" "$G/misc/banks.geojson" "$G/tidal.pkl"
   mkdir -p "$G/osm" "$G/overture" "$G/ras"; printf %s "$BOUNDS" > "$G/bounds"
   [ -n "$BAKE_BOX" ] || SHAPES_STALE=1
 fi

@@ -52,6 +52,28 @@ def fetch_hoods(path, box):
         if len(page) < P: break
     print('localities', len(fs), flush=True)
     json.dump(dict(type='FeatureCollection', features=fs), open(path, 'w'))
+# River banks, Vicmap Hydro's watercourse areas (CC BY 4.0): two to three times as many points along a bank as OpenStreetMap's
+# outline has. The Yarra is one polygon, so the outlines come a few at a time.
+RIVERS = 'https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Hydro/FeatureServer/1/query'
+def fetch_banks(path, box):
+    import requests
+    s, w, n, e = box; fs = []; P = 20
+    env = json.dumps(dict(xmin=w - .02, ymin=s - .02, xmax=e + .02, ymax=n + .02, spatialReference=dict(wkid=4326)))
+    while True:
+        for k in range(5):
+            try:
+                r = requests.get(RIVERS, params=dict(where="feature_type_code LIKE 'watercourse_area%'", geometry=env, geometryType='esriGeometryEnvelope', inSR=4326,
+                                 spatialRel='esriSpatialRelIntersects', outFields='name,feature_type_code', outSR=4326, geometryPrecision=7, orderByFields='OBJECTID',
+                                 resultOffset=len(fs), resultRecordCount=P, f='geojson'), headers=UA, timeout=180)
+                r.raise_for_status(); page = r.json()['features']; break
+            except Exception as x:
+                if k == 4: raise
+                print('river banks retrying:', x, flush=True); time.sleep(10 * (k + 1))
+        fs += page
+        if len(page) < P: break
+    print('river banks', len(fs), flush=True)
+    with open(path + '.part', 'w') as f: json.dump(dict(type='FeatureCollection', features=fs), f)
+    os.replace(path + '.part', path)
 def hood_name(p):
     # the register is in capitals; bake.py prefers OpenStreetMap's spelling of the same name when it has one
     n = (p.get('locality_name') or '?').title()

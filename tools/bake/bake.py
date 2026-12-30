@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced
+import geo as _geo, tree_hook, junctions, traced, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -43,9 +43,27 @@ con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
-inland = [(g, n, td) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
+inland = [(g, n, td, w) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean)
 shapely.prepare(big_ocean)
+# rivers and streams: their banks from the city's survey where it has one and it agrees with the map, then rounded (banks.py)
+def river_banks():
+    rk = [i for i, w in enumerate(inland) if w[3] in banks.RIVER]
+    if not rk: return
+    items = [banks.ok(inland[i][0]) for i in rk]; was = banks.join(items); now = was; f = f'{GEO}/misc/banks.geojson'
+    if os.path.exists(f):
+        from shapely.geometry import shape
+        sv = banks.join([to_local(shape(x['geometry'])) for x in json.load(open(f))['features'] if x['geometry']])
+        dry = [r[0] for r in L['road'] if not r[3] and not r[4]] + [r[0] for r in L['rail'] if not r[2] and not r[3]]
+        dry += [to_local(shapely.from_wkb(bytes(r[0]))) for r in con.execute(f"select wkb from '{GEO}/overture/building.parquet'").fetchall()]
+        now = banks.follow(was, sv, STRtree(dry)); log('river banks from the survey: ground moved, m2', round(shapely.symmetric_difference(was, now).area), 'of', round(was.area))
+    other = shapely.union_all([banks.ok(g) for i, (g, *_) in enumerate(inland) if inland[i][3] not in banks.RIVER] + [g for g in ocean])
+    now = banks.round_banks(now, other); new, slivers = banks.share(items, was, now)
+    for i, g in zip(rk, new): inland[i] = (g, *inland[i][1:])
+    grown = banks.cover([a[0] for a in L['area']], slivers)
+    for k, g in grown.items(): L['area'][k] = (g, *L['area'][k][1:])
+    log('river banks', len(items), 'sections, points', shapely.get_num_coordinates(was), '->', shapely.get_num_coordinates(now), 'areas grown to them', len(grown))
+river_banks(); inland = [w[:3] for w in inland if not w[0].is_empty]
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 

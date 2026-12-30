@@ -32,6 +32,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   PITCHED         styles whose small houses get a pitched roof; HIP: share of those roofs that are hipped.
   default_height  fn(area) -> height in metres of a building nothing else gives a height for.
   fresh           fn(name) -> True for water that is never tidal. WATER_LEVELS: {name: level} for held water.
+  fetch_banks     optional fn(path, (south, west, north, east)): writes a survey's river outlines, as polygons in GeoJSON, to path.
+                  A river's bank follows them where they lie within banks.REACH of OpenStreetMap's (banks.py).
   tidal           optional fn(name, OSM tidal tag) -> True for inland water that is really the sea (a harbour inside the coastline).
   TIDAL_JOINED    optional True: low inland water (shore under 2.2 m) joined to water already found tidal is tidal too, section
                   by section, for rivers whose tidal reaches OpenStreetMap maps unnamed. Water fresh() names stops it.
