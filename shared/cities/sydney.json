@@ -32,7 +32,7 @@
   "nemRegion": "NSW1",
   "fireDistrict": "Greater Sydney Region",
   "pasture": [
-    { "name": "Cumberland Plain", "where": "on the Cumberland Plain", "file": "subibra/NSW/Cumberland_NSW", "lat": -33.80, "lon": 150.80 }
+    { "name": "Cumberland Plain", "where": "on the Cumberland Plain", "file": "subibra/NSW/Cumberland_NSW", "lat": -33.8463, "lon": 150.7175 }
   ],
   "transit": "Transport for NSW",
   "ports": [

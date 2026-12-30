@@ -59,7 +59,7 @@ export interface City {
   /** The fire authority's district for this city, as its fire danger feed names it (NSW Rural Fire Service: "Greater Sydney Region"). */
   fireDistrict?: string;
   /** Regions whose pasture growth is followed (the aussiegrass adapter): `file` is AussieGRASS's path for one, `where` how a
-   *  sentence places it ("in Wyndham"), and the position a point inside it. */
+   *  sentence places it ("in Wyndham"), and the position open grassland inside it, where the story is shown. */
   pasture?: (LatLon & { name: string; where: string; file: string })[];
   /** Public transport operator, as people would name it. */
   transit?: string;

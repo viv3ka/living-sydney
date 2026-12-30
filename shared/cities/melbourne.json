@@ -49,9 +49,9 @@
   "nemRegion": "VIC1",
   "fireDistrict": "Central",
   "pasture": [
-    { "name": "Wyndham", "where": "in Wyndham", "file": "lga/VIC/WyndhamCity_VIC", "lat": -37.88, "lon": 144.66 },
-    { "name": "Melton", "where": "in Melton", "file": "lga/VIC/MeltonCity_VIC", "lat": -37.70, "lon": 144.64 },
-    { "name": "Hume", "where": "in Hume", "file": "lga/VIC/HumeCity_VIC", "lat": -37.62, "lon": 144.86 }
+    { "name": "Wyndham", "where": "in Wyndham", "file": "lga/VIC/WyndhamCity_VIC", "lat": -37.9262, "lon": 144.6167 },
+    { "name": "Melton", "where": "in Melton", "file": "lga/VIC/MeltonCity_VIC", "lat": -37.7010, "lon": 144.6508 },
+    { "name": "Hume", "where": "in Hume", "file": "lga/VIC/HumeCity_VIC", "lat": -37.6109, "lon": 144.8211 }
   ],
   "blurb": "planes and ships moving where they really are, with the weather, the tide and the city’s own street counters. Trams and trains are on their way.",
   "searchHint": "Try “Flinders Street”, “St Kilda”, “QFA” or “beach”.",
