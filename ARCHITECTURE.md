@@ -211,7 +211,11 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 - **Adapter** = `{ id, intervalMs, poll | stream }`, discovered from the file system. It gets a context, never the store.
 - **Runner** schedules with jitter, backs off exponentially from at most a minute, honours `Retry-After`, uses conditional requests,
   tracks latency and newest observation, and marks quiet sources stale. A failing adapter cannot affect another.
-- Sources slower than five minutes keep their last good result in SQLite, so a restart neither blanks the city nor re-polls everyone.
+- Every polled source keeps its last good result in SQLite, so a restart neither blanks the city nor re-polls everyone, even while the
+  source is down. It is kept for 48 polling intervals, but at least a day and at most a fortnight (`holdMs`), marked stale, with its
+  real times; from sources faster than five minutes nothing that moves is kept, since a bus is not where it was.
+- A reference table an adapter keeps (`cacheSet`: generator lists, airports, satellite orbits) stays in SQLite for a fortnight past its
+  time. If a poll fails, the old table is lent for half an hour at a time while the source is asked again, and the Sources panel says so.
 - **Streams**: each delta is deflated once with a full flush and the same bytes go to every viewer, so cost barely grows with the audience.
 - **Guard**: per-visitor token buckets (IPv6 by /64), stream caps, a small gate around history and image work, body caches, header and
   request timeouts. History is served in aligned five-minute blocks that a CDN can cache. A watchdog thread restarts a stalled process.
@@ -235,5 +239,6 @@ counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
 
-Provider down: last good data stays, marked stale, then expires. Server down: the city keeps rendering, the status line says so, and the client reconnects
+Provider down: last good data stays, marked stale, across restarts too, then expires. A site the build tools download from down: our own
+copy of its file is used, if one is kept (`tools/archive.py`). Server down: the city keeps rendering, the status line says so, and the client reconnects
 with backoff to a fresh snapshot. Slow client: dropped and resynchronized. SQLite unavailable: live view continues without history.

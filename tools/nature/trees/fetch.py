@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import archive
 UA = "living-city-trees/0.1"
 SPECIES = json.load(open(os.path.join(HERE, "species.json")))["species"]
 RULES = json.load(open(os.path.join(HERE, "rules.json")))
@@ -71,10 +73,14 @@ class Cache:
             except (urllib.error.URLError, TimeoutError) as e:
                 if attempt < retries - 1: time.sleep(10 * (attempt + 1)); continue
                 body, status = str(e).encode(), 0
+        # a file the project keeps a copy of (tools/archive.py) stands in while its site is down; the manifest says so
+        kept = archive.find(url) if data is None and status in (0, 429, 500, 502, 503, 504) else None
+        if kept: body, status = open(kept["path"], "rb").read(), 200
         open(path, "wb").write(body)
         self.manifest[rel] = {"url": url, "post": data.decode() if data else None, "status": status, "bytes": len(body),
                               "sha256": hashlib.sha256(body).hexdigest(),
-                              "fetched": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                              "fetched": kept["fetched"] if kept else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                              **({"archived": True} if kept else {})}
         self.save()
         print(f"{status} {len(body):>10} {rel}", flush=True)
         return body if status == 200 else None
