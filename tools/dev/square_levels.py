@@ -6,8 +6,8 @@ melbourne_federation_square_levels.json, which cities/melbourne_federation_squar
 The tiles come out of CoM_Point_Cloud_2018_LAS.zip (data.melbourne.vic.gov.au, city-of-melbourne-3d-point-cloud-2018), 25 to 45 MB
 each packed. The survey gives every surface seen from the air, about seven points to the square metre, good to 25 cm. The floor is
 the smooth surface under its lowest points: whatever stands more than a hand's breadth above it (people, umbrellas, trees, awnings)
-is left out, and buildings are cut away first. There are two floors, because they meet at walls: the bluestone court by Swanston and
-Flinders Streets, and the sandstone square with the terrace that climbs behind the court's wall.
+is left out, and buildings are cut away first. There are three floors, because they meet at walls: the bluestone court by Swanston and
+Flinders Streets; the sandstone square with the terrace that climbs behind the court's wall; and the rest of the deck, round the gallery.
 """
 import glob, json, math, os, sys
 import numpy as np
@@ -34,7 +34,7 @@ def points(folder):
     for f in sorted(glob.glob(os.path.join(folder, '*.las'))):
         d = open(f, 'rb').read(); at, n = (int.from_bytes(d[i:i + 4], 'little') for i in (96, 107)); k = np.frombuffer(d, '<f8', 6, 131)
         size = int.from_bytes(d[105:107], 'little'); r = np.frombuffer(d, np.dtype([('x', '<i4', 3), ('_', 'u1', size - 12)]), n, at); P.append(r['x'] * k[:3] + k[3:])
-    P = np.vstack(P); e, n = mga(S.LON, S.LAT); P = P[(abs(P[:, 0] - e) < 180) & (abs(P[:, 1] - n) < 150)]
+    P = np.vstack(P); e, n = mga(S.LON, S.LAT); P = P[(abs(P[:, 0] - e) < 320) & (abs(P[:, 1] - n) < 220)]
     G = [(S.LON + i * .0008, S.LAT + j * .0006) for i in (-1, 0, 1) for j in (-1, 0, 1)]; one = np.ones((9, 1))
     K = np.linalg.lstsq(np.hstack([np.array([mga(*g) for g in G]) - (e, n), one]), np.array([[float(v) for v in fwd(*g)] for g in G]), rcond=None)[0]
     F = Frame(S.LON, S.LAT, S.AXIS); d = np.hstack([P[:, :2] - (e, n), np.ones((len(P), 1))]) @ K - F.O[:2]
@@ -61,7 +61,12 @@ def floor(Q, area, b0, a0, nb, na, s):
 
 if __name__ == '__main__':
     Q = points(sys.argv[1]); built = shapely.union_all([shapely.Polygon(q).buffer(1.0) for q in S.BUILDINGS]); out = {}
-    for name, area, (b0, a0, nb, na) in (('court', S.court().buffer(-.6), (-128, -64, 23, 38)), ('square', S.stone().buffer(-.6), (-104, -64, 53, 36))):
-        h = floor(Q, area.difference(built), b0, a0, nb, na, 4.0); out[name] = dict(b0=b0, a0=a0, step=4, dm=[[int(round(v * 10)) for v in r] for r in h])
+    k = np.array([(b, a, 12.65) for b in np.arange(36, 54) for a in np.arange(-50, -21) if shapely.Polygon(S.PASSAGE).contains(shapely.Point(b, a))]); Q = np.vstack([Q, np.repeat(k, 6, 0)])   # the way between the Edge and the gallery is level, and too narrow for the grid without help
+    def fit(name, area, st, b0, a0, nb, na): return floor(Q[Q[:, 2] > np.where((Q[:, 1] < -30) & (Q[:, 0] < 165), 12.1, 10)] if name == 'street' else Q, area, b0, a0, nb, na, st)   # the railway shows past the street's edge, and a stair and the river bank past the promenade's
+    for name, area, (st, b0, a0, nb, na) in (('court', S.court().buffer(-.6), (4, -128, -64, 23, 38)), ('square', S.stone().buffer(-.6), (4, -104, -64, 53, 36)), ('street', S.street().buffer(-1.0), (8, 32, -88, 30, 23))):
+        area = area.difference(built if name != 'street' else built.difference(shapely.Polygon(S.PASSAGE))); bank = shapely.box(194, -90, 260, -63.5)   # along the terrace's south side a bank stands three metres over the rest of it, behind a wall
+        h = fit(name, area.difference(bank), st, b0, a0, nb, na)
+        if name == 'street': B, A = np.meshgrid(b0 + st * np.arange(nb), a0 + st * np.arange(na)); h = np.where((B > 194) & (A < -63.5), fit(name, area.intersection(bank), st, b0, a0, nb, na), h)
+        out[name] = dict(b0=b0, a0=a0, step=st, dm=[[int(round(v * 10)) for v in r] for r in h])
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake', 'cities', 'melbourne_federation_square_levels.json')
-    s = json.dumps(out).replace('], [', '],\n[').replace(', ', ',').replace('"square"', '\n"square"'); open(here, 'w').write(s + '\n'); print(len(s), 'bytes')
+    s = json.dumps(out).replace('], [', '],\n[').replace(', ', ',').replace('"square"', '\n"square"').replace('"street"', '\n"street"'); open(here, 'w').write(s + '\n'); print(len(s), 'bytes')

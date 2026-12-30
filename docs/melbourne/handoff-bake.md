@@ -111,6 +111,10 @@ an estimate. A paint's colour is taken as linear light, so one read off a photog
 pale: `Paint(seen=1.4)` in `cities/painted.py` does it for
 a whole model, and the landmarks before the station use that; the station and the two after it give their colours already made linear.
 `HAND_BUILT` in `melbourne_com.py` lists the council structures they replace; add to it with every new model.
+The same deck carries Russell Street and a terrace that runs east over the railway to about 250 m from the square; the terrain model has
+only the tracks below, so the model draws the street there and leaves the tracks at their own level. `tools/dev/square_roofs.py` reads the
+buildings' outlines and the flat facets of their roofs out of the same survey, into `cities/melbourne_federation_square_roofs.json`. A `RAISED` entry
+whose floor is None only lifts nodes of the ground that lie under the survey.
 
 ## What was verified, and how
 

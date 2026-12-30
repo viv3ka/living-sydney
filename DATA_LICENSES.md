@@ -45,7 +45,7 @@ Sydney (`tools/bake/cities/sydney.py`):
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
   `melbourne_st_pauls.py`, `melbourne_federation_square.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
-  Federation Square's floor levels and walls from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py`), roofs from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW

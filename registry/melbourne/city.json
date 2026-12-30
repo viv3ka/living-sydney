@@ -74,7 +74,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-30",
-      "result": "Two of its 215 tiles (65 MB packed), taken out of the zip by range requests, read by tools/dev/square_levels.py for the floor of Federation Square alone: about 7 points to the square metre, the floor fitted to 4 cm."
+      "result": "Two of its 215 tiles (65 MB packed), taken out of the zip by range requests, read by tools/dev/square_levels.py and square_roofs.py for Federation Square alone (its floor, Russell Street's deck, the outlines and roofs): about 7 points to the square metre, the floor fitted to 4 cm."
     },
     "limitations": "4.33 GB in all, far larger than the bake needs: elsewhere the footprints carry the heights. Seen from the air, so nothing under a roof, tree or awning. Good to 25 cm.",
     "replaces": [],

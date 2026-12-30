@@ -72,7 +72,7 @@ def bil(G, x, n):
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return tri(HG, CELL, GX0, GN0, x, n)   # the ground as drawn: flat triangles, not bil's curved cells
-FLOORS = [(area_, floor_) for area_, _, floor_ in getattr(C, 'RAISED', None) or []]
+FLOORS = [(area_, floor_) for area_, _, floor_ in getattr(C, 'RAISED', None) or [] if floor_]
 def stand(x, n):
     """What a thing at (x, n) stands on: the ground as drawn, or the floor of a raised deck, which follows its own slopes."""
     h = height(x, n)

@@ -56,18 +56,18 @@ class T(unittest.TestCase):
                                           (s.parliament, 67.5, 144.97375, -37.81113, 75), (s.exhibition, 110.3, 144.9715, -37.80472, 92),
                                           (s.museum, 80.7, 144.97173, -37.80328, 157), (s.cathedral, 147.0, 144.97642, -37.81009, 115), (s.princess, 66.0, 144.97232, -37.81073, 36),
                                           (s.windsor, 74.5, 144.97293, -37.81201, 55), (s.treasury, 52.45, 144.97439, -37.81319, 36), (s.station, 60.0, 144.9659, -37.81822, 185), (s.library, 67.7, 144.96549, -37.80972, 109),
-                                          (s.pauls, 104.0, 144.96762, -37.81679, 60), (s.square, 41.7, 144.96920, -37.81785, 142)):
+                                          (s.pauls, 104.0, 144.96762, -37.81679, 60), (s.square, 38.8, 144.96920, -37.81785, 275)):
             v = np.concatenate([p[2] for p in ps]); s.assertAlmostEqual(v[:, 2].max(), top, delta=.3)
             lo, la = inv(v[:, 0], v[:, 1]); s.assertLess(np.hypot((lo - lon) * 87900, (la - lat) * 111000).max(), reach)
 
     def test_stay_light_enough_and_lighter_with_distance(s):
-        for ps, most in ((s.shrine, 25000), (s.house, 75000), (s.parliament, 75000), (s.exhibition, 88000), (s.museum, 18000), (s.cathedral, 36000), (s.princess, 18000), (s.windsor, 54000), (s.treasury, 21000), (s.station, 84000), (s.library, 58000), (s.pauls, 60000), (s.square, 90000)):
+        for ps, most in ((s.shrine, 25000), (s.house, 75000), (s.parliament, 75000), (s.exhibition, 88000), (s.museum, 18000), (s.cathedral, 36000), (s.princess, 18000), (s.windsor, 54000), (s.treasury, 21000), (s.station, 84000), (s.library, 58000), (s.pauls, 60000), (s.square, 94000)):
             near = sum(len(p[3]) for p in ps); mid, far = (sum(len(lod.level(p[2], p[3], *lod.LEVELS[k])[1]) for p in ps) for k in ('mid', 'far'))
-            s.assertLess(near, most); s.assertLess(mid, 38000 if ps is s.square else max(near / 3, 14000))   # the museum is few and large pieces: light already, so little falls away; the square is ten big buildings clad in triangles of 3 m2, which show at that distance
+            s.assertLess(near, most); s.assertLess(mid, 44000 if ps is s.square else max(near / 3, 14000))   # the museum is few and large pieces: light already, so little falls away; the square is ten big buildings, on a deck 370 m long, clad in triangles of 3 m2, which show at that distance
             s.assertLess(far, mid / 2)
 
     def test_replace_the_councils_own_blocks(s): s.assertEqual(HAND_BUILT, {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166',
-                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434'})
+                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825'})
 
 
 if __name__ == '__main__': unittest.main()

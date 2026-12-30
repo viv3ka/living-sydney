@@ -22,9 +22,9 @@ SPIRES = {'810427': ('Arts Centre Melbourne spire', 10.0)}
 # and the Royal Exhibition Building; the builders' sheds that stood on Parliament House's carriageway in 2023 (902054);
 # and the landmarks' neighbours: Melbourne Museum's five structures, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and
 # the Old Treasury; Flinders Street Station and the State Library; St Paul's Cathedral (819362); and Federation Square's six, with
-# the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down
+# the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck
 HAND_BUILT = {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166', '801997', '809046', '811750', '818568', '804817', '805833',
-              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434'}
+              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825'}
 PITCH = {'Gable': 0.0, 'Hip': None, 'Pyramid': 0.5}   # how far the ridge is drawn in from each end; None: by the plan's shape
 
 

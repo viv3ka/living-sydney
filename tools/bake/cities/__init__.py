@@ -41,6 +41,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   The polygon is in the local frame, and level(x, n) gives heights for arrays; the bake lifts the nodes of its
                   ground inside to that level where they are lower. Those nodes are 31 m apart, so level keeps under the
                   deck all round each; floor(x, n) is the deck's own height, where paths, walkers, trees and lamps stand.
+                  A floor of None only lifts the ground, where the terrain model lies under a better survey.
   NOT_THERE       optional [(lat, lon)]: a point inside each building outline that is false (machine-drawn, with nothing standing
                   there in the city's own survey and aerials). The bake builds no Overture outline that holds one.
   HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.
