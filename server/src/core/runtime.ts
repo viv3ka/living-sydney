@@ -1,8 +1,18 @@
-import type { SourceHealth } from '../../../shared/model.ts';
+import { MOVING, type Entity, type SourceHealth } from '../../../shared/model.ts';
 import { HttpError, type Adapter, type AdapterContext } from './adapter.ts';
-import type { Db } from './db.ts';
+import { OUTAGE_MS, type Db } from './db.ts';
 import { Http } from './http.ts';
 import type { Store } from './store.ts';
+
+/** How often a fast source's last result is written down; a slow one's is written at every success. */
+const SAVE_MS = 5 * 60e3;
+/** How long an expired reference value is lent before its source is asked for a new one again. */
+const LEND_MS = 30 * 60e3;
+/** How long a source's last result may stand in for it across restarts: the faster it changes, the sooner it is worth nothing. */
+export const holdMs = (intervalMs: number) => Math.min(Math.max(48 * intervalMs, 864e5), OUTAGE_MS);
+
+/** Whether an entity is still where it was once the server has been away. */
+const staysPut = (e: Entity) => !MOVING.has(e.kind) && e.kind !== 'satellite' && !e.speed;
 
 /** Owns the life of one adapter: schedule, backoff, health. Nothing here may throw outward. */
 export class Runner {
@@ -11,8 +21,14 @@ export class Runner {
   private http: Http;
   health: SourceHealth;
   ctx: AdapterContext;
-  /** last good output of slow sources, so a restart neither blanks the city nor re-polls everyone */
+  /** last good output of a polled source, so a restart neither blanks the city nor re-polls everyone, even while the source is
+   *  down. Of a fast source, nothing that moves: a bus is not where it was before the restart. */
   private keep: { at: number; newest?: number; note?: string; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
+  private savedAt = 0;
+  /** what the adapter itself says is wrong with its data (ctx.note) */
+  private said?: string;
+  /** expired reference values in use because their source is down (cacheGet) */
+  private lent = new Map<string, { v: any; exp: number; until: number }>();
   private get slow() { return !!this.adapter.poll && this.adapter.intervalMs >= 5 * 60e3; }
 
   constructor(public adapter: Adapter, private store: Store, private db: Db | null, private env = process.env) {
@@ -23,19 +39,42 @@ export class Runner {
     const note = (t?: number) => { if (t && t <= Date.now() + 60e3 && t > (this.health.newestObservation ?? 0)) this.health.newestObservation = t; };
     this.ctx = {
       json: (u, o) => this.http.json(u, o), text: (u, o) => this.http.text(u, o), buffer: (u, o) => this.http.buffer(u, o),
-      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEntities(id, s, l); if (this.slow) this.keep.ent[s] = l; },
+      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEntities(id, s, l); this.keep.ent[s] = this.slow ? l : l.filter(staysPut); },
       upsertEntities: (l) => { for (const e of l) { note(e.t); store.putEntity(e); } },
-      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEvents(id, s, l); if (this.slow) this.keep.ev[s] = l; },
+      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEvents(id, s, l); this.keep.ev[s] = l; },
       upsertEvents: (l) => { for (const e of l) { note(e.t); store.putEvent(e); } },
-      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = { key, value, t, source: id, basis }; store.setEnv(r); if (this.slow) this.keep.env[key] = r; },
+      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = { key, value, t, source: id, basis }; store.setEnv(r); this.keep.env[key] = r; },
       getEnv: (k) => store.envs.get(k),
-      cacheGet: (k) => db?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => db?.kvSet(id + ':' + k, v, ttl),
+      cacheGet: (k) => this.cacheGet(k), cacheSet: (k, v, ttl) => { this.lent.delete(k); db?.kvSet(id + ':' + k, v, ttl); },
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
-      note: (t) => { this.health.note = t || undefined; if (this.slow) this.keep.note = this.health.note; },
+      note: (t) => { this.said = this.keep.note = t || undefined; this.health.note = this.noteNow(); },
       alive: () => this.ok(),
       log: (m) => console.log(`[${id}] ${m}`),
       signal: this.abort.signal,
     };
+  }
+
+  /** A kept value. One past its time is withheld, so that the adapter fetches it anew; but once a poll has failed it is lent for
+   *  LEND_MS, so that a source whose reference table cannot be renewed carries on with the old one. */
+  private cacheGet(k: string) {
+    const key = this.adapter.id + ':' + k, v = this.db?.kvGet(key); if (v !== undefined) return v;
+    const now = Date.now(), had = this.lent.get(k); if (had && now < had.until) return structuredClone(had.v);
+    this.lent.delete(k); if (!this.health.failures) return undefined;
+    const late = this.db?.kvLate?.(key); if (!late) return undefined;
+    this.lent.set(k, { ...late, until: now + LEND_MS }); return structuredClone(late.v);
+  }
+  private noteNow() {
+    const now = Date.now(), lent = [...this.lent.values()].filter((l) => l.until > now); if (!lent.length) return this.said;
+    const due = new Date(Math.min(...lent.map((l) => l.exp))).toISOString().slice(0, 10);
+    return [this.said?.replace(/[.\s]+$/, ''), `Using saved reference data that was due for renewal on ${due} and could not be fetched`].filter(Boolean).join('. ');
+  }
+  private save(now = Date.now()) {
+    this.keep.at = now; this.keep.newest = this.health.newestObservation;
+    if (!this.adapter.poll || (!this.slow && now - this.savedAt < SAVE_MS)) return;
+    const { ent, ev, env } = this.keep, any = [ent, ev].some((o) => Object.values(o).some((l) => l.length)) || Object.keys(env).length > 0;
+    if (!this.slow && !any && !this.savedAt) return; // only things that move: nothing to keep
+    this.savedAt = now;
+    try { this.db?.kvSet('state:' + this.adapter.id, this.keep, holdMs(this.adapter.intervalMs)); } catch { /* optional */ }
   }
 
   start(delay = 0) {
@@ -46,9 +85,9 @@ export class Runner {
   }
   /** Reload the last good result; returns how long until this source is due again. */
   private restore(): number {
-    if (!this.slow || !this.db) return 0;
+    if (!this.adapter.poll || !this.db) return 0;
     try {
-      const k = this.db.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k;
+      const k = this.db.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k; this.savedAt = k.at; this.said = k.note;
       for (const [s, l] of Object.entries<any[]>(k.ent)) this.store.setEntities(this.adapter.id, s, l.filter(live)); for (const [s, l] of Object.entries<any[]>(k.ev)) this.store.setEvents(this.adapter.id, s, l.filter(live)); for (const r of Object.values<any>(k.env)) this.store.setEnv(r);
       Object.assign(this.health, this.store.countBy(this.adapter.id), { lastSuccess: k.at, newestObservation: k.newest, note: k.note, state: now - k.at < this.staleAfter ? 'ok' : 'stale' }); return Math.max(0, k.at + this.adapter.intervalMs - now);
     } catch { return 0; }
@@ -65,7 +104,7 @@ export class Runner {
     let wait = a.intervalMs * (0.95 + Math.random() * 0.1), good = true;
     try {
       if (a.poll) await a.poll(this.ctx); else if (a.stream) { await a.stream(this.ctx); wait = 1000; }
-      this.ok(); if (this.slow) { this.keep.at = Date.now(); this.keep.newest = h.newestObservation; try { this.db?.kvSet('state:' + a.id, this.keep, Math.max(3 * a.intervalMs, 864e5)); } catch { /* optional */ } }
+      this.ok(); this.save();
     } catch (e: any) {
       good = false; h.failures++;
       h.error = String(e?.message ?? e).slice(0, 220);
@@ -76,6 +115,7 @@ export class Runner {
       if (!this.abort.signal.aborted && (h.failures & (h.failures - 1)) === 0) console.warn(`[${a.id}] ${h.error} (failure ${h.failures}, retry in ${Math.round(wait / 1000)}s)`);
     }
     h.latencyMs = Math.round(this.http.lastLatency) || undefined;
+    h.note = this.noteNow();
     Object.assign(h, this.store.countBy(a.id));
     this.store.setHealth({ ...h });
     try { this.db?.writeHealth(h, good); } catch { /* history is optional */ }
