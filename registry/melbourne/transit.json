@@ -492,5 +492,28 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "none; re-read the file a few times a year"
+  },
+  {
+    "id": "tramtracker-pids",
+    "name": "tramTRACKER PIDS Web Service (tram arrival predictions)",
+    "provider": "Yarra Trams",
+    "category": "transit",
+    "docs": "http://ws.tramtracker.com.au/pidsservice/pids.asmx",
+    "endpoint": "http://ws.tramtracker.com.au/pidsservice/pids.asmx (SOAP; WSDL at ?WSDL; version 6.4.0.0)",
+    "dataType": "SOAP 1.1 or 1.2 XML; the methods that return lists give .NET DataSets (an XML schema and a diffgram), whose fields the WSDL does not name",
+    "coverage": "Melbourne's trams, by stop or by fleet number; no method gives positions, or every tram at once",
+    "auth": "none; each call needs a SOAP header PidsClientHeader with ClientGuid (GetNewClientGuid, one per app instance), ClientType, ClientVersion and ClientWebServiceVersion. The docs give no list of client types and say a dedicated one is asked for by email",
+    "pricing": "free; the terms forbid charging for access to it",
+    "rateLimit": "none stated; the terms say unusually high volumes may be refused without notice",
+    "updateFrequency": "not known: no data was returned",
+    "observedLatency": null,
+    "license": "tramTRACKER PIDS Web Service terms (http://ws.tramtracker.com.au/pidsservice/Terms.aspx, updated 30 November 2009, naming KDR Victoria as Yarra Trams): not an open licence. Use in an application is allowed without charge, not as its primary content, with Yarra Trams' proprietary markings kept, no suggestion of endorsement and no trademarks, logos or visual identity; the service may be changed or withdrawn at any time. Silent on storing the data",
+    "class": "live",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-30",
+      "result": "From an Australian address, 17:37 to 18:33 Melbourne time: the documentation pages and WSDL answered in under half a second, but no method returned any data. Ten calls with a complete header (GetMainRoutes, GetNextPredictedRoutesCollection for stop 3001): one HTTP 500 'Runtime Error' after 126 s, nine with no reply in 40 to 150 s. Calls that need no data did answer, mostly after 42 s: GetNewClientGuid gave a GUID, and a missing header or a malformed version was refused by name ('Request Denied: Client header not defined.'). The two Test methods tried answered with empty bodies. So the fault looks to be behind the service, not in the request, but whether it accepts our ClientType ('open-data-client') is not known: no call got as far as an answer about it."
+    },
+    "limitations": "Wanted for the trams that tv-gtfsr-tram leaves out. No adapter was written: no real reply has been seen, so its fields, times, time zone and the look of a tram out of service are unknown. docs/melbourne/handoff-tramtracker.md has the measurements, the arithmetic of requests and what an adapter must respect."
   }
 ]
