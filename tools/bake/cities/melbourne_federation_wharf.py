@@ -14,6 +14,7 @@ Sources
     wall) and the steps in the parapet; the heights of the lift and the shades. Princes Walk's level is read by tools/dev/square_levels.py.
   Vicmap aerial imagery (State of Victoria): the shades, the service bars' roofs, the steps, lawn and garden beds.
   OpenStreetMap (ODbL): the quay's edges, the lift, the paths and their stairs, the river's edge, and the oval building in the garden.
+  City of Melbourne, census of cafés and restaurants with seating, 2025 (CC BY 4.0): the two bars, and how many seats each has outside.
   Photographs by Paul Allister on the architects' page: the arches' shape and size, stone, piers and lamps, decks and the lift. Looked at,
     not copied.
 Estimates: which arches are doors or windows; that the last arch is the first of its bay (the vaults are numbered to 19); the furniture; and the
@@ -91,6 +92,29 @@ def under(x, n):
 def _at(): F = Frame(S.LON, S.LAT, S.AXIS); return lambda c: F.O[:2] + F.B[:2] * c[:, :1] + F.A[:2] * c[:, 1:]
 def raised(): return [(transform(union_all([lower().buffer(.05), upper().buffer(.05)]), _at()), under, floor)]          # the city's RAISED, and its CUT
 def cut(): return [transform(lower().union(LineString(RIVER).buffer(.5, cap_style='flat')), _at())]   # past the river's edge: a hair of land left there would get a sea wall
+
+
+# The two service bars' footprints and the parasols' poles, which tables keep off, as (t, d, half, half)
+def kept(): return [(*map(float, td(b, a)), x, y) for b, a, x, y in ((-62.9, -81.6, 1.9, 1.5), (-24.4, -90.3, 1.9, 1.9), (-10.8, -94.5, 3.7, 2.2), (-2.6, -98.4, 1.1, 2.2), (-18.5, -93.8, 4.2, .6))] + [(t, 5.2, .1, .1) for t in (33.5, 40, 47)]
+# The bars, with their seats outside by the council's 2025 census: Riverland in vaults 1-13, Pilgrim in 15-19, taking them to be numbered from the
+# bridge; and the floor each has, as (t from, t to, d from, d to)
+BARS = [('Riverland Bar', 285, [(3.4, 13.6, 3.7, 6.4), (15.4, 25.6, 3.7, 11.2), (27.5, 33.6, 3.7, 10.7), (35.6, 65.0, 3.7, 8.5)]), ('Pilgrim Bar', 130, [(69.4, 92.6, 3.6, 10.8), (94.2, 104.6, 3.6, 7.2)])]
+SIX = 6                                                        # seats at a table
+@functools.lru_cache(1)
+def tables():
+    """The bars' tables with a bench each side, as (t, d): as many as seat the census's number, in loose rows where the photographs show them;
+    not each one's place."""
+    rng, out = np.random.default_rng(4), []
+    for _, seats_, floors in BARS:
+        c = [(t, d) for t0, t1, d0, d1 in floors for t in np.linspace(t0 + .9, t1 - .9, int((t1 - t0 - 1.8) / 2.25) + 1) for d in np.linspace(d0, d1 - .9, int((d1 - .9 - d0) / 2.1) + 1)]
+        c = [(t + rng.uniform(-.12, .12), d + rng.uniform(-.1, .1)) for t, d in c]
+        c = [(t, d) for t, d in c if all(abs(t - x) > hw + 1.0 or abs(d - y) > hd + .95 for x, y, hw, hd in kept())]
+        n = math.ceil(seats_ / SIX); assert len(c) >= n, (len(c), n); out += [c[k] for k in sorted(rng.permutation(len(c))[:n])]
+    return out
+def seats():
+    """The city's SEATS here: people sit at the tables above, which are the bars' own."""
+    p = _at()(np.array([ba(t, d) for t, d in tables()])); q = _at()(np.array([ba(t + 1, d) for t, d in tables()])); u = q - p
+    return [(*map(float, c), float(low(t, d)), round(math.degrees(math.atan2(*e))) % 360, 'bar') for c, e, (t, d) in zip(p, u, tables())]
 
 
 def federation_wharf():
@@ -212,14 +236,8 @@ def federation_wharf():
     t, d = td(-62.9, -81.6); bar(t - 1.9, t + 1.9, d - 1.5, d + 1.5, 3.5, 6.1)
     for b, a, hw, hd, top in ((-24.4, -90.3, 1.9, 1.9, 6.0), (-10.8, -94.5, 3.7, 2.2, 5.95), (-2.6, -98.4, 1.1, 2.2, 5.6)): t, d = td(b, a); bar(t - hw, t + hw, d - hd, d + hd, 2.95, top)
     t0, d0 = td(-22.5, -92.6); t1, d1 = td(-14.5, -95.0); beam(white, t0, t1, min(d0, d1) - .5, max(d0, d1) + .5, 5.5, 5.62); beam(timber, t0, t1, d0 - .3, d0 + .3, 2.95, 4.0); [beam(iron, x, x + .1, d0 - .05, d0 + .05, 3, 5.5) for x in np.linspace(t0 + .1, t1 - .2, 4)]
-    rng = np.random.default_rng(4)
-    for t0, t1, d0, d1, k in ((15.5, 26, 4.5, 11, 12), (27.5, 34, 4.2, 11, 5), (36, 49, 3.8, 8.6, 14), (70, 92, 4.2, 10.6, 14), (3, 9, 2.6, 6, 4)):
-        got = []
-        for _ in range(400):
-            t, d = rng.uniform(t0, t1), rng.uniform(d0, d1)
-            if len(got) >= k: break
-            if all(math.hypot(t - x, d - y) > 1.9 for x, y in got): got.append((t, d))
-        for t, d in got: z = float(low(t, d)); beam(timber, t - .7, t + .7, d - .4, d + .4, z + .7, z + .76); beam(iron, t - .06, t + .06, d - .06, d + .06, z, z + .7); [beam(timber2, t - .7, t + .7, d + e - .14, d + e + .14, z + .42, z + .47) for e in (-.72, .72)]
+    for t, d in tables():
+        z = float(low(t, d)); beam(timber, t - .9, t + .9, d - .4, d + .4, z + .7, z + .76); [beam(iron, x - .05, x + .05, d - .3, d + .3, z, z + .7) for x in (t - .6, t + .6)]; [beam(timber2, t - .9, t + .9, d + e - .14, d + e + .14, z + .42, z + .47) for e in (-.72, .72)]
     for t in (33.5, 40, 47): c = ba(t, 5.2); z = float(low(t, 5.2)); F.plan(iron, gon(*c, .05, 4), z, z + 2.4); F.plan(dark, gon(*c, 1.9, 4), z + 2.3, z + 3.0, taper=.05, about=tuple(c))
     # ---------------------------------------------------------------- above: Red Centre, Konstantin Dimopoulos's red reeds, and the oval building (see Estimates)
     red = p('#a3231c'); rng = np.random.default_rng(9)

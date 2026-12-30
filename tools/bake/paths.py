@@ -992,13 +992,28 @@ def drive(ow, x, hw):
 
 
 # ------------------------------------------------------------------ the bake's state
+def open_ways(road, cut):
+    """The roads with no level tag on a way below the street that lies in ground the city cuts out (its CUT): a wharf under a
+    retaining wall is mapped at level -1 from the promenade above it, but it is open to the sky and drawn at its own level, so
+    its ways are at the ground there and not underground, where no one is drawn. A way in a tunnel, indoors or under cover, or
+    that leaves the cut ground, keeps its tag."""
+    if cut is None: return road
+    room = shapely.buffer(cut, 1.0); shapely.prepare(room); out = []
+    for r in road:
+        oid, t = r[16][:2]
+        if below(t) and not r[4] and t.get('tunnel') in (None, 'no') and not under_cover(t) and shapely.covers(room, r[0]):
+            r = (*r[:16], (oid, {k: v for k, v in t.items() if k != 'level'}, *r[16][2:]), *r[17:])
+        out.append(r)
+    return out
+
+
 def state(B):
     """What the network needs of bake.py's module, B, as a plain dict (picklable, for development). Layers extracted before
     osm_extract kept its 'fence' layer would leave `no_walk` without barriers or ditches, so they stop it here."""
     if 'fence' not in B.L: raise SystemExit('the layers have no fences, walls or ditches: delete osm/layers.pkl to extract them again')
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
-    return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
+    return dict(road=open_ways(B.L['road'], getattr(B, 'CUT', None)), sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, FLOORS=getattr(B, 'FLOORS', []), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
@@ -3184,10 +3199,12 @@ def pool_map(fn, items, chunk):
 
 def land_of(mids):
     """The land use under each point, as LAND names: the area drawn on top there (bake.py's painter's order), passing over
-    small things (car parks, pitches, verges)."""
+    small things (car parks, pitches, verges). Where nothing else is drawn, the floor of a raised deck (RAISED) counts as the
+    centre's: it is built for people to walk on, as a plaza is, whether or not its outline is mapped as one."""
     skip = {'parking', 'pitch', 'playground', 'pool', 'track', 'construction', 'grass', 'apron'}
     A = [(g, c) for g, c in S['AREAS'] if c in LAND_OF and c not in skip]
     out = np.full(len(mids), len(LAND) - 1)
+    for area, _ in S.get('FLOORS') or (): out[shapely.contains_xy(area, np.asarray(mids, float).reshape(-1, 2))] = LAND.index('centre')
     if not A or not len(mids): return out
     order = np.array([S['area_order'].index(c) for g, c in A]); grp = np.array([LAND.index(LAND_OF[c]) for g, c in A])
     pi, ai = STRtree([g for g, c in A]).query(shapely.points(mids), predicate='within')

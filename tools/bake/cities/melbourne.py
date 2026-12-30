@@ -174,6 +174,8 @@ DECKS = decks()
 import cities.melbourne_federation_square as _square, cities.melbourne_federation_wharf as _wharf
 RAISED = _square.raised() + _wharf.raised()       # Federation Square's floor, over the railway, and the two levels of the river bank south of it
 CUT = _wharf.cut()                                 # the lower of them
+SEATED = tuple(n for n, *_ in _wharf.BARS)         # the venues whose tables they are
+SEATS = _wharf.seats()                             # the wharf bars' tables, which the model draws and people sit at
 # Overture has a machine-drawn building of 1,600 m2 on the open gravel between the Royal Exhibition Building and Melbourne Museum;
 # the council's 2023 survey and Vicmap's aerial show nothing there
 NOT_THERE = [(-37.80421, 144.97220)]

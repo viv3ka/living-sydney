@@ -45,6 +45,9 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   CUT             optional [polygon]: ground taken out of the near tiles, in the local frame, because a model in MODELS draws it at
                   its own level (a wharf under a retaining wall). Give the same polygon a floor in RAISED, so people stand on it.
                   A model's pieces of kind 'Ground' are such surfaces: trees may stand on them, as they may not on a building.
+  SEATS           optional [(x, n, height, bearing, trade)]: tables with a bench each side that a model in MODELS draws, for people to sit at
+                  (seats.py): the bearing is the table's long way, and the trade one of seats.py's TRADES.
+  SEATED          optional names of the venues those tables are, as a council's census has them, for which no more are laid
   NOT_THERE       optional [(lat, lon)]: a point inside each building outline that is false (machine-drawn, with nothing standing
                   there in the city's own survey and aerials). The bake builds no Overture outline that holds one.
   HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.

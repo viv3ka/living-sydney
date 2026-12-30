@@ -124,6 +124,14 @@ What gives a tree its height or its name, where its council does not:
   **GRIN Taxonomy** (US National Plant Germplasm System, [doi:10.15468/ao14pp](https://doi.org/10.15468/ao14pp)), both
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only those three of GBIF's sources are read
 
+Benches, picnic tables and tables outside cafés, restaurants and bars (`tools/bake/seats.py`), in every city: ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). Where a venue is only tagged as having seats outside, the
+number of its tables and their places are estimates. The people sitting at them are simulated
+In the City of Melbourne the council's [Street furniture](https://data.melbourne.vic.gov.au/explore/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/information/)
+(its seats and picnic settings) and [Cafés and restaurants, with seating capacity](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/)
+(seats outdoors, 2025), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: seats become tables of four laid
+along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description
+
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places
