@@ -25,11 +25,22 @@ def rgb(h):
     h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
+def linear(c, gain):
+    """A colour as a photograph shows it, (red, green, blue) from 0 to 255, as the paint that looks like it in the app. The app takes
+    paint as linear light, so a photograph's own numbers come out washed out. gain makes up for the sun and sky being dimmer
+    than a camera's exposure: about 1.4, or less for a pale building, whose lightest colour must stay below white."""
+    return tuple(min(255, round(255 * gain * (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4))) for v in (x / 255 for x in c))
+
+
 class Paint:
     """Meshes by colour: paint('#fff') is the mesh for white, floodlit at night; paint('#fff', LIT) the one for white that is
     lit itself, paint('#fff', DARK) for white left in the dark, paint('#27313b', GLASS) for a window."""
-    def __init__(s): s.m = {}
-    def __call__(s, colour, light=PAINT): return s.m.setdefault((rgb(colour) if isinstance(colour, str) else tuple(colour), LIT if light is True else light or PAINT), Mesh())
+    def __init__(s, seen=None):
+        """seen: the colours are given as photographs show them, and this is `linear`'s gain. Lamps and window glass are left as given."""
+        s.m, s.seen = {}, seen
+    def __call__(s, colour, light=PAINT):
+        c, light = rgb(colour) if isinstance(colour, str) else tuple(colour), LIT if light is True else light or PAINT
+        return s.m.setdefault((linear(c, s.seen) if s.seen and light in (PAINT, DARK) else c, light), Mesh())
     def models(s, name, kind='Landmark'):
         """The gathered pieces as MODELS entries. Any kind but 'Building' keeps a piece's form at every level of detail and
         leaves its lowest corners where they are (bake.py sinks a building's base into the ground)."""

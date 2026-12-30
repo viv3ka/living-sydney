@@ -61,5 +61,7 @@ fi
 if [ "$TRANSIT" = 1 ] && [ -s "$SHAPES" ]; then "$PY" tools/bake/shapes.py "$G" "$SHAPES" "$OUT"
 else echo '{"rail":{},"bus":{}}' > "$OUT/shapes.json"; fi
 "$PY" tools/bake/codec.py "$OUT"
+# benches and café tables, beside the tiles; the city bakes without them if they fail
+"$PY" tools/bake/seats.py "$G" "$OUT" || echo 'bake: no outdoor seats could be laid; baking without them' >&2
 rm -rf "$FIN.old"; [ ! -d "$FIN" ] || mv "$FIN" "$FIN.old"; mv "$OUT" "$FIN"; rm -rf "$FIN.old"
 echo "City baked into $FIN"

@@ -18,6 +18,13 @@ KEEP = {'Structure', 'Toilet', 'Public Toilet'}
 # The Arts Centre's spire is one thin tier in the footprints, 52 m to 159.5 m: drawn instead as the white lattice cone it is,
 # from a base of about 20 m across on the theatres' roof to a needle (radius at the foot in metres)
 SPIRES = {'810427': ('Arts Centre Melbourne spire', 10.0)}
+# Structures modelled by hand instead (cities/melbourne_landmarks.py): the Shrine of Remembrance, Government House, Parliament House
+# and the Royal Exhibition Building; the builders' sheds that stood on Parliament House's carriageway in 2023 (902054);
+# and the landmarks' neighbours: Melbourne Museum's five structures, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and
+# the Old Treasury; Flinders Street Station and the State Library; St Paul's Cathedral (819362); and Federation Square's six, with
+# the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck
+HAND_BUILT = {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166', '801997', '809046', '811750', '818568', '804817', '805833',
+              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825'}
 PITCH = {'Gable': 0.0, 'Hip': None, 'Pyramid': 0.5}   # how far the ridge is drawn in from each end; None: by the plan's shape
 
 
@@ -89,7 +96,7 @@ def council_models(geo):
     by = collections.defaultdict(list)
     for f in json.load(open(f'{geo}/misc/{COM_FOOTPRINTS}'))['features']:
         p = f['properties']; lo, hi = p.get('footprint_min_elevation'), p.get('footprint_max_elevation')
-        if p.get('footprint_type') not in KEEP or not f.get('geometry') or lo is None or hi is None or hi - lo < 0.3: continue
+        if p['structure_id'] in HAND_BUILT or p.get('footprint_type') not in KEEP or not f.get('geometry') or lo is None or hi is None or hi - lo < 0.3: continue
         g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0)
         for q in shapely.get_parts(g):
             if q.geom_type == 'Polygon' and q.area > 1: by[p['structure_id']].append((q, float(lo), float(hi), p.get('roof_type') or ''))
