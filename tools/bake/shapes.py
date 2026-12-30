@@ -6,7 +6,7 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from roadwidth import carriageway
 from rules import C
-import codec, tunnels
+import codec, cuttings, tunnels
 GEO, SHAPES, OUT = sys.argv[1:4]
 L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb')); rails = L['rail']; roads = [r for r in L['road'] if r[3] or r[4]]
 _h = gzip.open(OUT + '/height.bin.gz').read()
@@ -14,7 +14,9 @@ if _h[:4] == b'LBH2':
     _n = GH * GW; _z = np.frombuffer(_h, 'u1', _n, 4).astype('i4') | (np.frombuffer(_h, 'u1', _n, 4 + _n).astype('i4') << 8); _d = ((_z >> 1) ^ -(_z & 1)).astype('i2').astype('i4')
     HG = np.cumsum(np.cumsum(_d).astype('i2').astype('i4').reshape(GH, GW), axis=1).astype('i2') / 16
 else: HG = np.frombuffer(_h, '<i2').reshape(GH, GW) / 16
+FINE = cuttings.load(OUT + '/cuts.bin.gz', GW, GH)
 def height(x, n):
+    if FINE is not None: return cuttings.height(HG, FINE, CELL, GX0, GN0, x, n)   # as drawn, on the track bed
     fx = np.clip((np.asarray(x) - GX0) / CELL, 0, GW - 1.001); fn = np.clip((np.asarray(n) - GN0) / CELL, 0, GH - 1.001); i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (HG[j, i] * (1 - a) + HG[j, i + 1] * a) * (1 - b) + (HG[j + 1, i] * (1 - a) + HG[j + 1, i + 1] * a) * b
 # LiDAR height above ground lifts viaducts and bridges where no deck is drawn (on_decks, below)
@@ -79,6 +81,12 @@ def on_decks(p, on, z, may=None, gap=3, step=4.0):
                     prev = z[k] = h; on[k] = True; k += d
         i = j
     return z, on
+# Where a street is carried over a cutting (cuttings.py) a line keeps to the track bed below, from one side to the other
+LIDS = shapely.union_all([p.buffer(2) for p in cuttings.Lids(cuttings.lids(rails)).outer]) if FINE is not None else None
+def under_lids(p, z):
+    if LIDS is None or LIDS.is_empty: return z
+    m = shapely.intersects(LIDS, shapely.points(p)); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    return z if m.all() or not m.any() else np.where(m, np.interp(s, s[~m], z[~m]), z)
 # which OpenStreetMap railways a line's tunnels and bridges are read from
 FAM = {'subway': {'subway', 'light_rail'}, 'lightrail': {'light_rail', 'tram', 'subway'}, 'commuter': {'rail'}, 'silverline': set(),
        'metro': {'subway', 'rail'}, 'suburban': {'rail'}, 'intercity': {'rail'}}
@@ -96,7 +104,7 @@ for s in json.load(open(SHAPES)):
     a = np.array(s['path']); x, n = fwd(a[:, 1], a[:, 0]); g = shapely.LineString(np.column_stack([x, n])); typ = s['type']
     if typ == 'ferry': q = np.column_stack([x, n, np.zeros(len(x))]); fl = np.zeros(len(x), int)
     else:
-        m = max(2, int(g.length / 18) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); z = height(p[:, 0], p[:, 1]); u, b = flags(p, typ)
+        m = max(2, int(g.length / 18) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); z = under_lids(p, height(p[:, 0], p[:, 1])); u, b = flags(p, typ)
         u = ndimage.binary_closing(ndimage.binary_opening(u, iterations=1), iterations=3); h = ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 45), 5); z = on_decks(p, b & ~u, z + np.where(b & ~u, h, 0), ~u)[0]; y = tunnels.levels(p, u, z, tunnels.known_for(C, fwd, typ)); z = np.where(~np.isnan(y), y, np.where(u, np.minimum(z - 12, 3 if typ in ('subway', 'metro') else z - 8), z + 0.3)); z = ndimage.gaussian_filter1d(z, 2.2, mode='nearest')
         q = np.column_stack([p, z]); fl = u.astype(int) + 2 * (b & ~u)
         keep = np.ones(m, bool)   # drop collinear points

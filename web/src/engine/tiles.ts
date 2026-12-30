@@ -6,6 +6,7 @@ import { markTall } from './tall.ts';
 import { waterMaterial, shore } from './water.ts';
 import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, type Sections } from './codec.ts';
+import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
@@ -14,6 +15,7 @@ import type { People } from './people.ts';
 import { RoadIndex, type RoadHit } from './lanes.ts';
 
 export interface CityMeta {
+  /** how many ground cells are drawn finer (cuts.ts) */ cuts?: number;
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
   /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/tree_hook.py); a city baked before says nothing */
   trees?: boolean;
@@ -74,6 +76,7 @@ export class City {
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain'); const species = loadSpecies(this.version, this.meta.trees === true);
     const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
+    if (m.cuts) this.cuts = decodeCuts(await (await fetch('city/cuts.bin?v=' + this.version)).arrayBuffer());
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
     const t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -87,9 +90,12 @@ export class City {
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 4; /* after the land, so hidden water costs nothing; before what lies under the harbour (live/depth.ts) */ this.group.add(this.sea); this.group.add(this.near.group);
     await species;
   }
+  /** the cells drawn finer, along railways' cuttings, where the city has them */
+  private cuts: Cuts | null = null;
   height(x: number, z: number): number {
     // the ground as the tiles draw it: each cell two flat triangles, cut from its south-east corner to its north-west one
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
+    const f = this.cuts && cutHeight(this.cuts, o, a, b); if (f != null) return f;
     const h00 = H[o], h10 = H[o + 1], h01 = H[o + m.gw], h11 = H[o + m.gw + 1];
     return a + b > 1 ? h11 + (a - 1) * (h11 - h01) + (b - 1) * (h11 - h10) : h00 + a * (h10 - h00) + b * (h01 - h00);
   }
