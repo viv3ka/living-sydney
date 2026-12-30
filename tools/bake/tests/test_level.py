@@ -55,6 +55,18 @@ class Level(unittest.TestCase):
         s.assertFalse(paths.below({'level': '-1;0'})); s.assertFalse(paths.below({'level': '0'})); s.assertFalse(paths.below({}))
         s.assertFalse(paths.below({'level': 'B1'}))
 
+    def test_a_way_below_in_open_cut_ground_is_not_underground(s):
+        S_ = made_up(extra=[(3, [(50, -30), (50, -10)], 8, 'footway', {'level': '-1'}), (4, [(60, -30), (60, 30)], 8, 'footway', {'level': '-1'}),
+                            (5, [(70, -30), (70, -10)], 8, 'footway', {'level': '-1', 'indoor': 'yes'})])
+        cut = box(40, -40, 80, -5); out = paths.open_ways(S_['road'], cut); tags = {r[16][0]: r[16][1] for r in out}
+        s.assertEqual({k: paths.below(t) for k, t in tags.items()}, {1: False, 2: True, 3: False, 4: True, 5: True})
+        s.assertTrue(all(a[0] is b[0] and len(a) == len(b) for a, b in zip(S_['road'], out)))   # the bake knows a road by its geometry object
+        s.assertIs(paths.open_ways(S_['road'], None), S_['road'])
+
+    def test_a_raised_deck_is_the_centres_land_where_nothing_is_mapped(s):
+        paths.S = dict(made_up(), AREAS=[(box(0, 0, 10, 10), 'park')], area_order=['park'], FLOORS=[(box(0, 0, 20, 10), None)])
+        s.assertEqual([paths.LAND[k] for k in paths.land_of([(5, 5), (15, 5), (25, 5)])], ['park', 'centre', 'other'])
+
     def test_off_noded_with_the_footpaths(s):
         s.assertEqual(len(met(s.off)), 2)
         s.assertTrue(all(L.z[0] == 'g' for L in s.off if L.src[0] == 'w' and L.src[1] == 2))

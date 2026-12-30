@@ -48,6 +48,15 @@ Sydney (`tools/bake/cities/sydney.py`):
   measurements are taken: plans from OpenStreetMap (ODbL), top heights from the City of Melbourne's 2023 building footprints
   (CC BY 4.0), published dimensions from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in
   those files and not reproduced. The Travellers are likenesses of Nadim Karam's sculptures, not copies of their outlines.
+- Melbourne's Shrine of Remembrance, Government House, Parliament House and Royal Exhibition Building, and their neighbours
+  Melbourne Museum, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and the Old Treasury, Flinders
+  Street Station, the State Library, St Paul's Cathedral, Federation Square and Federation Wharf, are modelled by hand
+  (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
+  `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
+  `melbourne_station.py`, `melbourne_library.py`,
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,
@@ -124,6 +133,14 @@ What gives a tree its height or its name, where its council does not:
   the **Integrated Taxonomic Information System** (ITIS, [doi:10.5066/f7kh0kbk](https://doi.org/10.5066/f7kh0kbk)) and
   **GRIN Taxonomy** (US National Plant Germplasm System, [doi:10.15468/ao14pp](https://doi.org/10.15468/ao14pp)), both
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only those three of GBIF's sources are read
+
+Benches, picnic tables and tables outside cafés, restaurants and bars (`tools/bake/seats.py`), in every city: ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). Where a venue is only tagged as having seats outside, the
+number of its tables and their places are estimates. The people sitting at them are simulated
+In the City of Melbourne the council's [Street furniture](https://data.melbourne.vic.gov.au/explore/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/information/)
+(its seats and picnic settings) and [Cafés and restaurants, with seating capacity](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/)
+(seats outdoors, 2025), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: seats become tables of four laid
+along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 

@@ -18,6 +18,9 @@ for NSW's timetables, which need its free key (`TFNSW_API_KEY` in `.env`; withou
 LiDAR yet, so building heights come from tags and trees from OpenStreetMap and land use. `BAKE_BOX=south,west,north,east npm run bake` bakes a
 small box for development.
 
+The benches and café tables, where people sit, are a step of their own, which can also be run in seconds on a city already baked:
+`CITY=melbourne .geo/venv/bin/python tools/bake/seats.py .geo/melbourne web/public/melbourne/city`.
+
 To run a city without baking it, download the baked one: `CITY=sydney sh tools/get-city.sh` (or `CITY=melbourne`) fetches the
 version pinned in `deploy/cities/` from this repository's [`city` release](https://github.com/viv3ka/living-sydney/releases/tag/city)
 and checks it against the pin. The release holds the versions pinned when each was uploaded; a city packed since must be

@@ -19,6 +19,8 @@ export interface CityMeta {
   trees?: boolean;
   /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
+  /** the hash of seats.json, when the city has one (tools/bake/seats.py; seats.ts) */
+  seats?: string;
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
