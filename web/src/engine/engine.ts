@@ -68,8 +68,9 @@ export class Engine {
   }
   /** The selected thing (select.ts): what draws it this frame, each with the material that keeps it alone; null when nothing is
    *  selected or what is selected is not drawn in the city. It fades in when it changes. */
-  private selection: (() => MaskList) | null = null; private selK = 0;
-  select(what: (() => MaskList) | null) { this.selection = what; this.selK = 0; }
+  private selection: (() => MaskList) | null = null; private selK = 0; private vivid = 0;
+  /** `vivid`: how much stronger the picture makes its colour; 0 for what its own shader does that to, as a vehicle's does */
+  select(what: (() => MaskList) | null, vivid = 0) { this.selection = what; this.vivid = vivid; this.selK = 0; }
   private drawMask(list: MaskList, cam: THREE.Camera, to: THREE.WebGLRenderTarget) {
     const saved = list.map(([o]) => (o as any).material); for (const [o, m] of list) (o as any).material = m;
     this.sScene.children = list.map(([o]) => o); this.sScene.matrixWorldAutoUpdate = false; this.r.setRenderTarget(to); this.r.render(this.sScene, cam); this.sScene.children = []; list.forEach(([o], i) => { (o as any).material = saved[i]; });
@@ -105,7 +106,7 @@ export class Engine {
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
   frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); for (const f of this.onFrame) f(dt, now); this.shadow(); this.reflect();
     const sel = this.selection?.() ?? null; this.selK = sel?.length ? Math.min(1, this.selK + dt / 0.25) : 0; this.post.sel = this.selK;
-    this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); }
+    this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, vivid: this.vivid, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0; const loop = () => {
