@@ -488,6 +488,7 @@ def clip_lines(g, bx):
     for p in shapely.get_parts(r):
         if p.geom_type == 'LineString' and p.length > 0.1: yield p
         elif p.geom_type in ('MultiLineString', 'GeometryCollection'): yield from clip_lines(p, bx)
+CUT = shapely.union_all(C.CUT) if getattr(C, 'CUT', None) else None   # ground a hand-built model draws in its place, at its own level
 def land_water(bx, simp=0):
     """The box's land, sea, inland water, its inland waters apart and its piers; simp: the waters simplified to that many metres.
     They are simplified past the box's edge and cut to it afterwards. Simplified after the cut, the sea lost its corner where
@@ -507,6 +508,7 @@ def land_water(bx, simp=0):
         oc, inl = oc.simplify(simp), inl.simplify(simp); oc = oc if oc.is_valid else oc.buffer(0); inl = inl if inl.is_valid else inl.buffer(0)
         oc, inl = shapely.intersection(oc, bx), shapely.intersection(inl, bx)
     land = bx.difference(oc).difference(inl)
+    if not simp and CUT is not None: land, pr = land.difference(CUT), pr.difference(CUT)
     return land, oc, inl, wt, pr
 def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
     """Vertical faces along every shore edge that is not a tile edge."""
@@ -558,6 +560,7 @@ def ground_tile(tx, ty):
         g = ROADS[k][0]
         for a, b, plain, flags in ([(0.0, g.length, False, 0)] if whole else drawn(k)):
             sub = g if a <= 0 and b >= g.length else substring(g, a, b)
+            if CUT is not None and sub.intersects(CUT): sub = sub.difference(CUT)
             for p in clip_lines(sub, bx.buffer(0.01)):
                 c = shapely.get_coordinates(p)[:, :2]   # no need to add corners for the ground's sake: lay cuts it on the ground's triangles
                 if len(c) < 2: continue
@@ -844,7 +847,7 @@ def building_tile(tx, ty):
         tri = v[f][:, :, :2]; c = ((tri - [x0 - 20, n0 - 20]) / 2)
         area2 = 0.5 * np.abs((tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 0] - tri[:, 0, 0])); ok = area2 > 2
         feet = shapely.polygons(tri[ok]) if ok.any() else []
-        if len(feet): rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
+        if len(feet) and ty_ != 'Ground': rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
         fa = float(min(area2.sum(), (hi[0] - lo[0]) * (hi[1] - lo[1])))
         sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
         if lm: sty, tint = lm

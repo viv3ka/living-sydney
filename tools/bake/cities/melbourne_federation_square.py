@@ -68,8 +68,8 @@ RAMPS = [((47.5, -52.2), (48.2, -59.5), 4.0, 12.6, 8.8), ((256, -65), (257, -46.
 RUSSELL = [(106, 80), (106, -16), (110.8, -34), (115.5, -45), (117, -49), (117, -54), (114, -60), (109, -62), (105, -62), (101, -60), (97, -57), (96, -51), (97, -45), (101, -33), (106, -16)]   # the street, and the loop it turns in
 LANES = [(116, -47), (155, -47), (236, -46), (239, -48), (240, -50.8)], [(155, -47), (146, -50), (125, -51), (117, -54)], [(151, -46), (151, -60), (155, -63), (256, -72), (256, -65)], [(240, -50), (239, -70)]
 FUNCTION = [(87, -63), (85, -72), (96, -71), (95, -79), (94, -87), (87, -86), (82, -85), (74, -82), (67, -80), (64, -79), (61, -78), (50, -75), (52, -57), (60, -58), (60, -59)]   # Zinc, the function centre under the promenade: its roof is a terrace
-AROUND = [(-132.7, 18.2, 10.2), (-114, -21.9, 10.6), (-124.7, -51.2, 10.1), (-92.6, 36.9, 9.9), (-95.3, -61.9, 9.9), (-65.9, -72.6, 8.7), (-55.3, -43.2, 8.3), (-25.9, -53.9, 8.3), (-36.6, -83.3, 6.5), (3.5, -64.6, 6.5), (-7.2, -94, 5.3),
-          (32.8, -75.3, 5.8), (43.5, -45.9, 9.4), (72.9, -56.6, 8.5), (115.6, 60.8, 9.6)]   # nodes of the bake's ground that lie well under the survey, by Swanston Street and on the river's bank: (b, a, m AHD)
+AROUND = [(-132.7, 18.2, 10.2), (-114, -21.9, 10.6), (-124.7, -51.2, 10.1), (-92.6, 36.9, 9.9), (-55.3, -43.2, 7.6),
+          (32.8, -75.3, 5.3), (43.5, -45.9, 9.4), (72.9, -56.6, 8.5), (62.2, -86, 5), (51.5, -115.4, 4.2), (80.9, -126, 4), (115.6, 60.8, 9.6)]   # nodes of the bake's ground that lie well under the survey, by Swanston Street and on the river's bank: (b, a, m AHD)
 PASSAGE_ROOF = [(20, 16.5), (24, 14), (22, 8), (20.5, 1), (22, -5), (26, -8), (32.5, -4), (34, 34.5), (22.5, 34.5), (22.6, 25)]
 OLD = dict(SHARD=SHARD, DEAKIN_W=DEAKIN_W, DEAKIN_NW=DEAKIN_NW, DEAKIN_E=DEAKIN_E, SLOT=SLOT, ATRIUM=ATRIUM, CROSSBAR=CROSSBAR, EDGE=EDGE, NGV=NGV, YARRA=YARRA, YARRA_TOP=YARRA_TOP, HOTEL_W=HOTEL_W, HOTEL_TALL=HOTEL_TALL, PASSAGE_ROOF=PASSAGE_ROOF)
 BUILDINGS = SHARD, DEAKIN_W, DEAKIN_E, SLOT, ATRIUM, CROSSBAR, EDGE, NGV, YARRA, HOTEL_LOW, HOTEL_TALL

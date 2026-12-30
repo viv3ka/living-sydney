@@ -6,8 +6,8 @@ melbourne_federation_square_levels.json, which cities/melbourne_federation_squar
 The tiles come out of CoM_Point_Cloud_2018_LAS.zip (data.melbourne.vic.gov.au, city-of-melbourne-3d-point-cloud-2018), 25 to 45 MB
 each packed. The survey gives every surface seen from the air, about seven points to the square metre, good to 25 cm. The floor is
 the smooth surface under its lowest points: whatever stands more than a hand's breadth above it (people, umbrellas, trees, awnings)
-is left out, and buildings are cut away first. There are three floors, because they meet at walls: the bluestone court by Swanston and
-Flinders Streets; the sandstone square with the terrace that climbs behind the court's wall; and the rest of the deck, round the gallery.
+is left out, and buildings are cut away first. There are four floors, because they meet at walls: the bluestone court by Swanston and
+Flinders Streets; the sandstone square with the terrace that climbs behind the court's wall; the rest of the deck, round the gallery; and Princes Walk and the garden above the river, for cities/melbourne_federation_wharf.py.
 """
 import glob, json, math, os, sys
 import numpy as np
@@ -68,5 +68,8 @@ if __name__ == '__main__':
         h = fit(name, area.difference(bank), st, b0, a0, nb, na)
         if name == 'street': B, A = np.meshgrid(b0 + st * np.arange(nb), a0 + st * np.arange(na)); h = np.where((B > 194) & (A < -63.5), fit(name, area.intersection(bank), st, b0, a0, nb, na), h)
         out[name] = dict(b0=b0, a0=a0, step=st, dm=[[int(round(v * 10)) for v in r] for r in h])
+    # Princes Walk and the garden by the river: everything seen lower than its edge is the wharf's
+    import cities.melbourne_federation_wharf as V
+    h = floor(Q[Q[:, 2] > 4.2], V.upper().buffer(-.9).difference(built), -118, -112, 35, 14, 5); out['bank'] = dict(b0=-118, a0=-112, step=5, dm=[[int(round(v * 10)) for v in r] for r in h])
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake', 'cities', 'melbourne_federation_square_levels.json')
-    s = json.dumps(out).replace('], [', '],\n[').replace(', ', ',').replace('"square"', '\n"square"').replace('"street"', '\n"street"'); open(here, 'w').write(s + '\n'); print(len(s), 'bytes')
+    s = json.dumps(out).replace('], [', '],\n[').replace(', ', ',').replace('"square"', '\n"square"').replace('"street"', '\n"street"').replace('"bank"', '\n"bank"'); open(here, 'w').write(s + '\n'); print(len(s), 'bytes')

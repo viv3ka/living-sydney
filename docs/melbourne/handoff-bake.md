@@ -116,6 +116,12 @@ only the tracks below, so the model draws the street there and leaves the tracks
 buildings' outlines and the flat facets of their roofs out of the same survey, into `cities/melbourne_federation_square_roofs.json`. A `RAISED` entry
 whose floor is None only lifts nodes of the ground that lie under the survey.
 
+South of the square the river bank has two levels, and `melbourne_federation_wharf.py` draws both: Princes Walk at 10 to 5 m, and under its
+wall of vaults the wharf at 4 to 1 m. The ground model cannot hold a step like that, so the city names the lower one in `CUT`: the bake takes
+that ground, and the path ribbons on it, out of the near tiles (the far ones keep them), and `RAISED` gives the level people stand on. Pieces of kind
+'Ground' do not keep trees off, as a building's do. The oval building in the garden was mapped in 2026 and is in neither the 2018 survey nor the
+aerial, so its height and look are a guess.
+
 ## What was verified, and how
 
 - **The bake.** From an empty city cache (the 272 MB Victoria extract was already in the shared `.geo/dl`), the first run
