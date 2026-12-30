@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,11 @@ const inCalendar = new Set<string>(existsSync(join(calendar, id + '.json')) ? JS
 const songs: Record<string, { file: string }> = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(birdsong, 'songs.json'), 'utf8')) as Record<string, { file: string }>).filter(([k]) => inCalendar.has(k)));
 const carLook = join(root, 'src/engine/car-look.json');
 const traits = join(root, '../shared/nature/trees.json');
+const cityDefinition = (): Plugin => ({
+  name: 'city-definition',
+  enforce: 'pre',
+  load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+});
 export default defineConfig({
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
@@ -30,11 +35,9 @@ export default defineConfig({
   publicDir: join(root, 'static'),
   build: { outDir: join(root, '../dist', id), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': `http://localhost:${process.env.PORT || 8787}` } },
-  plugins: [{
-    name: 'city-definition',
-    enforce: 'pre',
-    load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
-  }, {
+  // a build gives workers none of the page's plugins, and the tile worker reads the city's definition too
+  worker: { plugins: () => [cityDefinition()] },
+  plugins: [cityDefinition(), {
     // the city's bird calendar (src/ui/calendar.ts), and no other city's; null for a city without one
     name: 'city-calendar',
     enforce: 'pre',
