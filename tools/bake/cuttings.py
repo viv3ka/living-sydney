@@ -25,6 +25,7 @@ WALL = 5.6       # metres past a lid's ends that its walls stand, clear of the b
 SLAB = np.linspace(0, WALL + 1, 5)   # the strips, in from the wall, that a lid's top there is laid in
 STEP = 4.0       # metres between the points a road's or a track's grade is read at
 ASIDE = 5.0      # metres from its middle, away from a railway close beside it, that a road's level is read
+INWARD = 8.0     # metres towards the track beside it that a track's level is read: Richmond's bank is blurred that far in
 EASE = 5.0       # metres past a road's or a track's edge in which its grade gives way to the ground beside it
 BLEND = 14.0     # metres in from the fine cells' edge over which they come away from the coarse ground
 
@@ -97,14 +98,18 @@ def _longer(g, d):
     return shapely.LineString(np.vstack([c[0] + a / np.hypot(*a) * d, c, c[-1] + b / np.hypot(*b) * d]))
 
 
-def _grade(g, at, across, median, sigma, tracks=None):
+def _grade(g, at, across, median, sigma, tracks=None, beside=None):
     """Points along line g every STEP metres and the level it runs at: the ground model's, its wobble from point to point smoothed
     out, and straight across what the model has wrong there: a lid, where it has the cutting's floor, or a railway bridge.
-    tracks: beside one of these the level is read up to ASIDE metres further from it, as the model blurs the cutting into the street."""
+    tracks: beside one of these the level is read up to ASIDE metres further from it, as the model blurs the cutting into the street.
+    beside: the other tracks and bridges, but for the one it runs onto, for a track: its level is read up to INWARD metres towards the nearest, off the edge of the bank or the cutting's foot."""
     m = max(2, int(np.ceil(g.length / STEP)) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); r = p
     if tracks is not None:
         l = shapely.shortest_line(shapely.points(p), tracks); d = shapely.length(l); t = shapely.get_coordinates(l).reshape(m, 2, 2)[:, 1]
         r = p + (p - t) / np.maximum(d, 1e-6)[:, None] * (np.clip((20 - d) / 8, 0, 1) * (d > HALF / 2) * ASIDE)[:, None]
+    if beside is not None and not beside.is_empty:
+        v = np.diff(shapely.get_coordinates(shapely.shortest_line(shapely.points(p), beside)).reshape(m, 2, 2), axis=1)[:, 0]; u = np.gradient(p, axis=0); u /= np.hypot(*u.T)[:, None] + 1e-9
+        v -= (v * u).sum(1)[:, None] * u; d = np.hypot(*v.T); r = p + v * (np.minimum(d, INWARD) / np.maximum(d, 1e-6) * (d < 12))[:, None]
     z = np.array(at(r[:, 0], r[:, 1]), float)
     q = shapely.points(p); bad = ~np.isfinite(z)
     for a in across: bad |= shapely.dwithin(q, a, 6)
@@ -136,7 +141,7 @@ def graded(at, lids, roads, tracks, over=()):
     R = [(g, *m) for m in sorted({(w, c) for _, w, c in roads}) for g in shapely.get_parts(shapely.line_merge(shapely.union_all([g for g, w, c in roads if (w, c) == m])))]
     T = list(shapely.get_parts(shapely.line_merge(shapely.union_all(tracks)))) if tracks else []; Gd = [(g, w / 2 + 1, 5, 3) for g, w, c in R] + [(g, 2.6, 11, 5) for g in T]
     near = shapely.union_all(T + lids.lines) if T or lids.lines else None
-    pr = [_grade(g, at, (lids.P + [o for o in over if o.dwithin(g, 6)]) if k < len(R) else [], a, b, near if k < len(R) else None) for k, (g, h, a, b) in enumerate(Gd)]; ends = {}
+    pr = [_grade(g, at, (lids.P if k < len(R) else []) + [o for o in over if o.dwithin(g, 6)], a, b, near if k < len(R) else None, None if k < len(R) else shapely.union_all(T[:k - len(R)] + T[k - len(R) + 1:] + [o for o in over if o.distance(g) > 1])) for k, (g, h, a, b) in enumerate(Gd)]; ends = {}
     for k, (p, z) in enumerate(pr[:len(R)]):
         if z is not None:
             for e in (0, -1): ends.setdefault((round(p[e, 0], 1), round(p[e, 1], 1)), []).append((k, e))

@@ -62,6 +62,11 @@ class Cuttings(unittest.TestCase):
         at = lambda x, n: np.interp(np.abs(np.asarray(x) - 250), [7, 15], [6.0, 12.0]) + 0 * np.asarray(n)   # the model blurs the wall between them into the street
         street = shapely.LineString([(262, 60), (262, 440)]); f = cuttings.graded(at, cuttings.Lids([]), [(street, 7.0, 5)], [s.rail]); np.testing.assert_allclose(f(np.full(50, 262.0), np.linspace(100, 400, 50)), 12, atol=.1)
 
+    def test_the_outer_track_on_a_bank_is_level_with_the_next(s):
+        at = lambda x, n: np.interp(np.asarray(x), [248, 256], [4.0, 10.0]) + 0 * np.asarray(n)   # the bank's edge, blurred, at x = 252
+        a, b = (shapely.LineString([(x, 60), (x, 440)]) for x in (253, 257)); own = shapely.LineString([(253, 440), (253, 480)]).buffer(4, cap_style='flat')   # and the bridge it runs onto is not the track beside it
+        f = cuttings.graded(at, cuttings.Lids([]), [], [a, b], [own]); s.assertAlmostEqual(float(f(253.0, 436.0)), 10, delta=.3); np.testing.assert_allclose(f(np.full(50, 253.0), np.linspace(100, 400, 50)), 10, atol=.3)
+
     def test_a_bank_runs_evenly_beside_the_track(s):
         at = lambda x, n: np.where(np.abs(np.asarray(x) - 250) < 12, 6.0, 12.0) + np.sin(np.asarray(n) / 1.6); f = cuttings.graded(at, cuttings.Lids([]), [], [s.rail]); n = np.linspace(100, 400, 200)
         for x, z in ((240, 6), (265, 12)): np.testing.assert_allclose(f(np.full(200, float(x)), n), z, atol=.35)   # even along it, and its edge no blunter
