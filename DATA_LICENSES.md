@@ -38,6 +38,10 @@ Sydney (`tools/bake/cities/sydney.py`):
   aprons' edge from Overture Maps, ridges and monitors from NSW Spatial Services' orthophoto, the posts' spacing from Wikipedia,
   and the rest read off photographs on Wikimedia Commons, which are named in that file and not reproduced. No heights are
   published: they are estimates, scaled from the posts, and the file says how good each is
+- Old Government House and St Patrick's Cathedral, Parramatta, are modelled by hand (`tools/bake/cities/sydney_old_government_house.py`,
+  `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
+  orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
+  reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
