@@ -15,7 +15,7 @@ import { CITY, CITY_ID, DEFAULT_CITY, type City } from '../shared/city.ts';
 import { belongsHere, isPlace, type Adapter } from '../server/src/core/adapter.ts';
 
 /** What Sydney loads. Change it only to add or remove a source of Sydney's on purpose. */
-const SYDNEY_SOURCES = ['aemo-grid', 'air-quality', 'aircraft', 'aishub', 'aisstream', 'argo-floats', 'asos', 'astronomy', 'celestrak', 'cloudflare-radar', 'ebird', 'here-flow', 'here-incidents', 'hulks', 'inaturalist', 'ioda', 'jpl-close-approaches', 'livetraffic-hazards', 'nsw-rfs-fire-danger', 'nsw-rfs-incidents', 'nsw-ses-warnings', 'open-charge-map', 'openaq', 'openwaters', 'osm-changesets', 'peeringdb', 'portwatch', 'predicthq', 'purpleair', 'radiosondes', 'ripe-atlas', 'ripestat-bgp', 'sea-mammals', 'sea-state', 'sea-temp', 'seismographs', 'sensor-community', 'space-weather', 'tfnsw-alerts', 'tfnsw-buses', 'tfnsw-ferries', 'tfnsw-lightrail', 'tfnsw-metro', 'tfnsw-trains', 'ticketmaster', 'tomtom-flow', 'tomtom-incidents', 'usgs-earthquakes', 'weather-forecast', 'weather-now', 'wikidata-ships', 'wikipedia-edits', 'wspr'];
+const SYDNEY_SOURCES = ['aemo-grid', 'air-quality', 'aircraft', 'aishub', 'aisstream', 'argo-floats', 'asos', 'astronomy', 'aussiegrass', 'celestrak', 'cloudflare-radar', 'ebird', 'here-flow', 'here-incidents', 'hulks', 'inaturalist', 'ioda', 'jpl-close-approaches', 'livetraffic-hazards', 'nsw-rfs-fire-danger', 'nsw-rfs-incidents', 'nsw-ses-warnings', 'open-charge-map', 'openaq', 'openwaters', 'osm-changesets', 'peeringdb', 'portwatch', 'predicthq', 'purpleair', 'radiosondes', 'ripe-atlas', 'ripestat-bgp', 'sea-mammals', 'sea-state', 'sea-temp', 'seismographs', 'sensor-community', 'space-weather', 'tfnsw-alerts', 'tfnsw-buses', 'tfnsw-ferries', 'tfnsw-lightrail', 'tfnsw-metro', 'tfnsw-trains', 'ticketmaster', 'tomtom-flow', 'tomtom-incidents', 'usgs-earthquakes', 'weather-forecast', 'weather-now', 'wikidata-ships', 'wikipedia-edits', 'wspr'];
 
 describe('registry', async () => {
   // every adapter in the code, wherever it belongs: Boston's wait in the code as models, their records in registry/boston
@@ -82,12 +82,12 @@ describe.runIf(baked)('baked city', () => {
 });
 
 /** Luna Park's entrance in a building tile: how high its pieces stand and how much of it is paint (tints 15 to 17) and lit paint
- *  (16). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
+ *  (16); `other` counts tints the client doesn't know, 19 being an open roof (tools/bake/roofs.py). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
 const lunaPark = (f: string) => {
   const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0) return null;
   const I = s.info as Int16Array, a = s.a as Uint8Array; let lo = Infinity, hi = -Infinity, paint = 0, lit = 0, other = 0;
   for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); }
-  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17) other++; if (a[i] === 16) lit++; }
+  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17 && a[i] !== 19) other++; if (a[i] === 16) lit++; }
   return { rise: hi - lo, paint, lit, other };
 };
 

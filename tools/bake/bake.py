@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, cuttings
+import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -846,6 +846,7 @@ def hit_boxes(v, f, g=12.0):
     new = np.r_[True, (np.diff(c[:, :2], axis=0) != 0).any(1) | (np.diff(c[:, 2]) != 1)]; a = np.where(new)[0]; b = np.r_[a[1:], len(c)] - 1
     lo, hi = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0); r = np.column_stack([c[a, 0], c[a, 1], c[a, 0] + 1, c[a, 1] + 1, c[a, 2], c[b, 2] + 1]) * g
     return np.clip(r, [*lo[:2], *lo[:2], lo[2], lo[2]], [*hi[:2], *hi[:2], hi[2], hi[2]])   # no wider than the model itself
+OPEN_ROOF = 19   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts)
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
@@ -859,6 +860,33 @@ class BMesh:
         if not s.n: return {}
         i = np.concatenate(s.i).astype('u4'); i = i.astype('u2') if s.n < 65536 else i
         return {pre + 'p': np.concatenate(s.p), pre + 'a': np.concatenate(s.a), pre + 'i': i}
+def stated(k, g, h=None):
+    """Building k's height where the map, or a city's height polygons, give one over the LiDAR's h (None without)."""
+    hgt, fl = rows[k][:2]; fl = None if fl == 1 and rows[k][5] == 'roof' else fl   # one storey says nothing of a roof's height
+    if hgt and hgt > 2 and not (LIDAR_FIRST and h is not None): return float(hgt)
+    cq = CTREE.query(g, predicate='contains')
+    if len(cq): return max(CB[j][1] for j in cq)
+    return by_levels(fl) if fl and (h is None or h < fl * 2.4) else h
+# Roofs without walls (roofs.py): a slab on posts, over what they stand on
+if 'roof' not in L: log('the layers have no roofs: delete osm/layers.pkl to extract them again')
+ROOF = [k for k, r in enumerate(rows) if r[5] == 'roof']; ROOF_TAGS = dict(zip(ROOF, roofs.tags_of(bg[ROOF], L.get('roof', []))))
+SOLID = [k for k, r in enumerate(rows) if r[5] != 'roof' and BAREA[k] >= 12 and not ON_SHIP[k]]
+def solid_top(i):
+    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or C.default_height(BAREA[k])
+    return float(stands_on(c) + min(max([h] + [t for _, _, t in PARTS.get(k, []) if t]), TOP))
+def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
+UNDER_ROOFS = roofs.Levels(height,
+    [(r[0], *(PROF[('t', i)][::2] if r[2] else (None, None)), 3.6, max(1, RAIL_LAYER[i])) for i, r in enumerate(RAILS)],
+    [(ROADS[i][0], *PROF[('r', i)][::2], ROADS[i][3], max(1, ROADS[i][5]), ROADS[i][1] >= 6) for i in BR],
+    [outline(m[3]) for m in L.get('stop', []) if m[0] == 'platform' and m[3] is not None and len(m[3]) > 1 and (m[5].get('railway') == 'platform' or m[5].get('train') == 'yes')],
+    bg[SOLID], solid_top)
+def no_post(q, z, lanes=True):
+    """Where a roof's post may not stand: on a track, on a road (a service lane too, with lanes) unless on a deck over it, or
+    at a building's wall, which holds the roof up instead."""
+    P = shapely.points(q); on_ground = z - height(q[:, 0], q[:, 1]) < 0.5; out = np.zeros(len(q), bool)
+    out[rl_tree.query(P, predicate='dwithin', distance=roofs.TRACK)[0]] = True
+    for i, k in zip(*rd_tree.query(P, predicate='dwithin', distance=20)): out[i] |= on_ground[i] and not ROADS[k][4] and ROADS[k][1] <= 5 + lanes and ROADS[k][0].distance(P[i]) < ROADS[k][3] / 2 + 0.3
+    held = np.zeros(len(q), bool); held[UNDER_ROOFS.bt.query(P, predicate='dwithin', distance=0.8)[0]] = True; return out | held & on_ground
 def extrude(p, z0, z1, below=4.0, floor=False):
     """Walls from z0 - below to z1 and a roof; floor: an underside too, for a part that does not reach the ground."""
     ext = [np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in shapely.geometry.polygon.orient(p).interiors]
@@ -903,6 +931,8 @@ def building_tile(tx, ty):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
+    def hit(v, f):   # the last record is clicked by these faces
+        hb = hit_boxes(v, f); hits.append(np.column_stack([np.full(len(hb), len(info) - 1), (hb[:, 0] - ox) * 4, (hb[:, 1] - on) * 4, (hb[:, 2] - ox) * 4, (hb[:, 3] - on) * 4, hb[:, 4] * 4, hb[:, 5] * 4]))
     # official model first
     for e in I3S.get((tx, ty), []):
         nm, ty_, v, f = e[:4]
@@ -927,7 +957,7 @@ def building_tile(tx, ty):
         B.add(v2, base, STY[sty], r, f, topw, ox, on, tint); nm = '' if nm in DEF_NAME else nm
         rec(wlo[0], wlo[1], whi[0], whi[1], float(wlo[2]), float(whi[2]), '' if nm.isupper() and len(nm) < 3 else nm.replace('-', ' ') if struct_ else nm)
         if len(e) > 4:   # a hand-built model is clicked by its shape (hit_boxes): the record's row, then a box
-            hb = hit_boxes(v, f); hits.append(np.column_stack([np.full(len(hb), len(info) - 1), (hb[:, 0] - ox) * 4, (hb[:, 1] - on) * 4, (hb[:, 2] - ox) * 4, (hb[:, 3] - on) * 4, hb[:, 4] * 4, hb[:, 5] * 4]))
+            hit(v, f)
         if struct_:
             # every level keeps the model's own form; a painted one's middle and far tiles take its coarser forms (lod.py)
             lv = e[7] if len(e) > 7 else {}; md, fr = lv.get('mid', (v2, f)), lv.get('far', (v2, f))
@@ -960,12 +990,8 @@ def building_tile(tx, ty):
             if len(cell) >= 2:
                 p30, p60, p92 = np.percentile(cell, [30, 60, 92]); med = cell[cell > 2.0]
                 if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
-            if hgt and hgt > 2 and not (LIDAR_FIRST and h is not None): h = float(hgt)
-            else:
-                cq = CTREE.query(g, predicate='contains')
-                if len(cq): h = max(CB[j][1] for j in cq)
-                elif fl and (h is None or h < fl * 2.4): h = by_levels(fl)
-            if h is None: h = C.default_height(BAREA[k]); est = True
+            h = stated(k, g, h); is_roof = cls == 'roof'
+            if h is None: h = (roofs.height if is_roof else C.default_height)(BAREA[k]); est = True
             h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g)); hs, sa = h, None
             pp = PARTS.get(k)
             if pp:
@@ -987,6 +1013,17 @@ def building_tile(tx, ty):
                 if gr:
                     rest = (g if g.is_valid else g.buffer(0)).difference(shapely.union_all(gr)).buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
                     parts_ = [p for p in polys(rest) if p.area >= 12]
+            if is_roof:
+                lv = UNDER_ROOFS.of(g, roofs.layer(ROOF_TAGS[k])); top = min(lv.top(h, BAREA[k], not est), lv.low + TOP); under = top - roofs.thick(BAREA[k]); sty = STY['industrial']
+                if minh and top - 3 < lv.low + minh < under: under = lv.low + minh
+                for p in parts_:
+                    ps = p.simplify(0.35); ps = ps if ps.geom_type == 'Polygon' and ps.is_valid else p; z0 = lv.low
+                    v, t = extrude(ps, under, top, 0); q = roofs.posts(ps, lambda q, lanes: no_post(q, lv.at(q), lanes))
+                    rec(*p.bounds, z0, top, roofs.called(name, ROOF_TAGS[k], lv.platform))   # clicked by the slab, not the air under it
+                    hit(v, t)
+                    if len(q): v1, t1 = roofs.shafts(q, lv.at(q) - 0.3, under, 0.3 if BAREA[k] < 300 else 0.4); t = np.concatenate([t, t1 + len(v)]); v = np.concatenate([v, v1])
+                    B.add(v, z0, sty, r, t, top, ox, on, OPEN_ROOF); emit_mid(p, z0, top, sty, r, OPEN_ROOF, under)   # far off, the slab alone
+                continue
             for p in parts_:
                 c = shapely.get_coordinates(p); z0 = stands_on(c); area = p.area; sty = STY[style(hood_at(x, n), hs, sa or area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
                 if lm: sty = STY[lm[0]]

@@ -6,14 +6,17 @@
 import os, sys, shlex, requests
 from geo import S, W, N, E
 from rules import C
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import archive
 def covers(b): return b is None or (b[0] <= S - .02 and b[1] <= W - .02 and b[2] >= N + .02 and b[3] >= E + .02)
 def get(url, path):
     if os.path.exists(path) and os.path.getsize(path): return
-    with requests.get(url, stream=True, timeout=120) as r:
-        r.raise_for_status()
-        with open(path + '.part', 'wb') as f:
-            for b in r.iter_content(1 << 20): f.write(b)
-    os.replace(path + '.part', path)
+    def fetch(part):
+        with requests.get(url, stream=True, timeout=120) as r:
+            r.raise_for_status()
+            with open(part, 'wb') as f:
+                for b in r.iter_content(1 << 20): f.write(b)
+    archive.download(url, path, fetch)
 if sys.argv[1] == 'env':
     url = next(u for u, b in C.OSM if covers(b))
     v = dict(OSM_URL=url, OSM_FILE=url.rsplit('/', 1)[1], OSM_CLIP=int(C.OSM_CLIP), CLIP_BOX=f'{W - .03},{S - .03},{E + .03},{N + .03}', BOUNDS=f'{S},{W},{N},{E}',
