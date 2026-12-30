@@ -12,6 +12,9 @@ export type FrameRow = [string, string, number, number, number, number, number, 
  *  of the reading's own time, in the form `form` gives. Every other reading is written whole each time writeEvents runs. */
 export interface EnvHistory { every?: number; form?: (r: EnvReading) => EnvReading }
 
+/** How long a kept value outlives its time to live, to stand in while its source is down (Runner's cacheGet, kvLate). */
+export const OUTAGE_MS = 14 * 86400e3;
+
 export class Db {
   db: Database.Database;
   private envHistory = new Map<string, EnvHistory & { block?: number }>();
@@ -90,6 +93,11 @@ export class Db {
     const r = this.db.prepare('select v, exp from kv where k=?').get(k) as any;
     return !r || (r.exp && r.exp < Date.now()) ? undefined : JSON.parse(r.v);
   }
+  /** A value past its time to live but not yet pruned, and when its time ran out: for a source that cannot renew it. */
+  kvLate(k: string): { v: any; exp: number } | undefined {
+    const r = this.db.prepare('select v, exp from kv where k=?').get(k) as any;
+    return r?.exp && r.exp < Date.now() ? { v: JSON.parse(r.v), exp: r.exp } : undefined;
+  }
   /** History belongs to one city. Marks this database as `city`'s, or throws if it is another's. A database from before cities
    *  were marked holds `legacy`'s history (Sydney's) unless it is empty. */
   claim(city: string, legacy: string) {
@@ -111,7 +119,7 @@ export class Db {
     this.db.prepare('delete from events where last_seen < ?').run(now - eventDays * 86400e3);
     this.db.prepare('delete from env where t < ?').run(now - eventDays * 86400e3);
     this.db.prepare('delete from obs where t < ?').run(now - eventDays * 86400e3);
-    this.db.prepare('delete from kv where exp is not null and exp < ?').run(now);
+    this.db.prepare('delete from kv where exp is not null and exp < ?').run(now - OUTAGE_MS);
   }
   close() { this.db.close(); }
 }
