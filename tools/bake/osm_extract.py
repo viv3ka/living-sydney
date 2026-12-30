@@ -13,7 +13,7 @@ def shifted(g, a, b, table):
     a, b = np.array(fwd(*a), float), np.array(fwd(*b), float); d = (b - a) / np.hypot(*(b - a)); c = shapely.get_coordinates(g)
     k = np.interp((c - a) @ d, [s for s, _ in table], [m for _, m in table], left=0, right=0)
     return shapely.LineString(c + np.outer(k, [d[1], -d[0]]))
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford', 'underground')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford', 'underground', 'roof')}
 # what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
 # walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
 FENCE = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail', 'city_wall')
@@ -33,6 +33,7 @@ PATH_TAGS = ('foot', 'bicycle', 'access', 'vehicle', 'motor_vehicle', 'segregate
              'tunnel')
 STOP_TAGS = ('name', 'ref', 'railway', 'public_transport', 'highway', 'amenity', 'train', 'subway', 'light_rail', 'tram', 'bus', 'ferry',
              'station', 'entrance', 'level', 'network')
+ROOF_TAGS = ('layer', 'level', 'amenity', 'shelter_type')   # what a roof without walls says of where it stands and what it is (roofs.py)
 def stop_kind(t):
     if t.get('railway') in ('subway_entrance', 'train_station_entrance') or t.get('public_transport') == 'entrance': return 'entrance'
     if t.get('amenity') == 'ferry_terminal' or (t.get('ferry') == 'yes' and t.get('public_transport') in ('stop_position', 'platform', 'station')): return 'wharf'
@@ -110,7 +111,7 @@ for o in fp:
         continue
     if o.is_area():
         nat, mm, lu, b = t.get('natural'), t.get('man_made'), t.get('landuse'), t.get('building')
-        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b == 'train_station' or (b and t.get('location') == 'underground')
+        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b in ('train_station', 'roof') or (b and t.get('location') == 'underground')
         cls = None
         for (k, v), c in AREA.items():
             if t.get(k) == v: cls = c; break
@@ -133,6 +134,7 @@ for o in fp:
         elif cls: L['area'].append((g, cls, t.get('name', ''), t.get('sport', '')))
         if b == 'train_station': L['station'].append((g, t.get('name', '')))   # a railway station's building, named or not (paths' rail joins)
         if b and t.get('location') == 'underground': L['underground'].append(g)   # a building under the ground, which the bake does not raise (underground.py)
+        if b == 'roof': L['roof'].append((g, {k: t[k] for k in ROOF_TAGS if k in t}))
         if 'building:part' in t: L['part'].append((g, dict((x.k, x.v) for x in t)))
         elif b and 'name' in t: L['named_building'].append((g, t['name'], b, t.get('height', ''), t.get('wikidata', '')))
         if poi:

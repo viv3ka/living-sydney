@@ -13,13 +13,16 @@ from shapely import STRtree
 SHARE = 0.8
 
 
+def match(feet, outlines):
+    """The pairs (i, j) of footprints and outlines that are one shape: arrays of their places in the two lists."""
+    if not len(feet) or not len(outlines): return np.zeros(0, int), np.zeros(0, int)
+    feet, outlines = np.asarray(feet, dtype=object), np.asarray(outlines, dtype=object); a, b = STRtree(outlines).query(feet)
+    if not len(a): return a, b
+    ga, gb = shapely.make_valid(feet[a]), shapely.make_valid(outlines[b]); both = shapely.area(shapely.intersection(ga, gb))
+    ok = both > SHARE * (shapely.area(ga) + shapely.area(gb) - both); return a[ok], b[ok]
+
+
 def below(feet, under):
     """Which of the footprints `feet` are one of the outlines `under`: a boolean for each footprint."""
-    out = np.zeros(len(feet), bool)
-    if not len(feet) or not len(under): return out
-    feet, under = np.asarray(feet, dtype=object), np.asarray(under, dtype=object)
-    a, b = STRtree(under).query(feet)
-    if len(a):
-        ga, gb = shapely.make_valid(feet[a]), shapely.make_valid(under[b]); both = shapely.area(shapely.intersection(ga, gb))
-        out[a[both > SHARE * (shapely.area(ga) + shapely.area(gb) - both)]] = True
+    out = np.zeros(len(feet), bool); out[match(feet, under)[0]] = True
     return out
