@@ -37,6 +37,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   comes within 40 m of one of them: a walkway on the deck, not a gangway at the crossing's foot.
   deck_level      optional fn(OpenStreetMap way id or None for a railway, class, points, heights, ground) -> heights or None: a
                   bridge deck whose height is known better than the bake can guess it. None leaves the deck as it was.
+  NOT_THERE       optional [(lat, lon)]: a point inside each building outline that is false (machine-drawn, with nothing standing
+                  there in the city's own survey and aerials). The bake builds no Overture outline that holds one.
   HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.
   PAINTED_WAYS    optional {way id: [(width, pattern, metres to its left)]}: lines painted along a path, in junctions.py's
                   patterns (a cycle path's centre line, a bicycle crossing).

@@ -38,6 +38,14 @@ Sydney (`tools/bake/cities/sydney.py`):
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
   from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
   Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
+- Melbourne's Shrine of Remembrance, Government House, Parliament House and Royal Exhibition Building, and their neighbours
+  Melbourne Museum, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and the Old Treasury, and Flinders
+  Street Station and the State Library, are modelled by hand
+  (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
+  `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
+  `melbourne_station.py`, `melbourne_library.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  roofs from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,

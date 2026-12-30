@@ -91,8 +91,16 @@ are named, and 22 joined to those. `fresh()` keeps lakes, reservoirs, wetlands, 
 None of the city's buildings needs a hand-built model: the council's tiers already give the MCG, Flinders Street Station, the
 Shrine, Eureka Tower, Australia 108 and the Royal Exhibition Building their shapes. Only the bridges' towers and the Arts
 Centre spire are built by hand, and they are small. Left for later, and not needed for a city that renders: a wheel for the
-Melbourne Star (now an Overture structure in white), the Exhibition Building's dome and Flinders Street's dome as curved
-forms, Southern Cross Station's wave roof, and the Webb Bridge.
+Melbourne Star (now an Overture structure in white), Southern Cross Station's wave roof, and the Webb Bridge.
+
+**Since then:** seen close to, the council's tiers are plain blocks, so the classical landmarks are being modelled by hand as
+Sydney's are, each in its own file from the parts in `cities/classical.py` (columns, pediments, balustrades, framed windows).
+So far: the Shrine of Remembrance (`melbourne_shrine.py`), Government House (`melbourne_government_house.py`), Parliament
+House (`melbourne_parliament.py`) and the Royal Exhibition Building (`melbourne_exhibition.py`). The buildings that fill the views of
+them follow: Melbourne Museum (`melbourne_museum.py`), St Patrick's Cathedral (`melbourne_cathedral.py`), and the Princess Theatre,
+the Hotel Windsor and the Old Treasury (`melbourne_spring_street.py`). Then Flinders Street Station (`melbourne_station.py`), with its
+platform roofs on posts so that trains show beneath them, and the State Library (`melbourne_library.py`).
+`HAND_BUILT` in `melbourne_com.py` lists the council structures they replace; add to it with every new model.
 
 ## What was verified, and how
 

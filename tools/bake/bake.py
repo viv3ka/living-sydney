@@ -732,6 +732,10 @@ NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_bu
 # (shared/cities/<id>.json `hulks`), so no building stands in their outline
 SHIPS = [g for g, n, b, h, wd in L['named_building'] if b == 'ship']; ON_SHIP = np.zeros(len(rows), bool)
 if SHIPS: ON_SHIP[STRtree(SHIPS).query(shapely.points(cent), predicate='within')[0]] = True
+# Outlines a machine drew where nothing stands: the city names a point inside each, and no building that holds one is built
+FALSE = np.zeros(len(rows), bool)
+if getattr(C, 'NOT_THERE', None):
+    x_, n_ = fwd(*np.array([(lo, la) for la, lo in C.NOT_THERE]).T); FALSE[STRtree(bg).query(shapely.points(x_, n_), predicate='within')[1]] = True
 log('overture buildings', len(rows), 'with parts', len(PARTS), sum(len(v) for v in PARTS.values()), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
@@ -869,7 +873,7 @@ def building_tile(tx, ty):
         order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sh = H.ravel()[order]; sm = mask.ravel()[order]
         for i, k in enumerate(ks):
             hgt, fl, minh, rs, sub, cls, _hp, name, _, _id = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
-            if BAREA[k] < 12 or ON_SHIP[k]: continue
+            if BAREA[k] < 12 or ON_SHIP[k] or FALSE[k]: continue
             if len(ms) and ms.mean() > 0.22: continue           # already in the official model
             if not len(ms):
                 q = int((x - x0 + 20) / 2), int((n0 + TILE + 20 - n) / 2)

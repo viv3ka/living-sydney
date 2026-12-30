@@ -1,0 +1,68 @@
+"""Melbourne's hand-built classical landmarks (tools/bake/cities/melbourne_shrine.py, melbourne_government_house.py,
+melbourne_parliament.py, melbourne_exhibition.py) and the neighbours round them (melbourne_museum.py,
+melbourne_cathedral.py, melbourne_spring_street.py), Flinders Street Station and the State Library: closed,
+wound outward, where the council's survey puts them, and light enough to draw. Needs the bake's Python, with CITY=melbourne,
+and is skipped by one without its libraries:
+  CITY=melbourne .geo/venv/bin/python -m unittest discover -s tools/bake/tests -p 'test_melbourne_landmarks.py'"""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+try:
+    import mapbox_earcut, numpy as np, scipy, shapely
+    if os.environ.get('CITY') != 'melbourne': raise ImportError   # the map's frame is the city's
+    import lod
+    from geo import inv
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from cities.melbourne_com import HAND_BUILT
+    from cities.melbourne_shrine import shrine
+    from cities.melbourne_government_house import government_house
+    from cities.melbourne_parliament import parliament_house
+    from cities.melbourne_exhibition import exhibition_building
+    from cities.melbourne_museum import melbourne_museum
+    from cities.melbourne_cathedral import cathedral
+    from cities.melbourne_spring_street import princess_theatre, hotel_windsor, old_treasury
+    from cities.melbourne_station import flinders_street_station
+    from cities.melbourne_library import state_library
+except ImportError:
+    lod = None
+
+
+def solids(v, f):
+    """The faces of each separate solid in a mesh."""
+    n = len(v); lab = connected_components(coo_matrix((np.ones(2 * len(f)), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(n, n)), directed=False)[1][f[:, 0]]
+    o = np.argsort(lab, kind='stable'); return np.split(f[o], np.nonzero(np.diff(lab[o]))[0] + 1)
+
+
+@unittest.skipIf(lod is None, 'needs the bake\'s Python, and Melbourne')
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(k):
+        k.shrine, k.house, k.parliament, k.exhibition = shrine(), government_house(), parliament_house(), exhibition_building()
+        k.museum, k.cathedral, k.princess, k.windsor, k.treasury = melbourne_museum(), cathedral(), princess_theatre(), hotel_windsor(), old_treasury(); k.station, k.library = flinders_street_station(), state_library()
+
+    def test_every_solid_is_closed_and_wound_outward(s):
+        for p in s.shrine + s.house + s.parliament + s.exhibition + s.museum + s.cathedral + s.princess + s.windsor + s.treasury + s.station + s.library:
+            for f in solids(p[2], p[3]):
+                e = {tuple(x) for x in np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])}; s.assertTrue(all((b, a) in e for a, b in e), p[0])
+                t = p[2][f] - p[2][f[0, 0]]; s.assertGreater(np.einsum('ij,ij->i', t[:, 0], np.cross(t[:, 1], t[:, 2])).sum(), -1e-6, p[0])
+
+    def test_stand_where_and_as_high_as_the_survey_has_them(s):
+        # the finial's tip is the survey's highest point; the others' flagstaffs rise above it
+        for ps, top, lon, lat, reach in ((s.shrine, 60.5, 144.97345, -37.83054, 52), (s.house, 87.0, 144.97715, -37.8277, 90),
+                                          (s.parliament, 67.5, 144.97375, -37.81113, 75), (s.exhibition, 110.3, 144.9715, -37.80472, 92),
+                                          (s.museum, 80.7, 144.97173, -37.80328, 157), (s.cathedral, 147.0, 144.97642, -37.81009, 115), (s.princess, 66.0, 144.97232, -37.81073, 36),
+                                          (s.windsor, 74.5, 144.97293, -37.81201, 55), (s.treasury, 52.45, 144.97439, -37.81319, 36), (s.station, 60.0, 144.9659, -37.81822, 185), (s.library, 67.7, 144.96549, -37.80972, 109)):
+            v = np.concatenate([p[2] for p in ps]); s.assertAlmostEqual(v[:, 2].max(), top, delta=.3)
+            lo, la = inv(v[:, 0], v[:, 1]); s.assertLess(np.hypot((lo - lon) * 87900, (la - lat) * 111000).max(), reach)
+
+    def test_stay_light_enough_and_lighter_with_distance(s):
+        for ps, most in ((s.shrine, 25000), (s.house, 75000), (s.parliament, 75000), (s.exhibition, 88000), (s.museum, 18000), (s.cathedral, 36000), (s.princess, 18000), (s.windsor, 54000), (s.treasury, 21000), (s.station, 84000), (s.library, 58000)):
+            near = sum(len(p[3]) for p in ps); mid, far = (sum(len(lod.level(p[2], p[3], *lod.LEVELS[k])[1]) for p in ps) for k in ('mid', 'far'))
+            s.assertLess(near, most); s.assertLess(mid, max(near / 3, 14000))   # the museum is few and large pieces: light already, so little falls away
+            s.assertLess(far, mid / 2)
+
+    def test_replace_the_councils_own_blocks(s): s.assertEqual(HAND_BUILT, {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166',
+                                                                                '801997', '809046', '811750', '818568', '804817', '805833'})
+
+
+if __name__ == '__main__': unittest.main()

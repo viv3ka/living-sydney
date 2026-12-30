@@ -171,6 +171,9 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # The high crossings' decks, laid along their lines from published clearances (cities/melbourne_landmarks.py)
 from cities.melbourne_landmarks import decks
 DECKS = decks()
+# Overture has a machine-drawn building of 1,600 m2 on the open gravel between the Royal Exhibition Building and Melbourne Museum;
+# the council's 2023 survey and Vicmap's aerial show nothing there
+NOT_THERE = [(-37.80421, 144.97220)]
 # The councils' own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): ten open inventories read, named and given
 # heights in cities/melbourne_trees.py; their files join MISC so `inputs.py misc` fetches them into the cache. After them,
 # Vicmap's trees found from the air, and where that survey reaches (cities/vicmap_trees.py, fetched on its own)
