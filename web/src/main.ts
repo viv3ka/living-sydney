@@ -7,6 +7,7 @@ import { treeUniforms } from './engine/trees.ts';
 import { applySky, phenology, season as citySeason } from './engine/sky.ts';
 import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
+import { Cars } from './engine/cars.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
@@ -43,7 +44,7 @@ try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0
 prog('Finding everyone', 0.5);
 // people on foot and on wheels: offered, loaded and drawn only in a city whose bake wrote p tiles (engine/people.ts)
 let people: People | null = null, schools: Float32Array | null = null; const withPeople = offerPeopleLayers(en.city.meta);
-const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
+const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), cars = new Cars(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // radar drape
 const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }); };
@@ -86,7 +87,7 @@ let skyT = 0; function sky(dt: number) {
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
-en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, 7); setTimeout(() => app.welcome(), hash ? 2500 : 5200); } else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
+en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, 7); setTimeout(() => app.welcome(), hash ? 2500 : 5200); } else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 setTimeout(() => { if (!boot.classList.contains('out')) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); } }, 15000);
 
 // -------------------------------------------------------------- pointing at things
@@ -98,7 +99,7 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
   if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
-en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };
+en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, cars };
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
 // before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
 // also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.
@@ -108,3 +109,5 @@ if (cloudMode === 'shadows' || cloudMode === 'volumetric') void import('./engine
   const tick = () => { try { vc.update(en.time); } catch (e) { console.warn('cloud map off:', e); vc.shadows = false; U.uCloudMapOn.value = 0; en.onFrame.splice(en.onFrame.indexOf(tick), 1); } }; en.onFrame.push(tick);
   en.cloudDiag = () => (en.post.clouds ? ` · clouds: ${vc.live ? `live at ${vc.stats.marchW}×${vc.stats.marchH}` : vc.shadows ? 'deck shadows' : 'deck'}` : '');
 }).catch((e) => { console.warn('volumetric clouds unavailable:', e); U.uCloudMapOn.value = 0; });
+// the car configurator (ui/car-fit.ts), loaded only when asked for with ?cars
+if (new URLSearchParams(location.search).has('cars')) void import('./ui/car-fit.ts').then(({ openCarFit }) => openCarFit(en, cars, clock)).catch((e) => console.warn('car configurator:', e));

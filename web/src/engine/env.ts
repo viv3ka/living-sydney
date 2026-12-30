@@ -10,10 +10,15 @@ export const U = {
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), uWave: f(0.4),
-  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
+  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 while cars near the camera are models (cars.ts), and so not painted */ uCarNear: f(0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
   /** the volumetric deck's cloud map (clouds/clouds.ts): R sunlight through it at sea level, G cover above; its footprint (x0, z0, width, depth) */
   uCloudMap: { value: null as THREE.Texture | null }, uCloudMapOn: f(0), uCloudMapBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
+
+/** What the car models (cars.ts) and the painted cars (ground.ts) share, set from car-look.json: their colours, how solid the
+ *  painted ones are, half the length of a car and of a truck, and where models give way to paint: metres a drawn pixel covers, at
+ *  which the change starts and at which it is done. */
+export const CAR_U = { uCarTone: v3(), uCarGlass: v3(), uCarPaint: f(0.65), uCarHalf: { value: new THREE.Vector2(2.2, 4.6) }, uCarFade: { value: new THREE.Vector2(0.55, 0.75) } };
 
 export const FAR_MASK = /* glsl */ `
 // true where a 4 km far tile must give way to a loaded 1 km tile. Integer maths, because floating-point powers of two are not exact on every GPU.
@@ -23,7 +28,7 @@ bool farMasked(vec2 L,float mask){ vec2 c=clamp(floor((vec2(L.x,-L.y)+2000.)/100
 export const COMMON_FRAG = /* glsl */ `
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir;
-uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uTide,uWave,uRefl,uReflOn;
+uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uCarNear,uTide,uWave,uRefl,uReflOn;
 uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox,uCloudMapBox; uniform float uCloudMapOn; uniform sampler2D uCloudMap;
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 ${FAR_MASK}// the mirrored pass for water reflections keeps only what stands above the water

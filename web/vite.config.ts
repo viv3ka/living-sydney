@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageTable } from './src/engine/trait-table.ts';
 import { skyline } from './src/skyline.ts';
+import { parseLook } from './src/engine/car-look.ts';
 const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
 // The page is built for one city, the one CITY names (sydney when unset): its definition takes the place of
 // shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
@@ -16,6 +17,7 @@ const media = join(root, 'media', id);
 const drawing = join(root, 'skyline', id + '.svg');
 if (!existsSync(drawing)) throw new Error(`CITY=${id}: there is no web/skyline/${id}.svg for the loading screen to draw`);
 const chosen = join(shared, 'chosen.ts');
+const carLook = join(root, 'src/engine/car-look.json');
 const traits = join(root, '../shared/nature/trees.json');
 export default defineConfig({
   root,
@@ -48,6 +50,19 @@ export default defineConfig({
     configureServer(s) {
       s.middlewares.use('/media', (req, res, next) => { const p = join(media, (req.url ?? '').split('?')[0]); if (p.startsWith(media) && existsSync(p) && statSync(p).isFile()) createReadStream(p).pipe(res); else next(); });
     },
+  }, {
+    // the car configurator (?cars, src/ui/car-fit.ts) saves what it made into the project, from this computer only
+    name: 'car-look',
+    configureServer(s) {
+      s.middlewares.use('/__car-look', (req, res) => {
+        const end = (code: number, text: string) => { res.statusCode = code; res.end(text); };
+        if (req.method !== 'POST' || !/^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '') || req.headers['sec-fetch-site'] !== 'same-origin') return end(403, 'Only a page on this computer can save.');
+        let body = ''; req.on('data', (d) => { body += d; if (body.length > 1e5) req.destroy(); });
+        req.on('end', () => { try { const look = parseLook(JSON.parse(body)); writeFileSync(carLook, JSON.stringify(look, null, 2) + '\n'); end(200, 'saved'); } catch (e) { end(400, (e as Error).message); } });
+      });
+    },
+    // the page that saved it shows it already: reloading would lose the camera and what can be undone
+    handleHotUpdate: ({ file }) => (file === carLook ? [] : undefined),
   }, {
     name: 'city-gz',
     configureServer(s) {

@@ -8,6 +8,7 @@ import { DepthLines, GLASS, UNDER, depthMark } from './depth.ts';
 import type { MaskList } from '../engine/select.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
 import { along, despike, pick, rounded, spikeless } from './despike.ts';
+import type { Live } from '../engine/car-plan.ts';
 import { LaneLine, arrange, corner, roadWay, type Car, type Ground, type LaneAt, type RoadHit } from '../engine/lanes.ts';
 
 /** What a pass of a line running against the way a vehicle goes adds to its distance from it, squared metres: about 25 m. */
@@ -283,6 +284,10 @@ export class Fleet {
       const h = (t.hd * Math.PI) / 180; cars.push({ x: t.bx, z: t.bz, dx: Math.sin(h), dz: -Math.cos(h), kerb: t.kerb, lw: t.lw, nl: t.nl, len: MODELS[t.model].len, stopAt: t.stopAt, inward: 0, back: 0 }); of.push(t);
     }
     arrange(cars); for (let i = 0; i < cars.length; i++) { of[i].inward = cars[i].inward; of[i].backT = cars[i].back; }
+  }
+  /** The buses and trams on the roads in view, as large as they are drawn, for the simulated cars to make way for (engine/cars.ts). */
+  onRoads(): Live[] {
+    const mpp = this.en.mpp, out: Live[] = []; for (const t of this.visible) { if (t.u === 1 || !(DRIVE.has(t.kind) || t.kind === 'tram' || t.kind === 'lightrail')) continue; const sc = this.scaleOf(t, mpp), h = (t.hd * Math.PI) / 180; out.push({ x: t.x, z: t.z, dx: Math.sin(h), dz: -Math.cos(h), half: (MODELS[t.model].len * sc) / 2, wide: 1.3 * sc }); } return out;
   }
   private style(t: Track) {
     const e = t.e, p = e.props, cs = String(p.callsign ?? ''), nsw = e.source.startsWith('tfnsw'), vic = e.source.startsWith('tv-'); let c = String(p.color ?? '');
