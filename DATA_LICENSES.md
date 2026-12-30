@@ -210,7 +210,7 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 ## Feeds whose terms are not stated or are unclear
 
 Included because they are openly published and this is a small non-commercial experiment. Any can be switched off with
-`DISABLE_ADAPTERS`, and we will remove one on request from its publisher.
+`DISABLE_ADAPTERS`, and we will remove one on request from its publisher (`WITHDRAW_SOURCES`, which also stops its stored data being served).
 
 - **IODA** (Georgia Tech): no data license found
 - **WHOI Robots4Whales**, **MWRA CSO and reservoir pages**: public pages with no stated data terms

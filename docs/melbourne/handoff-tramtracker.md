@@ -46,8 +46,23 @@ choose the polling plan from them. What was read in the code for the adapter's s
 - **Thin service.** `rail-trouble` in `server/src/intel/rules.ts` counts trams per route as "reporting", with a baseline. It
   must leave out entities whose basis is `estimated`.
 - **Playback.** `Db.writeFrame` stores every moving entity for `FRAME_HOURS` (48) with no basis; only the id's source prefix
-  would tell an estimated tram from an observed one. The terms are silent on storage.
+  would tell an estimated tram from an observed one. The user has decided that storing and caching the data as for any other source
+  is fine (30 December 2026).
 - **One tram, once.** The feed's vehicle id is the fleet number (`tv-gtfsr-tram:3020`). Entity ids carry their source, so a tram
   that changes source is a new entity: the merge must drop one as it adds the other, and the client's glide between them needs
   checking.
 - **Route shapes** are a bake input (`data/<id>/transit-shapes.json`); the running server does not have them today.
+- **Outages.** Cache as other adapters do, but carry trams forward with the `t` of the reply they came from, `basis: 'estimated'` and
+  the same `expires`. A poll of under five minutes is not kept across a restart by `Runner`; use `ctx.cacheSet`.
+
+## Withdrawal
+
+`WITHDRAW_SOURCES=tramtracker-pids` is built and tested ahead of the adapter (`server/src/core/withdrawn.ts`,
+`tests/withdrawn.test.ts`; how to use it, what it covers and what it cannot reach: `docs/DEPLOY.md`, "Withdrawing a source"). It
+works on whatever is stored under the source's id, so for it to be complete the adapter must:
+
+- use the id `tramtracker-pids` and give every tram an entity id `tramtracker-pids:<fleet number>`, merged ones included; never add
+  its fields to a `tv-gtfsr-tram` entity;
+- keep caches only through `ctx.cacheSet`, not in files;
+- give no `occupancy`: the people model folds it into fullness figures (`movement:` in the key store) that do not keep the source;
+- stay out of `rail-trouble`'s averages, as above.

@@ -70,7 +70,8 @@ An adapter says where it belongs with `where`: a city's id (`'boston'`), a state
 code (`'US'`), or a list of them. An adapter without one runs everywhere. A file whose adapters all belong to one place says it once:
 `export default defineAdapter([...], 'boston')`. A city's own places are its `id`, `stateCode` and `country`
 (`server/src/core/adapter.ts`, `HERE`), so a Victorian adapter written with `where: 'AU-VIC'` runs in Melbourne and in any other
-Victorian city added later, and no city lists what it does not run. `DISABLE_ADAPTERS` still switches any off.
+Victorian city added later, and no city lists what it does not run. `DISABLE_ADAPTERS` still switches any off, and
+`WITHDRAW_SOURCES` also stops what is stored of a source being served (`docs/DEPLOY.md`, "Withdrawing a source").
 
 Today 40 adapters run everywhere, 1 in Australia (`aemo-grid`), 10 in New South Wales, 2 in the United States and 125 in Boston.
 Sydney loads 51, the same 51 as before; Melbourne loads 41, none of them New South Wales's or Boston's.
