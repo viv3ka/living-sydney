@@ -1,0 +1,65 @@
+<!doctype html><meta charset="utf-8"><title>Roads spike</title>
+<style>
+html,body{margin:0;height:100%;background:#dfe6ea;font:14px -apple-system,system-ui,sans-serif;color:#222}
+#bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;background:#fffd;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:2}
+button{font:inherit;padding:4px 10px;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+button.on{background:#222;color:#fff}
+#note{margin-left:auto;color:#555}
+canvas{display:block}
+</style>
+<div id="bar"><span id="tabs"></span><label><input type="checkbox" id="osm"> OSM lines and nodes</label><label><input type="checkbox" id="wire"> triangles</label><label><input type="checkbox" id="zone"> junction cores</label><label><input type="checkbox" id="aerial"> aerial photo</label><button id="top">plan</button><span id="note"></span></div>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const q = new URLSearchParams(location.search);
+const cases = await (await fetch('cases.json', {cache: 'no-store'})).json();
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(devicePixelRatio); document.body.appendChild(renderer.domElement);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#dfe6ea');
+const cam = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.maxPolarAngle = 1.5;
+scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f80', 1.6));
+const sun = new THREE.DirectionalLight('#fff4e0', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); scene.add(sun, sun.target);
+let group, cur = +(q.get('case') || 0);
+const $ = id => document.getElementById(id);
+function lines(list, color, y, pts) {
+  const g = new THREE.Group();
+  for (const l of list) {
+    const p = l.map(([x, z]) => new THREE.Vector3(x, y, -z));
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial({color, depthTest: false})));
+    if (pts) g.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(p), new THREE.PointsMaterial({color, size: 5, sizeAttenuation: false, depthTest: false})));
+  }
+  g.renderOrder = 5; return g;
+}
+function show(i) {
+  cur = i; const c = cases[i]; if (group) scene.remove(group); group = new THREE.Group(); scene.add(group);
+  for (const m of c.meshes) {
+    if (!m.i.length) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3)); g.setIndex(m.i); g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: m.color, roughness: 0.95, side: THREE.DoubleSide, flatShading: true}));
+    mesh.receiveShadow = true; mesh.castShadow = m.name == 'kerb' || m.name == 'structure' || m.name == 'road' || m.name == 'footpath'; group.add(mesh);
+    if (m.name == 'road' || m.name == 'footpath') { const w = new THREE.LineSegments(new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({color: m.name == 'road' ? '#ffd24a' : '#ffffff', transparent: true, opacity: m.name == 'road' ? 0.9 : 0.25, depthTest: false})); w.userData.wire = 1; group.add(w); }
+  }
+  const ah = c.half + 15, ap = new THREE.Mesh(new THREE.PlaneGeometry(2 * ah, 2 * ah).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: new THREE.TextureLoader().load(`aerial-${i}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; })}));
+  ap.position.y = 0.2; ap.userData.aerial = 1; group.add(ap);
+  const kp = []; for (const [x1, y1, x2, y2] of c.kerbs) kp.push(x1, 0.3, -y1, x2, 0.3, -y2);
+  const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3));
+  const kl = new THREE.LineSegments(kg, new THREE.LineBasicMaterial({color: '#00e5ff', depthTest: false})); kl.userData.aerial = 1; kl.renderOrder = 6; group.add(kl);
+  const o = lines(c.osm, '#ff3b6b', 0.3, true); o.userData.osm = 1; group.add(o);
+  const z = lines(c.zone, '#35c2ff', 0.3); z.userData.zone = 1; group.add(z);
+  const h = c.half; sun.position.set(-h, h * 1.2, h * 0.6); const s = sun.shadow.camera; s.left = s.bottom = -h * 1.5; s.right = s.top = h * 1.5; s.far = h * 5; s.updateProjectionMatrix();
+  view(q.get('view') == 'top'); toggles();
+  $('note').textContent = c.note; document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('on', k == i));
+}
+function view(top) { const h = cases[cur].half * +(q.get('zoom') || 1), [tx, ty] = (q.get('at') || '0,0').split(',').map(Number); ctl.target.set(tx, 0, -ty); top ? cam.position.set(tx, h * 3.4, -ty + 0.01) : cam.position.set(tx + h * 0.9, h * 0.9, -ty + h * 1.5); ctl.update(); }   // at=x,y: look at that point (metres east, north of the case's centre)
+function toggles() { group.traverse(o => { if (o.userData.wire) o.visible = $('wire').checked; if (o.userData.osm) o.visible = $('osm').checked; if (o.userData.zone) o.visible = $('zone').checked; if (o.userData.aerial) o.visible = $('aerial').checked; else if (o.isMesh) o.visible = !$('aerial').checked; }); }
+cases.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c.title.split(' · ')[0]; b.title = c.title; b.onclick = () => show(i); $('tabs').appendChild(b); $('tabs').append(' '); });
+for (const k of ['osm', 'wire', 'zone', 'aerial']) { $(k).checked = q.get(k) == '1'; $(k).onchange = toggles; }
+$('top').onclick = () => view(true);
+if (q.get('bare')) $('bar').style.display = 'none';
+function size() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size(); show(cur);
+renderer.setAnimationLoop(() => renderer.render(scene, cam)); window.ready = true;
+</script>
