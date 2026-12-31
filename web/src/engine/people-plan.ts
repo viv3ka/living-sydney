@@ -546,3 +546,17 @@ function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const wordFor = (q: number, mode: Mode) => word(q, mode) as keyof typeof PUSH_WORDS;
+
+/** How near a school a place is: 1 at the gate, 0 from SCHOOL metres. `S` holds the schools as [x, z] pairs. They are kept by
+ *  squares SCHOOL across, so that a place is measured against those in its own and the eight about it and not against a city's
+ *  1,500: a tile has thousands of streams, and that held the page up for seconds as it opened. */
+const SCHOOL = 400;
+export function schoolNear(S: Float32Array): (x: number, z: number) => number {
+  const cells = new Map<string, number[]>(), at = (v: number) => Math.floor(v / SCHOOL);
+  for (let i = 0; i < S.length; i += 2) { const k = `${at(S[i])},${at(S[i + 1])}`, c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  return (x, z) => {
+    let best = SCHOOL; const cx = at(x), cz = at(z);
+    for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const i of cells.get(`${a},${b}`) ?? []) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z));
+    return Math.max(0, 1 - best / SCHOOL);
+  };
+}

@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { U as EnvU } from './env.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
-import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
+import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, schoolNear, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
@@ -194,7 +194,7 @@ export class People {
    *  Past its end (`until`) it is no reading (readingAt). */
   reading: Partial<MovementReading> | null = null;
   /** schools, [x, z] pairs in the map's frame, from places.json; null until it loads */
-  schools: Float32Array | null = null;
+  schools: Float32Array | null = null; private nearSchool: { of: Float32Array; at: (x: number, z: number) => number } | null = null;
   /** the clock's time (ms), which the number of people follows; the wall's time, which their walking follows */
   now = () => Date.now(); wall = () => Date.now();
   /** a still moment for the sheets: the time the numbers are worked out for, whatever the clock says */
@@ -283,8 +283,8 @@ export class People {
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
-    const S = this.schools; if (!S) return;
-    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
+    const S = this.schools; if (!S) return; if (this.nearSchool?.of !== S) this.nearSchool = { of: S, at: schoolNear(S) }; const near = this.nearSchool.at;
+    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; st.school = near(st.mx, st.mz); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
    *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its ways out and its
