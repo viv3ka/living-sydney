@@ -39,7 +39,9 @@ SPAN, DEEP = 36, 4                         # a counted venue's tables: metres ei
 SAME = 8                                   # metres within which a council's bench and OpenStreetMap's are one
 COVER = 60                                 # metres from a counted venue within which the census is taken to have counted every one
 _OD = 'https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/'
-COUNCIL = {'melbourne': dict(
+COUNCIL = {'sydney': dict(   # the City of Sydney's own seats: where each is and its number, and nothing of what it is like
+    furniture='https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Seats/FeatureServer/0/query?' + urllib.parse.urlencode({
+        'where': '1=1', 'outFields': 'Central_Asset_ID', 'outSR': 4326, 'f': 'geojson'})), 'melbourne': dict(
     furniture=_OD + 'street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/exports/json?' + urllib.parse.urlencode({
         'where': 'type="Seat" or type="Picnic Setting"', 'select': 'assetid,type,description,locationdescription,longitude,latitude'}),
     venues=_OD + 'cafes-and-restaurants-with-seating-capacity/exports/json?' + urllib.parse.urlencode({
@@ -95,6 +97,15 @@ def bench_kind(description):
     """A council's bench, from its words: its stuff and whether it has a back."""
     d = description.lower(); metal = ('metal' in d or 'steel' in d) and 'timber' not in d and 'wood' not in d; flat = 'bench' in d
     return ('metalflat' if flat else 'metal') if metal else 'flat' if flat else 'bench'
+def mapped_kind(t):
+    """A mapped bench, from its tags, as bench_kind; the usual timber one with a back where they do not say."""
+    metal = t.get('material') in ('metal', 'steel', 'stainless_steel', 'aluminium', 'iron', 'cast_iron'); flat = t.get('backrest') == 'no'
+    return ('metalflat' if flat else 'metal') if metal else 'flat' if flat else 'bench'
+def rows(d):
+    """A council's list as rows, whether it came as such or as GeoJSON points."""
+    if isinstance(d, list): return d
+    if d.get('exceededTransferLimit') or (d.get('properties') or {}).get('exceededTransferLimit'): raise SystemExit("seats: a council's list came cut short")
+    return [{'type': 'Seat', 'description': '', **f['properties'], 'longitude': f['geometry']['coordinates'][0], 'latitude': f['geometry']['coordinates'][1]} for f in d['features'] if f.get('geometry')]
 COMMON = {'the', 'and', 'bar', 'cafe', 'restaurant', 'melbourne', 'co', 'pty', 'ltd', 'kitchen', 'coffee', 'eatery', 'hotel', 'by', 'of', 'at'}
 def words(name): return re.sub(r"[^a-z0-9 ]", '', name.lower().replace('&', ' and ').replace('-', ' ')).split()
 def same_name(a, b):
@@ -218,7 +229,9 @@ def lay(things, G, own=(), census=(), furniture=()):
     for d, i, k in sorted((p.distance(mapped[k][2]), i, int(k)) for i, (_, p) in enumerate(mine) for k in tree.query(p, predicate='dwithin', distance=SAME) if (mapped[k][0] == 'picnic') == (mine[i][0] == 'picnic')):
         if i not in twin and k not in twin.values(): twin[i] = k
     gone = set(twin.values()); tally['mapped ones that are the council\'s'] = len(gone)
-    items = [(w, mapped[twin[i]][1] if i in twin else {}, p, True) for i, (w, p) in enumerate(mine)] + [(w, t, p, False) for k, (w, t, p) in enumerate(mapped) if k not in gone]
+    said = [bool(r['description']) for r in furniture if r.get('longitude')]   # one the council says nothing of looks as the mapped one does
+    items = [(w if said[i] or w == 'picnic' else mapped_kind(mapped[twin[i]][1] if i in twin else {}), mapped[twin[i]][1] if i in twin else {}, p, True) for i, (w, p) in enumerate(mine)]
+    items += [(w if w == 'picnic' else mapped_kind(t), t, p, False) for k, (w, t, p) in enumerate(mapped) if k not in gone]
     for what, t, p, council in items:
         if G.indoors(p): tally['left out, in a building'] += 1; continue
         r = G.on_road(p, .4)
@@ -288,7 +301,7 @@ def fetch(path, url):
             time.sleep(wait)
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'city-bake/1.0'}), timeout=60) as r: raw = r.read()
-                if not json.loads(raw): raise ValueError('an empty answer')
+                if not rows(json.loads(raw)): raise ValueError('an empty answer')
                 with open(path + '.part', 'wb') as f: f.write(raw)
                 os.replace(path + '.part', path); break
             except (OSError, ValueError) as e: why = e
@@ -322,7 +335,7 @@ def main(geo, out):
     lists = {}
     if CITY_ID in COUNCIL:
         os.makedirs(f'{geo}/seats', exist_ok=True); inside = lambda r: r.get('longitude') and X0 < (q := fwd(float(r['longitude']), float(r['latitude'])))[0] < X1 and N0 < q[1] < N1
-        lists = {k: [r for r in fetch(f'{geo}/seats/{k}.json', u) if inside(r)] for k, u in COUNCIL[CITY_ID].items()}
+        lists = {k: [r for r in rows(fetch(f'{geo}/seats/{k}.json', u)) if inside(r)] for k, u in COUNCIL[CITY_ID].items()}
     skip = getattr(C, 'SEATED', ()); venues = [r for r in lists.get('venues', ()) if r['trading_name'] not in skip]; street = [r for r in venues if not upstairs(r['business_address'])]
     seats, tally = lay(things, G, own, street, lists.get('furniture', ())); tally['counted venues upstairs'] = len(venues) - len(street)
     floors = [(a, f) for a, _, f in getattr(C, 'RAISED', None) or [] if f]   # on a raised deck the ground the page has is not what one stands on

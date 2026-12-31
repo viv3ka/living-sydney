@@ -140,7 +140,10 @@ number of its tables and their places are estimates. The people sitting at them 
 In the City of Melbourne the council's [Street furniture](https://data.melbourne.vic.gov.au/explore/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/information/)
 (its seats and picnic settings) and [Cafés and restaurants, with seating capacity](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/)
 (seats outdoors, 2025), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: seats become tables of four laid
-along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description
+along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description.
+In the City of Sydney the council's [Seats](https://data.cityofsydney.nsw.gov.au/datasets/25fe6ed6b4644ddc8216566f82f8887b)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) stand for the mapped benches beside them; which way each faces and what it
+looks like are OpenStreetMap's or an estimate
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 

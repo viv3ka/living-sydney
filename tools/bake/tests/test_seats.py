@@ -75,6 +75,12 @@ class Lay(unittest.TestCase):
         got = seats.lay([('bench', {'direction': 'E'}, Point(-17, 9)), ('bench', {}, Point(60, 6))], s.G, furniture=f)[0]
         s.assertEqual([(g[3], g[4]) for g in got], [('metalflat', 90), ('bench', 0)]); s.assertAlmostEqual(got[0][0], -20, places=3)
         for d, k in (('Seat - Straight Seat - Wooden Battens', 'bench'), ('Seat - Metal Seat', 'metal'), ('Seat - Timber Bench with Aluminium Legs', 'flat')): s.assertEqual(seats.bench_kind(d), k)
+    def test_a_councils_bare_points_look_as_the_mapped_ones(s):
+        lon, lat = seats_inv(-20, 9); pt = lambda lo, la: dict(type='Feature', properties={'Central_Asset_ID': '1'}, geometry=dict(type='Point', coordinates=[lo, la]))
+        f = seats.rows(dict(type='FeatureCollection', features=[pt(lon, lat), pt(*seats_inv(60, 6))])); s.assertEqual(len(f), 2)
+        got = seats.lay([('bench', {'material': 'metal', 'backrest': 'no'}, Point(-18, 9)), ('bench', {'backrest': 'no'}, Point(-40, 9))], s.G, furniture=f)[0]
+        s.assertEqual(sorted((round(g[0]), g[3]) for g in got), [(-40, 'flat'), (-20, 'metalflat'), (60, 'bench')])
+        with s.assertRaises(SystemExit): seats.rows(dict(features=[], exceededTransferLimit=True))
     def test_nothing_stands_on_water(s):
         s.G = seats.Ground([s.home], [(s.street, 8.0)], [s.path], water=[box(41, 5, 80, 40)], piers=[box(60, 10, 70, 20)], bridges=[(LineString([(41, 30), (80, 30)]), 4.0)])
         got = s.lay(('bench', {}, Point(50, 15)), ('bench', {}, Point(65, 15)), ('bench', {}, Point(50, 30)), ('area', {}, box(44, 28, 58, 32)), ('area', {}, box(61, 11, 64, 19)))
