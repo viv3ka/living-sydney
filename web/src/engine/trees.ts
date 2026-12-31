@@ -257,6 +257,8 @@ export class NearTrees {
       this.group.add(m); this.parts.push({ g, m, inst, kind, org });
     }));
   }
+  /** One part as drawn and as cast, for building their shaders early. */
+  warmers() { return [arborMaterial, arborDepth].map((m) => new THREE.Mesh(this.parts[0].g, m)); }
   /** The meshes drawing the tree whose foot is at x,z whole, if any is. */
   holding(x: number, z: number): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
@@ -340,6 +342,13 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
   }
   const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); r.setIndex(index); return r;
 }
+
+/** Give a tile's trees another level's shape; returns the one they had. */
+export function treeShape(g: THREE.BufferGeometry, to: THREE.BufferGeometry | Shape): Shape {
+  const was = { position: g.getAttribute('position'), part: g.getAttribute('part'), index: g.getIndex() }, s = to instanceof THREE.BufferGeometry ? { position: to.getAttribute('position'), part: to.getAttribute('part'), index: to.getIndex() } : to;
+  if (s.position !== was.position) { g.setAttribute('position', s.position); g.setAttribute('part', s.part); g.setIndex(s.index); } return was;
+}
+type Shape = { position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; part: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; index: THREE.BufferAttribute | null };
 
 export const lampMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
