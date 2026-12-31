@@ -45,6 +45,8 @@ on one machine without touching each other.
 | Built page | `dist/<id>/` | `CITY=<id> npm run build` | no |
 | Bake caches | `.geo/<id>/` (and `.geo/<id>/box-*` for `BAKE_BOX` bakes) | the bake | no |
 | Shared bake downloads and Python | `.geo/dl/`, `.geo/venv/` | the bake | no |
+| Copies of published files, for when their site is down | `.geo/archive/` in the main checkout, or `LIVING_ARCHIVE` | the bake, `tools/archive.py` | no |
+| Melbourne's council trees as last baked, for while a council's file can't be had | the same archive | `CITY=melbourne python tools/bake/cities/city_trees.py web/public/melbourne/city` | no |
 | History | `data/<id>/living.db`, or `DATA_DIR` if set | the server | no |
 | Route shapes (a bake input) | `data/<id>/transit-shapes.json` | the bake | no |
 | Server log | `data/<id>/server.log` | `tools/restart.sh` | no |
@@ -90,6 +92,7 @@ is). A source that needs one asks for it with `setting('harbour')`, and until it
 |---|---|
 | `harbour` | `sea-state` (tides, waves) fails; harbour stories are left out |
 | `ocean` | `sea-temp`, `argo-floats`, `aisstream`, `aishub` and `openwaters` fail; sea-temperature stories are left out |
+| `pasture` | `aussiegrass` fails; pasture stories are left out |
 | `iodaRegion` | `ioda` fails |
 | `geoidM` | aircraft that report only GPS height are drawn with none taken off |
 | `carriers` | `adsb.lol` shows no aircraft when it has no owner data (adsb.fi, the default provider, is not affected) |

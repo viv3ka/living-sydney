@@ -48,12 +48,17 @@
   "transit": "Transport Victoria",
   "nemRegion": "VIC1",
   "fireDistrict": "Central",
+  "pasture": [
+    { "name": "Wyndham", "where": "in Wyndham", "file": "lga/VIC/WyndhamCity_VIC", "lat": -37.9262, "lon": 144.6167 },
+    { "name": "Melton", "where": "in Melton", "file": "lga/VIC/MeltonCity_VIC", "lat": -37.7010, "lon": 144.6508 },
+    { "name": "Hume", "where": "in Hume", "file": "lga/VIC/HumeCity_VIC", "lat": -37.6109, "lon": 144.8211 }
+  ],
   "blurb": "planes and ships moving where they really are, with the weather, the tide and the city’s own street counters. Trams and trains are on their way.",
   "searchHint": "Try “Flinders Street”, “St Kilda”, “QFA” or “beach”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation, ",
     ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (surveyed buildings, CC BY 4.0), State of Victoria (", ["Vicmap", "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue"],
-    " ground and suburbs, CC BY 4.0), Geoscience Australia (sea floor, CC BY 4.0). Trees: the councils' tree inventories of ",
+    " ground, river banks and suburbs, CC BY 4.0), Geoscience Australia (sea floor, CC BY 4.0). Trees: the councils' tree inventories of ",
     ["the City of Melbourne", "https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/"], " and ",
     ["Yarra", "https://data.gov.au/data/dataset/yarra-street-park-trees"], " (CC BY 4.0), ", ["Manningham", "https://data.gov.au/data/dataset/manningham-streettrees"],
     " (CC BY 3.0 AU), ", ["Casey", "https://data.casey.vic.gov.au/explore/dataset/council_trees_pt_t1eam/information/"], " and ",
@@ -73,7 +78,7 @@
     " (CC BY 4.0). Transit and roads: ", ["Transport Victoria", "https://opendata.transport.vic.gov.au/"], " (CC BY 4.0). Pedestrian counters and parking: ",
     ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (CC BY 4.0). Emergency warnings: © State of Victoria (", ["VicEmergency", "https://emergency.vic.gov.au/"],
     "). Fire danger ratings: ", ["Country Fire Authority", "https://www.cfa.vic.gov.au/"], " (CC BY 3.0 AU). Air and swimming water: © State Government of Victoria (",
-    ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"], ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ",
+    ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"], ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Pasture growth: ", ["AussieGRASS", "https://www.longpaddock.qld.gov.au/aussiegrass/"], " (© State of Queensland, CC BY 4.0). Science: ",
     ["iNaturalist", "https://www.inaturalist.org/"], ", ", ["eBird", "https://ebird.org/australia"], " (the bird calendar, CC0) through the ", ["Atlas of Living Australia", "https://www.ala.org.au/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ",
     ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
     ". Ship details: ", ["Wikidata", "https://www.wikidata.org/"], ", Wikipedia (CC BY-SA 4.0) and Wikimedia Commons (photos credited with each). Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."

@@ -8,18 +8,20 @@ Victoria: the State's "Important dates" (data.vic.gov.au, `government-dates-api-
 NSW's Bank Holiday (the first Monday in August, in both sources) is left out: the page says it "is not a declared public
 holiday".
 
-Each file is fetched once into `.geo/holidays/` and read from there after.
+Each file is fetched once into `.geo/holidays/` and read from there after. While its site is down, the copy in the archive
+(tools/archive.py) stands in for it.
 """
 import csv
 import io
 import re
-import urllib.request
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+import archive  # noqa: E402
 CACHE = ROOT / '.geo' / 'holidays'
-UA = 'open-data-client/1.0'
 DGA = 'https://data.gov.au/data/dataset/b1bc6077-dadd-4f61-9f8c-002ab2cdff10/resource'
 SOURCES = {
     'vic-important-dates.csv': 'https://discover.data.vic.gov.au/dataset/a8bc540d-181b-4fb5-8110-5fe52a04f6a7/resource/caaa47de-8626-46a6-aa28-3d948c15c5d9/download/important-dates-october-2026.csv',
@@ -35,9 +37,7 @@ def fetch(name):
     p = CACHE / name
     if not p.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        req = urllib.request.Request(SOURCES[name], headers={'User-Agent': UA})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            p.write_bytes(r.read())
+        archive.download(SOURCES[name], p)
     return p.read_text(encoding='utf-8-sig', errors='replace')
 
 

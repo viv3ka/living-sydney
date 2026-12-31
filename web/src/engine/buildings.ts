@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { COMMON_FRAG, COMMON_VERT, FAR_MASK, U } from './env.ts';
 import { SEL_FRAG, maskMaterial } from './select.ts';
 import { GLASS_FRAG } from './glass.ts';
 import { TALL_VERT } from './tall.ts';
@@ -126,6 +126,13 @@ export function buildingMaterial(far: boolean) {
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
   vertexShader: 'attribute vec4 pos4; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+  polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+
+/** The same for a far tile's buildings: where a near tile is drawn, its own buildings cast the shadows, not their simpler far shapes. */
+export const farDepthMaterial = new THREE.ShaderMaterial({
+  uniforms: { uMaskLo: { value: 0 } }, vertexShader: 'attribute vec4 pos4; varying vec2 vL; void main(){ vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }',
+  fragmentShader: 'varying vec2 vL; uniform float uMaskLo;\n' + FAR_MASK + 'void main(){ if(farMasked(vL,uMaskLo)) discard; }', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
 

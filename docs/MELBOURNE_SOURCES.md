@@ -221,7 +221,7 @@ New for Melbourne (5):
 
 | Source | Provider | State | Checked | Auth | Licence | What it adds |
 |---|---|---|---|---|---|---|
-| [City of Melbourne 3D point cloud 2018](https://data.melbourne.vic.gov.au/) | City of Melbourne | rejected | live | none | CC BY 4.0 (dataset metadata) | none |
+| [City of Melbourne 3D point cloud 2018](https://data.melbourne.vic.gov.au/) | City of Melbourne | baked (Federation Square only) | live | none | CC BY 4.0 (dataset metadata) | none |
 | [City of Melbourne development activity model footprints](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-model-footprints/information/) | City of Melbourne | verified | live | none | CC BY 4.0 (dataset metadata license_url creativecommons.org… | Bake: add buildings completed since the 2023 footprints, at bldhgt_ahd. |
 | [City of Melbourne digital surface model 2018 (0.1 m)](https://data.melbourne.vic.gov.au/) | City of Melbourne | rejected | live | none | CC BY 4.0 (dataset metadata) | none |
 | [Geoscience Australia elevation services (5 m DEM)](https://elevation.ga.gov.au/) | Geoscience Australia | unavailable | live | none | CC BY 4.0 (GA copyright) | none |

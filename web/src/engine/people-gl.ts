@@ -15,6 +15,23 @@ function pal(name: string, args: string, cuts: number[], cols: string[], past?: 
   const at = `${name}_C[int(min(i,${n - 1}.)+.5)]`;
   return `const vec3 ${name}_C[${n}]=vec3[${n}](${cols.join(',')});\nvec3 ${name}(${args}){ float i=${sums.join('+')}; return ${past ? `i>${n - 0.5}?${past}:${at}` : at}; }`;
 }
+/** What people wear and look like, by a hash: shared with those who sit (seats.ts). */
+export const CLOTHES = /* glsl */ `
+${'' /* clothes for a warm, bright city: whites, pale blues and sand before the dark, a few colours, and the orange and yellow
+      of work shirts made to be seen */}
+${pal('cloth', 'float h', [.2, .3, .39, .48, .55, .62, .68, .73, .78, .83, .87, .91, .94, .97], ['vec3(.62,.62,.6)', 'vec3(.38,.5,.64)', 'vec3(.4,.4,.41)', 'vec3(.05,.07,.14)', 'vec3(.025,.027,.033)', 'vec3(.5,.42,.3)', 'vec3(.1,.1,.11)', 'vec3(.58,.38,.4)', 'vec3(.36,.55,.46)', 'vec3(.62,.52,.2)', 'vec3(.5,.08,.06)', 'vec3(.12,.3,.36)', 'vec3(.75,.24,.03)', 'vec3(.62,.7,.08)', 'vec3(.22,.16,.32)'])}
+${pal('legs', 'float h, vec3 sk', [.2, .38, .52, .66, .78, .87, .94], ['vec3(.05,.07,.13)', 'vec3(.42,.36,.26)', 'vec3(.03,.032,.038)', 'vec3(.12,.18,.3)', 'vec3(.2,.2,.21)', 'vec3(.13,.14,.08)', 'vec3(.55,.55,.53)', 'vec3(.3,.1,.1)'])}
+${'' /* what is worn below the waist: 1 shorts, 2 a dress, 0 trousers. Riders mostly ride in shorts. */}
+float wearLegs(float h, bool rider){ float w=fract(h*9.7); return w<(rider?.75:.6)?1.:(!rider&&w<.73)?2.:0.; }
+${'' /* who wears a brimmed hat on foot, and its colour: straw, white, navy, khaki */}
+bool hatted(float h, bool child){ return fract(h*29.3)<(child?.55:.2); }
+${pal('hatCol', 'float h', [.38, .62, .82], ['vec3(.55,.45,.27)', 'vec3(.6,.6,.58)', 'vec3(.05,.07,.15)', 'vec3(.33,.32,.2)'])}
+${'' /* FIG_F works the same skin out again from the same number: keep the two alike */}
+vec3 skin(float h){ return mix(vec3(.09,.05,.035),vec3(.52,.36,.28),h); }
+${pal('hair', 'float h, vec3 sk', [.5, .75, .86, .94], ['vec3(.018,.014,.012)', 'vec3(.07,.045,.03)', 'vec3(.32,.24,.13)', 'vec3(.2,.2,.2)'], 'sk')}
+${pal('helmet', 'float h', [.3, .55, .7, .82, .9], ['vec3(.03)', 'vec3(.65)', 'vec3(.45,.06,.04)', 'vec3(.06,.12,.3)', 'vec3(.55,.5,.1)', 'vec3(.2)'])}
+`;
+
 /** The lattice, shared by every shader: sets fOff (nobody there), and when someone is, fP (where the person stands, in the mesh's
  *  frame), fD and fL (the way they go and their left), fKm (the place's number in the hour), fX (metres along the stream), fA
  *  (metres along the link), fKind (0 walker, 1 runner, 2 rider, 3 a rider walking the bicycle), fVar (a child, or a scooter), fH (height), fFade (0 at a link's
@@ -59,20 +76,7 @@ void lattice(float M){
 ${'' /* how many people one mark stands for here (decision 3): 1 up close, then 4, then 16 as a person shrinks under uLv.x and
       uLv.y pixels, each place at its own point in the hand-over */}
 float level(float ph){ float lv=1.; if(uGroup>.5){ float j=1.+.3*hk(fKm,fS,4u); if(ph<uLv.x*j) lv=4.; if(ph<uLv.y*j) lv=16.; } return lv; }
-${'' /* clothes for a warm, bright city: whites, pale blues and sand before the dark, a few colours, and the orange and yellow
-      of work shirts made to be seen */}
-${pal('cloth', 'float h', [.2, .3, .39, .48, .55, .62, .68, .73, .78, .83, .87, .91, .94, .97], ['vec3(.62,.62,.6)', 'vec3(.38,.5,.64)', 'vec3(.4,.4,.41)', 'vec3(.05,.07,.14)', 'vec3(.025,.027,.033)', 'vec3(.5,.42,.3)', 'vec3(.1,.1,.11)', 'vec3(.58,.38,.4)', 'vec3(.36,.55,.46)', 'vec3(.62,.52,.2)', 'vec3(.5,.08,.06)', 'vec3(.12,.3,.36)', 'vec3(.75,.24,.03)', 'vec3(.62,.7,.08)', 'vec3(.22,.16,.32)'])}
-${pal('legs', 'float h, vec3 sk', [.2, .38, .52, .66, .78, .87, .94], ['vec3(.05,.07,.13)', 'vec3(.42,.36,.26)', 'vec3(.03,.032,.038)', 'vec3(.12,.18,.3)', 'vec3(.2,.2,.21)', 'vec3(.13,.14,.08)', 'vec3(.55,.55,.53)', 'vec3(.3,.1,.1)'])}
-${'' /* what is worn below the waist: 1 shorts, 2 a dress, 0 trousers. Riders mostly ride in shorts. */}
-float wearLegs(float h, bool rider){ float w=fract(h*9.7); return w<(rider?.75:.6)?1.:(!rider&&w<.73)?2.:0.; }
-${'' /* who wears a brimmed hat on foot, and its colour: straw, white, navy, khaki */}
-bool hatted(float h, bool child){ return fract(h*29.3)<(child?.55:.2); }
-${pal('hatCol', 'float h', [.38, .62, .82], ['vec3(.55,.45,.27)', 'vec3(.6,.6,.58)', 'vec3(.05,.07,.15)', 'vec3(.33,.32,.2)'])}
-${'' /* FIG_F works the same skin out again from the same number: keep the two alike */}
-vec3 skin(float h){ return mix(vec3(.09,.05,.035),vec3(.52,.36,.28),h); }
-${pal('hair', 'float h, vec3 sk', [.5, .75, .86, .94], ['vec3(.018,.014,.012)', 'vec3(.07,.045,.03)', 'vec3(.32,.24,.13)', 'vec3(.2,.2,.2)'], 'sk')}
-${pal('helmet', 'float h', [.3, .55, .7, .82, .9], ['vec3(.03)', 'vec3(.65)', 'vec3(.45,.06,.04)', 'vec3(.06,.12,.3)', 'vec3(.55,.5,.1)', 'vec3(.2)'])}
-`;
+${CLOTHES}`;
 
 /** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle, each in its own outline), never smaller than
  *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it. */

@@ -71,12 +71,12 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata)",
     "class": "static",
-    "status": "rejected",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-04",
-      "result": "Metadata and file size read (HEAD)."
+      "at": "2026-12-30",
+      "result": "Two of its 215 tiles (65 MB packed), taken out of the zip by range requests, read by tools/dev/square_levels.py and square_roofs.py for Federation Square and the river bank below it alone (its floor, Russell Street's deck, the outlines and roofs, Princes Walk and Federation Wharf): about 7 points to the square metre, the floor fitted to 4 cm."
     },
-    "limitations": "Far larger than the bake needs; the footprints carry the heights.",
+    "limitations": "4.33 GB in all, far larger than the bake needs: elsewhere the footprints carry the heights. Seen from the air, so nothing under a roof, tree or awning. Good to 25 cm.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none"
@@ -605,6 +605,32 @@
     ],
     "match": "equivalent",
     "adapterWork": "Bake: tools/bake/cities/melbourne.py fetch_hoods, pages of 100 with retries."
+  },
+  {
+    "id": "vicmap-hydro-water-area",
+    "name": "Vicmap Hydro: water areas (river banks)",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "boundaries",
+    "docs": "https://discover.data.vic.gov.au/dataset/vicmap-hydro-water-polygon",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Hydro/FeatureServer/1/query (HY_WATER_AREA_POLYGON; feature_type_code LIKE 'watercourse_area%')",
+    "dataType": "ArcGIS FeatureServer, GeoJSON out: name (UPPER CASE), feature_type_code; maxRecordCount 2000",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults; 2,000 features a page",
+    "updateFrequency": "not stated (layer last edited 25 December 2026)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 ('Creative Commons Attribution 4.0 International' on DataVic's record, read 30 December 2026)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-30",
+      "result": "Box bake of 2026-12-30 on the Yarra at Cremorne (no full bake yet): one outline, the whole Yarra. The bake took its bank where it lay within 8 m of OpenStreetMap's and kept the rest; no road, path or building moved."
+    },
+    "limitations": "States no accuracy. Beside OpenStreetMap's outline it lies about 2 m off at the median but tens of metres off in places, so the bake follows it only within 8 m.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/bake/cities/melbourne.py fetch_banks, followed by tools/bake/banks.py."
   },
   {
     "id": "vicmap-transport-bridges",

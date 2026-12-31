@@ -32,7 +32,8 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    from Terrarium, which is a surface model in places and lifts a dense centre on its own buildings. Building heights then come
    from Overture and OSM tags. A building mapped in parts (OSM's `building:part`, which Overture publishes as building parts) rises
    part by part, each from its own bottom to its own top, and its outline stands only where no part reaches the ground: that is
-   how Sydney's towers get their height above podiums mapped low or not at all.
+   how Sydney's towers get their height above podiums mapped low or not at all. A building mapped under the ground (OSM's
+   `location=underground`: a station's concourse beneath a park, a covered reservoir) is not raised at all (`underground.py`).
 3. `bake` emits tiles, 18 processes, 5 minutes:
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima, or
@@ -123,6 +124,9 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
    none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is
    the city's own.
+   Rivers' banks are drawn closer than OpenStreetMap's points give them (`tools/bake/banks.py`): moved to a survey's outline
+   where a city has one (`fetch_banks`; Melbourne's is Vicmap's) and the two lie within 8 m, never under a road, a railway or a
+   building, and then every gentle corner is rounded; corners sharper than 65 degrees (docks, weirs) stay.
 4. `shore` (distance to land) and `shapes` (rail and bus lines with tunnels and viaducts).
 5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.
@@ -211,7 +215,11 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 - **Adapter** = `{ id, intervalMs, poll | stream }`, discovered from the file system. It gets a context, never the store.
 - **Runner** schedules with jitter, backs off exponentially from at most a minute, honours `Retry-After`, uses conditional requests,
   tracks latency and newest observation, and marks quiet sources stale. A failing adapter cannot affect another.
-- Sources slower than five minutes keep their last good result in SQLite, so a restart neither blanks the city nor re-polls everyone.
+- Every polled source keeps its last good result in SQLite, so a restart neither blanks the city nor re-polls everyone, even while the
+  source is down. It is kept for 48 polling intervals, but at least a day and at most a fortnight (`holdMs`), marked stale, with its
+  real times; from sources faster than five minutes nothing that moves is kept, since a bus is not where it was.
+- A reference table an adapter keeps (`cacheSet`: generator lists, airports, satellite orbits) stays in SQLite for a fortnight past its
+  time. If a poll fails, the old table is lent for half an hour at a time while the source is asked again, and the Sources panel says so.
 - **Streams**: each delta is deflated once with a full flush and the same bytes go to every viewer, so cost barely grows with the audience.
 - **Guard**: per-visitor token buckets (IPv6 by /64), stream caps, a small gate around history and image work, body caches, header and
   request timeouts. History is served in aligned five-minute blocks that a CDN can cache. A watchdog thread restarts a stalled process.
@@ -235,5 +243,6 @@ counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
 
-Provider down: last good data stays, marked stale, then expires. Server down: the city keeps rendering, the status line says so, and the client reconnects
+Provider down: last good data stays, marked stale, across restarts too, then expires. A site the build tools download from down: our own
+copy of its file is used, if one is kept (`tools/archive.py`). Server down: the city keeps rendering, the status line says so, and the client reconnects
 with backoff to a fresh snapshot. Slow client: dropped and resynchronized. SQLite unavailable: live view continues without history.
