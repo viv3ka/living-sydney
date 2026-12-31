@@ -5,12 +5,14 @@ import { CameraRig } from './camera.ts';
 import { Post } from './post.ts';
 import { depthMaterial } from './buildings.ts';
 import { SETTINGS, TIERS, guessTier, type Tier } from './device.ts';
-import { lampMaterial, treeDepth, treeMaterial, treeUniforms } from './trees.ts';
+import { lampMaterial, treeDepth, treeMaterial, treeShape, treeUniforms } from './trees.ts';
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 import type { MaskList } from './select.ts';
 
 /** The longest the first frame waits for the shaders. */
 const WARM_MS = 6000;
+/** Metres to a shadow texel from which trees cast their far shapes' shadows. */
+const COARSE = 0.35;
 export class SoftwareOnly extends Error {}
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
 export class Engine {
@@ -80,7 +82,9 @@ export class Engine {
     // bias coverage away from the camera, where a tilted view sees more ground
     const a = (p.az * Math.PI) / 180, k = Math.cos((p.tilt * Math.PI) / 180) * R * 0.3, cx = f.x + Math.sin(a) * k, cz = f.z - Math.cos(a) * k; c.left = c.bottom = -R; c.right = c.top = R; c.near = 10; c.far = R * 6 + 4000; c.position.set(cx + L.x * (R * 3 + 1000), L.y * (R * 3 + 1000), cz + L.z * (R * 3 + 1000)); c.up.set(0, 1, 0); c.lookAt(cx, 0, cz); c.updateMatrixWorld(true); c.updateProjectionMatrix();
     const tx = (2 * R) / this.sRT.width, o = new THREE.Vector3(0, 0, 0).applyMatrix4(c.matrixWorldInverse), dx = o.x - Math.round(o.x / tx) * tx, dy = o.y - Math.round(o.y / tx) * tx, right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1); c.position.addScaledVector(right, dx).addScaledVector(up, dy); c.updateMatrixWorld(true); U.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); U.uShadowWorld.value = tx;
-    this.drawList([...this.city.casters, ...this.casters.filter((o) => o.visible)], c, this.sRT, true);
+    // where a texel is coarse, a tree's shadow is a few of them, and its far shape casts the same
+    const plain = tx > COARSE ? this.city.casters.filter((o) => o.userData.coarse).map((o) => [(o as THREE.Mesh).geometry, treeShape((o as THREE.Mesh).geometry, o.userData.coarse)] as const) : [];
+    this.drawList([...this.city.casters, ...this.casters.filter((o) => o.visible)], c, this.sRT, true); for (const [g, was] of plain.reverse()) treeShape(g, was);
   }
   /** The selected thing (select.ts): what draws it this frame, each with the material that keeps it alone; null when nothing is
    *  selected or what is selected is not drawn in the city. It fades in when it changes. */

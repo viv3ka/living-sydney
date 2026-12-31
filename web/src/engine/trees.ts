@@ -343,6 +343,13 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
   const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); r.setIndex(index); return r;
 }
 
+/** Give a tile's trees another level's shape; returns the one they had. */
+export function treeShape(g: THREE.BufferGeometry, to: THREE.BufferGeometry | Shape): Shape {
+  const was = { position: g.getAttribute('position'), part: g.getAttribute('part'), index: g.getIndex() }, s = to instanceof THREE.BufferGeometry ? { position: to.getAttribute('position'), part: to.getAttribute('part'), index: to.getIndex() } : to;
+  if (s.position !== was.position) { g.setAttribute('position', s.position); g.setAttribute('part', s.part); g.setIndex(s.index); } return was;
+}
+type Shape = { position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; part: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; index: THREE.BufferAttribute | null };
+
 export const lampMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: COMMON_VERT + `uniform float uPx; varying float vA; void main(){ vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=7.5; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6); }`,
