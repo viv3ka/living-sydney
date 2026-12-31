@@ -20,6 +20,10 @@ const staysPut = (e: Entity) => !MOVING.has(e.kind) && e.kind !== 'satellite' &&
  */
 const own = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** Whether a poll failed because the connection did: it could not be made, was dropped, or timed out. An answer that says no is
+ *  not that, even where an adapter words it as an error of its own (TomTom's over-quota 429). */
+const dropped = (e: any) => e?.name === 'TimeoutError' || (e instanceof TypeError && /^(fetch failed|terminated)$/.test(e.message));
+
 /** Owns the life of one adapter: schedule, backoff, health. Nothing here may throw outward. */
 export class Runner {
   private abort = new AbortController();
@@ -117,7 +121,9 @@ export class Runner {
       h.state = h.lastSuccess && Date.now() - h.lastSuccess < this.staleAfter ? 'stale' : 'error';
       // start from at most a minute so a slow daily source recovers from a blip long before tomorrow
       const base = Math.min(Math.min(Math.max(a.intervalMs, 5000), 60e3) * 2 ** Math.min(h.failures, 8), Math.max(Math.min(a.intervalMs, 3 * 3600e3), 15 * 60e3));
-      wait = Math.max(base * (0.8 + Math.random() * 0.4), e instanceof HttpError ? (e.retryAfterMs ?? 0) : 0);
+      // a connection that failed once usually works the next time, and after a restart there may be nothing to show until it does
+      const soon = h.failures === 1 && dropped(e) ? Math.min(base, 15e3) : base;
+      wait = Math.max(soon * (0.8 + Math.random() * 0.4), e instanceof HttpError ? (e.retryAfterMs ?? 0) : 0);
       if (!this.abort.signal.aborted && (h.failures & (h.failures - 1)) === 0) console.warn(`[${a.id}] ${h.error} (failure ${h.failures}, retry in ${Math.round(wait / 1000)}s)`);
     }
     h.latencyMs = Math.round(this.http.lastLatency) || undefined;
