@@ -249,9 +249,12 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 ## Feeds whose terms are not stated or are unclear
 
 Included because they are openly published and this is a small non-commercial experiment. Any can be switched off with
-`DISABLE_ADAPTERS`, and we will remove one on request from its publisher.
+`DISABLE_ADAPTERS`, and we will remove one on request from its publisher (`WITHDRAW_SOURCES`, which also stops its stored data being served).
 
 - **IODA** (Georgia Tech): no data license found
+- **tramTRACKER** (Yarra Trams), the data behind its website, for the trams missing from Transport Victoria's open feed: no terms
+  found there; the terms of Yarra Trams' main website forbid redistribution without consent. Not affiliated with or endorsed by
+  Yarra Trams. `WITHDRAW_SOURCES=tramtracker-web` stops its use and withholds what is stored of it
 - **WHOI Robots4Whales**, **MWRA CSO and reservoir pages**: public pages with no stated data terms
 - **Passio GO** shuttle feeds: listed publicly on Transitland, no terms found
 - **TransitMatters** slow zones, **atis.info** (Logan ATIS), **Bluebikes** GBFS: public feeds, data terms not stated or not read

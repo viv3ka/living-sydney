@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import type { Entity } from '../../shared/model.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
@@ -13,11 +13,12 @@ import { Db } from './core/db.ts';
 import { Corrections } from './core/corrections.ts';
 import { loadEnv } from './core/env.ts';
 import { licenseLink, licenseNotice } from './core/license.ts';
-import { loadAdapters, loadRegistry } from './core/load.ts';
+import { loadAdapters, loadRegistry, registries } from './core/load.ts';
 import { DIST, PUBLIC, dataDir } from './core/paths.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
+import { withdrawnSources } from './core/withdrawn.ts';
 import { Intelligence } from './intel/engine.ts';
 import { PERIOD, presentHour } from './movement/hour.ts';
 import { ships } from './adapters/sea/_ships.ts';
@@ -29,14 +30,16 @@ const PORT = +(process.env.PORT ?? 8787), HOST = process.env.HOST ?? '0.0.0.0';
 const DATA = dataDir();
 const FRAME_HOURS = +(process.env.FRAME_HOURS ?? 48), EVENT_DAYS = +(process.env.EVENT_DAYS ?? 30), FRAME_MS = 15000;
 
-const store = new Store();
+const store = new Store(), withdrawn = withdrawnSources();
 let db: Db | null = null;
-try { const d = new Db(join(DATA, 'living.db')); try { d.claim(CITY.id, DEFAULT_CITY); } catch (e) { d.close(); throw e; } db = d; } catch (e) { console.error('history disabled:', e); }
+try { const d = new Db(join(DATA, 'living.db'), withdrawn); try { d.claim(CITY.id, DEFAULT_CITY); } catch (e) { d.close(); throw e; } db = d; } catch (e) { console.error('history disabled:', e); }
 // corrections (docs/CORRECTIONS.md): the one thing visitors may write, and only when asked for
 let corrections: Corrections | null = null;
 if (process.env.CORRECTIONS === 'on') try { corrections = new Corrections(join(DATA, 'corrections.db'), CITY.bounds); console.log('corrections are open: /api/corrections'); } catch (e) { console.error('corrections disabled:', e); }
 const registry = loadRegistry();
 const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
+// a misspelt id would leave a source showing that was asked to go; .env is shared, so another city's source is no mistake
+if (withdrawn.size) { const known = new Set(registries().flatMap((c) => loadRegistry(c)).map((r) => r.id)); for (const id of withdrawn) if (known.has(id)) console.log(`withdrawn: ${id} is neither called nor served, live or from history`); else console.error(`WITHDRAW_SOURCES names ${id}, which is no source in any registry: nothing was withdrawn by it`); }
 const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a.id)));
 const runners = adapters.map((a) => new Runner(a, store, db));
 console.log(`${CITY.name}: ${adapters.length} adapters, ${registry.length} registry records`);
@@ -156,12 +159,12 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'lat, lon required' }, 400);
       return send(req, res, { entities: store.entityIndex.near(lat, lon, r).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })), events: store.eventIndex.near(lat, lon, r).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })) });
     }
-    case '/api/history/range': return send(req, res, db ? { ...db.range(), density: await cached('density', 60000, async () => db!.density()) } : { from: 0, to: 0, frames: 0, density: [] });
+    case '/api/history/range': return send(req, res, db ? { ...db.range(), ...(withdrawn.size ? { without: [...withdrawn].sort().join('.') } : {}), density: await cached('density', 60000, async () => db!.density()) } : { from: 0, to: 0, frames: 0, density: [] });
     case '/api/history/block': {
       // whole five-minute blocks: identical for everyone, so the CDN and a small cache absorb replays
       const b = num(q.get('b'), NaN), end = (b + 1) * 300e3; if (!db || !Number.isInteger(b) || b < 5e6 || b > 2e7) return send(req, res, { error: 'bad block' }, 400);
       const closed = end < Date.now() - 20e3, k = `b${b}${closed ? '' : ':' + Math.floor(Date.now() / 15000)}`; let out = blocks.get(k);
-      if (!out) { out = await heavy.run(async () => { const hit = blocks.get(k); if (hit) return hit; const f = db!.block(b); return gz('[' + f.map((x) => `{"t":${x.t * 1000},"rows":${gunzipSync(x.body).toString()}}`).join(',') + ']', { level: 5 }); }); blocks.set(k, out); }
+      if (!out) { out = await heavy.run(async () => { const hit = blocks.get(k); if (hit) return hit; const f = db!.block(b); return gz('[' + f.map((x) => `{"t":${x.t * 1000},"rows":${x.rows}}`).join(',') + ']', { level: 5 }); }); blocks.set(k, out); }
       return body(res, out, closed ? 'public, max-age=86400' : 'public, max-age=10');
     }
     case '/api/history/context': {
