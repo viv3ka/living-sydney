@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { BEAM, CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { PAD_GLSL, padUniforms } from './pools.ts';
 import { CITY } from '../../../shared/city.ts';
 
@@ -25,7 +25,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + PAD_GLSL + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver; uniform vec3 uCarTone,uCarGlass; uniform float uCarPaint; uniform vec2 uCarHalf,uCarFade;
+uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver; uniform vec3 uCarTone,uCarGlass; uniform float uCarPaint; uniform vec2 uCarHalf,uCarFade; ${BEAM}
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -95,14 +95,14 @@ void main(){
       float dir=one>.5?1.:((ln>=n*.5)!=(uKeepLeft>.5)?1.:-1.); float spd=(m==32?24.:m==31?10.:7.5)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
       float s=dir*vAlong-uTime*spd; float cell=floor(s/gap); float r=h21(vec2(cell+ln*17.,floor(mod(vInfo,64.))+7.)); float den=uTraffic*(m==32?.95:m==31?.7:.42);
       if(r<den){
-        float o=fract(s/gap)*gap-gap*.5+(h11(cell*3.7+ln)-.5)*gap*.4, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=mix(uCarHalf.x,uCarHalf.y,big), W=.92+big*.25;
+        float off=(h11(cell*3.7+ln)-.5)*gap*.4, o=fract(s/gap)*gap-gap*.5+off, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=mix(uCarHalf.x,uCarHalf.y,big), W=.92+big*.25;
         float vis=smoothstep(2.6,.9,px)*paint; float body=(1.-smoothstep(L-.1,L+px*.6,abs(o)))*(1.-smoothstep(W-.1,W+px*.6,abs(x)));
         float sh=(1.-smoothstep(L,L+.6+px,abs(o+.3)))*(1.-smoothstep(W,W+.6+px,abs(x-.3))); c*=1.-sh*.4*vis;
         ${'' /* pale and see-through, as the models are: a simulated car, not a real one */}
         float cab=(1.-smoothstep(1.1,1.2,abs(o+.2)))*(1.-smoothstep(.7,.8,abs(x))); vec3 cc=mix(uCarTone,uCarGlass,cab*.6); c=mix(c,lit(cc,vec3(0.,1.,0.),vW,1.),body*vis*uCarPaint);
-        ${'' /* head and tail lamps */}
-        float hl=exp(-pow(max(0.,o-L)/7.,2.)-x*x*.5)*step(L-.3,o); float tl=exp(-pow((o+L)/1.1,2.)-x*x*.9); float gl=max(uLamps,uWet*.35); float k=mix(1.,2.1,smoothstep(1.,5.,px));
-        emit+=(vec3(1.,.92,.76)*hl*.8+vec3(1.,.06,.03)*tl*.9)*gl*k*paint;
+        ${'' /* headlamps, and red reflectors: these cars do not slow, so nothing glows behind them (car-plan.ts) */}
+        float hl=beam(o-L+.2,x,1.1)*(1.-smoothstep(.7,1.,abs(x)/(lw*.5)))*smoothstep(0.,4.,gap*.5+off-o); float rw=.25+px*.5, tl=exp(-pow((o+L-.1)/rw,2.)-x*x*.9)*.22*vis; float gl=max(uLamps,uWet*.35); float k=mix(1.,2.1,smoothstep(1.,5.,px));
+        emit+=(vec3(1.,.92,.76)*hl*(alb+.04)*1.3+vec3(1.,.06,.03)*tl*.9)*gl*k*paint;
       }
     }
   }

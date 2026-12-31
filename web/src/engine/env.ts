@@ -15,6 +15,9 @@ export const U = {
   uCloudMap: { value: null as THREE.Texture | null }, uCloudMapOn: f(0), uCloudMapBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 
+/** The light a headlamp lays on the road: a wedge, `t` metres ahead of it and `x` to its side, starting `w` wide each way. */
+export const BEAM = /* glsl */ `float beam(float t,float x,float w){ float h=w+max(t,0.)*.24; return step(0.,t)*(1.-smoothstep(h*.6,h,abs(x)))*(1.-smoothstep(4.,17.,t))/(1.+max(t,0.)*.05); }
+`;
 /** What the car models (cars.ts) and the painted cars (ground.ts) share, set from car-look.json: their colours, how solid the
  *  painted ones are, half the length of a car and of a truck, and where models give way to paint: metres a drawn pixel covers, at
  *  which the change starts and at which it is done. */
