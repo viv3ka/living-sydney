@@ -39,7 +39,7 @@ import math
 import numpy as np
 from shapely.geometry import LineString, Polygon, box as rect
 from cities.painted import CLEAR, DARK, GLASS, LIT, Paint, ellipse
-from cities.plan import Plan, courses, seen, snap
+from cities.plan import Plan, band, courses, seen
 
 SITE = Plan(151.21258, -33.86896, 6.2, 0.)
 FOOT = 29.6                 # walls start this far down, inside the ground
@@ -75,7 +75,7 @@ def louvred(p, W, x, z0, z1, w): W.relief(p(PANE, GLASS), rect(x - w / 2, z0, x 
 
 
 def column(p, u, v, z0, z1, r, plinth, n=12):
-    q = p(TRIM); b = r * 1.35; SITE.block(q if z0 > 35 else p(PODIUM), u - b, u + b, v - b, v + b, z0, z0 + plinth); SITE.round(q, u, v, z0 + plinth, z0 + plinth + .12, r * 1.28, r * 1.1, n)
+    q = p(TRIM); b = r * 1.35; f = b if z0 > 35 else .42; SITE.block(q if z0 > 35 else p(PODIUM), u - f, u + f, v - f, v + f, z0 if z0 > 35 else z0 - .05, z0 + plinth); SITE.round(q, u, v, z0 + plinth, z0 + plinth + .12, r * 1.28, r * 1.1, n)
     SITE.round(q, u, v, z0 + plinth + .1, z1 - .26, r, r * .82, n); SITE.round(q, u, v, z1 - .28, z1 - .1, r * .85, r * 1.2, n); SITE.block(q, u - b, u + b, v - b, v + b, z1 - .1, z1 + .02)
 
 
@@ -95,9 +95,9 @@ def rail(p, a, b, z0, z1): W = SITE.wall(a, b); [W.relief(p(WHITE), b, .03, -.03
 
 def steps(p, u0, u1, v0, v1, z0, z1, to, cheeks=False, colour=PODIUM):
     """A flight in the rectangle, rising toward `to`: '+u', '-u' or '+v'."""
-    rise, L = .1875, (u1 - u0) if 'u' in to else (v1 - v0); n = max(2, round((z1 - z0) / rise)); d = float(snap(L / n)); lo = z1 - (n - 1) * rise      # the top step is the floor's own level
-    box, by = {'+u': ((u1 - n * d, u1 - (n - 1) * d, v0, v1), (d, 0)), '-u': ((u0 + (n - 1) * d, u0 + n * d, v0, v1), (-d, 0)), '+v': ((u0, u1, v1 - n * d, v1 - (n - 1) * d), (0, d))}[to]
-    SITE.evenly(p(colour), (*box, FOOT, lo), (*by, rise), n)
+    rise, L = .1875, (u1 - u0) if 'u' in to else (v1 - v0); n = max(2, round((z1 - z0) / rise)); d, k = L / n, .1 if cheeks else 0.        # k: how far it runs in under the cheeks
+    head, across, run = {'+u': ((u1, v0 - k), (0, v1 - v0 + 2 * k), (d, 0)), '-u': ((u0, v0 - k), (0, v1 - v0 + 2 * k), (-d, 0)), '+v': ((u0, v1), (u1 - u0, 0), (0, d))}[to]
+    SITE.flight(p(colour), head, across, run, FOOT, z1, rise, n)
     if cheeks:
         for v in (v0 - .2, v1 + .2): SITE.block(p(PODIUM), u0 + .5, u1, v - .2, v + .2, FOOT, z1 - .25)
 
@@ -307,9 +307,8 @@ def street(p):
         k = max(3, int((b - a - .2) / .377)); SITE.evenly(q, (f - .03, f + .03, (a + b) / 2 - .377 * (k - 1) / 2, (a + b) / 2 - .377 * (k - 1) / 2 + .06, foot, z + 2.35), (0, .375, 0), k)
     for hi, lo in ((20.1, 16.3), (-14.5, -18.3)):                                                    # the arches and their lanterns
         c, r, z = (hi + lo) / 2, (hi - lo) / 2, g((hi + lo) / 2) + 3.3
-        for s, w in ((1., .07), (.88, .05)):
-            pts = [SITE.at(f, c + r * s * math.cos(t), z + 1.75 * s * math.sin(t)) for t in np.linspace(0, math.pi, 13)]
-            for a, b in zip(pts, pts[1:]): q.beam(a, b, np.array([*SITE.U, 0.]), w, w)
+        W = SITE.wall((f, hi), (f, lo)); x = W.L / 2
+        for k, w in ((1., .075), (.88, .06)): W.relief(q, band([(x + r * k * math.cos(t), z + 1.75 * k * math.sin(t)) for t in np.linspace(0, math.pi, 25)], w), .04, -.04)
         z += 1.55; SITE.round(p('#ffd9a0', LIT), f, c, z - .32, z + .3, .15, .25, 6); SITE.round(q, f, c, z + .28, z + .55, .32, .07, 6); SITE.round(q, f, c, z - .42, z - .3, .08, .17, 6)
     for a0, a1, b0, b1 in ((-3.0, 7.7, 7.0, 7.5), (-3.0, 7.7, -14.2, -13.7), (-3.0, -2.5, -13.7, 7.0), (7.2, 7.7, -13.7, 7.0)): SITE.block(p(KERB), a0, a1, b0, b1, FOOT, 32.6)       # the court's raised lawn
 

@@ -21,6 +21,7 @@ export interface CityMeta {
   trees?: boolean;
   /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
+  /** true when painted models' points are kept finer than the rest (tools/bake/fine.py); a city baked before says nothing */ fine?: boolean;
   /** the hash of seats.json, when the city has one (tools/bake/seats.py; seats.ts) */
   seats?: string;
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
@@ -75,7 +76,7 @@ export class City {
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
   }
   async init(onProgress: (s: string) => void) {
-    this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
+    this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built; U.uFine.value = this.meta.fine ? 1 : 0;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain'); const species = loadSpecies(this.version, this.meta.trees === true);
     const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);

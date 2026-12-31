@@ -2,24 +2,31 @@
 own ground. `Plan` places walls (cities/painted.py's Wall) and roofs drawn in those measures.
 
 The rule for anything repeated (a stair's treads, louvres, fence bars, slats): draw it with `Plan.evenly`, or for courses one above
-another on a wall take their heights from `courses`. The baked city keeps a point to 1/16 m (bake.py's Q). Pieces placed one by one
-are each rounded on their own, so a 17 cm rise comes out as 12.5 or 19 and a tread's corners twist; copies of one piece on that grid,
-a whole number of sixteenths apart, stay alike and evenly spaced.
+another on a wall take their heights from `courses`. The baked city keeps a painted model's points to 1/64 m (fine.py). Pieces placed
+one by one are each rounded on their own, so no two gaps or treads are quite alike; copies of one piece on that grid, a whole number
+of its steps apart, stay alike and evenly spaced.
+
+The rule for solid steps, whose treads touch: draw the flight with `Plan.flight`, as one solid, never as a block for each step. Each
+side is then one flat surface from the foot to the head.
+
+The rule for arcs (an arch's ring, a curved rail, a hoop): draw the curve's `band` and raise it with one `Wall.relief`, a simple extrusion. A
+beam for each piece of the curve leaves a shard and a gap at every joint.
 """
 import math
 import numpy as np
-from shapely.geometry import Polygon, box as rect
+from shapely.geometry import LineString, Polygon, box as rect
 from geo import fwd
 from cities.painted import Wall
+from fine import FINE, Q
 
-GRID = 1 / 16          # what the baked city keeps a point to, in metres
+GRID = 1 / (Q * FINE)          # what the baked city keeps a painted model's point to, in metres
 
 
 def snap(q): return np.round(np.asarray(q, 'f8') / GRID) * GRID
 
 
 def courses(z0, z1, step):
-    """Heights from z0 while under z1, about `step` apart: evenly, on the grid. A course is best 1/16 m thick, or 1/8."""
+    """Heights from z0 while under z1, about `step` apart: evenly, on the grid."""
     a, d = float(snap(z0)), max(float(snap(step)), GRID); return a + d * np.arange(max(0, math.ceil((z1 - a) / d - 1e-9)))
 
 
@@ -49,7 +56,7 @@ class Plan:
     def evenly(s, m, box, step, n):
         """n copies of a box (u0, u1, v0, v1, z0, z1), each `step` (du, dv, dz) on from the last, that stay alike and evenly spaced in the
         baked city. The step is rounded to the grid along the compass axis it mostly follows and in height; across that axis, where a
-        turned building's step is no whole number, each copy is within 1/32 m of its line. Returns the step as drawn: count on that
+        turned building's step is no whole number, each copy is within half the grid of its line. Returns the step as drawn: count on that
         one, since over a long run the rounding adds up."""
         u0, u1, v0, v1, z0, z1 = box; o = snap(s.at(u0, v0, z0)); w = s.U * step[0] + s.V * step[1]; dz = float(snap(step[2]))
         def edge(q):
@@ -62,10 +69,29 @@ class Plan:
         for i in range(4): j = (i + 1) % 4; f += [(i, j, 4 + j), (i, 4 + j, 4 + i)]
         for k in range(n): m.add(one + [*snap(w * k), dz * k], np.array(f))
         return float(w @ s.U), float(w @ s.V), dz
+    def flight(s, m, head, across, run, base, top, rise, n):
+        """n solid steps up to height `top`, as one closed solid down to `base`. head: the (u, v) where one side meets what the steps
+        climb to; across: (du, dv) from there to the other side; run: (du, dv) of one step, going up. Every step is the same, and each side is one
+        flat face, which on the grid takes a step of whole grid units both ways: the nearest to `run` in length and direction is
+        used, so a flight may turn from its building by up to a degree or so. Returns the step as drawn."""
+        w = (s.U * run[0] + s.V * run[1]) / GRID; L = math.hypot(*w); c = [(i, j) for i in range(math.floor(w[0]) - 2, math.ceil(w[0]) + 3) for j in range(math.floor(w[1]) - 2, math.ceil(w[1]) + 3) if i or j]
+        def off(q): l = math.hypot(*q); return abs(math.degrees(math.asin(max(-1., min(1., (q[0] * w[1] - q[1] * w[0]) / l / L))))) / 2 + abs(l / L - 1) * 12
+        step = np.array([*min(c, key=off), 0.]) * GRID; A = np.array([*snap(s.U * across[0] + s.V * across[1]), 0.]); o = snap(s.at(*head)) * [1, 1, 0]; rise = float(snap(rise)); t0 = float(snap(s.z0 + top)) - (n - 1) * rise
+        lo = float(snap(s.z0 + base)); side = [(n, lo)] + [(k + e, t0 + k * rise) for k in range(n) for e in (0, 1)][::-1] + [(0, lo)]          # its outline: (steps from the foot, height)
+        import mapbox_earcut as earcut
+        N = len(side); one = np.array([o + step * (k - n) + [0, 0, z] for k, z in side]); t = earcut.triangulate_float64(np.array(side, 'f8'), np.array([N], 'u4')).reshape(-1, 3)
+        q = np.array(side, 'f8')[t]; ar = (q[:, 1, 0] - q[:, 0, 0]) * (q[:, 2, 1] - q[:, 0, 1]) - (q[:, 1, 1] - q[:, 0, 1]) * (q[:, 2, 0] - q[:, 0, 0]); t = np.where((ar < 0)[:, None], t[:, ::-1], t)
+        i = np.arange(N); j = (i + 1) % N; f = np.concatenate([t, t[:, ::-1] + N, np.column_stack([j, i, i + N]), np.column_stack([j, i + N, j + N])]); v = np.concatenate([one, one + A])
+        e = v[f] - v.mean(0); m.add(v, f if np.einsum('ij,ij->i', e[:, 0], np.cross(e[:, 1], e[:, 2])).sum() > 0 else f[:, ::-1]); return float(step[:2] @ s.U), float(step[:2] @ s.V)
     def round(s, m, u, v, z0, z1, r0, r1=None, n=12, turn=0.):
         """A column or cone about (u, v): n sides, radius r0 at z0 and r1 at z1."""
         r1 = r0 if r1 is None else r1; t = np.radians(turn) + np.arange(n) * 2 * math.pi / n
         s.wall((0, 0), (1, 0)).prism(m, [(u + r0 * math.cos(a), -v + r0 * math.sin(a)) for a in t], z0, z1, r1 / r0, about=(u, -v))
+
+
+def band(points, w):
+    """The outline of a strip w wide along a line of (x, z) points, mitred at each: one closed shape for `Wall.relief` to raise."""
+    return LineString(points).buffer(w / 2, cap_style=2, join_style=2)
 
 
 def lancet(x, w, z0, z1, n=6):
