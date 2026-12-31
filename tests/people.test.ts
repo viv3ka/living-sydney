@@ -361,9 +361,29 @@ describe('the figures\' shapes', () => {
     }
     expect(LAMP).toBe(WHEEL + 2);
   });
+  it('carry the bicycle already stood in place, under a rider leaning, one upright and on a scooter, and the walkers none', async () => {
+    const { walkerGeometry, riderGeometry, CRANK, WHEEL } = await import('../web/src/engine/figures.ts');
+    expect(walkerGeometry(THREE).getAttribute('bk0')).toBeUndefined();
+    const g = riderGeometry(THREE), fig = g.getAttribute('fig'), [b0, b1, b2] = ['bk0', 'bk1', 'bk2'].map((k) => g.getAttribute(k));
+    for (let i = 0; i < fig.count; i++) {
+      const p = fig.getX(i);
+      if (p < 6) { expect([b0.getX(i), b0.getY(i), b0.getZ(i)]).toEqual([0, 0, 0]); continue; }
+      // the wheels on the ground, 1.04 m apart; the cranks about the bottom bracket; nothing of the bicycle higher than the bars
+      if (p === WHEEL || p === WHEEL + 1) { expect(b0.getY(i)).toBeGreaterThanOrEqual(0); expect(b0.getY(i)).toBeLessThanOrEqual(0.68 + 1e-6); expect(Math.abs(Math.abs(b0.getX(i)) - 0.52)).toBeLessThanOrEqual(0.34 + 1e-6); }
+      if (p === 14) expect(Math.hypot(b0.getX(i) - CRANK[0], b0.getY(i) - CRANK[1])).toBeLessThan(0.2);
+      if (p >= 6 && p <= 14) for (const b of [b0, b1, b2]) { expect(b.getY(i)).toBeGreaterThan(0.05); expect(b.getY(i)).toBeLessThan(1.2); }
+      // the handlebar rises and comes back as the rider sits up
+      if (p === 13) { expect(b1.getY(i)).toBeGreaterThan(b0.getY(i)); expect(b1.getX(i)).toBeLessThan(b0.getX(i)); }
+    }
+  });
+  it('hand the fragment shader ten numbers, no more than before they had faces: each one more is paid at every vertex', async () => {
+    const { FIG_BODY, FIG_F } = await import('../web/src/engine/people-gl.ts');
+    const count = (src: string) => [...src.matchAll(/varying (float|vec2|vec3|vec4) ([^;]+);/g)].reduce((n, m) => n + ({ float: 1, vec2: 2, vec3: 3, vec4: 4 } as Record<string, number>)[m[1]] * m[2].split(',').length, 0);
+    expect(count(FIG_BODY)).toBe(10); expect(count(FIG_F)).toBe(10);
+  });
   it('are drawn by the shader part for part: the parts it names are the shapes\' own', async () => {
     const { FIG_V } = await import('../web/src/engine/people-gl.ts'), { WHEEL, LAMP } = await import('../web/src/engine/figures.ts');
-    expect(FIG_V).toContain(`else if(part<${WHEEL + 2}){ float r=scoot`); expect(FIG_V).toContain(`bool fr=part==${LAMP};`);
+    expect(FIG_V).toContain(`else if(part>${WHEEL - 1}&&part<${WHEEL + 2}){ float c=`); expect(FIG_V).toContain(`bool fr=part==${LAMP};`);
   });
 });
 
