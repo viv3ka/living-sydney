@@ -124,6 +124,9 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
    none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is
    the city's own.
+   Rivers' banks are drawn closer than OpenStreetMap's points give them (`tools/bake/banks.py`): moved to a survey's outline
+   where a city has one (`fetch_banks`; Melbourne's is Vicmap's) and the two lie within 8 m, never under a road, a railway or a
+   building, and then every gentle corner is rounded; corners sharper than 65 degrees (docks, weirs) stay.
 4. `shore` (distance to land) and `shapes` (rail and bus lines with tunnels and viaducts).
 5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.

@@ -38,6 +38,10 @@ Sydney (`tools/bake/cities/sydney.py`):
   aprons' edge from Overture Maps, ridges and monitors from NSW Spatial Services' orthophoto, the posts' spacing from Wikipedia,
   and the rest read off photographs on Wikimedia Commons, which are named in that file and not reproduced. No heights are
   published: they are estimates, scaled from the posts, and the file says how good each is
+- Old Government House and St Patrick's Cathedral, Parramatta, are modelled by hand (`tools/bake/cities/sydney_old_government_house.py`,
+  `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
+  orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
+  reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
@@ -84,7 +88,7 @@ Sydney (`tools/bake/cities/sydney.py`):
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
-surveyed buildings (CC BY 4.0), Vicmap's ground and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+surveyed buildings (CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none
@@ -140,7 +144,10 @@ number of its tables and their places are estimates. The people sitting at them 
 In the City of Melbourne the council's [Street furniture](https://data.melbourne.vic.gov.au/explore/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/information/)
 (its seats and picnic settings) and [Cafés and restaurants, with seating capacity](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/)
 (seats outdoors, 2025), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: seats become tables of four laid
-along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description
+along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description.
+In the City of Sydney the council's [Seats](https://data.cityofsydney.nsw.gov.au/datasets/25fe6ed6b4644ddc8216566f82f8887b)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) stand for the mapped benches beside them; which way each faces and what it
+looks like are OpenStreetMap's or an estimate
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
