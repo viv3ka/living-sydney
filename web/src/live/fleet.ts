@@ -50,7 +50,7 @@ export interface Track { e: Entity; kind: EntityKind; x: number; y: number; z: n
   /** metres left of its line it is drawn, and aimed at: its lane, as its LaneLine gives it, less the lanes in traffic puts it */ lat: number; latT: number;
   /** its lane where it is: metres left of its line to the kerb lane's middle, its lanes' spacing, how many run its way, and when last known */ kerb: number; lw: number; nl: number; roadAt: number;
   /** where traffic puts it (arrange()): metres in from the kerb lane; metres back along its heading, drawn and aimed at; stopped since (its fix's time), or 0 */ inward: number; back: number; backT: number; stopAt: number;
-  /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()) */ alpha: number;
+  /** how solid it is drawn, 0 to 1: less while it races faster than a bus can to catch up with where it really is (drive()), or its place is estimated */ alpha: number;
   /** standing, the way along the road under it that it faces (standWay()), or null; and when that was last read */ along: [number, number] | null; alongAt: number }
 /** The kinds that drive on the roads, in the lane by the left kerb (drive()). */
 const DRIVE = new Set<EntityKind>(['bus', 'shuttle']);
@@ -60,6 +60,11 @@ const STILL = 0.6;
 const SF_CLASS: Record<string, string> = { Freshwater: 'manly', 'First Fleet': 'firstfleet', Emerald: 'emerald', River: 'river', Parramatta: 'parramatta' };
 /** The feed calls both generations Emerald; the second (2021) is these three, on the Manly route. */
 const EMERALD_2 = new Set(['Fairlight', 'Balmoral', 'Clontarf']);
+/** How solid a vehicle is drawn whose place is worked out (`estimated`), not reported: see-through, like the simulated cars,
+ *  but a little more solid than they, having no bright edges. */
+const GUESSED = 0.5;
+/** How long it takes to its next place, milliseconds: as long as the server takes to work out another (tramtracker.ts). */
+const GUESS_MS = 32e3;
 /** A bus route's number, from its id: Sydney's 2509_333 is route 333. */
 const busNo = (id: string) => id.slice(id.lastIndexOf('_') + 1);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -137,10 +142,10 @@ export class Fleet {
   }
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
-    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: 1, along: null, alongAt: 0 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
+    if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1, bx: x, bz: z, lat: 0, latT: 0, kerb: 0, lw: 0, nl: 0, roadAt: 0, inward: 0, back: 0, backT: 0, stopAt: (e.speed ?? 1) < STILL ? e.t : 0, alpha: e.basis === 'estimated' ? GUESSED : 1, along: null, alongAt: 0 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
     t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
-    const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
+    const ox = t.bx, oz = t.bz; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? (e.basis === 'estimated' ? GUESS_MS : Math.min(22000, Math.max(3000, t.gap * 1.08))); const op = t.path, w = DRIVE.has(t.kind) ? this.wayOf(t, x, z) : null; this.snap(t, x, z, w);
     // on a new line it starts from where it is drawn, matched to the pass of the line its fix is on, the way it goes
     if (t.path && t.path === op) t.s0 = t.s; else if (t.path) { const [s, d] = t.path.project(ox, oz, t.s1, w?.[0] ?? 0, w?.[1] ?? 0); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; }
     // a bus its line would send further and faster than it can go is on the wrong line, or the wrong pass of it: it goes off it (borrow(), glide())
@@ -321,7 +326,7 @@ export class Fleet {
       } else if (t.path) {
         t.s = t.s0 + (t.s1 - t.s0) * k; t.path.at(t.s, o); const kl = this.keepLeft(t, this.scaleOf(t, mpp)) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? tide : o.y; t.u = o.u; let hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958; const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
       } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? tide : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0); const hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd); const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 3)); }
-      if (!DR.has(t.kind) && !(t.path && DRIVE.has(t.kind))) { t.bx = t.x; t.bz = t.z; }
+      if (!DR.has(t.kind) && !(t.path && DRIVE.has(t.kind))) { t.bx = t.x; t.bz = t.z; t.alpha += ((t.e.basis === 'estimated' ? GUESSED : 1) - t.alpha) * (1 - Math.exp(-dt * 2)); }
       if (!this.show(t)) continue; t.fade = Math.min(1, t.fade + dt * 1.5); const sc = this.scaleOf(t, mpp), model = MODELS[t.model]; const air = t.kind === 'aircraft' || t.kind === 'helicopter';
       if (this.trails && (air || t.kind === 'ferry' || t.kind === 'vessel')) { const dtm = air ? 700 : 2500, cap = air ? 110 : 90; if (now - t.tt > dtm / Math.max(1, this.playback)) { t.tt = now; if (Math.hypot(px - t.x, pz - t.z) < 3000 && (t.tn === 0 || Math.hypot(t.trail[((t.ti + cap - 1) % cap) * 3] - t.x, t.trail[((t.ti + cap - 1) % cap) * 3 + 2] - t.z) > (air ? 18 : 5))) { if (!t.trail.length) t.trail = new Float32Array(cap * 3); t.trail.set([t.x, t.y + (air ? 2 * sc : 0.8), t.z], t.ti * 3); t.ti = (t.ti + 1) % cap; t.tn = Math.min(cap, t.tn + 1); } } const L = t.tn; if (L > 1 && (!t.e.props.onGround || !air)) { let lx = t.x, ly = t.y + (air ? 2 * sc : 0.8), lz = t.z; for (let i = 1; i <= L && tn < 39990; i++) { const j = ((t.ti - i + cap) % cap) * 3, a = (1 - i / (L + 1)) ** 1.5 * (t.e.id === this.selected ? 0.95 : 0.42) * t.fade; if (Math.hypot(lx - t.trail[j], lz - t.trail[j + 2]) < 2500) { tp.setXYZ(tn, lx, ly, lz); tp.setXYZ(tn + 1, t.trail[j], t.trail[j + 1], t.trail[j + 2]); tc.setXYZW(tn, 0.95, 0.95, 0.92, a); tc.setXYZW(tn + 1, 0.95, 0.95, 0.92, a * 0.95); tn += 2; } lx = t.trail[j]; ly = t.trail[j + 1]; lz = t.trail[j + 2]; } } }
       sph.center.set(t.x, t.y, t.z); sph.radius = model.len * sc * 6; if (!fr.intersectsSphere(sph)) continue; this.visible.push(t); const sel = t.e.id === this.selected ? 1 : t.e.id === this.hover ? 0.6 : 0, ghost = t.u === 1;
@@ -343,7 +348,7 @@ export class Fleet {
     for (let i = 0; i < shown; i++) {
       const s = t.s - sl * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); this.trackAt(p, s + sl * half, kl, F); this.trackAt(p, s - sl * half, kl, B);
       const dx = F.x - B.x, dy = F.y - B.y, dz = F.z - B.z, h = Math.hypot(dx, dz); p.at(s, o);
-      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.bodies.add(t, MODELS[M].geo, this.M, ghost || o.u === 1); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : 'solid').add(this.M, t.color, t.seed, sel);
+      this.E.set(Math.atan2(dy, Math.max(h, 1e-3)), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.V.set((F.x + B.x) / 2, (F.y + B.y) / 2, (F.z + B.z) / 2); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.bodies.add(t, MODELS[M].geo, this.M, ghost || o.u === 1); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1 ? 'ghost' : t.alpha < 0.97 ? 'faint' : 'solid').add(this.M, t.color, t.seed, sel, t.alpha);
       if (ghost || o.u === 1) this.depth(t, sc, F, B, i === 0, i === shown - 1);
     }
   }

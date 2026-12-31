@@ -227,10 +227,6 @@ export interface PlanInput {
   /** schools, [x, z] pairs in the map's frame, once places.json has given them: a link near one is walked at a child's pace */
   schools?: Float32Array | null;
 }
-/** How near a school a point is: 1 at the gate, 0 from 400 m. */
-export function schoolNear(S: Float32Array, x: number, z: number): number {
-  let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z)); return Math.max(0, 1 - best / 400);
-}
 /** From this near a school (schoolNear: 200 m) a link is one children walk. Inner Sydney has a school every few streets:
  *  at 300 m nearly half its quiet links were slowed, all day. */
 export const CHILD_LINK = 0.5;
@@ -238,8 +234,8 @@ export const CHILD_LINK = 0.5;
  *  link with a single walking speed everyone walks at a child's pace all day (parameters.json speed.walk.pram), since a
  *  stream has one speed and the children in it cannot go slower than the adults beside them; a link busy enough for two speeds
  *  keeps both, and its children take the slower (childShare). */
-export function childLink(r: Rhythm, schools: Float32Array | null | undefined, x: number, z: number): boolean {
-  return CHILDREN && (!!r.children?.some((c) => c > 0) || (!!schools && schoolNear(schools, x, z) >= CHILD_LINK));
+export function childLink(r: Rhythm, near: ((x: number, z: number) => number) | null, x: number, z: number): boolean {
+  return CHILDREN && (!!r.children?.some((c) => c > 0) || (!!near && near(x, z) >= CHILD_LINK));
 }
 
 /** The light a link has at night, from what it is beside (as the ground shader lights its streets: arterials bright, side
@@ -253,6 +249,7 @@ function lampOf(d: Uint8Array, i: number): number {
 /** Lays out the slots of a tile: streams for each link, mode and direction, and each stream's slots along the link's
  *  stretches of at most four vertices. Deterministic: the same tile gives the same slots everywhere. */
 export function plan({ tile, P, D, movement, strides = [1], schools }: PlanInput): Plan {
+  const near = schools ? schoolNear(schools) : null;
   const s = tile.s, [ox, oz] = tile.origin, streams: Stream[] = [], pieces: Piece[] = [];
   const W = P.speed.walk, walkMean = W.mean.value ?? 1.34, walkSd = W.sd.value ?? 0.26, run = P.speed.run.mean.value ?? 2.6, stairs = W.stairs.value ?? 0.5, pram = W.pram.value ?? 1.0;
   const slope = P.speed.ride.slope.value!, shared = P.speed.ride.sharedPath.value ?? 16, flat = P.speed.ride.cycleway.value ?? 20, cap = P.speed.ride.cap.value ?? 35;
@@ -291,7 +288,7 @@ export function plan({ tile, P, D, movement, strides = [1], schools }: PlanInput
           const slow = kind === 'steps' ? stairs * Math.hypot(1, grade / 100) : 0, tob = tobler(g, k, off), runners = kind === 'steps' || kind === 'crossing' ? 0 : r.runners;
           const walkers = 1 - runners, busy = (qPeak * walkers * L) / (3600 * walkMean) >= BUSY;
           if (busy) { kinds.push({ kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean - 0.6 * walkSd) * tob, pace: -1 }, { kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean + 0.6 * walkSd) * tob, pace: 1 }); }
-          else { const own = walkMean + (hash01(id, dir, 7) - 0.5) * 1.2 * walkSd; kinds.push({ kind: KIND.walker, share: walkers, speed: slow || (childLink(r, schools, mx, mz) ? Math.min(pram, own) : own) * tob }); }
+          else { const own = walkMean + (hash01(id, dir, 7) - 0.5) * 1.2 * walkSd; kinds.push({ kind: KIND.walker, share: walkers, speed: slow || (childLink(r, near, mx, mz) ? Math.min(pram, own) : own) * tob }); }
           if (runners > 0 && (r.weather === 'recreation' || (qPeak * runners * L) / (3600 * run) >= 0.15)) kinds.push({ kind: KIND.runner, share: runners, speed: (run + (hash01(id, dir, 11) - 0.5) * 0.8) * tob });
           else if (runners > 0) kinds[0].share = kinds.length === 1 ? 1 : kinds[0].share; // too few to be seen: walkers carry the whole
         } else if (push) {
@@ -565,3 +562,17 @@ function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const wordFor = (q: number, mode: Mode) => word(q, mode) as keyof typeof PUSH_WORDS;
+
+/** How near a school a place is: 1 at the gate, 0 from SCHOOL metres. `S` holds the schools as [x, z] pairs. They are kept by
+ *  squares SCHOOL across, so that a place is measured against those in its own and the eight about it and not against a city's
+ *  1,500: a tile has thousands of streams, and that held the page up for seconds as it opened. */
+const SCHOOL = 400;
+export function schoolNear(S: Float32Array): (x: number, z: number) => number {
+  const cells = new Map<string, number[]>(), at = (v: number) => Math.floor(v / SCHOOL);
+  for (let i = 0; i < S.length; i += 2) { const k = `${at(S[i])},${at(S[i + 1])}`, c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  return (x, z) => {
+    let best = SCHOOL; const cx = at(x), cz = at(z);
+    for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const i of cells.get(`${a},${b}`) ?? []) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z));
+    return Math.max(0, 1 - best / SCHOOL);
+  };
+}

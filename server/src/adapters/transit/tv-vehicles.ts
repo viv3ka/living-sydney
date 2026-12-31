@@ -2,7 +2,7 @@ import { defineAdapter } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { vehiclePositions, type RtVehicle } from './_gtfs.ts';
 import {
-  COLOR, FOLDERS, OCCUPANCY, STATUS, findLine, headsign, idKey, isReplacement, kindOf, lineKey, lineName, serviceOf, stopName, timetable, tv,
+  COLOR, FOLDERS, OCCUPANCY, STATUS, findLine, headsign, hearTrams, idKey, isReplacement, kindOf, lineKey, lineName, serviceOf, stopName, timetable, TRAM_STAYS, tv,
   type Line, type Mode, type Timetable,
 } from './_ptv.ts';
 
@@ -33,7 +33,7 @@ export function vehicleEntity(source: string, mode: Mode, v: RtVehicle, tt: Time
       // trains and trams are labelled by their line ("Frankston", "Ballarat", "96"): the key of its track in the route shapes,
       // which playback reads back from the history; buses by route ("Route 200"), as on the front of the bus
       label: bus ? (l.short && !isReplacement(l) ? `Route ${l.short}` : (name ?? 'Bus')) : (l.short || l.long || (mode === 'tram' ? 'Tram' : 'Train')),
-      lat: v.lat, lon: v.lon, heading: v.bearing, speed: v.speed, t, expires: now + 5 * 60e3,
+      lat: v.lat, lon: v.lon, heading: v.bearing, speed: v.speed, t, expires: now + TRAM_STAYS,
       props: {
         route: l.id ? lineKey(l) : undefined, line: name, color: l.color, textColor: l.textColor, service: serviceOf(l),
         to: headsign(tt, v.trip), stop: stopName(tt, v.stop),
@@ -67,5 +67,6 @@ export default defineAdapter(MODES.map(({ id, mode, intervalMs }) => ({
     }
     if (unknown) ctx.log(`${unknown} of ${out.length} vehicles on no route in the timetable (e.g. ${eg})`);
     ctx.setEntities(out);
+    if (mode === 'tram') hearTrams(out.map((e) => e.id.slice(id.length + 1)));
   },
 })));
