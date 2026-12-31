@@ -23,7 +23,7 @@ def MODELS():
     # and the modern city's landmarks, each built the same way from drawings, published measures and photographs
     return all_landmarks() + cycle_ramp() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
 HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews'), ('walsh_bay', 'walsh_bay'), ('old_government_house', 'old_government_house'), ('st_patricks', 'st_patricks'), ('mint', 'mint')]
-MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower')]
+MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower'), ('brickpit_ring', 'brickpit_ring')]
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
 # lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
 HAG = 'laz'
@@ -153,10 +153,15 @@ DECKS += _anzac_deck()
 # to it, and the new path on Alfred Street, built out where the street is drawn wider than it now is (cities/sydney_cycle_ramp.py)
 def deck_level(way, cl, p, z, zg):
     from cities.sydney_cycle_ramp import deck_level as f
-    return f(way, cl, p, z, zg)
+    from cities.sydney_brickpit_ring import deck_level as ring
+    a = ring(way, p); return f(way, cl, p, z, zg) if a is None else a
 HAND_DRAWN = {1221288557, 153296507}
 # and the outside stairs and landings of Walsh Bay's sheds, which their model draws (cities/sydney_walsh_bay.py, STAIR_WAYS)
 HAND_DRAWN |= {1383471688, 1383471689, 1383471690, 1383471691, 1383471693, 1383471695, 1383471696, 1383471701, 1383471702, *range(1594573007, 1594573022)}
+# and the Brickpit Ring with its two bridges (cities/sydney_brickpit_ring.py)
+HAND_DRAWN |= {287001201, 526598894, 526598895}
+# The State Brickworks' pit under it, 19 m below the sea at its deepest: the lake in it stood 22 m under the ring's deck when photographed
+PITS = [([(151.07031, -33.83994), (151.07096, -33.83913), (151.07366, -33.839), (151.07485, -33.83967), (151.0755, -33.84022), (151.07583, -33.84121), (151.07583, -33.84202), (151.07518, -33.84278), (151.07474, -33.84305), (151.07355, -33.84328), (151.07323, -33.84378), (151.0715, -33.84396), (151.07096, -33.84337), (151.07053, -33.84229)], -19.0)]
 OVER_ROAD = {1377140437, 1377140442, 1377140443, 994441027}
 _CENTRE, _CROSSING = [(.1, 2, 0)], [(2.4, 3, 0)]   # junctions.py's patterns: 2 a broken line, 3 two along a strip's edges
 PAINTED_WAYS = {**{w: _CENTRE for w in (1240421948, 1459444639, 1459444640, 1460031640, 1377140437, 994441027, 994441025)},

@@ -51,6 +51,9 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   ground inside to that level where they are lower. Those nodes are 31 m apart, so level keeps under the
                   deck all round each; floor(x, n) is the deck's own height, where paths, walkers, trees and lamps stand.
                   A floor of None only lifts the ground, where the terrain model lies under a better survey.
+  PITS            optional [([(lon, lat), ...], water level or None)]: ground that lies below the sea's level (a quarry). All other land is
+                  kept 1.15 m above it, since the app draws the sea under the whole city and leaves it out only where the ground is
+                  lower than that (web/src/engine/water.ts). The level is that of any lake there over half a hectare.
   CUT             optional [polygon]: ground taken out of the near tiles, in the local frame, because a model in MODELS draws it at
                   its own level (a wharf under a retaining wall). Give the same polygon a floor in RAISED, so people stand on it.
                   A model's pieces of kind 'Ground' are such surfaces: trees may stand on them, as they may not on a building.

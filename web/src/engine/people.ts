@@ -195,7 +195,7 @@ export class People {
    *  Past its end (`until`) it is no reading (readingAt). */
   reading: Partial<MovementReading> | null = null;
   /** schools, [x, z] pairs in the map's frame, from places.json; null until it loads */
-  schools: Float32Array | null = null; private nearSchool: { of: Float32Array; at: (x: number, z: number) => number } | null = null;
+  schools: Float32Array | null = null;
   /** the clock's time (ms), which the number of people follows; the wall's time, which their walking follows */
   now = () => Date.now(); wall = () => Date.now();
   /** a still moment for the sheets: the time the numbers are worked out for, whatever the clock says */
@@ -284,12 +284,10 @@ export class People {
     try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
     if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
   }
-  /** How near a school a place is, or null until places.json has given the schools. */
-  private toSchool() { const S = this.schools; if (!S) return null; if (this.nearSchool?.of !== S) this.nearSchool = { of: S, at: schoolNear(S) }; return this.nearSchool.at; }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
-    const near = this.toSchool(); if (!near) return;
-    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; st.school = near(st.mx, st.mz); }
+    const S = this.schools; if (!S) return;
+    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; st.school = schoolNear(S, st.mx, st.mz); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
    *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its ways out and its
@@ -361,7 +359,7 @@ export class People {
       this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false;
       // tiles laid out before the schools were known: those with a link near one are laid out again, one a frame, so that
       // the link is walked at a child's pace (people-plan.ts childLink)
-      const near = this.toSchool(); if (near) for (const t of this.tiles.values()) if (!t.schooled && t.plan.streams.some((st) => st.mode === 'walk' && st.kind === 0 && !st.pace && near(st.mx, st.mz) >= CHILD_LINK)) this.again.push(t.key);
+      if (schools) for (const t of this.tiles.values()) if (!t.schooled && t.plan.streams.some((st) => st.mode === 'walk' && st.kind === 0 && !st.pace && schoolNear(schools, st.mx, st.mz) >= CHILD_LINK)) this.again.push(t.key);
     }
     const redo = this.again.pop(), old = redo ? this.tiles.get(redo) : undefined;
     if (old && !old.schooled && this.schools) { this.drop(old.key); this.build(old.key, old.tile); const t = this.tiles.get(old.key)!; t.seen = old.seen; t.vis = old.vis; t.near = old.near; }

@@ -43,6 +43,8 @@ float glints(vec2 p,float e,float some){
 #endif
 void main(){
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  // The sea is one sheet under the whole city. The bake keeps land 1.15 m above it but in a pit (cities/__init__.py, PITS), which is left dry
+  if(uInland<.5&&uHeightBox.z>1.&&texture(uHeight,(vW.xz-uHeightBox.xy)/uHeightBox.zw).r<1.) discard;
   vec3 V=normalize(cameraPosition-vW); float dist=distance(cameraPosition,vW), px=max(length(dFdx(vW)),length(dFdy(vW)));
 #ifdef RIVERS
   vec2 ra=riverAt(vW.xz); float rv=ra.x, deep=0.;
