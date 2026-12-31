@@ -96,7 +96,7 @@ class Cuttings(unittest.TestCase):
         except ImportError: s.skipTest('needs rasterio')
         with tempfile.TemporaryDirectory() as d:
             a = np.full((20, 20), 230.0, 'f4'); a[:, 10:] = 0
-            with rasterio.open(d + '/fine_0_0.tif', 'w', driver='GTiff', width=20, height=20, count=1, dtype='f4', crs='EPSG:4283', transform=rasterio.transform.from_origin(0, 20, 1, 1)) as g: g.write(a, 1)
+            with rasterio.open(d + '/fine_0_0.tif', 'w', driver='GTiff', width=20, height=20, count=1, dtype='float32', crs='EPSG:4283', transform=rasterio.transform.from_origin(0, 20, 1, 1)) as g: g.write(a, 1)
             at = cuttings.sampler(cuttings.files(d), lambda x, n: (x, n)); z = at(np.array([4.0, 9.8, 15.0]), np.full(3, 10.0))
         s.assertEqual(z[0], 230); s.assertTrue(np.isnan(z[1:]).all(), 'the edge and the blank are both unknown')
 
