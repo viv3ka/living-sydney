@@ -95,25 +95,25 @@ const SPARKS = 26, TAIL = 16;
 const PUFFS = 30;
 // The curtain pours as long as the show lasts, unrolling from the middle outward. A strand's sparks all take one path, so they
 // draw a line: out from the deck, bending down, white-hot at the top, gold below, and dead before the water.
-const CURTAIN_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx,uTide; uniform vec2 uAlong; varying vec2 vU; varying vec3 vC; varying float vFlash;
+const CURTAIN_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx,uLevel; uniform vec2 uAlong; varying vec2 vU; varying vec3 vC; varying float vFlash;
 float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t,float s,float side){ vec2 o=vec2(-uAlong.y,uAlong.x)*side*(9.+5.*h(s+.3))+uAlong*(1.5+2.*h(s+.6)); float e=1.-exp(-t*1.1); return vec3(o.x*e*1.6,-4.*t-7.*t*t/(1.+.22*t),o.y*e*1.6); }
 void main(){ vU=position.xy*2.; vC=vec3(0.); vFlash=0.; gl_Position=vec4(2.,2.,2.,1.);
   float s=floor(n/${SPARKS}.), side=mod(s,2.)*2.-1., life=2.1+.7*h(s), c=uT/life+fract(n/${SPARKS}.)+h(n)*.03, k=fract(c), t=k*life, born=uT-t, id=n+floor(c)*.173; if(born<spot.w*3.5||born>uEnd) return;
-  float sput=.55+.45*h(s+floor(born*5.)); vec3 j=vec3(h(id+.5)-.5,0.,h(id+.9)-.5)*1.6*k, p=spot.xyz+at(t,s,side)+j, q=spot.xyz+at(max(t-.13,0.),s,side)+j; if(p.y<uTide) return;
+  float sput=.55+.45*h(s+floor(born*5.)); vec3 j=vec3(h(id+.5)-.5,0.,h(id+.9)-.5)*1.6*k, p=spot.xyz+at(t,s,side)+j, q=spot.xyz+at(max(t-.13,0.),s,side)+j; if(p.y<uLevel) return;
   float D=distance(cameraPosition,p), px=uPx*D, wide=.42, W=max(wide,px*.7), L=length(p-q); vec3 a=L>1e-3?(p-q)/L:vec3(0.,-1.,0.), z=(cameraPosition-p)/D, x=normalize(cross(a,z));
   float flare=step(.9,h(floor(uT*9.+h(id)*9.)+id)); vec3 col=mix(vec3(1.,.90,.66),vec3(1.,.55,.26),smoothstep(.1,.75,k)); col=mix(col,vec3(1.,.22,.2),smoothstep(.75,1.,k));
   vC=col*(2.*sput+2.4*flare)*smoothstep(0.,.03,k)*pow(1.-k,.6)*sqrt(wide/W); gl_Position=projectionMatrix*viewMatrix*vec4(mix(q,p,position.y+.5)+a*position.y*2.*W+x*position.x*2.*W,1.); }`;
 // Three volleys while the fountains are out: red-headed comets off the arch, leaning each way so that they cross, and fans of
 // three from the pylons, leaning out over the approaches. Seven tenths of a comet's length is the tail it leaves hanging.
-const COMET_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx; uniform vec2 uAlong; varying vec2 vU; varying vec3 vC; varying float vFlash;
+const COMET_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx,uLevel; uniform vec2 uAlong; varying vec2 vU; varying vec3 vC; varying float vFlash;
 float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
 void main(){ vU=position.xy*2.; vC=vec3(0.); vFlash=0.; gl_Position=vec4(2.,2.,2.,1.);
   float s=floor(n/${TAIL}.), i=mod(n,${TAIL}.), local=mod(uT,12.)-7.2-min(abs(spot.w),1.)*.7, v=clamp(floor(local/1.35),0.,2.), age=local-v*1.35; if(age<0.||age>1.55||uT-age>uEnd) return;
   bool pylon=abs(spot.w)>1.5; float lean=pylon?sign(spot.w)*(.22+.2*mod(s,3.)):(mod(s+v,2.)*2.-1.)*(.3+.3*h(s+v*7.)), t=age-i*.045; if(t<0.) return;
   vec3 d=normalize(vec3(uAlong.x*lean,1.,uAlong.y*lean)); float sp=pylon?92.:74.+22.*h(s+v*3.); float t1=min(t,1.05), t0=max(t1-.05,0.);
   vec3 p=spot.xyz+d*sp*t1*(1.-.22*t1)-vec3(0.,9.*t1*t1,0.), q=spot.xyz+d*sp*t0*(1.-.22*t0)-vec3(0.,9.*t0*t0,0.); if(t>1.05&&i>0.) return;
-  vec3 w=vec3(sin(i*1.7+s),0.,cos(i*2.1+s))*i*.06; p+=w; q+=w; float k=i/${TAIL}., D=distance(cameraPosition,p), px=uPx*D, out_=1.-smoothstep(.95,1.5,age); vec3 z=(cameraPosition-p)/D;
+  vec3 w=vec3(sin(i*1.7+s),0.,cos(i*2.1+s))*i*.06; p+=w; q+=w; if(p.y<uLevel) return; float k=i/${TAIL}., D=distance(cameraPosition,p), px=uPx*D, out_=1.-smoothstep(.95,1.5,age); vec3 z=(cameraPosition-p)/D;
   if(i<.5){ // the head's red light about it
     vec3 X=normalize(cross(vec3(0.,1.,0.),z)), Y=cross(z,X); vFlash=1.; vC=vec3(1.,.10,.20)*1.5*out_; gl_Position=projectionMatrix*viewMatrix*vec4(p+(X*position.x+Y*position.y)*2.*max(9.,px*4.),1.); return; }
   float wide=mix(1.,.55,k), W=max(wide,px*.75), L=length(p-q); vec3 a=L>1e-3?(p-q)/L:d, x=normalize(cross(a,z));
@@ -130,22 +130,22 @@ void main(){ vU=position.xy*2.; vFlash=1.; float life=13.+6.*h(n), c=uT/life+h(n
 const TONGUES = 64;
 // Fountains burn for seven seconds in twelve, lit from the crown outward. A tongue belongs to the moment it left the nozzle, so
 // one already in the air finishes its flight when the fountain is cut off.
-const FLAME_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx; varying vec2 vU; varying vec3 vC; varying float vFlash;
+const FLAME_VERT = /* glsl */ `attribute vec4 spot; attribute float n; uniform float uT,uEnd,uPx,uLevel; varying vec2 vU; varying vec3 vC; varying float vFlash;
 float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
 void main(){ vU=position.xy*2.; vC=vec3(0.); vFlash=0.; gl_Position=vec4(2.,2.,2.,1.);
   float life=1.05+.5*h(n), c=uT/life+h(n+.31), k=fract(c), t=k*life, born=uT-t, id=n+floor(c)*.173; if(born<0.||born>uEnd||mod(born+12.-spot.w*1.4,12.)>7.) return;
   vec3 d=normalize(vec3(h(id+.5)-.5,2.6,h(id+.9)-.5)); float v=(44.+16.*h(id+.77));
-  vec3 p=spot.xyz+d*v*t-vec3(0.,14.*t*t,0.), vel=d*v-vec3(0.,28.*t,0.), a=normalize(vel), z=normalize(cameraPosition-p), x=normalize(cross(a,z));
+  vec3 p=spot.xyz+d*v*t-vec3(0.,14.*t*t,0.), vel=d*v-vec3(0.,28.*t,0.), a=normalize(vel), z=normalize(cameraPosition-p), x=normalize(cross(a,z)); if(p.y<uLevel) return;
   float px=uPx*distance(cameraPosition,p), true_=mix(.9,3.4,sqrt(k)), W=max(true_,px*.75), L=W+mix(5.,2.5,k);
   vec3 col=mix(mix(vec3(1.,.86,.5),vec3(1.,.42,.08),smoothstep(0.,.35,k)),vec3(.75,.09,.02),smoothstep(.4,1.,k)); vC=col*1.15*pow(1.-k,1.2)*(true_/W);
   gl_Position=projectionMatrix*viewMatrix*vec4(p+a*position.y*2.*L+x*position.x*2.*W,1.); }`;
-const SIGN_VERT = /* glsl */ `attribute vec3 spot; attribute float n; uniform float uT,uLit,uPx; varying vec2 vU; varying vec3 vC; varying float vFlash;
-void main(){ vU=position.xy*2.; vFlash=1.; vec3 z=normalize(cameraPosition-spot), x=normalize(cross(vec3(0.,1.,0.),z)), y=cross(z,x); float W=max(1.5,uPx*distance(cameraPosition,spot)*1.6);
+const SIGN_VERT = /* glsl */ `attribute vec3 spot; attribute float n; uniform float uT,uLit,uPx,uLevel; varying vec2 vU; varying vec3 vC; varying float vFlash;
+void main(){ vU=position.xy*2.; vFlash=1.; vC=vec3(0.); gl_Position=vec4(2.,2.,2.,1.); if(spot.y<uLevel) return; vec3 z=normalize(cameraPosition-spot), x=normalize(cross(vec3(0.,1.,0.),z)), y=cross(z,x); float W=max(1.5,uPx*distance(cameraPosition,spot)*1.6);
   vC=vec3(1.,.93,.78)*3.4*uLit*(.9+.1*sin(uT*2.+n*.4)); gl_Position=projectionMatrix*viewMatrix*vec4(spot+(x*position.x+y*position.y)*2.*W,1.); }`;
 
 const VERT = /* glsl */ `
 #define STARS ${STARS}
-uniform vec4 uP[${SHELLS}],uQ[${SHELLS}],uC[${SHELLS}]; uniform float uPx,uFogDen,uFocusDist,uHaze; varying vec2 vU; varying vec3 vC; varying float vFlash;
+uniform vec4 uP[${SHELLS}],uQ[${SHELLS}],uC[${SHELLS}]; uniform float uPx,uLevel,uFogDen,uFocusDist,uHaze; varying vec2 vU; varying vec3 vC; varying float vFlash;
 float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
 // a star's place t seconds after the burst: thrown out, slowed by the air, and falling
 vec3 at(vec3 d,float r,float fall,float t){ t=max(t,0.); return d*r*(1.-exp(-2.6*t))-vec3(0.,fall*t*t/(1.+.35*t),0.); }
@@ -170,6 +170,7 @@ void main(){
     col=mix(vec3(1.,.95,.85),col,smoothstep(0.,.12,k)); if(kind==1) col=mix(col,vec3(1.,.3,.07),k*.7); if(heart) col=vec3(1.,.16,.34); if(kind==0&&h(Q.w*71.)>.6) col=mix(col,col.brg,smoothstep(.35,.5,k));
     if(kind==3){ float g=smoothstep(.35,.55,k); col=mix(col,vec3(1.,.9,.7),g); lum*=mix(1.,3.*step(.62,h(floor(t*11.+h(id)*11.)+id)),g); }
   }
+  if(a.y<uLevel) return;
   // never thinner than a pixel and a half: what it lacks in width it gives up in light
   vec3 to=cameraPosition-a; float D=length(to), px=uPx*D, W=max(wide,px*.75), L=length(a-b); vec3 dir=L>1e-3?(a-b)/L:vec3(0.,1.,0.), side=cross(dir,to/D); side/=max(length(side),1e-3);
   lum*=sqrt(wide/W)*exp(-max(0.,D-uFocusDist*.8)*uFogDen)*(1.-uHaze*.7); vC=col*lum;
@@ -190,10 +191,10 @@ export class Fireworks {
   on = false; show: Show; private shells: THREE.Mesh; private bridge: { flames: THREE.Mesh; curtain: THREE.Mesh; comets: THREE.Mesh; smoke: THREE.Mesh; sign: THREE.Mesh } | null = null;
   private u = { uP: { value: [] as THREE.Vector4[] }, uQ: { value: [] as THREE.Vector4[] }, uC: { value: [] as THREE.Vector4[] } };
   /** the bridge's: seconds since the fountains were lit, when they were cut off, and how far the sign is lit, 0 to 1 */
-  private b = { uT: { value: 0 }, uEnd: { value: -1 }, uLit: { value: 0 }, uPx: U.uPx, uTide: U.uTide, uWind: U.uWind, /** the way the bridge runs, in x and z */ uAlong: { value: new THREE.Vector2(0, -1) } };
+  private b = { uT: { value: 0 }, uEnd: { value: -1 }, uLit: { value: 0 }, uPx: U.uPx, uLevel: U.uLevel, uWind: U.uWind, /** the way the bridge runs, in x and z */ uAlong: { value: new THREE.Vector2(0, -1) } };
   constructor(en: Engine, sites: Site[], bridge?: Bridge) {
     this.show = new Show(sites); for (const a of Object.values(this.u)) for (let i = 0; i < SHELLS; i++) a.value.push(new THREE.Vector4(0, 0, 0, -1));
-    this.shells = lights(en, SHELLS * STARS, VERT, { uPx: U.uPx, uFogDen: U.uFogDen, uFocusDist: U.uFocusDist, uHaze: U.uHaze, ...this.u }); if (!bridge) return;
+    this.shells = lights(en, SHELLS * STARS, VERT, { uPx: U.uPx, uLevel: U.uLevel, uFogDen: U.uFogDen, uFocusDist: U.uFocusDist, uHaze: U.uHaze, ...this.u }); if (!bridge) return;
     const a = (bridge.bearing * Math.PI) / 180; this.b.uAlong.value.set(Math.sin(a), -Math.cos(a)); if (bridge.pylons) U.uGala.value.set(Math.cos(a), Math.sin(a), Math.cos(a) * toX(bridge.lon) + Math.sin(a) * toZ(bridge.lat), 0);
     const piece = (at: number[][], each: number, shader: string) => { const P = at.flatMap((p) => Array.from({ length: each }, () => p)); return lights(en, P.length, shader, this.b, { spot: [new Float32Array(P.flat()), at[0].length], n: [Float32Array.from(P, (_, i) => i), 1] }); };
     const F = fountains(bridge); this.bridge = { flames: piece(F, TONGUES, FLAME_VERT), curtain: piece(curtain(bridge), SPARKS, CURTAIN_VERT), comets: piece(comets(bridge), TAIL, COMET_VERT), smoke: piece(Array.from({ length: PUFFS }, (_, i) => F[(i * 7) % F.length]), 1, SMOKE_VERT), sign: piece(sign(bridge), 1, SIGN_VERT) };

@@ -374,7 +374,7 @@ export class Fleet {
   private scale(t: Track, mpp: number): number { return Math.max(1, Math.min((t.px * mpp) / t.len, t.air ? 46 : 16)); }
   /** update() as it was before the switches above: every vehicle, every frame. */
   private updateOld(now: number, dt: number, skew: number) {
-    const mpp = this.en.mpp, city = this.en.city, o = this.o, fr = this.en.frustum, sph = new THREE.Sphere(); this.visible.length = 0; this.bodies.clear(); this.dotN = 0; this.wakeN = 0; const dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), srv = Date.now() + skew, tide = U.uTide.value;
+    const mpp = this.en.mpp, city = this.en.city, o = this.o, fr = this.en.frustum, sph = new THREE.Sphere(); this.visible.length = 0; this.bodies.clear(); this.dotN = 0; this.wakeN = 0; const dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), srv = Date.now() + skew, tide = U.uLevel.value;
     const tp = this.trailMesh.geometry.getAttribute('position') as THREE.BufferAttribute, tc = this.trailMesh.geometry.getAttribute('col') as THREE.BufferAttribute; let tn = 0;
     this.liftDecks(now); this.traffic(now);
     const over = this.xray ? 1 : 0; this.drops.mesh.renderOrder = UNDER.drop[over]; for (const [k, b] of this.batch) if (k.endsWith('!')) b.mesh.renderOrder = UNDER.train[over];
@@ -435,7 +435,7 @@ export class Fleet {
     if (t.dr) {
       const age = Math.min(25, Math.max(0, (this.playback !== 1 ? 0 : (this.lastSrv - t.lastFix) / 1000))), tx = t.x1 + t.vx * age, tz = t.z1 + t.vz * age, e = this.e16; if (Math.hypot(tx - t.x, tz - t.z) > 6000) { t.x = tx; t.z = tz; } if (this.playback !== 1) { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; } else { t.x += t.vx * dt; t.z += t.vz * dt; t.x += (tx - t.x) * e; t.z += (tz - t.z) * e; }
       const hd = t.e.heading ?? t.hd, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e2; this.bank = Math.max(-0.4, Math.min(0.4, dh * 0.03));
-      if (t.kind === 'vessel') t.y = U.uTide.value + Math.sin(now * 0.001 + t.seed * 9) * 0.12; else { const alt = t.y1 === -2 ? -2 : t.y1 + t.vy * age, g = city.height(t.x, t.z), ty = alt === -2 ? g + 0.1 : Math.max(g + 0.1, skyY(alt)); t.y += (ty - t.y) * this.e12; this.pitch = alt === -2 ? 0 : Math.max(-0.12, Math.min(0.25, t.vy * 0.016)); if (alt === -2) this.bank = 0; }
+      if (t.kind === 'vessel') t.y = U.uLevel.value + Math.sin(now * 0.001 + t.seed * 9) * 0.12; else { const alt = t.y1 === -2 ? -2 : t.y1 + t.vy * age, g = city.height(t.x, t.z), ty = alt === -2 ? g + 0.1 : Math.max(g + 0.1, skyY(alt)); t.y += (ty - t.y) * this.e12; this.pitch = alt === -2 ? 0 : Math.max(-0.12, Math.min(0.25, t.vy * 0.016)); if (alt === -2) this.bank = 0; }
     } else if (p && t.road) {
       t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); t.bx = o.x; t.bz = o.z;
       const run = k < 1 && this.playback > 0 ? Math.abs(t.s1 - t.s0) / (t.T / 1000) / this.playback : 0; t.alpha += (faintness(run, t.e.speed ?? 0) - t.alpha) * this.e4;
@@ -446,8 +446,8 @@ export class Fleet {
       let wx = o.tx * t.sgn, wz = o.tz * t.sgn; if (!t.stopAt) t.along = null; else { if (now - t.alongAt > 1000) { t.alongAt = now; t.along = this.standWay(t.x, t.z, wx, wz); } if (t.along) { wx = t.along[0]; wz = t.along[1]; } }
       const hd = Math.atan2(wx, -wz) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e7; return;
     } else if (p) {
-      t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); const kl = this.keepLeft(t, sc) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? U.uTide.value : o.y; t.u = o.u; const hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e7; t.bx = t.x; t.bz = t.z; this.solid(t);
-    } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? U.uTide.value : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd), dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e3; t.bx = t.x; t.bz = t.z; this.solid(t); }
+      t.s = t.s0 + (t.s1 - t.s0) * k; t.ci = p.from(t.ci, t.s, o); const kl = this.keepLeft(t, sc) * t.sgn; t.x = o.x + o.tz * kl; t.z = o.z - o.tx * kl; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? U.uLevel.value : o.y; t.u = o.u; const hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958, dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e7; t.bx = t.x; t.bz = t.z; this.solid(t);
+    } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? U.uLevel.value : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0), hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd), dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * this.e3; t.bx = t.x; t.bz = t.z; this.solid(t); }
   }
   /** Eases one not on a road to how solid it is drawn: less if its place is estimated. */
   private solid(t: Track) { t.alpha += ((t.e.basis === 'estimated' ? GUESSED : 1) - t.alpha) * this.e2; }
@@ -475,7 +475,7 @@ export class Fleet {
   }
   update(now: number, dt: number, skew: number) {
     if (!LEAN) return this.updateOld(now, dt, skew);
-    const mpp = this.en.mpp, tide = U.uTide.value, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, DP = dp.array as Float32Array, DC = dc.array as Float32Array;
+    const mpp = this.en.mpp, tide = U.uLevel.value, dotA = Math.min(1, Math.max(0, (mpp - 4.5) / 6)), dp = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute, dc = this.dots.geometry.getAttribute('col') as THREE.BufferAttribute, DP = dp.array as Float32Array, DC = dc.array as Float32Array;
     const tp = this.trailMesh.geometry.getAttribute('position') as THREE.BufferAttribute, tc = this.trailMesh.geometry.getAttribute('col') as THREE.BufferAttribute, TP = tp.array as Float32Array, TC = tc.array as Float32Array; let tn = 0;
     this.visible.length = 0; this.bodies.clear(); this.dotN = 0; this.wakeN = 0; this.kms.clear(); this.en.frustum.planes.forEach((p, i) => { const P = this.pl; P[i * 4] = p.normal.x; P[i * 4 + 1] = p.normal.y; P[i * 4 + 2] = p.normal.z; P[i * 4 + 3] = p.constant; });
     this.liftDecks(now); this.traffic(now); this.total += dt; this.frameN++; this.lastNow = now; this.lastSrv = Date.now() + skew;

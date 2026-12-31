@@ -1,0 +1,22 @@
+{
+  "shallow": "#2f8397",
+  "deep": "#0d3b4c",
+  "clear": 45,
+  "solid": 0.94,
+  "film": 0.55,
+  "tint": 0.6,
+  "deepAt": 40,
+  "under": 1,
+  "lights": 0.35,
+  "caustics": 0.5,
+  "bend": 0.6,
+  "mirror": 0.8,
+  "waves": 1,
+  "waveSize": 1,
+  "glint": 1,
+  "edge": 0.35,
+  "edgeWidth": 1,
+  "foam": 0.2,
+  "lines": 0,
+  "step": 10
+}

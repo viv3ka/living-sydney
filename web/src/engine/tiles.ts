@@ -10,6 +10,7 @@ import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
+import { toLat, toLon } from '../../../shared/geo.ts';
 import { flag } from './flags.ts';
 import { REGION, Region, SQUARE } from './region.ts';
 import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
@@ -227,6 +228,16 @@ export class City {
     const d = this.shoreData; if (!d) return null; const [x0, z0, w, h, nw, nh] = this.shoreBox; let sx = 0, sz = 0, n = 0;
     for (let r = 25; r <= 90; r += 13) for (let k = 0; k < 24; k++) { const c = Math.cos((k * Math.PI) / 12), s = Math.sin((k * Math.PI) / 12), u = Math.floor(((x + c * r - x0) / w) * nw), q = Math.floor(((z + s * r - z0) / h) * nh); if (u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 0) { sx += c; sz += s; n++; } }
     const l = Math.hypot(sx, sz); return !n ? null : l < 0.2 * n ? [0, 0] : [sx / l, sz / l];
+  }
+  /** The cells of the height grid, south row first, that are sea on the shore raster: 1; on the map's edge with the sea beyond it (CITY.seaBeyond): 2; else 0. Null without a raster. */
+  seaCells(): Uint8Array | null {
+    const d = this.shoreData; if (!d) return null; const m = this.meta, [x0, z0, w, h, nw, nh] = this.shoreBox, o = new Uint8Array(m.gw * m.gh);
+    for (let j = 0; j < m.gh; j++) { const q = Math.floor(((-(m.gn0 + j * m.cell) - z0) / h) * nh); if (q < 0 || q >= nh) continue; for (let i = 0; i < m.gw; i++) { const u = Math.floor(((m.gx0 + i * m.cell - x0) / w) * nw); if (u >= 0 && u < nw && d[q * nw + u] > 2) o[j * m.gw + i] = 1; } }
+    for (const b of CITY.seaBeyond ?? []) {
+      const across = b.edge === 'north' || b.edge === 'south', n = across ? m.gw : m.gh, at = b.edge === 'north' ? m.gh - 1 : b.edge === 'east' ? m.gw - 1 : 0;
+      for (let k = 0; k < n; k++) { const v = across ? toLon(m.gx0 + k * m.cell) : toLat(-(m.gn0 + k * m.cell)), c = across ? at * m.gw + k : k * m.gw + at; if (v >= b.from && v <= b.to && !o[c]) o[c] = 2; }
+    }
+    return o;
   }
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {

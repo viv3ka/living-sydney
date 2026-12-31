@@ -72,6 +72,8 @@ export class Post {
   sel = 0; css = 1; private sm: THREE.WebGLRenderTarget | null = null; private sh: THREE.WebGLRenderTarget[] = []; private sq: THREE.WebGLRenderTarget[] = []; private selOn = false;
   /** volumetric clouds (clouds/clouds.ts), added into the HDR picture after the scene and before AO, bloom and the grade */
   clouds: { draw(cam: THREE.PerspectiveCamera, rt: THREE.WebGLRenderTarget): boolean } | null = null;
+  /** the sea risen over the city (flood.ts): draws the scene itself, and gives back the target that then holds the picture */
+  flood: { on: boolean; draw(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, from: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget } | null = null;
   aoOn = true; bloomOn = true; reflOn = true; dof = 1; dofMax = 1; samples = 4; sharp = 0.5; w = 1; h = 1; ow = 1; oh = 1;
 
   aoTaps = Math.min(16, Math.max(2, Math.round(flag<number>('aoTaps', 10, 'depths looked at about each point for ambient occlusion, 2 to 16'))));
@@ -247,8 +249,8 @@ export class Post {
   drop(what: 'COLOR_ATTACHMENT0' | 'DEPTH_ATTACHMENT') { const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; /** how much stronger the selected thing's colour is drawn */ vivid?: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
     if (this.clouds && this.rt.texture.format === THREE.RGBFormat) this.size(this.w, this.h, this.ow, this.oh); /* clouds came on after the targets were made */
-    const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
-    let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, this.rt); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
+    const r = this.r; r.setRenderTarget(this.rt); r.clear(); const wet = this.flood?.on ? this.flood.draw(r, scene, cam, this.rt) : null, pic = wet ?? this.rt; if (!wet) r.render(scene, cam); const D = pic.depthTexture;
+    let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, pic); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
     const selOn = this.sel > 0 && !!o.mask; if (selOn) this.drawSel(cam, o.mask!); else if (this.selOn) this.dropSel(); this.selOn = selOn;
     if (this.aoOn) {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
@@ -256,12 +258,12 @@ export class Post {
       else { u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2); }
     }
     const bloomK = this.bloomOn ? (0.012 + 0.03 * o.night) * (this.levels / this.mips.length) : 0, /* each level adds the same light, so fewer are weighted up to add as much in all */ none = this.skipZero && bloomK === 0, downs = none ? (this.dof * this.dofMax > 0 ? 2 : 0) : this.mips.length; /* depth of field reads the first two of the bloom's levels */
-    let src: THREE.WebGLRenderTarget = this.rt;
+    let src: THREE.WebGLRenderTarget = pic;
     this.mips.forEach((m, i) => { if (i >= downs) return; const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, m); src = m; });
     let up = this.mips[this.mips.length - 1];
     for (let i = none ? -1 : this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
-    const u = this.mGrade.uniforms; u.t.value = this.rt.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
-    u.bloom.value = bloomK; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded ? 1 : 0;
+    const u = this.mGrade.uniforms; u.t.value = pic.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
+    u.bloom.value = bloomK; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded || wet ? 1 : 0;
     u.sel.value = selOn ? this.sel : 0; u.vivid.value = o.vivid ?? 0; u.sm.value = selOn ? this.sm!.texture : null; u.px.value.set(1 / this.w, 1 / this.h); u.bandPx.value = 2.6 * this.css + 2; u.haloPx.value = 33 * this.css; u.sn.value = selOn ? this.sh[2].texture : null; u.sw.value = selOn ? this.sq[0].texture : null;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
