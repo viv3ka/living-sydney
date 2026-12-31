@@ -23,15 +23,15 @@ export class CameraRig {
   follow: (() => THREE.Vector3 | null) | null = null;
   onUser: (() => void) | null = null; onFollowLost: (() => void) | null = null;
   private fly: { a: Pose; b: Pose; t: number; T: number; hop: number } | null = null;
-  private ptr = new Map<number, { x: number; y: number }>(); private mode: 'pan' | 'rot' | null = null; private grab: THREE.Vector3 | null = null; private pinch = 0; private pinchAng = 0; private vel = { x: 0, z: 0 }; private moved = 0;
+  private ptr = new Map<number, { x: number; y: number; x0: number; y0: number }>(); private mode: 'pan' | 'rot' | null = null; private grab: THREE.Vector3 | null = null; private pinch = 0; private pinchAng = 0; private vel = { x: 0, z: 0 }; private moved = 0;
   private keys = new Set<string>(); drift = 0; private followBlend = 0;
   constructor(private el: HTMLElement, private groundAt: (r: THREE.Ray, o?: THREE.Vector3) => THREE.Vector3 | null, private h: (x: number, z: number) => number) {
     el.addEventListener('pointerdown', (e) => {
-      el.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.moved = 0; this.vel.x = this.vel.z = 0; this.unhold(); this.carried = false;
+      el.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); this.moved = 0; this.vel.x = this.vel.z = 0; this.unhold(); this.carried = false;
       if (this.ptr.size === 1) { this.mode = this.orbiting || e.button === 2 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button === 1 ? 'rot' : 'pan'; this.grab = this.rayGround(e.clientX, e.clientY); this.spin = this.spinAt(e.clientY); if (this.orbiting && e.button === 0 && this.holdable?.(e.clientX, e.clientY)) this.hold = setTimeout(() => this.lift(), 450); } else { this.mode = null; const [a, b] = [...this.ptr.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.pinchAng = Math.atan2(b.y - a.y, b.x - a.x); }
     });
     el.addEventListener('pointermove', (e) => {
-      const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; this.moved += Math.abs(dx) + Math.abs(dy);
+      const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; this.moved = Math.max(this.moved, Math.hypot(e.clientX - p.x0, e.clientY - p.y0));   // the furthest from where it went down: a hand's tremble, however many events it sends, is still a click
       if (this.carry) { p.x = e.clientX; p.y = e.clientY; if (!this.orbiting) return this.unhold(); const g = this.rayGround(e.clientX + this.carryOff[0], e.clientY + this.carryOff[1]); if (g) this.onCarry?.('move', g); return; }
       if (this.hold && this.moved > 8) { clearTimeout(this.hold); this.hold = 0; }
       if (this.ptr.size === 2) {

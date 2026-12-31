@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, depthMaterial, farDepthMaterial } from './buildings.ts';
+import { markTall } from './tall.ts';
 import { waterMaterial, shore } from './water.ts';
+import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
@@ -10,6 +12,7 @@ import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 import type { People } from './people.ts';
 import { RoadIndex, type RoadHit } from './lanes.ts';
+import type { LaneLines } from './car-plan.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
@@ -17,15 +20,18 @@ export interface CityMeta {
   trees?: boolean;
   /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
+  /** the hash of seats.json, when the city has one (tools/bake/seats.py; seats.ts) */
+  seats?: string;
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
-type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
+type Decoded = { head: any; s: Sections; bytes: number; lanes?: LaneLines };
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
   deck?: { p: Int16Array; i: Uint16Array | Uint32Array };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
-  road?: RoadIndex }
+  road?: RoadIndex;
+  /** the lanes on them, for the cars near the camera (cars.ts) */ lanes?: LaneLines }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
 interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
@@ -92,6 +98,30 @@ export class City {
     return a + b > 1 ? h11 + (a - 1) * (h11 - h01) + (b - 1) * (h11 - h10) : h00 + a * (h10 - h00) + b * (h01 - h00);
   }
   waterInView = true; private shoreData: Uint8Array | null = null; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
+  /** Is the finest ground drawn at (x, z), or no ground there to draw? */
+  fine(x: number, z: number) { const k = `${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`, t = this.tiles.get('g' + k); return !this.have.g?.has(k) || (t?.state === 2 && this.frame - t.used < 3); }
+  /** the land of the ground tiles about the pools, kept for landMask() */
+  private land = new Map<string, { p: Int16Array; i: Uint16Array | Uint32Array; cx: number; cz: number }>();
+  /** Where the ground tiles draw land, on an n by n grid of points `step` apart from (x0, z0): 1 on it, 0 in the sea. */
+  landMask(x0: number, z0: number, step: number, n: number): Uint8Array {
+    const out = new Uint8Array(n * n);
+    for (const { p, i: I, cx, cz } of this.land.values()) {
+      if (cx + 520 < x0 || cx - 520 > x0 + n * step || cz + 520 < z0 || cz - 520 > z0 + n * step) continue;
+      for (let t = 0; t < I.length; t += 3) {
+        const q = [0, 1, 2].map((k) => [(p[I[t + k] * 4] / 16 + cx - x0) / step - 0.5, (p[I[t + k] * 4 + 2] / 16 + cz - z0) / step - 0.5]), [a, b, c] = q, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(det) < 1e-6) continue;
+        const i0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))), i1 = Math.min(n - 1, Math.floor(Math.max(a[0], b[0], c[0]))), j0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]))), j1 = Math.min(n - 1, Math.floor(Math.max(a[1], b[1], c[1])));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const u = ((i - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (j - a[1])) / det, v = ((b[0] - a[0]) * (j - a[1]) - (i - a[0]) * (b[1] - a[1])) / det; if (u >= 0 && v >= 0 && u + v <= 1) out[j * n + i] = 1; }
+      }
+    }
+    return out;
+  }
+  /** Which way the sea lies from (x, z), as a unit vector, from the shore raster within 90 m: [0, 0] with sea all round, null with
+   *  none near. */
+  seaward(x: number, z: number): [number, number] | null {
+    const d = this.shoreData; if (!d) return null; const [x0, z0, w, h, nw, nh] = this.shoreBox; let sx = 0, sz = 0, n = 0;
+    for (let r = 25; r <= 90; r += 13) for (let k = 0; k < 24; k++) { const c = Math.cos((k * Math.PI) / 12), s = Math.sin((k * Math.PI) / 12), u = Math.floor(((x + c * r - x0) / w) * nw), q = Math.floor(((z + s * r - z0) / h) * nh); if (u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 0) { sx += c; sz += s; n++; } }
+    const l = Math.hypot(sx, sz); return !n ? null : l < 0.2 * n ? [0, 0] : [sx / l, sz / l];
+  }
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {
     const d = this.shoreData; if (!d) return true; const [x0, z0, w, h, nw, nh] = this.shoreBox, v = new THREE.Vector2(), p = new THREE.Vector3();
@@ -108,18 +138,20 @@ export class City {
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
+      if (s.bp && POOL_TILES.has(`${t.tx}_${t.ty}`)) this.land.set(t.key, { p: s.bp.slice(), i: s.bi.slice(), cx: t.cx, cz: t.cz });
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
       if (s.sp) { add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true); t.deck = { p: s.sp, i: s.si }; }
-      const rm: [Int16Array, Uint8Array, Uint16Array | Uint32Array][] = []; if (s.op) rm.push([s.op, s.oa, s.oi]); if (s.sp) rm.push([s.sp, s.sa, s.si]); t.road = new RoadIndex(t.cx, t.cz, rm);
+      const rm: [Int16Array, Uint8Array, Uint16Array | Uint32Array][] = []; if (s.op) rm.push([s.op, s.oa, s.oi]); if (s.sp) rm.push([s.sp, s.sa, s.si]); t.road = new RoadIndex(t.cx, t.cz, rm); t.lanes = d.lanes;
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; }
-    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; }
+      markTall(s.p, s.a);
+      const o = new THREE.Mesh(geom(s.p, s.a, withoutStands(s.p, s.i, t.cx, t.cz), R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.hit = s.hit?.slice(); t.names = head.names; }
+    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s); }
     else if (t.kind === 't') {
       if (s.t) {
@@ -201,19 +233,26 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; }
   }
-  /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
+  /** The lanes of each ground tile drawn this frame, and its centre. */
+  nearLanes(see: (t: LaneLines, cx: number, cz: number) => void) { for (const t of this.tiles.values()) if (t.lanes && t.objs[0]?.visible) see(t.lanes, t.cx, t.cz); }
+  /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it.
+   *  A hand-built model is tried by the boxes that hold its surface (the tile's hit rows), not by the box round the whole of it:
+   *  that box, which is still what the model is selected by, is mostly open water round a bridge that runs askew. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {
     let best: any = null, bt = Infinity; const o = ray.origin, d = ray.direction;
+    const enter = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+      let lo = 0, hi = bt, a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+      return lo <= hi && lo < bt ? lo : -1; };
     for (const t of this.tiles.values()) {
       if (!t.info || t.state !== 2 || this.frame - t.used > 5) continue;
       const hit = new THREE.Sphere(new THREE.Vector3(t.cx, 60, t.cz), 820); if (!ray.intersectsSphere(hit)) continue;
-      const I = t.info; for (let k = 0; k < I.length; k += 7) {
-        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4; let lo = 0, hi = bt;
-        let a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
-        if (lo <= hi && lo < bt) { bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; }
-      }
+      const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
+      const take = (k: number, lo: number) => { const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
+        bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; };
+      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7)) continue; const lo = enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
+      if (H) for (let k = 0; k < H.length; k += 7) { const lo = enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
     }
     return best;
   }
@@ -232,6 +271,15 @@ export class City {
       }
     }
     return best;
+  }
+  /** How many trees drawn stand within r metres of x,z, and one of them, any as likely as another. */
+  treesAbout(x: number, z: number, r: number): { n: number; tree: { x: number; y: number; z: number } | null } {
+    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) {
+      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
+      const P = T.t, m = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount), ux = x - t.cx, uz = z - t.cz;
+      for (let i = 0; i < m; i++) { const px = P[i * 4] / 16, pz = P[i * 4 + 2] / 16; if ((px - ux) ** 2 + (pz - uz) ** 2 < r * r && Math.random() * ++n < 1) tree = { x: t.cx + px, y: (P[i * 4 + 1] / 16) + P[i * 4 + 3] / 14, z: t.cz + pz }; }
+    }
+    return { n, tree };
   }
   /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
   treeMask(x: number, z: number): MaskList {

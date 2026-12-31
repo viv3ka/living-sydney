@@ -24,7 +24,11 @@ if sys.argv[1] == 'env':
     print('\n'.join(f'{k}={shlex.quote(str(x))}' for k, x in v.items()))
 elif sys.argv[1] == 'misc':
     d = sys.argv[2]
-    for f, u in C.MISC.items(): get(u, f'{d}/{f}')
+    for f, u in C.MISC.items():
+        try: get(u, f'{d}/{f}')
+        except Exception as e:  # noqa: BLE001  the city may have something to stand in for the file (cities/melbourne_trees.py)
+            if not getattr(C, 'stands_in', lambda f: False)(f): raise
+            print(f'inputs: no {f} ({e}); baking without it', file=sys.stderr, flush=True)
     h = f'{d}/hoods.geojson'
     if not os.path.exists(h) and hasattr(C, 'fetch_hoods'): C.fetch_hoods(h, (S, W, N, E))
     b = f'{d}/banks.geojson'

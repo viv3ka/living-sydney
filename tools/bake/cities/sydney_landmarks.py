@@ -226,7 +226,13 @@ TOP_FALL, TOP_FLARE = 75.8, 62.0                    # the top chord's middle par
 END_STRUT = 47.8                                    # where the end panels' strut meets the end post
 SOCKET = 0.6                                        # the bottom chord and end post stop this far from the pin, their socket sitting
                                                     # on the bearing's knuckle (0.52 m in radius) rather than round it (F938)
-BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
+# The bridge's line: the centres of the south and north pylon pairs as OpenStreetMap outlines them, (151.20930, -33.854548) and
+# (151.21212, -33.850035), moved 4.2 m to the west. The deck the bake draws from the map lies that far west of the pylons'
+# outlines: its six-lane roadway, 17.4 m wide and central on the real bridge, is centred 4.5 m west of their line, and the
+# eastern footway and the two tracks put it 3.9 and 4.5 m west; NSW Spatial Services' road and rail centre lines agree with
+# the map's to under a metre. On the pylons' own line the hangers came down at the roadway's edge and through the inner
+# track's bed, where they should stand between the two tracks.
+BRIDGE_S, BRIDGE_N = (151.20926, -33.85453), (151.21208, -33.850017)
 SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.3, 28, 30.0, 53.0
 # The pylons follow Dorman Long's plan F938, the south pylon's side elevation (revised 1926), read off the scan at 5.12 px a
 # foot, reduced levels in feet above mean sea level turned to metres; its level lines fit that scale to 3 px from the datum to

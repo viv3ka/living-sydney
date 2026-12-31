@@ -18,7 +18,11 @@ def MODELS():
     # bake.py calls this with its own arguments: sys.argv[1] is the city's bake cache
     from cities.melbourne_com import council_models
     from cities.melbourne_landmarks import landmarks
-    return council_models(sys.argv[1]) + landmarks()
+    from cities.melbourne_bridges import bridges
+    return council_models(sys.argv[1]) + landmarks() + bridges()
+def deck_level(*a): from cities.melbourne_bridges import deck_level as f; return f(*a)
+def carried(p): from cities.melbourne_bridges import carried as f; return f(p)
+def approaches(): from cities.melbourne_bridges import approaches as f; return f()
 HAG = None
 # Route shapes come with the transit workstream's branch, which names the network in the city's definition and teaches
 # server/src/adapters/transit/_shapes.ts to write Melbourne's (from PTV's timetable, fetched there; no gtfs.zip in MISC: PTV's is a
@@ -193,8 +197,16 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # The high crossings' decks, laid along their lines from published clearances (cities/melbourne_landmarks.py)
 from cities.melbourne_landmarks import decks
 DECKS = decks()
+import cities.melbourne_federation_square as _square, cities.melbourne_federation_wharf as _wharf
+RAISED = _square.raised() + _wharf.raised()       # Federation Square's floor, over the railway, and the two levels of the river bank south of it
+CUT = _wharf.cut()                                 # the lower of them
+SEATED = tuple(n for n, *_ in _wharf.BARS)         # the venues whose tables they are
+SEATS = _wharf.seats()                             # the wharf bars' tables, which the model draws and people sit at
+# Overture has a machine-drawn building of 1,600 m2 on the open gravel between the Royal Exhibition Building and Melbourne Museum;
+# the council's 2023 survey and Vicmap's aerial show nothing there
+NOT_THERE = [(-37.80421, 144.97220)]
 # The councils' own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): ten open inventories read, named and given
 # heights in cities/melbourne_trees.py; their files join MISC so `inputs.py misc` fetches them into the cache. After them,
 # Vicmap's trees found from the air, and where that survey reaches (cities/vicmap_trees.py, fetched on its own)
-from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, FILES as _TREE_FILES
+from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, stands_in, FILES as _TREE_FILES
 MISC.update(_TREE_FILES)

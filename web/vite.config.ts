@@ -1,9 +1,10 @@
-import { defineConfig } from 'vite';
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageTable } from './src/engine/trait-table.ts';
 import { skyline } from './src/skyline.ts';
+import { parseLook } from './src/engine/car-look.ts';
 const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
 // The page is built for one city, the one CITY names (sydney when unset): its definition takes the place of
 // shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
@@ -16,7 +17,16 @@ const media = join(root, 'media', id);
 const drawing = join(root, 'skyline', id + '.svg');
 if (!existsSync(drawing)) throw new Error(`CITY=${id}: there is no web/skyline/${id}.svg for the loading screen to draw`);
 const chosen = join(shared, 'chosen.ts');
+const calendar = join(root, '../shared/nature/calendar'), birdsong = join(root, '../shared/nature/birdsong');
+const inCalendar = new Set<string>(existsSync(join(calendar, id + '.json')) ? JSON.parse(readFileSync(join(calendar, id + '.json'), 'utf8')).species.map((s: { species: string }) => s.species) : []);
+const songs: Record<string, { file: string }> = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(birdsong, 'songs.json'), 'utf8')) as Record<string, { file: string }>).filter(([k]) => inCalendar.has(k)));
+const carLook = join(root, 'src/engine/car-look.json');
 const traits = join(root, '../shared/nature/trees.json');
+const cityDefinition = (): Plugin => ({
+  name: 'city-definition',
+  enforce: 'pre',
+  load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+});
 export default defineConfig({
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
@@ -25,10 +35,23 @@ export default defineConfig({
   publicDir: join(root, 'static'),
   build: { outDir: join(root, '../dist', id), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': `http://localhost:${process.env.PORT || 8787}` } },
-  plugins: [{
-    name: 'city-definition',
+  // a build gives workers none of the page's plugins, and the tile worker reads the city's definition too
+  worker: { plugins: () => [cityDefinition()] },
+  plugins: [cityDefinition(), {
+    // the city's bird calendar (src/ui/calendar.ts), and no other city's; null for a city without one
+    name: 'city-calendar',
     enforce: 'pre',
-    load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+    load: (path) => (path.split('?')[0] === join(calendar, 'chosen.ts') ? (existsSync(join(calendar, id + '.json')) ? `export { default } from ${JSON.stringify(join(calendar, id + '.json'))};\n` : 'export default null;\n') : undefined),
+  }, {
+    // the songs of the birds in the city's calendar (src/live/birdsong.ts), served at birdsong/; none for a city without a calendar
+    name: 'city-birdsong',
+    enforce: 'pre',
+    load: (path) => (path.split('?')[0] === join(birdsong, 'songs.json') ? JSON.stringify(songs) : undefined),
+    generateBundle() { for (const s of Object.values(songs)) this.emitFile({ type: 'asset', fileName: 'birdsong/' + s.file, source: readFileSync(join(birdsong, 'clips', s.file)) }); },
+    configureServer(s) {
+      const files = new Set(Object.values(songs).map((x) => x.file));
+      s.middlewares.use('/birdsong', (req, res, next) => { const f = (req.url ?? '').split('?')[0].slice(1); if (files.has(f)) { res.setHeader('content-type', 'audio/mp4'); createReadStream(join(birdsong, 'clips', f)).pipe(res); } else next(); });
+    },
   }, {
     // the trait table without its citations, which the page never shows (src/engine/trait-table.ts)
     name: 'trait-table',
@@ -48,6 +71,19 @@ export default defineConfig({
     configureServer(s) {
       s.middlewares.use('/media', (req, res, next) => { const p = join(media, (req.url ?? '').split('?')[0]); if (p.startsWith(media) && existsSync(p) && statSync(p).isFile()) createReadStream(p).pipe(res); else next(); });
     },
+  }, {
+    // the car configurator (?cars, src/ui/car-fit.ts) saves what it made into the project, from this computer only
+    name: 'car-look',
+    configureServer(s) {
+      s.middlewares.use('/__car-look', (req, res) => {
+        const end = (code: number, text: string) => { res.statusCode = code; res.end(text); };
+        if (req.method !== 'POST' || !/^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '') || req.headers['sec-fetch-site'] !== 'same-origin') return end(403, 'Only a page on this computer can save.');
+        let body = ''; req.on('data', (d) => { body += d; if (body.length > 1e5) req.destroy(); });
+        req.on('end', () => { try { const look = parseLook(JSON.parse(body)); writeFileSync(carLook, JSON.stringify(look, null, 2) + '\n'); end(200, 'saved'); } catch (e) { end(400, (e as Error).message); } });
+      });
+    },
+    // the page that saved it shows it already: reloading would lose the camera and what can be undone
+    handleHotUpdate: ({ file }) => (file === carLook ? [] : undefined),
   }, {
     name: 'city-gz',
     configureServer(s) {

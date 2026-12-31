@@ -6,7 +6,14 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford')}
+from rules import C
+SHIFTS = getattr(C, 'WAY_SHIFTS', {})   # ways the city's rules move sideways from where the map has them
+def shifted(g, a, b, table):
+    """The line g with each vertex moved to the right of the line a -> b by what table gives for its place along that line."""
+    a, b = np.array(fwd(*a), float), np.array(fwd(*b), float); d = (b - a) / np.hypot(*(b - a)); c = shapely.get_coordinates(g)
+    k = np.interp((c - a) @ d, [s for s, _ in table], [m for _, m in table], left=0, right=0)
+    return shapely.LineString(c + np.outer(k, [d[1], -d[0]]))
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station', 'ford', 'underground')}
 # what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
 # walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
 FENCE = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail', 'city_wall')
@@ -89,6 +96,7 @@ for o in fp:
         c = shapely.get_coordinates(g)
         if not (inb(*c[0]) or inb(*c[-1])): continue
         g = to_local(g)
+        if o.id in SHIFTS: g = shifted(g, *SHIFTS[o.id])
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
         if fence: L['fence'].append((g, bar if bar in FENCE else ww, br, tn, ly))
         if not drawn: continue
@@ -102,7 +110,7 @@ for o in fp:
         continue
     if o.is_area():
         nat, mm, lu, b = t.get('natural'), t.get('man_made'), t.get('landuse'), t.get('building')
-        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b == 'train_station'
+        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b == 'train_station' or (b and t.get('location') == 'underground')
         cls = None
         for (k, v), c in AREA.items():
             if t.get(k) == v: cls = c; break
@@ -124,6 +132,7 @@ for o in fp:
         elif mm in ('pier', 'breakwater', 'quay'): L['pier'].append((g, mm, t.get('floating', '')))
         elif cls: L['area'].append((g, cls, t.get('name', ''), t.get('sport', '')))
         if b == 'train_station': L['station'].append((g, t.get('name', '')))   # a railway station's building, named or not (paths' rail joins)
+        if b and t.get('location') == 'underground': L['underground'].append(g)   # a building under the ground, which the bake does not raise (underground.py)
         if 'building:part' in t: L['part'].append((g, dict((x.k, x.v) for x in t)))
         elif b and 'name' in t: L['named_building'].append((g, t['name'], b, t.get('height', ''), t.get('wikidata', '')))
         if poi:

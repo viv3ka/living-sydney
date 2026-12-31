@@ -33,11 +33,34 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/sydney_cycle_ramp.py`): the course, piers and things at the landing from OpenStreetMap (ODbL), measures
   from Transport for NSW's published design map and fact sheet, proportions and colours read off its drawings and photographs.
   Its levels are not published; the file says how they were worked out
+- The Walsh Bay wharves (Pier One, 2/3, 4/5, 6/7 and 8/9), their shore sheds and piles are modelled by hand
+  (`tools/bake/cities/sydney_walsh_bay.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), the
+  aprons' edge from Overture Maps, ridges and monitors from NSW Spatial Services' orthophoto, the posts' spacing from Wikipedia,
+  and the rest read off photographs on Wikimedia Commons, which are named in that file and not reproduced. No heights are
+  published: they are estimates, scaled from the posts, and the file says how good each is
+- Old Government House and St Patrick's Cathedral, Parramatta, are modelled by hand (`tools/bake/cities/sydney_old_government_house.py`,
+  `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
+  orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
+  reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
   from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
   Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
+- Seven of Melbourne's bridges over the Yarra (Princes, Queens, Sandridge with its Travellers, Evan Walker, Seafarers, Webb and
+  Morell) are modelled by hand (`tools/bake/cities/melbourne_princes_bridge.py`, `melbourne_bridges.py`), and again only
+  measurements are taken: plans from OpenStreetMap (ODbL), top heights from the City of Melbourne's 2023 building footprints
+  (CC BY 4.0), published dimensions from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in
+  those files and not reproduced. The Travellers are likenesses of Nadim Karam's sculptures, not copies of their outlines.
+- Melbourne's Shrine of Remembrance, Government House, Parliament House and Royal Exhibition Building, and their neighbours
+  Melbourne Museum, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and the Old Treasury, Flinders
+  Street Station, the State Library, St Paul's Cathedral, Federation Square and Federation Wharf, are modelled by hand
+  (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
+  `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
+  `melbourne_station.py`, `melbourne_library.py`,
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,
@@ -115,6 +138,17 @@ What gives a tree its height or its name, where its council does not:
   **GRIN Taxonomy** (US National Plant Germplasm System, [doi:10.15468/ao14pp](https://doi.org/10.15468/ao14pp)), both
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only those three of GBIF's sources are read
 
+Benches, picnic tables and tables outside cafés, restaurants and bars (`tools/bake/seats.py`), in every city: ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). Where a venue is only tagged as having seats outside, the
+number of its tables and their places are estimates. The people sitting at them are simulated
+In the City of Melbourne the council's [Street furniture](https://data.melbourne.vic.gov.au/explore/dataset/street-furniture-including-bollards-bicycle-rails-bins-drinking-fountains-horse-/information/)
+(its seats and picnic settings) and [Cafés and restaurants, with seating capacity](https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/)
+(seats outdoors, 2025), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: seats become tables of four laid
+along each venue's walls, those with no room at street level are left out, and a seat's shape is judged from its description.
+In the City of Sydney the council's [Seats](https://data.cityofsydney.nsw.gov.au/datasets/25fe6ed6b4644ddc8216566f82f8887b)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) stand for the mapped benches beside them; which way each faces and what it
+looks like are OpenStreetMap's or an estimate
+
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places
@@ -131,6 +165,7 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 |---|---|
 | adsb.lol (aircraft, on the public site) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Contains information from [adsb.lol](https://adsb.lol), made available here under the Open Database License. The aircraft data this server makes from it, live and past, is a derived database offered under the same licence; `/api/license` on a running server says how to get it and what was changed, and `server/src/adapters/air/` is the code that changes it. A public server must set `AIRCRAFT_PROVIDER=adsb.lol`. |
 | adsb.fi (aircraft, on private copies) | Personal, non-commercial use, with citation and link. The default provider; never mix it into data offered under the ODbL. |
+| AussieGRASS (monthly pasture growth) | © The State of Queensland (Long Paddock / AussieGRASS), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by the website's footer and its [copyright statement](https://www.qld.gov.au/legal/copyright). A 2016 metadata guide still says "for single use only from requesting groups"; we read that as left over from supply on request, which Queensland has not confirmed (the reasoning is in the registry record). Only modelled figures are used, not the Bureau of Meteorology's observations beneath them. The daily FTP grids are offered "on application" and are not used. |
 | Open-Meteo (weather model) | CC BY 4.0, free tier is non-commercial |
 | Transport for NSW (trains, metro, light rail, buses, ferries, alerts; route shapes in the Sydney city package) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW. Needs a free key (`TFNSW_API_KEY`), which allows 5 requests a second and 60,000 a day. |
 | MBTA | MassDOT developers license; no use of MBTA marks or implied endorsement |
@@ -144,6 +179,17 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 - `shared/sea-normals/sydney.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
+- `shared/nature/calendar/<city>.json`: how many eBird records each bird has in each week of the year, 2006 to 2025, inside
+  the city's bounds, counted by the **Atlas of Living Australia** from **eBird Australia** (Cornell Lab of Ornithology, Atlas
+  resource dr2009, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Counts only; no records, places or
+  observers are kept. Credit eBird and the Atlas, as the drawer and the About panel do. Rebuild it with
+  `tools/nature/calendar/build.py`.
+- `shared/nature/birdsong/clips/*.m4a`: recordings of birds by contributors to **iNaturalist**, each under the licence its
+  recordist gave it, CC0 1.0, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `songs.json` beside them names each clip's recordist,
+  licence and observation, and the "Birds this week" panel shows them. Changed from the originals: cut to eight seconds or
+  less, background turned down, levelled. A clip made from a CC BY-SA recording is CC BY-SA 4.0 itself. NC and ND recordings
+  are never taken. Rebuild with `tools/nature/birdsong/build.py`.
 - `shared/nature/trees.json`: the tree trait table (form, leaf fall, flowering, autumn colour, height, bark and foliage for
   153 species and 81 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
   cell names its source and the place in it in the row's `src`; credit those sources with the table:

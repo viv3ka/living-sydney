@@ -14,6 +14,10 @@ Written on 4 December 2026 at the end of workstream C of `docs/MELBOURNE_PLAN.md
   Each tier becomes a prism from one to the other, a gable, hip or pyramid tier gets its roof, and a structure takes its name
   and the class its style follows from the Overture outline it overlaps most. The Arts Centre spire, one thin tier from 52 m
   to 159.5 m, is drawn as a cone. Bridges, jetties, platforms, tram stops, ramps and tunnels are left to OpenStreetMap.
+- **`tools/bake/cities/melbourne_bridges.py`**, with `melbourne_princes_bridge.py` and `bridge_parts.py`: seven bridges over the
+  Yarra. Their decks follow the models (`deck_level`, `carried`), and the roads that lead to them are raised to meet them
+  (`approaches`), because the ground as drawn, 31 m between points, dips behind each abutment. Spencer Street, Kings, Charles
+  Grimes, Swan Street and Hoddle bridges are still the bake's own.
 - **`tools/bake/cities/melbourne_landmarks.py`**: the West Gate and Bolte bridges. Their deck profiles become `DECKS` (a chain
   of 180 small circles along each carriageway), and the parts no footprint holds are modelled by hand: the West Gate's two
   102 m pylons with five backstays and seven forestays each, and the Bolte's two free-standing 140 m towers. The figures are
@@ -91,8 +95,36 @@ are named, and 22 joined to those. `fresh()` keeps lakes, reservoirs, wetlands, 
 None of the city's buildings needs a hand-built model: the council's tiers already give the MCG, Flinders Street Station, the
 Shrine, Eureka Tower, Australia 108 and the Royal Exhibition Building their shapes. Only the bridges' towers and the Arts
 Centre spire are built by hand, and they are small. Left for later, and not needed for a city that renders: a wheel for the
-Melbourne Star (now an Overture structure in white), the Exhibition Building's dome and Flinders Street's dome as curved
-forms, Southern Cross Station's wave roof, and the Webb Bridge.
+Melbourne Star (now an Overture structure in white), Southern Cross Station's wave roof, and the Webb Bridge.
+
+**Since then:** seen close to, the council's tiers are plain blocks, so the classical landmarks are being modelled by hand as
+Sydney's are, each in its own file from the parts in `cities/classical.py` (columns, pediments, balustrades, framed windows).
+So far: the Shrine of Remembrance (`melbourne_shrine.py`), Government House (`melbourne_government_house.py`), Parliament
+House (`melbourne_parliament.py`) and the Royal Exhibition Building (`melbourne_exhibition.py`). The buildings that fill the views of
+them follow: Melbourne Museum (`melbourne_museum.py`), St Patrick's Cathedral (`melbourne_cathedral.py`), and the Princess Theatre,
+the Hotel Windsor and the Old Treasury (`melbourne_spring_street.py`). Then Flinders Street Station (`melbourne_station.py`), with its
+platform roofs on posts so that trains show beneath them, and the State Library (`melbourne_library.py`). Across the road from the station, St Paul's Cathedral
+(`melbourne_st_pauls.py`) and Federation Square (`melbourne_federation_square.py`), which carries its own deck: the ground model has
+the railway's level there, 4 to 9 m, and the square's floor climbs from 10 m by Swanston Street to 16 m, with a
+wall 5 m high where its terrace ends above a sunken court. Its heights are the council's 2018 point cloud, read by
+`tools/dev/square_levels.py` into `cities/melbourne_federation_square_levels.json`. The bake's ground has a node every 31 m and cannot follow
+that, so the city's `RAISED` gives both what the ground is lifted to, hidden under the deck, and the floor itself, which paths, people,
+trees and lamps stand on. The council's 2023 survey still has the shed the Metro
+Tunnel's builders worked under at the square's corner (814434); the square replaces it with Town Hall station's entrance, whose shape is
+an estimate. A paint's colour is taken as linear light, so one read off a photograph must be made linear first or it comes out
+pale: `Paint(seen=1.4)` in `cities/painted.py` does it for
+a whole model, and the landmarks before the station use that; the station and the two after it give their colours already made linear.
+`HAND_BUILT` in `melbourne_com.py` lists the council structures they replace; add to it with every new model.
+The same deck carries Russell Street and a terrace that runs east over the railway to about 250 m from the square; the terrain model has
+only the tracks below, so the model draws the street there and leaves the tracks at their own level. `tools/dev/square_roofs.py` reads the
+buildings' outlines and the flat facets of their roofs out of the same survey, into `cities/melbourne_federation_square_roofs.json`. A `RAISED` entry
+whose floor is None only lifts nodes of the ground that lie under the survey.
+
+South of the square the river bank has two levels, and `melbourne_federation_wharf.py` draws both: Princes Walk at 10 to 5 m, and under its
+wall of vaults the wharf at 4 to 1 m. The ground model cannot hold a step like that, so the city names the lower one in `CUT`: the bake takes
+that ground, and the path ribbons on it, out of the near tiles (the far ones keep them), and `RAISED` gives the level people stand on. Pieces of kind
+'Ground' do not keep trees off, as a building's do. The oval building in the garden was mapped in 2026 and is in neither the 2018 survey nor the
+aerial, so its height and look are a guess.
 
 ## What was verified, and how
 

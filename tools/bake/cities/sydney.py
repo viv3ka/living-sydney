@@ -14,10 +14,16 @@ I3S = False
 def MODELS():
     # the Opera House, the Harbour Bridge and Luna Park's entrance, built from published dimensions, drawings and photographs:
     # no open 3D model of any of them exists
-    from cities.sydney_landmarks import all_landmarks
     # and the bridge's cycleway ramp at Milsons Point, with the viaduct it stands against
     from cities.sydney_cycle_ramp import cycle_ramp
-    return all_landmarks() + cycle_ramp()
+    # and the old town's sandstone, each from its footprint, the ground model, published measures and photographs
+    # (cities/heritage.py has what they share): OpenStreetMap gives these an outline and a height, and no more
+    import importlib
+    from cities.sydney_landmarks import all_landmarks
+    # and the modern city's landmarks, each built the same way from drawings, published measures and photographs
+    return all_landmarks() + cycle_ramp() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
+HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews'), ('walsh_bay', 'walsh_bay'), ('old_government_house', 'old_government_house'), ('st_patricks', 'st_patricks')]
+MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower')]
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
 # lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
 HAG = 'laz'
@@ -105,7 +111,7 @@ def style(hood, h, area, cls, sub, rnd):
     if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'concrete'
     return 'brick' if rnd < .45 else 'concrete' if rnd < .75 else 'modern'
 # tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
-# (10 to 14 are the Opera House's and the Harbour Bridge's; 15 to 17 are paint, a hand-built piece's own colour: cities/painted.py)
+# (10 to 14 are the Opera House's and the Harbour Bridge's; 15 to 18 are paint, a hand-built piece's own colour: cities/painted.py)
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
     (r'queen victoria building|sydney town hall|general post office|^customs house|st mary.s cathedral|st andrew.s cathedral|state library of new south wales|'
      r'art gallery of new south wales|australian museum|central station|sydney terminal|strand arcade|lands department|chief secretary|museum of sydney|'
@@ -123,8 +129,25 @@ TIDAL = {'Port Jackson', 'Sydney Harbour', 'Middle Harbour', 'North Harbour', 'P
 def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # Until LiDAR gives deck heights, the high harbour crossings: (lat, lon, radius m, deck metres above sea level), from published clearances
 DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearance
-         (-33.8690, 151.1858, 420, 31),   # Anzac Bridge, 27 m
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
+# the Anzac Bridge's deck follows its real profile, 31 m at mid-span falling to 28 m at the towers and on down to the
+# abutments, as a chain of small circles along its line (cities/sydney_anzac_bridge.py, which builds the towers and stays to it)
+# Ways moved from where OpenStreetMap has them: way -> (lon, lat) of a line's two ends and (metres along it from the first,
+# metres to the right of someone walking it) pairs; a vertex of the way moves sideways by the amount its place along the line
+# gives, none before the first pair or after the last (osm_extract.py).
+# The Harbour Bridge's cycleway, on its western edge. Bradfield's deck is 160 ft wide: a 57 ft roadway in the middle, a pair
+# of tracks each side of it (the eastern pair now two more lanes) and a 10 ft footway outside each, the cycleway the western
+# one. The map's roads, tracks and eastern footway fit that about one centre line (sydney_landmarks.py BRIDGE_S), and NSW
+# Spatial Services' centre lines put the tracks where the map does, 16.2 and 23.7 m west of the pylons' line; but the map
+# draws the cycleway 24.5 to 25.3 m west of it, 1.5 m from the outer track's middle and under its bed as the bake draws it,
+# where the footway's middle is 27.3 m west. The cycleway and the approach that carries it on to the south are moved out to
+# that, easing in from where each leaves the span. The line is the pylons' as the map has them, not the bridge's moved one.
+_SHB_CYCLEWAY = ((151.20930, -33.854548), (151.21212, -33.850035), [(-64, 0), (-14, -2.8), (11, -2.8), (552, -2.0), (585, -2.0), (638, 0)])
+WAY_SHIFTS = {142518156: _SHB_CYCLEWAY, 169914141: _SHB_CYCLEWAY}
+def _anzac_deck():
+    from cities.sydney_anzac_bridge import deck_profile
+    return deck_profile()
+DECKS += _anzac_deck()
 # The Harbour Bridge's northern approach, from the pylons past Milsons Point station, and the cycleway's ramp there: their
 # decks' heights, the two ways the model draws itself (the ramp and the stairs beside it), the lines on the cycle paths that lead
 # to it, and the new path on Alfred Street, built out where the street is drawn wider than it now is (cities/sydney_cycle_ramp.py)
@@ -132,6 +155,8 @@ def deck_level(way, cl, p, z, zg):
     from cities.sydney_cycle_ramp import deck_level as f
     return f(way, cl, p, z, zg)
 HAND_DRAWN = {1221288557, 153296507}
+# and the outside stairs and landings of Walsh Bay's sheds, which their model draws (cities/sydney_walsh_bay.py, STAIR_WAYS)
+HAND_DRAWN |= {1383471688, 1383471689, 1383471690, 1383471691, 1383471693, 1383471695, 1383471696, 1383471701, 1383471702, *range(1594573007, 1594573022)}
 OVER_ROAD = {1377140437, 1377140442, 1377140443, 994441027}
 _CENTRE, _CROSSING = [(.1, 2, 0)], [(2.4, 3, 0)]   # junctions.py's patterns: 2 a broken line, 3 two along a strip's edges
 PAINTED_WAYS = {**{w: _CENTRE for w in (1240421948, 1459444639, 1459444640, 1460031640, 1377140437, 994441027, 994441025)},

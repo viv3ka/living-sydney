@@ -297,7 +297,15 @@ checked. Each lettered workstream is one session's job, in its own worktree, cut
    twenty signature species, and the Atlas's weekly baseline, both divided by the week's share of all records; written by a
    script in `tools/nature/` and refreshed yearly (the Atlas part) and weekly (the iNaturalist part). A reading, "usually
    about this week", and a panel.
+   **Built for birds, 22 December 2026** (`tools/nature/calendar/build.py`, `shared/nature/calendar/`, the "Birds this
+   week" drawer): eBird alone, since survey archives mixed in put aviary finches and one moth's survey first. Still to come:
+   iNaturalist's part (flowering, calling, insects).
+   **Birdsong from the trees**, the same day (`web/src/live/birdsong.ts`, `tools/nature/birdsong/build.py`): when the view is
+   within about a kilometre and trees stand near its middle, birds call from them, drawn by how often each is reported that
+   week, bush birds only among many trees and owls only after dark. Recordings are iNaturalist's CC0, CC BY and CC BY-SA ones.
 2. First-of-season baselines for a named list of species, using the fifth record, not the first, and day-precise dates.
+   Day-precise means `startDayOfYear` equal to `endDayOfYear`: `datePrecision:DAY` drops 92% of Sydney's eBird records,
+   because the Atlas calls a checklist with a start and an end time a `DAY_RANGE`.
 3. The place tables (decision 7): species by suburb, council and protected area, cut down to counts by group, the commonest
    species and the number of threatened ones; records per cell as a measure of looking.
 4. Species cards for taxa recorded since 2016. Pictures only as Viveka decides (below); trust an image's own `license`
