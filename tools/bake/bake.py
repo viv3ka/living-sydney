@@ -13,7 +13,7 @@
     corridors.json                each walked corridor's and lift's place, and the places' opening_hours as the map gives them (paths.py),
                                   named in meta.json
 """
-import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools
+import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools, fine
 import numpy as np, shapely, mapbox_earcut as earcut
 from conform import tri, conform, split_line
 from shapely.geometry import box, Polygon, LineString
@@ -26,11 +26,11 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground
+import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
-Q = 16.0
+Q = fine.Q
 for d in 'gfbmlt': os.makedirs(f'{OUT}/{d}', exist_ok=True)
 MAT = {k: i for i, k in enumerate(['land', 'park', 'wood', 'grass', 'pitch', 'cemetery', 'golf', 'beach', 'wetland', 'rock', 'residential', 'commercial', 'industrial', 'campus', 'railyard', 'construction', 'parking', 'plaza', 'aerodrome', 'apron', 'pier', 'seawall', 'track', 'playground', 'scrub', 'reserve', 'pool', 'sidewalk', 'footpath', 'service', 'street', 'avenue', 'highway', 'runway', 'taxiway', 'rail', 'breakwater', 'water', 'deckside', 'busway', 'concourse', 'paint'])}
 t0 = time.time()
@@ -43,9 +43,29 @@ con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
-inland = [(g, n, td) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
+inland = [(g, n, td, w) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean)
 shapely.prepare(big_ocean)
+# rivers and streams: their banks from the city's survey where it has one and it agrees with the map, then rounded (banks.py)
+def river_banks():
+    rk = [i for i, w in enumerate(inland) if w[3] in banks.RIVER]
+    if not rk: return
+    items = [banks.ok(inland[i][0]) for i in rk]; was = banks.join(items); now = was; f = f'{GEO}/misc/banks.geojson'
+    if os.path.exists(f):
+        from shapely.geometry import shape
+        sv = banks.join([to_local(shape(x['geometry'])) for x in json.load(open(f))['features'] if x['geometry']])
+        dry = [r[0] for r in L['road'] if not r[3] and not r[4]] + [r[0] for r in L['rail'] if not r[2] and not r[3]]
+        dry += [to_local(shapely.from_wkb(bytes(r[0]))) for r in con.execute(f"select wkb from '{GEO}/overture/building.parquet'").fetchall()]
+        now = banks.follow(was, sv, STRtree(dry)); log('river banks from the survey: ground moved, m2', round(shapely.symmetric_difference(was, now).area), 'of', round(was.area))
+    other = shapely.union_all([banks.ok(g) for i, (g, *_) in enumerate(inland) if inland[i][3] not in banks.RIVER] + [g for g in ocean])
+    now = banks.round_banks(now, other)
+    if getattr(C, 'CUT', None): now = banks.hold(was, now, C.CUT)
+    new, slivers = banks.share(items, was, now)
+    for i, g in zip(rk, new): inland[i] = (g, *inland[i][1:])
+    grown = banks.cover([a[0] for a in L['area']], slivers)
+    for k, g in grown.items(): L['area'][k] = (g, *L['area'][k][1:])
+    log('river banks', len(items), 'sections, points', shapely.get_num_coordinates(was), '->', shapely.get_num_coordinates(now), 'areas grown to them', len(grown))
+river_banks(); inland = [w[:3] for w in inland if not w[0].is_empty]
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
@@ -59,7 +79,10 @@ dtm[pier_r & (dtm < 2.2)] = 2.6
 idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
 land10 = dtm[idx[0], idx[1]]
 land10 = ndimage.gaussian_filter(land10, 0.9)
-land10 = np.maximum(land10, 1.15)
+PITS = [(shapely.Polygon(np.column_stack(fwd(*np.array(ring_, 'f8').T))), level_) for ring_, level_ in getattr(C, 'PITS', [])]
+deep = rasterize([(g, 1) for g, _ in PITS], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if PITS else np.zeros_like(wet)
+floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
+land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
 HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
 for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
@@ -117,6 +140,7 @@ if getattr(C, 'TIDAL_JOINED', False):
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])
 # water the city's rules call fresh is never tidal; held water (a dammed basin) keeps its level
 W_ITEMS = [(p, (C.WATER_LEVELS[n] if n in C.WATER_LEVELS and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not C.fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
+if PITS: W_ITEMS = [(p, next((l for g, l in PITS if l is not None and p.area > 5000 and g.contains(p.representative_point())), lvl), tidal, n) for p, lvl, tidal, n in W_ITEMS]
 wt_geo = [w[0] for w in W_ITEMS]
 ocean_parts = [p for g in ocean for p in shapely.get_parts(g)]
 wt_tree, oc_tree, pier_tree = STRtree(wt_geo), STRtree(ocean_parts), STRtree(piers)
@@ -338,6 +362,8 @@ log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len
 # but no deck is laid for them here.
 WAY = {id(m[0]): m[-1][0] for m in L['road'] if isinstance(m[-1], tuple)}
 HAND_DRAWN = getattr(C, 'HAND_DRAWN', set()); OVER_ROAD = getattr(C, 'OVER_ROAD', set())
+# open ground a city's rules keep the bake's own trees off (cities/__init__.py CLEAR); none, and nothing here changes
+CLEAR = [g for g in (C.CLEAR() if hasattr(C, 'CLEAR') else []) if not g.is_empty]
 if hasattr(C, 'deck_level'):
     known = 0
     for (tag, i), pr in PROF.items():
@@ -544,6 +570,12 @@ def land_water(bx, simp=0):
     land = bx.difference(oc).difference(inl)
     if not simp and CUT is not None: land, pr = land.difference(CUT), pr.difference(CUT)
     return land, oc, inl, wt, pr
+def pit_floor(p):
+    """A metre under the lake in a pit (PITS) at each point, for its banks to reach; far above any bank elsewhere."""
+    z = np.full(len(p), 1e4)
+    for g, l in PITS:
+        if l is not None: z[shapely.contains_xy(g, p[:, 0], p[:, 1])] = l - 1
+    return z
 def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
     """Vertical faces along every shore edge that is not a tile edge."""
     x0, n0, x1, n1 = bx.bounds
@@ -557,7 +589,8 @@ def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
             k = np.where(~on)[0]
             if not len(k): continue
             a, b = c[k], c[k + 1]; za, zb = hf(a[:, 0], a[:, 1]), hf(b[:, 0], b[:, 1]); n = len(k); V = np.empty((4 * n, 4)); V[:, 3] = 0
-            V[0::4] = np.column_stack([a, za, 0 * za]); V[1::4] = np.column_stack([b, zb, 0 * zb]); V[2::4] = np.column_stack([a, za - depth, 0 * za]); V[3::4] = np.column_stack([b, zb - depth, 0 * zb])
+            fa, fb = np.minimum(za - depth, pit_floor(a)), np.minimum(zb - depth, pit_floor(b))
+            V[0::4] = np.column_stack([a, za, 0 * za]); V[1::4] = np.column_stack([b, zb, 0 * zb]); V[2::4] = np.column_stack([a, fa, 0 * za]); V[3::4] = np.column_stack([b, fb, 0 * zb])
             o = np.arange(n) * 4; mesh.add(V, np.tile([mat, 128, 0, 0], (4 * n, 1)), np.column_stack([o, o + 2, o + 1, o + 1, o + 2, o + 3]))
 def coarse(g):  # height function for the far LOD, sampled on 125 m nodes so neighbours agree
     return lambda x, n: height(x, n)
@@ -836,6 +869,7 @@ class BMesh:
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
+        if isinstance(tint, tuple): q = fine.pack(np.column_stack([v[:, 0] - ox, v[:, 2], -(v[:, 1] - on)]), v[:, 2] - base)      # finer than the rest of the city
         # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
         # and the building shader draws it flat (web/src/engine/buildings.ts)
         a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
@@ -1007,6 +1041,7 @@ def building_tile(tx, ty):
         T2 = Affine(2, 0, x0, 0, -2, n0 + TILE)
         kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
         kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 5) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][4]] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] < 2] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [AREAS[k][0] for k in ar_tree.query(bx, predicate='intersects') if AREAS[k][1] in ('aerodrome', 'pitch', 'apron')]
+        kill += [g for g in CLEAR if g.intersects(bx)]
         if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
         H = np.where(bm, 0, H); S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 34) & (S > 1.6)
         rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc], np.zeros(len(rr))])
@@ -1047,6 +1082,7 @@ def osm_trees(tx, ty, x0, n0, mask):
     bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1)
     kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
     kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 2) for k in rd_tree.query(bx, predicate='intersects') if WAY.get(id(ROADS[k][0])) in HAND_DRAWN] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
+    kill += [g for g in CLEAR if g.intersects(bx)]
     if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
     wide = area_classes(x0, n0, EDGE); ci = wide[EDGE:EDGE + 500, EDGE:EDGE + 500]
     dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0
@@ -1125,7 +1161,7 @@ if __name__ == '__main__':
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

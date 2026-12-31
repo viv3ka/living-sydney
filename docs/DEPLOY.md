@@ -136,7 +136,39 @@ To roll back to a commit from before this layout, move the city back first
 | Roll back | `git checkout <commit>` and push again |
 | Back up history | `docker run --rm -v living-sydney_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first; Melbourne's volume is `living-sydney_melbourne-data`) |
 | Allow more viewers | `MAX_CLIENTS=1500` in `.env.production`, then push. The default is 400, the largest audience measured. Past the cap a visitor still gets the city and waits for a live seat. |
-| Switch a source off | `DISABLE_ADAPTERS=^ioda$,^osm-` in `.env.production`, then push |
+| Switch a source off | `DISABLE_ADAPTERS=^ioda$,^osm-` in `.env.production`, then push. Its recorded history is still served |
+| Stop using a source, history and all | `WITHDRAW_SOURCES=tramtracker-web` in `.env.production`, then push: see below |
+
+### Withdrawing a source
+
+For when a publisher asks us to stop using its data. Nothing sets this but an operator: a source that is only down backs off, what
+it last gave stays until it expires, and it is asked again.
+
+1. Put its exact registry id in `WITHDRAW_SOURCES` in `.env.production` (several with commas between them; not patterns) and push.
+   `.env.production` serves every city, so this withdraws it from each. The log says `withdrawn: <id> is neither called nor served`,
+   or, for a misspelt id, that nothing was withdrawn.
+2. In Cloudflare, purge the cache (**Caching → Configuration → Purge Everything**). Playback blocks are cached there for up to a day.
+   The page asks for them at a new address once a source is withdrawn, but the old addresses would still answer.
+
+From then on the source is not called, and nothing stored of it is served: its live entities, its cache (which a restart would
+otherwise bring back), its vehicles in playback and in the timeline's counts, its events and readings, and any sentence that names
+it among its sources, even beside others. Other sources are untouched. The data stays on disk, unserved, until it ages out (48 hours
+for vehicles, 30 days for the rest); taking the id out of the setting and pushing brings back what is left.
+
+What it cannot reach: pages open since before the push keep the playback they have already loaded until they are reloaded; copies people have saved;
+backups of the history; and figures that mixed sources without naming them, such as the insight engine's running averages. An adapter
+that may have to be withdrawn must therefore keep its data out of those, and give its entities ids that begin with its own id, as
+`tramtracker-web` does: withdrawn, its trams go, and those of Transport Victoria's feed stay.
+
+To delete what is stored as well, a separate step that cannot be undone, stop the server and, with the setting still in place
+(for Melbourne; `app` for Sydney):
+
+```sh
+docker compose stop melbourne
+docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-web         # says what is there
+docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-web --yes   # deletes it
+docker compose up -d melbourne
+```
 
 Crashes restart by themselves, a stalled process is killed and restarted by its watchdog, sources back off and recover on their own, and slow
 sources are restored from disk so a restart neither blanks the city nor re-polls everyone.

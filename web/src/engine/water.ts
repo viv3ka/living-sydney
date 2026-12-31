@@ -1,17 +1,29 @@
 import * as THREE from 'three';
+import { flag } from './flags.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 
+const SKIP = flag<boolean>('waterSkip', false, 'noise for foam and whitecaps not read where the water shows none');
+const FAR = Math.max(0, Math.round(flag<number>('waterFar', 0, 'where a pixel covers this many metres of water or more, its waves are drawn from their longest swell alone; 0 for all of them everywhere')));
 const FRAG = COMMON_FRAG + /* glsl */ `
+#define WATER_SKIP ${SKIP ? 1 : 0}
+#define WATER_FAR ${FAR}
 varying vec3 vW; varying vec2 vL;
 uniform float uMode,uMaskLo,uInland; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
 
 // Surface slope from three drifting octaves of the shared noise.
 vec2 slope(vec2 p,float t){
   const float e=1./256.; vec2 w=uWind, s=vec2(0.);
+#if WATER_FAR>0
+  // the two shorter octaves fade out before WATER_FAR and are not read beyond it; their gradients are taken outside the branch
+  vec2 gx=dFdx(p), gy=dFdy(p); float near=1.-smoothstep(.7,1.,max(length(gx),length(gy))/float(WATER_FAR));
+  if(near>0.){ vec2 a=p*.011+w*t*1.1, ax=gx*.011, ay=gy*.011, b=p*.027-w.yx*t*.7+.37, bx=gx*.027, by=gy*.027; float a0=textureGrad(uNoise,a,ax,ay).r, b0=textureGrad(uNoise,b,bx,by).r;
+    s+=near*(vec2(textureGrad(uNoise,a+vec2(e,0.),ax,ay).r-a0,textureGrad(uNoise,a+vec2(0.,e),ax,ay).r-a0)*.9+vec2(textureGrad(uNoise,b+vec2(e,0.),bx,by).r-b0,textureGrad(uNoise,b+vec2(0.,e),bx,by).r-b0)*.6); }
+#else
   vec2 a=p*.011+w*t*1.1;        float a0=noise(a); s+=vec2(noise(a+vec2(e,0.))-a0,noise(a+vec2(0.,e))-a0)*.9;
   vec2 b=p*.027-w.yx*t*.7+.37;  float b0=noise(b); s+=vec2(noise(b+vec2(e,0.))-b0,noise(b+vec2(0.,e))-b0)*.6;
+#endif
   vec2 c=p*.0041+w*t*.5;        float c0=noise(c); s+=vec2(noise(c+vec2(e,0.))-c0,noise(c+vec2(0.,e))-c0)*1.4;
   return s*2.;
 }
@@ -43,6 +55,8 @@ float glints(vec2 p,float e,float some){
 #endif
 void main(){
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  // The sea is one sheet under the whole city. The bake keeps land 1.15 m above it but in a pit (cities/__init__.py, PITS), which is left dry
+  if(uInland<.5&&uHeightBox.z>1.&&texture(uHeight,(vW.xz-uHeightBox.xy)/uHeightBox.zw).r<1.) discard;
   vec3 V=normalize(cameraPosition-vW); float dist=distance(cameraPosition,vW), px=max(length(dFdx(vW)),length(dFdy(vW)));
 #ifdef RIVERS
   vec2 ra=riverAt(vW.xz); float rv=ra.x, deep=0.;
@@ -96,7 +110,11 @@ void main(){
 
   // sun: a broad glint and a field of sparkle; moon: a soft path
   vec3 Hv=normalize(V+uSunDir); float nh=max(dot(N,Hv),0.), day=smoothstep(-.02,.1,uSunDir.y)*(1.-uCloud*.8)*sh;
+#if WATER_FAR>0
+  vec2 sx=dFdx(vW.xz)*.23, sy=dFdy(vW.xz)*.23; float spark=0.; if(px<float(WATER_FAR)) spark=smoothstep(.56,.9,textureGrad(uNoise,vW.xz*.23+uWind*uTime*.045,sx,sy).r)*fade*(1.-smoothstep(.7,1.,px/float(WATER_FAR)));
+#else
   float spark=smoothstep(.56,.9,noise(vW.xz*.23+uWind*uTime*.045))*fade;
+#endif
   c+=uSunCol*(pow(nh,mix(90.,420.,fade))*.5+pow(nh,700.)*spark*5.)*day*(1.-.94*rv);
 #ifdef RIVERS
   if(rv>.004){
@@ -109,11 +127,21 @@ void main(){
 #endif
   c+=vec3(.5,.6,.85)*uMoon*pow(max(dot(N,normalize(V+uMoonDir)),0.),160.)*.4;
 
+#if WATER_SKIP==1
+  // as below, with the noise read only where what it is multiplied by is not zero
+  if(uInland<.5&&px<14.){
+    vec2 wx=dFdx(vW.xz), wy=dFdy(vW.xz); float foam=0., cap=0.;
+    if(sd<.035) foam=smoothstep(.035,0.,sd)*smoothstep(.42,.75,textureGrad(uNoise,vW.xz*.02+vec2(uTime*.01,sin(uTime*.4)*.02),wx*.02,wy*.02).r)*smoothstep(14.,2.,px);
+    if(px<8.) cap=smoothstep(.80-uWave*.16,.94-uWave*.1,textureGrad(uNoise,vW.xz*.016+uWind*uTime*.006,wx*.016,wy*.016).r*.6+textureGrad(uNoise,vW.xz*.06-uWind*uTime*.02,wx*.06,wy*.06).r*.4)*smoothstep(8.,1.,px)*uWave;
+    c+=(1.-rv)*(vec3(.8)*foam*.22+vec3(.75)*cap)*(uSunCol*.19+uSkyCol*.6);
+  }
+#else
   if(uInland<.5){
     float foam=smoothstep(.035,0.,sd)*smoothstep(.42,.75,noise(vW.xz*.02+vec2(uTime*.01,sin(uTime*.4)*.02)))*smoothstep(14.,2.,px);
     float cap=smoothstep(.80-uWave*.16,.94-uWave*.1,noise(vW.xz*.016+uWind*uTime*.006)*.6+noise(vW.xz*.06-uWind*uTime*.02)*.4)*smoothstep(8.,1.,px)*uWave;
     c+=(1.-rv)*(vec3(.8)*foam*.22+vec3(.75)*cap)*(uSunCol*.19+uSkyCol*.6);
   }
+#endif
   if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;

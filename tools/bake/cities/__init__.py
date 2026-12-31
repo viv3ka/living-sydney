@@ -11,7 +11,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   I3S             True if the city has an official I3S 3D model (fetch_i3s.py and i3s_split.py read it).
   MODELS          optional fn() -> [(name, kind, vertices, faces, style, tint)]: hand-built meshes of landmarks no open
                   model covers, vertices in the local frame. The bake treats them as part of the official model. A painted
-                  piece (tint 15 to 18) adds its own colour as a seventh item, (red, green, blue): cities/painted.py.
+                  piece (tint 15 to 21) adds its own colour as a seventh item, (red, green, blue): cities/painted.py.
   HAG             LiDAR height-above-ground source, or None: a USGS 3DEP name for fetch_hag.py, or 'laz' for classified point
                   clouds placed by hand in .geo/<id>/lidar (an ELVIS order), which lidar_hag.py turns into rasters. With
                   'laz' and no tiles there the city bakes as it would with None.
@@ -32,6 +32,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   PITCHED         styles whose small houses get a pitched roof; HIP: share of those roofs that are hipped.
   default_height  fn(area) -> height in metres of a building nothing else gives a height for.
   fresh           fn(name) -> True for water that is never tidal. WATER_LEVELS: {name: level} for held water.
+  fetch_banks     optional fn(path, (south, west, north, east)): writes a survey's river outlines, as polygons in GeoJSON, to path.
+                  A river's bank follows them where they lie within banks.REACH of OpenStreetMap's (banks.py).
   tidal           optional fn(name, OSM tidal tag) -> True for inland water that is really the sea (a harbour inside the coastline).
   TIDAL_JOINED    optional True: low inland water (shore under 2.2 m) joined to water already found tidal is tidal too, section
                   by section, for rivers whose tidal reaches OpenStreetMap maps unnamed. Water fresh() names stops it.
@@ -49,6 +51,9 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   ground inside to that level where they are lower. Those nodes are 31 m apart, so level keeps under the
                   deck all round each; floor(x, n) is the deck's own height, where paths, walkers, trees and lamps stand.
                   A floor of None only lifts the ground, where the terrain model lies under a better survey.
+  PITS            optional [([(lon, lat), ...], water level or None)]: ground that lies below the sea's level (a quarry). All other land is
+                  kept 1.15 m above it, since the app draws the sea under the whole city and leaves it out only where the ground is
+                  lower than that (web/src/engine/water.ts). The level is that of any lake there over half a hectare.
   CUT             optional [polygon]: ground taken out of the near tiles, in the local frame, because a model in MODELS draws it at
                   its own level (a wharf under a retaining wall). Give the same polygon a floor in RAISED, so people stand on it.
                   A model's pieces of kind 'Ground' are such surfaces: trees may stand on them, as they may not on a building.
@@ -57,6 +62,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   SEATED          optional names of the venues those tables are, as a council's census has them, for which no more are laid
   NOT_THERE       optional [(lat, lon)]: a point inside each building outline that is false (machine-drawn, with nothing standing
                   there in the city's own survey and aerials). The bake builds no Overture outline that holds one.
+  CLEAR           optional fn() -> [polygon in the local frame]: open ground a hand-built model stands on, where the bake
+                  plants none of its own trees (the city's own surveyed trees are kept). A city without it bakes as before.
   HAND_DRAWN      optional {way id}: decks a model in MODELS draws. The bake lays none for them, and keeps trees off them.
   PAINTED_WAYS    optional {way id: [(width, pattern, metres to its left)]}: lines painted along a path, in junctions.py's
                   patterns (a cycle path's centre line, a bicycle crossing).

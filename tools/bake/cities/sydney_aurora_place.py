@@ -80,6 +80,7 @@ import numpy as np
 from shapely.geometry import Polygon, LineString, box as rect
 from geo import fwd
 from cities.painted import Paint, PAINT, LIT, DARK, GLASS
+from cities.plan import rail
 from cities.sydney_landmarks import wind_outward, UP
 
 # ---- where it stands: OpenStreetMap nodes (lon, lat)
@@ -501,10 +502,8 @@ def sail(C, r):
         if side > 0: continue
         for k in range(1, len(run) - 1, 2):
             C['steel'].beam(np.array([*q[k], zb[k]]), np.array([*q[k], zt[k] - .4]), np.array([-nn[k][1], nn[k][0], 0.]), .18, .25)
-        for k in range(len(run) - 1):
-            for z in np.arange(ffl(45), 212, 3.72):
-                if z < min(zt[k], zt[k + 1]) - .5 and z > max(zb[k], zb[k + 1]) + .3:
-                    C['steel'].beam(np.array([*q[k], z]), np.array([*q[k + 1], z]), UP, .16, .25)
+        for z in np.arange(ffl(45), 212, 3.72):
+            transom(C['steel'], q, z, list((z < np.minimum(zt[:-1], zt[1:]) - .5) & (z > np.maximum(zb[:-1], zb[1:]) + .3)), .16, .25)
 
 
 def screens(C, r):
@@ -595,7 +594,7 @@ def apartments(C):
     T, B, U, D = (np.transpose(np.array(a), (1, 0, 2)) for a in (T, B, U, D))
     grid_solid(C['lid'], T, B); grid_solid(C['aglass'], U, D)
     for j in range(2, nv - 1, 3):
-        for i in range(nu - 1): C['rib'].beam(T[i, j] + UP * .06, T[i + 1, j] + UP * .06, np.array([0, 1., 0]), .2, .12)
+        rail(C['rib'], T[:, j] + UP * .06, np.array([0, 1., 0]), .2, .12)
     # its sail along the curved west face, as the tower's: from 99 m at the north end down to 79 m at the south
     run = next(q for q in runs(Z, lambda z: z == 'awest')); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R[run], axis=0), axis=1))]); s = L / L[-1]
     zt = A_SAIL[1] + (A_SAIL[0] - A_SAIL[1]) * (1 - np.clip(s, 0, 1) ** 1.8) ** .6
@@ -607,10 +606,17 @@ def apartments(C):
         q = pts + nn * .25 * side
         comb(C['steel'], q, nn, zb, zt, every=3 if side < 0 else 6, top=(.35, .4), post=(.22, .25))
         if side > 0: continue
-        for k in range(len(run) - 1):
-            for z in np.arange(affl(17), 100, 2.85):
-                if z < min(zt[k], zt[k + 1]) - .45:
-                    C['steel'].beam(np.array([*q[k], z]), np.array([*q[k + 1], z]), UP, .12, .2)
+        for z in np.arange(affl(17), 100, 2.85): transom(C['steel'], q, z, list(z < np.minimum(zt[:-1], zt[1:]) - .45), .12, .2)
+
+
+def transom(m, q, z, on, w, d):
+    """A level bar along the plan points q at height z, wherever `on` (one for each length between two points) says so."""
+    k = 0
+    while k < len(on):
+        j = k
+        while j < len(on) and on[j]: j += 1
+        if j > k: rail(m, np.column_stack([q[k:j + 1], np.full(j + 1 - k, z)]), UP, w, d)
+        k = j + 1
 
 
 def canopy(C):
@@ -623,7 +629,7 @@ def canopy(C):
     T, B = (np.transpose(np.array(a), (1, 0, 2)) for a in (T, B))
     grid_solid(C['canopy'], T, B)
     for j in range(0, nv, 2):                       # its glazing bars across
-        for i in range(nu - 1): C['steel'].beam(T[i, j] + UP * .04, T[i + 1, j] + UP * .04, np.array([0, 1., 0]), .08, .08)
+        rail(C['steel'], T[:, j] + UP * .04, np.array([0, 1., 0]), .08, .08)
 
 
 def aurora_place():

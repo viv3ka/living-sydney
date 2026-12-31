@@ -42,6 +42,15 @@ Sydney (`tools/bake/cities/sydney.py`):
   `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
   orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
   reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
+- The Mint, Macquarie Street, is modelled by hand (`tools/bake/cities/sydney_mint.py`), and again only measurements are taken: outlines from
+  OpenStreetMap (ODbL), roofs from NSW Spatial Services' orthophoto, ground from its elevation model, columns, openings and the 2004
+  buildings from FJMT's drawings as published on ArchDaily, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons
+  and the architects' own. All are named in that file and none is reproduced. No heights are published: the file says how good each is
+- The Brickpit Ring, Sydney Olympic Park, is modelled by hand (`tools/bake/cities/sydney_brickpit_ring.py`), and again only measurements are taken:
+  the ring and its bridges from OpenStreetMap, the deck, roofs and boxes from NSW Spatial Services' imagery, the pit from the State's ground
+  model, heights and colours from two photographs on Wikimedia Commons, "Homebush Bay Brick Pit.JPG" (J Bar, CC BY 3.0) and "Brickpit Ring Walk
+  Bicentenial Park (401739071).jpg" (aussiegall, CC BY 2.0), and the legs' slope from the architects' published section. No photograph or
+  drawing is copied.
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
@@ -58,8 +67,8 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
-  `melbourne_st_pauls.py`, `melbourne_federation_square.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
-  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs and Forum Melbourne's walls, tower, minarets and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
@@ -88,7 +97,7 @@ Sydney (`tools/bake/cities/sydney.py`):
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
-surveyed buildings (CC BY 4.0), Vicmap's ground and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+surveyed buildings (CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none
@@ -240,9 +249,12 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 ## Feeds whose terms are not stated or are unclear
 
 Included because they are openly published and this is a small non-commercial experiment. Any can be switched off with
-`DISABLE_ADAPTERS`, and we will remove one on request from its publisher.
+`DISABLE_ADAPTERS`, and we will remove one on request from its publisher (`WITHDRAW_SOURCES`, which also stops its stored data being served).
 
 - **IODA** (Georgia Tech): no data license found
+- **tramTRACKER** (Yarra Trams), the data behind its website, for the trams missing from Transport Victoria's open feed: no terms
+  found there; the terms of Yarra Trams' main website forbid redistribution without consent. Not affiliated with or endorsed by
+  Yarra Trams. `WITHDRAW_SOURCES=tramtracker-web` stops its use and withholds what is stored of it
 - **WHOI Robots4Whales**, **MWRA CSO and reservoir pages**: public pages with no stated data terms
 - **Passio GO** shuttle feeds: listed publicly on Transitland, no terms found
 - **TransitMatters** slow zones, **atis.info** (Logan ATIS), **Bluebikes** GBFS: public feeds, data terms not stated or not read

@@ -8,13 +8,15 @@ COPY package.json package-lock.json ./
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 # after the dependencies, so every city's image shares them
 ARG CITY=sydney
+# the commit a benchmark report names (web/src/engine/bench.ts); the build has no git to ask
+ARG COMMIT=
 COPY tsconfig.json ./
 COPY shared shared
 COPY registry registry
 COPY server server
 COPY tests tests
 COPY web web
-RUN CITY=$CITY npm run build && npm prune --omit=dev
+RUN CITY=$CITY COMMIT=$COMMIT npm run build && npm prune --omit=dev
 
 FROM node:22-slim
 ARG CITY=sydney

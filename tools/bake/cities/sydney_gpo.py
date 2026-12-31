@@ -81,6 +81,7 @@ from shapely.geometry import Polygon, Point, box as rect
 from shapely import union_all
 from geo import fwd
 from cities.painted import Paint, Wall, PAINT, LIT, DARK, GLASS
+from cities.plan import flight
 from cities.heritage import WINDOW, DOOR, SLATE, LEAD
 
 # ---- where it stands: the corners of OSM ways 282238525 and 448339172 together, (lon, lat)
@@ -304,8 +305,7 @@ def martin(C):
         c = (u0 + u1) / 2; w = (u1 - u0) / 2 - (.85 if kind != 'ent' else .9)
         W.box(C['glass'] if kind != 'ent' else C['door'], c - w, c + w, Z0, H['spring'] + (-.3 if kind != 'ent' else 2.0), -LOGGIA - .05, -LOGGIA + .16)
     # steps up from the pavement to the colonnade
-    for k, (dz, dd) in enumerate(((.4, .45), (.8, .9), (1.2, 1.35))):
-        W.box(C['glight'], 1.5, L - 1.5, ZB + .1 * k, Z0 - dz, -.05, dd)
+    flight(C['glight'], W.P(1.5, 0, 0), W.U * (L - 3), -W.N * .45, ZB, Z0 - .4, .4, 3, to=lambda q: warp([(0, 0, np.column_stack([q, q[:, 0] * 0]), 0, 0, 0, 0)])[0][2][:, :2])
     central(C, W, bays)
     attic_martin(C, W, bays)
 

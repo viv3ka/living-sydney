@@ -14,6 +14,16 @@ export const holdMs = (intervalMs: number) => Math.min(Math.max(48 * intervalMs,
 /** Whether an entity is still where it was once the server has been away. */
 const staysPut = (e: Entity) => !MOVING.has(e.kind) && e.kind !== 'satellite' && !e.speed;
 
+/**
+ * A copy that owns its strings. A title cut out of a downloaded feed can share the whole download's memory, so whatever is
+ * kept of an answer for the next start would hold every byte of it. The copy goes through JSON, the form it is saved in anyway.
+ */
+const own = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+/** Whether a poll failed because the connection did: it could not be made, was dropped, or timed out. An answer that says no is
+ *  not that, even where an adapter words it as an error of its own (TomTom's over-quota 429). */
+const dropped = (e: any) => e?.name === 'TimeoutError' || (e instanceof TypeError && /^(fetch failed|terminated)$/.test(e.message));
+
 /** Owns the life of one adapter: schedule, backoff, health. Nothing here may throw outward. */
 export class Runner {
   private abort = new AbortController();
@@ -39,11 +49,11 @@ export class Runner {
     const note = (t?: number) => { if (t && t <= Date.now() + 60e3 && t > (this.health.newestObservation ?? 0)) this.health.newestObservation = t; };
     this.ctx = {
       json: (u, o) => this.http.json(u, o), text: (u, o) => this.http.text(u, o), buffer: (u, o) => this.http.buffer(u, o),
-      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEntities(id, s, l); this.keep.ent[s] = this.slow ? l : l.filter(staysPut); },
+      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); if (this.slow) this.keep.ent[s] = l = own(l); else this.keep.ent[s] = own(l.filter(staysPut)); store.setEntities(id, s, l); },
       upsertEntities: (l) => { for (const e of l) { note(e.t); store.putEntity(e); } },
-      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEvents(id, s, l); this.keep.ev[s] = l; },
+      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); this.keep.ev[s] = l = own(l); store.setEvents(id, s, l); },
       upsertEvents: (l) => { for (const e of l) { note(e.t); store.putEvent(e); } },
-      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = { key, value, t, source: id, basis }; store.setEnv(r); this.keep.env[key] = r; },
+      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = own({ key, value, t, source: id, basis }); store.setEnv(r); this.keep.env[key] = r; },
       getEnv: (k) => store.envs.get(k),
       cacheGet: (k) => this.cacheGet(k), cacheSet: (k, v, ttl) => { this.lent.delete(k); db?.kvSet(id + ':' + k, v, ttl); },
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
@@ -111,7 +121,9 @@ export class Runner {
       h.state = h.lastSuccess && Date.now() - h.lastSuccess < this.staleAfter ? 'stale' : 'error';
       // start from at most a minute so a slow daily source recovers from a blip long before tomorrow
       const base = Math.min(Math.min(Math.max(a.intervalMs, 5000), 60e3) * 2 ** Math.min(h.failures, 8), Math.max(Math.min(a.intervalMs, 3 * 3600e3), 15 * 60e3));
-      wait = Math.max(base * (0.8 + Math.random() * 0.4), e instanceof HttpError ? (e.retryAfterMs ?? 0) : 0);
+      // a connection that failed once usually works the next time, and after a restart there may be nothing to show until it does
+      const soon = h.failures === 1 && dropped(e) ? Math.min(base, 15e3) : base;
+      wait = Math.max(soon * (0.8 + Math.random() * 0.4), e instanceof HttpError ? (e.retryAfterMs ?? 0) : 0);
       if (!this.abort.signal.aborted && (h.failures & (h.failures - 1)) === 0) console.warn(`[${a.id}] ${h.error} (failure ${h.failures}, retry in ${Math.round(wait / 1000)}s)`);
     }
     h.latencyMs = Math.round(this.http.lastLatency) || undefined;

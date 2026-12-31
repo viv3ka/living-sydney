@@ -1,3 +1,11 @@
+/** The tint of clear glass (tools/bake/cities/painted.py CLEAR): panes you see through, which buildings.ts draws over the solid city. */
+export const CLEAR = 19;
+/** A building tile's triangles as [solid, clear], or null when it has no clear glass, as nearly every tile has none. a: style,
+ *  chance, height, tint for each vertex; a piece carries one tint, so a triangle's first corner tells. */
+export function splitClear<T extends Uint16Array | Uint32Array>(a: Uint8Array, idx: T): [T, T] | null {
+  let any = false; for (let i = 3; i < a.length && !any; i += 4) any = a[i] === CLEAR;
+  if (!any) return null; const of = (clear: boolean) => idx.filter((_, i, all) => (a[all[i - (i % 3)] * 4 + 3] === CLEAR) === clear) as T; return [of(false), of(true)];
+}
 /** The storeys behind a hand-built tower's glass, so its lights at night keep to rooms and floors. Each tower's glass has a colour
  *  of its own (tools/bake/cities/sydney_<name>.py), which is how the shader knows it: [floor to floor, the height above the sea of
  *  one floor line, a window's width], in metres. Where a model draws each storey's glass as a strip of its own, the line is one no

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { flag } from './flags.ts';
 import { CITY, type PoolBasin, type PoolSite } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Engine } from './engine.ts';
@@ -15,6 +16,7 @@ import type { Engine } from './engine.ts';
  * moving sheet of sea: swell crosses it, breaks on the rock, and when tide and wave together stand above the kerb, runs on
  * into the pool. Farther off, the bake's painted pool stands in.
  */
+const STAGED = flag('poolStaged', true, 'a pool built a few milliseconds a frame when the eye first comes near, not in one frame');
 const SLOTS = 6, N = 320, NEAR = 4500, MAXB = 3, REACH = 44, SHEET = 170;
 type P2 = [number, number];
 /** four numbers a texel: metres to the water's edge (negative in it); to the edge of the ground cut away (negative within); the
@@ -242,12 +244,17 @@ export class Pools {
   private solidMat = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: VERT, fragmentShader: SOLID, side: THREE.DoubleSide }); private on: Site[] = [];
   constructor(private en: Engine) {}
 
+  /** the pool being built (poolStaged) */ private making: Generator<void, void> | null = null;
   update() {
     if (!this.sites.length || !this.en.city.heightData) return; const c = this.en.rig.cam.position;
+    // no site near and none drawn, which is most frames: nothing to choose
+    if (!this.on.length && !this.making) { let any = false; for (const s of this.sites) if (Math.hypot(s.x - c.x, s.z - c.z, c.y) < NEAR) { any = true; break; } if (!any) return; }
     const near = this.sites.map((s) => ({ s, d: Math.hypot(s.x - c.x, s.z - c.z, c.y) })).filter((q) => q.d < NEAR && this.fits(q.s)).sort((a, b) => a.d - b.d).slice(0, SLOTS).map((q) => q.s);
     if (near.length === this.on.length && near.every((s) => this.on.includes(s))) return;
     // one new site a frame, so that flying up the coast does not stall
-    const fresh = near.find((s) => !s.built); if (fresh) this.build(fresh);
+    const fresh = near.find((s) => !s.built); if (fresh && !STAGED) for (const _ of this.build(fresh));
+    // and that one a few milliseconds a frame until it is done: an ocean bath takes a quarter of a second. Till then the bake's painted pool stands in, as it does farther off
+    if (STAGED && (this.making || fresh)) { this.making ??= this.build(fresh!); const end = performance.now() + 3; while (performance.now() < end) if (this.making.next().done) { this.making = null; break; } if (this.making && near.filter((s) => s.built).length === this.on.length && this.on.every((s) => near.includes(s))) return; }
     const show = near.filter((s) => s.built); for (const s of this.on) if (!show.includes(s)) for (const o of s.built!.all) o.visible = false;
     const px = padTex.image.data as Uint16Array; show.forEach((s, i) => { const b = s.built!; b.slot = i; px.set(b.field, i * 4 * N * N); padUniforms.uPadBox.value[i].copy(b.box); padUniforms.uPadTop.value[i] = s.deck; for (const o of b.all) { const u = (o.material as THREE.ShaderMaterial).uniforms; if (u.uSlot) u.uSlot.value = i; o.visible = true; } });
     padUniforms.uPadN.value = show.length; padTex.needsUpdate = true; this.on = show; this.en.sDirty = true;
@@ -255,21 +262,22 @@ export class Pools {
 
   /** The bake's coarser ground, drawn far off and while the finer loads, stands at other heights: no wall would meet it. */
   private fits(s: Site) { const q = s.r + s.pad; return [-q, q].every((x) => [-q, q].every((z) => this.en.city.fine(s.x + x, s.z + z))); }
-  private build(s: Site) {
+  private *build(s: Site): Generator<void, void> {
     const wild = !!s.ocean, size = 2 * (s.r + s.pad + (wild ? REACH : 1.5)), x0 = s.x - size / 2, z0 = s.z - size / 2, step = size / N, f = new Float32Array(N * N), m = new Float32Array(N * N), h = new Float32Array(N * N).fill(-9), open = new Float32Array(N * N), D = s.deck, seats = s.stand ? local(s.stand) : null, ground = (x: number, z: number) => this.en.city.height(x, z), P = (i: number, j: number): P2 => [x0 + (i + 0.5) * step, z0 + (j + 0.5) * step];
     // with sea all round, the swell comes from the east
     let sea = wild ? this.en.city.seaward(s.x, s.z) : null; if (wild && (!sea || (!sea[0] && !sea[1]))) sea = [1, 0];
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [x, z] = P(i, j); let d = Infinity; for (const r of s.rings) d = Math.min(d, ringDistance(r, x, z)); if (seats) d = Math.min(d, Math.max(0.6, ringDistance(seats, x, z) + s.pad - 2.4)); f[j * N + i] = d; m[j * N + i] = d - s.pad; }
-    const land = wild ? this.en.city.landMask(x0, z0, step, N) : null; if (land && sea) this.reef(s, sea, land, step, P, f, m, h, open);
+    for (let j = 0; j < N; j++, yield) for (let i = 0; i < N; i++) { const [x, z] = P(i, j); let d = Infinity; for (const r of s.rings) d = Math.min(d, ringDistance(r, x, z)); if (seats) d = Math.min(d, Math.max(0.6, ringDistance(seats, x, z) + s.pad - 2.4)); f[j * N + i] = d; m[j * N + i] = d - s.pad; }
+    const land = wild ? this.en.city.landMask(x0, z0, step, N) : null; yield; if (land && sea) yield* this.reef(s, sea, land, step, P, f, m, h, open);
     else for (let o = 0; o < N * N; o++) if (f[o] < -0.45) h[o] = Math.max(0, s.rings.findIndex((r) => ringDistance(r, ...P(o % N, Math.floor(o / N))) < 0));
     const field = new Uint16Array(4 * N * N), H = THREE.DataUtils.toHalfFloat; for (let o = 0; o < N * N; o++) { field[o * 4] = H(f[o]); field[o * 4 + 1] = H(m[o]); field[o * 4 + 2] = H(h[o]); field[o * 4 + 3] = H(open[o]); }
-    const g = new Solid(), cutEdge = this.trace(m, 0, P), deckEdge = wild ? this.trace(f, s.pad, P) : cutEdge, face = s.basins[0].floor === 'white' ? WHITE : CONC;
+    const g = new Solid(), cutEdge = yield* this.trace(m, 0, P), deckEdge = wild ? yield* this.trace(f, s.pad, P) : cutEdge, face = s.basins[0].floor === 'white' ? WHITE : CONC;
     // the kerb stands in the rock; a pool inland has walls up to the ground it was cut from, or down below it
     if (wild) for (const run of deckEdge) for (let i = 0; i < run.length; i++) { const a = run[i], b = run[(i + 1) % run.length]; g.quad([a[0], -3.2, a[1]], [b[0], -3.2, b[1]], [b[0], D, b[1]], [a[0], D, a[1]], face); }
     else for (const run of cutEdge) for (let i = 0; i < run.length; i++) { const a = run[i], b = run[(i + 1) % run.length], ha = ground(...a), hb = ground(...b), up = (ha + hb) / 2 > D; g.quad([a[0], up ? D - 0.05 : Math.min(ha, 1) - 2.5, a[1]], [b[0], up ? D - 0.05 : Math.min(hb, 1) - 2.5, b[1]], [b[0], up ? hb + 0.35 : D, b[1]], [a[0], up ? ha + 0.35 : D, a[1]], up ? BRICK : face); }
     // where the coast itself crosses the cut, the rock falls faster than the ground: close the gap between them
     if (land) for (const run of cutEdge) for (let i = 0; i < run.length; i++) { const a = run[i], b = run[(i + 1) % run.length], on = (p: P2) => { const u = Math.floor((p[0] - x0) / step), v = Math.floor((p[1] - z0) / step); for (let q = -2; q <= 2; q++) for (let w = -2; w <= 2; w++) if (land[Math.min(N - 1, Math.max(0, v + q)) * N + Math.min(N - 1, Math.max(0, u + w))]) return true; return false; }; if (on(a) || on(b)) g.quad([a[0], -3.2, a[1]], [b[0], -3.2, b[1]], [b[0], ground(...b) + 0.05, b[1]], [a[0], ground(...a) + 0.05, a[1]], ROCK); }
-    if (s.rail) this.rail(g, s, deckEdge, sea, D);
+    yield; if (s.rail) this.rail(g, s, deckEdge, sea, D);
+    yield;
     s.basins.forEach((b, i) => this.fittings(g, b, s.rings[i], D));
     if (s.stand) this.stand(g, local(s.stand), D);
     if (s.boardwalk) this.boardwalk(g, s.rings[0], sea, D);
@@ -282,20 +290,20 @@ export class Pools {
     const water = w.mesh(mat, at, size); water.renderOrder = 5;
     const all = [water, solid]; this.en.casters.push(solid);
     if (wild) {
-      const rock = this.grid(N, (i, j) => { const [x, z] = P(i, j); return [x, h[j * N + i], z]; }, (o) => m[o] < 0.7 && h[o] > -2.6 && f[o] > s.pad - 1.2, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: VERT, fragmentShader: REEF, side: THREE.DoubleSide }), at, size); rock.renderOrder = 6; this.en.casters.push(rock);
-      const surf = this.grid(SHEET, (i, j) => [x0 + ((i + 0.5) / SHEET) * size, 0, z0 + ((j + 0.5) / SHEET) * size], () => true, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false }), at, size); surf.renderOrder = 10; all.push(rock, surf);
+      const rock = yield* this.grid(N, (i, j) => { const [x, z] = P(i, j); return [x, h[j * N + i], z]; }, (o) => m[o] < 0.7 && h[o] > -2.6 && f[o] > s.pad - 1.2, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: VERT, fragmentShader: REEF, side: THREE.DoubleSide }), at, size); rock.renderOrder = 6; this.en.casters.push(rock);
+      const surf = yield* this.grid(SHEET, (i, j) => [x0 + ((i + 0.5) / SHEET) * size, 0, z0 + ((j + 0.5) / SHEET) * size], () => true, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false }), at, size); surf.renderOrder = 10; all.push(rock, surf);
     }
     this.en.scene.add(...all); s.built = { water, solid, all, field, box: new THREE.Vector4(x0, z0, size, s.pad), slot: 0 };
   }
 
   /** The rock round an ocean bath. To seaward it lies mostly under the lowest tide, ledges and boulders standing out of it, and
    *  sinks away over some thirty metres; to landward it climbs to the ground the bake drew. */
-  private reef(s: Site, sea: P2, land: Uint8Array, step: number, P: (i: number, j: number) => P2, f: Float32Array, m: Float32Array, h: Float32Array, open: Float32Array) {
+  private *reef(s: Site, sea: P2, land: Uint8Array, step: number, P: (i: number, j: number) => P2, f: Float32Array, m: Float32Array, h: Float32Array, open: Float32Array): Generator<void, void> {
     const D = s.deck, S = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, bank = s.bank ?? 7;
     // how much of the ground about is land, over some five metres: the coast as a slope, not a step
-    let L = Float32Array.from(land); const w = Math.max(1, Math.round(2.6 / step)); for (let pass = 0; pass < 2; pass++) for (const [di, dj] of [[1, 0], [0, 1]]) { const q = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let t = 0, n = 0; for (let e = -w; e <= w; e++) { const a = i + e * di, b = j + e * dj; if (a < 0 || b < 0 || a >= N || b >= N) continue; t += L[b * N + a]; n++; } q[j * N + i] = t / n; } L = q; }
+    let L = Float32Array.from(land); const w = Math.max(1, Math.round(2.6 / step)); for (let pass = 0; pass < 2; pass++) for (const [di, dj] of [[1, 0], [0, 1]]) { const q = new Float32Array(N * N); for (let j = 0; j < N; j++, yield) for (let i = 0; i < N; i++) { let t = 0, n = 0; for (let e = -w; e <= w; e++) { const a = i + e * di, b = j + e * dj; if (a < 0 || b < 0 || a >= N || b >= N) continue; t += L[b * N + a]; n++; } q[j * N + i] = t / n; } L = q; }
     const stones = this.stones(s, sea);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++, yield) for (let i = 0; i < N; i++) {
       const o = j * N + i, [x, z] = P(i, j), gx = f[j * N + Math.min(N - 1, i + 4)] - f[j * N + Math.max(0, i - 4)], gz = f[Math.min(N - 1, j + 4) * N + i] - f[Math.max(0, j - 4) * N + i], l = Math.hypot(gx, gz) || 1, dir = S(-0.35, 0.35, (gx * sea[0] + gz * sea[1]) / l), k = Math.max(dir, 1 - S(0.15, 0.6, L[o])), e = Math.max(0, f[o] - s.pad);
       const u = x * 0.8 + z * 0.6, v = -x * 0.6 + z * 0.8, cut = bank + 3 * rough(u / 7, v / 7) + (REACH - 14 - bank) * k + 6 * (rough(u / 11 + 5, v / 11) - 0.5) * k; m[o] = f[o] - s.pad - cut;
       let rel = (rough(u / 9, v / 6) - 0.5) * 1.1 + (rough(u / 3.4, v / 2.6) - 0.5) * 0.5 + (rough(u / 1.1, v / 1.3) - 0.5) * 0.22; rel += Math.max(0, rough(u / 12 + 9, v / 8 + 4) - 0.62) * 7;
@@ -318,17 +326,17 @@ export class Pools {
     return out;
   }
   /** A square grid of points, with the cells kept whose corners all pass. */
-  private grid(n: number, at: (i: number, j: number) => number[], keep: (o: number) => boolean, mat: THREE.Material, mid: THREE.Vector3, r: number) {
+  private *grid(n: number, at: (i: number, j: number) => number[], keep: (o: number) => boolean, mat: THREE.Material, mid: THREE.Vector3, r: number): Generator<void, THREE.Mesh<THREE.BufferGeometry, THREE.Material>> {
     const id = new Int32Array(n * n).fill(-1), p: number[] = [], ix: number[] = [], v = (i: number, j: number) => { const o = j * n + i; if (id[o] < 0) { id[o] = p.length / 4; const q = at(i, j); p.push(q[0], q[1], q[2], 0); } return id[o]; };
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const o = j * n + i; if (!keep(o) || !keep(o + 1) || !keep(o + n) || !keep(o + n + 1)) continue; const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1); ix.push(a, d, b, b, d, c); }
+    for (let j = 0; j < n - 1; j++, yield) for (let i = 0; i < n - 1; i++) { const o = j * n + i; if (!keep(o) || !keep(o + 1) || !keep(o + n) || !keep(o + n + 1)) continue; const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1); ix.push(a, d, b, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('pos4', new THREE.Float32BufferAttribute(p, 4)); g.setAttribute('tone', new THREE.Float32BufferAttribute(new Float32Array(p.length), 4)); g.setIndex(new THREE.Uint32BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(mid, r);
     const o = new THREE.Mesh(g, mat); o.matrixAutoUpdate = false; o.visible = false; return o;
   }
 
   /** The closed lines where a field crosses a level, with less of it on one side all the way round (marching squares). */
-  private trace(f: Float32Array, level: number, P: (i: number, j: number) => P2): P2[][] {
+  private *trace(f: Float32Array, level: number, P: (i: number, j: number) => P2): Generator<void, P2[][]> {
     const next = new Map<string, string>(), at = new Map<string, P2>(), key = (e: number, i: number, j: number) => `${e}:${i}:${j}`;
-    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    for (let j = 0; j < N - 1; j++, yield) for (let i = 0; i < N - 1; i++) {
       const o = j * N + i, v = [f[o] - level, f[o + 1] - level, f[o + N + 1] - level, f[o + N] - level], n = v.filter((q) => q < 0).length; if (!n || n === 4) continue;
       const c: P2[] = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], ks = [key(0, i, j), key(1, i + 1, j), key(0, i, j + 1), key(1, i, j)];
       // each crossing from inside to out begins a stretch that ends at the next crossing back in, going round the cell

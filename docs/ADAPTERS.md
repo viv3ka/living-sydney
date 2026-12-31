@@ -23,7 +23,8 @@ and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `cityTime`
 - `t` is the provider's timestamp, not the fetch time (unless the provider gives none).
 - Set `basis` truthfully: observed / estimated / scheduled / historical / simulated.
   A published crime report is `historical`. A concert listing is `scheduled`.
-- IDs are stable across polls: `${sourceId}:${nativeId}`.
+- IDs are stable across polls: `${sourceId}:${nativeId}`. The prefix is all that recorded frames keep of a vehicle's origin, and
+  what `WITHDRAW_SOURCES` goes by (`docs/DEPLOY.md`).
 - Be a polite client: poll no faster than the data changes or the limits allow. Fetchers do conditional requests for you.
 - Use documented or clearly public endpoints, within their terms. No scraping behind logins, no key extraction, no bot-wall
   evasion, no spoofed browser identities. If terms prohibit it, record it as `restricted` and move on.

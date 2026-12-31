@@ -1,0 +1,53 @@
+{
+ "responseObject": [
+  {
+   "InternalRouteNo": 1,
+   "RouteNo": "1",
+   "HeadBoardRouteNo": "1",
+   "VehicleNo": 9001,
+   "Destination": "Sth Melb Beach",
+   "IsLowFloorTram": false,
+   "AirConditioned": true,
+   "PredictedArrivalDateTime": "/Date(1798681908000+1100)/",
+   "TramClass": "B2",
+   "Latitude": -37.7952,
+   "Longitude": 144.9679,
+   "OccupancyLevel": "MANY_SEATS_AVAILABLE",
+   "AVMTimestamp": "2026-12-31T12:47:44.563"
+  },
+  {
+   "InternalRouteNo": 1,
+   "RouteNo": "1",
+   "HeadBoardRouteNo": "1",
+   "VehicleNo": 9002,
+   "Destination": "Sth Melb Beach",
+   "IsLowFloorTram": false,
+   "AirConditioned": true,
+   "PredictedArrivalDateTime": "/Date(1798683420000+1100)/",
+   "TramClass": "Z3",
+   "Latitude": 0,
+   "Longitude": 0,
+   "OccupancyLevel": "NO_DATA_AVAILABLE",
+   "AVMTimestamp": "2026-12-31T12:47:07.983"
+  },
+  {
+   "InternalRouteNo": 1,
+   "RouteNo": "1",
+   "HeadBoardRouteNo": "1",
+   "VehicleNo": 0,
+   "Destination": "Sth Melb Beach",
+   "IsLowFloorTram": false,
+   "AirConditioned": true,
+   "PredictedArrivalDateTime": "/Date(1798684020000+1100)/",
+   "TramClass": "",
+   "Latitude": 0,
+   "Longitude": 0,
+   "OccupancyLevel": "NO_DATA_AVAILABLE",
+   "AVMTimestamp": null
+  }
+ ],
+ "hasError": false,
+ "hasResponse": true,
+ "errorMessage": null,
+ "webMethodCalled": "GetNextPredictedRoutesCollection"
+}

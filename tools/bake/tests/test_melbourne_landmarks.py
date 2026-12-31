@@ -1,7 +1,7 @@
 """Melbourne's hand-built classical landmarks (tools/bake/cities/melbourne_shrine.py, melbourne_government_house.py,
 melbourne_parliament.py, melbourne_exhibition.py) and the neighbours round them (melbourne_museum.py,
 melbourne_cathedral.py, melbourne_spring_street.py), Flinders Street Station, the State Library, St Paul's Cathedral and
-Federation Square: closed,
+Federation Square, the Arts Centre and Forum Melbourne: closed,
 wound outward, where the council's survey puts them, and light enough to draw. Needs the bake's Python, with CITY=melbourne,
 and is skipped by one without its libraries:
   CITY=melbourne .geo/venv/bin/python -m unittest discover -s tools/bake/tests -p 'test_melbourne_landmarks.py'"""
@@ -27,6 +27,8 @@ try:
     from cities.melbourne_st_pauls import st_pauls
     from cities.melbourne_federation_square import federation_square
     import cities.melbourne_federation_wharf as W
+    import cities.melbourne_arts_centre as AC
+    import cities.melbourne_forum as FM
 except ImportError:
     lod = None
 
@@ -43,10 +45,10 @@ class T(unittest.TestCase):
     def setUpClass(k):
         k.shrine, k.house, k.parliament, k.exhibition = shrine(), government_house(), parliament_house(), exhibition_building()
         k.museum, k.cathedral, k.princess, k.windsor, k.treasury = melbourne_museum(), cathedral(), princess_theatre(), hotel_windsor(), old_treasury(); k.station, k.library = flinders_street_station(), state_library()
-        k.pauls, k.square, k.wharf = st_pauls(), federation_square(), W.federation_wharf()
+        k.pauls, k.square, k.wharf = st_pauls(), federation_square(), W.federation_wharf(); k.arts, k.hall, k.forum = AC.arts_centre(), AC.hamer_hall(), FM.forum()
 
     def test_every_solid_is_closed_and_wound_outward(s):
-        for p in s.shrine + s.house + s.parliament + s.exhibition + s.museum + s.cathedral + s.princess + s.windsor + s.treasury + s.station + s.library + s.pauls + s.square + s.wharf:
+        for p in s.shrine + s.house + s.parliament + s.exhibition + s.museum + s.cathedral + s.princess + s.windsor + s.treasury + s.station + s.library + s.pauls + s.square + s.wharf + s.arts + s.hall + s.forum:
             for f in solids(p[2], p[3]):
                 e = {tuple(x) for x in np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])}; s.assertTrue(all((b, a) in e for a, b in e), p[0])
                 t = p[2][f] - p[2][f[0, 0]]; s.assertGreater(np.einsum('ij,ij->i', t[:, 0], np.cross(t[:, 1], t[:, 2])).sum(), -1e-6, p[0])
@@ -57,12 +59,13 @@ class T(unittest.TestCase):
                                           (s.parliament, 67.5, 144.97375, -37.81113, 75), (s.exhibition, 110.3, 144.9715, -37.80472, 92),
                                           (s.museum, 80.7, 144.97173, -37.80328, 157), (s.cathedral, 147.0, 144.97642, -37.81009, 115), (s.princess, 66.0, 144.97232, -37.81073, 36),
                                           (s.windsor, 74.5, 144.97293, -37.81201, 55), (s.treasury, 52.45, 144.97439, -37.81319, 36), (s.station, 60.0, 144.9659, -37.81822, 185), (s.library, 67.7, 144.96549, -37.80972, 109),
-                                          (s.pauls, 104.0, 144.96762, -37.81679, 60), (s.square, 38.8, 144.96920, -37.81785, 275), (s.wharf, 18.5, 144.96905, -37.81855, 130)):
+                                          (s.pauls, 104.0, 144.96762, -37.81679, 60), (s.square, 38.8, 144.96920, -37.81785, 275), (s.wharf, 18.5, 144.96905, -37.81855, 130),
+                                          (s.arts, 171.5, *AC.SPIRE, 54), (s.hall, 27.95, *AC.HALL, 60), (s.forum, FM.TIP, FM.LON, FM.LAT, 40)):
             v = np.concatenate([p[2] for p in ps]); s.assertAlmostEqual(v[:, 2].max(), top, delta=.3)
             lo, la = inv(v[:, 0], v[:, 1]); s.assertLess(np.hypot((lo - lon) * 87900, (la - lat) * 111000).max(), reach)
 
     def test_stay_light_enough_and_lighter_with_distance(s):
-        for ps, most in ((s.shrine, 25000), (s.house, 75000), (s.parliament, 75000), (s.exhibition, 88000), (s.museum, 18000), (s.cathedral, 36000), (s.princess, 18000), (s.windsor, 54000), (s.treasury, 21000), (s.station, 84000), (s.library, 58000), (s.pauls, 60000), (s.square, 94000), (s.wharf, 26000)):
+        for ps, most in ((s.shrine, 25000), (s.house, 75000), (s.parliament, 75000), (s.exhibition, 88000), (s.museum, 18000), (s.cathedral, 36000), (s.princess, 18000), (s.windsor, 54000), (s.treasury, 21000), (s.station, 84000), (s.library, 58000), (s.pauls, 60000), (s.square, 94000), (s.wharf, 26000), (s.arts, 98000), (s.hall, 9000), (s.forum, 70000)):
             near = sum(len(p[3]) for p in ps); mid, far = (sum(len(lod.level(p[2], p[3], *lod.LEVELS[k])[1]) for p in ps) for k in ('mid', 'far'))
             s.assertLess(near, most); s.assertLess(mid, 44000 if ps is s.square else max(near / 3, 14000))   # the museum is few and large pieces: light already, so little falls away; the square is ten big buildings, on a deck 370 m long, clad in triangles of 3 m2, which show at that distance
             s.assertLess(far, mid / 2)
@@ -73,8 +76,23 @@ class T(unittest.TestCase):
         for t, d in ((20, 3), (60, 3), (100, 3)):
             b, a = W.ba(t, d); u, v = W.ba(t, -3); s.assertGreater(float(W.S._read(W.S._floors()['bank'], u, v)) - g(t, d), 3)
 
+    def test_the_spires_shaft_is_lit_to_its_top_and_the_skirt_is_not(s):
+        lit = [m for m in s.arts if m[5] == AC.BEAM]; s.assertEqual(len(lit), 1); z = lit[0][2][:, 2]; s.assertGreater(z.min(), 38); s.assertGreater(z.max(), 161)
+
+    def test_hamer_halls_drum_is_washed_brightest_at_its_foot(s):
+        lit = sorted((m for m in s.hall if m[5] == AC.WASH), key=lambda m: m[2][:, 2].min()); s.assertEqual(len(lit), 4); s.assertEqual([m[2][:, 2].max() for m in lit[:-1]], [m[2][:, 2].min() for m in lit[1:]])
+        s.assertEqual([sum(m[6]) for m in lit], sorted((sum(m[6]) for m in lit), reverse=True)); s.assertAlmostEqual(lit[-1][2][:, 2].max(), 25.4)
+
+    def test_the_arts_centres_skirt_hangs_as_surveyed(s):
+        # levels read from the council's point cloud, metres east and north of the shaft; and nothing of the building comes through the lattice
+        q = np.concatenate([surf(i / 40, np.linspace(0, 1, 41)) for surf, _, _ in AC.panels() for i in range(41)]); q = np.vstack([q, q * [-1, -1, 1]])
+        for b, a, z in ((2.7, 11.0, 44.6), (6.1, 24.7, 34.0), (2.0, 29.8, 30.9), (17.5, 32.0, 29.8), (-14.5, 13.0, 33.0), (24.6, 13.7, 29.7), (18.0, -4.1, 32.0)):
+            d = np.hypot(q[:, 0] - b, q[:, 1] - a); s.assertAlmostEqual(float(np.median(q[np.argsort(d)[:4], 2])), z, delta=1.6, msg=(b, a))
+        F = AC.Frame(*AC.SPIRE, 0); p = AC.Paint(); AC.theatres(p, F, q); v = np.concatenate([m.arrays()[0] for m in p.m.values()]) - F.O; v = v[(v[:, 2] > 20) & (np.hypot(v[:, 0], v[:, 1]) > 9)]
+        d = np.hypot(v[:, None, 0] - q[None, ::3, 0], v[:, None, 1] - q[None, ::3, 1]); i = d.argmin(1); near = d.min(1) < 1; s.assertLess((v[near, 2] - q[::3][i[near], 2]).max(), .3)
+
     def test_replace_the_councils_own_blocks(s): s.assertEqual(HAND_BUILT, {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166',
-                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825'})
+                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370'})
 
 
 if __name__ == '__main__': unittest.main()

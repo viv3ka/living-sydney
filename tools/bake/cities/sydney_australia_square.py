@@ -79,6 +79,7 @@ import numpy as np
 from shapely.geometry import Polygon, LineString, box as rect
 from geo import fwd
 from cities.painted import Paint, Wall, PAINT, LIT, DARK, GLASS
+from cities.plan import snap
 
 # ---- where it stands: the centre of the circle fitted to OSM way 26303631 (lon, lat). The model is built in a frame centred
 # there, X east and Y north in metres (geo.fwd's axes), z in metres AHD; the plan points below were taken from OSM in it.
@@ -339,16 +340,16 @@ def plazas(C):
         annulus(C['concrete'], px, py, pr - .2, pr, ZL - .1, ZL + .5, 24); disc(C['planting'], px, py, pr - .15, ZL, ZL + .75, 16)
 
 
-def stairwell(C, chain, z0, z1, run=.45):
+def stairwell(C, chain, z0, z1, run=.453125):
     """Steps inside a U of wall (a chain of points, open between its ends, which face west): from z0 at the open end down
     eastward to a landing at z1 against the U's head."""
     poly = Polygon(chain); x0 = max(chain[0][0], chain[-1][0]); x1 = poly.bounds[2]
-    k = max(1, int((x1 - 1.6 - x0) / run))
+    k = max(1, int((x1 - 1.6 - x0) / run)); rise = float(snap((z1 - z0) / k))          # each a whole number of grid units, so the steps are alike
     for i in range(k + 1):
         a = x0 - .6 + (i > 0) * (.6 + (i - 1) * run); b = x0 + i * run if i < k else x1 + .1
         st = poly.intersection(rect(a, -99, b, 99))
         for q in getattr(st, 'geoms', [st]):
-            if q.geom_type == 'Polygon' and q.area > .02: plan_prism(C['paving'], q, ZB, z0 + (z1 - z0) * i / k)
+            if q.geom_type == 'Polygon' and q.area > .02: plan_prism(C['paving'], q, ZB, z0 + rise * i)
     plan_prism(C['concrete'], LineString(chain).buffer(.15, cap_style=2), ZB, Z0 + 1.1)
 
 

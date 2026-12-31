@@ -11,6 +11,7 @@
  *
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
+import { flag } from './flags.ts';
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
 import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, SourceFit, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
@@ -77,6 +78,9 @@ export function defaultRhythms(P: Parameters): Record<'street' | 'mall' | 'park'
   };
 }
 
+export const PEOPLE_ADD = flag('peopleAdd', true, 'a people tile laid out with each class of link\'s rhythm, and that rhythm\'s peak, kept from the last, and its slots sorted into cells in one pass');
+/** Each class's rhythm, made once and not for every stream, and each rhythm's busiest rate: a rhythm is not changed once made. */
+const CLASSES = new WeakMap<MovementClass, Rhythm>(), PEAKS = new WeakMap<Rhythm, number>();
 /** A class of movement.json as a rhythm. */
 export function classRhythm(c: MovementClass): Rhythm {
   return { key: c.key, mode: c.mode, weekday: c.weekday, saturday: c.saturday, sunday: c.sunday, level: c.level, tidal: c.tidal, daylight: c.daylight, weather: c.weather, scooter: SCOOTERS ? c.scooter ?? 0 : 0, scooterBasis: c.scooterBasis ?? null,
@@ -86,7 +90,7 @@ export function classRhythm(c: MovementClass): Rhythm {
 /** The rhythm a link's week follows: its class in movement.json, or the default for its kind. */
 export function rhythmOf(week: Week | undefined, kind: PathKind, mode: Mode, movement: MovementFile | null, D: ReturnType<typeof defaultRhythms>): Rhythm {
   const c = week && week.class && movement ? movement.classes[week.class] : null;
-  if (c && c.mode === mode) return classRhythm(c);
+  if (c && c.mode === mode) { if (!PEOPLE_ADD) return classRhythm(c); let r = CLASSES.get(c); if (!r) CLASSES.set(c, (r = classRhythm(c))); return r; }
   if (mode === 'ride') return kind === 'path' || kind === 'track' || kind === 'shared' ? D.rideRecreation : D.rideCommute;
   return kind === 'mall' ? D.mall : kind === 'path' || kind === 'track' || kind === 'shared' ? D.park : D.street;
 }
@@ -195,6 +199,7 @@ export interface Stream {
   /** how near a school a walking stream is, 1 at the gate to 0 from 400 m (people.ts works it out once the schools load) */
   school: number; schoolDone?: boolean;
   /** the link's middle, in the map's frame, for the field */ mx: number; mz: number;
+  /** on a link busy enough for two walking speeds: -1 the slower stream, 1 the faster; else 0 or absent */ pace?: -1 | 0 | 1;
 }
 /** A piece: one stream's link, or a part of it, on which at most 32 of its places can stand at once. Its box in the
  *  map's frame is for choosing the nearest figures. */
@@ -223,6 +228,34 @@ export interface PlanInput {
   tile: PTile; P: Parameters; D: ReturnType<typeof defaultRhythms>; movement: MovementFile | null;
   /** the strides to lay slots out for (default [1]) */
   strides?: readonly number[];
+  /** schools, [x, z] pairs in the map's frame, once places.json has given them: a link near one is walked at a child's pace */
+  schools?: Float32Array | null;
+}
+/** How near a school a point is: 1 at the gate, 0 from SCHOOL metres. The schools are kept by squares SCHOOL across, so that a
+ *  point is measured against those in its own and the eight about it and not against a city's 1,500: a tile has thousands of
+ *  streams, and that held the page up for seconds as it opened. */
+const SCHOOL = 400;
+export function schoolNear(S: Float32Array, x: number, z: number): number {
+  const cells = squares(S), cx = Math.floor(x / SCHOOL), cz = Math.floor(z / SCHOOL); let best = SCHOOL;
+  for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const i of cells.get(`${a},${b}`) ?? []) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z));
+  return Math.max(0, 1 - best / SCHOOL);
+}
+/** Each list of schools by square, sorted the first time it is asked about; a list is not changed once made. */
+const sorted = new WeakMap<Float32Array, Map<string, number[]>>();
+function squares(S: Float32Array) {
+  let cells = sorted.get(S); if (cells) return cells; sorted.set(S, (cells = new Map()));
+  for (let i = 0; i < S.length; i += 2) { const k = `${Math.floor(S[i] / SCHOOL)},${Math.floor(S[i + 1] / SCHOOL)}`, c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  return cells;
+}
+/** From this near a school (schoolNear: 200 m) a link is one children walk. Inner Sydney has a school every few streets:
+ *  at 300 m nearly half its quiet links were slowed, all day. */
+export const CHILD_LINK = 0.5;
+/** Whether children are expected on a link at some hour: its walking class gives them a share, or a school is near. On such a
+ *  link with a single walking speed everyone walks at a child's pace all day (parameters.json speed.walk.pram), since a
+ *  stream has one speed and the children in it cannot go slower than the adults beside them; a link busy enough for two speeds
+ *  keeps both, and its children take the slower (childShare). */
+export function childLink(r: Rhythm, schools: Float32Array | null | undefined, x: number, z: number): boolean {
+  return CHILDREN && (!!r.children?.some((c) => c > 0) || (!!schools && schoolNear(schools, x, z) >= CHILD_LINK));
 }
 
 /** The light a link has at night, from what it is beside (as the ground shader lights its streets: arterials bright, side
@@ -235,9 +268,11 @@ function lampOf(d: Uint8Array, i: number): number {
 
 /** Lays out the slots of a tile: streams for each link, mode and direction, and each stream's slots along the link's
  *  stretches of at most four vertices. Deterministic: the same tile gives the same slots everywhere. */
-export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
+export function plan(o: PlanInput): Plan { const g = planning(o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** plan() in steps of a fraction of a millisecond, for people.ts to spread over frames. */
+export function* planning({ tile, P, D, movement, strides = [1], schools }: PlanInput): Generator<void, Plan> {
   const s = tile.s, [ox, oz] = tile.origin, streams: Stream[] = [], pieces: Piece[] = [];
-  const W = P.speed.walk, walkMean = W.mean.value ?? 1.34, walkSd = W.sd.value ?? 0.26, run = P.speed.run.mean.value ?? 2.6, stairs = W.stairs.value ?? 0.5;
+  const W = P.speed.walk, walkMean = W.mean.value ?? 1.34, walkSd = W.sd.value ?? 0.26, run = P.speed.run.mean.value ?? 2.6, stairs = W.stairs.value ?? 0.5, pram = W.pram.value ?? 1.0;
   const slope = P.speed.ride.slope.value!, shared = P.speed.ride.sharedPath.value ?? 16, flat = P.speed.ride.cycleway.value ?? 20, cap = P.speed.ride.cap.value ?? 35;
   const k = P.speed.walkSlope.k.value ?? 3.5, off = P.speed.walkSlope.offset.value ?? 0.05;
   const stretch: { link: number; r0: number; r1: number; a0: number; a1: number }[] = [];
@@ -245,8 +280,9 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   type Pend = { st: Stream; st0: number; ns: number; parts: { a0: number; a1: number; n: number }[] };
   const pend: Pend[] = [];
   const peakRate = (r: Rhythm) => { let m = 0; for (const day of ['weekday', 'saturday', 'sunday'] as DayKind[]) for (let h = 0; h < 24; h += 0.5) m = Math.max(m, rate(r, day, h)); return m; };
-  const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
+  const peaks = PEOPLE_ADD ? PEAKS : new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
   for (let i = 0; i < tile.count; i++) {
+    if (i % 64 === 63) yield;
     const kind = tile.kind(i), a = i * 8, d = s.d, first = tile.first[i], last = tile.first[i + 1] - 1, L = s.v[last * 4 + 3] / 4;
     // a link in a tunnel lies at the height of the ground above it, and no one is drawn on it (the contract's amendments from wave 1)
     if (!(L > 0.5) || ((d[a + 1] >> 6) & 1) === 1) continue;
@@ -268,13 +304,13 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
       for (const dir of dirs) {
         // the busier way at the tide's height
         const tideMax = Math.max(week.tide, 255 - week.tide) / 255, qPeak = peak * (dirs.length === 1 ? 1 : Math.max(0.5, tideMax));
-        const kinds: { kind: number; share: number; speed: number }[] = [];
+        const kinds: { kind: number; share: number; speed: number; pace?: -1 | 1 }[] = [];
         const g = grade * dir;
         if (mode === 'walk') {
           const slow = kind === 'steps' ? stairs * Math.hypot(1, grade / 100) : 0, tob = tobler(g, k, off), runners = kind === 'steps' || kind === 'crossing' ? 0 : r.runners;
           const walkers = 1 - runners, busy = (qPeak * walkers * L) / (3600 * walkMean) >= BUSY;
-          if (busy) { kinds.push({ kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean - 0.6 * walkSd) * tob }, { kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean + 0.6 * walkSd) * tob }); }
-          else kinds.push({ kind: KIND.walker, share: walkers, speed: slow || (walkMean + (hash01(id, dir, 7) - 0.5) * 1.2 * walkSd) * tob });
+          if (busy) { kinds.push({ kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean - 0.6 * walkSd) * tob, pace: -1 }, { kind: KIND.walker, share: walkers / 2, speed: slow || (walkMean + 0.6 * walkSd) * tob, pace: 1 }); }
+          else { const own = walkMean + (hash01(id, dir, 7) - 0.5) * 1.2 * walkSd; kinds.push({ kind: KIND.walker, share: walkers, speed: slow || (childLink(r, schools, mx, mz) ? Math.min(pram, own) : own) * tob }); }
           if (runners > 0 && (r.weather === 'recreation' || (qPeak * runners * L) / (3600 * run) >= 0.15)) kinds.push({ kind: KIND.runner, share: runners, speed: (run + (hash01(id, dir, 11) - 0.5) * 0.8) * tob });
           else if (runners > 0) kinds[0].share = kinds.length === 1 ? 1 : kinds[0].share; // too few to be seen: walkers carry the whole
         } else if (push) {
@@ -303,7 +339,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           if (mark) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / across);
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
-          const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
+          const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz, pace: K.pace ?? 0 };
           // the link in pieces of at most 32 places at once, each reaching over every stretch it needs (the shader finds which)
           const parts: Pend['parts'] = [], need = Math.floor(L / gap + J) + 1, cut = Math.ceil(need / 32);
           for (let p = 0; p < cut; p++) { const b0 = (L * p) / cut, b1 = p === cut - 1 ? L : (L * (p + 1)) / cut; parts.push({ a0: b0, a1: b1, n: Math.floor((b1 - b0) / gap + J) + 1 }); }
@@ -314,8 +350,9 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   }
   const nS = pend.length, nP = pend.reduce((t, x) => t + x.parts.length, 0), at: [number, number] = [2 * nS, 2 * nS + nP];
   const data = new Float32Array(Math.max(1, Math.ceil((at[1] + 4 * stretch.length) / ROW)) * ROW * 4), dyn = new Float32Array(Math.max(1, Math.ceil((2 * nS) / ROW)) * ROW * 4);
-  stretch.forEach((S, q) => { for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); data.set([s.v[r * 4] / 16, s.v[r * 4 + 1] / 16, s.v[r * 4 + 2] / 16, s.v[r * 4 + 3] / 4], (at[1] + q * 4 + c) * 4); } });
-  pend.forEach(({ st, st0, ns, parts }, si) => {
+  yield; stretch.forEach((S, q) => { for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); data.set([s.v[r * 4] / 16, s.v[r * 4 + 1] / 16, s.v[r * 4 + 2] / 16, s.v[r * 4 + 3] / 4], (at[1] + q * 4 + c) * 4); } });
+  yield; for (let si = 0; si < pend.length; si++) {
+    if (si % 128 === 127) yield; const { st, st0, ns, parts } = pend[si];
     st.i = si; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
     // a seed of 24 bits, which a float carries exactly to the shader
     const seed = Math.floor(hash01(tile.tx, tile.ty, s.u[i], st.mode === 'walk' ? 1 : 2, st.dir + 1, st.kind, Math.round(st.speed * 100)) * 16777216) / 16777216, lamp = lampOf(s.d, i), oneway = ((s.d[a + 1] >> 2) & 1) === 1;
@@ -332,11 +369,11 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
       data.set([p.a0, p.a1, si, st0], (at[0] + pieces.length) * 4); pieces.push(pc);
     }
     streams.push(st);
-  });
+  }
   // the slots at each stride: on a piece, every M-th place from the first, as many as can stand on it at once
   const slots: Record<number, Float32Array> = {};
   for (const M of strides) {
-    const count = (pc: Piece) => { const st = streams[pc.stream]; return M === 1 ? pc.n : Math.floor(((pc.a1 - pc.a0) / st.gap + st.J) / M) + 1; };
+    yield; const count = (pc: Piece) => { const st = streams[pc.stream]; return M === 1 ? pc.n : Math.floor(((pc.a1 - pc.a0) / st.gap + st.J) / M) + 1; };
     const out = new Float32Array(pieces.reduce((t, pc) => t + count(pc), 0)); let o = 0;
     pieces.forEach((pc, k) => { for (let j = 0, m = count(pc); j < m; j++) out[o++] = k * 32 + j; });
     slots[M] = out;
@@ -359,11 +396,13 @@ export function density(st: Stream, m: Moment): number {
 }
 
 /** The share of a walking stream's people who are children now: none unless school is in; the class's share at this hour where
- *  the model gives one; otherwise, near a school (`st.school`), at most 0.45 at the bell. */
+ *  the model gives one; otherwise, near a school (`st.school`), at most 0.45 at the bell. Where a link has two walking speeds
+ *  the children all walk in the slower stream, twice the share there and none in the faster, so that they and the adults
+ *  beside them go at a child's pace and nobody small keeps up with the brisk. */
 export function childShare(st: Stream, m: Moment): number {
-  if (!CHILDREN || st.kind !== KIND.walker || !m.school) return 0; const c = st.rhythm.children;
-  if (c) { const h = ((m.hour % 24) + 24) % 24, i = Math.floor(h), f = h - i; return c[i] + (c[(i + 1) % 24] - c[i]) * f; }
-  return st.school > 0 ? 0.45 * st.school * m.bell : 0;
+  if (!CHILDREN || st.kind !== KIND.walker || !m.school || (st.pace ?? 0) > 0) return 0; const c = st.rhythm.children, two = (st.pace ?? 0) < 0 ? 2 : 1;
+  if (c) { const h = ((m.hour % 24) + 24) % 24, i = Math.floor(h), f = h - i; return two * (c[i] + (c[(i + 1) % 24] - c[i]) * f); }
+  return st.school > 0 ? two * 0.45 * st.school * m.bell : 0;
 }
 /** Writes each slot's density at time t (seconds) and its change a second, and the share of children (childShare) or scooters
  *  (riders, where a class gives the share). `at` gives the moment at another time, for the slope. */

@@ -12,5 +12,7 @@ export const fDay = (t: number) => new Date(t).toLocaleDateString(LOC, { timeZon
 export const dayKey = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: TZ });
 export const fWhen = (t: number, now = Date.now()) => (dayKey(t) === dayKey(now) ? fTime(t) : `${fDay(t)}, ${fTime(t)}`);
 export function ago(ms: number): string { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 129600 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`; }
-export const hourIn = (t: number) => { const p = new Date(t).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).split(':'); return (+p[0] % 24) + +p[1] / 60; };
+/** The hour in the city, to the minute. Asked several times a frame, and the clock and the light may be at different times, so the last few minutes asked for are kept. */
+const hours = new Map<number, number>();
+export const hourIn = (t: number) => { const m = Math.floor(t / 60e3); let h = hours.get(m); if (h === undefined) { const p = new Date(t).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).split(':'); h = (+p[0] % 24) + +p[1] / 60; if (hours.size > 64) hours.clear(); hours.set(m, h); } return h; };
 export const safeUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : undefined);
