@@ -19,8 +19,8 @@ const GLSL = (old['./engine/_before/people-gl.ts'] ? await old['./engine/_before
 const GEO = (old['./engine/_before/figures.ts'] ? await old['./engine/_before/figures.ts']() : NOW_G) as typeof NOW_G;
 
 const COLS = Math.max(1, num('cols', 8)), DX = 1.9, DY = 2.5, ROWS = 6;
-/** ?n=12000&cols=110 draws that many figures, in rows of 110, for `sheet.bench()` to time: as many as the city draws up close, and
- *  about as large */
+/** ?n=60000&cols=250 draws that many figures, in rows of 250, for `sheet.bench()` to time: enough to keep the graphics card busy, and
+ *  small */
 const N = Math.max(COLS * ROWS, num('n', 0)), ALL = Math.ceil(N / COLS);
 /** rows: walkers, children, runners, bicycles, scooters, riders pushing, and round again; each going at its usual speed, a fraction of a
  *  stride apart */
@@ -59,17 +59,22 @@ function draw(t: number) {
 const still = q.get('t');
 if (still !== null) draw(+still); else { const loop = (ms: number) => { draw(ms / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 addEventListener('resize', () => draw(+(still ?? performance.now() / 1000)));
-/** Milliseconds of the GPU's time for a frame of the walkers alone, the riders alone and both (EXT_disjoint_timer_query_webgl2,
- *  the middle of `frames` and the least): what the figures cost to draw, without the city's lattice. */
-async function bench(frames = 40) {
-  const gl = r.getContext() as WebGL2RenderingContext, ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), out: Record<string, number> = {}; if (!ext) return null;
-  // a timer and not a frame: a page nobody is looking at is given few frames
-  const frame = () => new Promise<void>((ok) => { gl.flush(); setTimeout(ok, 8); });
-  for (const [name, on] of [['walkers', [true, false]], ['riders', [false, true]], ['both', [true, true]]] as const) {
-    meshes.forEach((m, i) => { m.visible = on[i]; }); const qs: WebGLQuery[] = [], ms: number[] = [];
-    for (let f = 0; f < frames + 5; f++) { const q = gl.createQuery()!; gl.beginQuery(ext.TIME_ELAPSED_EXT, q); draw(f / 60); gl.endQuery(ext.TIME_ELAPSED_EXT); if (f >= 5) qs.push(q); await frame(); }
-    for (const q of qs) { while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) await frame(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
-    ms.sort((x, y) => x - y); out[name] = +(ms[ms.length >> 1] ?? NaN).toFixed(3); out[name + 'Least'] = +(ms[0] ?? NaN).toFixed(3);
+/** Milliseconds a frame of the walkers alone and of the riders alone takes, drawn `draws` times back to back and waited for
+ *  once (the least of `reps` goes): what the figures cost a graphics card that is kept busy, as a city keeps it. The `Vertex`
+ *  pair is the same with nothing rasterised: the vertex shader's share. Compare two versions at one window size, with
+ *  ?n=60000&cols=250. A timer query (EXT_disjoint_timer_query_webgl2) is no use for this: on a card left idle between frames
+ *  it reads the wait as well as the work, and made a slow shader out of a fast one and the reverse. */
+async function bench(draws = 150, reps = 4) {
+  const gl = r.getContext() as WebGL2RenderingContext, px = new Uint8Array(4), out: Record<string, number> = {};
+  const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  for (const [name, on, bare] of [['walkers', [true, false], false], ['riders', [false, true], false], ['walkersVertex', [true, false], true], ['ridersVertex', [false, true], true]] as const) {
+    meshes.forEach((m, i) => { m.visible = on[i]; }); const ms: number[] = [];
+    for (let k = 0; k <= reps; k++) {
+      draw(0); wait(); const t0 = performance.now();
+      if (bare) gl.enable(gl.RASTERIZER_DISCARD); for (let f = 0; f < draws; f++) draw(f / 60); gl.disable(gl.RASTERIZER_DISCARD);
+      draw(0); wait(); if (k) ms.push((performance.now() - t0) / (draws + 1)); await new Promise((ok) => setTimeout(ok, 20));
+    }
+    out[name] = +Math.min(...ms).toFixed(3);
   }
   meshes.forEach((m) => { m.visible = true; }); return out;
 }
