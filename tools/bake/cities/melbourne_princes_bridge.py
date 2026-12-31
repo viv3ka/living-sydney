@@ -5,9 +5,10 @@ red behind cast-iron scrollwork, with a white roundel of arms at each springing;
 the bluestone cutwaters and carry the twin-globed green lamps put there in 1926, the city's arms on their bases. Each arch is
 ten ribs evenly spaced, the two at the faces among them: girders of riveted plate bent to the arch, a web between two flanges,
 cut square to their curve where they land on the piers, and braced one to the next by frames that run across the bridge,
-face to face. The piers are rock-faced bluestone that the river has stained gold: the iron in the stone has rusted
-where it stands in the water and near it. The dressed stone over them is sandstone, a golden brown, and the granite a warm
-grey-buff.
+face to face. The piers are rock-faced bluestone in small courses that the river has stained gold: the iron in the stone has
+rusted where it stands in the water and near it. Dark runs come down them where water falls from the deck, they are round at
+each end, and they stand on a paler footing the tide washes. The dressed stone over them is sandstone, a golden brown, and
+the granite a warm grey-buff.
 
 Measured or published:
   plan       OpenStreetMap's outline of the bridge (way 70955791, ODbL), which draws the bulge of each half-column: piers 34.4 m
@@ -40,18 +41,24 @@ brackets, the ornament and the colours. The photographs are on Wikimedia Commons
   under      Marcus Wong's "Princes Bridge (Melbourne) underside" (2008, CC BY-SA 3.0): the ribs are riveted girders with a
              broad flange, here 0.4 m, and the frames between them a strut from rib to rib at the top of the ribs and a
              lighter one at the bottom, both running on across the bridge, with two bars aslant between them in each bay.
-  piers      a photograph from the water's edge, looking up under an arch in evening light, gives their colour as it is
-             painted here and the frames every four metres or so, here 4.4 m. In the 2023 photograph, in plain daylight, the
-             same stone is dark grey with pale lichen and patches of ochre.
+  piers      a photograph from the water's edge, looking up under an arch in evening light, gives their colour's hue and
+             the frames every four metres or so, here 4.4 m. In the 2023 photograph, in plain daylight, the same stone is
+             dark grey with pale lichen and patches of ochre. A photograph the map's author supplied (Unsplash+; the east
+             face from the south bank, early on a December morning) gives the stone as it is drawn: rock-faced courses of
+             about 0.4 m, in that sun a third to a half as bright as the white-painted iron beside them, dark runs down
+             them from the deck, a paler course at the waterline, and cutwaters round on plan. The paint is set by that
+             ratio and not by the photograph's own colours, which its copy here did not keep.
   the rest   "Melbourne (2299206671)", "Princes Bridge Melbourne 01a", "Princes Bridge Melbourne lamp" and "Melbourne (AU),
              Princes Bridge -- 2019 -- 1418" and "1428".
 Not claimed: which arms are in which roundel. They are those of the councils that paid for the bridge, with Victoria's and the
 Crown's, and nothing open to this file says where each hangs; so every roundel is drawn alike, a wreathed shield. The scrollwork
-is a likeness of its density, not a tracing. So is the piers' stone: its blocks are larger than the bridge's, and which of
-them the rust has taken is chance. Where each frame of bracing stands along a rib is a guess at an even spacing. A rib's web
-is drawn 6 cm thick, several times the plate's, to be seen.
+is a likeness of its density, not a tracing. So is the piers' stone: its courses are 0.5 m and a stone's face about 1.4 m
+long, both larger than the bridge's, each face is two flat triangles, and where the stain is pale or dull and where a run
+comes down is chance. The abutments' faces to the river are drawn in courses of a metre. Where each frame of bracing stands
+along a rib is a guess at an even spacing. A rib's web is drawn 6 cm thick, several times the plate's, to be seen.
 Left out, for the bridges' count of triangles: the top boom and the spandrel filling over each rib, a lattice plain in the
-photograph near the springings; the ribs' stiffeners; and the cross girders under the floor.
+photograph near the springings; the ribs' stiffeners; the cross girders under the floor; and finer stone, which is why
+the abutments' courses are twice the piers'.
 Not settled: the deck against the columns. In the 2023 photograph the rail's top is about 0.15 m under the drums' tops; here it
 is 0.7 m under. Either the deck here is half a metre low or the drums are half a metre high, and the point cloud would say
 which. The deck here also falls 0.3 m from the middle arch's crown to the side arches', more than the photograph shows, so
@@ -62,14 +69,15 @@ import math
 import numpy as np
 from shapely.geometry import Polygon, box as rect, Point
 from cities.bridge_parts import Bridge, Paint, LIT, DARK, arc, ring, turn, ellipse, bar
-from cities.painted import rgb
 
 IRON, IRON_LIGHT, IRON_SHADE = '#a7b4c1', '#bcc7d1', '#8d9aa8'      # the arches, the mouldings that catch the light, what is set back
 SCROLL, PANEL = '#a8433f', '#4a1f20'                                 # the spandrels' cast iron, and the shadow behind it
 GREEN, BOSS, GOLD = '#22392f', '#6f8f78', '#c09a4a'                   # lamps and the balustrade's rail; the ribs' bosses; the lamps' gilding
 RIB = '#5d3533'                                                      # the ribs under the deck, red lead gone brown
 BLUESTONE, COURSE, GRANITE, SANDSTONE, LEAF = '#6e6a63', '#5d5953', '#b3a68d', '#9d7c4e', '#7f6440'      # LEAF: sandstone in its own shadow
-RUST, PALE, DEEP = '#8f7038', '#a98c52', '#594224'                    # the river's stain on the bluestone; where it is thin and bleached, and where it runs dark
+# The piers' stone is paint as the bake stores it, which the app shows far lighter: in a low sun '#403c1d' is seen as about '#a0834a'.
+STAINED = ('#403c1d', '#524b23', '#282512')                           # their bluestone gone gold with the river's iron: most of it, where it has bleached, and where it is dull
+RUNS, FOOTING, JOINT = ('#0a0704', '#050403'), '#565030', '#0c0a08'   # where water runs down it from the deck, dark and darker; the course the tide washes; the joints
 WHITE, PAVING, SHIELD = '#ece8de', '#a59f95', '#77716a'
 
 AXIS = ((436.9, -578.0), (472.2, -675.5))      # the north and south abutments' faces, on the axis
@@ -173,37 +181,67 @@ def under(p, a, b):
     B.run(p(PAVING), np.linspace(a - e, b + e, 7), -FACE + .1, FACE - .1, lambda t: B.deck(t) - .55, lambda t: B.deck(t) - .14)
 
 
-def stone(z, dark=False, tone=None):
-    """The paint of bluestone at height z over the river: rusted most in the courses at the waterline, and less with each one
-    above. A course is one shade (dark is every other one); a block on it may be bleached (tone 1) or run dark (2)."""
-    k = round(float(np.clip(1.05 - z / 5.5, .25, 1)) * 4) / 4; c = np.array(rgb(COURSE if dark else BLUESTONE), 'f8'); c += (np.array(rgb(RUST)) - c) * .9 * k
-    if tone: c += (np.array(rgb(PALE if tone == 1 else DEEP)) - c) * (.3 + .4 * k)
-    return tuple(int(round(v)) for v in c)
+def rough(m, rng, q, out, back, zs, d):
+    """Rock-faced stone as one solid: along the wall's line q in (t, w), the way out of it at each point in `out`, in courses
+    between the heights zs, closed behind on the two points `back` deep in the wall. d is how far out each corner stands, a row
+    for each height and a column for each point of q; its first and last rows are level, the beds the solid closes on. Within
+    it each corner sits a little to one side too, as the stone split, so no two faces of it lie alike."""
+    B = BRIDGE; q, out, back = (np.asarray(a, 'f8') for a in (q, out, back)); zs = np.asarray(zs, 'f8'); c, r = len(q) - 1, len(zs) - 1
+    e = np.gradient(q, axis=0); e /= np.hypot(*e.T)[:, None]; slip = np.zeros((r + 1, c + 1)); slip[1:-1, 1:-1] = rng.uniform(-.3, .3, (r - 1, c - 1))
+    g = q + out * d[..., None] + e * slip[..., None]; k = [0, 1, 0, 1, 0, 1]; zm = (zs[0] + zs[-1]) / 2
+    v = np.vstack([B.P(g[..., 0], g[..., 1], zs[:, None]).reshape(-1, 3), B.P(back[k, 0], back[k, 1], [zs[0], zs[0], zs[-1], zs[-1], zm, zm])])
+    F = lambda i, j: i * (c + 1) + j; b00, b01, b10, b11, m0, m1 = (r + 1) * (c + 1) + np.arange(6); f = []
+    for i in range(r):
+        for j in range(c):        # a stone's face is two triangles, split one way or the other
+            f += [(F(i, j), F(i, j + 1), F(i + 1, j + 1)), (F(i, j), F(i + 1, j + 1), F(i + 1, j))] if rng.random() < .5 else [(F(i, j), F(i, j + 1), F(i + 1, j)), (F(i, j + 1), F(i + 1, j + 1), F(i + 1, j))]
+    for j in range(c): f += [(b00, F(0, j + 1), F(0, j)), (b10, F(r, j), F(r, j + 1))]
+    for i in range(r): f += [(m0, F(i, 0), F(i + 1, 0)), (m1, F(i + 1, c), F(i, c))]             # its ends fan from the middle of the back, which sees every course
+    f = np.array(f + [(b00, b01, F(0, c)), (b10, F(r, c), b11), (m0, b00, F(0, 0)), (m0, F(r, 0), b10), (m1, F(0, c), b01), (m1, b11, F(r, c)),
+                      (b00, m0, m1), (m0, b10, b11), (m0, b11, m1), (b00, m1, b01)]); t = v[f] - v.mean(0)
+    m.add(v, f if np.einsum('ij,ij->', t[:, 0], np.cross(t[:, 1], t[:, 2])) > 0 else f[:, ::-1])
+
+
+def beds(rng, zs):
+    """How far out each course's bed lies, from the bottom up: in at a joint and out at the belly of the stone between two,
+    turn about, so each course leans its own way and takes the light as a band."""
+    return np.where(np.arange(len(zs)) % 2, .17, .07) + np.r_[0, rng.uniform(-.03, .03, len(zs) - 2), 0]
+
+
+def rock_face(p, rng, at, out, w0, w1, zs, lie, pitch, span=4.2):
+    """A rock-faced wall from w0 to w1, `at(w)` its line in (t, w), `out` the way out of it and `lie` its courses' beds:
+    stretches of stone a few metres long, each one shade of the river's stain, and between most of them a run where water
+    comes down from the deck: a dark strip set back among the stones, some to the water and some that die out part of the
+    way down."""
+    B = BRIDGE; u = np.asarray(out, 'f8'); n = max(2, round((w1 - w0) / span)); r = len(zs) - 1; w = w0; last = lie
+    runs = np.where(rng.random(n - 1) < .9, rng.uniform(.3, .8, n - 1), 0.); wide = rng.uniform(.6, 1.4, n); wide *= (w1 - w0 - runs.sum()) / wide.sum()
+    for k in range(n):
+        c = max(2, round(wide[k] / pitch)); q = np.array([at(x) for x in np.linspace(w, w + wide[k], c + 1)]); w += wide[k]
+        d = lie[:, None] + rng.uniform(-.09, .09, (r + 1, c + 1)); d[[0, -1]] = lie[[0, -1], None]; d[:, 0] = last; d[:, -1] = lie if k == n - 1 else d[:, -1]; last = d[:, -1]
+        rough(p(STAINED[rng.choice(3, p=(.45, .3, .25))]), rng, q, u, [q[0] - 1.3 * u, q[-1] - 1.3 * u], zs, d)
+        if k == n - 1 or not runs[k]: continue
+        a, b = at(w), at(w + runs[k]); w += runs[k]; i = int(rng.integers(0, r - 1)); x = rng.uniform(.02, .08, 4); last = lie
+        slab = lambda d0, d1: [a - .2 * u, a + d0 * u, b + d1 * u, b - .2 * u]
+        B.frustum(p(RUNS[rng.choice(2)]), slab(x[0], x[1]), slab(x[2], x[3]), zs[i], zs[-1])
+        if i: B.frustum(p(STAINED[2]), slab(x[2], x[3]), slab(x[0], x[1]), zs[0], zs[i])
+
+
+def nose(t, k, l, e=17.0, n=6):
+    """A pier's plan in (t, w): k to each side of its middle, and round at each end, l beyond e."""
+    a = np.linspace(0, math.pi, n + 1); return [(t + k * math.cos(x), e + l * math.sin(x)) for x in a] + [(t - k * math.cos(x), -e - l * math.sin(x)) for x in a]
 
 
 def pier(p, t, th):
-    """A pier across the river's line: rock-faced courses with a cutwater at each end, a seat for the arches that land on it, and
-    a half-column with its lamp on each end. th: the angle each of the two arches lands at, the one before the pier first."""
-    B = BRIDGE; e = 17.0
-    plan = lambda k, l: [(-k, -e), (-k * .62, -e - l), (k * .62, -e - l), (k, -e), (k, e), (k * .62, e + l), (-k * .62, e + l), (-k, e)]
-    at = lambda r: [(t + a, b) for a, b in r]
-    zs = np.linspace(-3.0, 4.75, 11); rng = np.random.default_rng(int(t * 10))
-    r = at(plan(PIER + .22, 1.5)); B.frustum(p(stone(zs[1])), r, r, zs[0], zs[3])      # under the water, one piece
-    for i in range(3, 10):                                     # each course stands a little in or out of the next, as rock-faced stone does
-        k = PIER + .22 - .03 * i + (.06 if i % 2 else 0); r = at(plan(k, 1.5 + (.05 if i % 2 else 0))); z = (zs[i] + zs[i + 1]) / 2; B.frustum(p(stone(z, i % 2)), r, r, zs[i], zs[i + 1])
-        if zs[i] < 0: continue
-        for s in (-1, 1):                                      # and so does each block of it, left rough as it was split: no two faces lie alike
-            w = -e + .1
-            while w < e - .1:
-                n = min(w + rng.uniform(2.8, 5.4), e - .1); n = e - .1 if e - .1 - n < 1.6 else n; d = rng.uniform(.03, .17, 4); f = t + s * (k - .05)
-                ring_ = lambda a, b: [(f, w + .03), (f + s * (.05 + a), w + .03), (f + s * (.05 + b), n - .03), (f, n - .03)]
-                B.frustum(p(stone(z, i % 2, rng.choice(3, p=(.45, .3, .25)))), ring_(d[0], d[1]), ring_(d[2], d[3]), zs[i] + .03, zs[i + 1] - .03); w = n
-            c = np.array([(t - k, s * e), (t - .62 * k, s * (e + 1.5)), (t + .62 * k, s * (e + 1.5)), (t + k, s * e)])
-            for a, b in zip(c, c[1:]):                         # the cutwater's three faces, a block each
-                u = (b - a) / np.hypot(*(b - a)); o = np.array([-u[1], u[0]]) * s; d = rng.uniform(.03, .15, 4)
-                ring_ = lambda x, y: [a + u * .03 - o * .05, a + u * .03 + o * x, b - u * .03 + o * y, b - u * .03 - o * .05]
-                B.frustum(p(stone(z, i % 2, rng.choice(3, p=(.45, .3, .25)))), ring_(d[0], d[1]), ring_(d[2], d[3]), zs[i] + .03, zs[i + 1] - .03)
-    B.frustum(p(SANDSTONE), at(plan(PIER, 1.45)), at(plan(PIER - .25, .2)), 4.75, 5.25)              # weathered back to the columns
+    """A pier across the river's line: rock-faced courses round at each end, on a footing the tide washes, a seat for the arches
+    that land on it, and a half-column with its lamp on each end. th: the angle each of the two arches lands at, the one before
+    the pier first."""
+    B = BRIDGE; e = 17.0; k = PIER + .12; zs = np.linspace(.7, 4.75, 9); rng = np.random.default_rng(int(t * 10)); lie = beds(rng, zs)
+    B.frustum(p(FOOTING), nose(t, k + .36, 1.85), nose(t, k + .3, 1.8), -3.0, zs[0]); B.block(p(JOINT), t - k + .4, t + k - .4, -e, e, zs[0], zs[-1])
+    for s in (-1, 1):
+        rock_face(p, rng, lambda w: np.array([t + s * k, w]), (s, 0), -e, e, zs, lie, 1.4)
+        a = np.linspace(math.pi, 0, 7)[:, None]; q = np.hstack([t + k * np.cos(a), s * (e + 1.5 * np.sin(a))]); out = np.hstack([1.5 * np.cos(a), s * k * np.sin(a)]); out /= np.hypot(*out.T)[:, None]
+        d = lie[:, None] + rng.uniform(-.09, .09, (len(zs), 7)); d[[0, -1]] = lie[[0, -1], None]; d[:, [0, -1]] = lie[:, None]
+        rough(p(STAINED[rng.choice((0, 2), p=(.6, .4))]), rng, q, out, [(t - k + 1, s * (e - .5)), (t + k - 1, s * (e - .5))], zs, d)
+    B.frustum(p(SANDSTONE), nose(t, PIER, 1.45), nose(t, PIER - .25, .2), 4.75, 5.25)                # weathered back to the columns
     # the seat: the stone leans back with the ribs' ends, which are square to their curves, and stands plumb from the top of them
     seat = lambda z: (lambda k0, k1: [(t - k0, -FACE - .2), (t + k1, -FACE - .2), (t + k1, FACE + .2), (t - k0, FACE + .2)])(*(PIER - (z - SPRING) * math.tan(q) for q in th))
     B.frustum(p(BLUESTONE), seat(SPRING - .05), seat(SEAT), SPRING - .05, SEAT); k = seat(SEAT)
@@ -250,9 +288,8 @@ def abutment(p, end, th):
     ts0 = np.linspace(*order(T(0), T(back)), 7); ts = np.linspace(*order(T(lean(SEAT)), T(back)), 7)     # what stands over the face, and what stands behind the ribs' ends
     seat = lambda z: [(T(lean(z)), -H - .12), (T(1.2), -H - .12), (T(1.2), H + .12), (T(lean(z)), H + .12)]
     low = SPRING - .05; B.frustum(p(BLUESTONE), seat(low), seat(SEAT), low, SEAT)
-    zs = np.linspace(-3, low, 9)
-    B.block(p(stone(zs[1])), *order(T(0), T(3)), -H, H, zs[0], zs[2])                       # under the water, one piece
-    for i in range(2, 8): B.block(p(stone((zs[i] + zs[i + 1]) / 2, i % 2)), *order(T(-.05 if i % 2 else 0), T(3)), -H - (.05 if i % 2 else 0), H + (.05 if i % 2 else 0), zs[i], zs[i + 1])
+    zs = np.linspace(.7, low, 5); rng = np.random.default_rng(end); B.block(p(FOOTING), *order(T(-.3), T(3)), -H - .1, H + .1, -3.0, zs[0]); B.block(p(JOINT), *order(T(.4), T(3)), -H, H, zs[0], low)
+    rock_face(p, rng, lambda w: np.array([T(0), w]), (-d, 0), -H, H, zs, beds(rng, zs), 3.0, 5.0)           # its face to the river, in larger stones than the piers'
     B.run(p(BLUESTONE), ts, -H + .05, H - .05, 0.0, lambda t: B.deck(t) - .45)              # the approach between the walls
     B.run(p(PAVING), ts, -H + .3, H - .3, lambda t: B.deck(t) - .45, lambda t: B.deck(t) - .3)
     for side in (-1, 1):
@@ -260,7 +297,7 @@ def abutment(p, end, th):
         B.run(p(COURSE), ts, *W(H - .1, H + .12), -1.0, lambda t: B.deck(t) - .3); B.run(p(SANDSTONE), ts0, *W(H - .3, H + .28), lambda t: B.deck(t) - .3, lambda t: B.deck(t) + .05)
         B.run(p(BLUESTONE), ts0, *W(H - .3, H + .08), lambda t: B.deck(t) + .05, lambda t: B.deck(t) + .95); B.run(p(GRANITE), ts0, *W(H - .4, H + .18), lambda t: B.deck(t) + .95, lambda t: B.deck(t) + 1.12)
         for k in (1.45, 9.0):                                  # square pillars, their courses cut deep from the springing up
-            c = T(k); B.block(p(COURSE), c - 1.3, c + 1.3, *W(H - .6, H + .95), -3, low); step = (9.7 - low) / 6
+            c = T(k); B.block(p(STAINED[0]), c - 1.3, c + 1.3, *W(H - .6, H + .95), -3, low); step = (9.7 - low) / 6
             for i in range(6): B.block(p(GRANITE if i % 2 else BLUESTONE), c - 1.05 - .08 * (i % 2), c + 1.05 + .08 * (i % 2), *W(H - .6, H + .62 + .08 * (i % 2)), low + i * step, low + (i + 1) * step)
             B.block(p(SANDSTONE), c - 1.3, c + 1.3, *W(H - .75, H + .85), 9.7, 10.05); B.block(p(BLUESTONE), c - 1.1, c + 1.1, *W(H - .6, H + .65), 10.05, 10.95); B.block(p(GRANITE), c - 1.25, c + 1.25, *W(H - .72, H + .8), 10.95, 11.2)
     if end:                                                    # Southbank Promenade goes through the south abutment
