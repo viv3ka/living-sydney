@@ -105,6 +105,13 @@ class Names(unittest.TestCase):
         s.assertEqual([roofs.called(*a) for a in (('BP', {'amenity': 'fuel'}, False), (None, {'amenity': 'fuel'}, False), ('', {}, True), (None, {}, False), (None, {'shelter_type': 'public_transport'}, False))],
                       ['BP', 'Petrol station canopy', 'Platform roof', 'Roof', 'Stop shelter'])
 
+    def test_its_tint_is_no_paints(s):
+        """Both were 19 once, on two branches, and every station roof came out as clear glass."""
+        import re
+        from cities import painted
+        b = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake.py'), encoding='utf-8').read(); t = int(re.search(r'^OPEN_ROOF = (\d+)', b, re.M)[1])
+        s.assertNotIn(t, (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH)); s.assertFalse(10 <= t <= 14)
+
 
 if __name__ == '__main__':
     unittest.main()
