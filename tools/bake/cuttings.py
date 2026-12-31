@@ -22,7 +22,8 @@ GROW = 2         # this many times at most
 LID = 120.0      # the longest tunnel taken for a street over a cutting
 HALF = 9.0       # metres either side of a track that a lid covers
 WALL = 5.6       # metres past a lid's ends that its walls stand, clear of the bank the fine cells make there
-SLAB = np.linspace(0, WALL + 1, 5)   # the strips, in from the wall, that a lid's top there is laid in
+BANK, FALL = 14.0, 0.6   # metres beside a lid, along its tracks, that earth is banked up to it, and how steeply that falls
+SLAB = np.linspace(0, WALL + 5, 6)   # the strips, in from the wall, that a lid's top there is laid in: a fine cell past the lid's own edge, where the ground is up to the street
 STEP = 4.0       # metres between the points a road's or a track's grade is read at
 ASIDE = 5.0      # metres from its middle, away from a railway close beside it, that a road's level is read
 INWARD = 8.0     # metres towards the track beside it that a track's level is read: Richmond's bank is blurred that far in
@@ -81,10 +82,11 @@ class Lids:
     def __init__(s, lids):
         s.lines = list(lids); U = shapely.union_all([g.buffer(HALF, cap_style='flat') for g in lids]) if lids else shapely.Polygon()
         # tracks side by side are under one street, whose edges run straight across them all
-        s.P = [p.convex_hull for p in shapely.get_parts(U.buffer(2).buffer(-2)) if not p.is_empty]; s.known = [None] * len(s.P); s.outer = []
+        s.P = [p.convex_hull for p in shapely.get_parts(U.buffer(2).buffer(-2)) if not p.is_empty]; s.known = [None] * len(s.P); s.outer = []; s.side = []   # side: the ground beside each, not past its ends
         for p in s.P:
             E = [_longer(g, WALL) for g in lids if g.intersects(p)]; s.outer.append(shapely.union_all([p] + [g.buffer(HALF, cap_style='flat') for g in E]).convex_hull)
-        for p in s.P + s.outer: shapely.prepare(p)
+            s.side.append(shapely.union_all([g.buffer(HALF + BANK, cap_style='flat') for g in lids if g.intersects(p)]))
+        for p in s.P + s.outer + s.side: shapely.prepare(p)
 
     def level(s, k, x, n):
         """The level of street k at (east, north): that of the roads over it, or of its banks if it has none."""
@@ -166,6 +168,9 @@ def graded(at, lids, roads, tracks, over=()):
     beside = _along(at, T)
     def f(x, n):
         raw = np.array(beside(x, n), float); x, n = np.broadcast_arrays(np.asarray(x, float), np.asarray(n, float)); q = shapely.points(x.ravel(), n.ravel()); z = raw.ravel().copy()
+        for k, p in enumerate(lids.P):   # a tunnel on a hillside has earth against its flank, not a wall; the tracks and roads beside it are laid after
+            m = np.nonzero(shapely.intersects(lids.side[k], q) & ~shapely.intersects(p, q))[0]
+            if len(m) and np.isfinite(lids.known[k][2]).all(): z[m] = np.maximum(z[m], lids.level(k, x.ravel()[m], n.ravel()[m]) - FALL * shapely.distance(p, q[m]))
         if len(use):
             a, b = tree.query(q, predicate='dwithin', distance=14)
             if len(a):

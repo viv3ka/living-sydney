@@ -49,6 +49,18 @@ class Cuttings(unittest.TestCase):
         s.assertTrue({'wall', 'top'} <= {k for _, k in q}); s.assertEqual(cuttings.portals(A, lambda x, n: s.at(x, n), shapely.box(0, 0, 500, 500)), [])   # none stands or lies on a road
         s.assertEqual({round(v[:, 1].mean() / 5) for v in m}, {round((230 - cuttings.WALL) / 5), round((260 + cuttings.WALL) / 5)})
 
+    def test_no_slot_between_the_street_and_the_wall(s):
+        t = shapely.LineString([(250, 223), (250, 257)]); L = cuttings.Lids([t]); road = (shapely.LineString([(150, 240), (350, 240)]), 8, 4)
+        F = cuttings.find(s.G, CELL, 0, 0, [s.rail], cuttings.graded(s.at, L, [road], [shapely.LineString([(250, 40), (250, 223)]), shapely.LineString([(250, 257), (250, 460)])]))
+        h = lambda x, n: cuttings.height(s.G, F, CELL, 0, 0, x, n); slab = shapely.union_all([shapely.Polygon(p[:, :2]).buffer(.05) for p, k in cuttings.portals(L, h) if k == 'top'])
+        n = np.arange(218.0, 262, .5); low = h(np.full(len(n), 250.0), n) < 11.5; s.assertTrue(low.any()); s.assertTrue(shapely.intersects(slab, shapely.points(250.0, n[low])).all())
+
+    def test_earth_is_banked_against_a_tunnel_on_a_hillside(s):
+        at = lambda x, n: np.where(np.asarray(x) < 262, 12.0, 4.0) * np.ones(np.shape(n)); t = shapely.LineString([(250, 220), (250, 260)]); L = cuttings.Lids([t])
+        f = cuttings.graded(at, L, [(shapely.LineString([(200, 240), (256, 240)]), 8, 4)], []); x = np.array([264., 269, 274]); z = f(x, np.full(3, 240.))
+        s.assertTrue((np.diff(z) < 0).all()); s.assertGreater(z[0], 8); s.assertAlmostEqual(float(f(264.0, 300.0)), 4, places=3)   # none past its ends
+        s.assertEqual([p for p, k in cuttings.portals(L, f) if k == 'wall' and (p[:, 0] > 258.5).all() and (p[:, 1] > 226).all() and (p[:, 1] < 254).all()], [])
+
     def test_a_street_runs_level_under_a_railway_bridge(s):
         at = lambda x, n: np.where(np.abs(np.asarray(n) - 250) < 20, 10.0, 5.0) + 0 * np.asarray(x); street = shapely.LineString([(250, 60), (250, 440)]); bridge = shapely.box(200, 232, 300, 268)
         n = np.linspace(100, 400, 60); f = cuttings.graded(at, cuttings.Lids([]), [(street, 10.0, 2)], [], [bridge]); np.testing.assert_allclose(f(np.full(60, 250.0), n), 5, atol=.05)
