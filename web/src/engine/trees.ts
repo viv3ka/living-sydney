@@ -257,6 +257,8 @@ export class NearTrees {
       this.group.add(m); this.parts.push({ g, m, inst, kind, org });
     }));
   }
+  /** One part as drawn and as cast, for building their shaders early. */
+  warmers() { return [arborMaterial, arborDepth].map((m) => new THREE.Mesh(this.parts[0].g, m)); }
   /** The meshes drawing the tree whose foot is at x,z whole, if any is. */
   holding(x: number, z: number): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
