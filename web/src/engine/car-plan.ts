@@ -66,13 +66,18 @@ export function h21(x: number, y: number): number {
   return fract(f(f(f(a + d) + f(b + d)) * f(a + d)));
 }
 
-/** One car: its middle on the road, which way it faces (a unit vector), whether it is a truck, and how much of it to draw, 0 to 1. */
-export interface PlacedCar { x: number; y: number; z: number; dx: number; dy: number; dz: number; truck: boolean; k: number }
-const C: PlacedCar = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, truck: false, k: 0 };
+/** One car: its middle on the road, which way it faces (a unit vector), whether it is a truck, how much of it to draw,
+ *  0 to 1, and how far its brake lights are on, 0 to 1. */
+export interface PlacedCar { x: number; y: number; z: number; dx: number; dy: number; dz: number; truck: boolean; k: number; brake: number }
+const C: PlacedCar = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, truck: false, k: 0, brake: 0 };
 /** Half a car's length and a truck's, as ground.ts paints them. */
 export const HALF = [2.2, 4.6];
 /** Metres before a road's end (a junction, mostly) over which a car fades. */
 const FADE = 10;
+/** Metres before the end of a street over which a car slows, and the share of its speed it has lost by there. It falls behind the
+ *  steady cell it belongs to, so it is gone, faded, SLOW * LOSS / 2 metres short of the end. The painted cars do not slow: the
+ *  shader does not know where a road ends. Nor do those on motorways, whose ends are mostly where slip roads join. */
+const SLOW = 30, LOSS = 0.8;
 
 /** The cars on line i at `time` (uTime) in traffic of `volume` (uTraffic), each handed to `see` in metres from the tile's
  *  centre; the object is used again for the next. A line's end is the next one's start, so a car crossing from tile to tile is
@@ -84,8 +89,9 @@ export function placeCars(t: LaneLines, i: number, time: number, volume: number,
   for (let c = Math.floor(s0 / gap); c <= Math.floor(s1 / gap); c++) {
     const mid = way * (c * gap + gap / 2 + time * spd); if (mid < a0 - gap * 0.2 || mid > a1 + gap * 0.2) continue;
     const r = h21(c + ln * 17, info + 7); if (r >= den) continue;
-    const at = way * (c * gap + gap / 2 - (h11(f(f(c) * f(3.7)) + ln) - 0.5) * gap * 0.4 + time * spd); if (at < a0 || at >= a1) continue;
-    const end = Math.min(open & 1 ? Infinity : at - a0, open & 2 ? Infinity : a1 - at), k = Math.min(1, (end - 1) / FADE, (den - r) / 0.03); if (k <= 0) continue;
+    const steady = way * (c * gap + gap / 2 - (h11(f(f(c) * f(3.7)) + ln) - 0.5) * gap * 0.4 + time * spd); if (steady < a0 || steady >= a1) continue;
+    const end = Math.min(open & 1 ? Infinity : steady - a0, open & 2 ? Infinity : a1 - steady), k = Math.min(1, (end - 1) / FADE, (den - r) / 0.03); if (k <= 0) continue;
+    const left = way > 0 ? a1 - steady : steady - a0, slow = m === 32 || open & (way > 0 ? 2 : 1) ? 0 : Math.min(SLOW, (a1 - a0) * 0.7), late = Math.max(0, slow - left), at = steady - (late ? (way * LOSS * late * late) / (2 * slow) : 0); C.brake = Math.min(1, late / 1.5);
     // it stands on two points of the road, before and behind its middle, so it turns and tilts with the road
     C.truck = h11(c + 9) >= 0.93; const h = HALF[C.truck ? 1 : 0] * 0.65; let j = a; while (j < z - 4 && P[j + 7] <= at - h) j += 4;
     const pt = (s: number, d: number) => { while (j < z - 4 && P[j + 7] <= s) j += 4; return P[j + d] + ((P[j + 4 + d] - P[j + d]) * (s - P[j + 3])) / (P[j + 7] - P[j + 3]); };
