@@ -1,11 +1,13 @@
 """Painted pieces for hand-built landmarks: shapes drawn on a wall, raised off it, and gathered by colour.
 
-A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 19 are paint: the piece
+A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 21 are paint: the piece
 gives its own colour as a seventh item, (red, green, blue) from 0 to 255, which tools/bake/bake.py packs where a building's
 style, chance and height go, and web/src/engine/buildings.ts draws flat: 15 is floodlit at night, 16 is lit itself, as bulbs
 and neon are, and 17 stands in the dark. 18 is window glass: its own colour by day with the sky in it, and lamplight
 behind most panes at night. 19 is clear glass, which is seen through: put something behind it to see, and make a pane a thin
-closed box, since a room's glass drawn as one solid block has no far side of its own. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
+closed box, since a room's glass drawn as one solid block has no far side of its own.
+20 is white steel that coloured light washes at night: white by day, its own colour after dark; 21 is pale concrete under such a
+light. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
 an outline off the wall as a closed solid whose front follows a surface d = front(u, w), cut along a grid so that every piece
@@ -18,7 +20,7 @@ from shapely.geometry import Polygon, box as rect
 from geo import fwd
 from cities.sydney_landmarks import Mesh, UP
 
-PAINT, LIT, DARK, GLASS, CLEAR = 15, 16, 17, 18, 19
+PAINT, LIT, DARK, GLASS, CLEAR, BEAM, WASH = 15, 16, 17, 18, 19, 20, 21
 
 
 def rgb(h):
@@ -35,9 +37,10 @@ def linear(c, gain):
 
 class Paint:
     """Meshes by colour: paint('#fff') is the mesh for white, floodlit at night; paint('#fff', LIT) the one for white that is
-    lit itself, paint('#fff', DARK) for white left in the dark, paint('#27313b', GLASS) for a window."""
+    lit itself, paint('#fff', DARK) for white left in the dark, paint('#27313b', GLASS) for a window,
+    paint('#3a78f0', BEAM) for white steel lit blue at night, paint(..., WASH) for a pale concrete wall."""
     def __init__(s, seen=None):
-        """seen: the colours are given as photographs show them, and this is `linear`'s gain. Lamps and window glass are left as given."""
+        """seen: the colours are given as photographs show them, and this is `linear`'s gain. Lamps, coloured light and window glass are left as given."""
         s.m, s.seen = {}, seen
     def __call__(s, colour, light=PAINT):
         c, light = rgb(colour) if isinstance(colour, str) else tuple(colour), LIT if light is True else light or PAINT

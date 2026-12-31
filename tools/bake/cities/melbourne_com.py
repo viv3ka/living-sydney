@@ -15,16 +15,14 @@ from shapely.geometry import Polygon
 from geo import to_local, inv, X0, N0, X1, N1
 
 KEEP = {'Structure', 'Toilet', 'Public Toilet'}
-# The Arts Centre's spire is one thin tier in the footprints, 52 m to 159.5 m: drawn instead as the white lattice cone it is,
-# from a base of about 20 m across on the theatres' roof to a needle (radius at the foot in metres)
-SPIRES = {'810427': ('Arts Centre Melbourne spire', 10.0)}
 # Structures modelled by hand instead (cities/melbourne_landmarks.py): the Shrine of Remembrance, Government House, Parliament House
 # and the Royal Exhibition Building; the builders' sheds that stood on Parliament House's carriageway in 2023 (902054);
 # and the landmarks' neighbours: Melbourne Museum's five structures, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and
 # the Old Treasury; Flinders Street Station and the State Library; St Paul's Cathedral (819362); and Federation Square's six, with
-# the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck
+# the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck;
+# and the Arts Centre: the Theatres Building with its spire (810427) and Hamer Hall (813491)
 HAND_BUILT = {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166', '801997', '809046', '811750', '818568', '804817', '805833',
-              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825'}
+              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491'}
 PITCH = {'Gable': 0.0, 'Hip': None, 'Pyramid': 0.5}   # how far the ridge is drawn in from each end; None: by the plan's shape
 
 
@@ -79,15 +77,6 @@ def tier(p, lo, hi, roof, floor, rnd):
     return prism(p, lo, hi, floor)
 
 
-def spire(c, z0, z1, r0, k=8):
-    """An octagonal cone from radius r0 at z0 to a needle at z1, its walls wound outward as prism's."""
-    a = np.arange(k) * 2 * np.pi / k; ring = np.column_stack([np.cos(a), np.sin(a)])
-    lo, hi = c + ring * r0, c + ring * 0.3; j = (np.arange(k) + 1) % k; i = np.arange(k)
-    v = np.concatenate([np.column_stack([lo, np.full(k, z0)]), np.column_stack([hi, np.full(k, z1)])])
-    f = np.column_stack([i, j, k + i, j, k + j, k + i]).reshape(-1, 3)
-    return v, np.concatenate([f, np.column_stack([np.full(k - 2, k), k + i[1:-1], k + i[2:]])])
-
-
 def council_models(geo):
     import duckdb
     from shapely import STRtree
@@ -125,9 +114,6 @@ def council_models(geo):
         k = ht.query(c, predicate='within'); hood = hn[k[0]] if len(k) else ''
         lm = next(((sty, tint) for rx, sty, tint in LANDMARKS if rx.search(name)), None)
         sty, tint = lm if lm else (style(hood, top - base, g.area, cls, sub, rnd), 0)
-        if sid in SPIRES:
-            name, r0 = SPIRES[sid]; v, f = spire(np.array([c.x, c.y]), base, top, r0)
-            out.append((name, 'Building', v, f.astype('i4'), 'structure', 9)); named += 1; continue
         V, F, n_ = [], [], 0
         for q, lo, hi, roof in ts:
             qs = q.simplify(0.35); qs = qs if qs.geom_type == 'Polygon' and qs.is_valid and qs.area > 1 else q
