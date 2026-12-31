@@ -4,8 +4,8 @@ John Grainger's design, built by David Munro and opened on 4 October 1888. It is
 red behind cast-iron scrollwork, with a white roundel of arms at each springing; squat half-columns of Harcourt granite stand on
 the bluestone cutwaters and carry the twin-globed green lamps put there in 1926, the city's arms on their bases. Each arch is
 ten ribs evenly spaced, the two at the faces among them: girders of riveted plate bent to the arch, a web between two flanges,
-cut square to their curve where they land on the piers, and braced one to the next by crossed bars that run across the
-bridge, face to face. The piers are rock-faced bluestone that the river has stained gold: the iron in the stone has rusted
+cut square to their curve where they land on the piers, and braced one to the next by frames that run across the bridge,
+face to face. The piers are rock-faced bluestone that the river has stained gold: the iron in the stone has rusted
 where it stands in the water and near it. The dressed stone over them is sandstone, a golden brown, and the granite a warm
 grey-buff.
 
@@ -15,27 +15,48 @@ Measured or published:
              long, with spans of 33 m (Wikipedia, citing the City of Melbourne).
   height     the City of Melbourne's 2023 footprints put its highest masonry at 11.5 m AHD (structure 817391, CC BY 4.0). That
              is taken for the tops of the drums over the piers, and gives the scale for the levels below.
-  ribs       ten to an arch, of plate and angle iron, 3 ft deep at the crown: a description of the time quoted by POI Australia
-             ("Prince's Bridge c 1845"), read only as a search result gave it on 31 December 2026, the page being down.
-             Ten evenly across the bridge stand 3.3 m (11 ft) apart.
-  stone      from the map's author, who knows the bridge: bluestone piers with an unusual amount of staining, dressed sandstone
-             over them, and the half-columns' Harcourt granite a warm, speckled grey-buff (drawn here without its speckle).
-  girders    from the map's author too: each rib has a girder's section and matches the arch at the face, the ten are evenly
-             spaced, the bracing runs across from rib to rib and on to the faces, and a rib meets the pier's stone at the
-             small angle the square end of a bent girder makes, not plumb.
+  iron       The Argus of 3 October 1888, as Garryowen's Chronicles of Early Melbourne (1888) condenses it and POI Australia
+             ("Prince's Bridge c 1845") quotes that, read there on 31 December 2026: three spans of 100 ft, segmental
+             arches rising 10 ft, each "formed of 10 ribs constructed of plate and angle iron" 3 ft deep at the springing
+             and 2 ft 6 in at the crown, under a top boom and a spandrel filling of angle, T and plate iron; over the ribs,
+             cross girders 12 in deep and about 5 ft 3 in apart carry the floor's bent plates. The face-work is cast iron.
+             Between the parapets 99 ft: 63 ft of road and two footways of 18 ft. Ten ribs evenly across that stand 3.3 m
+             (11 ft) apart. A land span of 24 ft at the south end. The bridge "very strongly resembles" Blackfriars in London.
+  stone      the same account: bluestone ashlar; Malmsbury stone, "a finer, softer, and cleaner species of basalt, used for
+             the carving and the more finely-finished work"; and Harcourt granite, each column one polished stone.
+             From the map's author, who knows the bridge: the piers' bluestone has an unusual amount of staining, the
+             dressed stone over them is sandstone, and the granite is a warm, speckled grey-buff (drawn here without its
+             speckle). The dressed stone is painted as the author has it, a golden brown, not as The Argus's basalt.
+  girders    from the map's author too: each rib has a girder's section, the ten are evenly spaced, the bracing runs across
+             from rib to rib and on to the faces, and a rib meets the pier's stone at the small angle the square end of a
+             bent girder makes, not plumb.
 Read off photographs, scaled by that height and good to a few tenths of a metre: every other level here, the rhythm of posts and
-brackets, the ornament and the colours. A photograph from the water's edge, looking up under an arch in evening light, gives
-the piers' colour and the crossed bars between the ribs every four metres or so, here 4.4 m. The ribs' depth is the 0.98 m
-read for the arch at the face, which the 3 ft above bears out. Their section, 0.4 m across the flanges, is drawn after a
-second photograph that looks to be of Blackfriars Bridge in London (1869), whose main features this bridge follows closely
-(Victorian Heritage Database); its sizes are not taken. The other photographs are on Wikimedia Commons: "Princes Bridge,
-Melbourne, northwest view 20230219 1", "Melbourne (2299206671)", "Princes Bridge Melbourne 01a", "Princes Bridge Melbourne
-lamp" and "Melbourne (AU), Princes Bridge -- 2019 -- 1418" and "1428".
+brackets, the ornament and the colours. The photographs are on Wikimedia Commons.
+  arches     "Princes Bridge, Melbourne, northwest view 20230219 1", at full size. The rise is the published 10 ft; where it
+             stands is read here: an arch's soffit lands level with the foot of the column's base, on stone that leans with
+             the rib's square end, and at the crown the rib comes up to the lowest string of the cornice, 1.1 m under the
+             footway's edge. The cast-iron face tapers as the ribs do, about 0.9 m at the springing and 0.75 m at the crown.
+             Scaled between the water and the drums' tops, the springing is 4.8 to 5.0 m and the crown 7.8 to 7.95 m.
+  under      Marcus Wong's "Princes Bridge (Melbourne) underside" (2008, CC BY-SA 3.0): the ribs are riveted girders with a
+             broad flange, here 0.4 m, and the frames between them a strut from rib to rib at the top of the ribs and a
+             lighter one at the bottom, both running on across the bridge, with two bars aslant between them in each bay.
+  piers      a photograph from the water's edge, looking up under an arch in evening light, gives their colour as it is
+             painted here and the frames every four metres or so, here 4.4 m. In the 2023 photograph, in plain daylight, the
+             same stone is dark grey with pale lichen and patches of ochre.
+  the rest   "Melbourne (2299206671)", "Princes Bridge Melbourne 01a", "Princes Bridge Melbourne lamp" and "Melbourne (AU),
+             Princes Bridge -- 2019 -- 1418" and "1428".
 Not claimed: which arms are in which roundel. They are those of the councils that paid for the bridge, with Victoria's and the
 Crown's, and nothing open to this file says where each hangs; so every roundel is drawn alike, a wreathed shield. The scrollwork
 is a likeness of its density, not a tracing. So is the piers' stone: its blocks are larger than the bridge's, and which of
-them the rust has taken is chance. Where each frame of bracing stands along a rib is a guess at an even spacing, and each
-bay of it is drawn as one pair of crossed bars. A rib's web is drawn 6 cm thick, several times the plate's, to be seen.
+them the rust has taken is chance. Where each frame of bracing stands along a rib is a guess at an even spacing. A rib's web
+is drawn 6 cm thick, several times the plate's, to be seen.
+Left out, for the bridges' count of triangles: the top boom and the spandrel filling over each rib, a lattice plain in the
+photograph near the springings; the ribs' stiffeners; and the cross girders under the floor.
+Not settled: the deck against the columns. In the 2023 photograph the rail's top is about 0.15 m under the drums' tops; here it
+is 0.7 m under. Either the deck here is half a metre low or the drums are half a metre high, and the point cloud would say
+which. The deck here also falls 0.3 m from the middle arch's crown to the side arches', more than the photograph shows, so
+the cornice cuts the top of the side arches' ribs at their crowns. The south span here is 34.5 m, where each is given as
+100 ft (30.5 m).
 """
 import math
 import numpy as np
@@ -55,11 +76,13 @@ AXIS = ((436.9, -578.0), (472.2, -675.5))      # the north and south abutments' 
 #        t of the two abutments' faces and the two piers' middles
 PIERS = (32.8, 67.2); LENGTH = 103.7
 PIER, DRUM = 1.95, 11.5                        # half a pier's thickness; the tops of the drums
-SPRING, CROWN = 5.15, 7.5                      # the arches' soffits at the springing and the crown
+SPRING, CROWN = 4.85, 7.9                      # the arches' soffits at the springing and the crown: a rise of 10 ft
+SEAT = SPRING + .85                            # the top of a rib's end, where it lands
+CORNICE = 1.1                                  # from the footway's edge down to the string the arches' crowns come up to
 FACE = 15.05                                   # the ribs' faces, from the axis
-DEPTH = .98                                    # a rib's depth across its curve: the two at the faces and the eight between them alike
+RIB_SPRING, RIB_CROWN = .914, .762             # a rib's depth at the springing (3 ft) and at the crown (2 ft 6 in), the two at the faces too
 RIBS = np.linspace(-FACE + .15, FACE - .15, 10)[1:-1]      # the eight between the faces, spaced evenly with them: 3.31 m (11 ft) apart
-BRACES = 6                                     # the frames of crossed bars from rib to rib, in each span
+BRACES = 6                                     # the frames of bracing from rib to rib, in each span
 BRIDGE = Bridge('Princes Bridge', *AXIS, 15.4, [(0, 9.3), (LENGTH / 2, 9.75), (LENGTH, 9.3)], skew=.27, reach=(42, 42), fall=.02,
                 ways=(52137278, 52137279, 59341393, 71076652))
 SPANS = ((0.0, PIERS[0] - PIER), (PIERS[0] + PIER, PIERS[1] - PIER), (PIERS[1] + PIER, LENGTH))
@@ -74,19 +97,20 @@ def arch(a, b):
 def span(p, side, a, b, plate=False):
     """One face of one arch, from springing a to springing b."""
     B = BRIDGE; F = B.face(side); c = (a + b) / 2; dk = float(B.deck(c)); cu = float(B.at(side, c)); U = lambda t: float(B.at(side, t))
-    h, R, zc, th = arch(a, b); back = DEPTH * math.sin(th) + .02    # how far the rib's end leans back into the pier, and a little into its stone
-    disc = lambda k: Point(cu, zc).buffer(R + k, 90); top = dk - 1.42
+    h, R, zc, th = arch(a, b); back = RIB_SPRING * math.sin(th) + .02       # how far the rib's end leans back into the pier, and a little into its stone
+    drop = ((R + RIB_CROWN)**2 - (R + RIB_SPRING)**2) / (2 * ((R + RIB_SPRING) * math.cos(th) - (R + RIB_CROWN)))       # the rib's back is a flatter circle, its centre this far under the soffit's
+    disc = lambda k: Point(cu, zc).buffer(R + k, 40); over = lambda k: Point(cu, zc - drop).buffer(R + RIB_CROWN + drop + k, 40); top = dk - CORNICE + .03
     fan = Polygon([(cu, zc)] + [(cu + k * 2 * R * math.sin(th), zc + 2 * R * math.cos(th)) for k in (-1, 1)])      # between the radii through the springings
     body = rect(cu - h - back, SPRING - .75, cu + h + back, top).intersection(fan)
-    web = body.difference(disc(0)); rib = body.intersection(disc(DEPTH)).difference(disc(0))
+    web = body.difference(disc(0)); rib = body.intersection(over(0)).difference(disc(0))
     # the spandrels: the corner over each springing, framed, down to a point where rib and cornice close on it
-    corner = rect(cu - h + .55, SPRING, cu + h - .55, top - .2).difference(disc(1.28)); corners = [g for g in getattr(corner, 'geoms', [corner]) if g.area > .4]
+    corner = rect(cu - h + .55, SPRING, cu + h - .55, top - .2).difference(over(.3)); corners = [g for g in getattr(corner, 'geoms', [corner]) if g.area > .4]
     holes = [g.intersection(rect(cu - h, 0, cu - h * .42, 99) if g.centroid.x < cu else rect(cu + h * .42, 0, cu + h, 99)) for g in corners]
     F.relief(p(IRON), web.difference(holes[0]).difference(holes[-1]), FACE, FACE - .3)
     F.relief(p(IRON_LIGHT), rib, FACE + .14, FACE)
     F.relief(p(IRON_SHADE), body.intersection(disc(.1)).difference(disc(0)), FACE + .2, FACE + .14)
     for g in holes:
-        F.relief(p(PANEL), g, FACE - .22, FACE - .3); F.relief(p(GREEN), g.difference(g.buffer(-.07)), FACE + .05, FACE - .22)
+        F.relief(p(PANEL), g, FACE - .22, FACE - .3); F.relief(p(GREEN), g.difference(g.buffer(-.07)).simplify(.002), FACE + .05, FACE - .22)
         s = 1 if g.centroid.x < cu else -1; e = g.bounds[0] if s > 0 else g.bounds[2]; mid = lambda x: (lambda q: (q.bounds[1], q.bounds[3]) if not q.is_empty else (0, 0))(g.intersection(rect(x - .01, 0, x + .01, 99)))
         lo, hi = mid(e + s * 1.0); r = min(.74, (hi - lo) / 2 - .06); m = (e + s * (r + .12), hi - r - .1)
         x = m[0] + s * (r + .42); inner = g.buffer(-.07)
@@ -94,8 +118,8 @@ def span(p, side, a, b, plate=False):
         while True:
             lo, hi = mid(x); q = (hi - lo) / 2 - .08
             if q < .13: break
-            for k in ((lo + hi) / 2,) if q < .4 else ((3 * lo + hi) / 4, (lo + 3 * hi) / 4): rr = min(q, .36) if q < .4 else q / 2; scroll += [ring(x, k, rr * .6, rr, 7), ellipse(x, k, rr * .3, rr * .3, 4)]
-            x += s * max(1.75 * min(q, .4), .3)
+            for k in ((lo + hi) / 2,) if q < .4 else ((3 * lo + hi) / 4, (lo + 3 * hi) / 4): rr = min(q, .36) if q < .4 else q / 2; scroll += [ring(x, k, rr * .6, rr, 6), ellipse(x, k, rr * .3, rr * .3, 4)]
+            x += s * max(1.75 * min(q, .4), 2.1 * rr, .3)           # a scroll's own width on, where the panel is tall
         lo, hi = g.bounds[1], g.bounds[3]; scroll += [ring(m[0], m[1] - 1.75 * r, .16, .3, 7), ring(m[0] + s * .62, m[1] - 1.45 * r, .16, .3, 7)]
         for q in scroll:
             q = q.intersection(inner)
@@ -105,16 +129,16 @@ def span(p, side, a, b, plate=False):
         F.relief(p(BOSS), ring(*m, r * .52, r * .68, 12), FACE + .16, FACE + .12)
         F.relief(p(SHIELD), Polygon([(m[0] - r * .3, m[1] + r * .34), (m[0] + r * .3, m[1] + r * .34), (m[0] + r * .3, m[1] - r * .05), (m[0], m[1] - r * .42), (m[0] - r * .3, m[1] - r * .05)]), FACE + .19, FACE + .12)
     for x, z in arc(h, CROWN - SPRING, 18)[1:-1]:                    # the bosses along each rib
-        v = np.array([x, z + SPRING - zc]); v = v / np.hypot(*v) * (R + .54); F.relief(p(BOSS), ellipse(cu + v[0], zc + v[1], .12, .12, 4), FACE + .24, FACE + .14)
+        v = np.array([x, z + SPRING - zc]); v = v / np.hypot(*v) * (R + (RIB_CROWN + (RIB_SPRING - RIB_CROWN) * (math.atan2(*v) / th)**2) / 2); F.relief(p(BOSS), ellipse(cu + v[0], zc + v[1], .12, .12, 4), FACE + .24, FACE + .14)
     # cornice: a string over the spandrels, paired mouldings, and scrolled brackets under the footway's edge
     ts = np.linspace(a - back, b + back, 9); W = lambda d0, d1: (side * d0, side * d1)
     along = lambda col, d0, d1, z0, z1: B.run(p(col), ts, *W(d0, d1), lambda t: B.deck(t) + z0, lambda t: B.deck(t) + z1)
-    along(IRON_LIGHT, FACE - .3, FACE + .1, -1.45, -1.3); along(IRON, FACE - .3, FACE, -1.3, -.35); along(IRON_LIGHT, FACE, FACE + .1, -.92, -.82)
+    along(IRON_LIGHT, FACE - .3, FACE + .1, -CORNICE, -CORNICE + .12); along(IRON, FACE - .3, FACE, -CORNICE + .12, -.35); along(IRON_LIGHT, FACE, FACE + .1, -.75, -.66)
     along(IRON_LIGHT, FACE - .3, FACE + .42, -.35, -.02); along(IRON, FACE - .1, FACE + .22, -.02, .22)
     n = 16; bay = (b - a) / n; pitch = lambda t: float(B.deck(t))
     for k in range(n):
         t = a + (k + .5) * bay; z = pitch(t)
-        F.box(p(IRON_LIGHT), U(t) - .13, U(t) + .13, z - .62, z - .35, FACE, FACE + .36); F.box(p(IRON_SHADE), U(t) - .1, U(t) + .1, z - 1.12, z - .62, FACE, FACE + .17)
+        F.box(p(IRON_LIGHT), U(t) - .13, U(t) + .13, z - .62, z - .35, FACE, FACE + .36); F.box(p(IRON_SHADE), U(t) - .1, U(t) + .1, z - .95, z - .62, FACE, FACE + .17)
     # balustrade: cast balusters between posts, under a green rail
     along(GREEN, FACE - .06, FACE + .2, 1.06, 1.17); along(IRON, FACE + .02, FACE + .12, .86, .95)
     for k in range(n + 1):
@@ -122,26 +146,31 @@ def span(p, side, a, b, plate=False):
         if k < n:
             for j in range(1, 5): B.post(p(IRON), t + bay * j / 5, side * (FACE + .07), .12, .09, z + .22, z + .88)
     if plate:       # the name, on both faces of the middle arch
-        F.box(p(WHITE), cu - 1.05, cu + 1.05, CROWN + .3, CROWN + 1.08, FACE + .14, FACE + .32)
-        for z0, w0, n0 in ((.62, .8, 9), (.4, .3, 4)):
+        F.box(p(WHITE), cu - .9, cu + .9, CROWN + .03, CROWN + .73, FACE + .14, FACE + .32)
+        for z0, w0, n0 in ((.36, .7, 9), (.1, .28, 4)):
             for k in range(n0): x = cu - w0 + (k + .5) * 2 * w0 / n0; F.box(p('#2b2d30', DARK), x - w0 / n0 * .6, x + w0 / n0 * .6, CROWN + z0 + .08, CROWN + z0 + .24, FACE + .32, FACE + .34)
 
 
 def under(p, a, b):
-    """What carries the deck between the faces: eight ribs like the two at the faces and evenly spaced with them, each a girder
-    bent to the arch, a web between two flanges, its ends square to its curve; crossed bars from each rib to the next, face to
-    face across the bridge, at every seventh of the span; and the plate over them."""
-    B = BRIDGE; c = (a + b) / 2; h, R, zc, th = arch(a, b); e = DEPTH * math.sin(th) + .02; m = p(RIB); n = 8
-    x, r = np.array([(-.2, 0), (.2, 0), (.03, .09), (.03, DEPTH - .09), (.2, DEPTH), (-.2, DEPTH), (-.03, DEPTH - .09), (-.03, .09)]).T   # a girder's section: across, and out from the soffit
-    q = np.linspace(-th, th, n + 1)[:, None]; i = np.arange(n)[:, None] * 8; j = np.arange(8); k = (j + 1) % 8
+    """What carries the deck between the faces: eight ribs evenly spaced with the two at the faces, each a girder bent to the
+    arch, a web between two flanges, deepest at the springings and square to its curve at its ends; frames that brace rib to
+    rib across the bridge at every seventh of the span, a strut above and a lighter one below with two bars aslant between
+    them in each bay; and the plate over them."""
+    B = BRIDGE; c = (a + b) / 2; h, R, zc, th = arch(a, b); e = RIB_SPRING * math.sin(th) + .02; m = p(RIB); n = 8
+    depth = lambda q: RIB_CROWN + (RIB_SPRING - RIB_CROWN) * (q / th)**2
+    x = np.array([-.2, .2, .05, .05, .2, -.2, -.05, -.05])      # a girder's section, across: flange, web, flange
+    q = np.linspace(-th, th, n + 1)[:, None]; r = np.array([0, 0, .09, -.09, 0, 0, -.09, .09]) + np.array([0, 0, 0, 1, 1, 1, 1, 0]) * depth(q)     # and out from the soffit
+    i = np.arange(n)[:, None] * 8; j = np.arange(8); k = (j + 1) % 8
     sides = np.stack([i + j, i + k, i + 8 + k, i + j, i + 8 + k, i + 8 + j], -1).reshape(-1, 3); end = np.array([0, 1, 2, 0, 2, 7, 7, 2, 3, 7, 3, 6, 6, 3, 4, 6, 4, 5]).reshape(-1, 3)
     for w in RIBS: m.add(B.P(c + (R + r) * np.sin(q), w + x, zc + (R + r) * np.cos(q)), np.concatenate([sides, end[:, ::-1], end + n * 8]))
     ws = [-FACE + .28, *RIBS, FACE - .28]                       # from the back of one face to the back of the other
     for t in np.linspace(a, b, BRACES + 2)[1:-1]:
-        lo, hi = zc + math.sqrt(R**2 - (t - c)**2) + .16, zc + math.sqrt((R + DEPTH)**2 - (t - c)**2) - .16
-        for w0, w1 in zip(ws, ws[1:]): bar(m, B.P(t, w0 + .02, lo), B.P(t, w1 - .02, hi), .06, .11); bar(m, B.P(t, w0 + .02, hi), B.P(t, w1 - .02, lo), .06, .11)
-    B.run(p(RIB, DARK), np.linspace(a - e, b + e, 7), -FACE + .3, FACE - .3, lambda t: B.deck(t) - 1.3, lambda t: B.deck(t) - .95)
-    B.run(p(PAVING), np.linspace(a - e, b + e, 7), -FACE + .1, FACE - .1, lambda t: B.deck(t) - .95, lambda t: B.deck(t) - .14)
+        d = depth(math.asin((t - c) / R)); lo, hi = zc + math.sqrt(R**2 - (t - c)**2) + .14, zc + math.sqrt((R + d)**2 - (t - c)**2) - .14
+        bar(m, B.P(t, ws[0], hi), B.P(t, ws[-1], hi), .1, .12); bar(m, B.P(t, ws[0], lo), B.P(t, ws[-1], lo), .1, .1)
+        for w0, w1 in zip(ws, ws[1:]): bar(m, B.P(t, w0, hi), B.P(t, (w0 + w1) / 2, lo), .1, .1); bar(m, B.P(t, (w0 + w1) / 2, hi), B.P(t, w1, lo), .1, .1)
+    # the floor: at a side arch's crown it rests on the ribs, as the cross girders do
+    B.run(p(RIB, DARK), np.linspace(a - e, b + e, 7), -FACE + .3, FACE - .3, lambda t: B.deck(t) - .8, lambda t: B.deck(t) - .55)
+    B.run(p(PAVING), np.linspace(a - e, b + e, 7), -FACE + .1, FACE - .1, lambda t: B.deck(t) - .55, lambda t: B.deck(t) - .14)
 
 
 def stone(z, dark=False, tone=None):
@@ -152,9 +181,6 @@ def stone(z, dark=False, tone=None):
     return tuple(int(round(v)) for v in c)
 
 
-SEAT = SPRING + .94                             # the top of a rib's end, where it lands
-
-
 def pier(p, t, th):
     """A pier across the river's line: rock-faced courses with a cutwater at each end, a seat for the arches that land on it, and
     a half-column with its lamp on each end. th: the angle each of the two arches lands at, the one before the pier first."""
@@ -162,13 +188,14 @@ def pier(p, t, th):
     plan = lambda k, l: [(-k, -e), (-k * .62, -e - l), (k * .62, -e - l), (k, -e), (k, e), (k * .62, e + l), (-k * .62, e + l), (-k, e)]
     at = lambda r: [(t + a, b) for a, b in r]
     zs = np.linspace(-3.0, 4.75, 11); rng = np.random.default_rng(int(t * 10))
-    for i in range(10):                                        # each course stands a little in or out of the next, as rock-faced stone does
+    r = at(plan(PIER + .22, 1.5)); B.frustum(p(stone(zs[1])), r, r, zs[0], zs[3])      # under the water, one piece
+    for i in range(3, 10):                                     # each course stands a little in or out of the next, as rock-faced stone does
         k = PIER + .22 - .03 * i + (.06 if i % 2 else 0); r = at(plan(k, 1.5 + (.05 if i % 2 else 0))); z = (zs[i] + zs[i + 1]) / 2; B.frustum(p(stone(z, i % 2)), r, r, zs[i], zs[i + 1])
         if zs[i] < 0: continue
         for s in (-1, 1):                                      # and so does each block of it, left rough as it was split: no two faces lie alike
             w = -e + .1
             while w < e - .1:
-                n = min(w + rng.uniform(2.6, 5.0), e - .1); n = e - .1 if e - .1 - n < 1.6 else n; d = rng.uniform(.03, .17, 4); f = t + s * (k - .05)
+                n = min(w + rng.uniform(2.8, 5.4), e - .1); n = e - .1 if e - .1 - n < 1.6 else n; d = rng.uniform(.03, .17, 4); f = t + s * (k - .05)
                 ring_ = lambda a, b: [(f, w + .03), (f + s * (.05 + a), w + .03), (f + s * (.05 + b), n - .03), (f, n - .03)]
                 B.frustum(p(stone(z, i % 2, rng.choice(3, p=(.45, .3, .25)))), ring_(d[0], d[1]), ring_(d[2], d[3]), zs[i] + .03, zs[i + 1] - .03); w = n
             c = np.array([(t - k, s * e), (t - .62 * k, s * (e + 1.5)), (t + .62 * k, s * (e + 1.5)), (t + k, s * e)])
@@ -179,7 +206,7 @@ def pier(p, t, th):
     B.frustum(p(SANDSTONE), at(plan(PIER, 1.45)), at(plan(PIER - .25, .2)), 4.75, 5.25)              # weathered back to the columns
     # the seat: the stone leans back with the ribs' ends, which are square to their curves, and stands plumb from the top of them
     seat = lambda z: (lambda k0, k1: [(t - k0, -FACE - .2), (t + k1, -FACE - .2), (t + k1, FACE + .2), (t - k0, FACE + .2)])(*(PIER - (z - SPRING) * math.tan(q) for q in th))
-    B.frustum(p(BLUESTONE), seat(5.2), seat(SEAT), 5.2, SEAT); k = seat(SEAT)
+    B.frustum(p(BLUESTONE), seat(SPRING - .05), seat(SEAT), SPRING - .05, SEAT); k = seat(SEAT)
     B.block(p(BLUESTONE), k[0][0], k[1][0], -FACE - .2, FACE + .2, SEAT, lambda x: B.deck(x) - .3); B.block(p(PAVING), t - PIER, t + PIER, -FACE + .3, FACE - .3, lambda x: B.deck(x) - .3, lambda x: B.deck(x) - .14)
     for side in (-1, 1): column(p, t, side)
 
@@ -222,18 +249,19 @@ def abutment(p, end, th):
     lean = lambda z: (z - SPRING) * math.tan(th); H = 15.35
     ts0 = np.linspace(*order(T(0), T(back)), 7); ts = np.linspace(*order(T(lean(SEAT)), T(back)), 7)     # what stands over the face, and what stands behind the ribs' ends
     seat = lambda z: [(T(lean(z)), -H - .12), (T(1.2), -H - .12), (T(1.2), H + .12), (T(lean(z)), H + .12)]
-    B.frustum(p(BLUESTONE), seat(5.2), seat(SEAT), 5.2, SEAT)
-    zs = np.linspace(-3, 5.2, 9)
-    for i in range(8): B.block(p(stone((zs[i] + zs[i + 1]) / 2, i % 2)), *order(T(-.05 if i % 2 else 0), T(3)), -H - (.05 if i % 2 else 0), H + (.05 if i % 2 else 0), zs[i], zs[i + 1])
+    low = SPRING - .05; B.frustum(p(BLUESTONE), seat(low), seat(SEAT), low, SEAT)
+    zs = np.linspace(-3, low, 9)
+    B.block(p(stone(zs[1])), *order(T(0), T(3)), -H, H, zs[0], zs[2])                       # under the water, one piece
+    for i in range(2, 8): B.block(p(stone((zs[i] + zs[i + 1]) / 2, i % 2)), *order(T(-.05 if i % 2 else 0), T(3)), -H - (.05 if i % 2 else 0), H + (.05 if i % 2 else 0), zs[i], zs[i + 1])
     B.run(p(BLUESTONE), ts, -H + .05, H - .05, 0.0, lambda t: B.deck(t) - .45)              # the approach between the walls
     B.run(p(PAVING), ts, -H + .3, H - .3, lambda t: B.deck(t) - .45, lambda t: B.deck(t) - .3)
     for side in (-1, 1):
         W = lambda a, b: (side * a, side * b)
         B.run(p(COURSE), ts, *W(H - .1, H + .12), -1.0, lambda t: B.deck(t) - .3); B.run(p(SANDSTONE), ts0, *W(H - .3, H + .28), lambda t: B.deck(t) - .3, lambda t: B.deck(t) + .05)
         B.run(p(BLUESTONE), ts0, *W(H - .3, H + .08), lambda t: B.deck(t) + .05, lambda t: B.deck(t) + .95); B.run(p(GRANITE), ts0, *W(H - .4, H + .18), lambda t: B.deck(t) + .95, lambda t: B.deck(t) + 1.12)
-        for k in (1.35, 9.0):                                  # square pillars, their courses cut deep
-            c = T(k); B.block(p(COURSE), c - 1.3, c + 1.3, *W(H - .6, H + .95), -3, 5.2)
-            for i in range(6): B.block(p(GRANITE if i % 2 else BLUESTONE), c - 1.05 - .08 * (i % 2), c + 1.05 + .08 * (i % 2), *W(H - .6, H + .62 + .08 * (i % 2)), 5.2 + i * .75, 5.2 + (i + 1) * .75)
+        for k in (1.45, 9.0):                                  # square pillars, their courses cut deep from the springing up
+            c = T(k); B.block(p(COURSE), c - 1.3, c + 1.3, *W(H - .6, H + .95), -3, low); step = (9.7 - low) / 6
+            for i in range(6): B.block(p(GRANITE if i % 2 else BLUESTONE), c - 1.05 - .08 * (i % 2), c + 1.05 + .08 * (i % 2), *W(H - .6, H + .62 + .08 * (i % 2)), low + i * step, low + (i + 1) * step)
             B.block(p(SANDSTONE), c - 1.3, c + 1.3, *W(H - .75, H + .85), 9.7, 10.05); B.block(p(BLUESTONE), c - 1.1, c + 1.1, *W(H - .6, H + .65), 10.05, 10.95); B.block(p(GRANITE), c - 1.25, c + 1.25, *W(H - .72, H + .8), 10.95, 11.2)
     if end:                                                    # Southbank Promenade goes through the south abutment
         for side in (-1, 1): B.face(side).box(p('#211f1e', DARK), *order(float(B.at(side, T(3.2))), float(B.at(side, T(7.2)))), 1.0, 5.0, H + .1, H + .2)
