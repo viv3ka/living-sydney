@@ -56,7 +56,7 @@ def sampler(files, inv):
     import rasterio
     R = []
     for f in files:
-        with rasterio.open(f) as r: a = r.read(1).astype('f8'); a[(a < -50) | (a > 3000)] = np.nan
+        with rasterio.open(f) as r: a = r.read(1).astype('f8'); a[(a < -50) | (a > 3000) | (a == 0)] = np.nan   # the model gives 0 to the metre where it was not surveyed, and says so nowhere: taken for ground, it sank railways to the sea
         if np.isfinite(a).any(): R.append((a, ~r.transform, r.bounds))
     def at(x, n):
         lon, lat = inv(np.asarray(x, float), np.asarray(n, float)); out = np.full(np.shape(lon), np.nan)

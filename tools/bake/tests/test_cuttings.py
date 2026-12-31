@@ -90,6 +90,16 @@ class Cuttings(unittest.TestCase):
     def test_a_long_tunnel_is_no_lid(s):
         a, b = shapely.LineString([(0, 0), (0, 90)]), shapely.LineString([(0, 90), (0, 180)]); s.assertEqual(cuttings.lids([(a, 'rail', False, True), (b, 'rail', False, True), (shapely.LineString([(9, 0), (9, 300)]), 'rail', False, True)]), [])
 
+    def test_ground_not_surveyed_is_not_the_sea(s):
+        """Geoscience Australia's model gives 0 where it has no survey, and names no such value: Belgrave's line fell 230 m to it."""
+        try: import rasterio
+        except ImportError: s.skipTest('needs rasterio')
+        with tempfile.TemporaryDirectory() as d:
+            a = np.full((20, 20), 230.0, 'f4'); a[:, 10:] = 0
+            with rasterio.open(d + '/fine_0_0.tif', 'w', driver='GTiff', width=20, height=20, count=1, dtype='f4', crs='EPSG:4283', transform=rasterio.transform.from_origin(0, 20, 1, 1)) as g: g.write(a, 1)
+            at = cuttings.sampler(cuttings.files(d), lambda x, n: (x, n)); z = at(np.array([4.0, 9.8, 15.0]), np.full(3, 10.0))
+        s.assertEqual(z[0], 230); s.assertTrue(np.isnan(z[1:]).all(), 'the edge and the blank are both unknown')
+
     def test_written_and_read_back(s):
         with tempfile.TemporaryDirectory() as d:
             cuttings.write(d + '/cuts.bin.gz', s.F); F = cuttings.load(d + '/cuts.bin.gz', 17, 17); np.testing.assert_array_equal(F.idx, s.F.idx); np.testing.assert_allclose(F.z, s.F.z)
