@@ -172,11 +172,11 @@ export class App {
   private pin = (() => { const e = h('div', { class: 'here', hidden: true, 'aria-hidden': 'true' }); e.innerHTML = '<svg viewBox="0 0 28 36"><path d="M14 35C14 35 3 21.500 3 13a11 11 0 0 1 22 0c0 8.500-11 22-11 22z"/><circle cx="14" cy="13" r="4"/></svg>'; return e; })();
   private hud = h('div', { class: 'hud', hidden: true, role: 'group', 'aria-label': 'Your location' }, h('i'), h('b', {}, 'Your location'), h('span', {}, 'Drag to turn, hold the pin to move it'), h('button', { title: 'Let go  Esc', onclick: () => this.leave() }, 'Done'));
   private placePin() {
-    const p = this.here!; p.y = Math.max(0, this.en.city.height(p.x, p.z)); const v = this.pinV.copy(p).project(this.en.rig.cam), s = this.pin.style; if (v.z > 1) { s.visibility = 'hidden'; return; }
+    const p = this.here!; p.y = this.en.city.height(p.x, p.z); const v = this.pinV.copy(p).project(this.en.rig.cam), s = this.pin.style; if (v.z > 1) { s.visibility = 'hidden'; return; }
     s.visibility = ''; s.transform = `translate(${(((v.x + 1) / 2) * this.en.canvas.clientWidth).toFixed(1)}px,${(((1 - v.y) / 2) * this.en.canvas.clientHeight).toFixed(1)}px)`; s.setProperty('--t', Math.max(0.25, Math.sin((this.en.rig.pose.tilt * Math.PI) / 180)).toFixed(2));
   }
   /** What the camera circles: the pin where it was last put down, so it holds still while the pin is carried. */
-  private circle = () => this.centre.setY(Math.max(0, this.en.city.height(this.centre.x, this.centre.z)));
+  private circle = () => this.centre.setY(this.en.city.height(this.centre.x, this.centre.z));
   /** The pin picked up by a held press: it rises over the spot it would land on, follows the finger within the map, and once put down the camera glides to circle it there. */
   private carry(phase: 'lift' | 'move' | 'drop', at: Vector3 | null) {
     if (!this.here) return; if (phase === 'lift') { this.pin.classList.add('lift'); navigator.vibrate?.(12); return; }

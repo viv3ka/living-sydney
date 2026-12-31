@@ -227,9 +227,21 @@ export interface PlanInput {
   /** schools, [x, z] pairs in the map's frame, once places.json has given them: a link near one is walked at a child's pace */
   schools?: Float32Array | null;
 }
-/** How near a school a point is: 1 at the gate, 0 from 400 m. */
+/** How near a school a point is: 1 at the gate, 0 from SCHOOL metres. The schools are kept by squares SCHOOL across, so that a
+ *  point is measured against those in its own and the eight about it and not against a city's 1,500: a tile has thousands of
+ *  streams, and that held the page up for seconds as it opened. */
+const SCHOOL = 400;
 export function schoolNear(S: Float32Array, x: number, z: number): number {
-  let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z)); return Math.max(0, 1 - best / 400);
+  const cells = squares(S), cx = Math.floor(x / SCHOOL), cz = Math.floor(z / SCHOOL); let best = SCHOOL;
+  for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) for (const i of cells.get(`${a},${b}`) ?? []) best = Math.min(best, Math.hypot(S[i] - x, S[i + 1] - z));
+  return Math.max(0, 1 - best / SCHOOL);
+}
+/** Each list of schools by square, sorted the first time it is asked about; a list is not changed once made. */
+const sorted = new WeakMap<Float32Array, Map<string, number[]>>();
+function squares(S: Float32Array) {
+  let cells = sorted.get(S); if (cells) return cells; sorted.set(S, (cells = new Map()));
+  for (let i = 0; i < S.length; i += 2) { const k = `${Math.floor(S[i] / SCHOOL)},${Math.floor(S[i + 1] / SCHOOL)}`, c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  return cells;
 }
 /** From this near a school (schoolNear: 200 m) a link is one children walk. Inner Sydney has a school every few streets:
  *  at 300 m nearly half its quiet links were slowed, all day. */

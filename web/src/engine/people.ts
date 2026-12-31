@@ -287,7 +287,7 @@ export class People {
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
     const S = this.schools; if (!S) return;
-    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
+    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; st.school = schoolNear(S, st.mx, st.mz); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
    *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its ways out and its
