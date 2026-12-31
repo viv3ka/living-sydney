@@ -42,6 +42,10 @@ Sydney (`tools/bake/cities/sydney.py`):
   `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
   orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
   reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
+- The Mint, Macquarie Street, is modelled by hand (`tools/bake/cities/sydney_mint.py`), and again only measurements are taken: outlines from
+  OpenStreetMap (ODbL), roofs from NSW Spatial Services' orthophoto, ground from its elevation model, columns, openings and the 2004
+  buildings from FJMT's drawings as published on ArchDaily, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons
+  and the architects' own. All are named in that file and none is reproduced. No heights are published: the file says how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
@@ -58,8 +62,8 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
-  `melbourne_st_pauls.py`, `melbourne_federation_square.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
-  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW

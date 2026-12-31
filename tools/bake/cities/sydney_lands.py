@@ -85,6 +85,7 @@ from shapely.ops import unary_union
 from geo import fwd
 from cities.sydney_landmarks import Mesh, wind_outward
 from cities.painted import Paint, Wall, ellipse
+from cities.plan import rail
 from cities.heritage import PAINT, LIT, DARK, GLASS, STONE, STONE_LIGHT, STONE_DARK, COPPER, LEAD, SLATE, RENDER, WINDOW, DOOR
 
 # ---- where it stands: the footprint's four corners (OpenStreetMap way 335696948), (lon, lat)
@@ -392,9 +393,8 @@ def observatory(C, PL, G):
     v, f = m.arrays(); C['obs'].add(v, wind_outward(v, f))
     for k in range(16):                                          # stone ribs down the four hips, standing seams between
         hip = k % 4 == 2
-        for lo, hi in zip(rings, rings[1:]):
-            e = np.array([*(dirs[k, 0] * A + dirs[k, 1] * B), 0.]) * (0.12 if hip else 0.08)
-            (C['light'] if hip else C['obs']).beam(lo[k] + e, hi[k] + e, np.array([0, 0, 1.]), 0.3 if hip else 0.18, 0.3 if hip else 0.18)
+        e = np.array([*(dirs[k, 0] * A + dirs[k, 1] * B), 0.]) * (0.12 if hip else 0.08); wide = 0.3 if hip else 0.18
+        rail(C['light'] if hip else C['obs'], [q[k] + e for q in rings], np.array([0, 0, 1.]), wide, wide)
     # dormers on each face: a pedimented stone dormer in the middle with an arched light, a pair of stone stacks, and two
     # small round lights higher up
     for t in (0, 90, 180, 270):

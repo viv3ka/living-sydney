@@ -75,6 +75,7 @@ from shapely.geometry import Polygon, Point, LineString, box as rect
 from shapely.ops import unary_union
 from cities.sydney_landmarks import wind_outward
 from cities.painted import Paint, Wall, ellipse
+from cities.plan import flight, snap
 from cities.heritage import PAINT, LIT, DARK, GLASS, DOOR, LEAD
 
 ORIGIN = (151.2132647, -33.8717256)   # node of OSM way 16749128, the middle of its south edge (lon, lat)
@@ -729,10 +730,7 @@ def transept_steps(fr, C, sb):
     bronze statue of St Mary of the Cross before the north doorway, and the low fence along the footpath either side."""
     dk, st, lt = C['dark'], C['stone'], C['light']
     foot = 28.3; n = 7; b0 = sb * (TRANS + 1.6)
-    fr.box(dk, 53.5, 77.0, sb * TRANS, b0, FOUND, FLOOR - 0.05)                               # the landing
-    for k in range(n):
-        z = FLOOR - 0.05 - (k + 1) * (FLOOR - 0.05 - foot) / n
-        fr.box(dk, 53.5, 77.0, b0 + sb * k * 0.36, b0 + sb * (k + 1) * 0.36, FOUND, z)
+    o = fr.P(0, 0, 0); flight(dk, fr.P(53.5, b0 - sb * 0.36, 0), fr.P(23.5, 0, 0) - o, fr.P(0, -sb * 0.36, 0) - o, FOUND, FLOOR - 0.05, (FLOOR - 0.05 - foot) / n, n + 1, landing=4)          # the landing its top step
     bf = b0 + sb * n * 0.36
     for a in (53.9, AC - 4.0, AC + 4.0, 76.6):               # the lamp piers and their lanterns
         fr.box(st, a - 0.45, a + 0.45, bf - sb * 0.9, bf, FOUND, foot + 1.5)
@@ -912,12 +910,10 @@ def forecourt(fr, C):
     terraces either side behind parapets with piers (the orthophoto, the south elevation and photograph)."""
     dk, st, lt = C['dark'], C['stone'], C['light']
     fr.box(dk, -1.9, FRONT, -17.8, 19.0, FOUND, PODIUM)
-    z = PODIUM; mid = 27.05; n1, n2 = 19, 18
-    for k in range(n1):                                      # the upper flight, 12 m wide
-        fr.box(dk, -1.9 - (k + 1) * 0.29, -1.9 - k * 0.29, -6.0, 6.0, FOUND, PODIUM - (k + 1) * (PODIUM - mid) / n1)
-    a1 = -1.9 - n1 * 0.29
-    for k in range(n2):                                      # the lower flight, 27 m wide
-        fr.box(dk, a1 - (k + 1) * 0.37, a1 - k * 0.37, -12.8, 14.4, FOUND, mid - (k + 1) * (mid - SQUARE) / n2)
+    mid = 27.05; n1, n2 = 19, 18; o = fr.P(0, 0, 0); r1 = float(snap((PODIUM - mid) / n1)); mid = PODIUM - n1 * r1; r2 = float(snap((mid - SQUARE) / n2))
+    step, _ = flight(dk, fr.P(-1.9, -6.0, 0), fr.P(0, 12.0, 0) - o, fr.P(0.29, 0, 0) - o, FOUND, PODIUM - r1, r1, n1)          # the upper flight, 12 m wide
+    a1 = -1.9 - n1 * float(np.hypot(*step))
+    flight(dk, fr.P(a1, -12.8, 0), fr.P(0, 27.2, 0) - o, fr.P(0.37, 0, 0) - o, FOUND, mid - r2, r2, n2, landing=1)          # the lower flight, 27 m wide
     for s, (b0, b1) in ((-1, (-21.5, -6.0)), (1, (6.0, 24.0))):      # the side terraces and their parapets with piers
         fr.box(dk, a1, -1.9, b0, b1, FOUND, 28.6)
         fr.box(st, a1, a1 + 0.45, b0, b1, 28.6, 29.6)

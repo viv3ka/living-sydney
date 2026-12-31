@@ -76,6 +76,7 @@ import numpy as np
 from shapely.geometry import Polygon, box as rect
 from geo import fwd
 from cities.painted import Paint, LIT, DARK, GLASS
+from cities.plan import rail as bent          # `rail` here is a railing
 from cities.sydney_landmarks import Mesh, wind_outward
 
 TOWER_C = (151.2089473, -33.8704903)      # centre of OSM 197801072, the turret's circle (lon, lat)
@@ -251,7 +252,7 @@ def turret(C):
         a = 2 * math.pi * k / ROWS; u = np.array([-math.sin(a), math.cos(a), 0.])
         hs = sorted({h for _, h in BARREL} | {(BARREL[0][1] + BARREL[1][1]) / 2})       # pieces slight enough for the middle level to drop
         P = [polar(r_at(h) + .06, a, H(h)) for h in hs]
-        for p0, p1 in zip(P, P[1:]): C['gold'].beam(p0, p1, u, .08, .14)
+        bent(C['gold'], P, u, .08, .14)
     revolve(C['gold'], [(15.5, H(254.3)), (15.65, H(254.3)), (15.65, H(254.9)), (14.9, H(254.9))], 48)   # the roof's edge
     # the stages on the roof, as two solids that keep their form at a distance: the gold one (the terrace round the sign
     # drum, the sign drum, the upper drum, joined by a core inside the cove) and the white one (the cove, the cap)
@@ -404,9 +405,7 @@ def facade_fins(C, poly, z0, z1, step=1.6, depth=.45, colour='fin'):
 
 def rail(m, r, z0, z1, n=32):
     """A railing round a circle: a chord of glass or bars between each of n posts, each its own slight solid."""
-    for k in range(n):
-        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n; p0, p1 = polar(r, a0, (z0 + z1) / 2), polar(r, a1, (z0 + z1) / 2)
-        m.beam(p0, p1, np.array([0, 0, 1.]), z1 - z0, .08)
+    bent(m, [polar(r, 2 * math.pi * k / n, (z0 + z1) / 2) for k in range(n)], np.array([0, 0, 1.]), z1 - z0, .08, closed=True)
 
 
 def block(C):
@@ -473,11 +472,14 @@ def ellipse_tower(C):
     q = np.asarray(Ei.exterior.coords)
     if not Polygon(q).exterior.is_ccw: q = q[::-1]
     q = np.vstack([q[:-1:2], q[:1]])                                         # every other corner: 17 sides
+    e = np.diff(q, axis=0); e /= np.linalg.norm(e, axis=1)[:, None]; n = np.column_stack([e[:, 1], -e[:, 0]]); before = np.roll(n, 1, 0)
+    r = q[:-1] + .3 * (n + before) / (1 + (n * before).sum(1))[:, None]; ends = np.array([cut(*p) for p in q[:-1]]); K = len(r)          # the bands' line, .3 out of the wall
     for h in np.arange(z0 + s, he, s):
-        for p0, p1 in zip(q[:-1], q[1:]):
-            if min(cut(*p0), cut(*p1)) < H(h + 1.0): continue
-            d = p1 - p0; n = np.array([d[1], -d[0], 0.]) / np.hypot(*d)
-            C['eband'].beam(np.r_[p0, H(h + .45)] + n * .3, np.r_[p1, H(h + .45)] + n * .3, np.array([0, 0, 1.]), .9, .8)
+        on = [min(ends[k], ends[(k + 1) % K]) >= H(h + 1.0) for k in range(K)]; first = on.index(False) if not all(on) else 0; line = []
+        if all(on): bent(C['eband'], np.column_stack([r, np.full(K, H(h + .45))]), np.array([0, 0, 1.]), .9, .8, closed=True); continue
+        for k in range(first, first + K + 1):          # from a gap round to it again: a band for each stretch between gaps
+            if on[k % K]: line = line or [r[k % K]]; line.append(r[(k + 1) % K])
+            elif line: bent(C['eband'], np.column_stack([np.array(line), np.full(len(line), H(h + .45))]), np.array([0, 0, 1.]), .9, .8); line = []
     # the glazed face on the cut, the pale deck at its high end, the stair
     face = np.asarray(E.buffer(-.4).exterior.coords)[:-1]
     m = Mesh(); solid(m, face, 0, 0, ztop=lambda x, y: cut(x, y) + .25)
