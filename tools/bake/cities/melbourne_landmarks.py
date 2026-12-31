@@ -4,7 +4,7 @@ landmarks have files of their own: cities/melbourne_shrine.py, melbourne_governm
 melbourne_exhibition.py; so have the buildings that stand round them, in melbourne_museum.py, melbourne_cathedral.py and
 melbourne_spring_street.py; and Flinders Street Station and the State Library, in melbourne_station.py and melbourne_library.py;
 and St Paul's Cathedral and Federation Square, in melbourne_st_pauls.py and melbourne_federation_square.py; and Federation Wharf with the Princes Walk Vaults, in melbourne_federation_wharf.py;
-and the Arts Centre with its spire, and Hamer Hall, in melbourne_arts_centre.py.
+and the Arts Centre with its spire, and Hamer Hall, in melbourne_arts_centre.py; and Forum Melbourne, in melbourne_forum.py.
 
 OpenStreetMap gives the decks' lines and no heights, and Melbourne has no LiDAR in the bake, so cities/melbourne.py's DECKS
 come from here: a profile along each bridge's line, from published clearances, given to the bake as a chain of small circles
@@ -273,4 +273,5 @@ def landmarks():
     from cities.melbourne_federation_square import federation_square
     from cities.melbourne_federation_wharf import federation_wharf
     from cities.melbourne_arts_centre import arts_centre, hamer_hall
-    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall()
+    from cities.melbourne_forum import forum
+    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall() + forum()
