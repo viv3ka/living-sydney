@@ -50,6 +50,17 @@ class Round(unittest.TestCase):
 
 
 @unittest.skipIf(banks is None, 'needs the bake\'s Python')
+class Hold(unittest.TestCase):
+    def test_keeps_the_bank_a_model_was_fitted_to_and_no_other(self):
+        old = box(0, 0, 400, 40); wharf = box(110, 40, 190, 50)
+        # beside the wharf the new bank draws back, then bows into it; further on it draws back too
+        new = Polygon([(0, 0), (400, 0), (400, 40), (350, 38), (300, 40), (190, 40), (170, 42), (150, 40), (130, 38), (110, 40), (0, 40)])
+        g = banks.hold(old, new, [wharf]); far = box(200, 0, 400, 60)
+        self.assertLess(shapely.symmetric_difference(g, old).difference(far).area, .1)
+        self.assertLess(shapely.symmetric_difference(g, new).intersection(far).area, .1)
+
+
+@unittest.skipIf(banks is None, 'needs the bake\'s Python')
 class Share(unittest.TestCase):
     def test_sections_tile_the_new_water_and_the_park_reaches_it(self):
         a, b = box(0, 0, 100, 40), box(100, 0, 200, 40); old = banks.join([a, b])

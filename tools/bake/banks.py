@@ -60,6 +60,13 @@ def round_banks(water, other=None):
         o = round_ring(c, f); return c if o is None else o
     return join([shapely.Polygon(ring(p.exterior), [ring(i) for i in p.interiors]) for p in polys(water)]).simplify(FINE)
 
+def hold(old, new, models):
+    """new, but with old's bank wherever the two part beside one of models: a model that draws its own river's edge (the city's
+    CUT) was fitted to the map's. The banks meet at a sliver's ends, so putting whole slivers back leaves no step."""
+    m = shapely.union_all(models).buffer(0.5); shapely.prepare(m); near = lambda a, b: [p for p in polys(shapely.difference(a, b)) if m.intersects(p)]
+    lose, gain = near(old, new), near(new, old)
+    return join([shapely.difference(new, shapely.union_all(gain))] + lose) if lose or gain else new
+
 def share(items, old, new):
     """The polygons items, whose union was old, made to cover new: each gives up what is no longer water, and what is newly
     water goes to the one it lies most against."""

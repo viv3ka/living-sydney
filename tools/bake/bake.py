@@ -58,7 +58,9 @@ def river_banks():
         dry += [to_local(shapely.from_wkb(bytes(r[0]))) for r in con.execute(f"select wkb from '{GEO}/overture/building.parquet'").fetchall()]
         now = banks.follow(was, sv, STRtree(dry)); log('river banks from the survey: ground moved, m2', round(shapely.symmetric_difference(was, now).area), 'of', round(was.area))
     other = shapely.union_all([banks.ok(g) for i, (g, *_) in enumerate(inland) if inland[i][3] not in banks.RIVER] + [g for g in ocean])
-    now = banks.round_banks(now, other); new, slivers = banks.share(items, was, now)
+    now = banks.round_banks(now, other)
+    if getattr(C, 'CUT', None): now = banks.hold(was, now, C.CUT)
+    new, slivers = banks.share(items, was, now)
     for i, g in zip(rk, new): inland[i] = (g, *inland[i][1:])
     grown = banks.cover([a[0] for a in L['area']], slivers)
     for k, g in grown.items(): L['area'][k] = (g, *L['area'][k][1:])
