@@ -1,0 +1,44 @@
+"""A building's own plan for hand-built landmarks: u across it and v along it in metres, turned to its walls, and z above its
+own ground. `Plan` places walls (cities/painted.py's Wall) and roofs drawn in those measures.
+"""
+import math
+import numpy as np
+from shapely.geometry import Polygon, box as rect
+from geo import fwd
+from cities.painted import Wall
+
+
+def seen(h, gain=1.4):
+    """A colour as photographs show it, as the linear light the app takes paint in."""
+    c = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)); return tuple(min(255, round(255 * gain * (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4))) for v in c)
+
+
+class Plan:
+    """The frame at (lon, lat) on ground z0, whose v runs along `bearing` (degrees east of north) and u to the right of it."""
+    def __init__(s, lon, lat, bearing, z0):
+        t = math.radians(bearing); s.o = np.array([float(x) for x in fwd(lon, lat)]); s.U = np.array([math.cos(t), -math.sin(t)]); s.V = np.array([math.sin(t), math.cos(t)]); s.z0 = z0
+    def at(s, u, v, z=0.): return np.array([*(s.o + s.U * u + s.V * v), s.z0 + z])
+    def wall(s, a, b):
+        """The Wall from (u, v) a to b, a on the left of someone facing it: its u runs from 0 at a, its w from the ground."""
+        w = Wall.__new__(Wall); p, q = s.at(*a), s.at(*b); w.L = math.dist(p, q); w.U = (q - p) / w.L; w.N = np.array([w.U[1], -w.U[0], 0.]); w.O = p; return w
+    def sides(s, u0, u1, v0, v1):
+        """The four walls of a rectangle, each facing out: (to -v, to +u, to +v, to -u)."""
+        return s.wall((u0, v0), (u1, v0)), s.wall((u1, v0), (u1, v1)), s.wall((u1, v1), (u0, v1)), s.wall((u0, v1), (u0, v0))
+    def block(s, m, u0, u1, v0, v1, z0, z1): s.stack(m, [(u0, u1, v0, v1, z0), (u0, u1, v0, v1, z1)])
+    def stack(s, m, layers):
+        """A closed solid through rectangles (u0, u1, v0, v1, z) from the lowest up; the last may shrink to a ridge or a point."""
+        v = np.array([s.at(u, n, z) for u0, u1, v0, v1, z in layers for u, n in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]); f = [(0, 2, 1), (0, 3, 2)]; k = 4 * (len(layers) - 1)
+        for i in range(len(layers) - 1):
+            for a in range(4): b = (a + 1) % 4; f += [(4 * i + a, 4 * i + b, 4 * i + 4 + b), (4 * i + a, 4 * i + 4 + b, 4 * i + 4 + a)]
+        f = np.array(f + [(k, k + 1, k + 2), (k, k + 2, k + 3)]); e = v[f]; m.add(v, f[np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1) > 1e-6])
+    def round(s, m, u, v, z0, z1, r0, r1=None, n=12, turn=0.):
+        """A column or cone about (u, v): n sides, radius r0 at z0 and r1 at z1."""
+        r1 = r0 if r1 is None else r1; t = np.radians(turn) + np.arange(n) * 2 * math.pi / n
+        s.wall((0, 0), (1, 0)).prism(m, [(u + r0 * math.cos(a), -v + r0 * math.sin(a)) for a in t], z0, z1, r1 / r0, about=(u, -v))
+
+
+def lancet(x, w, z0, z1, n=6):
+    """A pointed window's outline: w wide about x, from z0 up to its point at z1."""
+    h = w / 2; rise = min(w * .95, (z1 - z0) * .8); r = (rise * rise + h * h) / (2 * h); t = np.linspace(0, math.asin(min(1, rise / r)) if r >= rise else math.pi / 2, n)
+    right = [(x + h - r + r * math.cos(a), z1 - rise + r * math.sin(a)) for a in t]; right[-1] = (x, z1)
+    return Polygon([(x - h, z0), (x + h, z0), *right, *[(2 * x - a, b) for a, b in right[-2::-1]]])
