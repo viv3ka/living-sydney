@@ -26,7 +26,7 @@ export class SoftwareOnly extends Error {}
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); city = new City(); rig: CameraRig; post: Post;
   private sCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2); private sRT!: THREE.WebGLRenderTarget; private sScene = new THREE.Scene();
-  onFrame: ((dt: number, t: number) => void)[] = []; casters: THREE.Object3D[] = []; fps = 60; frameMs = 16; night = 0; /** 0 full day … 1 sun at or below the horizon: the grade eases its contrast */ soft = 0; exposure = 1; time = 0; tier: Tier = 'high'; gpu = ''; scale = 1; private auto = true; private slow = 0; private fast = 0; private ceiling = 3; private settle = 0; private rCam = new THREE.PerspectiveCamera(); get quality() { return this.tier; } flash = 0; paused = false;
+  onFrame: ((dt: number, t: number) => void)[] = []; casters: THREE.Object3D[] = []; /** what gives light and casts no shadow, for the water to reflect */ glows: THREE.Object3D[] = []; fps = 60; frameMs = 16; night = 0; /** 0 full day … 1 sun at or below the horizon: the grade eases its contrast */ soft = 0; exposure = 1; time = 0; tier: Tier = 'high'; gpu = ''; scale = 1; private auto = true; private slow = 0; private fast = 0; private ceiling = 3; private settle = 0; private rCam = new THREE.PerspectiveCamera(); get quality() { return this.tier; } flash = 0; paused = false;
   frustum = new THREE.Frustum();
   /** display mode: see modes.ts. Listeners hear every change, including a fall back to the default. */
   mode: ModeId = 'default'; onMode: ((m: RenderMode) => void)[] = []; private modeK = 0;
@@ -137,7 +137,7 @@ export class Engine {
     const cam = this.rig.cam, rc = this.rCam, h = U.uTide.value; rc.matrixAutoUpdate = false; rc.matrixWorldAutoUpdate = false;
     rc.matrixWorld.set(1, 0, 0, 0, 0, -1, 0, 2 * h, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.matrixWorld); rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
     rc.projectionMatrix.set(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.projectionMatrix); rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
-    const seen = new Set<THREE.Object3D>(), list = [...this.city.casters, ...this.city.lights, ...this.casters.filter((o) => o.visible)].filter((o) => !o.userData.n && !seen.has(o) && seen.add(o));
+    const seen = new Set<THREE.Object3D>(), list = [...this.city.casters, ...this.city.lights, ...this.casters.filter((o) => o.visible), ...this.glows.filter((o) => o.visible)].filter((o) => !o.userData.n && !seen.has(o) && seen.add(o));
     const col = this.r.getClearColor(new THREE.Color()), al = this.r.getClearAlpha(); this.r.setClearColor(0x000000, 0); U.uRefl.value = 1; this.drawList(list, rc, this.post.refl, false); if (this.post.invalidate) this.post.drop('DEPTH_ATTACHMENT'); U.uRefl.value = 0; this.r.setClearColor(col, al);
   }
   /** Choose what the camera sees of the city, and fetch what it lacks. */

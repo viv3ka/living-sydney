@@ -112,6 +112,13 @@
     { "name": "Dandenong Ranges", "lat": -37.8700, "lon": 145.2600, "dist": 14000, "az": 60, "tilt": 20 },
     { "name": "Mount Dandenong", "lat": -37.8271, "lon": 145.3530, "dist": 3500, "az": 250, "tilt": 26 }
   ],
+  "fireworks": {
+    "sites": [
+      { "lat": -37.81962, "lon": 144.964 },
+      { "lat": -37.8192, "lon": 144.97 },
+      { "lat": -37.8197, "lon": 144.9405 }
+    ]
+  },
   "waters": [
     { "name": "Port Phillip", "lat": -38.0200, "lon": 144.9000, "hi": 200 },
     { "name": "Hobsons Bay", "lat": -37.8660, "lon": 144.9250, "hi": 40 },

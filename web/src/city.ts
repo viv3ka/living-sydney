@@ -67,7 +67,7 @@ fetch('api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-en.speed = () => (weather.rain > 0 || weather.snow > 0 ? Infinity : 35 * Math.max(1, fleet.playback)); // ?perf=rest: no frame left out while rain or snow falls, and fewer in played-back time
+en.speed = () => (weather.rain > 0 || weather.snow > 0 || fireworks?.alive ? Infinity : 35 * Math.max(1, fleet.playback)); // ?perf=rest: no frame left out while rain or snow falls or fireworks burn, and fewer in played-back time
 const shapes = (lines ?? fleet.load()).catch(() => {}); if (BENCH) { BENCH.begin(live, fleet, shapes); void import('./ui/bench.ts').then((m) => m.showBench(BENCH!)); } /* bench: a simulated fleet, not the feeds */ else live.start(); if (new URLSearchParams(location.search).get('perf') === '?') void import('./ui/bench.ts').then((m) => m.showSwitches()); /* bench: the list of switches */
 
 // -------------------------------------------------------------- the world follows the data
@@ -83,6 +83,13 @@ let skyT = 0; function sky(dt: number) {
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
+// fireworks (engine/fireworks.ts), loaded when first switched on in the Light panel
+let fireworks: import('./engine/fireworks.ts').Fireworks | null = null, lighting = false;
+function celebrate(dt: number) {
+  if (fireworks) { fireworks.on = clock.fireworks; return fireworks.update(dt); }
+  if (!clock.fireworks || lighting || !CITY.fireworks) return; lighting = true;
+  void import('./engine/fireworks.ts').then(({ Fireworks }) => { fireworks = new Fireworks(en, CITY.fireworks!.sites.map((s) => ({ x: toX(s.lon), y: s.up ?? 0, z: toZ(s.lat) })), CITY.fireworks!.bridge); (window as any).lb.fireworks = fireworks; }).catch((e) => { console.warn('fireworks', e); clock.setFireworks(false, true); setTimeout(() => { lighting = false; }, 5000); });
+}
 // birds calling from the trees near the view (live/birdsong.ts), loaded once a view first comes close; `sun` is the sky's own
 let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } v ? sound.wake() : sound.settle(); } };
 function sing() {
@@ -96,7 +103,7 @@ function sing() {
     (window as any).lb.birdsong = birdsong;
   }).catch((e) => console.warn('birdsong', e));
 }
-en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, layer('walking')?.on ?? true); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
+en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); celebrate(dt); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, layer('walking')?.on ?? true); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 /** Take the loading screen away, fly to the opening view and welcome the visitor: one step, whether the city is ready or, on a
  *  slow connection, has kept them waiting long enough. */
 function openUp(seconds: number) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, seconds); setTimeout(() => app.welcome(), hash ? 2500 : 5200); }

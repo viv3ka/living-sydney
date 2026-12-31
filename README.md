@@ -58,7 +58,7 @@ an independent experiment built with AI-assisted development.
   reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
 - **Breadth.** About 150 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
   buoys, river gauges, whale-listening hydrophones, satellite passes, earthquakes, webcams.
-- **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather and time previews, ambient mode, source health.
+- **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather, time and fireworks previews, ambient mode, source health.
 
 Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical* or *simulated*.
 
