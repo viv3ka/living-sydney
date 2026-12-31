@@ -7,7 +7,8 @@ import type { Store } from './store.ts';
 import { idFrom } from './withdrawn.ts';
 
 /** [id, kind, lat, lon, alt, heading, speed, label, color] */
-export type FrameRow = [string, string, number, number, number, number, number, string, string];
+/** id, kind, lat, lon, altitude, heading (-1 for none), speed, label, colour, and 1 where the place was estimated, not reported. */
+export type FrameRow = [string, string, number, number, number, number, number, string, string, 1?];
 
 /** How an env reading goes to history, where whatever makes it asks (`historyOf`): at most one row in each `every` ms block
  *  of the reading's own time, in the form `form` gives. Every other reading is written whole each time writeEvents runs. */
@@ -38,7 +39,7 @@ export class Db {
   writeFrame(store: Store, t = Date.now()) {
     const rows: FrameRow[] = [];
     for (const e of store.entities.values()) if (MOVING.has(e.kind) && t - e.t < 15 * 60e3)
-      rows.push([e.id, e.kind, +e.lat.toFixed(5), +e.lon.toFixed(5), Math.round(e.alt ?? 0), Math.round(e.heading ?? -1), +(e.speed ?? 0).toFixed(1), e.label, String(e.props.color ?? '')]);
+      rows.push([e.id, e.kind, +e.lat.toFixed(5), +e.lon.toFixed(5), Math.round(e.alt ?? 0), Math.round(e.heading ?? -1), +(e.speed ?? 0).toFixed(1), e.label, String(e.props.color ?? ''), ...(e.basis === 'estimated' ? [1 as const] : [])] as FrameRow);
     if (rows.length) this.db.prepare('insert or replace into frames values(?,?,?)').run(Math.round(t / 1000), rows.length, gzipSync(JSON.stringify(rows), { level: 6 }));
     return rows.length;
   }
@@ -121,6 +122,7 @@ export class Db {
   }
   /** A value past its time to live but not yet pruned, and when its time ran out: for a source that cannot renew it. */
   kvLate(k: string): { v: any; exp: number } | undefined {
+    if (this.withdrawn.size && idFrom(this.withdrawn, k.replace(/^state:/, ''))) return undefined;
     const r = this.db.prepare('select v, exp from kv where k=?').get(k) as any;
     return r?.exp && r.exp < Date.now() ? { v: JSON.parse(r.v), exp: r.exp } : undefined;
   }

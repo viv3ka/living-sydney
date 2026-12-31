@@ -10,9 +10,9 @@ import { withdrawnSources } from '../server/src/core/withdrawn.ts';
 import type { Adapter } from '../server/src/core/adapter.ts';
 import type { Entity, Observation } from '../shared/model.ts';
 
-// The trams here are made up: no adapter for tramTRACKER exists yet (docs/melbourne/handoff-tramtracker.md). What is tested is
-// that whatever is stored under a source's id can be withheld, whichever source it is.
-const PIDS = 'tramtracker-pids', TV = 'tv-gtfsr-tram', MIN = 60e3;
+// The trams here are made up, under the id of the source this was built for (server/src/adapters/transit/tramtracker.ts). What is
+// tested is that whatever is stored under a source's id can be withheld, whichever source it is.
+const PIDS = 'tramtracker-web', TV = 'tv-gtfsr-tram', MIN = 60e3;
 const tram = (source: string, no: number, t: number, o: Partial<Entity> = {}): Entity =>
   ({ id: `${source}:${no}`, kind: 'tram', source, label: '96', lat: -37.81, lon: 144.96, t, basis: source === PIDS ? 'estimated' : 'observed', props: {}, ...o });
 const said = (id: string, t: number, sources: string[]): Observation => ({ id, t, text: id, certainty: 'observed', kind: 'transit', weight: 0.5, evidence: [], sources });

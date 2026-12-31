@@ -269,6 +269,19 @@ export async function timetable(ctx: Pick<AdapterContext, 'log'> & Partial<Pick<
   try { return await loading; } catch (e) { if (have) return have; throw new Error(`timetable: ${(e as Error)?.message ?? e}`); }
 }
 
+// ---- which trams the feed has --------------------------------------------------------------------
+
+let trams: { at: number; cars: Set<string> } | undefined; const told: (() => void)[] = [];
+/** The tram feed's fleet numbers, given at each poll, for the source that fills in the rest (tramtracker.ts). */
+export function hearTrams(cars: Iterable<string>, at = Date.now()) { trams = { at, cars: new Set(cars) }; for (const f of told) f(); }
+/** Call `f` whenever the feed has given a new list. */
+export const onTrams = (f: () => void) => { told.push(f); };
+export const tramsHeard = () => !!trams;
+/** The trams the feed has on the map now: its last list, for as long as those stay on the map without another. */
+export const reportedTrams = (now = Date.now()): ReadonlySet<string> => (trams && now - trams.at < TRAM_STAYS ? trams.cars : new Set());
+/** How long a vehicle stays on the map after the feed last gave it. */
+export const TRAM_STAYS = 5 * 60e3;
+
 // ---- the live feeds ------------------------------------------------------------------------------
 
 export type Getter = Pick<AdapterContext, 'buffer'> & Partial<Pick<AdapterContext, 'secret'>>;

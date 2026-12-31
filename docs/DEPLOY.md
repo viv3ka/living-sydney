@@ -137,7 +137,7 @@ To roll back to a commit from before this layout, move the city back first
 | Back up history | `docker run --rm -v living-sydney_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first; Melbourne's volume is `living-sydney_melbourne-data`) |
 | Allow more viewers | `MAX_CLIENTS=1500` in `.env.production`, then push. The default is 400, the largest audience measured. Past the cap a visitor still gets the city and waits for a live seat. |
 | Switch a source off | `DISABLE_ADAPTERS=^ioda$,^osm-` in `.env.production`, then push. Its recorded history is still served |
-| Stop using a source, history and all | `WITHDRAW_SOURCES=tramtracker-pids` in `.env.production`, then push: see below |
+| Stop using a source, history and all | `WITHDRAW_SOURCES=tramtracker-web` in `.env.production`, then push: see below |
 
 ### Withdrawing a source
 
@@ -157,15 +157,16 @@ for vehicles, 30 days for the rest); taking the id out of the setting and pushin
 
 What it cannot reach: pages open since before the push keep the playback they have already loaded until they are reloaded; copies people have saved;
 backups of the history; and figures that mixed sources without naming them, such as the insight engine's running averages. An adapter
-that may have to be withdrawn must therefore keep its data out of those, and give its entities ids that begin with its own id.
+that may have to be withdrawn must therefore keep its data out of those, and give its entities ids that begin with its own id, as
+`tramtracker-web` does: withdrawn, its trams go, and those of Transport Victoria's feed stay.
 
 To delete what is stored as well, a separate step that cannot be undone, stop the server and, with the setting still in place
 (for Melbourne; `app` for Sydney):
 
 ```sh
 docker compose stop melbourne
-docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-pids         # says what is there
-docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-pids --yes   # deletes it
+docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-web         # says what is there
+docker compose run --rm melbourne node --import tsx server/src/purge.ts tramtracker-web --yes   # deletes it
 docker compose up -d melbourne
 ```
 
