@@ -56,6 +56,28 @@ def fetch_hoods(path, box):
         if len(page) < P: break
     print('localities', len(fs), flush=True)
     json.dump(dict(type='FeatureCollection', features=fs), open(path, 'w'))
+# River banks, Vicmap Hydro's watercourse areas (CC BY 4.0): two to three times as many points along a bank as OpenStreetMap's
+# outline has. The Yarra is one polygon, so the outlines come a few at a time.
+RIVERS = 'https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Hydro/FeatureServer/1/query'
+def fetch_banks(path, box):
+    import requests
+    s, w, n, e = box; fs = []; P = 20
+    env = json.dumps(dict(xmin=w - .02, ymin=s - .02, xmax=e + .02, ymax=n + .02, spatialReference=dict(wkid=4326)))
+    while True:
+        for k in range(5):
+            try:
+                r = requests.get(RIVERS, params=dict(where="feature_type_code LIKE 'watercourse_area%'", geometry=env, geometryType='esriGeometryEnvelope', inSR=4326,
+                                 spatialRel='esriSpatialRelIntersects', outFields='name,feature_type_code', outSR=4326, geometryPrecision=7, orderByFields='OBJECTID',
+                                 resultOffset=len(fs), resultRecordCount=P, f='geojson'), headers=UA, timeout=180)
+                r.raise_for_status(); page = r.json()['features']; break
+            except Exception as x:
+                if k == 4: raise
+                print('river banks retrying:', x, flush=True); time.sleep(10 * (k + 1))
+        fs += page
+        if len(page) < P: break
+    print('river banks', len(fs), flush=True)
+    with open(path + '.part', 'w') as f: json.dump(dict(type='FeatureCollection', features=fs), f)
+    os.replace(path + '.part', path)
 def hood_name(p):
     # the register is in capitals; bake.py prefers OpenStreetMap's spelling of the same name when it has one
     n = (p.get('locality_name') or '?').title()
@@ -175,8 +197,16 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 # The high crossings' decks, laid along their lines from published clearances (cities/melbourne_landmarks.py)
 from cities.melbourne_landmarks import decks
 DECKS = decks()
+import cities.melbourne_federation_square as _square, cities.melbourne_federation_wharf as _wharf
+RAISED = _square.raised() + _wharf.raised()       # Federation Square's floor, over the railway, and the two levels of the river bank south of it
+CUT = _wharf.cut()                                 # the lower of them
+SEATED = tuple(n for n, *_ in _wharf.BARS)         # the venues whose tables they are
+SEATS = _wharf.seats()                             # the wharf bars' tables, which the model draws and people sit at
+# Overture has a machine-drawn building of 1,600 m2 on the open gravel between the Royal Exhibition Building and Melbourne Museum;
+# the council's 2023 survey and Vicmap's aerial show nothing there
+NOT_THERE = [(-37.80421, 144.97220)]
 # The councils' own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): ten open inventories read, named and given
 # heights in cities/melbourne_trees.py; their files join MISC so `inputs.py misc` fetches them into the cache. After them,
 # Vicmap's trees found from the air, and where that survey reaches (cities/vicmap_trees.py, fetched on its own)
-from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, FILES as _TREE_FILES
+from cities.melbourne_trees import TREE_SOURCES, TREES, TREE_COVER, stands_in, FILES as _TREE_FILES
 MISC.update(_TREE_FILES)

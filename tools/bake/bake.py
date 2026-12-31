@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground
+import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -43,9 +43,29 @@ con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
-inland = [(g, n, td) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
+inland = [(g, n, td, w) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean)
 shapely.prepare(big_ocean)
+# rivers and streams: their banks from the city's survey where it has one and it agrees with the map, then rounded (banks.py)
+def river_banks():
+    rk = [i for i, w in enumerate(inland) if w[3] in banks.RIVER]
+    if not rk: return
+    items = [banks.ok(inland[i][0]) for i in rk]; was = banks.join(items); now = was; f = f'{GEO}/misc/banks.geojson'
+    if os.path.exists(f):
+        from shapely.geometry import shape
+        sv = banks.join([to_local(shape(x['geometry'])) for x in json.load(open(f))['features'] if x['geometry']])
+        dry = [r[0] for r in L['road'] if not r[3] and not r[4]] + [r[0] for r in L['rail'] if not r[2] and not r[3]]
+        dry += [to_local(shapely.from_wkb(bytes(r[0]))) for r in con.execute(f"select wkb from '{GEO}/overture/building.parquet'").fetchall()]
+        now = banks.follow(was, sv, STRtree(dry)); log('river banks from the survey: ground moved, m2', round(shapely.symmetric_difference(was, now).area), 'of', round(was.area))
+    other = shapely.union_all([banks.ok(g) for i, (g, *_) in enumerate(inland) if inland[i][3] not in banks.RIVER] + [g for g in ocean])
+    now = banks.round_banks(now, other)
+    if getattr(C, 'CUT', None): now = banks.hold(was, now, C.CUT)
+    new, slivers = banks.share(items, was, now)
+    for i, g in zip(rk, new): inland[i] = (g, *inland[i][1:])
+    grown = banks.cover([a[0] for a in L['area']], slivers)
+    for k, g in grown.items(): L['area'][k] = (g, *L['area'][k][1:])
+    log('river banks', len(items), 'sections, points', shapely.get_num_coordinates(was), '->', shapely.get_num_coordinates(now), 'areas grown to them', len(grown))
+river_banks(); inland = [w[:3] for w in inland if not w[0].is_empty]
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
@@ -62,6 +82,8 @@ land10 = ndimage.gaussian_filter(land10, 0.9)
 land10 = np.maximum(land10, 1.15)
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
 HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
+for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
+    jj, ii = np.nonzero(shapely.contains_xy(area_, *np.meshgrid(gx, gn))); HG[jj, ii] = np.maximum(HG[jj, ii], level_(gx[ii], gn[jj])) if len(jj) else HG[jj, ii]
 HG = np.round(HG * Q) / Q
 LOWG = ndimage.minimum_filter(ndimage.gaussian_filter(HG, 1), 13); LOWG = ndimage.gaussian_filter(LOWG, 4)
 log('height grid', HG.shape, HG.min(), HG.max())
@@ -70,6 +92,14 @@ def bil(G, x, n):
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return tri(HG, CELL, GX0, GN0, x, n)   # the ground as drawn: flat triangles, not bil's curved cells
+FLOORS = [(area_, floor_) for area_, _, floor_ in getattr(C, 'RAISED', None) or [] if floor_]
+def stand(x, n):
+    """What a thing at (x, n) stands on: the ground as drawn, or the floor of a raised deck, which follows its own slopes."""
+    h = height(x, n)
+    for area_, floor_ in FLOORS:
+        on = shapely.contains_xy(area_, x, n)
+        if on.any(): h = np.array(h); h[on] = floor_(x[on], n[on])
+    return h
 HG4 = HG[::4, ::4]   # the far tiles' 125 m grid, on every fourth node (GX0, GN0 are whole kilometres)
 def far_height(x, n): return tri(HG4, CELL * 4, GX0, GN0, x, n)
 # LiDAR height above ground, if the city has it; without it every cell reads as no data
@@ -510,6 +540,9 @@ def lay_line(ov_, ap, bx, c, w, mat, info=0, cap=True, along0=0.0, plain=False, 
                     else: left.append((k, s0 + s, cs))
         rest = left
     for q, s0, cp in rest: ribbon(ov_, q, w, mat, height(q[:, 0], q[:, 1]), info, cp, s0, plain=plain)
+
+
+CUT = shapely.union_all(C.CUT) if getattr(C, 'CUT', None) else None   # ground a hand-built model draws in its place, at its own level
 def land_water(bx, simp=0):
     """The box's land, sea, inland water, its inland waters apart and its piers; simp: the waters simplified to that many metres.
     They are simplified past the box's edge and cut to it afterwards. Simplified after the cut, the sea lost its corner where
@@ -529,6 +562,7 @@ def land_water(bx, simp=0):
         oc, inl = oc.simplify(simp), inl.simplify(simp); oc = oc if oc.is_valid else oc.buffer(0); inl = inl if inl.is_valid else inl.buffer(0)
         oc, inl = shapely.intersection(oc, bx), shapely.intersection(inl, bx)
     land = bx.difference(oc).difference(inl)
+    if not simp and CUT is not None: land, pr = land.difference(CUT), pr.difference(CUT)
     return land, oc, inl, wt, pr
 def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
     """Vertical faces along every shore edge that is not a tile edge."""
@@ -582,6 +616,7 @@ def ground_tile(tx, ty):
         g = ROADS[k][0]
         for a, b, plain, flags in ([(0.0, g.length, False, 0)] if whole else drawn(k)):
             sub = g if a <= 0 and b >= g.length else substring(g, a, b)
+            if CUT is not None and sub.intersects(CUT): sub = sub.difference(CUT)
             for p in clip_lines(sub, bx.buffer(0.01)):
                 c = shapely.get_coordinates(p)[:, :2]   # no need to add corners for the ground's sake: lay cuts it on the ground's triangles
                 if len(c) < 2: continue
@@ -780,6 +815,10 @@ NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_bu
 # (shared/cities/<id>.json `hulks`), so no building stands in their outline
 SHIPS = [g for g, n, b, h, wd in L['named_building'] if b == 'ship']; ON_SHIP = np.zeros(len(rows), bool)
 if SHIPS: ON_SHIP[STRtree(SHIPS).query(shapely.points(cent), predicate='within')[0]] = True
+# Outlines a machine drew where nothing stands: the city names a point inside each, and no building that holds one is built
+FALSE = np.zeros(len(rows), bool)
+if getattr(C, 'NOT_THERE', None):
+    x_, n_ = fwd(*np.array([(lo, la) for la, lo in C.NOT_THERE]).T); FALSE[STRtree(bg).query(shapely.points(x_, n_), predicate='within')[1]] = True
 log('overture buildings', len(rows), 'under the ground and not raised', int(UNDER.sum()), 'with parts', len(PARTS), sum(len(v) for v in PARTS.values()), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
@@ -878,7 +917,7 @@ def building_tile(tx, ty):
         tri = v[f][:, :, :2]; c = ((tri - [x0 - 20, n0 - 20]) / 2)
         area2 = 0.5 * np.abs((tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 0] - tri[:, 0, 0])); ok = area2 > 2
         feet = shapely.polygons(tri[ok]) if ok.any() else []
-        if len(feet): rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
+        if len(feet) and ty_ != 'Ground': rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
         fa = float(min(area2.sum(), (hi[0] - lo[0]) * (hi[1] - lo[1])))
         sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
         if lm: sty, tint = lm
@@ -917,7 +956,7 @@ def building_tile(tx, ty):
         order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sh = H.ravel()[order]; sm = mask.ravel()[order]
         for i, k in enumerate(ks):
             hgt, fl, minh, rs, sub, cls, _hp, name, _, _id = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
-            if BAREA[k] < 12 or ON_SHIP[k]: continue
+            if BAREA[k] < 12 or ON_SHIP[k] or FALSE[k]: continue
             if len(ms) and ms.mean() > 0.22: continue           # already in the official model
             if not len(ms):
                 q = int((x - x0 + 20) / 2), int((n0 + TILE + 20 - n) / 2)
@@ -1000,11 +1039,11 @@ def building_tile(tx, ty):
     pts = HOOK.merge(tx, ty, pts, sat, tree_hook.mask_at(bm, TILE) if bm is not None else None)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
-        z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
+        z = stand(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
         perm = np.random.default_rng((tx + 100) * 1000 + ty + 100).permutation(len(tr)); tr, pts = tr[perm], pts[perm]
     li = LIGHTS.get((tx, ty)); la = np.zeros((0, 4), 'i2')
     if li is not None:
-        z = height(li[:, 0], li[:, 1]); la = np.zeros((len(li), 4), 'i2'); la[:, 0] = np.round((li[:, 0] - ox) * Q); la[:, 1] = np.round(z * Q); la[:, 2] = np.round(-(li[:, 1] - on) * Q)
+        z = stand(li[:, 0], li[:, 1]); la = np.zeros((len(li), 4), 'i2'); la[:, 0] = np.round((li[:, 0] - ox) * Q); la[:, 1] = np.round(z * Q); la[:, 2] = np.round(-(li[:, 1] - on) * Q)
     if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None, **(tree_hook.sections(tr, pts) if len(tr) else {})})
     keep = [t for t in tall if t[5] - t[1] > 11 or t[6] > 380]
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)

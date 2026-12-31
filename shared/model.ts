@@ -93,8 +93,8 @@ export interface Observation {
   id: string;
   t: number;
   text: string;
-  /** Is this a plain fact, two facts that coincide, or our guess at why? */
-  certainty: 'observed' | 'correlation' | 'inferred';
+  /** Is this a plain fact, a published model's figure, two facts that coincide, or our guess at why? */
+  certainty: 'observed' | 'estimated' | 'correlation' | 'inferred';
   lat?: number;
   lon?: number;
   kind: string;
