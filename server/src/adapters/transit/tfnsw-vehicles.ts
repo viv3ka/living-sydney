@@ -1,6 +1,6 @@
 import { defineAdapter } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
-import { boatKey, transitBoats } from '../sea/_ais.ts';
+import { transitDraws } from '../sea/_ais.ts';
 import {
   BUS_COLOR, FEEDS, OCCUPANCY, STATUS, busBody, busLine, busRoutesHere, fleetName, kindOf, lineName, readVehicles, schedule, stopName, tfnsw,
   type Mode, type Schedule, type Vehicle,
@@ -58,10 +58,10 @@ export default defineAdapter(MODES.map(({ id, mode, intervalMs }) => ({
       for (const v of vs) {
         const e = vehicleEntity(id, mode, v, s, now); if (!e || seen.has(e.id)) continue;
         seen.add(e.id); out.push(e);
-        if (mode === 'ferries' && v.id) transitBoats.set(boatKey(v.id), v.t!);
         if (mode === 'buses') busRoutesHere.set(v.route!, now);
       }
       ctx.setEntities(out, path);
+      if (mode === 'ferries') transitDraws(path, out.map((e) => e.props.vehicle), now + 5 * 60e3);
     }
     if (!ok) throw err;
   },

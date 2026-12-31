@@ -107,9 +107,15 @@ const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_,
 
 /** Boats the transit feed already draws (MBTA ferries report their own position, route and destination), by name.
  *  An AIS feed skips them, so a ferry is one boat on the water and not two. */
-export const transitBoats = new Map<string, number>();
+const transitBoats = new Map<string, { feed: string; until: number }>();
 export const boatKey = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-export const isTransitBoat = (name: unknown, now = Date.now()) => { const k = boatKey(name), t = k ? transitBoats.get(k) : undefined; return t != null && now - t < 15 * 60e3; };
+/** The boats a transit feed draws now, and until when they stay if it falls silent. One it has dropped (a ferry at its wharf between
+ *  services) is given back to AIS at once, or it would be on neither. */
+export function transitDraws(feed: string, names: unknown[], until: number) {
+  for (const [k, b] of transitBoats) if (b.feed === feed) transitBoats.delete(k);
+  for (const n of names) { const k = boatKey(n); if (k) transitBoats.set(k, { feed, until }); }
+}
+export const isTransitBoat = (name: unknown, now = Date.now()) => (transitBoats.get(boatKey(name))?.until ?? 0) > now;
 
 /** Which vessels each feed saw last, so two feeds never draw the same ship twice. */
 export const seen = new Map<string, { source: string; t: number }>();
