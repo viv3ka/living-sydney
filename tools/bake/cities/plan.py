@@ -1,11 +1,26 @@
 """A building's own plan for hand-built landmarks: u across it and v along it in metres, turned to its walls, and z above its
 own ground. `Plan` places walls (cities/painted.py's Wall) and roofs drawn in those measures.
+
+The rule for anything repeated (a stair's treads, louvres, fence bars, slats): draw it with `Plan.evenly`, or for courses one above
+another on a wall take their heights from `courses`. The baked city keeps a point to 1/16 m (bake.py's Q). Pieces placed one by one
+are each rounded on their own, so a 17 cm rise comes out as 12.5 or 19 and a tread's corners twist; copies of one piece on that grid,
+a whole number of sixteenths apart, stay alike and evenly spaced.
 """
 import math
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from geo import fwd
 from cities.painted import Wall
+
+GRID = 1 / 16          # what the baked city keeps a point to, in metres
+
+
+def snap(q): return np.round(np.asarray(q, 'f8') / GRID) * GRID
+
+
+def courses(z0, z1, step):
+    """Heights from z0 while under z1, about `step` apart: evenly, on the grid. A course is best 1/16 m thick, or 1/8."""
+    a, d = float(snap(z0)), max(float(snap(step)), GRID); return a + d * np.arange(max(0, math.ceil((z1 - a) / d - 1e-9)))
 
 
 def seen(h, gain=1.4):
@@ -31,6 +46,22 @@ class Plan:
         for i in range(len(layers) - 1):
             for a in range(4): b = (a + 1) % 4; f += [(4 * i + a, 4 * i + b, 4 * i + 4 + b), (4 * i + a, 4 * i + 4 + b, 4 * i + 4 + a)]
         f = np.array(f + [(k, k + 1, k + 2), (k, k + 2, k + 3)]); e = v[f]; m.add(v, f[np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1) > 1e-6])
+    def evenly(s, m, box, step, n):
+        """n copies of a box (u0, u1, v0, v1, z0, z1), each `step` (du, dv, dz) on from the last, that stay alike and evenly spaced in the
+        baked city. The step is rounded to the grid along the compass axis it mostly follows and in height; across that axis, where a
+        turned building's step is no whole number, each copy is within 1/32 m of its line. Returns the step as drawn: count on that
+        one, since over a long run the rounding adds up."""
+        u0, u1, v0, v1, z0, z1 = box; o = snap(s.at(u0, v0, z0)); w = s.U * step[0] + s.V * step[1]; dz = float(snap(step[2]))
+        def edge(q):
+            e = snap(q); a = np.abs(q).argmax()
+            if not e[a]: e[a] = math.copysign(GRID, q[a])
+            return np.array([*e, 0.])
+        if np.abs(w).max() > 1e-9: a = np.abs(w).argmax(); w = w * (edge(w)[a] / w[a])
+        A, B, H = edge(s.U * (u1 - u0)), edge(s.V * (v1 - v0)), np.array([0., 0., max(float(snap(z1 - z0)), GRID)])
+        one = np.array([o + h + q for h in (0 * H, H) for q in (0 * A, A, A + B, B)]); f = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7)]
+        for i in range(4): j = (i + 1) % 4; f += [(i, j, 4 + j), (i, 4 + j, 4 + i)]
+        for k in range(n): m.add(one + [*snap(w * k), dz * k], np.array(f))
+        return float(w @ s.U), float(w @ s.V), dz
     def round(s, m, u, v, z0, z1, r0, r1=None, n=12, turn=0.):
         """A column or cone about (u, v): n sides, radius r0 at z0 and r1 at z1."""
         r1 = r0 if r1 is None else r1; t = np.radians(turn) + np.arange(n) * 2 * math.pi / n

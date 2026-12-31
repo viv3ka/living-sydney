@@ -31,15 +31,15 @@ Sources
 
 Heights are not published. The hospital's come from solving four of the street photographs together (they agree to about 0.1 m), the
 hall's, store's and offices' from the tower photograph and the elevation (to about half a metre), the superintendent's office, theatre
-and library from single photographs (about half a metre). By eye: the windows of the hospital's back, the place and size of the small
-latticed balcony there, and the engine house's. Left out: the canvas blinds' hooks, downpipes, skylights, vents and roof plant, the
+and library from single photographs (about half a metre). By eye: what stands inside the theatre's glass, drawn after John Gollings' photograph of it at dusk; the windows of the hospital's back, the place and size of the small
+latticed balcony there, and the engine house's, the stair's levels inside its glass (its flights and landings are where the tower photograph shows them) and the lamps in it. Left out: the canvas blinds' hooks, downpipes, skylights, vents and roof plant, the
 raised lawn itself (only its kerb is here) and the guardhouse, which is not the Mint's.
 """
 import math
 import numpy as np
 from shapely.geometry import LineString, Polygon, box as rect
-from cities.painted import DARK, GLASS, LIT, Paint, ellipse
-from cities.plan import Plan, seen
+from cities.painted import CLEAR, DARK, GLASS, LIT, Paint, ellipse
+from cities.plan import Plan, courses, seen, snap
 
 SITE = Plan(151.21258, -33.86896, 6.2, 0.)
 FOOT = 29.6                 # walls start this far down, inside the ground
@@ -50,8 +50,8 @@ BAYS = (16.0, 12.5, 9.0, 5.8, 2.4, -.8, -4.2, -7.3, -10.7, -14.4)               
 CREAM, TRIM, OCHRE, WHITE, SHINGLE, METAL = seen('#ddd4bb'), seen('#e2dac6', 1.3), seen('#d6c6a0'), seen('#eceae2', 1.2), seen('#8a857c'), seen('#a3adb5')
 STONE, BAND, PODIUM, DARKSTONE, BRICK, ARCHBRICK = seen('#c4a67c'), seen('#cfb691'), seen('#a39a88'), seen('#8f7c60'), seen('#83594a'), seen('#a8573c')
 CEDAR, LOUVRE, STEEL, PANEL, CONCRETE, IRON, JOIST, BLIND = seen('#7d5a45'), seen('#4c302a'), seen('#565b62'), seen('#8d9095'), seen('#a5a49e'), seen('#1f2124'), seen('#3a332d'), seen('#7a2c28')
-KERB, DOOR = seen('#77736b'), seen('#4a4640')
-PANE = '#27313b'
+KERB, DOOR, FRAME, TREAD = seen('#77736b'), seen('#4a4640'), seen('#b9c4c6', 1.2), seen('#8f999a')
+PANE, PALE = '#27313b', '#5f7f7a'          # window glass; the faint green of clear glass
 
 
 def arched(x, w, z0, z1): return rect(x - w / 2, z0, x + w / 2, z1 - w / 2).union(ellipse(x, z1 - w / 2, w / 2, w / 2, 9, 0, 180))
@@ -64,7 +64,14 @@ def window(p, W, x, z0, z1, w=1.05, frame=JOIST, sill=TRIM, bars=2, shape=None):
     if sill: W.relief(p(sill), rect(x - w / 2 - .14, z0 - .17, x + w / 2 + .14, z0 - .01), .13, -.05)
 
 
-def louvred(p, W, x, z0, z1, w): W.relief(p(PANE, GLASS), rect(x - w / 2, z0, x + w / 2, z1), .02, -.05); [W.relief(p(LOUVRE), rect(x - w / 2, z, x + w / 2, z + .11), .14, 0) for z in np.arange(z0 + .1, z1 - .05, .26)]; W.relief(p(BAND), rect(x - w / 2 - .14, z0 - .2, x + w / 2 + .14, z0 - .01), .12, -.05)
+def glazed(p, u0, u1, v0, v1, z0, z1, sides='SEN'):
+    """Walls of clear glass round a room, each a thin pane. sides: which of S, E, N and W have one."""
+    q, t = p(PALE, CLEAR), .1
+    for k, b in dict(S=(u0, u1, v0, v0 + t), N=(u0, u1, v1 - t, v1), W=(u0, u0 + t, v0 + t, v1 - t), E=(u1 - t, u1, v0 + t, v1 - t)).items():
+        if k in sides: SITE.block(q, *b, z0, z1)
+
+
+def louvred(p, W, x, z0, z1, w): W.relief(p(PANE, GLASS), rect(x - w / 2, z0, x + w / 2, z1), .02, -.05); [W.relief(p(LOUVRE), rect(x - w / 2, z, x + w / 2, z + .125), .14, 0) for z in courses(z0 + .1, z1 - .1, .25)]; W.relief(p(BAND), rect(x - w / 2 - .14, z0 - .2, x + w / 2 + .14, z0 - .01), .12, -.05)
 
 
 def column(p, u, v, z0, z1, r, plinth, n=12):
@@ -88,10 +95,9 @@ def rail(p, a, b, z0, z1): W = SITE.wall(a, b); [W.relief(p(WHITE), b, .03, -.03
 
 def steps(p, u0, u1, v0, v1, z0, z1, to, cheeks=False, colour=PODIUM):
     """A flight in the rectangle, rising toward `to`: '+u', '-u' or '+v'."""
-    n = max(2, round((z1 - z0) / .17)); d = ((u1 - u0) if 'u' in to else (v1 - v0)) / n
-    for i in range(n):
-        z = z0 + (z1 - z0) * (i + 1) / n; a = i * d
-        SITE.block(p(colour), *((u0 + a, u1, v0, v1) if to == '+u' else (u0, u1 - a, v0, v1) if to == '-u' else (u0, u1, v0 + a, v1)), FOOT, z)
+    rise, L = .1875, (u1 - u0) if 'u' in to else (v1 - v0); n = max(2, round((z1 - z0) / rise)); d = float(snap(L / n)); lo = z1 - (n - 1) * rise      # the top step is the floor's own level
+    box, by = {'+u': ((u1 - n * d, u1 - (n - 1) * d, v0, v1), (d, 0)), '-u': ((u0 + (n - 1) * d, u0 + n * d, v0, v1), (-d, 0)), '+v': ((u0, u1, v1 - n * d, v1 - (n - 1) * d), (0, d))}[to]
+    SITE.evenly(p(colour), (*box, FOOT, lo), (*by, rise), n)
     if cheeks:
         for v in (v0 - .2, v1 + .2): SITE.block(p(PODIUM), u0 + .5, u1, v - .2, v + .2, FOOT, z1 - .25)
 
@@ -137,7 +143,7 @@ def hospital(p):
     # the back: white boards at the upper ends, arched windows to the court, a latticed balcony on brackets
     for a, b in ((b1, v1 - .15), (v0 + .15, b0)):
         SITE.block(p(WHITE), -10.9, u1 + .05, a, b, UPPER, CAP + .05); X = SITE.wall((u1 + .05, b), (-10.9, b)) if a == b1 else SITE.wall((-10.9, a), (u1 + .05, a))
-        for z in np.arange(UPPER + .25, CAP, .34): X.relief(p(TRIM), rect(0, z, X.L, z + .03), .03, -.05)
+        for z in courses(UPPER + .25, CAP, .3125): X.relief(p(TRIM), rect(0, z, X.L, z + .0625), .03, -.05)
         if a != b1: window(p, X, 1.9, 39.0, 40.7, .95)
     for v in (19.2, 16.1, 13.2, 9.9, 5.8, 2.2, -4.7, -7.3, -11.3, -13.8):
         B = SITE.wall((u1, v0 + .75), (u1, v1 - .75)); x = v - v0 - .75
@@ -185,7 +191,7 @@ def coining_hall(p):
     a0, a1, b0, b1 = 16.9, 21.6, -26.3, -8.3; SITE.block(p(PANE, GLASS), a0, a1, b0, b1, 37.6, 39.65)
     for V in (SITE.wall((a0, b1), (a0, b0)), SITE.wall((a1, b0), (a1, b1))):
         for x in np.linspace(0, V.L, 13): V.relief(p(STEEL), rect(max(x - .05, 0), 38.0, min(x + .05, V.L), 39.65), .2, -.05)
-        for z in np.arange(38.2, 39.6, .24): V.relief(p(LOUVRE), rect(0, z, V.L, z + .11), .13, -.05)
+        for z in courses(38.2, 39.5, .25): V.relief(p(LOUVRE), rect(0, z, V.L, z + .125), .13, -.05)
     SITE.block(p(STEEL), a0 - .3, a1 + .3, b0 - .35, b1 + .35, 39.6, 39.74); SITE.stack(p(METAL), [(a0 - .32, a1 + .32, b0 - .37, b1 + .37, 39.72), (19.25, 19.25, b0 + 2.3, b1 - 2.3, 40.9)])
 
 
@@ -199,25 +205,59 @@ def superintendent(p):
         x = v1 - v; louvred(p, W, x, 36.75, 38.6, 1.05)
         if door: W.relief(p(DOOR), rect(x - .6, FOOT, x + .6, 34.9), .03, -.05); W.relief(p(PANE, GLASS), rect(x - .55, 34.95, x + .55, 35.7), .03, -.05); W.relief(p(DOOR), rect(x - .6, 34.88, x + .6, 34.97), .06, -.05)
         else: louvred(p, W, x, 33.4, 35.7, 1.05)
-    SITE.block(p(PANE, GLASS), 13.0, 24.0, v1 - .1, 10.6, 35.6, 35.8); SITE.block(p(DARKSTONE), 12.0, 12.6, v1, 10.4, FOOT, 35.7)                          # the glazed way beside the theatre
+    SITE.block(p(PALE, CLEAR), 13.0, 24.0, v1 - .1, 10.6, 35.65, 35.8); SITE.block(p(DARKSTONE), 12.0, 12.6, v1, 10.4, FOOT, 35.7)                          # the glazed way beside the theatre
 
 
 def theatre(p):
-    u0, u1, v0, v1, top = 10.3, 23.9, 10.5, 25.0, 39.7
-    SITE.block(p(CEDAR), u0 + 1.0, u1, v0, v1, FOOT, top - .1); SITE.block(p(PANE, GLASS), u0 + .4, u0 + 1.1, v0 + .1, v1 - .1, 32.2, top - .1); SITE.block(p(STEEL), u0 - .05, u1 + .1, v0 - .1, v1 + .1, top - .14, top + .06); SITE.block(p(STEEL), u0 - .05, u0 + 1.2, v0 - .05, v1 + .05, FOOT, 32.42)
-    W = SITE.wall((u0 + .1, v1), (u0 + .1, v0))
-    for x in np.linspace(.1, W.L - .1, 9): W.relief(p(STEEL), rect(x - .06, 32.4, x + .06, top - .1), .02, -.35)
-    for z in np.arange(32.6, top - .2, .33):
-        W.relief(p(CEDAR), rect(0, z, W.L, z + .15), .08, -.02)
-        for v in (v0 - .04, v1 - .02): SITE.block(p(CEDAR), u0 + .1, u0 + 1.1, v, v + .06, z, z + .15)
-    # the foyer, all glass, and the long roof on its posts beside the lane's old wall
-    a0, a1, b0, b1, t = -3.0, 6.2, 20.3, 27.9, 36.9; SITE.block(p(PANE, GLASS), a0, a1, b0, b1, 32.5, t - .2); SITE.block(p(STEEL), a0 - .1, a1 + .1, b0 - .1, b1, FOOT, 32.6); SITE.block(p(STEEL), a0 - .12, a1 + .12, b0 - .12, b1, t - .25, t)
-    for V, n in ((SITE.wall((a0, b0), (a1, b0)), 4), (SITE.wall((a0, b1), (a0, b0)), 3), (SITE.wall((a1, b0), (a1, b1)), 3)):
-        for x in np.linspace(.05, V.L - .05, n + 1): V.relief(p(STEEL), rect(x - .05, 32.5, x + .05, t - .2), .05, -.02)
-        for z in (33.6, 35.3): V.relief(p(STEEL), rect(0, z, V.L, z + .08), .05, -.02)
+    """2004's theatre: to the court a wall of clear glass behind fine cedar louvres, and within it a lit foyer under the auditorium, a
+    timber shell in three leaves that lean back as they come down, with light in the slots between."""
+    u0, u1, v0, v1, top = 10.3, 23.9, 10.5, 25.0, 39.7; back, floor = u0 + 6.6, 32.45; shell, glow, deep = p('#9a5c2c', LIT), p('#ffd9a0', LIT), p('#5a4630', LIT)
+    SITE.block(p(CEDAR), back, u1, v0, v1, FOOT, top - .1); SITE.block(p(STEEL), u0 - .05, u1 + .1, v0 - .1, v1 + .1, top - .14, top + .06); SITE.block(p(STEEL), u0 - .05, back, v0 - .05, v1 + .05, FOOT, floor - .05); SITE.block(deep, u0 + .5, back, v0 + .3, v1 - .3, floor - .1, floor)
+    for a, b in ((v0, v0 + .25), (v1 - .25, v1)): SITE.block(p(CEDAR), u0 + 1.1, back + .1, a, b, FOOT, top - .1)
+    glazed(p, u0 + .45, u0 + 1.2, v0 + .05, v1 - .05, floor, top - .14, 'W'); W = SITE.wall((u0 + .1, v1), (u0 + .1, v0)); c = W.L / 2
+    # the foyer's back wall and its columns, and the shell above them
+    W.relief(p('#80643c', LIT), rect(.3, floor, W.L - .3, 35.2), -6.3, -6.6); W.relief(p(JOIST), rect(c - 1.0, 33.6, c + 1.0, 34.3), -6.2, -6.4)
+    for v in (13.1, 16.2, 19.3, 22.4): SITE.round(p('#6b6047', LIT), u0 + 3.4, v, floor, 35.0, .2, .2, 10)
+    lean = lambda u, z: -1.5 - 2.6 * np.clip((top - .2 - z) / 4.8, 0, 1) ** 2
+    side = lambda x0, x1: [(x0 + (x1 - x0) * (3 * q * q - 2 * q ** 3), top - .2 - 4.8 * q) for q in np.linspace(0, 1, 9)]      # an edge from the top to the foot
+    for l0, l1, r0, r1 in ((-6.75, -5.3, -3.75, -2.6), (-3.45, -2.3, 3.45, 2.3), (3.75, 2.6, 6.75, 5.3)):
+        leaf = Polygon([(c + x, z) for x, z in side(l0, l1) + side(r0, r1)[::-1]]); W.relief(shell, leaf, lean, lambda u, z: lean(u, z) - .3, g=.8)
+    for x0, x1 in ((-3.6, -2.45), (3.6, 2.45)):
+        q = [W.P(c + x, z, float(lean(x, z)) - .34) for x, z in side(x0, x1)]; [glow.beam(a, b, W.N, .24, .1) for a, b in zip(q, q[1:])]
+    W.relief(p('#4a2e18', LIT), rect(.3, 34.95, W.L - .3, top - .2), -4.75, -4.95); W.relief(glow, rect(1.6, 34.72, W.L - 1.6, 34.84), -4.2, -4.4)
+    # ten fins, and louvres between them: about as fine as the map can hold, and wider apart than the real ones
+    for x in np.linspace(.1, W.L - .1, 11): W.relief(p(STEEL), rect(x - .05, 32.4, x + .05, top - .1), .02, -.14)
+    for z in courses(32.625, top - .2, .3125):
+        W.relief(p(CEDAR), rect(0, z, W.L, z + .0625), .07, .0)
+        for v in (v0 - .04, v1 - .02): SITE.block(p(CEDAR), u0 + .1, u0 + 1.1, v, v + .06, z, z + .0625)
+    # its glass foyer: a pale floor and ceiling, round columns and the lane's old wall behind; and the long roof on its posts beside that wall
+    a0, a1, b0, b1, t = -3.0, 6.2, 20.3, 27.9, 36.9; glazed(p, a0, a1, b0, b1, 32.6, t - .4, 'SEW'); SITE.block(p(STEEL), a0 - .1, a1 + .1, b0 - .1, b1, FOOT, 32.55); SITE.block(p(STEEL), a0 - .12, a1 + .12, b0 - .12, b1, t - .4, t)
+    SITE.block(p('#8f7a4e', LIT), a0 + .2, a1 - .2, b0 + .2, b1 - .1, 32.5, 32.65); SITE.block(p('#8a7a54', LIT), a0 + .2, a1 - .2, b0 + .2, b1 - .1, t - .5, t - .3)
+    SITE.block(p('#75603c', LIT), a0, a1, b1 - .2, b1, 33.9, t - .3); SITE.block(p('#a39468', LIT), a0, a1, b1 - .25, b1, 32.55, 33.95)
+    for v in (22.3, 25.4): SITE.block(glow, a0 + .8, a1 - .8, v, v + .1, t - .58, t - .48); [SITE.round(p(STEEL), u, v, 32.6, t - .4, .17, .17, 10) for u in (-.4, 3.6)]
+    for V, n in ((SITE.wall((a0, b0), (a1, b0)), 3), (SITE.wall((a0, b1), (a0, b0)), 3), (SITE.wall((a1, b0), (a1, b1)), 3)):
+        for x in np.linspace(.05, V.L - .05, n + 1): V.relief(p(STEEL), rect(x - .05, 32.5, x + .05, t - .2), .05, -.12)
+        for z in (33.75, 35.3): V.relief(p(STEEL), rect(0, z, V.L, z + .08), .05, -.12)
     SITE.block(p(DARKSTONE), -27.6, 38.0, 28.55, 29.05, FOOT, 36.2); SITE.block(p(STEEL), -10.0, 38.8, 25.05, 28.75, 37.0, 37.25); SITE.block(p(PANEL), -9.9, 38.7, 25.15, 28.65, 37.24, 37.3)
-    for v in np.arange(25.2, 28.7, .3): SITE.block(p(STEEL), -14.5, -9.9, v, v + .1, 37.03, 37.2)
+    SITE.evenly(p(STEEL), (-14.5, -9.9, 25.2, 25.3, 37.0, 37.1875), (0, .3125, 0), 11)
     for u in np.arange(-14.5, 35, 4.04): SITE.block(p(STEEL), u - .08, u + .08, 28.2, 28.36, FOOT, 37.02)
+
+
+def stair(p, u0, u1, v0, v1, z0, rises, top):
+    """The open stair in the glass: flights to and fro along v between landings at the lift's end (v1) and the far one, their treads on
+    two strings, with glass and a rail at each side."""
+    w, rise, going, foot = 1.5, .1875, .3125, v1 - 1.35 - .3143 * rises[0]; z, floors = z0, []
+    for i, n in enumerate(rises):
+        way = 1 if i % 2 == 0 else -1; c = u1 - w if way > 0 else u0                               # up to the north on the lane's side, back on the store's
+        a = foot if way > 0 else foot - going; dv = SITE.evenly(p(TREAD), (c, c + w, a, a + going + .03, z + rise - .0625, z + rise), (0, way * going, rise), n)[1]
+        end, top_ = foot + dv * n, z + rise * n; SITE.block(p(BAND), u0 - .2, u1 + .2, *((end, v1) if way > 0 else (v0, end)), top_ - .1875, top_); floors.append(top_)
+        for u in (c, c + w):
+            Y = SITE.wall((u, 0), (u, 1)); slope = lambda lo, up: Polygon([(foot, z + lo), (end, top_ + lo), (end, top_ + up), (foot, z + up)])
+            Y.relief(p(FRAME), slope(-.25, .1), .0625, -.0625); Y.relief(p(PALE, CLEAR), slope(.2, 1.05), .035, -.035); Y.relief(p(FRAME), slope(1.06, 1.15), .04, -.04)
+        foot, z = end, top_
+    for z in floors:
+        SITE.block(p('#ffe6bf', LIT), u0 + .4, u1 - .4, *((v0 + .6, v0 + .72) if z == floors[1] else (v1 - .72, v1 - .6)), z - .3, z - .22)
+    SITE.block(p('#ffe6bf', LIT), (u0 + u1) / 2 - .06, (u0 + u1) / 2 + .06, v0 + .5, v1 - .5, top - .1, top - .02)
 
 
 def behind(p):
@@ -225,12 +265,12 @@ def behind(p):
     # the store: brick, gabled to the lane, with a cart door, a small door and a half-round window
     u0, u1, v0, v1, r, e, t = 25.7, 33.1, -28.2, -16.4, 29.3, 37.7, 39.8; S = SITE.wall((u0, v0), (u1, v0)); L = v1 - v0
     S.relief(p(BRICK), Polygon([(0, FOOT), (u1 - u0, FOOT), (u1 - u0, e), (r - u0, t), (0, e)]), 0, -L); S.relief(p(METAL), Polygon([(-.25, e - .12), (r - u0, t), (u1 - u0 + .25, e - .12), (u1 - u0 + .25, e + .04), (r - u0, t + .16), (-.25, e + .04)]), .25, -L)
-    x = 3.4; big = arched(x, 3.4, FOOT, 34.9).intersection(rect(0, FOOT, 9, 34.45)); S.relief(p(ARCHBRICK), rect(x - 1.95, 33.9, x + 1.95, 34.85).difference(big), .04, -.05); S.relief(p(PANEL), big, .03, -.05)
-    S.relief(p(ARCHBRICK), ellipse(x, 36.4, 1.25, 1.2, 14, 0, 180), .04, -.05); S.relief(p(PANE, GLASS), ellipse(x, 36.4, .95, .92, 14, 0, 180), .06, 0); S.relief(p(BAND), rect(x - 1.3, 36.22, x + 1.3, 36.42), .12, -.05); S.relief(p(DOOR), rect(6.15, FOOT, 6.95, 33.7), .03, -.05)
+    x = 3.4; bow = lambda r, h: Polygon([(x + r * math.cos(t), 33.7 + h * math.sin(t)) for t in np.linspace(0, math.pi, 13)]); S.relief(p(ARCHBRICK), bow(2.0, 1.1), .06, -.05); S.relief(p(PANEL), rect(x - 1.7, FOOT, x + 1.7, 33.71).union(bow(1.7, .8)), .16, -.05)
+    S.relief(p(ARCHBRICK), ellipse(x, 36.4, 1.25, 1.2, 14, 0, 180), .06, -.05); S.relief(p(PANE, GLASS), ellipse(x, 36.4, .95, .92, 14, 0, 180), .16, 0); S.relief(p(BAND), rect(x - 1.3, 36.22, x + 1.3, 36.42), .12, -.05); S.relief(p(DOOR), rect(6.15, FOOT, 6.95, 33.7), .03, -.05)
     E = SITE.wall((u1, v0), (u1, v1)); [window(p, E, a, 35.6, 36.9, .8, sill=BAND) for a in (2.4, 6.0)]
     # the metal box over a dark undercroft, its louvred band, windows and saw-teeth
     a0, a1, b0, b1, lo, hi = 26.7, 37.6, -16.6, 1.5, 34.4, 43.4; SITE.block(p(STONE), a0 + .1, a1 - 1.3, b0 + .2, b1, FOOT, lo + .1); SITE.block(p(PANEL), a0, a1, b0, b1, lo, hi)
-    B = SITE.wall((a1, b0), (a1, b1)); [B.relief(p(STEEL), rect(.4, z, B.L, z + .12), .07, -.05) for z in np.arange(lo + .15, 38.5, .3)]; window(p, B, 2.8, 40.3, 41.2, 3.0, STEEL, None, 3)
+    B = SITE.wall((a1, b0), (a1, b1)); [B.relief(p(STEEL), rect(.4, z, B.L, z + .125), .07, -.05) for z in courses(lo + .15, 38.5, .3125)]; window(p, B, 2.8, 40.3, 41.2, 3.0, STEEL, None, 3)
     A = SITE.wall((a0, b1), (a0, b0)); [window(p, A, x, 40.6, 41.4, 2.6, STEEL, None, 3) for x in (4., 9., 14.)]; [window(p, SITE.wall((a0, b0), (a1, b0)), x, 41.0, 41.6, 2.4, STEEL, None, 3) for x in (2.6, 5.4)]
     for W in (A, B):
         for x in np.arange(2.6, W.L, 2.6): W.relief(p(STEEL), rect(x - .02, 38.6, x + .02, hi), .015, -.05)
@@ -239,16 +279,18 @@ def behind(p):
         T = SITE.wall((a1 - .6, 0), (a1 - .6, 1)); T.relief(p(PANEL), Polygon([(v - 5.2, hi - .05), (v, hi - .05), (v, 45.65), (v - .15, 45.65)]), 0, -(a1 - a0 - 1.4)); SITE.block(p(PANE, GLASS), a0 + 1.1, a1 - .9, v - .05, v + .05, hi, 45.4)
     # the lift tower and the stair, hung in glass
     SITE.block(p(CONCRETE), 33.7, 37.2, -19.8, -16.7, FOOT, 44.95); SITE.block(p(CONCRETE), 34.3, 36.8, -24.6, -19.7, FOOT, 33.4); g0, g1, h0, h1 = 33.8, 38.0, -26.6, -19.8
-    SITE.block(p(PANE, GLASS), g0, g1, h0, h1, 33.3, hi - .1); SITE.block(p(STEEL), g0 - .06, g1 + .06, h0 - .06, h1, 33.15, 33.4); SITE.block(p(PANEL), g0 - .06, g1 + .06, h0 - .06, h1, hi - .15, hi + .08)
-    for V, n in ((SITE.wall((g0, h0), (g1, h0)), 1), (SITE.wall((g1, h0), (g1, h1)), 3), (SITE.wall((g0, h1), (g0, h0)), 3)):
-        for x in np.linspace(.05, V.L - .05, n + 1): V.relief(p(PANEL), rect(x - .05, 33.3, x + .05, hi - .1), .05, -.02)
-        for z in np.arange(34.8, hi - .5, 1.45): V.relief(p(PANEL), rect(0, z, V.L, z + .05), .04, -.02)
+    glazed(p, g0, g1, h0, h1, 33.3, hi - .1, 'SEW'); SITE.block(p(STEEL), g0 - .06, g1 + .06, h0 - .06, h1, 33.15, 33.4); SITE.block(p(PANEL), g0 - .06, g1 + .06, h0 - .06, h1, hi - .15, hi + .08)
+    for V, xs, bars in ((SITE.wall((g0, h1), (g0, h0)), (.05, 1.5, 4.7, 6.75), ((0, 1.5, 39.2), (4.7, 6.8, 37.2))), (SITE.wall((g0, h0), (g1, h0)), (.05, 4.15), ()), (SITE.wall((g1, h0), (g1, h1)), (.05, 2.1, 5.3, 6.75), ())):
+        for x in xs: V.relief(p(FRAME), rect(x - .05, 33.3, x + .05, hi - .1), .05, -.12)
+        for a, b, z in bars: V.relief(p(FRAME), rect(a, z - .04, b, z + .04), .04, -.1)
+    for v in (-24.9, -23.1, -21.3): SITE.block(p(METAL), 35.5, 36.3, v - .4, v + .4, hi + .05, hi + .4); SITE.round(p(METAL), 35.9, v, hi + .38, hi + .85, .3, .3, 10); SITE.round(p(METAL), 35.9, v, hi + .84, hi + 1.0, .42, .3, 10)
+    stair(p, 34.25, 37.55, -26.1, -19.8, 33.375, (10, 11, 10), hi - .2)
     # the engine house, its north end hipped, and 2004's box beside the long roof
     SITE.block(p(STONE), 25.4, 37.0, 1.5, 14.9, FOOT, 37.0); SITE.block(p(BAND), 25.2, 37.2, 1.5, 15.1, 36.95, 37.2); SITE.stack(p(METAL), [(25.1, 37.3, 1.5, 15.2, 37.18), (27.6, 34.8, 1.5, 12.8, 38.9)]); SITE.block(p(PANE, GLASS), 30.0, 32.9, 4.4, 10.9, 38.8, 39.15)
     M = SITE.wall((37.0, 1.5), (37.0, 14.9))
     for x, z0, z1, w in ((1.4, 35.2, 36.7, 1.3), (1.4, 32.7, 34.0, 1.2), (11.1, 34.9, 36.7, 2.2), (8.2, 32.7, 34.5, .9), (11.0, 33.2, 34.2, .6), (12.3, 33.2, 34.2, .6)): window(p, M, x, z0, z1, w, sill=None)
     M.relief(p(DOOR), rect(4.5, FOOT, 5.5, 34.1), .03, -.05); SITE.block(p(JOIST), 25.6, 36.6, 17.2, 24.6, FOOT, 34.5); SITE.block(p(PANEL), 24.2, 38.0, 16.6, 25.0, 34.4, 39.8)
-    N = SITE.wall((38.0, 16.6), (38.0, 25.0)); [N.relief(p(STEEL), rect(0, z, N.L, z + .05), .03, -.05) for z in np.arange(34.9, 39.7, .55)]
+    N = SITE.wall((38.0, 16.6), (38.0, 25.0)); [N.relief(p(STEEL), rect(0, z, N.L, z + .0625), .03, -.05) for z in courses(34.9, 39.7, .5625)]
 
 
 def street(p):
@@ -262,7 +304,7 @@ def street(p):
         gate = (hi, lo) in ((22.5, 20.1), (20.1, 16.3), (-14.5, -18.3), (-18.3, -20.6)); a, b = lo + .5, hi - .5; z = g((a + b) / 2); foot = z + (.12 if gate else .62)
         if not gate: SITE.block(p(DARKSTONE), f - .22, f + .22, a, b, FOOT, z + .62)
         for h in (foot + .08, z + 1.05, z + 2.1): SITE.block(q, f - .035, f + .035, a, b, h, h + .07)
-        for v in np.linspace(a + .15, b - .15, max(3, round((b - a) / .36))): SITE.block(q, f - .025, f + .025, v - .025, v + .025, foot, z + 2.35)
+        k = max(3, int((b - a - .2) / .377)); SITE.evenly(q, (f - .03, f + .03, (a + b) / 2 - .377 * (k - 1) / 2, (a + b) / 2 - .377 * (k - 1) / 2 + .06, foot, z + 2.35), (0, .375, 0), k)
     for hi, lo in ((20.1, 16.3), (-14.5, -18.3)):                                                    # the arches and their lanterns
         c, r, z = (hi + lo) / 2, (hi - lo) / 2, g((hi + lo) / 2) + 3.3
         for s, w in ((1., .07), (.88, .05)):
