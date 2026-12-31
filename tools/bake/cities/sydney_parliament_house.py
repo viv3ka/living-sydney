@@ -75,6 +75,7 @@ from shapely.geometry import Polygon, LineString, box as rect
 from shapely.ops import unary_union
 from cities.sydney_landmarks import Mesh, wind_outward
 from cities.painted import Paint, Wall, ellipse
+from cities.plan import flight
 from cities.heritage import PAINT, LIT, DARK, GLASS, STONE_LIGHT, LEAD, TIMBER, WINDOW, DOOR
 
 ORIGIN = (151.2124734, -33.8676901)    # the outline's south-west corner, a node of OSM way 16750157 (lon, lat)
@@ -304,8 +305,7 @@ def rum_house(p, C, W, E, N, S):
     # the two flights of steps up to the arched doors, between ochre cheeks
     for j in stair:
         c = bays[j]; run = 13; tread = 0.3; rise = (FLOOR0 - STREET) / run
-        for k in range(run):
-            E.box(p(STONE_LIGHT), c - 1.3, c + 1.3, FOUND + 4, STREET + rise * (k + 1), bv - tread * (run - k), bv)
+        flight(p(STONE_LIGHT), E.P(c - 1.35, 0, bv), E.U * 2.7, E.N * tread, FOUND + 4, FLOOR0, rise, run)
         for g in (-1, 1):
             x = c + g * 1.55; N.relief(C('ochre'), Polygon([(-bv, FOUND + 4), (-(bv - run * tread - 0.4), FOUND + 4), (-(bv - run * tread - 0.4), STREET + 0.9),
                                                          (-(bv - run * tread), STREET + 0.9), (-bv, FLOOR0 + 0.9)]), x + 0.25, x - 0.25)
@@ -417,8 +417,7 @@ def assembly(p, C, W, E, N, S):
             rail = [rect(-b1 + 0.2, lvl + 0.8, -b0 - 0.2, lvl + 0.95), rect(-b1 + 0.2, lvl + 0.05, -b0 - 0.2, lvl + 0.2)] + \
                    [rect(x - 0.075, lvl + 0.2, x + 0.075, lvl + 0.8) for x in np.arange(-b1 + 0.3, -b0 - 0.2, 0.42)]
             for g in rail: N.relief(p(TIMBER), g, va - 0.15, va - 0.31)
-    for k in range(7):                                                                 # the stair down to the garden
-        c = (posts[2] + posts[3]) / 2; E.box(p(STONE_LIGHT), va, va + 0.3 * (k + 1), FOUND, FLOOR0 - 0.2 * (k + 1), c - 1.0, c + 1.0)
+    c = (posts[2] + posts[3]) / 2; flight(p(STONE_LIGHT), E.P(va, 0, c - 1.0), E.N * 2.0, -E.U * 0.3, FOUND, FLOOR0 - 0.2, 0.2, 7)          # the stair down to the garden
     E.relief(C('roof'), Polygon([(w1 - 0.3, we + 0.35), (va + 0.35, we - 0.55), (va + 0.35, we - 0.75), (w1 - 0.3, we + 0.15)]), v1 + 0.3, v0 - 0.3)
     # the pavilion at the front of the palm garden: one storey, flat roofed. OpenStreetMap brings it out to b = -7.3, but the
     # fence runs in front of it (the panorama), so its front is set back behind the fence's line.

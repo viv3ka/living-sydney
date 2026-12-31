@@ -28,7 +28,7 @@ Left out: downpipes, basement grilles, the lightning rods, skylights and the whi
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from cities.painted import DARK, GLASS, Paint, ellipse
-from cities.plan import Plan, seen
+from cities.plan import Plan, rail, seen
 
 HOUSE = Plan(150.99736, -33.81213, 15.7, 20.1)
 FOOT = -1.6                 # walls start this far down, inside the ground
@@ -53,7 +53,7 @@ def hipped(p, u0, u1, v0, v1, eave, deck, top, run, lip=.95):
     half = min(u1 - u0, v1 - v0) / 2 - r; HOUSE.stack(p(DECK), [at(r - .12, deck - .1), at(r - .12, deck + .05), at(r + half, top)])
     for a, b, i, j in ((u0, v0, 1, 1), (u1, v0, -1, 1), (u1, v1, -1, -1), (u0, v1, 1, -1)):       # the pale flashings down the hips
         pts = [HOUSE.at(a + i * d, b + j * d, z + .05) for d, z in ((.05, eave), (r * k, f), (r, deck))]
-        for q0, q1 in zip(pts, pts[1:]): p(HIP).beam(q0, q1, np.array([*(HOUSE.U * i - HOUSE.V * j), 0.]), .26, .1)
+        rail(p(HIP), pts, np.array([*(HOUSE.U * i - HOUSE.V * j), 0.]), .26, .1)
 
 
 def chimney(p, u, v, du, dv, z0, z1): HOUSE.block(p(WHITE), u - du / 2, u + du / 2, v - dv / 2, v + dv / 2, z0, z1); HOUSE.block(p(WHITE), u - du / 2 - .07, u + du / 2 + .07, v - dv / 2 - .07, v + dv / 2 + .07, z1 - .42, z1 - .12)

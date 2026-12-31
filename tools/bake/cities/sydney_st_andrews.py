@@ -75,6 +75,7 @@ from shapely.ops import unary_union
 import mapbox_earcut as earcut
 from cities.sydney_landmarks import wind_outward
 from cities.painted import Paint, Wall
+from cities.plan import flight
 from cities.heritage import DARK, GLASS, STONE, STONE_LIGHT, STONE_DARK, SLATE, LEAD, WINDOW, DOOR
 
 ORIGIN = (151.2059858, -33.8739731)   # south-west corner of the south-west tower, a node of OSM way 104948254 (lon, lat)
@@ -489,8 +490,7 @@ def west_front(k):
             G.relief(k.light, Point(x, y + 0.6).buffer(0.32, 2), 0.25, 0.08)
     G.relief(k.light, unary_union([rect(uc - 0.14, RIDGE + 0.4, uc + 0.14, RIDGE + 1.8), rect(uc - 0.5, RIDGE + 1.0, uc + 0.5, RIDGE + 1.25)]), 0.15, -0.15)
     G.relief(k.light, ogee(uc, window['ws'] + 0.4, 2.4, 4.0, 0.22), 0.16, -0.04)
-    for i in range(5):                                                                     # steps down to the forecourt
-        P.box(k.light, WEST - 0.35 * (i + 1) - 0.35, WEST, BC - 3.2, BC + 3.2, FOUND, FLOOR - 0.2 * i)
+    o = P.P(0, 0, 0); flight(k.light, P.P(WEST - 0.35, BC - 3.2, 0), P.P(0, 6.4, 0) - o, P.P(0.35, 0, 0) - o, FOUND, FLOOR, 0.2, 5, landing=1)          # steps down to the forecourt
 
 
 # ------------------------------------------------------------------ the transepts and the central tower
@@ -622,8 +622,7 @@ def chapter_house(k):
         G.box(k.light, -L / 2, L / 2, 26.0, 26.2, -0.3, 0.12)
         corbels(k, G, -L / 2, L / 2, ez - 0.55)
         for x in (-L / 2, L / 2): k.buttress(G, x, 0.6, FOUND, [(26.0, 0.8), (ez - 0.8, 0.45)])
-    for i in range(6):                                                               # the steps up to the east door
-        P.box(k.light, a1, a1 + 0.3 * (6 - i), mid[1] - 1.3, mid[1] + 1.3, FOUND, 22.3 + 0.22 * i)
+    o = P.P(0, 0, 0); flight(k.light, P.P(a1, mid[1] - 1.3, 0), P.P(0, 2.6, 0) - o, P.P(-0.3, 0, 0) - o, FOUND, 23.4, 0.22, 6)          # the steps up to the east door
     hip_roof(k, list(Polygon(ring).buffer(0.3, join_style=2).exterior.coords)[:-1], ez - 0.1, rz)
     P.box(k.stone, 13.0, 13.8, b1 - 3.0, b1 - 2.2, ez, rz + 1.0)                     # the chimney on its north slope
     P.box(k.light, 12.9, 13.9, b1 - 3.1, b1 - 2.1, rz + 1.0, rz + 1.3)
