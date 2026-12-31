@@ -121,6 +121,9 @@ def main(args):
         for name, url in known().items():
             rec = find(url); missing += not rec
             print(f'{line(rec)}  {name}  ({urlsplit(url).netloc})')
+        from cities import city_trees
+        rec = find(city_trees.address('melbourne'))
+        print(f'{line(rec)}  the councils\' trees of the last whole Melbourne bake, for while any of their files is missing')
         print(f'{missing} not kept, in {root()}')
     elif args[:1] == ['fill'] and set(args[1:]) <= {'--refresh'}:
         failed = 0

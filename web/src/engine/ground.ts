@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { PAD_GLSL, padUniforms } from './pools.ts';
 import { CITY } from '../../../shared/city.ts';
 
@@ -25,7 +25,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + PAD_GLSL + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver;
+uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver; uniform vec3 uCarTone,uCarGlass; uniform float uCarPaint; uniform vec2 uCarHalf,uCarFade;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -87,20 +87,22 @@ void main(){
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?.09:.045);
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-  if(uTrafficOn>.5&&m>=30&&m<=32&&vW8>.5){
+  ${'' /* near the camera the cars are models (cars.ts), and none are painted under them */}
+  float paint=uCarNear>.5&&uMode<1.5?smoothstep(uCarFade.x,uCarFade.y,uPx*distance(cameraPosition,vW)):1.;
+  if(uTrafficOn>.5&&paint>0.&&m>=30&&m<=32&&vW8>.5){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:((ln>=n*.5)!=(uKeepLeft>.5)?1.:-1.); float spd=(m==32?24.:m==31?10.:7.5)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
       float s=dir*vAlong-uTime*spd; float cell=floor(s/gap); float r=h21(vec2(cell+ln*17.,floor(mod(vInfo,64.))+7.)); float den=uTraffic*(m==32?.95:m==31?.7:.42);
       if(r<den){
-        float o=fract(s/gap)*gap-gap*.5+(h11(cell*3.7+ln)-.5)*gap*.4, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=2.2+big*2.4, W=.92+big*.25;
-        float vis=smoothstep(2.6,.9,px); float body=(1.-smoothstep(L-.1,L+px*.6,abs(o)))*(1.-smoothstep(W-.1,W+px*.6,abs(x)));
+        float o=fract(s/gap)*gap-gap*.5+(h11(cell*3.7+ln)-.5)*gap*.4, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=mix(uCarHalf.x,uCarHalf.y,big), W=.92+big*.25;
+        float vis=smoothstep(2.6,.9,px)*paint; float body=(1.-smoothstep(L-.1,L+px*.6,abs(o)))*(1.-smoothstep(W-.1,W+px*.6,abs(x)));
         float sh=(1.-smoothstep(L,L+.6+px,abs(o+.3)))*(1.-smoothstep(W,W+.6+px,abs(x-.3))); c*=1.-sh*.4*vis;
-        vec3 cc=h11(cell*7.3)<.24?vec3(.82):h11(cell*5.1)<.35?vec3(.12,.13,.15):h11(cell*2.9)<.4?vec3(.42,.44,.47):mix(vec3(.36,.07,.06),vec3(.10,.17,.32),step(.5,h11(cell*1.7)));
-        float cab=(1.-smoothstep(1.1,1.2,abs(o+.2)))*(1.-smoothstep(.7,.8,abs(x))); cc=mix(cc,vec3(.05,.06,.08),cab*.55); c=mix(c,lit(cc,vec3(0.,1.,0.),vW,1.),body*vis);
+        ${'' /* pale and see-through, as the models are: a simulated car, not a real one */}
+        float cab=(1.-smoothstep(1.1,1.2,abs(o+.2)))*(1.-smoothstep(.7,.8,abs(x))); vec3 cc=mix(uCarTone,uCarGlass,cab*.6); c=mix(c,lit(cc,vec3(0.,1.,0.),vW,1.),body*vis*uCarPaint);
         ${'' /* head and tail lamps */}
         float hl=exp(-pow(max(0.,o-L)/7.,2.)-x*x*.5)*step(L-.3,o); float tl=exp(-pow((o+L)/1.1,2.)-x*x*.9); float gl=max(uLamps,uWet*.35); float k=mix(1.,2.1,smoothstep(1.,5.,px));
-        emit+=(vec3(1.,.92,.76)*hl*.8+vec3(1.,.06,.03)*tl*.9)*gl*k;
+        emit+=(vec3(1.,.92,.76)*hl*.8+vec3(1.,.06,.03)*tl*.9)*gl*k*paint;
       }
     }
   }
@@ -112,7 +114,7 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
+    uniforms: { ...U, ...CAR_U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

@@ -22,7 +22,7 @@ def MODELS():
     from cities.sydney_landmarks import all_landmarks
     # and the modern city's landmarks, each built the same way from drawings, published measures and photographs
     return all_landmarks() + cycle_ramp() + [e for m, f in HERITAGE + MODERN for e in getattr(importlib.import_module('cities.sydney_' + m), f)()]
-HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews')]
+HERITAGE = [('qvb', 'qvb'), ('state_theatre', 'state_theatre'), ('government_house', 'government_house'), ('parliament_house', 'parliament_house'), ('conservatorium', 'conservatorium'), ('st_marys', 'st_marys'), ('town_hall', 'town_hall'), ('lands', 'lands'), ('customs_house', 'customs_house'), ('gpo', 'gpo'), ('st_andrews', 'st_andrews'), ('walsh_bay', 'walsh_bay'), ('old_government_house', 'old_government_house'), ('st_patricks', 'st_patricks')]
 MODERN = [('sydney_tower', 'sydney_tower'), ('toaster', 'toaster'), ('mlc_centre', 'mlc_centre'), ('crown_sydney', 'crown_sydney'), ('aurora_place', 'aurora_place'), ('australia_square', 'australia_square'), ('anzac_bridge', 'anzac_bridge'), ('deutsche_bank_place', 'deutsche_bank_place'), ('one_central_park', 'one_central_park'), ('quay_quarter_tower', 'quay_quarter_tower'), ('chifley_tower', 'chifley_tower'), ('governor_phillip_tower', 'governor_phillip_tower')]
 # NSW's 2019-20 classified point clouds (CC BY 4.0), ordered through ELVIS and unzipped or not into .geo/sydney/lidar:
 # lidar_hag.py makes the heights above ground NSW does not publish. Without them the city bakes as before.
@@ -155,6 +155,8 @@ def deck_level(way, cl, p, z, zg):
     from cities.sydney_cycle_ramp import deck_level as f
     return f(way, cl, p, z, zg)
 HAND_DRAWN = {1221288557, 153296507}
+# and the outside stairs and landings of Walsh Bay's sheds, which their model draws (cities/sydney_walsh_bay.py, STAIR_WAYS)
+HAND_DRAWN |= {1383471688, 1383471689, 1383471690, 1383471691, 1383471693, 1383471695, 1383471696, 1383471701, 1383471702, *range(1594573007, 1594573022)}
 OVER_ROAD = {1377140437, 1377140442, 1377140443, 994441027}
 _CENTRE, _CROSSING = [(.1, 2, 0)], [(2.4, 3, 0)]   # junctions.py's patterns: 2 a broken line, 3 two along a strip's edges
 PAINTED_WAYS = {**{w: _CENTRE for w in (1240421948, 1459444639, 1459444640, 1460031640, 1377140437, 994441027, 994441025)},

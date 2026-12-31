@@ -16,6 +16,11 @@ councils' trees, `TREES` returns every tree Vicmap found from the air inside `bo
 the contract calls `kind: "aerial"`), and `TREE_COVER` says where that survey reaches; both read the whole layer, fetched
 once for the map with `python tools/bake/cities/vicmap_trees.py fetch .geo/melbourne`.
 
+While any council's file can be neither fetched nor found in the archive (data.gov.au serves eight of them, and was down on
+30 December 2026), `TREES` takes all the councils' trees from the last whole bake instead: the table city_trees.py read back
+from its tiles, kept in the archive. It is all ten councils' or none, since the City of Melbourne's heights come partly from
+the trunks four of the others measured, and a tile does not keep a trunk.
+
   python tools/bake/cities/melbourne_trees.py .geo/melbourne   fetch what is missing and print what TREES() makes of it
 
 No personal detail is carried: of each row only its place, its names and its measures are read.
@@ -24,6 +29,7 @@ import collections, datetime, json, math, os, random, re, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cities.tree_inventory import (Tree, rows_csv, rows_dbf, num, middle, clean, key, load_names, with_common, genus,
                                    utd_equations, utd_height, dedupe, fit_heights, fitted, cut, NOT_A_NAME)
+from cities import city_trees
 
 UA = {'User-Agent': 'open-data-client/1.0'}
 
@@ -585,6 +591,23 @@ def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
                 where_vicmap_no_trunk=dict(vicmap=score(no_trunk[0]), vicmap_where_plausible=score(no_trunk[1]), genus_median=score(no_trunk[2])))
 
 
+def stands_in(name):
+    """Whether the bake can do without the file `name` of MISC: a council's, while the last bake's table is kept."""
+    return name in FILES and city_trees.kept('melbourne') is not None
+
+
+def council_trees(geo):
+    """Every council's trees over the whole map and how their heights are known: read from the councils' files or, while any
+    of those is missing, as the last whole bake had them."""
+    gone = [f for f in FILES if not os.path.exists(os.path.join(geo, 'misc', f))]
+    if gone and stands_in(gone[0]):
+        t, said = city_trees.load('melbourne', [c[0] for c in COUNCILS])
+        print(f'trees: WITHOUT {", ".join(gone)}; every council\'s trees are those of {said}', file=sys.stderr, flush=True)
+        return t, collections.Counter(('the source\'s', 'another survey\'s', 'estimated')[k] for k in t['hsrc'].tolist())
+    t, rep = build(geo)
+    return t, rep['heights']
+
+
 def TREES(geo, bounds):
     """The tree contract's hook (tools/bake/tree_hook.py): lon, lat, h (m), crown (m across, or NaN), name (accepted botanical
     name, or ''), common, basis (2, observed), src (an index into TREE_SOURCES, from 0) and hsrc (how the height is known: 0
@@ -593,9 +616,9 @@ def TREES(geo, bounds):
     The councils' heights are got over the whole map first, so a box bakes the trees it holds as the whole city would. The
     bake drops one of Vicmap's within 3 m of a council's tree, and masks them; neither is done here."""
     import numpy as np
-    t, rep = build(geo)
+    t, heights = council_trees(geo)
     out = cut(t, bounds)
-    print('trees from councils', len(out['lon']), 'of', len(t['lon']), 'in the map;', dict(rep['heights']), flush=True)
+    print('trees from councils', len(out['lon']), 'of', len(t['lon']), 'in the map;', dict(heights), flush=True)
     air = vicmap_trees.trees(geo, bounds, AERIAL)
     print('trees from the air (Vicmap)', len(air['lon']), flush=True)
     return {k: np.concatenate([out[k], air[k]]) for k in out}

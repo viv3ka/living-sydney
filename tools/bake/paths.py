@@ -322,6 +322,7 @@ APART_CLOSED = 0.5             # a piece with this share of its length or more w
 APART_CLOSED_NEAR = 8.0        # is left apart (the bake's footpaths beside a closed street stand 5 to 7 m off its middle)
 STOP_REACH ={'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
+FLOOR_STEP = 2.0               # metres between the points at which a line on a raised deck (RAISED) takes the floor's height
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
 CHECK_STEP = 1.0               # metres between the points at which the ground check compares a link with what it is drawn on
 DECK_STEP = 0.25   # a deck's height bends where a line beside its road curves: lines on decks are laid and checked this finely
@@ -992,14 +993,29 @@ def drive(ow, x, hw):
 
 
 # ------------------------------------------------------------------ the bake's state
+def open_ways(road, cut):
+    """The roads with no level tag on a way below the street that lies in ground the city cuts out (its CUT): a wharf under a
+    retaining wall is mapped at level -1 from the promenade above it, but it is open to the sky and drawn at its own level, so
+    its ways are at the ground there and not underground, where no one is drawn. A way in a tunnel, indoors or under cover, or
+    that leaves the cut ground, keeps its tag."""
+    if cut is None: return road
+    room = shapely.buffer(cut, 1.0); shapely.prepare(room); out = []
+    for r in road:
+        oid, t = r[16][:2]
+        if below(t) and not r[4] and t.get('tunnel') in (None, 'no') and not under_cover(t) and shapely.covers(room, r[0]):
+            r = (*r[:16], (oid, {k: v for k, v in t.items() if k != 'level'}, *r[16][2:]), *r[17:])
+        out.append(r)
+    return out
+
+
 def state(B):
     """What the network needs of bake.py's module, B, as a plain dict (picklable, for development). Layers extracted before
     osm_extract kept its 'fence' layer would leave `no_walk` without barriers or ditches, so they stop it here."""
     if 'fence' not in B.L: raise SystemExit('the layers have no fences, walls or ditches: delete osm/layers.pkl to extract them again')
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
-    return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
-                HG=B.HG, FINE=getattr(B, 'FINE', None), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, APPROACHES=getattr(B, 'APPROACHES', []), crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
+    return dict(road=open_ways(B.L['road'], getattr(B, 'CUT', None)), sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
+                HG=B.HG, FINE=getattr(B, 'FINE', None), FLOORS=getattr(B, 'FLOORS', []), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, APPROACHES=getattr(B, 'APPROACHES', []), crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
@@ -1062,7 +1078,13 @@ def service_buildings(road, bg):
 S = None   # the state, global so that forked workers share it
 
 
-def height(x, n): return cuttings.height(S['HG'], S.get('FINE'), S['CELL'], S['GX0'], S['GN0'], x, n)
+def height(x, n):
+    """The ground as drawn, or the floor of a raised deck (the city's RAISED), as bake.py's `stand` has it."""
+    h = cuttings.height(S['HG'], S.get('FINE'), S['CELL'], S['GX0'], S['GN0'], x, n)
+    for area, floor in S.get('FLOORS') or ():
+        on = np.atleast_1d(shapely.contains_xy(area, x, n))
+        if on.any(): h = np.array(h, ndmin=1); h[on] = floor(np.atleast_1d(x)[on], np.atleast_1d(n)[on]); h = h if np.ndim(x) else h[0]
+    return h
 
 
 def on_ground(c, line=None):
@@ -3135,7 +3157,10 @@ def lift(c, z):
     if z[0] == 'd':
         d, fixed = densify(c, DECK_STEP); h = deck_height(z[1], z[2], d)
     else:
-        d, fixed = ground_split(c); h = on_ground(d)
+        d, fixed = ground_split(c)
+        if any(shapely.intersects(area, shapely.linestrings(c[:, :2])) for area, _ in S.get('FLOORS') or ()):   # a deck's floor bends anywhere, not only at the ground's cells
+            e, own = densify(d, FLOOR_STEP); own[own] = fixed; d, fixed = e, own
+        h = on_ground(d)
     keep = dp_keep(cum(d), h, fixed, TOL)
     return np.column_stack([d[keep], h[keep]])
 
@@ -3185,10 +3210,12 @@ def pool_map(fn, items, chunk):
 
 def land_of(mids):
     """The land use under each point, as LAND names: the area drawn on top there (bake.py's painter's order), passing over
-    small things (car parks, pitches, verges)."""
+    small things (car parks, pitches, verges). Where nothing else is drawn, the floor of a raised deck (RAISED) counts as the
+    centre's: it is built for people to walk on, as a plaza is, whether or not its outline is mapped as one."""
     skip = {'parking', 'pitch', 'playground', 'pool', 'track', 'construction', 'grass', 'apron'}
     A = [(g, c) for g, c in S['AREAS'] if c in LAND_OF and c not in skip]
     out = np.full(len(mids), len(LAND) - 1)
+    for area, _ in S.get('FLOORS') or (): out[shapely.contains_xy(area, np.asarray(mids, float).reshape(-1, 2))] = LAND.index('centre')
     if not A or not len(mids): return out
     order = np.array([S['area_order'].index(c) for g, c in A]); grp = np.array([LAND.index(LAND_OF[c]) for g, c in A])
     pi, ai = STRtree([g for g, c in A]).query(shapely.points(mids), predicate='within')
