@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pageTable } from './src/engine/trait-table.ts';
 import { skyline } from './src/skyline.ts';
@@ -27,7 +28,12 @@ const cityDefinition = (): Plugin => ({
   enforce: 'pre',
   load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
 });
+// The commit the page is built from, for the benchmark's report: git's, with a + when tracked files differ from it, or, where
+// there is no git (the Docker build), the COMMIT environment variable.
+const git = (...a: string[]) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+let commit = process.env.COMMIT || 'unknown'; try { commit = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--untracked-files=no') ? '+' : ''); } catch { /* no git here */ }
 export default defineConfig({
+  define: { __COMMIT__: JSON.stringify(commit) },
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
   // at a domain's root or under a path such as /living/sydney/ behind a proxy that strips it. tests/city.test.ts keeps it so.
@@ -65,6 +71,14 @@ export default defineConfig({
       return html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place)
         .replaceAll('%CITY_BLURB%', city.blurb ?? 'everything that moves, where it really is.').replaceAll('%CITY_SKYLINE%', line).replaceAll('%CITY_SEA%', sea);
     },
+  }, {
+    // what the entry asks for by import() as soon as it runs (src/parts.ts, src/city.ts) is named in the page's head, to come with the entry and not after it
+    name: 'other-half',
+    transformIndexHtml: { order: 'post', handler: (html, ctx) => {
+      const out = ctx.bundle ?? {}, want = new Set<string>(), add = (f: string) => { const c = out[f]; if (!c || c.type !== 'chunk' || want.has(f)) return; want.add(f); c.imports.forEach(add); };
+      for (const [f, c] of Object.entries(out)) if (c.type === 'chunk' && /\/src\/(parts|city)\.ts$/.test(c.facadeModuleId ?? '')) add(f);
+      return [...want].filter((f) => !html.includes(f)).map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: './' + f }, injectTo: 'head' as const }));
+    } },
   }, {
     name: 'city-media',
     generateBundle() { if (existsSync(media)) for (const f of readdirSync(media)) this.emitFile({ type: 'asset', fileName: 'media/' + f, source: readFileSync(join(media, f)) }); },

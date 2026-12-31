@@ -6,6 +6,9 @@
 # Sydney (no LiDAR yet), as far west as Katoomba: ~2 GB disk, ~20 min from nothing (most of it the NSW ground model's slow
 # server), a few minutes with inputs cached. The narrower map it began as peaked at ~13 GB RAM across 18 workers.
 # BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/<id>/box-*.
+# BAKE_SLIM=1 packs the city smaller, its buildings' vertices joined (weld.py) and its ground and trees in LBT3 (slim.py); the page
+# must be one that reads LBT3. With it, BAKE_SHUFFLE=1 packs the trees smaller again, and BAKE_ORDER=1 orders dense models' triangles.
+# BAKE_REGION=1 adds the level drawn in views of the whole region (region.py), for a page asked for it.
 set -e
 cd "$(dirname "$0")/.."; ROOT=$(pwd); . tools/city.sh
 D=$ROOT/.geo; OUT=$ROOT/$CITY_BAKED; SHAPES=$CITY_DATA/transit-shapes.json

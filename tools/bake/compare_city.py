@@ -32,16 +32,19 @@ its band is listed. Without it, a fallen height is checked against every band at
 """
 import collections, gzip, hashlib, importlib, io, json, os, struct, sys, tarfile
 import numpy as np
+import slim
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
 
 def decode(b):
-    """An LBT2 tile's header and sections, the inverse of codec.enc."""
+    """A packed tile's header and sections as it holds them, the inverse of codec.enc and slim.write; an LBT3 tile's still want
+    slim.whole, which puts back what it leaves out."""
     b = gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b
-    if b[:4] != b'LBT2': raise ValueError('not an LBT2 tile')
+    if b[:4] not in (b'LBT2', b'LBT3'): raise ValueError('not a packed tile')
     n = struct.unpack_from('<I', b, 4)[0]; h = json.loads(b[8:8 + n]); o = 8 + n; s = {}
     for k, (off, cnt, t, w) in h.pop('s').items():
+        if t[0] in 'rh': s[k] = slim.unform(b, o + off, cnt, t); continue
         p = o + off; dt = np.dtype('<' + t); rows = cnt // w
         if dt.kind == 'i' and dt.itemsize == 2:
             cols = []
@@ -62,21 +65,29 @@ def decode(b):
     return h, s
 
 
+def content(b, n, L):
+    """The header and sections of tile n (its name in the city), all put back that slim.py leaves out; L is its city's height grid."""
+    k, xy = n.split('/'); return slim.whole(*decode(b), L, k, *(int(v) for v in xy.split('.')[0].split('_')))
+
+
 def triangles(s, pre):
     """The multiset of a mesh's triangles: each its three vertices (position and attribute rows, as bytes) in winding order,
-    started from the least, so that a triangle compares equal wherever it sits in the buffers."""
+    started from the least, so that a triangle compares equal wherever it sits in the buffers. One with two corners alike covers
+    nothing and is not counted (weld.py leaves such out)."""
     p, a, i = s[pre + 'p'], s.get(pre + 'a'), s[pre + 'i']
     p = p.reshape(len(p), -1); a = a.reshape(len(p), -1) if a is not None else np.zeros((len(p), 0), 'u1')
     v = [p[j].tobytes() + a[j].tobytes() for j in range(len(p))]
     out = collections.Counter()
     for t in np.asarray(i, 'i8').reshape(-1, 3):
-        r = [v[t[0]], v[t[1]], v[t[2]]]; m = r.index(min(r)); out[tuple(r[m:] + r[:m])] += 1
+        r = [v[t[0]], v[t[1]], v[t[2]]]
+        if len(set(r)) < 3: continue
+        m = r.index(min(r)); out[tuple(r[m:] + r[:m])] += 1
     return out
 
 
-def same_tile(a, b):
+def same_tile(a, b, n='b/0_0', lands=(None, None)):
     """'' when two tiles hold the same content, else what differs."""
-    (ha, sa), (hb, sb) = decode(a), decode(b)
+    (ha, sa), (hb, sb) = content(a, n, lands[0]), content(b, n, lands[1])
     if ha != hb: return 'header'
     if set(sa) != set(sb): return f'sections {sorted(sa)} and {sorted(sb)}'
     meshes = {k[:-1] for k in sa if k.endswith('i') and k[:-1] + 'p' in sa}
@@ -184,13 +195,13 @@ def pool_bands(city, geo, taxa):
     return out, dict(words=dict(words), sources_and_taxa_with_two_words=two, bands={w: v for w, v in STRATA.items()})
 
 
-def tree_tile(a, b, taxa=(None, None), air=((), ()), maps=((), ()), bands=None):
+def tree_tile(a, b, taxa=(None, None), air=((), ()), maps=((), ()), bands=None, n='t/0_0', lands=(None, None)):
     """What changed in one tree tile (old a, new b; either may be None). With both cities' trees.json taxa, the city trees are
     matched by place and what changed in each is counted: height, crown, hsrc, the rest of q, botanical and common name. air
     holds each city's sources from the air (their numbers in q), whose trees are counted apart and not matched; maps each
     city's sources of kind "map", whose trees are the bake's own, named by a pool; bands the new city's pool entries' bands
     (pool_bands()), or None."""
-    sa = decode(a)[1] if a else {}; sb = decode(b)[1] if b else {}
+    sa = content(a, n, lands[0])[1] if a else {}; sb = content(b, n, lands[1])[1] if b else {}
     la, lb = sa.get('l'), sb.get('l')
     lights = (la is None and lb is None) or (la is not None and lb is not None and np.array_equal(la, lb))
     ta = sa.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4); tb = sb.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4)
@@ -269,11 +280,12 @@ def main(old_src, new_src, report=None, pools=None):
     bands = None
     if pools and taxa[1] is not None:
         bands, about = pool_bands(pools[0], pools[1], taxa[1]); notes.append({'pool entries': about})
+    lands = tuple(slim.Land(json.loads(X['meta.json']()), gzip.decompress(X['height.bin.gz']())) if 'meta.json' in X and 'height.bin.gz' in X else None for X in (A, B))
     for n in names:
         a = A[n]() if n in A else None; b = B[n]() if n in B else None
         top = n.split('/')[0] if '/' in n else n
         if n.startswith('t/'):
-            r = tree_tile(a, b, taxa, air, maps, bands)
+            r = tree_tile(a, b, taxa, air, maps, bands, n, lands)
             if not r['lights_same']: out['t: street lights changed'].append(n)
             # the same places, and no height risen, none fallen but into a pool entry's band, none of a band left above it
             lowered = r.get('own_places_same') and not (r.get('own_rose') or r.get('own_fell_wrong') or r.get('own_banded_too_tall'))
@@ -300,7 +312,7 @@ def main(old_src, new_src, report=None, pools=None):
                      for k in sorted(set(ta) | set(tb)) if ta.get(k) != tb.get(k)}
             notes.append({'meta.json keys that differ': keys, 'meta.json tile lists that differ': tiles})
         if n.endswith('.gz') and top in 'gfbml' and len(top) == 1:
-            why = same_tile(a, b)
+            why = same_tile(a, b, n, lands)
             out[f'{top}: same content, other order' if not why else f'{top}: different ({why.split()[0]})'].append(n)
             continue
         if n.endswith('.gz') and gzip.decompress(a) == gzip.decompress(b):

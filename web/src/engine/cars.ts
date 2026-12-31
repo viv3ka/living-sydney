@@ -109,8 +109,8 @@ export class Cars {
     const on = this.on && U.uTrafficOn.value > 0.5; U.uCarNear.value = on ? 1 : 0; this.car.n = this.truck.n = 0;
     if (on) {
       const cam = this.en.rig.cam.position, fr = this.en.frustum, px = U.uPx.value, fade = CAR_U.uCarFade.value, reach = fade.y / px, near = fade.x / px, size = V.uSize.value, time = this.hold ?? U.uTime.value, s = this.ball;
-      this.en.city.nearLanes((t, cx, cz) => {
-        if (Math.hypot(cam.x - cx, cam.z - cz) - 720 > reach) return; const v = live.filter((q) => Math.abs(q.x - cx) < 560 && Math.abs(q.z - cz) < 560);
+      this.en.city.nearLanes(cam, reach, (t, cx, cz) => {
+        const v = live.filter((q) => Math.abs(q.x - cx) < 560 && Math.abs(q.z - cz) < 560);
         for (let i = 0; i < t.l.length / F; i++) {
           const o = i * F; s.center.set(cx + t.l[o + 7], t.p[t.l[o] * 4 + 1], cz + t.l[o + 8]); s.radius = t.l[o + 9] + 20; if (s.center.distanceTo(cam) - s.radius > reach || !fr.intersectsSphere(s)) continue;
           placeCars(t, i, time, U.uTraffic.value, (c) => {

@@ -362,6 +362,8 @@ log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len
 # but no deck is laid for them here.
 WAY = {id(m[0]): m[-1][0] for m in L['road'] if isinstance(m[-1], tuple)}
 HAND_DRAWN = getattr(C, 'HAND_DRAWN', set()); OVER_ROAD = getattr(C, 'OVER_ROAD', set())
+# open ground a city's rules keep the bake's own trees off (cities/__init__.py CLEAR); none, and nothing here changes
+CLEAR = [g for g in (C.CLEAR() if hasattr(C, 'CLEAR') else []) if not g.is_empty]
 if hasattr(C, 'deck_level'):
     known = 0
     for (tag, i), pr in PROF.items():
@@ -1039,6 +1041,7 @@ def building_tile(tx, ty):
         T2 = Affine(2, 0, x0, 0, -2, n0 + TILE)
         kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
         kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 5) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][4]] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] < 2] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [AREAS[k][0] for k in ar_tree.query(bx, predicate='intersects') if AREAS[k][1] in ('aerodrome', 'pitch', 'apron')]
+        kill += [g for g in CLEAR if g.intersects(bx)]
         if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
         H = np.where(bm, 0, H); S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 34) & (S > 1.6)
         rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc], np.zeros(len(rr))])
@@ -1079,6 +1082,7 @@ def osm_trees(tx, ty, x0, n0, mask):
     bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1)
     kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
     kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 2) for k in rd_tree.query(bx, predicate='intersects') if WAY.get(id(ROADS[k][0])) in HAND_DRAWN] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
+    kill += [g for g in CLEAR if g.intersects(bx)]
     if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
     wide = area_classes(x0, n0, EDGE); ci = wide[EDGE:EDGE + 500, EDGE:EDGE + 500]
     dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0

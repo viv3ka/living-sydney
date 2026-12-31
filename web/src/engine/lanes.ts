@@ -17,6 +17,8 @@ export interface RoadHit {
 }
 
 const CELL = 16;
+/** ROAD_MATS as a table, by a material's byte */
+const IS_ROAD = new Uint8Array(256); for (const m of ROAD_MATS) IS_ROAD[m] = 1;
 
 export class RoadIndex {
   /** per triangle: x, z, y, across for each corner (metres from the tile's centre; across -1 to 1), then width */
@@ -24,36 +26,40 @@ export class RoadIndex {
   /** per triangle: material, info (lanes | 16 one way) */
   private k: Uint8Array;
   private x0 = 0; private z0 = 0; private gw = 0; private gh = 0;
-  private start: Int32Array; private list: Int32Array;
+  private start: Int32Array | null = null; private list = new Int32Array(0);
   /** Index the road triangles of a tile's meshes: each its int16 positions (1/16 m from the centre; x, y, z, along),
-   *  uint8 attributes (material, across, width in quarter metres, info) and triangle indices. */
+   *  uint8 attributes (material, across, width in quarter metres, info) and triangle indices. The triangles are copied out now, for
+   *  the meshes' arrays go once the card has them; they are sorted into cells when a place is first asked about. */
   constructor(public cx: number, public cz: number, meshes: [Int16Array, Uint8Array, Uint16Array | Uint32Array][]) {
-    let n = 0; for (const [, A, I] of meshes) for (let i = 0; i < I.length; i += 3) if (ROAD_MATS.has(A[I[i] * 4])) n++;
-    const T = (this.t = new Float32Array(n * 13)), K = (this.k = new Uint8Array(n * 2)); let j = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    let n = 0; for (const [, A, I] of meshes) for (let i = 0; i < I.length; i += 3) n += IS_ROAD[A[I[i] * 4]];
+    const T = (this.t = new Float32Array(n * 13)), K = (this.k = new Uint8Array(n * 2)); let o = 0, j = 0;
     for (const [P, A, I] of meshes) for (let i = 0; i < I.length; i += 3) {
-      const m = A[I[i] * 4]; if (!ROAD_MATS.has(m)) continue;
-      for (let c = 0; c < 3; c++) { const v = I[i + c], o = j * 13 + c * 4, x = P[v * 4] / 16, z = P[v * 4 + 2] / 16; T[o] = x; T[o + 1] = z; T[o + 2] = P[v * 4 + 1] / 16; T[o + 3] = A[v * 4 + 1] / 127.5 - 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-      T[j * 13 + 12] = A[I[i] * 4 + 2] / 4; K[j * 2] = m; K[j * 2 + 1] = A[I[i] * 4 + 3]; j++;
+      const v0 = I[i] * 4, m = A[v0]; if (!IS_ROAD[m]) continue;
+      for (let c = 0; c < 3; c++, o += 4) { const v = I[i + c] * 4; T[o] = P[v] / 16; T[o + 1] = P[v + 2] / 16; T[o + 2] = P[v + 1] / 16; T[o + 3] = A[v + 1] / 127.5 - 1; }
+      T[o++] = A[v0 + 2] / 4; K[j++] = m; K[j++] = A[v0 + 3];
     }
-    if (!n) { this.start = new Int32Array(1); this.list = new Int32Array(0); return; }
-    this.x0 = x0; this.z0 = z0; this.gw = Math.floor((x1 - x0) / CELL) + 1; this.gh = Math.floor((z1 - z0) / CELL) + 1;
-    // each triangle listed in every cell its bounding box covers: count, then fill
-    const G = this.gw * this.gh, cnt = new Int32Array(G + 1), box = (i: number, f: (c: number) => void) => {
-      const o = i * 13, a = Math.floor((Math.min(T[o], T[o + 4], T[o + 8]) - x0) / CELL), b = Math.floor((Math.max(T[o], T[o + 4], T[o + 8]) - x0) / CELL), c = Math.floor((Math.min(T[o + 1], T[o + 5], T[o + 9]) - z0) / CELL), d = Math.floor((Math.max(T[o + 1], T[o + 5], T[o + 9]) - z0) / CELL);
-      for (let r = c; r <= d; r++) for (let q = a; q <= b; q++) f(r * this.gw + q);
-    };
-    for (let i = 0; i < n; i++) box(i, (c) => cnt[c + 1]++);
-    for (let c = 0; c < G; c++) cnt[c + 1] += cnt[c];
-    const fill = cnt.slice(0, G); this.list = new Int32Array(cnt[G]); this.start = cnt;
-    for (let i = 0; i < n; i++) box(i, (c) => (this.list[fill[c]++] = i));
+  }
+  /** The triangles listed by the cells their bounding boxes cover. */
+  private sort(): Int32Array {
+    const T = this.t, n = this.k.length / 2; if (!n) return (this.start = new Int32Array(1)); let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let o = 0; o < T.length; o += 13) for (let c = o; c < o + 12; c += 4) { const x = T[c], z = T[c + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    this.x0 = x0; this.z0 = z0; const w = (this.gw = Math.floor((x1 - x0) / CELL) + 1); this.gh = Math.floor((z1 - z0) / CELL) + 1; const G = w * this.gh, cnt = new Int32Array(G + 1), B = new Int32Array(n * 4);
+    // the cells each covers, counted, then filled
+    for (let i = 0, o = 0, q = 0; i < n; i++, o += 13, q += 4) {
+      const ax = T[o], az = T[o + 1], bx = T[o + 4], bz = T[o + 5], cx = T[o + 8], cz = T[o + 9], a = (B[q] = Math.floor((Math.min(ax, bx, cx) - x0) / CELL)), b = (B[q + 1] = Math.floor((Math.max(ax, bx, cx) - x0) / CELL)), c = (B[q + 2] = Math.floor((Math.min(az, bz, cz) - z0) / CELL)), d = (B[q + 3] = Math.floor((Math.max(az, bz, cz) - z0) / CELL));
+      for (let r = c; r <= d; r++) for (let k = r * w + a, e = r * w + b; k <= e; k++) cnt[k + 1]++;
+    }
+    for (let c = 0; c < G; c++) cnt[c + 1] += cnt[c]; const fill = cnt.slice(0, G), list = new Int32Array(cnt[G]);
+    for (let i = 0, q = 0; i < n; i++, q += 4) for (let r = B[q + 2]; r <= B[q + 3]; r++) for (let k = r * w + B[q], e = r * w + B[q + 1]; k <= e; k++) list[fill[k]++] = i;
+    this.list = list; return (this.start = cnt);
   }
   get size() { return this.k.length / 2; }
   /** The road ribbon drawn at (x, z) whose surface is nearest the height y, if any is within `reach` metres of it. */
   at(x: number, z: number, y: number, out: RoadHit, reach = 6): boolean {
-    const lx = x - this.cx, lz = z - this.cz, q = Math.floor((lx - this.x0) / CELL), r = Math.floor((lz - this.z0) / CELL);
+    const S = this.start ?? this.sort(), lx = x - this.cx, lz = z - this.cz, q = Math.floor((lx - this.x0) / CELL), r = Math.floor((lz - this.z0) / CELL);
     if (q < 0 || r < 0 || q >= this.gw || r >= this.gh) return false;
     const T = this.t, c = r * this.gw + q; let best = reach, hit = false;
-    for (let k = this.start[c]; k < this.start[c + 1]; k++) {
+    for (let k = S[c]; k < S[c + 1]; k++) {
       const i = this.list[k], o = i * 13, ax = T[o], az = T[o + 1], bx = T[o + 4], bz = T[o + 5], qx = T[o + 8], qz = T[o + 9];
       const D = (bz - qz) * (ax - qx) + (qx - bx) * (az - qz); if (!D) continue;
       const u = ((bz - qz) * (lx - qx) + (qx - bx) * (lz - qz)) / D, v = ((qz - az) * (lx - qx) + (ax - qx) * (lz - qz)) / D, w = 1 - u - v;

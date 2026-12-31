@@ -28,7 +28,22 @@ vec3 helmet(float h){ return h<.3?vec3(.03):h<.55?vec3(.65):h<.7?vec3(.45,.06,.0
  *  (people-plan.ts `Plan` says what is where). The TypeScript mirror is people-plan.ts `placeAt`: keep the two the same. */
 export const LATTICE = /* glsl */ `
 attribute float slot;
-uniform highp sampler2D uData, uDyn; uniform vec2 uOff;
+uniform highp sampler2D uData, uDyn;
+${'' /* PAGED (people.ts, peopleLean): a page holds many tiles' data, and a mesh says where its tile's lies in what is otherwise the
+      identity of its matrix: its first stream's texel in uData and in uDyn, its first piece's and its first stretch's. So one tile
+      after another draws with no uniform but that matrix, which three.js sets for every mesh. Its fourth column is its place. */}
+#ifdef PAGED
+#define BASE int(modelMatrix[0].x+.5)
+#define DYN int(modelMatrix[0].y+.5)
+#define OFF modelMatrix[1].xy
+#define PLACED(p) ((p)+modelMatrix[3].xyz)
+#else
+uniform vec2 uOff;
+#define BASE 0
+#define DYN 0
+#define OFF uOff
+#define PLACED(p) (modelMatrix*vec4(p,1.)).xyz
+#endif
 uniform float uPT,uSince,uGroup,uFar,uPx,uFocusDist; uniform vec2 uShow,uNear; uniform vec3 uNearEye,uSunDir; uniform vec4 uLv;
 uint hu(uint x){ x^=x>>16u; x*=0x7feb352du; x^=x>>15u; x*=0x846ca68bu; x^=x>>16u; return x; }
 float hk(float k, uint s, uint salt){ return float(hu(uint(k)^hu(s+salt)))*(1./4294967296.); }
@@ -36,8 +51,8 @@ vec4 tx(highp sampler2D t, int i){ return texelFetch(t,ivec2(i&1023,i>>10),0); }
 vec3 fP, fD, fL; float fKm, fX, fA, fKind, fVar, fH, fFade, fLamp, fSl; uint fS; bool fOff;
 void lattice(float M){
   int sl=int(slot+.5), si, ri; float j=float(sl&31);
-  vec4 pc=tx(uData,int(uOff.x+.5)+(sl>>5)); si=int(pc.z+.5); ri=int(pc.w+.5);
-  vec4 sa=tx(uData,si*2), sx=tx(uData,si*2+1), sc=tx(uDyn,si*2), sd=tx(uDyn,si*2+1);
+  vec4 pc=tx(uData,int(OFF.x+.5)+(sl>>5)); si=int(pc.z+.5); ri=int(pc.w+.5);
+  vec4 sa=tx(uData,BASE+si*2), sx=tx(uData,BASE+si*2+1), sc=tx(uDyn,DYN+si*2), sd=tx(uDyn,DYN+si*2+1);
   float sp=abs(sa.x), gap=sa.y, N=floor(sp*3600./gap+.5), J=sx.y;
   ${'' /* the lattice slides sp metres a second; its places are gap apart and N pass in an hour, so it repeats each hour */}
   float sh=N*uPT/3600., k=M*ceil((pc.x/gap-sh-J*.5)/M)+M*j;
@@ -49,7 +64,7 @@ void lattice(float M){
   fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
   if(fOff) return;
   float L=sx.x, a=sa.x>0.?x:L-x; fA=a;
-  int r=int(uOff.y+.5)+ri*4, lo=0, hi=int(sx.w+.5)-1;
+  int r=int(OFF.y+.5)+ri*4, lo=0, hi=int(sx.w+.5)-1;
   ${'' /* the stretch this place is on: the link's stretches follow one another, each ending where the next begins, so the
         first whose end is at or beyond the place, found by halving (to 4,096 stretches; people-plan.ts placeAt is the same) */}
   for(int it=0;it<12;it++){ if(lo>=hi) break; int mid=(lo+hi)/2; if(a<=tx(uData,r+mid*4+3).w) hi=mid; else lo=mid+1; }
@@ -74,7 +89,7 @@ varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, v
 void main(){
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px, m=max(level(ph),float(STRIDE));
+  vec3 wp=PLACED(fP); float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px, m=max(level(ph),float(STRIDE));
   if(mod(fKm,m)>.5) fOff=true;
 #if STRIDE==1
   ${'' /* up close the figure (FIG_V) draws this place instead */}
@@ -323,7 +338,7 @@ varying vec3 vW; varying float vK, vY;
 void main(){
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px;
+  vec3 wp=PLACED(fP); float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px;
   if(level(ph)>1.||float(STRIDE)>1.) fOff=true;
   if(fOff||uSunDir.y<.03||ph<${SHADOW_PX.toFixed(1)}){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec2 s=-uSunDir.xz/max(uSunDir.y,.05)*fH; float sl=length(s); if(sl>30.) s*=30./sl;
