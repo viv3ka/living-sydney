@@ -10,7 +10,8 @@ export const U = {
   uNight: f(0), uLamps: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1),
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), uWave: f(0.4),
+  uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** the sea's surface: the tide, and any rise over it (flood.ts) */ uLevel: f(0), uWave: f(0.4),
+  /** the Harbour Bridge's pylons lit for the fireworks (fireworks.ts): the direction to the bridge's right in x and z, how far along it the bridge's middle is, and how far the lights are up, 0 to 1 */ uGala: { value: new THREE.Vector4(1, 0, 0, 0) },
   uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 while cars near the camera are models (cars.ts), and so not painted */ uCarNear: f(0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0), /** 1 for a city whose painted models' points are finer than the rest (tools/bake/fine.py; meta.json) */ uFine: f(0),
   /** the volumetric deck's cloud map (clouds/clouds.ts): R sunlight through it at sea level, G cover above; its footprint (x0, z0, width, depth) */
   uCloudTile: { value: null as THREE.Texture | null }, uShadowTaps: f(7),
@@ -40,7 +41,7 @@ export const COMMON_FRAG = /* glsl */ `
 #define CLOUD_TILE ${CLOUD_TILE ? 1 : 0}
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir;
-uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uCarNear,uTide,uWave,uRefl,uReflOn;
+uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uCarNear,uTide,uLevel,uWave,uRefl,uReflOn;
 uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox,uCloudMapBox; uniform float uCloudMapOn; uniform sampler2D uCloudMap;
 #if SHADOW_TAPS==0
 uniform float uShadowTaps;
@@ -50,7 +51,7 @@ uniform sampler2D uCloudTile;
 #endif
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 ${FAR_MASK}// the mirrored pass for water reflections keeps only what stands above the water
-#define REFLCLIP if(uRefl>.5&&vW.y<uTide+.05) discard;
+#define REFLCLIP if(uRefl>.5&&vW.y<uLevel+.05) discard;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}

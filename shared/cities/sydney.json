@@ -10,6 +10,9 @@
   "iodaRegion": 173,
   "networks": { "AS7575": "AARNet", "AS23719": "University of Sydney", "AS23859": "UNSW", "AS137529": "Sydney Opera House", "AS140936": "Sydney Water" },
   "center": { "lat": -33.8688, "lon": 151.2093 },
+  "seaBeyond": [
+    { "edge": "north", "from": 150.70, "to": 151.25, "sea": "the Hawkesbury River" }
+  ],
   "bounds": { "south": -34.10, "west": 150.27, "north": -33.60, "east": 151.40 },
   "timeZone": "Australia/Sydney",
   "locale": "en-AU",
@@ -138,6 +141,16 @@
     { "name": "Katoomba", "lat": -33.7140, "lon": 150.3116, "dist": 3200, "az": 190, "tilt": 34 },
     { "name": "Echo Point", "lat": -33.7327, "lon": 150.3120, "dist": 3000, "az": 180, "tilt": 24 }
   ],
+  "fireworks": {
+    "sites": [
+      { "lat": -33.8522, "lon": 151.2109, "up": 134 },
+      { "lat": -33.8542, "lon": 151.216 },
+      { "lat": -33.8553, "lon": 151.2212 },
+      { "lat": -33.8522, "lon": 151.2052 }
+    ],
+    "bridge": { "lat": -33.852273, "lon": 151.210670, "bearing": 27.53, "span": 503, "crown": 134, "fall": 75.8, "under": 115.7, "deck": 53, "gap": 30, "width": 49, "pylons": { "from": 282, "top": 89, "gap": 40.7 } },
+    "view": { "lat": -33.85302, "lon": 151.21146, "dist": 2600, "az": 300, "tilt": 16 }
+  },
   "waters": [
     { "name": "Sydney Harbour", "lat": -33.8450, "lon": 151.2450, "hi": 60 },
     { "name": "Tasman Sea", "lat": -33.8800, "lon": 151.3700, "hi": 200 },

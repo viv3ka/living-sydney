@@ -77,6 +77,9 @@ export interface City {
   /** Swimming pools and ocean baths drawn whole (web/src/engine/pools.ts): the ground cut away round them and water with a
    *  floor under it. Outlines are OpenStreetMap's ways; levels, depths and floors are estimated from photographs. */
   pools?: PoolSite[];
+  /** Stretches of the map's edge where low ground runs on, off the map, down to the sea: a rising sea comes in over them
+   *  (web/src/engine/reach.ts). `from` and `to` are longitudes on the north and south edges, latitudes on the east and west. */
+  seaBeyond?: { edge: 'north' | 'south' | 'east' | 'west'; from: number; to: number; sea: string }[];
   /** Where the city's form comes from, as one clause for the About panel. */
   form?: string;
   /** This city's own code repository; the About panel links it and its issues when set. */
@@ -92,6 +95,13 @@ export interface City {
   opening: Omit<CityView, 'name'>;
   views: CityView[];
   waters: (LatLon & { name: string; hi: number })[];
+  /** The fireworks in the Light panel; unset, the panel does not offer them. `sites` are where shells go up from: barges, or a
+   *  structure whose top is `up` metres above the sea. `bridge` is an arch dressed for the night, with fountains of flame along its
+   *  top, a curtain of sparks falling from its deck and a peace sign hung under its crown: the middle of its span, the bearing it runs along, and in metres its `span`, how
+   *  high its `crown` stands, how far its top chord would `fall` from there to the ends, the crown's `under` side, its `deck`, and
+   *  the `gap` between its two trusses, the deck's `width`; `pylons`, if it has them, stand `from` metres either
+   *  way along it, `gap` apart across it and `top` high, and are lit gold and red. `view` is where to watch from; unset, the opening view. */
+  fireworks?: { sites: (LatLon & { up?: number })[]; bridge?: LatLon & { bearing: number; span: number; crown: number; fall: number; under: number; deck: number; gap: number; width: number; pylons?: { from: number; top: number; gap: number } }; view?: Omit<CityView, 'name'> };
   /** Rivers of still, silty water: brown looked down on, the sky's colour looked along, with stones in the upper shallows; drawn apart from the bay's blue-green (web/src/engine/water.ts).
    *  `line` runs [lon, lat] from the mouth upstream (OpenStreetMap's, thinned to 12 m); `widths` gives [metres from the mouth, width],
    *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's. */
