@@ -8,3 +8,6 @@
 .carfit .b{fill:#cbd2d930;stroke:#cbd2d9;stroke-width:1;cursor:pointer}.carfit .b.g{fill:#6fa3c83d}.carfit .b.on{stroke:var(--acc);stroke-width:1.800;cursor:move}.carfit .w{fill:#59606b80;stroke:#8d939c;stroke-width:1;cursor:ew-resize}.carfit .h{fill:var(--acc);stroke:#15191e;stroke-width:1.500;cursor:grab}.carfit .h:focus-visible,.carfit .w:focus-visible{stroke:#fff;outline:0}.carfit .gl{stroke:#f2eee52e;stroke-width:1}
 .carfit .hint{padding:2px 0}.carfit footer{position:sticky;bottom:0;margin:16px -18px 0;padding:11px 18px 13px;background:#15191e;border-top:1px solid var(--line)}.carfit footer p{min-height:18px;margin-top:7px;font-size:12px;color:var(--dim)}.carfit footer p.bad{color:#ffb59e}
 @media (max-width:640px){.carfit{top:auto;bottom:0;right:0;width:100vw;max-width:none;max-height:52vh;border-radius:13px 13px 0 0}}
+/* the sea level panel stands where the bar's drawers do, and shares the side with the details as they do */
+.seafit[hidden]{display:none}body:has(.seafit:not([hidden],.shut)) .panel{top:auto;bottom:20px;max-height:42vh}body:has(.seafit:not([hidden])):has(.panel:not([hidden])) .seafit{max-height:calc(54vh - 60px)}.ambient .seafit,.bare .seafit{opacity:0;pointer-events:none}
+@media (max-width:640px){body:has(.seafit:not([hidden],.shut)) .panel{display:none}}

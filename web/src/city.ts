@@ -8,6 +8,7 @@ import { treeUniforms } from './engine/trees.ts';
 import { applySky, phenology, season as citySeason } from './engine/sky.ts';
 import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
+import { askedRise } from './engine/flood-look.ts';
 import { Cars } from './engine/cars.ts';
 import type { Seats } from './engine/seats.ts';
 import { Pools } from './engine/pools.ts';
@@ -41,7 +42,7 @@ const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), 
 // neighbourhood outline
 const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9c98c, transparent: true, opacity: 0.9, depthTest: false })); hoodLine.renderOrder = 46; hoodLine.frustumCulled = false; hoodLine.visible = false; en.scene.add(hoodLine);
 const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if (!r) return; const P: number[] = []; for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0) }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), sea: (open) => void showSea(open) }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 // benches, café tables and the people at them, in a city baked with them (engine/seats.ts)
 let seats: Seats | null = null, outside: any = null;
 if (en.city.meta.seats) void import('./engine/seats.ts').then((m) => m.loadSeats(en.city, CITY.timeZone)).then((s) => { if (s) { seats = s; en.scene.add(s.group); (window as any).lb.seats = s; } }).catch((e) => console.warn('seats', e));
@@ -76,10 +77,11 @@ const PREV: Record<string, any> = { snow: { wx: 'snow', snowMmH: 3, precipMmH: 2
 // a season preview, in a city with a season of its own, is the middle of that season's middle month in its own hemisphere
 const MID: Record<string, number> = { spring: 3, summer: 6, autumn: 9, winter: 0, snow: 0 }, previewDate = (p: string, t: number) => Date.UTC(new Date(t).getUTCFullYear(), (MID[p] + (SOUTHERN ? 6 : 0)) % 12, 15);
 let typical = 0.5; const TRAFFIC = [0.10, 0.06, 0.05, 0.05, 0.08, 0.2, 0.46, 0.78, 0.84, 0.66, 0.58, 0.6, 0.64, 0.64, 0.7, 0.8, 0.9, 0.92, 0.76, 0.58, 0.46, 0.38, 0.28, 0.18];
+let flood: import('./engine/flood.ts').Flood | null = null; // the sea risen over the city, once asked for
 let skyT = 0; function sky(dt: number) {
   const w: any = { ...(clock.weather() ?? {}), ...(clock.preview ? PREV[clock.preview] : {}) }, f: any = clock.env('forecast'), t = clock.lightTime(), k = 1 - Math.exp(-dt * 1.2); outside = w; const sd = clock.seasonAt ?? (SPECIES.own && clock.preview && clock.preview in MID ? previewDate(clock.preview, t) : t), ph = SPECIES.own ? citySeason(sd) : phenology(sd); SPECIES.update(sd); const recent = (f?.historyDays ?? []).slice(-5).reduce((s: number, d: any) => s + (d.snowMm ?? d.snow ?? 0), 0); const depth = w.snowDepthM ?? 0, snowing = (w.snowMmH ?? 0) > 0 || w.wx === 'snow'; let snow = clock.preview && clock.preview !== 'snow' ? 0 : Math.max(S(0.0, 0.07, depth), snowing && (w.tempC ?? 5) < 1 ? 0.35 : 0, depth > 0 ? Math.min(0.5, recent / 80) : 0); const pr = w.precipMmH ?? 0, wet = snowing ? 0.25 : Math.min(1, pr > 0 ? 0.55 + pr * 0.15 : w.wx === 'rain' || w.wx === 'thunder' ? 0.5 : 0);
   cur.snow += (snow - cur.snow) * k; cur.wet += (wet - cur.wet) * (wet > cur.wet ? k : k * 0.15); cur.cloud += ((w.cloud ?? 0.3) - cur.cloud) * k; cur.vis += ((w.visibilityM ?? 16000) - cur.vis) * k; const season = SPECIES.own ? ph : clock.preview === 'spring' ? { leaf: 0.7, autumn: 0, spring: 1, grass: 0.9 } : clock.preview === 'summer' ? { leaf: 1, autumn: 0, spring: 0, grass: 1 } : clock.preview === 'autumn' ? { leaf: 0.95, autumn: 1, spring: 0, grass: 0.8 } : clock.preview === 'snow' ? { leaf: 0, autumn: 1, spring: 0, grass: 0.2 } : ph;
-  const s = applySky(t, { ...w, cloud: cur.cloud, visibilityM: cur.vis }, { ...season, snow: cur.snow, wet: cur.wet }); en.night = s.night; sun = s.alt; en.soft = 1 - S(-1, 9, s.alt); en.exposure = 1.16 + 0.55 * (1 - S(2, 30, s.alt)) + 0.2 * S(0, -10, s.alt) + 0.3 * S(-6, 1, s.alt) * (1 - S(6, 18, s.alt)); U.uHour.value = hourIn(t); weather.rain = snowing ? 0 : Math.min(1, pr > 0 ? 0.25 + pr * 0.11 : w.wx === 'rain' || w.wx === 'thunder' ? 0.22 : 0); weather.snow = snowing ? Math.min(1, 0.25 + (w.snowMmH ?? 0.5) * 0.2) : 0; const lt: any = clock.env('lightning'); weather.lightning = clock.preview ? 0 : w.wx === 'thunder' || lt?.active ? 1 : 0; const tide: any = clock.env('tide'); U.uTide.value += ((tide?.levelMsl ?? 0) - U.uTide.value) * k; const sea: any = clock.env('sea'); if (sea?.waveM != null && !clock.preview) U.uWave.value = Math.min(1, U.uWave.value * 0.5 + sea.waveM * 0.2);
+  const s = applySky(t, { ...w, cloud: cur.cloud, visibilityM: cur.vis }, { ...season, snow: cur.snow, wet: cur.wet }); en.night = s.night; sun = s.alt; en.soft = 1 - S(-1, 9, s.alt); en.exposure = 1.16 + 0.55 * (1 - S(2, 30, s.alt)) + 0.2 * S(0, -10, s.alt) + 0.3 * S(-6, 1, s.alt) * (1 - S(6, 18, s.alt)); U.uHour.value = hourIn(t); weather.rain = snowing ? 0 : Math.min(1, pr > 0 ? 0.25 + pr * 0.11 : w.wx === 'rain' || w.wx === 'thunder' ? 0.22 : 0); weather.snow = snowing ? Math.min(1, 0.25 + (w.snowMmH ?? 0.5) * 0.2) : 0; const lt: any = clock.env('lightning'); weather.lightning = clock.preview ? 0 : w.wx === 'thunder' || lt?.active ? 1 : 0; const tide: any = clock.env('tide'); U.uTide.value += ((tide?.levelMsl ?? 0) - U.uTide.value) * k; U.uLevel.value = U.uTide.value; const sea: any = clock.env('sea'); if (sea?.waveM != null && !clock.preview) U.uWave.value = Math.min(1, U.uWave.value * 0.5 + sea.waveM * 0.2);
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
@@ -96,7 +98,7 @@ function sing() {
     (window as any).lb.birdsong = birdsong;
   }).catch((e) => console.warn('birdsong', e));
 }
-en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, layer('walking')?.on ?? true); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
+en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); flood?.update(dt, now); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, layer('walking')?.on ?? true); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 /** Take the loading screen away, fly to the opening view and welcome the visitor: one step, whether the city is ready or, on a
  *  slow connection, has kept them waiting long enough. */
 function openUp(seconds: number) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, seconds); setTimeout(() => app.welcome(), hash ? 2500 : 5200); }
@@ -116,6 +118,22 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { s
 if (!EARLY) en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, cars, bench: BENCH };
 // the car configurator (ui/car-fit.ts), loaded only when asked for with ?cars
 if (new URLSearchParams(location.search).has('cars')) void import('./ui/car-fit.ts').then(({ openCarFit }) => openCarFit(en, cars, clock)).catch((e) => console.warn('car configurator:', e));
+// the risen sea and its panel (docs/FLOOD_PLAN.md), loaded when first asked for: by the button in the bar, or by the address, where
+// ?sea=20 is 20 m up and ?sea alone all the polar ice. The sea stays where it was put when the panel is closed.
+const rise = askedRise(location.search); let seaPanel: Promise<HTMLElement> | null = null;
+function loadSea(to: number) {
+  const b = document.getElementById('b-sea'); b?.classList.add('busy');
+  return Promise.all([import('./engine/flood.ts'), import('./ui/flood-fit.ts')]).then(([F, P]) => {
+    const f = new F.Flood(en), up = (v: number) => { b?.classList.toggle('act', v > 0); b?.setAttribute('aria-pressed', String(v > 0)); }; f.goal = to; const p = P.openFloodFit(en, f, clock, { up, close: () => app.close() });
+    p.hidden = true; document.body.append(p); en.post.flood = f; flood = f; (window as any).lb.flood = f; return p;
+  }).finally(() => b?.classList.remove('busy'));
+}
+/** Which was asked for last, open or shut: the panel may still be on its way when it is shut again. */ let seaOpen = false;
+async function showSea(open: boolean) {
+  seaOpen = open; if (!open && !seaPanel) return;
+  try { const p = await (seaPanel ??= loadSea(rise ?? 65)); p.hidden = !seaOpen; } catch (e) { console.warn('sea level:', e); seaPanel = null; if (seaOpen) { app.close(); app.say('Sea level could not be loaded just now'); } }
+}
+if (rise !== null) app.toggle('sea');
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
 // before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
 // also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.
