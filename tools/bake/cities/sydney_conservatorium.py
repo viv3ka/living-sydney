@@ -70,6 +70,7 @@ import numpy as np
 from shapely.geometry import Polygon, box as rect
 from geo import fwd
 from cities.painted import Paint, Wall
+from cities.plan import rail
 from cities.sydney_landmarks import wind_outward, UP
 from cities.heritage import PAINT, DARK, GLASS, STONE, STONE_LIGHT, LEAD, WINDOW, DOOR, TIMBER
 
@@ -448,7 +449,7 @@ def terraces(fr, p):
         V = [fr.P(x, y, z) for (x, y), z in ((a, 0.75), (b, 0.75), (ib, 0.25), (ia, 0.25), (a, 0.95), (b, 0.95), (ib, 0.45), (ia, 0.45))]
         fr.solid(g, np.array(V).reshape(-1, 3), [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 5), (0, 5, 1), (1, 5, 6), (1, 6, 2),
                                                  (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0)])
-        k.beam(fr.P(*(a - (ia - a) * 0.06), -0.8), fr.P(*(b - (ib - b) * 0.06), -0.8), UP, 3.6, 0.3)
+    rail(k, [np.ravel(fr.P(*(q - (iq - q) * 0.06), -0.8)) for q, iq in zip(pts, inner)], UP, 3.6, 0.3)
     for q, iq in zip(pts, inner):                           # ribs over the glass
         r.beam(fr.P(*q, 1.02), fr.P(*iq, 0.52), UP, 0.15, 0.15)
     for w, e, half in SCOOPS:

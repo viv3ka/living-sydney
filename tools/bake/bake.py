@@ -13,7 +13,7 @@
     corridors.json                each walked corridor's and lift's place, and the places' opening_hours as the map gives them (paths.py),
                                   named in meta.json
 """
-import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools
+import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools, fine
 import numpy as np, shapely, mapbox_earcut as earcut
 from conform import tri, conform, split_line
 from shapely.geometry import box, Polygon, LineString
@@ -30,7 +30,7 @@ import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
-Q = 16.0
+Q = fine.Q
 for d in 'gfbmlt': os.makedirs(f'{OUT}/{d}', exist_ok=True)
 MAT = {k: i for i, k in enumerate(['land', 'park', 'wood', 'grass', 'pitch', 'cemetery', 'golf', 'beach', 'wetland', 'rock', 'residential', 'commercial', 'industrial', 'campus', 'railyard', 'construction', 'parking', 'plaza', 'aerodrome', 'apron', 'pier', 'seawall', 'track', 'playground', 'scrub', 'reserve', 'pool', 'sidewalk', 'footpath', 'service', 'street', 'avenue', 'highway', 'runway', 'taxiway', 'rail', 'breakwater', 'water', 'deckside', 'busway', 'concourse', 'paint'])}
 t0 = time.time()
@@ -856,6 +856,7 @@ class BMesh:
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
+        if isinstance(tint, tuple): q = fine.pack(np.column_stack([v[:, 0] - ox, v[:, 2], -(v[:, 1] - on)]), v[:, 2] - base)      # finer than the rest of the city
         # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
         # and the building shader draws it flat (web/src/engine/buildings.ts)
         a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
@@ -1145,7 +1146,7 @@ if __name__ == '__main__':
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

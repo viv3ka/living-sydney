@@ -1,10 +1,11 @@
 """Painted pieces for hand-built landmarks: shapes drawn on a wall, raised off it, and gathered by colour.
 
-A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 18 are paint: the piece
+A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 19 are paint: the piece
 gives its own colour as a seventh item, (red, green, blue) from 0 to 255, which tools/bake/bake.py packs where a building's
 style, chance and height go, and web/src/engine/buildings.ts draws flat: 15 is floodlit at night, 16 is lit itself, as bulbs
 and neon are, and 17 stands in the dark. 18 is window glass: its own colour by day with the sky in it, and lamplight
-behind most panes at night. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
+behind most panes at night. 19 is clear glass, which is seen through: put something behind it to see, and make a pane a thin
+closed box, since a room's glass drawn as one solid block has no far side of its own. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
 an outline off the wall as a closed solid whose front follows a surface d = front(u, w), cut along a grid so that every piece
@@ -17,7 +18,7 @@ from shapely.geometry import Polygon, box as rect
 from geo import fwd
 from cities.sydney_landmarks import Mesh, UP
 
-PAINT, LIT, DARK, GLASS = 15, 16, 17, 18
+PAINT, LIT, DARK, GLASS, CLEAR = 15, 16, 17, 18, 19
 
 
 def rgb(h):
