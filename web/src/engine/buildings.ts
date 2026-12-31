@@ -14,7 +14,7 @@ void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + GLASS_FRAG + /* glsl */ `
 #define FACES 20.371832715762604
-varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
+varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -113,7 +113,10 @@ void main(){
   if(tint==11){ alb=up>.93?vec3(.74,.66,.58):vec3(.62,.50,.42)*(.95+.06*noise(vP.xz*.4+vP.y)); emit=vec3(1.,.8,.55)*uLamps*(up>.93?.06:.02); }
   if(tint==12){ alb=vec3(.10,.08,.07); spec=.45; emit=vec3(1.,.74,.44)*uLamps*.5; }
   if(tint==13){ alb=vec3(.34,.36,.39); spec=.06; emit=vec3(0.); }
-  if(tint==14){ alb=vec3(.71,.66,.56)*(.95+.07*noise(vP.xz*.3+vP.y*.25)); emit=vec3(1.,.86,.64)*uLamps*.2*smoothstep(20.,80.,vH); }
+  if(tint==14){ alb=vec3(.71,.66,.56)*(.95+.07*noise(vP.xz*.3+vP.y*.25)); emit=vec3(1.,.86,.64)*uLamps*.2*smoothstep(20.,80.,vH);
+    ${'' /* for the fireworks, gold on the harbour side of the bridge and red behind, from lamps at the foot and more at the deck */}
+    if(uGala.w>0.){ float lamp=max(1.-smoothstep(6.,52.,vH)*.82,smoothstep(51.,57.,vH)*(1.-smoothstep(58.,92.,vH)*.72))*(.5+.5*abs(dot(N.xz,uGala.xy)))*(.75+.5*noise(vP.xz*.021+vP.y*.013)), red=step(dot(vW.xz,uGala.xy),uGala.z);
+      vec3 gold=vec3(1.,.40,.035), hue=mix(gold,mix(gold,vec3(1.,.07,.025),smoothstep(34.,58.,vH)),red); emit=mix(emit,alb*hue*lamp*(up>.93?.06:.46)*uLamps,uGala.w); } }
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   ${'' /* no wall in a lit city is black: dark glass and dark brick give back the glow of the streets and the sky */}

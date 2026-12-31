@@ -145,7 +145,7 @@
       { "lat": -33.8553, "lon": 151.2212 },
       { "lat": -33.8522, "lon": 151.2052 }
     ],
-    "bridge": { "lat": -33.852273, "lon": 151.210670, "bearing": 27.53, "span": 503, "crown": 134, "fall": 75.8, "under": 115.7, "deck": 53, "gap": 30 },
+    "bridge": { "lat": -33.852273, "lon": 151.210670, "bearing": 27.53, "span": 503, "crown": 134, "fall": 75.8, "under": 115.7, "deck": 53, "gap": 30, "width": 49, "pylons": { "from": 282, "top": 89, "gap": 40.7 } },
     "view": { "lat": -33.85302, "lon": 151.21146, "dist": 2600, "az": 300, "tilt": 16 }
   },
   "waters": [

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { City } from '../shared/city.ts';
-import { SHELLS, SWELL, Show, along, busy, fountains, gap, sign, type Bridge, type Site } from '../web/src/engine/fireworks.ts';
+import { SHELLS, SWELL, Show, along, busy, comets, curtain, fountains, gap, sign, type Bridge, type Site } from '../web/src/engine/fireworks.ts';
 import { Clock } from '../web/src/ui/clock.ts';
 
 const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -25,9 +25,14 @@ describe('the fireworks', () => {
 });
 
 describe('the bridge', () => {
-  const b: Bridge = { lat: -33.852274, lon: 151.21067, bearing: 27.6, span: 503, crown: 134, fall: 75.8, under: 115.7, deck: 53, gap: 30 };
+  const b: Bridge = { lat: -33.852274, lon: 151.21067, bearing: 27.6, span: 503, crown: 134, fall: 75.8, under: 115.7, deck: 53, gap: 30, width: 49, pylons: { from: 282, top: 89, gap: 40.7 } };
   it('hangs the sign clear of the deck and of the arch over it', () => { const S = sign(b), y = S.map((p) => p[1]); expect(Math.min(...y)).toBeGreaterThan(b.deck + 3); expect(Math.max(...y)).toBeLessThan(b.under - 3); });
   it('hangs the sign upright, its arms in the lower half', () => { const S = sign(b), mid = (b.deck + b.under) / 2, inner = S.filter((p) => { const [x, , z] = along(b, 0, b.gap / 2 + 3, 0), u = Math.hypot(p[0] - x, p[2] - z); return u > 2 && Math.hypot(u, p[1] - mid) < 25; }); expect(inner.length).toBeGreaterThan(20); expect(inner.every((p) => p[1] < mid)).toBe(true); });
+  it('pours the curtain off both edges of the deck, from end to end', () => {
+    const D = curtain(b), [mx, , mz] = along(b, 0, 0, 0), a = (b.bearing * Math.PI) / 180, s = D.map((p) => (p[0] - mx) * Math.sin(a) - (p[2] - mz) * Math.cos(a)), t = D.map((p) => (p[0] - mx) * Math.cos(a) + (p[2] - mz) * Math.sin(a));
+    expect(Math.max(...s)).toBeGreaterThan(b.span / 2 - 12); expect(Math.min(...s)).toBeLessThan(12 - b.span / 2); expect(t.every((x, i) => (i % 2 ? x : -x) > b.width / 2)).toBe(true); expect(D.every((p) => p[1] < b.deck)).toBe(true);
+  });
+  it('sends comets off the arch and off all four pylons', () => { const C = comets(b); expect(C.filter((c) => c[3] === 2 && c[1] === 90)).toHaveLength(6); expect(C.filter((c) => c[3] === -2 && c[1] === 90)).toHaveLength(6); expect(C.filter((c) => Math.abs(c[3]) <= 1).every((c) => c[1] > 80 && c[1] <= b.crown + 1)).toBe(true); });
   it('stands the fountains on the top chord, highest at the crown', () => { const F = fountains(b), top = Math.max(...F.map((f) => f[1])); expect(top).toBeCloseTo(b.crown + 1); expect(F.filter((f) => f[3] === 0).every((f) => f[1] === top)).toBe(true); expect(Math.min(...F.map((f) => f[1]))).toBeGreaterThan(b.deck); });
 });
 
