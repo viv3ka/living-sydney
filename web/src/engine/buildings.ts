@@ -5,8 +5,11 @@ import { GLASS_FRAG } from './glass.ts';
 import { TALL_VERT } from './tall.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
-void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
+attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
+void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
+  // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
+  if(uFine>.5&&vA.w>14.5&&vA.w<21.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + GLASS_FRAG + /* glsl */ `
@@ -24,11 +27,13 @@ void main(){
   if(uRefl>.5&&N.y<-.5) discard;
   // Paint: a piece of a hand-built landmark that carries its own colour where a building's style, chance and height are
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
-  // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is white steel by day that coloured light washes at night, to its top; 20 is pale concrete under such a light, its walls only. It is drawn here and leaves: nothing below is touched,
+  // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
+  // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
-  if(vA.w>14.5&&vA.w<20.5){
-    bool beam=vA.w>18.5, stone=vA.w>19.5, pane=vA.w>17.5&&!beam; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
+  if(vA.w>14.5&&vA.w<21.5){
+    bool beam=vA.w>19.5, stone=vA.w>20.5, pane=vA.w>17.5&&!beam; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
     if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,N,vW,1.)*(pane?1.:mix(1.,beam?.15:.8,uLamps))+pe*1.15;
@@ -41,6 +46,12 @@ void main(){
       else { // a shop's, a lobby's or an old building's: which rooms are lit drifts along the wall and up it, with no grid for a pane to straddle
         vec2 q=vec2(u*.0013+th*.37,vP.y*.0016); pc+=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5))*uLamps*(.07+.55*smoothstep(.34,.46,noise(q)))*mix(1.,.4,smoothstep(15.,60.,vH)); }
     }
+    #ifdef CLEAR
+      // one pane: a little of its own colour, and the sky the more it is seen aslant; at night the glow along the
+      // skyline is mostly hidden by what stands across the street, and would hang in the pane as a haze
+      vec3 cr=reflect(-V,N); float cf=.06+.8*pow(1.-max(dot(N,V),0.),4.), ca=.13+.87*cf; vec3 cc=mix(lit(own,N,vW,1.),sky(vec3(cr.x,max(cr.y,.02),cr.z))*mix(1.,.12,uLamps*(1.-smoothstep(.1,.6,cr.y))),cf/ca);
+      gl_FragColor=vec4(fog(cc,vW,cameraPosition),ca*(1.-.6*uXray)); return;
+    #endif
     if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
@@ -123,6 +134,13 @@ export function buildingMaterial(far: boolean) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
+/** Clear glass (tint 19): blended, but in the opaque pass, in renderOrder with the rest of the city, as cars.ts does it. Only the faces
+ *  toward the camera, so a pane, which is a closed box, is one layer. */
+export function clearMaterial() {
+  return new THREE.ShaderMaterial({ defines: { CLEAR: 1 }, uniforms: { ...U, uMode: { value: 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.FrontSide, transparent: false, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+}
+
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
   vertexShader: 'attribute vec4 pos4; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
@@ -148,7 +166,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<20.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<21.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */

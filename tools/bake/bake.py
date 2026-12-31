@@ -13,7 +13,7 @@
     corridors.json                each walked corridor's and lift's place, and the places' opening_hours as the map gives them (paths.py),
                                   named in meta.json
 """
-import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools
+import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools, fine
 import numpy as np, shapely, mapbox_earcut as earcut
 from conform import tri, conform, split_line
 from shapely.geometry import box, Polygon, LineString
@@ -26,11 +26,11 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground
+import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
-Q = 16.0
+Q = fine.Q
 for d in 'gfbmlt': os.makedirs(f'{OUT}/{d}', exist_ok=True)
 MAT = {k: i for i, k in enumerate(['land', 'park', 'wood', 'grass', 'pitch', 'cemetery', 'golf', 'beach', 'wetland', 'rock', 'residential', 'commercial', 'industrial', 'campus', 'railyard', 'construction', 'parking', 'plaza', 'aerodrome', 'apron', 'pier', 'seawall', 'track', 'playground', 'scrub', 'reserve', 'pool', 'sidewalk', 'footpath', 'service', 'street', 'avenue', 'highway', 'runway', 'taxiway', 'rail', 'breakwater', 'water', 'deckside', 'busway', 'concourse', 'paint'])}
 t0 = time.time()
@@ -43,9 +43,29 @@ con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
-inland = [(g, n, td) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
+inland = [(g, n, td, w) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean)
 shapely.prepare(big_ocean)
+# rivers and streams: their banks from the city's survey where it has one and it agrees with the map, then rounded (banks.py)
+def river_banks():
+    rk = [i for i, w in enumerate(inland) if w[3] in banks.RIVER]
+    if not rk: return
+    items = [banks.ok(inland[i][0]) for i in rk]; was = banks.join(items); now = was; f = f'{GEO}/misc/banks.geojson'
+    if os.path.exists(f):
+        from shapely.geometry import shape
+        sv = banks.join([to_local(shape(x['geometry'])) for x in json.load(open(f))['features'] if x['geometry']])
+        dry = [r[0] for r in L['road'] if not r[3] and not r[4]] + [r[0] for r in L['rail'] if not r[2] and not r[3]]
+        dry += [to_local(shapely.from_wkb(bytes(r[0]))) for r in con.execute(f"select wkb from '{GEO}/overture/building.parquet'").fetchall()]
+        now = banks.follow(was, sv, STRtree(dry)); log('river banks from the survey: ground moved, m2', round(shapely.symmetric_difference(was, now).area), 'of', round(was.area))
+    other = shapely.union_all([banks.ok(g) for i, (g, *_) in enumerate(inland) if inland[i][3] not in banks.RIVER] + [g for g in ocean])
+    now = banks.round_banks(now, other)
+    if getattr(C, 'CUT', None): now = banks.hold(was, now, C.CUT)
+    new, slivers = banks.share(items, was, now)
+    for i, g in zip(rk, new): inland[i] = (g, *inland[i][1:])
+    grown = banks.cover([a[0] for a in L['area']], slivers)
+    for k, g in grown.items(): L['area'][k] = (g, *L['area'][k][1:])
+    log('river banks', len(items), 'sections, points', shapely.get_num_coordinates(was), '->', shapely.get_num_coordinates(now), 'areas grown to them', len(grown))
+river_banks(); inland = [w[:3] for w in inland if not w[0].is_empty]
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
@@ -836,6 +856,7 @@ class BMesh:
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
+        if isinstance(tint, tuple): q = fine.pack(np.column_stack([v[:, 0] - ox, v[:, 2], -(v[:, 1] - on)]), v[:, 2] - base)      # finer than the rest of the city
         # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
         # and the building shader draws it flat (web/src/engine/buildings.ts)
         a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
@@ -1125,7 +1146,7 @@ if __name__ == '__main__':
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

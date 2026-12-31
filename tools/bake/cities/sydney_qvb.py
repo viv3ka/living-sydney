@@ -73,6 +73,7 @@ from shapely.geometry import Polygon, Point, box as rect
 from shapely import union_all
 from geo import fwd
 from cities.painted import Paint, Wall, PAINT, LIT, DARK, GLASS
+from cities.plan import rail
 from cities.heritage import WINDOW, DOOR
 
 # ---- where it stands: the footprint's four corners (OpenStreetMap way 40717424), (lon, lat)
@@ -527,9 +528,9 @@ def great_dome(C):
     a = np.linspace(0, np.pi / 2, 11)[1:]; prof += [(R * math.cos(t), zs + still + rise * math.sin(t)) for t in a]
     revolve(C['copper'], x, y, prof, 36)
     for k in range(24):
-        t = 2 * math.pi * k / 24; c, s = math.cos(t), math.sin(t); q = a[:-2:2]
+        t = 2 * math.pi * k / 24; c, s = math.cos(t), math.sin(t); q = a[:-2]
         P = [np.array([x + c * (R + .08), y + s * (R + .08), zs])] + [np.array([x + c * (R + .1) * math.cos(v), y + s * (R + .1) * math.cos(v), zs + still + rise * math.sin(v)]) for v in q]
-        for p0, p1 in zip(P, P[1:]): C['rib'].beam(p0, p1, np.array([-s, c, 0.]), .22, .2)
+        rail(C['rib'], P, np.array([-s, c, 0.]), .22, .2)
     # the lantern: a pedestal, eight pairs of columns round a dark core, an entablature, a copper cap, ball and spike
     zl = z(D['lantern']); revolve(C['copper'], x, y, [(2.7, zl - 1.5), (2.7, zl)], 16)
     revolve(C['recess'], x, y, [(1.8, zl), (1.8, z(D['lantern_top']))], 16)

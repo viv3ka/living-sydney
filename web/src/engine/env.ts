@@ -10,11 +10,14 @@ export const U = {
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), uWave: f(0.4),
-  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 while cars near the camera are models (cars.ts), and so not painted */ uCarNear: f(0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
+  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 while cars near the camera are models (cars.ts), and so not painted */ uCarNear: f(0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0), /** 1 for a city whose painted models' points are finer than the rest (tools/bake/fine.py; meta.json) */ uFine: f(0),
   /** the volumetric deck's cloud map (clouds/clouds.ts): R sunlight through it at sea level, G cover above; its footprint (x0, z0, width, depth) */
   uCloudMap: { value: null as THREE.Texture | null }, uCloudMapOn: f(0), uCloudMapBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 
+/** The light a headlamp lays on the road: a wedge, `t` metres ahead of it and `x` to its side, starting `w` wide each way. */
+export const BEAM = /* glsl */ `float beam(float t,float x,float w){ float h=w+max(t,0.)*.24; return step(0.,t)*(1.-smoothstep(h*.6,h,abs(x)))*(1.-smoothstep(4.,17.,t))/(1.+max(t,0.)*.05); }
+`;
 /** What the car models (cars.ts) and the painted cars (ground.ts) share, set from car-look.json: their colours, how solid the
  *  painted ones are, half the length of a car and of a truck, and where models give way to paint: metres a drawn pixel covers, at
  *  which the change starts and at which it is done. */

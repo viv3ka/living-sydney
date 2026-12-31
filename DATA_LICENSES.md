@@ -42,6 +42,10 @@ Sydney (`tools/bake/cities/sydney.py`):
   `sydney_st_patricks.py`), and again only measurements are taken: outlines from OpenStreetMap (ODbL), roofs from NSW Spatial Services'
   orthophoto, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons, which are named in those files and not
   reproduced. No heights are published: they are worked out from the photographs, and the files say how good each is
+- The Mint, Macquarie Street, is modelled by hand (`tools/bake/cities/sydney_mint.py`), and again only measurements are taken: outlines from
+  OpenStreetMap (ODbL), roofs from NSW Spatial Services' orthophoto, ground from its elevation model, columns, openings and the 2004
+  buildings from FJMT's drawings as published on ArchDaily, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons
+  and the architects' own. All are named in that file and none is reproduced. No heights are published: the file says how good each is
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
@@ -88,7 +92,7 @@ Sydney (`tools/bake/cities/sydney.py`):
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
-surveyed buildings (CC BY 4.0), Vicmap's ground and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+surveyed buildings (CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none

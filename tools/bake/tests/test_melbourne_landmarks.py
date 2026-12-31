@@ -76,10 +76,10 @@ class T(unittest.TestCase):
             b, a = W.ba(t, d); u, v = W.ba(t, -3); s.assertGreater(float(W.S._read(W.S._floors()['bank'], u, v)) - g(t, d), 3)
 
     def test_the_spires_shaft_is_lit_to_its_top_and_the_skirt_is_not(s):
-        lit = [m for m in s.arts if m[5] == 19]; s.assertEqual(len(lit), 1); z = lit[0][2][:, 2]; s.assertGreater(z.min(), 38); s.assertGreater(z.max(), 161)
+        lit = [m for m in s.arts if m[5] == AC.BEAM]; s.assertEqual(len(lit), 1); z = lit[0][2][:, 2]; s.assertGreater(z.min(), 38); s.assertGreater(z.max(), 161)
 
     def test_hamer_halls_drum_is_washed_brightest_at_its_foot(s):
-        lit = sorted((m for m in s.hall if m[5] == 20), key=lambda m: m[2][:, 2].min()); s.assertEqual(len(lit), 4); s.assertEqual([m[2][:, 2].max() for m in lit[:-1]], [m[2][:, 2].min() for m in lit[1:]])
+        lit = sorted((m for m in s.hall if m[5] == AC.WASH), key=lambda m: m[2][:, 2].min()); s.assertEqual(len(lit), 4); s.assertEqual([m[2][:, 2].max() for m in lit[:-1]], [m[2][:, 2].min() for m in lit[1:]])
         s.assertEqual([sum(m[6]) for m in lit], sorted((sum(m[6]) for m in lit), reverse=True)); s.assertAlmostEqual(lit[-1][2][:, 2].max(), 25.4)
 
     def test_the_arts_centres_skirt_hangs_as_surveyed(s):
