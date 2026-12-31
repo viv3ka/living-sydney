@@ -8,13 +8,13 @@ hand from open sources, as the Opera House and the Harbour Bridge are. Written 3
 
 The RAIA models themselves cannot be used: the
 [General Model License](https://3dwarehouse.sketchup.com/tou#license) (section 2) rules out use "in a mapping or geographic
-application or service". A letter asking the Institute for an open licence is drafted in
-[landmarks/raia-letter.md](landmarks/raia-letter.md). It is not sent.
+application or service". We make our own, so there is no need of a licence from the Institute, and none
+is being asked for (Viveka, 31 December 2026).
 
 ## Rules
 
 - The RAIA list gave us names and nothing else. No model is opened, measured, traced or looked at while modelling, so ours stay
-  independent whatever the Institute answers.
+  independent of theirs.
 - Only measurements are taken, from the sources `DATA_LICENSES.md` already allows: OpenStreetMap, NSW Spatial Services' imagery
   and ground model, openly licensed photographs, published documents. No Google or Apple 3D.
 - Each file lists its sources and says which figures are estimates.
@@ -42,7 +42,7 @@ drawings.
 
 | Building | Date and designer | In the data | Worth modelling? |
 |---|---|---|---|
-| **Brickpit Ring**, Sydney Olympic Park | 2005, Durbach Block | No building; check whether the path is mapped | Yes: a ring walkway about 20 m over the pit, simple to build |
+| **Brickpit Ring**, Sydney Olympic Park | 2005, Durbach Block | The ring and its two bridges, as paths | Yes: a ring walkway about 20 m over the pit |
 | **St Patrick's Cathedral, Parramatta** | Church of 1936 with an 1880 tower, burnt 1996; new cathedral 2003, Romaldo Giurgola | 39 × 17 m with a false height of 4.1 m; neighbours without names | Tower, spire and old church first |
 | **Sydney Hilton** | Rebuilt 2005 | Tower part of 131 m, 43 storeys | Low: the tower is already about right |
 | **Cove Apartments** | About 2003 | Outline only | Low: needs a height more than a model |
@@ -66,7 +66,10 @@ the buildings it belongs to.
 3. **Old Government House** and **St Patrick's Cathedral**, both in Parramatta: done 31 December 2026 and merged into
    local `main`, pushed, not in a full bake yet. The cathedral of 2003 beside the old church is modelled too. This also mends their false heights.
 4. **The Mint**: done 31 December 2026 (`cities/sydney_mint.py`), merged into `main`.
-5. **Brickpit Ring** and **Woodford Academy**.
+5. **Brickpit Ring**: done 31 December 2026 (`cities/sydney_brickpit_ring.py`) on the branch `brickpit-ring`, with the pit under it at its
+   true depth (`PITS` in `cities/sydney.py`). The app has to be released with, or before, a city baked this way: an older one draws the
+   sea across the pit.
+6. **Woodford Academy**.
 
 Each building gets its own file, `tools/bake/cities/sydney_<name>.py`, listed in `sydney.py`'s `HERITAGE` or `MODERN`, with its note in
 `DATA_LICENSES.md`.
@@ -96,7 +99,4 @@ to be released before, or with, a city baked this way.
 - **Published dimensions.** None found yet for any of the old buildings. The state heritage pages were down (503) on 30
   December 2026; retry them, and look for the 1996 Old Government House conservation plan and the 2000 one for Pier 2/3.
 - **Photographs.** Not yet gathered. A building with no openly licensed view square to its front waits.
-- **Dates.** From Wikipedia, except the recent buildings' and Brickpit Ring's, which are from memory or passing mentions.
-
-If the Institute agrees to an open licence, compare its model with ours for each building before replacing anything: theirs are
-from 2008 to 2011, and Walsh Bay has changed since.
+- **Dates.** From Wikipedia except the recent buildings', which are from memory or passing mentions.

@@ -79,7 +79,10 @@ dtm[pier_r & (dtm < 2.2)] = 2.6
 idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
 land10 = dtm[idx[0], idx[1]]
 land10 = ndimage.gaussian_filter(land10, 0.9)
-land10 = np.maximum(land10, 1.15)
+PITS = [(shapely.Polygon(np.column_stack(fwd(*np.array(ring_, 'f8').T))), level_) for ring_, level_ in getattr(C, 'PITS', [])]
+deep = rasterize([(g, 1) for g, _ in PITS], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if PITS else np.zeros_like(wet)
+floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
+land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
 HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
 for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
@@ -137,6 +140,7 @@ if getattr(C, 'TIDAL_JOINED', False):
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])
 # water the city's rules call fresh is never tidal; held water (a dammed basin) keeps its level
 W_ITEMS = [(p, (C.WATER_LEVELS[n] if n in C.WATER_LEVELS and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not C.fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
+if PITS: W_ITEMS = [(p, next((l for g, l in PITS if l is not None and p.area > 5000 and g.contains(p.representative_point())), lvl), tidal, n) for p, lvl, tidal, n in W_ITEMS]
 wt_geo = [w[0] for w in W_ITEMS]
 ocean_parts = [p for g in ocean for p in shapely.get_parts(g)]
 wt_tree, oc_tree, pier_tree = STRtree(wt_geo), STRtree(ocean_parts), STRtree(piers)
@@ -564,6 +568,12 @@ def land_water(bx, simp=0):
     land = bx.difference(oc).difference(inl)
     if not simp and CUT is not None: land, pr = land.difference(CUT), pr.difference(CUT)
     return land, oc, inl, wt, pr
+def pit_floor(p):
+    """A metre under the lake in a pit (PITS) at each point, for its banks to reach; far above any bank elsewhere."""
+    z = np.full(len(p), 1e4)
+    for g, l in PITS:
+        if l is not None: z[shapely.contains_xy(g, p[:, 0], p[:, 1])] = l - 1
+    return z
 def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
     """Vertical faces along every shore edge that is not a tile edge."""
     x0, n0, x1, n1 = bx.bounds
@@ -577,7 +587,8 @@ def skirt_edges(mesh, g, bx, hf, depth, mat, cell=0):
             k = np.where(~on)[0]
             if not len(k): continue
             a, b = c[k], c[k + 1]; za, zb = hf(a[:, 0], a[:, 1]), hf(b[:, 0], b[:, 1]); n = len(k); V = np.empty((4 * n, 4)); V[:, 3] = 0
-            V[0::4] = np.column_stack([a, za, 0 * za]); V[1::4] = np.column_stack([b, zb, 0 * zb]); V[2::4] = np.column_stack([a, za - depth, 0 * za]); V[3::4] = np.column_stack([b, zb - depth, 0 * zb])
+            fa, fb = np.minimum(za - depth, pit_floor(a)), np.minimum(zb - depth, pit_floor(b))
+            V[0::4] = np.column_stack([a, za, 0 * za]); V[1::4] = np.column_stack([b, zb, 0 * zb]); V[2::4] = np.column_stack([a, fa, 0 * za]); V[3::4] = np.column_stack([b, fb, 0 * zb])
             o = np.arange(n) * 4; mesh.add(V, np.tile([mat, 128, 0, 0], (4 * n, 1)), np.column_stack([o, o + 2, o + 1, o + 1, o + 2, o + 3]))
 def coarse(g):  # height function for the far LOD, sampled on 125 m nodes so neighbours agree
     return lambda x, n: height(x, n)

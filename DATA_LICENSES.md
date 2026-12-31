@@ -46,6 +46,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   OpenStreetMap (ODbL), roofs from NSW Spatial Services' orthophoto, ground from its elevation model, columns, openings and the 2004
   buildings from FJMT's drawings as published on ArchDaily, dates from Wikipedia, and the rest read off photographs on Wikimedia Commons
   and the architects' own. All are named in that file and none is reproduced. No heights are published: the file says how good each is
+- The Brickpit Ring, Sydney Olympic Park, is modelled by hand (`tools/bake/cities/sydney_brickpit_ring.py`), and again only measurements are taken:
+  the ring and its bridges from OpenStreetMap, the deck, roofs and boxes from NSW Spatial Services' imagery, the pit from the State's ground
+  model, heights and colours from two photographs on Wikimedia Commons, "Homebush Bay Brick Pit.JPG" (J Bar, CC BY 3.0) and "Brickpit Ring Walk
+  Bicentenial Park (401739071).jpg" (aussiegall, CC BY 2.0), and the legs' slope from the architects' published section. No photograph or
+  drawing is copied.
 - Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
   too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
   OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
