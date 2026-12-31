@@ -14,6 +14,12 @@ export const holdMs = (intervalMs: number) => Math.min(Math.max(48 * intervalMs,
 /** Whether an entity is still where it was once the server has been away. */
 const staysPut = (e: Entity) => !MOVING.has(e.kind) && e.kind !== 'satellite' && !e.speed;
 
+/**
+ * A copy that owns its strings. A title cut out of a downloaded feed can share the whole download's memory, so whatever is
+ * kept of an answer for the next start would hold every byte of it. The copy goes through JSON, the form it is saved in anyway.
+ */
+const own = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
 /** Owns the life of one adapter: schedule, backoff, health. Nothing here may throw outward. */
 export class Runner {
   private abort = new AbortController();
@@ -39,11 +45,11 @@ export class Runner {
     const note = (t?: number) => { if (t && t <= Date.now() + 60e3 && t > (this.health.newestObservation ?? 0)) this.health.newestObservation = t; };
     this.ctx = {
       json: (u, o) => this.http.json(u, o), text: (u, o) => this.http.text(u, o), buffer: (u, o) => this.http.buffer(u, o),
-      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEntities(id, s, l); this.keep.ent[s] = this.slow ? l : l.filter(staysPut); },
+      setEntities: (l, s = '') => { l.forEach((e) => note(e.t)); if (this.slow) this.keep.ent[s] = l = own(l); else this.keep.ent[s] = own(l.filter(staysPut)); store.setEntities(id, s, l); },
       upsertEntities: (l) => { for (const e of l) { note(e.t); store.putEntity(e); } },
-      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); store.setEvents(id, s, l); this.keep.ev[s] = l; },
+      setEvents: (l, s = '') => { l.forEach((e) => note(e.t)); this.keep.ev[s] = l = own(l); store.setEvents(id, s, l); },
       upsertEvents: (l) => { for (const e of l) { note(e.t); store.putEvent(e); } },
-      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = { key, value, t, source: id, basis }; store.setEnv(r); this.keep.env[key] = r; },
+      env: (key, value, t = Date.now(), basis = 'observed') => { note(t); const r = own({ key, value, t, source: id, basis }); store.setEnv(r); this.keep.env[key] = r; },
       getEnv: (k) => store.envs.get(k),
       cacheGet: (k) => this.cacheGet(k), cacheSet: (k, v, ttl) => { this.lent.delete(k); db?.kvSet(id + ':' + k, v, ttl); },
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
