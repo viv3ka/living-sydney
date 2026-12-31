@@ -56,10 +56,14 @@ def sampler(files, inv):
     import rasterio
     R = []
     for f in files:
-        with rasterio.open(f) as r: a = r.read(1).astype('f8'); a[(a < -50) | (a > 3000)] = np.nan; R.append((a, ~r.transform))
+        with rasterio.open(f) as r: a = r.read(1).astype('f8'); a[(a < -50) | (a > 3000)] = np.nan
+        if np.isfinite(a).any(): R.append((a, ~r.transform, r.bounds))
     def at(x, n):
         lon, lat = inv(np.asarray(x, float), np.asarray(n, float)); out = np.full(np.shape(lon), np.nan)
-        for a, T in R:
+        if not lon.size: return out
+        w, e, s, t = lon.min(), lon.max(), lat.min(), lat.max()
+        for a, T, b in R:
+            if w > b.right or e < b.left or s > b.top or t < b.bottom: continue   # a city has hundreds of files, and a cell lies in one or two
             c, r = T * (lon, lat); c, r = c - .5, r - .5; ok = (c >= 0) & (r >= 0) & (c < a.shape[1] - 1) & (r < a.shape[0] - 1) & np.isnan(out)
             c, r = np.where(ok, c, 0), np.where(ok, r, 0); i, j = c.astype(int), r.astype(int); u, v = c - i, r - j
             out = np.where(ok, (a[j, i] * (1 - u) + a[j, i + 1] * u) * (1 - v) + (a[j + 1, i] * (1 - u) + a[j + 1, i + 1] * u) * v, out)
@@ -100,12 +104,25 @@ def _longer(g, d):
     return shapely.LineString(np.vstack([c[0] + a / np.hypot(*a) * d, c, c[-1] + b / np.hypot(*b) * d]))
 
 
+def _points(g):
+    """Points along line g, STEP metres apart or a little less."""
+    return shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, max(2, int(np.ceil(g.length / STEP)) + 1))))
+
+
+class _Near:
+    """Shapes to be asked which of them lie near another, in the order given."""
+    def __init__(s, of):
+        s.of = list(of); s.tree = shapely.STRtree(s.of); b = shapely.total_bounds(s.of) if s.of else np.zeros(4); s.span = float(np.hypot(b[2] - b[0], b[3] - b[1])) + 1 if s.of else 0.0
+
+    def within(s, g, d): return np.sort(s.tree.query(g, predicate='dwithin', distance=d)).tolist() if s.of else []
+
+
 def _grade(g, at, across, median, sigma, tracks=None, beside=None):
     """Points along line g every STEP metres and the level it runs at: the ground model's, its wobble from point to point smoothed
     out, and straight across what the model has wrong there: a lid, where it has the cutting's floor, or a railway bridge.
     tracks: beside one of these the level is read up to ASIDE metres further from it, as the model blurs the cutting into the street.
     beside: the other tracks and bridges, but for the one it runs onto, for a track: its level is read up to INWARD metres towards the nearest, off the edge of the bank or the cutting's foot."""
-    m = max(2, int(np.ceil(g.length / STEP)) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); r = p
+    p = r = _points(g); m = len(p)
     if tracks is not None:
         l = shapely.shortest_line(shapely.points(p), tracks); d = shapely.length(l); t = shapely.get_coordinates(l).reshape(m, 2, 2)[:, 1]
         r = p + (p - t) / np.maximum(d, 1e-6)[:, None] * (np.clip((20 - d) / 8, 0, 1) * (d > HALF / 2) * ASIDE)[:, None]
@@ -142,8 +159,22 @@ def graded(at, lids, roads, tracks, over=()):
     railway bridges', under which the model may smear a bank across the street, so a street's grade runs straight through there."""
     R = [(g, *m) for m in sorted({(w, c) for _, w, c in roads}) for g in shapely.get_parts(shapely.line_merge(shapely.union_all([g for g, w, c in roads if (w, c) == m])))]
     T = list(shapely.get_parts(shapely.line_merge(shapely.union_all(tracks)))) if tracks else []; Gd = [(g, w / 2 + 1, 5, 3) for g, w, c in R] + [(g, 2.6, 11, 5) for g in T]
-    near = shapely.union_all(T + lids.lines) if T or lids.lines else None
-    pr = [_grade(g, at, (lids.P if k < len(R) else []) + [o for o in over if o.dwithin(g, 6)], a, b, near if k < len(R) else None, None if k < len(R) else shapely.union_all(T[:k - len(R)] + T[k - len(R) + 1:] + [o for o in over if o.distance(g) > 1])) for k, (g, h, a, b) in enumerate(Gd)]; ends = {}
+    # each line is graded by what lies near it, so that a whole city takes minutes: the rest could not change it
+    over = list(over); P = _Near(lids.P); O = _Near(over); N = _Near(T + lids.lines); A = _Near(T + over)
+    def beside_(k, g):
+        """The other tracks and bridges that are the nearest to some point of track k."""
+        d = 100.0; q = shapely.points(_points(g))
+        while True:
+            U = shapely.union_all([A.of[i] for i in A.within(g, d) if i != k and (i < len(T) or A.of[i].distance(g) > 1)])
+            if d >= A.span: return U
+            far = np.inf if U.is_empty else shapely.distance(q, U).max()
+            if far <= d: return U
+            d = min(d * 4 if far == np.inf else far + 1, A.span)
+    def grade(k, g, a, b):
+        across = [O.of[i] for i in O.within(g, 6)]
+        if k >= len(R): return _grade(g, at, across, a, b, None, beside_(k - len(R), g))
+        n = N.within(g, 21); return _grade(g, at, [P.of[i] for i in P.within(g, 21)] + across, a, b, shapely.union_all([N.of[i] for i in n]) if len(n) else None)
+    pr = [grade(k, g, a, b) for k, (g, h, a, b) in enumerate(Gd)]; ends = {}
     for k, (p, z) in enumerate(pr[:len(R)]):
         if z is not None:
             for e in (0, -1): ends.setdefault((round(p[e, 0], 1), round(p[e, 1], 1)), []).append((k, e))
@@ -165,10 +196,12 @@ def graded(at, lids, roads, tracks, over=()):
             if tracks: k &= ~shapely.dwithin(c, shapely.union_all([g for g in tracks if g.dwithin(p, 60)]), HALF + 4)
             q = np.column_stack([x, n, z])[k]
         lids.known[m] = q.T if len(q) else np.array([[0.], [0.], [np.nan]])
-    beside = _along(at, T)
+    beside = _along(at, T); box_ = [shapely.union(a, b).bounds for a, b in zip(lids.P, lids.side)]
     def f(x, n):
         raw = np.array(beside(x, n), float); x, n = np.broadcast_arrays(np.asarray(x, float), np.asarray(n, float)); q = shapely.points(x.ravel(), n.ravel()); z = raw.ravel().copy()
-        for k, p in enumerate(lids.P):   # a tunnel on a hillside has earth against its flank, not a wall; the tracks and roads beside it are laid after
+        if not len(q): return raw
+        x0, x1, n0, n1 = x.min(), x.max(), n.min(), n.max(); here = [k for k, b in enumerate(box_) if x0 <= b[2] and x1 >= b[0] and n0 <= b[3] and n1 >= b[1]]
+        for k, p in ((k, lids.P[k]) for k in here):   # a tunnel on a hillside has earth against its flank, not a wall; the tracks and roads beside it are laid after
             m = np.nonzero(shapely.intersects(lids.side[k], q) & ~shapely.intersects(p, q))[0]
             if len(m) and np.isfinite(lids.known[k][2]).all(): z[m] = np.maximum(z[m], lids.level(k, x.ravel()[m], n.ravel()[m]) - FALL * shapely.distance(p, q[m]))
         if len(use):
@@ -179,7 +212,7 @@ def graded(at, lids, roads, tracks, over=()):
                     k = use[t]; g, h, *_ = Gd[k]; m = a[b == t]; d = shapely.distance(q[m], g); w = np.clip(1 - (d - h) / EASE, 0, 1); l = pr[k][1]
                     v = np.interp(shapely.line_locate_point(g, q[m]), np.linspace(0, g.length, len(l)), l); u = w / (d + 1); top[m] = np.maximum(top[m], w); num[m] += u * v; den[m] += u
                 m = den > 0; z[m] = z[m] * (1 - top[m]) + top[m] * num[m] / den[m]
-        for k, p in enumerate(lids.P):
+        for k, p in ((k, lids.P[k]) for k in here):
             m = shapely.intersects(p, q)
             if m.any() and np.isfinite(lids.known[k][2]).all(): z[m] = lids.level(k, x.ravel()[m], n.ravel()[m])
         return z.reshape(raw.shape)
@@ -241,6 +274,7 @@ def portals(lids, ground, roads=None):
     'top' (the street carried out to the wall) or 'mouth' (the dark way in over each track). ground(east, north) is as drawn;
     roads: the carriageways' ground, on which no wall, slab or mouth is drawn."""
     out = []
+    if roads is not None: shapely.prepare(roads)
     for k, (p, o) in enumerate(zip(lids.P, lids.outer)):
         if not np.isfinite(lids.known[k][2]).all(): continue
         c = shapely.get_coordinates(shapely.geometry.polygon.orient(o).exterior)[:, :2]
