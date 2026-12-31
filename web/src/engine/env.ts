@@ -112,7 +112,9 @@ vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){
 vec3 fog(vec3 c, vec3 wp, vec3 cam){
   float d=distance(wp,cam), k=1./(1.+uFocusDist/7000.); float x=max(0.,d-uFocusDist*.8);
   float f=1.-exp(-x*uFogDen*(.25+.75*k)); f=max(f,uHaze*(1.-exp(-d/uFocusDist*1.1))*(.35+.65*k)); f*=mix(1.,exp(-max(wp.y,0.)*.0016),.6);
-  vec4 b=uHeightBox; float e=min(wp.x-b.x-700.,min(wp.z-b.y-1200.,b.y+b.w-1700.-wp.z)); e-=(noise(wp.xz*.00017)-.5)*2600.; f=max(f,1.-smoothstep(-200.,3000.,e)); float east=b.x+b.z-wp.x; f=max(f,1.-smoothstep(-30000.,3000.,east));
+  // the land ends in a straight line on the west, north and south, so there it goes into the fog, over some 5 km as seen from 9 km off or more. Nearer,
+  // the band narrows with the distance, or it would cover the towns inside it.
+  vec4 b=uHeightBox; float s=clamp(d/9000.,.04,1.), e=min((wp.x-b.x)/s-700.,min((wp.z-b.y)/s-1200.,(b.y+b.w-wp.z)/s-1700.)); e-=(noise(wp.xz*.00017)-.5)*2600.; f=max(f,1.-smoothstep(-200.,3000.,e)); float east=b.x+b.z-wp.x; f=max(f,1.-smoothstep(-30000.,3000.,east));
   return mix(c,uFogCol,clamp(f,0.,1.));
 }
 vec3 terrainN(vec2 xz,float k){
