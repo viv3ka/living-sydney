@@ -6,10 +6,9 @@ try:
     from shapely import STRtree
     from shapely.geometry import LineString, Polygon, box
     import banks
-except ImportError: banks = None
+except ImportError: raise unittest.SkipTest('needs the bake\'s Python')  # the classes below build shapes as they are read
 
 
-@unittest.skipIf(banks is None, 'needs the bake\'s Python')
 class Follow(unittest.TestCase):
     river = Polygon([(0, 0), (400, 0), (400, 40), (0, 40)])
     def test_takes_a_near_bank_and_keeps_a_far_one(self):
@@ -33,7 +32,6 @@ class Follow(unittest.TestCase):
         self.assertAlmostEqual(banks.follow(isle, self.river).area, isle.area, 1)
 
 
-@unittest.skipIf(banks is None, 'needs the bake\'s Python')
 class Round(unittest.TestCase):
     bend = Polygon([(0, 0), (100, 0), (180, 50), (180, 90), (90, 40), (0, 40)])
     def test_rounds_gentle_corners_and_keeps_square_ones(self):
@@ -49,7 +47,6 @@ class Round(unittest.TestCase):
         self.assertLess(np.hypot(*(shapely.get_coordinates(banks.round_banks(self.bend, sea)) - (100, 0)).T).min(), .02)
 
 
-@unittest.skipIf(banks is None, 'needs the bake\'s Python')
 class Hold(unittest.TestCase):
     def test_keeps_the_bank_a_model_was_fitted_to_and_no_other(self):
         old = box(0, 0, 400, 40); wharf = box(110, 40, 190, 50)
@@ -60,7 +57,6 @@ class Hold(unittest.TestCase):
         self.assertLess(shapely.symmetric_difference(g, new).intersection(far).area, .1)
 
 
-@unittest.skipIf(banks is None, 'needs the bake\'s Python')
 class Share(unittest.TestCase):
     def test_sections_tile_the_new_water_and_the_park_reaches_it(self):
         a, b = box(0, 0, 100, 40), box(100, 0, 200, 40); old = banks.join([a, b])
