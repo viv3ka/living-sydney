@@ -66,6 +66,7 @@ from shapely.geometry import Polygon, Point, box as rect
 from shapely import union_all
 from geo import fwd
 from cities.painted import Paint, Wall, PAINT, LIT, DARK, GLASS
+from cities.plan import flight
 from cities.heritage import STONE, STONE_LIGHT, STONE_DARK, SLATE, LEAD, WINDOW, DOOR
 from cities.sydney_landmarks import wind_outward
 
@@ -348,8 +349,7 @@ def portico(C):
         for x in (x0 + .9, x1 - .6): urn(C['light'], x, s * 7.55, 42.3, 1.2)
     # the stair: fifteen steps from the forecourt (GROUND_E) up to the loggia's floor, between sweeping walls
     n = 15; rise = (gf - GROUND_E) / n; run = 3.8 / n
-    for i in range(n):
-        rbox(C['light'], x1, x1 + 3.8 - i * run, -7.0, 7.0, ZB, GROUND_E + (i + 1) * rise)
+    flight(C['light'], (x1, -7.1), (0, 14.2), (-run, 0), ZB, gf, rise, n, landing=1, to=placed)
     for s in (-1, 1):                   # the flanking walls, sweeping down from the loggia to the forecourt (u runs east: -s)
         Ws = lwall(x1, s * 7.0, (0, s)); k = -s
         wall = Polygon([(0, ZB), (k * 4.1, ZB), (k * 4.1, GROUND_E + .9), (k * 2.4, GROUND_E + 1.5), (0, gf + 1.0)])
@@ -502,9 +502,7 @@ def hpav(C, W, L, lv):
     balustrade(C, W, land[0], land[1], gf, gf + 1.05, piers=[land[0], c - 1.8, c + 1.8, land[1]], d=out, balusters=False)
     n = max(4, int((gf - g) / .17)); run = .32
     for s in (-1, 1):
-        for i in range(n):
-            u_in = land[1] if s > 0 else land[0]; ua = u_in + s * i * run; ub = u_in + s * (i + 1) * run
-            W.box(C['light'], *sorted((ua, ub)), ZB, gf - i * (gf - g) / n, out - 2.4, out)
+        flight(C['light'], W.P(land[1] if s > 0 else land[0], 0, out), -W.N * 2.4, -s * run * W.U, ZB, gf, (gf - g) / n, n, to=placed)
         ue = (land[1] if s > 0 else land[0]) + s * n * run
         Wp = W
         Wp.relief(C['stone'], Polygon([(land[1] if s > 0 else land[0], gf + 1.0), (ue, g + 1.0), (ue, g), (land[1] if s > 0 else land[0], g)]) if s > 0 else
@@ -582,6 +580,9 @@ def town_hall():
     roof_flat(C, pa, LV['A']); roof_flat(C, pb, lb, bridge, loggias)
     portico(C); tower(C); roofs_a(C); hall(C); hall_pavilion_roofs(C)
     return place(p.models('Sydney Town Hall'))
+
+
+def placed(q): return place([(0, 0, np.column_stack([q, q[:, 0] * 0]), 0, 0, 0, 0)])[0][2][:, :2]          # `place` for (X, Y) points
 
 
 def place(pieces):

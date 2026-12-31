@@ -81,6 +81,7 @@ from shapely.geometry import Polygon, Point, LineString, box as rect
 from shapely import union_all
 from geo import fwd
 from cities.painted import Paint, Wall, ellipse, PAINT, LIT, DARK, GLASS
+from cities.plan import flight, rail
 from cities.sydney_landmarks import UP
 
 # ---- the frame: metres east (x) and north (y) of ORIGIN, z metres AHD; shifted into the city's frame at the end
@@ -335,9 +336,8 @@ def plazas(C):
     stairs = []
     for i in range(k):
         a0 = e0 + n * (k - i) * run; q = Polygon([a0 - t * 6, a0 + t * 6, a0 + t * 6 - n * run * (k - i + .02), a0 - t * 6 - n * run * (k - i + .02)])
-        stairs.append(q); z = PL + (PU - PL) * (i + 1) / (k + 1)
-        q = q.intersection(site).difference(upper).difference(blds)
-        slab(C['concrete'], q, ZB, z - .15); slab(C['paving'], q, z - .15, z)
+        stairs.append(q)
+    rise = (PU - PL) / (k + 1); flight(C['paving'], e0 - t * 6, t * 12, -n * run, ZB, PU - rise, rise, k)
     lower = site.difference(upper).difference(tower).difference(ramp).difference(union_all(stairs)).difference(blds)
     for part, z in ((lower, PL), (upper, PU)):
         slab(C['concrete'], part, ZB, z - .15); slab(C['paving'], part, z - .15, z)
@@ -384,7 +384,7 @@ def mushroom(C):
     for k in range(16):                                                                         # the ribs up the stem and flare
         t = 2 * math.pi * (k + .5) / 16; c, s = math.cos(t), math.sin(t)
         P = [np.array([cx + c * (r + .18), cy + s * (r + .18), z0 + h]) for r, h in MUSH['stem'][1:-1]] + [np.array([cx + c * (R - .7), cy + s * (R - .7), z0 + 10.55])]
-        for p0, p1 in zip(P, P[1:]): C['concrete'].beam(p0, p1, np.array([-s, c, 0.]), .32, .36)
+        rail(C['concrete'], P, np.array([-s, c, 0.]), .32, .36)
     for h0, h1 in MUSH['bands']: ring(C['concrete'], cx, cy, R - 1.0, R, z0 + h0, z0 + h1, 32)
     for (a0, a1), (b0, b1) in zip(MUSH['bands'], MUSH['bands'][1:]):                          # the windows between, set back
         slab(C['pglass'], Point(cx, cy).buffer(R - .45, 12), z0 + a1 - .02, z0 + b0 + .02)

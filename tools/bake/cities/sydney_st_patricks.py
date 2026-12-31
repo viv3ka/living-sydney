@@ -132,7 +132,7 @@ def church(p):
     string(p, S, .2, 9.0, 3.75)
     for x, w in ((2.2, 1.15), (4.6, 1.8), (6.85, 1.25)): S.relief(p(STONE_LIGHT), rect(x - w / 2 - .22, .3, x + w / 2 + .22, 3.62), .1, -.05); S.relief(p(PANE, GLASS), rect(x - w / 2, .65, x + w / 2, 3.35), .13, 0); S.relief(p(IRON), rect(x - .03, .65, x + .03, 3.35), .16, 0)
     for x in (.45, 8.75): buttress(p, S, x, .7, [(3.4, .8), (5.6, .45)])
-    for i in range(8): SITE.block(p(STEP), 5.4, 13.4, -7.6 - (i + 1) * .95, -6.4, FOOT, .62 - i * .165)
+    SITE.flight(p(STEP), (5.4, -7.6), (8, 0), (0, .95), FOOT, .62, .165, 8, landing=1.2 / .95)
     # aisles, the clerestory over them, and the wings beside the tower
     for k, wall, u0, u1 in ((-1, SITE.wall((.8, 23.2), (.8, -1.3)), .8, 4.75), (1, SITE.wall((18.2, -1.3), (18.2, 23.2)), 14.25, 18.2)):
         L = 24.5; e = SECTION(wall); e.relief(p(STONE), Polygon([(-3.95, FOOT), (0, FOOT), (0, 4.95), (-3.95, 6.35)]), 0, -L); e.relief(p(SLATE), Polygon([(-3.95, 6.42), (.25, 4.93), (.25, 5.12), (-3.95, 6.62)]), .0, -L)

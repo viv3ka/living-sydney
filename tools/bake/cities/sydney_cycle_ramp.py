@@ -25,6 +25,7 @@ from shapely.geometry import LineString, Polygon, box as rect
 from shapely.ops import substring
 from geo import fwd
 from cities.painted import Paint, PAINT, LIT, DARK, ellipse
+from cities.plan import flight, snap
 
 RAMP_WAY, STAIRS_WAY = 1221288557, 153296507
 RAMP = [(151.212113, -33.846807), (151.212095, -33.846813), (151.212075, -33.846817), (151.212059, -33.846817), (151.212048, -33.846813), (151.212035, -33.846804),
@@ -285,7 +286,9 @@ def viaduct():
     for x, y in mid[1:-1]: block(P('#4c5557'), x, y, 0, .3, .3, float(level(y)), float(level(y)) + 4.6)
     # the 55 steps: here 28, for the ground they come down to is drawn high
     s = local(STAIRS); s[0] -= (s[1] - s[0]) * .04; z0, z1 = float(level(s[0, 1])), 38.0; tread = LineString(s); n = 28; q = shapely.get_coordinates(shapely.line_interpolate_point(tread, np.linspace(0, tread.length, n + 1)))
-    for i in range(n): h = z0 + (z1 - z0) * (i + 1) / n; sweep(P('#b7afa0'), q[i:i + 2], bar(-1.15, 1.15, 34 - h, 0), h)
+    rise = float(snap((z0 - z1) / n)); legs = np.linalg.norm(np.diff(s, axis=0), axis=1); high = round(n * legs[0] / legs.sum()); head, top = s[0], z0 - rise
+    for a, b, k in ((s[1], s[0], high), (s[2], s[1], n - high)):          # down from the bridge, a flight for each straight length, the lower one starting where the upper one ends
+        e = (b - a) / np.linalg.norm(b - a); left = np.array([-e[1], e[0]]); step, _ = flight(P('#b7afa0'), head - left * 1.15, left * 2.3, (b - a) / k, 34, top, rise, k, landing=1); head = head - step * k; top -= rise * k
     sweep(stone, q, [[(-1.5, 32 - h), (-1.15, 32 - h), (-1.15, 1.0), (-1.5, 1.0)] for h in np.linspace(z0, z1, n + 1)], np.linspace(z0, z1, n + 1))
     return P.models('Milsons Point station viaduct', 'Bridge')
 

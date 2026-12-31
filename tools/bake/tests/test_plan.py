@@ -4,7 +4,7 @@ import math, os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 try:
     import mapbox_earcut, numpy as np, shapely
-    from cities.plan import GRID, Plan, band, courses
+    from cities.plan import GRID, Plan, band, courses, flight, rail
     from cities.painted import Mesh
 except ImportError:
     Plan = None
@@ -37,6 +37,19 @@ class T(unittest.TestCase):
                 e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); s.assertEqual({tuple(x) for x in e}, {(b, a) for a, b in e})                    # closed
                 c = v[f]; s.assertGreater(np.einsum('ij,ij->i', c[:, 0] - v[0], np.cross(c[:, 1] - v[0], c[:, 2] - v[0])).sum(), 0)              # and facing out
                 s.assertLess(abs(np.degrees(np.arctan2(step[0], step[1]))), most, (turn, going)); s.assertAlmostEqual(v[:, 2].max(), round((3.21 + .9) * 64) / 64)
+
+    def test_a_flight_in_a_turned_frame_lands_flat(s):
+        t = math.radians(23.7); R = np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]]); to = lambda q: np.asarray(q) @ R.T + (331.22, -87.41)
+        m = Mesh(); step, rise = flight(m, (4.1, 7.), (0, 14), (-.2533, 0), 18, 25.06, .1907, 15, landing=1, to=to); v = np.asarray(m.arrays()[0], 'f8'); d = to(v[:, :2])
+        s.assertTrue(np.allclose(np.round(d * 64) / 64, d, atol=1e-6)); s.assertLess(np.linalg.norm(step - (-.2533, 0)), .02); s.assertAlmostEqual(rise * 64 % 1, 0)
+        for half in (d[:len(d) // 2], d[len(d) // 2:]): h = half - half[0]; far = h[np.abs(h).sum(1).argmax()]; s.assertLess(np.abs(h[:, 0] * far[1] - h[:, 1] * far[0]).max(), 1e-6)
+
+    def test_a_rail_has_no_gaps(s):
+        P = [(5 * math.cos(t), 5 * math.sin(t), 2.) for t in np.linspace(0, 2 * math.pi, 13)[:-1]]
+        for closed in (True, False):
+            m = Mesh(); rail(m, P if closed else P[:-1], (0, 0, 1), .9, .3, closed); v = np.asarray(m.arrays()[0], 'f8').reshape(-1, 2, 4, 3); s.assertEqual(len(v), 12 if closed else 10)
+            s.assertEqual(sum(np.allclose(v[k, 1], v[(k + 1) % len(v), 0]) for k in range(len(v))), 12 if closed else 9); s.assertTrue(np.allclose(np.ptp(v[..., 2]), .9))
+            f = np.asarray(m.arrays()[1]).reshape(-1, 3); q = v.reshape(-1, 3)[f] - np.repeat(v.reshape(-1, 8, 3).mean(1), 12, 0)[:, None]; s.assertGreater(np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).min(), 0)
 
     def test_a_thin_piece_does_not_vanish(s):
         S = Plan(151.2, -33.87, 6.2, 0); m = Mesh(); S.evenly(m, (0, .02, 0, .02, 0, .01), (0, .3, 0), 3); v = m.arrays()[0]; s.assertGreater(min(np.ptp(v[:8], axis=0)), .015)
