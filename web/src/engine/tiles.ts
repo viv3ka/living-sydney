@@ -12,6 +12,7 @@ import type { ReadyShapes } from './shapes.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
 import { flag } from './flags.ts';
 import { REGION, Region, SQUARE } from './region.ts';
+import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
@@ -22,6 +23,7 @@ import { laneLines, type LaneLines } from './car-plan.ts';
 import { CITY } from '../../../shared/city.ts';
 
 export interface CityMeta {
+  /** how many ground cells are drawn finer (cuts.ts) */ cuts?: number;
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
   /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/tree_hook.py); a city baked before says nothing */
   trees?: boolean;
@@ -133,12 +135,15 @@ export class City {
   private landed = false;
   /** `at`: where the camera looks, whose heights are among the first */
   async init(onProgress: (s: string) => void, at = { x: 0, z: 0 }) {
-    if (EARLY) this.makeSea(); if (TOGETHER || COARSE_LAND) await this.together(onProgress, at); else await this.inTurn(onProgress); if (!EARLY) this.makeSea(); this.landed = true; if (!this.parts) this.allIn();
+    if (EARLY) this.makeSea(); if (TOGETHER || COARSE_LAND) await this.together(onProgress, at); else await this.inTurn(onProgress); this.cuts = await this.cutting; if (!EARLY) this.makeSea(); this.landed = true; if (!this.parts) this.allIn();
   }
   /** what follows ?v= in a file's address */
   private stamp = (v = this.version) => v + (BROTLI ? '' : '&e=gzip');
   private written = cityStart(typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=city-start]')?.content);
-  private async fetchMeta() { const s = this.written, m: CityMeta = await (await (METAV && s ? fetch('city/meta.json?v=' + s.v, AS_PRELOADED) : fetch('city/meta.json', { ...AS_PRELOADED, cache: 'no-cache' }))).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); U.uFine.value = m.fine ? 1 : 0; this.meta = m; return m; }
+  private async fetchMeta() { const s = this.written, m: CityMeta = await (await (METAV && s ? fetch('city/meta.json?v=' + s.v, AS_PRELOADED) : fetch('city/meta.json', { ...AS_PRELOADED, cache: 'no-cache' }))).json(); this.version = m.v ?? m.built; for (const [k, v] of Object.entries(m.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`)); U.uFine.value = m.fine ? 1 : 0; this.meta = m; if (m.cuts) { this.cutting = this.fetchCuts(); this.cutting.catch(() => { /* init says so, when it comes to wait for them */ }); } return m; }
+  /** the cells drawn finer, on their way from when meta.json says the city has them */
+  private cutting: Promise<Cuts | null> = Promise.resolve(null);
+  private async fetchCuts() { const r = await fetch('city/cuts.bin?v=' + this.stamp()); if (!r.ok) throw new Error('cuts.bin ' + r.status); return decodeCuts(await r.arrayBuffer()); }
   private async together(onProgress: (s: string) => void, at: { x: number; z: number }) {
     this.crew();
     const files = (v: string, gw: number, gh: number, trees: boolean, every: number) => { const f = { land: this.heights(v, gw, gh, every), /* fetched here, so that it waits on no worker's script */ shore: fetch('city/shore.bin?v=' + this.stamp(v), AS_PRELOADED).then((r) => r.arrayBuffer()).catch(() => null), species: loadSpecies(v, trees) }; f.land.catch(() => {}); return f; };
@@ -189,9 +194,12 @@ export class City {
     const sea = Math.max(260000, SPAN.size * 2.4), sg = new THREE.PlaneGeometry(sea, sea, 1, 1); sg.rotateX(-Math.PI / 2); sg.translate(SPAN.x, 0, SPAN.z); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 4; /* after the land, so hidden water costs nothing; before what lies under the harbour (live/depth.ts) */ this.group.add(this.sea); this.group.add(this.near.group);
   }
+  /** the cells drawn finer, along railways' cuttings, where the city has them */
+  private cuts: Cuts | null = null;
   height(x: number, z: number): number {
     // the ground as the tiles draw it: each cell two flat triangles, cut from its south-east corner to its north-west one
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
+    const f = this.cuts && cutHeight(this.cuts, o, a, b); if (f != null) return f;
     const h00 = H[o], h10 = H[o + 1], h01 = H[o + m.gw], h11 = H[o + m.gw + 1];
     return a + b > 1 ? h11 + (a - 1) * (h11 - h01) + (b - 1) * (h11 - h10) : h00 + a * (h10 - h00) + b * (h01 - h00);
   }

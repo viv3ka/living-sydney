@@ -64,7 +64,7 @@ def test_deck_level_is_the_models():
 def bake_functions(ground=4.0):
     """The bake's own ribbon and lay_line: bake.py is a script that needs its inputs, so its functions are taken from its text."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake.py'); want = {'Mesh', 'ribbon', 'clip_lines', 'lay_line'}
-    ns = dict(np=np, shapely=shapely, math=__import__('math'), LineString=LineString, conform=conform, decks=__import__('decks'), Q=16, CELL=31.25, GX0=-32000, GN0=-39000, MAT={'deckside': 99}, height=lambda x, n: np.full(np.shape(x), ground))
+    ns = dict(np=np, shapely=shapely, math=__import__('math'), LineString=LineString, conform=conform, decks=__import__('decks'), Q=16, CELL=31.25, GX0=-32000, GN0=-39000, MAT={'deckside': 99}, FINE=None, height=lambda x, n: np.full(np.shape(x), ground))
     t = ast.parse(open(path).read()); exec(compile(ast.Module([n for n in t.body if getattr(n, 'name', '') in want], []), path, 'exec'), ns); return types.SimpleNamespace(**ns)
 
 

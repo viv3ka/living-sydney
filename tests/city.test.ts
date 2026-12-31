@@ -82,7 +82,7 @@ describe.runIf(baked)('baked city', () => {
 });
 
 /** Luna Park's entrance in a building tile: how high its pieces stand and how much of it is paint (tints 15 to 17) and lit paint
- *  (16). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
+ *  (16); `other` counts the paints that belong to other models. Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
 const lunaPark = (f: string) => {
   const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0) return null;
   const I = s.info as Int16Array, a = s.a as Uint8Array; let lo = Infinity, hi = -Infinity, paint = 0, lit = 0, other = 0;

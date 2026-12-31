@@ -279,25 +279,25 @@
     "provider": "Geoscience Australia",
     "category": "terrain",
     "docs": "https://elevation.ga.gov.au/",
-    "endpoint": "elevation.ga.gov.au and services.ga.gov.au",
-    "dataType": "ImageServer",
-    "coverage": "Australia",
+    "endpoint": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer",
+    "dataType": "WCS 1.0.0 (GeoTIFF, float32, EPSG:4283)",
+    "coverage": "Surveyed parts of Australia: the populated coast, Murray-Darling floodplains and population centres; 236 surveys, 2001 to 2015",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "n/a",
     "updateFrequency": "static",
     "observedLatency": null,
-    "license": "CC BY 4.0 (GA copyright)",
+    "license": "CC BY 4.0 (the service's own AccessConstraints)",
     "class": "static",
-    "status": "unavailable",
+    "status": "verified",
     "tested": {
-      "at": "2026-12-04",
-      "result": "Both hosts answer CloudFront 403 \"Request blocked\" to a plain client; not worked around."
+      "at": "2026-12-30",
+      "result": "GetCapabilities and GetCoverage answer a plain client: a 0.034 by 0.03 degree piece over South Yarra came as a 617 by 581 GeoTIFF with no gaps, its railway cuttings flat-floored and steep-sided. The service directory (/gis/rest/services) still answers CloudFront 403; on 4 December that was taken for the whole host."
     },
-    "limitations": "Vicmap’s DEM serves instead.",
+    "limitations": "Bare earth: street decks over cuttings are taken off. The surveys are 2001 to 2015, so later works, such as removed level crossings, are missing. Vicmap’s DEM still makes the 31 m ground grid.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "none"
+    "adapterWork": "On trial: tools/bake/cities/melbourne.py fetch_fine, for the finer ground along railways (tools/bake/cuttings.py), only with CUTTINGS=1."
   },
   {
     "id": "meta-canopy-height-1m",

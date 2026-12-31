@@ -70,12 +70,13 @@ def _quads(V, A, I):
     return G[keep], c[keep], first[keep]
 
 
-def conform(V, A, I, cell, ox, on, zf, q=16.0, up=True, min_area=1e-4):
+def conform(V, A, I, cell, ox, on, zf, q=16.0, up=True, min_area=1e-4, fine=None):
     """V (m, 4): x, n, z, along. A (m, 4) u1: material, across, width, info. I: triangle indices.
     Cuts the triangles on the lines x = ox + i cell, n = on + j cell and x + n = ox + on + k cell, interpolates
     along and across, keeps each triangle's material, width and info, and sets z = zf(x, n) at every corner,
     at positions already rounded to the 1/q m the tiles store. up: round heights up rather than to the nearest,
-    so an overlay never sits under the ground it lies on. Returns the new V, A, I, corners shared."""
+    so an overlay never sits under the ground it lies on. fine: the cells drawn in smaller ones (cuttings.Fine), whose pieces
+    are cut again on those. Returns the new V, A, I, corners shared."""
     I = np.asarray(I, 'i8').reshape(-1, 3)
     if not len(I): return V[:0], A[:0], I.reshape(-1)
     G, c, r = _quads(V, A, I)
@@ -84,6 +85,15 @@ def conform(V, A, I, cell, ox, on, zf, q=16.0, up=True, min_area=1e-4):
     P, c, r = _slabs(P, c, r, lambda P: P[..., 0])
     P, c, r = _slabs(P, c, r, lambda P: P[..., 1])
     P, c, r = _slabs(P, c, r, lambda P: P[..., 0] + P[..., 1])
+    if fine is not None and len(P):
+        valid = np.arange(P.shape[1])[None, :] < c[:, None]; mid = [np.where(valid, P[..., a], 0).sum(1) / c for a in (0, 1)]
+        f = fine.cells(np.floor(mid[0]), np.floor(mid[1])) >= 0
+        if f.any():
+            F, cf, rf, k = P[f].copy(), c[f], r[f], fine.k; F[..., :2] *= k
+            for g in (lambda P: P[..., 0], lambda P: P[..., 1], lambda P: P[..., 0] + P[..., 1]): F, cf, rf = _slabs(F, cf, rf, g)
+            F[..., :2] /= k; w = max(P.shape[1], F.shape[1]); pad = lambda X: np.pad(X, ((0, 0), (0, w - X.shape[1]), (0, 0)))
+            P, c, r = np.concatenate([pad(P[~f]), pad(F)]), np.concatenate([c[~f], cf]), np.concatenate([r[~f], rf])
+            o = np.argsort(r, kind='stable'); P, c, r = P[o], c[o], r[o]
     T, R, O = [], [], []   # overlays are drawn in painter's order, so the pieces keep their triangles' order
     for k in range(1, P.shape[1] - 1):
         s = c > k + 1

@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, banks
+import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -94,7 +94,9 @@ def bil(G, x, n):
     fx = np.clip((np.asarray(x) - GX0) / CELL, 0, GW - 1.001); fn = np.clip((np.asarray(n) - GN0) / CELL, 0, GH - 1.001)
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
-def height(x, n): return tri(HG, CELL, GX0, GN0, x, n)   # the ground as drawn: flat triangles, not bil's curved cells
+STEEP, PORTALS = [], []   # the cuttings' walls, and those at the ends of the streets carried over them
+FINE = LIDS = None   # the ground's finer cells along railways' cuttings, found once the railways are read, and the streets carried over them
+def height(x, n): return cuttings.height(HG, FINE, CELL, GX0, GN0, x, n)   # the ground as drawn: flat triangles, not bil's curved cells
 FLOORS = [(area_, floor_) for area_, _, floor_ in getattr(C, 'RAISED', None) or [] if floor_]
 def stand(x, n):
     """What a thing at (x, n) stands on: the ground as drawn, or the floor of a raised deck, which follows its own slopes."""
@@ -176,6 +178,26 @@ def layer(v):
     except Exception: return 0
 RAIL_LAYER = [layer(ly) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
 rl_tree = STRtree([r[0] for r in RAILS])
+# Railway cuttings and banks drawn finer than the grid, on trial: only with CUTTINGS=1, and a fine ground model in hag/fine*.tif
+if os.environ.get('CUTTINGS') == '1' and cuttings.files(GEO + '/hag'):
+    # nor any the city raises to a deck or cuts out for a model: the ground model looks beneath Federation Square, to the railway
+    _wet = STRtree(ocean_parts + wt_geo + piers + [r[0] for r in getattr(C, 'RAISED', None) or []] + list(getattr(C, 'CUT', None) or []))
+    _open = [r[0] for r in RAILS if r[1] not in ('tram', 'light_rail')]; _lids = cuttings.Lids(cuttings.lids(L['rail'])); _t = STRtree(_open + _lids.lines)
+    _near = [(r[0], r[3], r[1]) for r in ROADS if not r[4] and r[1] <= 6 and len(_t.query(r[0], predicate='dwithin', distance=90))]
+    FINE = cuttings.find(HG, CELL, GX0, GN0, _open + _lids.lines, cuttings.graded(cuttings.sampler(cuttings.files(GEO + '/hag'), inv), _lids, _near, [r[0] for r in RAILS if not r[2] and r[1] not in ('tram', 'light_rail')],
+                         [r[0].buffer(4, cap_style='flat') for r in RAILS if r[2] and r[1] not in ('tram', 'light_rail')]),
+                         lambda *b: len(_wet.query(box(*b), predicate='intersects')) > 0, Q)
+    if FINE is not None:
+        STEEP = cuttings.steep(FINE, CELL, GX0, GN0); MAT['mouth'] = len(MAT)
+        if _lids.P: LIDS = shapely.union_all(_lids.outer); PORTALS = cuttings.portals(_lids, height, shapely.union_all([g.buffer(w / 2 + .5, cap_style='flat') for g, w, c in _near]))
+    log('cells of finer ground', 0 if FINE is None else len(FINE.z), 'streets carried over', len(_lids.P), 'walls', len(STEEP))
+def stands_on(c):
+    """The ground a building with corners c stands on: the lowest of it, but beside a cutting no more than 3 m under the
+    middle one, so a corner mapped over the bank's edge does not take the building down with it (walls go on 4 m below)."""
+    h = height(c[:, 0], c[:, 1]); return float(max(h.min(), np.median(h) - 3) if by_cutting(c) else h.min())
+def by_cutting(p):
+    """Does a line of points stand over finer ground?"""
+    return FINE is not None and bool((FINE.cells(np.floor((p[:, 0] - GX0) / CELL), np.floor((p[:, 1] - GN0) / CELL)) >= 0).any())
 RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway' else 22))) for g, k, r, w in L['runway']]
 rn_tree = STRtree([r[0] for r in RUN])
 # OpenStreetMap splits a viaduct into ways wherever a tag changes, and now and then leaves a piece of it untagged: a carriageway
@@ -229,6 +251,12 @@ def profile(g, br, path=False):
     ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
     if not br: return s, p, z
+    if not HAS_HAG and by_cutting(p):
+        # Over a cutting a deck runs from bank to bank, and is raised only where that leaves too little room over what it crosses
+        z = np.interp(s, [0, ll], z[[0, -1]]); up = 0.0
+        for q in [shapely.intersection(g, a[k][0]) for a, t in ((ROADS, rd_tree), (RAILS, rl_tree)) for k in t.query(g, predicate='crosses') if not (a[k][4] if a is ROADS else a[k][2]) and (a is RAILS or a[k][1] <= 6)]:
+            for c in shapely.get_coordinates(q): up = max(up, float(height(*c)) + 5.5 - float(np.interp(g.project(shapely.Point(c)), s, z)))
+        return s, p, z + up
     if not HAS_HAG: return s, p, z + deck_guess(g, p, z, path)
     d = (p[min(1, m - 1)] - p[0]) if m < 3 else np.gradient(p, axis=0); d = np.broadcast_to(d, p.shape); nn = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
     o = np.column_stack([-d[:, 1], d[:, 0]]) / nn
@@ -433,7 +461,7 @@ class Mesh:
     def lay(s, cell, zf, up=True):
         """Lay the whole mesh in the drawn ground's planes (conform.py): cut on its cells' edges and diagonals, heights from zf."""
         if not s.n: return s
-        V, A, I = conform(np.concatenate(s.v), np.concatenate(s.a), np.concatenate(s.i), cell, GX0, GN0, zf, Q, up)
+        V, A, I = conform(np.concatenate(s.v), np.concatenate(s.a), np.concatenate(s.i), cell, GX0, GN0, zf, Q, up, fine=FINE if cell == CELL else None)
         s.v, s.a, s.i, s.n = [V], [A], [I], len(V); return s
     def take(s, o):
         if o.n: s.add(np.concatenate(o.v), np.concatenate(o.a), np.concatenate(o.i))
@@ -473,6 +501,8 @@ def drape(mesh, g, cells, ctree, mat, hf, rnd=0, parts=None):
         if not len(hit): continue
         shapely.prepare(p)
         full = shapely.contains_properly(p, cells[hit])
+        if FINE is not None and parts is not None and len(hit):   # a whole cell of finer ground is laid, and so cut, like a part of one
+            b = shapely.bounds(cells[hit]); full &= ~((b[:, 2] - b[:, 0] < CELL + 1) & (FINE.cells(np.floor((b[:, 0] + b[:, 2]) / 2 / CELL - GX0 / CELL), np.floor((b[:, 1] + b[:, 3]) / 2 / CELL - GN0 / CELL)) >= 0))
         for c in hit[full]:
             v = shapely.get_coordinates(cells[c])[:4]; z = hf(v[:, 0], v[:, 1])
             mesh.add(np.column_stack([v, z, np.zeros(4)]), np.tile([mat, 128, 0, rnd], (4, 1)), [0, 1, 2, 0, 2, 3])
@@ -622,6 +652,8 @@ def ground_tile(tx, ty):
             q = shapely.intersection(AREAS[k][0], bx)
             if seen_land is not None and not q.is_empty: q = shapely.intersection(q, seen_land)
             drape(ov_, q, cells, ct, MAT[c], height, rnd=k % 256)
+    for g in STEEP:
+        if g.intersects(bx): drape(ov_, shapely.intersection(g, bx), cells, ct, MAT['seawall'], height)
     rk = [k for k in rd_tree.query(bx.buffer(20), predicate='intersects')]
     surf = sorted([k for k in rk if not ROADS[k][4]], key=lambda k: (-ROADS[k][1], k))
     def pieces(k, whole=False):
@@ -673,12 +705,15 @@ def ground_tile(tx, ty):
         if kd == 'runway':
             for p in clip_lines(g, bx): c = shapely.get_coordinates(p)[:, :2]; ribbon(ov_, c, max(w, 30), MAT['runway'], height(c[:, 0], c[:, 1]), 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
     for k in rl_tree.query(bx, predicate='intersects'):
-        g, kd, br, tn, nm, sv = RAILS[k]
+        g, kd, br, tn, nm, sv = RAILS[k]   # a track in a cutting stops at the foot of the bank under a street
         if br: continue
-        for p in clip_lines(g, bx): c = shapely.get_coordinates(p)[:, :2]; laid(c, 3.0, MAT['rail'], 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), lay=3)
+        for p in clip_lines(g if LIDS is None or kd in ('light_rail', 'tram') else shapely.difference(g, LIDS), bx): c = shapely.get_coordinates(p)[:, :2]; laid(c, 3.0, MAT['rail'], 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), lay=3)
     ov_.lay(CELL, height)
     for a, on, hf, ms in AP:   # each layer a sixteenth of a metre, the least a tile can store, over the last
         for j, m in enumerate(ms): m.lay(CELL, lambda x, n, hf=hf, j=j: hf(x, n, height(x, n)) + j / Q); st.take(m)
+    for q, kd in PORTALS:   # each in the tile its middle is in
+        m = q.mean(0)
+        if x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE: st.add(np.column_stack([q, np.zeros(4)]), np.tile([MAT[{'wall': 'seawall', 'top': 'sidewalk', 'mouth': 'mouth'}[kd]], 128, 0, 0], (4, 1)), [0, 1, 2, 0, 2, 3])
     # elevated structures, assigned to the tile containing their midpoint
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
         for k in tree.query(bx, predicate='intersects'):
@@ -864,6 +899,7 @@ def hit_boxes(v, f, g=12.0):
     new = np.r_[True, (np.diff(c[:, :2], axis=0) != 0).any(1) | (np.diff(c[:, 2]) != 1)]; a = np.where(new)[0]; b = np.r_[a[1:], len(c)] - 1
     lo, hi = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0); r = np.column_stack([c[a, 0], c[a, 1], c[a, 0] + 1, c[a, 1] + 1, c[a, 2], c[b, 2] + 1]) * g
     return np.clip(r, [*lo[:2], *lo[:2], lo[2], lo[2]], [*hi[:2], *hi[:2], hi[2], hi[2]])   # no wider than the model itself
+OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 21 (cities/painted.py)
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
@@ -878,6 +914,33 @@ class BMesh:
         if not s.n: return {}
         i = np.concatenate(s.i).astype('u4'); i = i.astype('u2') if s.n < 65536 else i
         return {pre + 'p': np.concatenate(s.p), pre + 'a': np.concatenate(s.a), pre + 'i': i}
+def stated(k, g, h=None):
+    """Building k's height where the map, or a city's height polygons, give one over the LiDAR's h (None without)."""
+    hgt, fl = rows[k][:2]; fl = None if fl == 1 and rows[k][5] == 'roof' else fl   # one storey says nothing of a roof's height
+    if hgt and hgt > 2 and not (LIDAR_FIRST and h is not None): return float(hgt)
+    cq = CTREE.query(g, predicate='contains')
+    if len(cq): return max(CB[j][1] for j in cq)
+    return by_levels(fl) if fl and (h is None or h < fl * 2.4) else h
+# Roofs without walls (roofs.py): a slab on posts, over what they stand on
+if 'roof' not in L: log('the layers have no roofs: delete osm/layers.pkl to extract them again')
+ROOF = [k for k, r in enumerate(rows) if r[5] == 'roof']; ROOF_TAGS = dict(zip(ROOF, roofs.tags_of(bg[ROOF], L.get('roof', []))))
+SOLID = [k for k, r in enumerate(rows) if r[5] != 'roof' and BAREA[k] >= 12 and not ON_SHIP[k]]
+def solid_top(i):
+    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or C.default_height(BAREA[k])
+    return float(stands_on(c) + min(max([h] + [t for _, _, t in PARTS.get(k, []) if t]), TOP))
+def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
+UNDER_ROOFS = roofs.Levels(height,
+    [(r[0], *(PROF[('t', i)][::2] if r[2] else (None, None)), 3.6, max(1, RAIL_LAYER[i])) for i, r in enumerate(RAILS)],
+    [(ROADS[i][0], *PROF[('r', i)][::2], ROADS[i][3], max(1, ROADS[i][5]), ROADS[i][1] >= 6) for i in BR],
+    [outline(m[3]) for m in L.get('stop', []) if m[0] == 'platform' and m[3] is not None and len(m[3]) > 1 and (m[5].get('railway') == 'platform' or m[5].get('train') == 'yes')],
+    bg[SOLID], solid_top)
+def no_post(q, z, lanes=True):
+    """Where a roof's post may not stand: on a track, on a road (a service lane too, with lanes) unless on a deck over it, or
+    at a building's wall, which holds the roof up instead."""
+    P = shapely.points(q); on_ground = z - height(q[:, 0], q[:, 1]) < 0.5; out = np.zeros(len(q), bool)
+    out[rl_tree.query(P, predicate='dwithin', distance=roofs.TRACK)[0]] = True
+    for i, k in zip(*rd_tree.query(P, predicate='dwithin', distance=20)): out[i] |= on_ground[i] and not ROADS[k][4] and ROADS[k][1] <= 5 + lanes and ROADS[k][0].distance(P[i]) < ROADS[k][3] / 2 + 0.3
+    held = np.zeros(len(q), bool); held[UNDER_ROOFS.bt.query(P, predicate='dwithin', distance=0.8)[0]] = True; return out | held & on_ground
 def extrude(p, z0, z1, below=4.0, floor=False):
     """Walls from z0 - below to z1 and a roof; floor: an underside too, for a part that does not reach the ground."""
     ext = [np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in shapely.geometry.polygon.orient(p).interiors]
@@ -922,6 +985,8 @@ def building_tile(tx, ty):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
+    def hit(v, f):   # the last record is clicked by these faces
+        hb = hit_boxes(v, f); hits.append(np.column_stack([np.full(len(hb), len(info) - 1), (hb[:, 0] - ox) * 4, (hb[:, 1] - on) * 4, (hb[:, 2] - ox) * 4, (hb[:, 3] - on) * 4, hb[:, 4] * 4, hb[:, 5] * 4]))
     # official model first
     for e in I3S.get((tx, ty), []):
         nm, ty_, v, f = e[:4]
@@ -946,7 +1011,7 @@ def building_tile(tx, ty):
         B.add(v2, base, STY[sty], r, f, topw, ox, on, tint); nm = '' if nm in DEF_NAME else nm
         rec(wlo[0], wlo[1], whi[0], whi[1], float(wlo[2]), float(whi[2]), '' if nm.isupper() and len(nm) < 3 else nm.replace('-', ' ') if struct_ else nm)
         if len(e) > 4:   # a hand-built model is clicked by its shape (hit_boxes): the record's row, then a box
-            hb = hit_boxes(v, f); hits.append(np.column_stack([np.full(len(hb), len(info) - 1), (hb[:, 0] - ox) * 4, (hb[:, 1] - on) * 4, (hb[:, 2] - ox) * 4, (hb[:, 3] - on) * 4, hb[:, 4] * 4, hb[:, 5] * 4]))
+            hit(v, f)
         if struct_:
             # every level keeps the model's own form; a painted one's middle and far tiles take its coarser forms (lod.py)
             lv = e[7] if len(e) > 7 else {}; md, fr = lv.get('mid', (v2, f)), lv.get('far', (v2, f))
@@ -979,18 +1044,14 @@ def building_tile(tx, ty):
             if len(cell) >= 2:
                 p30, p60, p92 = np.percentile(cell, [30, 60, 92]); med = cell[cell > 2.0]
                 if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
-            if hgt and hgt > 2 and not (LIDAR_FIRST and h is not None): h = float(hgt)
-            else:
-                cq = CTREE.query(g, predicate='contains')
-                if len(cq): h = max(CB[j][1] for j in cq)
-                elif fl and (h is None or h < fl * 2.4): h = by_levels(fl)
-            if h is None: h = C.default_height(BAREA[k]); est = True
+            h = stated(k, g, h); is_roof = cls == 'roof'
+            if h is None: h = (roofs.height if is_roof else C.default_height)(BAREA[k]); est = True
             h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g)); hs, sa = h, None
             pp = PARTS.get(k)
             if pp:
                 # every part stands on the outline's lowest ground; one with neither height nor levels takes the outline's height.
                 # The building takes one style, from its tallest part.
-                c = shapely.get_coordinates(g); zg = float(height(c[:, 0], c[:, 1]).min())
+                c = shapely.get_coordinates(g); zg = stands_on(c)
                 pp = [(q, lo, min(hi if hi is not None else h, TOP)) for q, lo, hi in pp]; hs, sa = max([h] + [hi for _, _, hi in pp]), BAREA[k]
                 lm = landmark(name); sty = STY[lm[0]] if lm else STY[style(hood_at(x, n), hs, sa, cls or '', sub or '', r)]; tint = lm[1] if lm else 0
                 if all(hi - lo < 0.5 for _, lo, hi in pp): pp = []   # no part can be raised: the outline stands as it is
@@ -1006,8 +1067,19 @@ def building_tile(tx, ty):
                 if gr:
                     rest = (g if g.is_valid else g.buffer(0)).difference(shapely.union_all(gr)).buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
                     parts_ = [p for p in polys(rest) if p.area >= 12]
+            if is_roof:
+                lv = UNDER_ROOFS.of(g, roofs.layer(ROOF_TAGS[k])); top = min(lv.top(h, BAREA[k], not est), lv.low + TOP); under = top - roofs.thick(BAREA[k]); sty = STY['industrial']
+                if minh and top - 3 < lv.low + minh < under: under = lv.low + minh
+                for p in parts_:
+                    ps = p.simplify(0.35); ps = ps if ps.geom_type == 'Polygon' and ps.is_valid else p; z0 = lv.low
+                    v, t = extrude(ps, under, top, 0); q = roofs.posts(ps, lambda q, lanes: no_post(q, lv.at(q), lanes))
+                    rec(*p.bounds, z0, top, roofs.called(name, ROOF_TAGS[k], lv.platform))   # clicked by the slab, not the air under it
+                    hit(v, t)
+                    if len(q): v1, t1 = roofs.shafts(q, lv.at(q) - 0.3, under, 0.3 if BAREA[k] < 300 else 0.4); t = np.concatenate([t, t1 + len(v)]); v = np.concatenate([v, v1])
+                    B.add(v, z0, sty, r, t, top, ox, on, OPEN_ROOF); emit_mid(p, z0, top, sty, r, OPEN_ROOF, under)   # far off, the slab alone
+                continue
             for p in parts_:
-                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n), hs, sa or area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
+                c = shapely.get_coordinates(p); z0 = stands_on(c); area = p.area; sty = STY[style(hood_at(x, n), hs, sa or area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
                 if lm: sty = STY[lm[0]]
                 if o is None: continue
                 rec(*p.bounds, z0, z0 + h, name or '')
@@ -1149,6 +1221,7 @@ if __name__ == '__main__':
     pickle.dump([p for p, lvl, tidal, n in W_ITEMS if tidal], open(GEO + '/tidal.pkl', 'wb'), protocol=5)   # sea, for shore.py
     HG16 = np.round(HG * Q).astype('<i2')
     open(f'{OUT}/height.bin.gz', 'wb').write(gzip.compress(HG16.tobytes(), 6))
+    if FINE is not None: cuttings.write(f'{OUT}/cuts.bin.gz', FINE, Q)
     places = [dict(n=n, k=k, x=round(x), y=round(y)) for x, y, k, n, pop in L['place'] if k in ('city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet', 'quarter', 'island', 'islet', 'locality', 'square')]
     islands = []
     poi = [dict(n=n, k=f'{k}={v}', x=round(x), y=round(y), a=round(a), w=1 if wd else 0) for x, y, k, v, n, wd, a, oid in L['poi'] if X0 < x < X1 and N0 < y < N1]
@@ -1161,7 +1234,7 @@ if __name__ == '__main__':
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **({'cuts': len(FINE.z)} if FINE is not None else {}), **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})
