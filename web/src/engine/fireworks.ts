@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { U } from './env.ts';
 import type { Engine } from './engine.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
-import type { City } from '../../../shared/city.ts';
+import { SIGN_VERT, along, lights, type Bridge } from './span.ts';
 
 /** Shells in the air at once, and stars to a shell. */
 export const SHELLS = 40, STARS = 190;
@@ -51,11 +51,6 @@ export class Show {
 }
 
 // ------------------------------------------------------------ the bridge
-export type Bridge = NonNullable<NonNullable<City['fireworks']>['bridge']>;
-/** A point of the bridge in the city's frame: `s` metres along it from the crown, `t` across it (to the right of its bearing), `y` above the sea. */
-export function along(b: Bridge, s: number, t: number, y: number): [number, number, number] {
-  const a = (b.bearing * Math.PI) / 180, e = Math.sin(a), n = Math.cos(a); return [toX(b.lon) + e * s + n * t, y, toZ(b.lat) - n * s + e * t];
-}
 /** Where the fountains stand: along the top chord of both trusses, over the middle three quarters where it is one parabola. The
  *  fourth number is how far from the crown each is, 0 to 1. */
 export function fountains(b: Bridge, n = 6): [number, number, number, number][] {
@@ -139,10 +134,6 @@ void main(){ vU=position.xy*2.; vC=vec3(0.); vFlash=0.; gl_Position=vec4(2.,2.,2
   float px=uPx*distance(cameraPosition,p), true_=mix(.9,3.4,sqrt(k)), W=max(true_,px*.75), L=W+mix(5.,2.5,k);
   vec3 col=mix(mix(vec3(1.,.86,.5),vec3(1.,.42,.08),smoothstep(0.,.35,k)),vec3(.75,.09,.02),smoothstep(.4,1.,k)); vC=col*1.15*pow(1.-k,1.2)*(true_/W);
   gl_Position=projectionMatrix*viewMatrix*vec4(p+a*position.y*2.*L+x*position.x*2.*W,1.); }`;
-const SIGN_VERT = /* glsl */ `attribute vec3 spot; attribute float n; uniform float uT,uLit,uPx,uLevel; varying vec2 vU; varying vec3 vC; varying float vFlash;
-void main(){ vU=position.xy*2.; vFlash=1.; vC=vec3(0.); gl_Position=vec4(2.,2.,2.,1.); if(spot.y<uLevel) return; vec3 z=normalize(cameraPosition-spot), x=normalize(cross(vec3(0.,1.,0.),z)), y=cross(z,x); float W=max(1.5,uPx*distance(cameraPosition,spot)*1.6);
-  vC=vec3(1.,.93,.78)*3.4*uLit*(.9+.1*sin(uT*2.+n*.4)); gl_Position=projectionMatrix*viewMatrix*vec4(spot+(x*position.x+y*position.y)*2.*W,1.); }`;
-
 const VERT = /* glsl */ `
 #define STARS ${STARS}
 uniform vec4 uP[${SHELLS}],uQ[${SHELLS}],uC[${SHELLS}]; uniform float uPx,uLevel,uFogDen,uFocusDist,uHaze; varying vec2 vU; varying vec3 vC; varying float vFlash;
@@ -176,17 +167,6 @@ void main(){
   lum*=sqrt(wide/W)*exp(-max(0.,D-uFocusDist*.8)*uFogDen)*(1.-uHaze*.7); vC=col*lum;
   gl_Position=projectionMatrix*viewMatrix*vec4(mix(b,a,position.y+.5)+dir*position.y*2.*W+side*position.x*2.*W,1.);
 }`;
-const FRAG = /* glsl */ `varying vec2 vU; varying vec3 vC; varying float vFlash;
-void main(){ float e=vFlash>.5?pow(max(1.-length(vU),0.),2.):(1.-vU.x*vU.x)*smoothstep(-1.,.8,vU.y)*smoothstep(1.,.8,vU.y); gl_FragColor=vec4(vC*max(e,0.),max(e,0.)); }`;
-
-/** A quad drawn `n` times, adding its light to what is behind it. */
-function lights(en: Engine, n: number, vertexShader: string, uniforms: Record<string, THREE.IUniform>, attrs: Record<string, [Float32Array, number]> = {}) {
-  const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = n;
-  for (const [k, [a, size]] of Object.entries(attrs)) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, size));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms, vertexShader, fragmentShader: FRAG }));
-  m.frustumCulled = false; m.renderOrder = 65; m.visible = false; en.scene.add(m); en.glows.push(m); return m;
-}
-
 export class Fireworks {
   on = false; show: Show; private shells: THREE.Mesh; private bridge: { flames: THREE.Mesh; curtain: THREE.Mesh; comets: THREE.Mesh; smoke: THREE.Mesh; sign: THREE.Mesh } | null = null;
   private u = { uP: { value: [] as THREE.Vector4[] }, uQ: { value: [] as THREE.Vector4[] }, uC: { value: [] as THREE.Vector4[] } };
@@ -195,7 +175,7 @@ export class Fireworks {
   constructor(en: Engine, sites: Site[], bridge?: Bridge) {
     this.show = new Show(sites); for (const a of Object.values(this.u)) for (let i = 0; i < SHELLS; i++) a.value.push(new THREE.Vector4(0, 0, 0, -1));
     this.shells = lights(en, SHELLS * STARS, VERT, { uPx: U.uPx, uLevel: U.uLevel, uFogDen: U.uFogDen, uFocusDist: U.uFocusDist, uHaze: U.uHaze, ...this.u }); if (!bridge) return;
-    const a = (bridge.bearing * Math.PI) / 180; this.b.uAlong.value.set(Math.sin(a), -Math.cos(a)); if (bridge.pylons) U.uGala.value.set(Math.cos(a), Math.sin(a), Math.cos(a) * toX(bridge.lon) + Math.sin(a) * toZ(bridge.lat), 0);
+    const a = (bridge.bearing * Math.PI) / 180; this.b.uAlong.value.set(Math.sin(a), -Math.cos(a));
     const piece = (at: number[][], each: number, shader: string) => { const P = at.flatMap((p) => Array.from({ length: each }, () => p)); return lights(en, P.length, shader, this.b, { spot: [new Float32Array(P.flat()), at[0].length], n: [Float32Array.from(P, (_, i) => i), 1] }); };
     const F = fountains(bridge); this.bridge = { flames: piece(F, TONGUES, FLAME_VERT), curtain: piece(curtain(bridge), SPARKS, CURTAIN_VERT), comets: piece(comets(bridge), TAIL, COMET_VERT), smoke: piece(Array.from({ length: PUFFS }, (_, i) => F[(i * 7) % F.length]), 1, SMOKE_VERT), sign: piece(sign(bridge), 1, SIGN_VERT) };
   }

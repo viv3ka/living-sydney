@@ -114,11 +114,13 @@ void main(){
   if(tint==10){ alb=vec3(.91,.90,.85)*(.97+.05*noise(vP.xz*.6+vP.y*.3)); spec=.25; ao=1.; emit=vec3(1.,.95,.86)*uLamps*.3; }
   if(tint==11){ alb=up>.93?vec3(.74,.66,.58):vec3(.62,.50,.42)*(.95+.06*noise(vP.xz*.4+vP.y)); emit=vec3(1.,.8,.55)*uLamps*(up>.93?.06:.02); }
   if(tint==12){ alb=vec3(.10,.08,.07); spec=.45; emit=vec3(1.,.74,.44)*uLamps*.5; }
-  if(tint==13){ alb=vec3(.34,.36,.39); spec=.06; emit=vec3(0.); }
-  if(tint==14){ alb=vec3(.71,.66,.56)*(.95+.07*noise(vP.xz*.3+vP.y*.25)); emit=vec3(1.,.86,.64)*uLamps*.2*smoothstep(20.,80.,vH);
-    ${'' /* for the fireworks, gold on the harbour side of the bridge and red behind, from lamps at the foot and more at the deck */}
-    if(uGala.w>0.){ float lamp=max(1.-smoothstep(6.,52.,vH)*.82,smoothstep(51.,57.,vH)*(1.-smoothstep(58.,92.,vH)*.72))*(.5+.5*abs(dot(N.xz,uGala.xy)))*(.75+.5*noise(vP.xz*.021+vP.y*.013)), red=step(dot(vW.xz,uGala.xy),uGala.z);
-      vec3 gold=vec3(1.,.40,.035), hue=mix(gold,mix(gold,vec3(1.,.07,.025),smoothstep(34.,58.,vH)),red); emit=mix(emit,alb*hue*lamp*(up>.93?.06:.46)*uLamps,uGala.w); } }
+  if(tint==13){ alb=vec3(.34,.36,.39); spec=.06;
+    ${'' /* the arch is lit cool white from the deck: its undersides most, the lower chord more than the top; the legs below the deck get a little */}
+    float arch=smoothstep(54.,60.,vH)*(1.15-.55*smoothstep(58.,134.,vH)), legs=.35*(1.-smoothstep(44.,48.,vH))*smoothstep(6.,30.,vH); emit=vec3(.70,.85,1.)*uLamps*(arch+legs)*(N.y<-.3?.40:up>.6?.05:.145); }
+  if(tint==14){ alb=vec3(.71,.66,.56)*(.95+.07*noise(vP.xz*.3+vP.y*.25)); 
+    ${'' /* amber by night, from lamps at the foot and more at the deck; for the fireworks those behind the harbour side go red */}
+    float lamp=max(1.-smoothstep(6.,52.,vH)*.82,smoothstep(51.,57.,vH)*(1.-smoothstep(58.,92.,vH)*.72))*(.5+.5*abs(dot(N.xz,uGala.xy)))*(.75+.5*noise(vP.xz*.021+vP.y*.013)), red=uGala.w*step(dot(vW.xz,uGala.xy),uGala.z)*smoothstep(34.,58.,vH);
+    emit=alb*mix(vec3(1.,.40,.035),vec3(1.,.07,.025),red)*lamp*(up>.93?.06:.46)*uLamps; }
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   ${'' /* no wall in a lit city is black: dark glass and dark brick give back the glow of the streets and the sky */}

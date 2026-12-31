@@ -8,7 +8,8 @@ import { treeUniforms } from './engine/trees.ts';
 import { applySky, phenology, season as citySeason } from './engine/sky.ts';
 import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
-import { askedRise } from './engine/flood-look.ts';
+import { askedRise, type FloodLook } from './engine/flood-look.ts';
+import { readView, spent, viewUrl, type Flag, type View } from './ui/share.ts';
 import { Cars } from './engine/cars.ts';
 import type { Seats } from './engine/seats.ts';
 import { Pools } from './engine/pools.ts';
@@ -16,7 +17,7 @@ import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { faintMat, ghostMat, vehicleDepth, vehicleMat } from './live/models.ts';
 import { World } from './live/world.ts';
-import { layer, layerOfEntity } from './live/layers.ts';
+import { LAYERS, STARTS, layer, layerOfEntity } from './live/layers.ts';
 import { offerPeopleLayers } from './live/people-layers.ts';
 import type { People } from './engine/people.ts';
 import { App, type Poi } from './ui/app.ts';
@@ -24,7 +25,7 @@ import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import { CITY, SOUTHERN } from '../../shared/city.ts';
-import { fTime, hourIn } from './ui/dom.ts';
+import { fTime, fWhen, hourIn } from './ui/dom.ts';
 import { OPENING, boot, canvas, en, hash, landing, pref, prog, sess, sound } from './main.ts';
 
 try { await landing; } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
@@ -42,7 +43,7 @@ const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), 
 // neighbourhood outline
 const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9c98c, transparent: true, opacity: 0.9, depthTest: false })); hoodLine.renderOrder = 46; hoodLine.frustumCulled = false; hoodLine.visible = false; en.scene.add(hoodLine);
 const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if (!r) return; const P: number[] = []; for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), sea: (open) => void showSea(open) }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), sea: (open) => void showSea(open), link: () => link() }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 // benches, café tables and the people at them, in a city baked with them (engine/seats.ts)
 let seats: Seats | null = null, outside: any = null;
 if (en.city.meta.seats) void import('./engine/seats.ts').then((m) => m.loadSeats(en.city, CITY.timeZone)).then((s) => { if (s) { seats = s; en.scene.add(s.group); (window as any).lb.seats = s; } }).catch((e) => console.warn('seats', e));
@@ -79,7 +80,7 @@ const MID: Record<string, number> = { spring: 3, summer: 6, autumn: 9, winter: 0
 let typical = 0.5; const TRAFFIC = [0.10, 0.06, 0.05, 0.05, 0.08, 0.2, 0.46, 0.78, 0.84, 0.66, 0.58, 0.6, 0.64, 0.64, 0.7, 0.8, 0.9, 0.92, 0.76, 0.58, 0.46, 0.38, 0.28, 0.18];
 let flood: import('./engine/flood.ts').Flood | null = null; // the sea risen over the city, once asked for
 let skyT = 0; function sky(dt: number) {
-  const w: any = { ...(clock.weather() ?? {}), ...(clock.preview ? PREV[clock.preview] : {}) }, f: any = clock.env('forecast'), t = clock.lightTime(), k = 1 - Math.exp(-dt * 1.2); outside = w; const sd = clock.seasonAt ?? (SPECIES.own && clock.preview && clock.preview in MID ? previewDate(clock.preview, t) : t), ph = SPECIES.own ? citySeason(sd) : phenology(sd); SPECIES.update(sd); const recent = (f?.historyDays ?? []).slice(-5).reduce((s: number, d: any) => s + (d.snowMm ?? d.snow ?? 0), 0); const depth = w.snowDepthM ?? 0, snowing = (w.snowMmH ?? 0) > 0 || w.wx === 'snow'; let snow = clock.preview && clock.preview !== 'snow' ? 0 : Math.max(S(0.0, 0.07, depth), snowing && (w.tempC ?? 5) < 1 ? 0.35 : 0, depth > 0 ? Math.min(0.5, recent / 80) : 0); const pr = w.precipMmH ?? 0, wet = snowing ? 0.25 : Math.min(1, pr > 0 ? 0.55 + pr * 0.15 : w.wx === 'rain' || w.wx === 'thunder' ? 0.5 : 0);
+  const w: any = { ...(clock.sharedWx ?? clock.weather() ?? {}), ...(clock.preview ? PREV[clock.preview] : {}) }, f: any = clock.env('forecast'), t = clock.lightTime(), k = 1 - Math.exp(-dt * 1.2); outside = w; const sd = clock.seasonAt ?? (SPECIES.own && clock.preview && clock.preview in MID ? previewDate(clock.preview, t) : t), ph = SPECIES.own ? citySeason(sd) : phenology(sd); SPECIES.update(sd); const recent = (f?.historyDays ?? []).slice(-5).reduce((s: number, d: any) => s + (d.snowMm ?? d.snow ?? 0), 0); const depth = w.snowDepthM ?? 0, snowing = (w.snowMmH ?? 0) > 0 || w.wx === 'snow'; let snow = clock.preview && clock.preview !== 'snow' ? 0 : Math.max(S(0.0, 0.07, depth), snowing && (w.tempC ?? 5) < 1 ? 0.35 : 0, depth > 0 ? Math.min(0.5, recent / 80) : 0); const pr = w.precipMmH ?? 0, wet = snowing ? 0.25 : Math.min(1, pr > 0 ? 0.55 + pr * 0.15 : w.wx === 'rain' || w.wx === 'thunder' ? 0.5 : 0);
   cur.snow += (snow - cur.snow) * k; cur.wet += (wet - cur.wet) * (wet > cur.wet ? k : k * 0.15); cur.cloud += ((w.cloud ?? 0.3) - cur.cloud) * k; cur.vis += ((w.visibilityM ?? 16000) - cur.vis) * k; const season = SPECIES.own ? ph : clock.preview === 'spring' ? { leaf: 0.7, autumn: 0, spring: 1, grass: 0.9 } : clock.preview === 'summer' ? { leaf: 1, autumn: 0, spring: 0, grass: 1 } : clock.preview === 'autumn' ? { leaf: 0.95, autumn: 1, spring: 0, grass: 0.8 } : clock.preview === 'snow' ? { leaf: 0, autumn: 1, spring: 0, grass: 0.2 } : ph;
   const s = applySky(t, { ...w, cloud: cur.cloud, visibilityM: cur.vis }, { ...season, snow: cur.snow, wet: cur.wet }); en.night = s.night; sun = s.alt; en.soft = 1 - S(-1, 9, s.alt); en.exposure = 1.16 + 0.55 * (1 - S(2, 30, s.alt)) + 0.2 * S(0, -10, s.alt) + 0.3 * S(-6, 1, s.alt) * (1 - S(6, 18, s.alt)); U.uHour.value = hourIn(t); weather.rain = snowing ? 0 : Math.min(1, pr > 0 ? 0.25 + pr * 0.11 : w.wx === 'rain' || w.wx === 'thunder' ? 0.22 : 0); weather.snow = snowing ? Math.min(1, 0.25 + (w.snowMmH ?? 0.5) * 0.2) : 0; const lt: any = clock.env('lightning'); weather.lightning = clock.preview ? 0 : w.wx === 'thunder' || lt?.active ? 1 : 0; const tide: any = clock.env('tide'); U.uTide.value += ((tide?.levelMsl ?? 0) - U.uTide.value) * k; U.uLevel.value = U.uTide.value; const sea: any = clock.env('sea'); if (sea?.waveM != null && !clock.preview) U.uWave.value = Math.min(1, U.uWave.value * 0.5 + sea.waveM * 0.2);
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
@@ -92,6 +93,8 @@ function celebrate(dt: number) {
   if (!clock.fireworks || lighting || !CITY.fireworks) return; lighting = true;
   void import('./engine/fireworks.ts').then(({ Fireworks }) => { fireworks = new Fireworks(en, CITY.fireworks!.sites.map((s) => ({ x: toX(s.lon), y: s.up ?? 0, z: toZ(s.lat) })), CITY.fireworks!.bridge); (window as any).lb.fireworks = fireworks; }).catch((e) => { console.warn('fireworks', e); clock.setFireworks(false, true); setTimeout(() => { lighting = false; }, 5000); });
 }
+// the lamps along a great bridge's deck (engine/span.ts), in a city that has one
+if (CITY.fireworks?.bridge) void import('./engine/span.ts').then(({ lightSpan }) => { en.onFrame.push(lightSpan(en, CITY.fireworks!.bridge!)); }).catch((e) => console.warn('bridge lamps', e));
 // birds calling from the trees near the view (live/birdsong.ts), loaded once a view first comes close; `sun` is the sky's own
 let sun = 0, birdsong: import('./live/birdsong.ts').Birdsong | null = null, singing = false; app.birdsong = { get on() { return pref('birdsong', true); }, set on(v: boolean) { try { localStorage.setItem('lb.birdsong', JSON.stringify(v)); } catch { /* ignore */ } v ? sound.wake() : sound.settle(); } };
 function sing() {
@@ -127,11 +130,11 @@ if (!EARLY) en.start(); (window as any).lb = { e: en, U, live, fleet, world, app
 if (new URLSearchParams(location.search).has('cars')) void import('./ui/car-fit.ts').then(({ openCarFit }) => openCarFit(en, cars, clock)).catch((e) => console.warn('car configurator:', e));
 // the risen sea and its panel (docs/FLOOD_PLAN.md), loaded when first asked for: by the button in the bar, or by the address, where
 // ?sea=20 is 20 m up and ?sea alone all the polar ice. The sea stays where it was put when the panel is closed.
-const rise = askedRise(location.search); let seaPanel: Promise<HTMLElement> | null = null;
+const shared = BENCH ? null : readView(location.search), rise = askedRise(location.search); let seaPanel: Promise<HTMLElement> | null = null, seaSaved: FloodLook | null = null;
 function loadSea(to: number) {
   const b = document.getElementById('b-sea'); b?.classList.add('busy');
   return Promise.all([import('./engine/flood.ts'), import('./ui/flood-fit.ts')]).then(([F, P]) => {
-    const f = new F.Flood(en), up = (v: number) => { b?.classList.toggle('act', v > 0); b?.setAttribute('aria-pressed', String(v > 0)); }; f.goal = to; const p = P.openFloodFit(en, f, clock, { up, close: () => app.close() });
+    const f = new F.Flood(en), up = (v: number) => { b?.classList.toggle('act', v > 0); b?.setAttribute('aria-pressed', String(v > 0)); }; f.goal = to; seaSaved = F.SAVED; const p = P.openFloodFit(en, f, clock, { up, close: () => app.close(), look: shared?.look });
     p.hidden = true; document.body.append(p); en.post.flood = f; flood = f; (window as any).lb.flood = f; return p;
   }).finally(() => b?.classList.remove('busy'));
 }
@@ -140,7 +143,30 @@ async function showSea(open: boolean) {
   seaOpen = open; if (!open && !seaPanel) return;
   try { const p = await (seaPanel ??= loadSea(rise ?? 65)); p.hidden = !seaOpen; } catch (e) { console.warn('sea level:', e); seaPanel = null; if (seaOpen) { app.close(); app.say('Sea level could not be loaded just now'); } }
 }
-if (rise !== null) app.toggle('sea');
+if (shared) followLink(shared); else if (rise !== null) app.toggle('sea');
+/** A link to the view as it stands (ui/share.ts), and when it opens at, in words. */
+function link() {
+  const p = en.rig.pose, at = clock.isLive ? undefined : clock.now(), light = clock.lightOffset != null ? clock.lightTime() : undefined, flags: Flag[] = [];
+  if (fleet.xray) flags.push('underground'); if (!labels.on) flags.push('nonames'); if (!fleet.trails) flags.push('notrails'); if (U.uPlain.value) flags.push('plain'); if (!en.post.dof) flags.push('nofocus');
+  const sea = flood && flood.goal > 0 ? flood : null, own = sea ? Object.entries(sea.look).filter(([k, v]) => v !== seaSaved?.[k as keyof FloodLook]) : [];
+  const v: View = { cam: { x: p.x, z: p.z, dist: p.dist, az: p.az, tilt: p.tilt }, light, at, speed: clock.speed, paused: clock.paused, wx: clock.sharedWx ?? clock.weather() ?? undefined, preview: clock.preview ?? undefined, fireworks: clock.fireworks, sea: sea?.goal, look: own.length ? Object.fromEntries(own) : undefined, layers: Object.fromEntries(LAYERS.filter((l) => l.on !== STARTS[l.id]).map((l) => [l.id, l.on])), flags };
+  return { url: viewUrl(location.origin + location.pathname, v), when: at !== undefined ? `at ${fWhen(at)}` : light !== undefined ? `in the light of ${fWhen(light)}` : 'in real time' };
+}
+/** Put on screen what a shared link asks for; the camera is there already (main.ts). None of it is kept as the reader's own choice. */
+function followLink(v: NonNullable<typeof shared>) {
+  for (const l of LAYERS) l.on = v.layers?.[l.id] ?? STARTS[l.id]; world.invalidate(); radar();
+  const f = new Set(v.flags); fleet.xray = f.has('underground') ? 1 : 0; labels.on = !f.has('nonames'); fleet.trails = !f.has('notrails'); app.plain = f.has('plain'); U.uPlain.value = app.plain ? 1 : 0; en.post.dof = f.has('nofocus') ? 0 : 1;
+  clock.preview = v.preview ?? null; if (v.sea) (seaPanel = loadSea(v.sea)).catch((e) => { console.warn('sea level:', e); seaPanel = null; });
+  if (v.light !== undefined) clock.lightOf(v.light, v.wx ?? null); else clock.fire();
+  // a moment played back, while the recording has it; after that its light and weather, over the city as it is now
+  if (v.at !== undefined) void clock.has(v.at).then(async (kept) => {
+    if (kept) { clock.sharedWx = null; clock.speed = v.speed ?? 1; clock.paused = !!v.paused; await clock.seek(v.at!); return; }
+    if (v.light === undefined) clock.lightOf(v.at!, v.wx ?? null); app.say(`${fWhen(v.at!)} is no longer recorded: this is its light, over the city now`, 7000);
+  });
+  // in the reader's own day fireworks bring the dark with them, as the switch does; whether it is dark is known once a sky has been drawn
+  if (v.fireworks && CITY.fireworks) { let done = false; en.onFrame.push(() => { if (done) return; done = true; clock.setFireworks(true, v.light !== undefined || v.at !== undefined || en.night > 0.6); }); }
+  history.replaceState(null, '', location.pathname + spent(location.search) + location.hash);
+}
 // volumetric clouds (docs/VOLUMETRIC_CLOUDS_PLAN.md), loaded only when asked for: 'flat' (the default) draws the clouds as
 // before; 'shadows' lays Cloud Lab's deck over the city, shades the city by it and draws the flat clouds from it; 'volumetric'
 // also marches it live, an experiment. ?clouds= overrides the stored preference (lb.clouds). Stills: lb.clouds.still = samples.

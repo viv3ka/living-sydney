@@ -100,7 +100,7 @@ export interface City {
    *  top, a curtain of sparks falling from its deck and a peace sign hung under its crown: the middle of its span, the bearing it runs along, and in metres its `span`, how
    *  high its `crown` stands, how far its top chord would `fall` from there to the ends, the crown's `under` side, its `deck`, and
    *  the `gap` between its two trusses, the deck's `width`; `pylons`, if it has them, stand `from` metres either
-   *  way along it, `gap` apart across it and `top` high, and are lit gold and red. `view` is where to watch from; unset, the opening view. */
+   *  way along it, `gap` apart across it and `top` high, and are lit amber by night, those on the far side red for the show. `view` is where to watch from; unset, the opening view. */
   fireworks?: { sites: (LatLon & { up?: number })[]; bridge?: LatLon & { bearing: number; span: number; crown: number; fall: number; under: number; deck: number; gap: number; width: number; pylons?: { from: number; top: number; gap: number } }; view?: Omit<CityView, 'name'> };
   /** Rivers of still, silty water: brown looked down on, the sky's colour looked along, with stones in the upper shallows; drawn apart from the bay's blue-green (web/src/engine/water.ts).
    *  `line` runs [lon, lat] from the mouth upstream (OpenStreetMap's, thinned to 12 m); `widths` gives [metres from the mouth, width],

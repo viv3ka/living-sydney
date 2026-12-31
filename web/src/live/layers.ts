@@ -59,6 +59,7 @@ for (const l of LAYERS) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.g
 const choose = (ls: Layer[] | undefined, src: string) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)));
 export const layerOfEntity = (e: Entity) => choose(eMap.get(e.kind), e.source);
 export const layerOfEvent = (e: CityEvent) => choose(vMap.get(e.kind), e.source);
+/** how each layer starts, before anyone's own choices */ export const STARTS: Record<string, boolean> = Object.fromEntries(LAYERS.map((l) => [l.id, l.on]));
 const KEY = 'lb.layers';
 try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); for (const l of LAYERS) if (l.id in s) l.on = !!s[l.id]; } catch { /* private mode */ }
 export const layer = (id: string) => LAYERS.find((l) => l.id === id)!;
