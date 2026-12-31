@@ -77,6 +77,9 @@ export interface City {
   /** Swimming pools and ocean baths drawn whole (web/src/engine/pools.ts): the ground cut away round them and water with a
    *  floor under it. Outlines are OpenStreetMap's ways; levels, depths and floors are estimated from photographs. */
   pools?: PoolSite[];
+  /** Stretches of the map's edge where low ground runs on, off the map, down to the sea: a rising sea comes in over them
+   *  (web/src/engine/reach.ts). `from` and `to` are longitudes on the north and south edges, latitudes on the east and west. */
+  seaBeyond?: { edge: 'north' | 'south' | 'east' | 'west'; from: number; to: number; sea: string }[];
   /** Where the city's form comes from, as one clause for the About panel. */
   form?: string;
   /** This city's own code repository; the About panel links it and its issues when set. */

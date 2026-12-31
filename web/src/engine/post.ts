@@ -249,7 +249,7 @@ export class Post {
   drop(what: 'COLOR_ATTACHMENT0' | 'DEPTH_ATTACHMENT') { const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; /** how much stronger the selected thing's colour is drawn */ vivid?: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
     if (this.clouds && this.rt.texture.format === THREE.RGBFormat) this.size(this.w, this.h, this.ow, this.oh); /* clouds came on after the targets were made */
-    const r = this.r; r.setRenderTarget(this.rt); r.clear(); const wet = this.flood?.on ? this.flood.draw(r, scene, cam, this.rt) : null, pic = wet ?? this.rt; if (!wet) r.render(scene, cam); const D = this.rt.depthTexture;
+    const r = this.r; r.setRenderTarget(this.rt); r.clear(); const wet = this.flood?.on ? this.flood.draw(r, scene, cam, this.rt) : null, pic = wet ?? this.rt; if (!wet) r.render(scene, cam); const D = pic.depthTexture;
     let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, pic); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
     const selOn = this.sel > 0 && !!o.mask; if (selOn) this.drawSel(cam, o.mask!); else if (this.selOn) this.dropSel(); this.selOn = selOn;
     if (this.aoOn) {

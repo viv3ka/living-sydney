@@ -2,13 +2,14 @@
 
 /**
  * For each cell of a grid of heights, the lowest level at which the sea, coming in from the cells marked in `sea`, stands on it: its own
- * height, or that of the lowest way there where that is higher. A cell is reached from any of the eight about it. Worked out in steps of
+ * height, or that of the lowest way there where that is higher. A cell marked 2 is on the map's edge with the sea beyond it: the sea
+ * comes in there as soon as it is as high as that ground. A cell is reached from any of the eight about it. Worked out in steps of
  * 1/16 m, the heights' own, up to `most` metres; a cell the sea does not reach by then has Infinity.
  */
 export function reach(H: Float32Array, sea: Uint8Array, w: number, h: number, most: number): Float32Array {
   const out = new Float32Array(w * h).fill(Infinity), top = Math.ceil(most * 16), heads = new Int32Array(top + 1).fill(-1), next = new Int32Array(w * h).fill(-1), level = (v: number) => Math.max(0, Math.ceil(v * 16));
   // cells waiting at each level, as linked lists: a cell waits once, at the level it is first come to from
-  for (let i = 0; i < out.length; i++) if (sea[i]) { out[i] = 0; next[i] = heads[0]; heads[0] = i; }
+  for (let i = 0; i < out.length; i++) if (sea[i]) { const k = sea[i] === 2 ? level(H[i]) : 0; if (k > top) continue; out[i] = k / 16; next[i] = heads[k]; heads[k] = i; }
   for (let l = 0; l <= top; l++) while (heads[l] >= 0) {
     const i = heads[l]; heads[l] = next[i]; const x = i % w, y = (i - x) / w;
     for (let b = Math.max(0, y - 1); b <= Math.min(h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w - 1, x + 1); a++) {

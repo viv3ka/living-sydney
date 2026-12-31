@@ -19,7 +19,7 @@ export const SAVED: FloodLook = parseFlood(saved);
 const OVER = 41;
 
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec2 vUv; uniform highp sampler2D tD; uniform sampler2D tC,tDry,uReflTex,uShore; uniform vec4 uShoreBox; uniform mat4 uIP,uCW; uniform vec3 uEye; uniform vec2 uRes; uniform float uMirrorOn;
+varying vec2 vUv; uniform highp sampler2D tD; uniform sampler2D tC,tDry,uReflTex,uShore; uniform vec4 uShoreBox; uniform mat4 uIP,uCW,uP; uniform vec3 uEye; uniform vec2 uRes; uniform float uMirrorOn;
 uniform vec3 kShallow,kDeep; uniform float kclear,ksolid,kfilm,ktint,kdeepAt,kunder,klights,kcaustics,kbend,kmirror,kwaves,kwaveSize,kglint,kedge,kedgeWidth,kfoam,klines,kstep;
 // what the picture shows at uv: xyz where it is, w how far off; the sky is very far off
 vec4 seen(vec2 uv,out bool none){ float z=texture(tD,uv).r; none=z>=.999999; vec4 p=uIP*vec4(vec3(uv,z)*2.-1.,1.); p.xyz/=p.w; return vec4((uCW*vec4(p.xyz,1.)).xyz,length(p.xyz)); }
@@ -46,8 +46,11 @@ void main(){
   // the waves bend the sight of what is below: look a little aside there, unless what that finds stands above the water or nearer than it
   vec2 uv=vUv+sl*vec2(1.,V.y)*kbend*min(depth0,12.)*.8/(t*uPx*uRes); /* metres aside, as a share of the picture */ if(kbend>0.&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){ bool n2; vec4 a2=seen(uv,n2); if(n2||(a2.y<uLevel&&a2.w>t)){ none=n2; at=a2; cc=texture(tC,uv); } }
   float depth=none?1e3:max(uLevel-at.y,0.), sh=mix(1.,shadowAt(P,vec3(0.,1.,0.)),clamp(dot(uSunCol,vec3(.333))*.75-.1,0.,1.))*cloudShadow(P);
+  float bed0=none?1.:0.;
   // no floor of the harbour is mapped: a plain one stands in, 4 m under today's sea at the shore and falling to 22 m
   if(none&&t<2e5){ float bed=uLevel-uTide+mix(4.,22.,smoothstep(0.,.2,texture(uShore,(P.xz-uShoreBox.xy)/uShoreBox.zw).r)); depth=bed; none=false; at=vec4(P-V*bed/max(V.y,.2),t+bed); at.y=uLevel-bed; cc.rgb=mix(vec3(.17,.16,.11),vec3(.07,.085,.06),noise(at.xz*.004))*(uSunCol*max(uSunDir.y,0.)*.6+uSkyCol); }
+  // open water has nothing in the picture's depth: its surface stands there, for the focus and what is drawn over it
+  if(bed0>0.){ vec4 s=uP*vec4(normalize(q.xyz/q.w)*t,1.); gl_FragDepth=clamp(s.z/s.w*.5+.5,0.,1.); }
   // light goes down steeper than it is looked at, as in real water, so a low view does not turn the water solid
   float vy=sqrt(1.-(1.-V.y*V.y)*.565), m=depth/vy;
   vec3 c=cc.rgb*kunder; float dark=smoothstep(.15,.6,uLamps); c=mix(c,min(c,(uSkyCol+uSunCol*.2)*.5+.01),dark*(1.-klights));
@@ -74,7 +77,7 @@ export class Flood {
   private rt: THREE.WebGLRenderTarget | null = null; private mat: THREE.ShaderMaterial; private quad: THREE.Mesh; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private R: Float32Array | null = null; private cells: Int32Array | null = null; private mask: Uint8Array<ArrayBuffer> | null = null; private maskAt = NaN; private maskT = 0;
   constructor(private en: Engine) {
-    const own: Record<string, { value: any }> = { tC: { value: null }, tD: { value: null }, tDry: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) }, uIP: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uMirrorOn: { value: 1 }, kShallow: { value: new THREE.Color() }, kDeep: { value: new THREE.Color() } };
+    const own: Record<string, { value: any }> = { tC: { value: null }, tD: { value: null }, tDry: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) }, uIP: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uMirrorOn: { value: 1 }, kShallow: { value: new THREE.Color() }, kDeep: { value: new THREE.Color() } };
     own.tDry.value.needsUpdate = true; for (const k of Object.keys(SAVED)) if (k !== 'shallow' && k !== 'deep') own['k' + k] = { value: 0 };
     this.mat = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, ...own }, vertexShader: 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: FRAG, depthFunc: THREE.AlwaysDepth, depthTest: true, depthWrite: true, toneMapped: false });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false; this.scene.add(this.quad); this.apply(SAVED);
@@ -109,7 +112,7 @@ export class Flood {
     const over = this.over(scene), was = over.map((o) => o.layers.mask), eye = cam.layers.mask;
     try {
       for (const o of over) o.layers.mask = 2; r.render(scene, cam);
-      const u = this.mat.uniforms; u.tC.value = from.texture; u.tD.value = from.depthTexture; u.uIP.value.copy(cam.projectionMatrixInverse); u.uCW.value.copy(cam.matrixWorld); u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
+      const u = this.mat.uniforms; u.tC.value = from.texture; u.tD.value = from.depthTexture; u.uIP.value.copy(cam.projectionMatrixInverse); u.uCW.value.copy(cam.matrixWorld); u.uP.value.copy(cam.projectionMatrix); u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
       r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam);
       if (over.length) { cam.layers.mask = 2; r.render(scene, cam); }
     } finally { cam.layers.mask = eye; over.forEach((o, i) => { o.layers.mask = was[i]; }); }

@@ -20,7 +20,7 @@ const PRESETS: Record<string, Partial<FloodLook>> = {
   Chart: { shallow: '#a8d5de', deep: '#12466b', clear: 60, solid: 0.8, film: 0.35, tint: 0.2, deepAt: 65, under: 0.9, caustics: 0, bend: 0, mirror: 0.1, waves: 0.1, glint: 0, edge: 0.9, foam: 0, lines: 0.8 },
   Solid: { shallow: '#4f8f94', deep: '#0b3347', clear: 2, solid: 1, film: 0.9, tint: 0.5, deepAt: 40, under: 1, caustics: 0, bend: 0, mirror: 1, waves: 1, glint: 1, edge: 0.2, foam: 0.3, lines: 0 },
 };
-const MARKS: [number, string][] = [[0, 'The sea as it is today'], [2, 'The top of the likely range on the central NSW coast by 2150, high emissions'], [3, '1.5°C of warming, after 2,000 years'], [6, '2°C, after 2,000 years'], [7, 'All of Greenland’s ice'], [20, '5°C, after 2,000 years'], [65, 'All the ice of Antarctica and Greenland']];
+const MARKS: [number, string][] = [[0, 'The sea as it is today'], [2, CITY.id === 'sydney' ? 'The top of the likely range on the central NSW coast by 2150, high emissions' : ''/* no figure found yet for the other cities' coasts */], [3, '1.5°C of warming, after 2,000 years'], [6, '2°C, after 2,000 years'], [7, 'All of Greenland’s ice'], [20, '5°C, after 2,000 years'], [65, 'All the ice of Antarctica and Greenland']];
 type View = [name: string, lat: number, lon: number, dist: number, az: number, tilt: number];
 const VIEWS: Record<string, View[]> = {
   sydney: [['Opera House', -33.8572, 151.2140, 1500, 200, 24], ['Bridge', -33.8523, 151.2108, 2200, 250, 18], ['City', -33.8680, 151.2085, 3600, 190, 32], ['Airport', -33.9400, 151.1750, 9000, 350, 40], ['Parramatta', -33.8160, 151.0040, 4500, 90, 32], ['Sydney', -33.8500, 151.1000, 62000, 0, 52]],
@@ -49,7 +49,7 @@ export function openFloodFit(en: Engine, flood: Flood, clock: Clock, page: { up:
 
   // ---- the level: kept in the page's address, so that a link carries it
   const address = () => { const u = new URL(location.href); if (flood.goal > 0) u.searchParams.set('sea', String(r2(flood.goal))); else u.searchParams.delete('sea'); history.replaceState(null, '', u); };
-  const level = (v: number) => { flood.goal = v; page.up(v); all(); }, means = h('p', { class: 'hint' }); sync.push(() => { const m = MARKS.find(([v]) => Math.abs(v - flood.goal) < 0.01); means.textContent = m ? m[1] + '.' : flood.goal < 1.2 ? 'Too low to show: the map keeps all its land at least 1.15 m up.' : ''; });
+  const level = (v: number) => { flood.goal = v; page.up(v); all(); }, means = h('p', { class: 'hint' }); sync.push(() => { const m = MARKS.find(([v]) => Math.abs(v - flood.goal) < 0.01); means.textContent = m ? (m[1] ? m[1] + '.' : '') : flood.goal < 1.2 ? 'Too low to show: the map keeps all its land at least 1.15 m up.' : ''; });
   const light = (label: string, v: number | null) => toggle(label, () => clock.lightOffset === v, () => clock.setLight(v)); clock.onChange.push(() => all());
   const views = (VIEWS[CITY.id] ?? []).map(([n, lat, lon, dist, az, tilt]) => btn(n, () => en.rig.flyTo({ x: toX(lon), z: toZ(lat), dist, az, tilt }, 2)));
 
