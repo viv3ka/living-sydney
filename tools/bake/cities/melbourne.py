@@ -91,6 +91,22 @@ DEM = 'https://tiles-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap
 BATHY = ('https://warehouse.ausseabed.gov.au/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage'
          '&coverageId=ausseabed__AusBathyTopo__Australia__Bathymetry__250m_2026_OV&format=image/tiff&subset=Long({w},{e})&subset=Lat({s},{n})')
 Z, ORIGIN, RES0, BLOCK = 14, 20037508.342787, 156543.033928, 8
+# Geoscience Australia's 5 m bare-earth model from laser surveys (Digital Elevation Model of Australia derived from LiDAR 5 Metre
+# Grid, CC BY 4.0), for the railways' cuttings (cuttings.py). Its map service answers requests for a piece of it, though not for its
+# directory. Pieces of 0.04 degrees at the model's own spacing, kept as fine_*.tif.
+GA5 = 'https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer'
+def fetch_fine(path, box):
+    import requests, rasterio
+    D = .04; RX, RY = 5.5063478185957097e-05, 5.16012325277870332e-05; m = 3e-4   # a margin, so that neighbours overlap
+    for j in range(math.floor((box[0] - .005) / D), math.floor((box[2] + .005) / D) + 1):
+        for i in range(math.floor((box[1] - .005) / D), math.floor((box[3] + .005) / D) + 1):
+            f = f'{path}/fine_{i}_{j}.tif'
+            if os.path.exists(f): continue
+            r = requests.get(GA5, headers=UA, timeout=300, params=dict(service='WCS', version='1.0.0', request='GetCoverage', coverage='1', format='GeoTIFF', crs='EPSG:4283',
+                             bbox=f'{i * D - m:.6f},{j * D - m:.6f},{(i + 1) * D + m:.6f},{(j + 1) * D + m:.6f}', width=round((D + 2 * m) / RX), height=round((D + 2 * m) / RY)))
+            r.raise_for_status(); open(f + '.part', 'wb').write(r.content)
+            with rasterio.open(f + '.part') as g: assert g.crs, 'not a georeferenced grid'
+            os.replace(f + '.part', f); print('fine ground', i, j, len(r.content), 'bytes', flush=True)
 def fetch_dtm(path, box):
     import requests, numpy as np, rasterio
     from rasterio.transform import Affine

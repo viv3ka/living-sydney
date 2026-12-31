@@ -82,12 +82,12 @@ describe.runIf(baked)('baked city', () => {
 });
 
 /** Luna Park's entrance in a building tile: how high its pieces stand and how much of it is paint (tints 15 to 17) and lit paint
- *  (16). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
+ *  (16); `other` counts tints the client doesn't know, 19 being an open roof (tools/bake/roofs.py). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
 const lunaPark = (f: string) => {
   const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0) return null;
   const I = s.info as Int16Array, a = s.a as Uint8Array; let lo = Infinity, hi = -Infinity, paint = 0, lit = 0, other = 0;
   for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); }
-  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17) other++; if (a[i] === 16) lit++; }
+  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17 && a[i] !== 19) other++; if (a[i] === 16) lit++; }
   return { rise: hi - lo, paint, lit, other };
 };
 

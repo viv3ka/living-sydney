@@ -36,3 +36,4 @@ elif sys.argv[1] == 'misc':
 elif sys.argv[1] == 'dtm':
     d = sys.argv[2]
     if hasattr(C, 'fetch_dtm'): C.fetch_dtm(d, (S, W, N, E))
+    if os.environ.get('CUTTINGS') == '1' and hasattr(C, 'fetch_fine'): C.fetch_fine(d, (S, W, N, E))   # on trial (cuttings.py)

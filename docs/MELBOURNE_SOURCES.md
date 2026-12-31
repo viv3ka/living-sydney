@@ -224,7 +224,7 @@ New for Melbourne (5):
 | [City of Melbourne 3D point cloud 2018](https://data.melbourne.vic.gov.au/) | City of Melbourne | baked (Federation Square only) | live | none | CC BY 4.0 (dataset metadata) | none |
 | [City of Melbourne development activity model footprints](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-model-footprints/information/) | City of Melbourne | verified | live | none | CC BY 4.0 (dataset metadata license_url creativecommons.org… | Bake: add buildings completed since the 2023 footprints, at bldhgt_ahd. |
 | [City of Melbourne digital surface model 2018 (0.1 m)](https://data.melbourne.vic.gov.au/) | City of Melbourne | rejected | live | none | CC BY 4.0 (dataset metadata) | none |
-| [Geoscience Australia elevation services (5 m DEM)](https://elevation.ga.gov.au/) | Geoscience Australia | unavailable | live | none | CC BY 4.0 (GA copyright) | none |
+| [Geoscience Australia elevation services (5 m DEM)](https://elevation.ga.gov.au/) | Geoscience Australia | verified (30 December 2026) | live | none | CC BY 4.0 (GA copyright) | On trial for railway cuttings: `CUTTINGS=1`, tools/bake/cuttings.py. |
 | [Vicmap Elevation metropolitan contours and spot heights (1-5 m)](https://discover.data.vic.gov.au/) | Department of Transport and Planning (V… | verified | live | none | CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on… | Optional: check or sharpen the terrain grid in the centre. |
 
 ### Transit

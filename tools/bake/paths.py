@@ -52,6 +52,7 @@ import shapely
 from shapely import STRtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ptile
+import cuttings
 from conform import tri, split_line
 
 T0 = time.time()
@@ -1014,7 +1015,7 @@ def state(B):
     if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     if 'ford' not in B.L: raise SystemExit('the layers have no fords: delete osm/layers.pkl to extract them again')
     return dict(road=open_ways(B.L['road'], getattr(B, 'CUT', None)), sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
-                HG=B.HG, FLOORS=getattr(B, 'FLOORS', []), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, APPROACHES=getattr(B, 'APPROACHES', []), crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
+                HG=B.HG, FINE=getattr(B, 'FINE', None), FLOORS=getattr(B, 'FLOORS', []), CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, APPROACHES=getattr(B, 'APPROACHES', []), crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), PAID=paid_sides(B.GEO), COVER_IN=covered_inside(B.GEO, B.L['road']), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
@@ -1079,7 +1080,7 @@ S = None   # the state, global so that forked workers share it
 
 def height(x, n):
     """The ground as drawn, or the floor of a raised deck (the city's RAISED), as bake.py's `stand` has it."""
-    h = tri(S['HG'], S['CELL'], S['GX0'], S['GN0'], x, n)
+    h = cuttings.height(S['HG'], S.get('FINE'), S['CELL'], S['GX0'], S['GN0'], x, n)
     for area, floor in S.get('FLOORS') or ():
         on = np.atleast_1d(shapely.contains_xy(area, x, n))
         if on.any(): h = np.array(h, ndmin=1); h[on] = floor(np.atleast_1d(x)[on], np.atleast_1d(n)[on]); h = h if np.ndim(x) else h[0]
