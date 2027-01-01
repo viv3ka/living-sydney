@@ -87,7 +87,7 @@ def gourlay():
             if q: window(k.at(X, 26.6 - 4.55 * j), SILL[i], HEAD[i], q)
     for u in (16.82, 25.87): X.box(pipe, u - .05, u + .05, 41.5, 51.66, .31, .41); X.box(silver, u - .5, u + .5, 51.81, 51.87, .33, .41)
 
-    X = F.wall(-7.3, 0, 'E'); X.box(stone, 79.4, N - .28, BRICK, 53.0, -.25, 0)
+    X = F.wall(-7.3, 0, 'E'); X.box(stone, 79.4, N - .28, BRICK, 53.0, -.25, 0); X.relief(stone, Polygon([(79.82, 52.6), (81.3, 52.6), (81.3, 53.02), (80.65, 53.1), (80.35, 53.5), (79.82, 53.5)]), -.02, -.48)
 
     # ---- the south front: render, brick bands under concrete lintels, the roof storey, the balcony, the stair window and its steps
     X = F.wall(0, S, 'S'); R = -9.73
@@ -126,7 +126,7 @@ def gourlay():
     for i in (1, 2): face = face.difference(rect(-73.15, SILL[i], -72.85, HEAD[i] - .05)); X.box(k.gl, -73.2, -72.8, SILL[i] - .03, HEAD[i], -.2, -.1)
     X.relief(stone, face, 0, -.14); X = F.wall(0, NS, 'S'); X.box(stone, W0 + .3, -28.6, OFF, 53.0, -.25, 0)
     X = F.wall(0, SS, 'N'); X.box(stone, 28.6, -W1 - .14, OFF, 53.1, -.25, 0); F.block(stone, (W1 + .1, W1 + .3, S + .2, SS - .2), 52.1, 53.1); X = F.wall(-29.1, 0, 'W'); X.box(stone, -NS, -SS, OFF, 52.25, -.25, 0); X.box(glass, -NS + .05, -SS - .05, 52.3, 53.3, -.1, -.07)
-    F.block(c('#d8d3c4'), (W0 + .1, U0 + .1, NS + .1, N - .1), OFF - .05, OFF + .1); F.block(c('#d8d3c4'), (W1 + .1, U0 + .1, S + .1, SS - .1), OFF - .05, OFF + .1); F.block(c('#d8d3c4'), (-29.1, U0 + .1, SS - .2, NS + .2), OFF - .05, OFF + .1)
+    F.block(c('#d8d3c4'), (W0 + .16, U0 + .1, NS + .1, N - .16), OFF - .03, OFF + .1); F.block(c('#d8d3c4'), (W1 + .16, U0 + .1, S + .2, SS - .1), OFF - .03, OFF + .1); F.block(c('#d8d3c4'), (-29.1, U0 + .1, SS - .2, NS + .2), OFF - .03, OFF + .1)
     for a in (69.68, 73.0, 74.7, 76.5): F.block(conc, (-30.52, -30.22, a, a + .3), 41, OFF)
     F.block(conc, (-30.57, -30.17, 72.95, 75.05), 41, 42.05); lamp = k.p('#ffe2ae', LIT)
     for b, a in ((-28.6, 72.2), (-28.6, 79.2)): F.plan(lamp, [(b - .13, a - .13), (b + .13, a - .13), (b + .13, a + .13), (b - .13, a + .13)], OFF - .09, OFF)
@@ -137,19 +137,23 @@ def gourlay():
     X.box(timber, -81.2, -70.15, 42.1, 42.22, -.05, .36)
 
     # ---- the roof storey's north front: metal panels and glazed doors, a white blade over them that turns the west corner, and lights above it
-    X = F.wall(0, 79.8, 'N'); X.box(zinc, 7.35, 28.8, 52.15, 54.7, -.6, 0); Y = X.moved(18.0, turn=90); Y.relief(zinc, Polygon([(-.9, 54.6), (.12, 54.6), (-.52, 55.4), (-.9, 55.4)]), 10.75, -10.55); Y.relief(k.gl, Polygon([(.08, 54.7), (.22, 54.7), (-.38, 55.42), (-.52, 55.42)]), 10.25, -10.25); X.box(white, 7.35, 29.58, 54.58, 54.72, -.1, .55); X.box(sheet, 7.35, 28.85, 55.38, 55.5, -.8, -.36)
+    X = F.wall(0, 79.8, 'N'); X.box(zinc, 7.85, 28.8, 52.15, 54.7, -.6, 0); X.box(k.dark, 7.35, 7.9, 52.15, 55.4, -.8, -.3); Y = X.moved(18.0, turn=90); Y.relief(zinc, Polygon([(-.9, 54.6), (.12, 54.6), (-.52, 55.4), (-.9, 55.4)]), 10.75, -10.15); Y.relief(k.gl, Polygon([(.08, 54.7), (.22, 54.7), (-.38, 55.42), (-.52, 55.42)]), 10.25, -10.25); X.box(white, 7.35, 29.58, 54.58, 54.72, -.1, .55); X.box(sheet, 7.35, 28.85, 55.38, 55.5, -.8, -.36)
     k.row(X, [7.95 + .82 * i for i in range(26)], lambda Y: Y.moved(turn=90).relief(silver, Polygon([(.1, 54.7), (.28, 54.7), (-.34, 55.44), (-.5, 55.44)]), .025, -.025))
     for u in (7.95, 9.65, 11.4, 13.2, 16.6, 18.0, 20.1, 21.6, 24.4, 28.5): X.box(silver, u - .06, u + .06, 52.2, 54.6, -.05, .08)
     for u0, u1, w0, bars in ((9.8, 10.6, 52.25, (54.05,)), (13.45, 15.0, 52.25, ()), (15.1, 15.9, 52.25, (53.0, 53.75)), (18.05, 19.3, 52.25, ()), (20.3, 20.95, 54.02, ()), (22.6, 23.35, 54.02, ()), (25.35, 26.95, 52.25, ()), (27.0, 27.75, 52.25, (53.0, 53.75))):
         X.box(k.gl, u0 + .03, u1 - .03, w0 + .03, 54.5, -.1, .05); X.relief(frame, rect(u0, w0, u1, 54.53).difference(rect(u0 + .07, w0 + .07, u1 - .07, 54.46)), .1, -.1); [X.box(frame, u0 + .04, u1 - .04, z, z + .07, -.1, .1) for z in bars]
         if u1 - u0 > 1: m = (u0 + u1) / 2; X.box(frame, m - .05, m + .05, w0 + .04, 54.5, -.1, .1)
-    F.block(zinc, (-28.82, -28.5, 74.0, 79.4), 52.15, 55.6); F.block(white, (-29.58, -29.43, 74.8, 80.3), 54.58, 54.72); [F.block(white, (-29.5, -28.6, a, a + .08), 54.6, 54.7) for a in (74.8, 76.6, 78.4)]
-    F.block(zinc, (-28.82, -28.5, 79.35, 79.79), 52.15, 54.75); F.block(zinc, (-28.5, U0 - .1, 73.85, 74.02), 52.15, 55.5); X = F.wall(-26.1, 0, 'W'); X.box(render, -73.9, -S - .28, 52.4, 55.66, -.3, 0)
+    F.block(zinc, (-28.82, -28.5, 74.0, 79.4), 52.15, 55.6); F.block(sheet, (-28.86, -28.42, 73.8, 79.42), 55.56, 55.64); F.block(white, (-29.58, -29.43, 75.0, 80.3), 54.58, 54.72); [F.block(white, (-29.5, -28.6, a, a + .08), 54.6, 54.7) for a in (75.0, 78.74)]
+    F.block(zinc, (-28.82, -28.5, 79.35, 79.79), 52.15, 54.75)
+    for a0, a1 in ((75.1, 78.72), (78.84, 80.2)): F.block(glass, (-29.45, -28.8, a0, a1), 54.62, 54.65)                        # glass fills the blade's return, and a framed pane stands under it
+    X.box(glass, 28.84, 29.5, 52.45, 53.4, -.06, -.03); X.relief(silver, rect(28.8, 52.3, 29.54, 53.48).difference(rect(28.87, 52.45, 29.47, 53.41)), .0, -.09)
+    k.turned(silver, -29.2, 70.3, [(.13, 52.4), (.13, 53.75), (.19, 53.78), (.19, 53.98), (.05, 54.05)], 8)
+    F.block(zinc, (-28.82, U0 - .1, 73.85, 74.02), 52.15, 55.5); X = F.wall(-26.1, 0, 'W'); X.box(render, -73.9, -S - .28, 52.4, 55.66, -.3, 0)
 
     # ---- roofs: the terraces, the flat roof behind its parapet, the raised light with the solar panels, screens, plant, and the stair tower by Clarke's
     deck = c('#8f8d86'); F.block(deck, (W0 + .25, -7.4, 79.75, N - .2), 52.1, 52.28); F.block(deck, (W0 + .25, -28.7, NS + .2, 79.8), 52.1, 52.28); F.block(deck, (W1 + .25, -26.15, S + .25, SS - .2), 52.1, 52.48); F.block(stone, (-7.55, -7.3, 79.5, N - .28), 52.1, 53.0)
     for q in ((W1 + .12, -26.5, S + .12, S + .18), (W1 + .12, W1 + .18, S + .12, SS - .12), (W1 + .12, -28.7, SS - .18, SS - .12)): F.block(screen, q, 53.0, 53.85)
-    for X, n in ((F.wall(W1 + .2, S + .12, 'S'), 12), (F.wall(W1 + .12, SS - .3, 'W'), 15)):                                # its pattern of slots, in staggered rows
+    for X, n in ((F.wall(W1 + .22, S + .12, 'S'), 12), (F.wall(W1 + .12, SS - .2, 'W'), 16)):                                # its pattern of slots, in staggered rows
         for j in range(6): k.row(X, [.15 + .3 * i + .15 * (j % 2) for i in range(n)], lambda Y: Y.box(slot, -.1, .1, 53.2 + .105 * j, 53.245 + .105 * j, -.02, .04))
     for q in ((W1 - .0, -26.12, S, S + .3), (W1, W1 + .3, S + .3, SS), (W1 + .3, -28.7, SS - .3, SS)): F.block(conc, q, 53.08, 53.16)
     F.block(sheet, (-28.45, -7.3, 74.0, 79.1), 55.2, ROOF); F.block(sheet, (-25.95, E - .25, S + .25, 74.05), 55.2, 55.38)
