@@ -3,8 +3,10 @@
   hall_farran.py    The dining hall: William Pritchard's timber hall of 1880, widened in stone in 1926 (Blackett and Forster), lengthened east in 1954-55, given a roof lantern in 2012, and
                     lengthened again in pale stone by Hayball with Lovell Chen, 2023-25. Broad slate roof, a slot of glass in its east gable, a clerestory 20 m long.
   hall_servery.py   The servery of 2025 in Sharwood Court: oak and glass behind two tiers of green glazed rods.
-  hall_kitchens.py  The lower kitchens, now the cafe (two roofs, a higher one across them, a steep gable to the lawn, a ventilator), and the Kitchens, once the maids' quarters (about 1891).
-  hall_sharwood.py  The Sharwood Room, built about 1886 as the college's laboratory.
+  hall_kitchens.py  The lower kitchens of 1884 (Blacket Brothers), now the cafe: two roofs, a higher one across them, a steep gable to the lawn, a ventilator. And the Kitchens, the servants' house
+                    of 1891 (Arthur Blacket).
+  hall_sharwood.py  The Sharwood Room, built in 1885-86 as the college's laboratory (Reed, Henderson and Smart).
+  hall_past.py      What stood here from 1880 on, in eight states, drawn with the parts of these that are as old. Not on the map.
 
 How it was measured
   The council's footprints (structures 815064, in part, and 815065, City of Melbourne 2023, CC BY 4.0) and its 3D Point Cloud 2018 (CC BY 4.0) give everything that stood in 2018: walls, ridges,
@@ -27,7 +29,8 @@ Sources, looked at and measured, never copied into the repository
 Estimated
   The Kitchens' east wall either side of its gabled bay, one window to a floor (the survey has a gap where one of them would be; no photograph shows either); the lower kitchens' window north of
   their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the slate-clad riser beside Bishops' (its top is seen in two photographs: where
-  it stands is good to a metre or two, how it comes down is a guess); the hall's south side from b 75 to 86; the clerestory's south side, drawn
+  it stands is good to a metre or two, how it comes down is a guess); the low link from the hall to Leeper, whose roof and west end are
+  surveyed or photographed from before 2023, and which is kept because the hall's south door still opens on it; the hall's south side from b 75 to 86, which Leeper hides; the clerestory's south side, drawn
   as its north. Chimney tops follow four photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
   Which windows are lit is the app's choice; nothing is floodlit.
 Left out: leading, brick and slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
@@ -38,7 +41,7 @@ from cities.trinity.hall_servery import servery
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens
 from cities.trinity.hall_sharwood import sharwood
 
-TOP, PLOT, MOST = 58.8, (58.85, 94.75, 25.9, 94.1), 42000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 58.8, (58.85, 94.75, 24.05, 94.1), 42000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def hall():

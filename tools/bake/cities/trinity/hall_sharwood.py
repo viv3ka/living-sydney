@@ -7,7 +7,7 @@ from cities.trinity.hall_parts import face, solid, sash, core, coping, cambered,
 Q = (69.35, 76.55, 82.1, 92.87); MID, RIDGE, SLOPE, G = 72.95, 52.5, .98, 42.6
 
 
-def sharwood(k):
+def sharwood(k, cabinet=True):
     F = k.F; brick, soft, pale, grey, slate, black = k.c('#7c5346'), k.c('#8a5345'), k.c('#c6b28a'), k.c('#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = k.c('#b8ad95')
     b0, b1, a0, a1 = Q; h = (b1 - b0) / 2; eave = RIDGE - SLOPE * h; core(k, brick, Q, G, 48.6, (MID, RIDGE - .3)); F.block(blue, Q, G, 43.68, .09)
     def pent(x, top, lo=G): return Polygon([(-x, lo), (x, lo), (x, top - SLOPE * x), (0, top), (-x, top - SLOPE * x)])
@@ -24,7 +24,7 @@ def sharwood(k):
         for u in us: sash(k, W, u, 45.12, 47.35, .43, 46.25); W.box(k.c('#a5805a'), u - .45, u + .45, 47.35, 47.96, -.32, -.24); W.box(k.iron, u - .43, u + .43, 47.3, 47.4, -.3, -.17)
         k.row(W, [e * a for a in legs], lambda X: leg(k, X, brick, grey))
         W.box(k.c('#5f4438'), u0, u1, 48.6, 48.76, -.05, .05); k.dentils(W, u0 + .1, u1 - .1, 48.62, brick, .25, .12, .13); W.box(brick, u0, u1, 48.74, 48.9, -.05, .16); W.box(k.iron, u0, u1 if e < 0 else u1 + .2, 48.8, 48.91, .12, .3)
-    W = F.wall(b0, 0, 'W'); W.box(k.c('#c9c9c4'), -89.1, -88.4, 43.8, 44.8, .02, .2)                                                     # a white cabinet under the third window
+    if cabinet: F.wall(b0, 0, 'W').box(k.c('#c9c9c4'), -89.1, -88.4, 43.8, 44.8, .02, .2)                                                     # a white cabinet under the third window
     # ---- the roof
     for s in (-1, 1): solid(k, slate, [(MID, 82.45, RIDGE), (MID, 93.12, RIDGE), (MID + s * (h + .22), 93.12, RIDGE - SLOPE * (h + .22)), (MID + s * (h + .22), 82.45, RIDGE - SLOPE * (h + .22))][::s], .18)
     F.block(k.c('#a7a49e'), (MID - .1, MID + .1, 82.5, 93.1), RIDGE - .07, RIDGE + .05)

@@ -19,7 +19,7 @@ def servery(k):
     # ---- the box: boarded sides, a dark roof edge, and the lower roofs round it
     F.block(board, (W0, E0, 46.4, FRONT - .42), G, 48.7); F.block(steel, (W0 - .08, E0 + .08, 46.35, FRONT + .1), 48.7, 48.95); F.block(zinc, (W0 + .25, E0 - .25, 46.7, FRONT - .3), 48.9, 49.03)
     for side, b, e in (('E', E0, 1), ('W', W0, -1)): k.row(F.wall(b, 0, side), [e * (46.7 + .6 * i) for i in range(18)], lambda X: X.box(oak, -.24, .24, G + .8, 48.68, -.05, .08))
-    F.block(zinc, (59.0, 75.6, 40.42, 46.45), G, 46.5); F.block(steel, (E0 - .1, 75.55, 41.7, 55.2), G, 47.75); F.block(zinc, (E0 - .1, 75.6, 41.6, 55.25), 47.75, 47.93)
+    F.block(zinc, (59.0, 76.48, 40.42, 46.45), G, 46.5); F.block(steel, (75.3, 76.48, 41.7, 56.1), G, 47.06); F.block(steel, (E0 - .1, 75.55, 41.7, 55.2), G, 47.75); F.block(zinc, (E0 - .1, 75.6, 41.6, 55.25), 47.75, 47.93)
     X = F.wall(74.28, 56.2, 'N'); X.box(steel, -.9, .9, 46.1, 47.2, -1.2, 0); X.box(k.gl, -.9, .9, G, 46.12, -.3, -.2); [X.box(steel, u - .05, u + .05, G, 46.1, -.3, -.1) for u in (-.85, -.3, .3, .85)]; X.box(k.c('#b9bcbb'), -.85, .85, 44.05, 44.13, -.25, -.14)
     # ---- the front: doors and glass between oak posts, a beam, a row of lights, then boards up to the roof
     N.box(k.gl, -73.2, -61.2, 43.25, 46.07, -.35, -.25); N.box(k.gl, -73.2, -61.2, 46.5, 47.27, -.35, -.25); N.box(oak, -E0, -W0, 46.05, 46.5, -.45, -.02); N.box(board, -E0, -W0, 47.25, 48.72, -.45, -.12); N.box(k.c('#66696b'), -E0, -W0, G, 43.06, -.45, .1); N.box(oak, -E0, -W0, 43.05, 43.25, -.45, -.1); N.box(k.c('#b9bcbb'), -73.2, -61.2, 44.02, 44.12, -.3, -.2)
