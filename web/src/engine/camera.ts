@@ -59,10 +59,11 @@ export class CameraRig {
     this.follow = null; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
   }
   startFollow(fn: () => THREE.Vector3 | null) { this.follow = fn; this.fly = null; this.followBlend = 0; }
-  /** Circle a point (your location): a drag turns and tilts about it, zoom keeps it in the middle, and the movement keys turn and
-   *  close in. It is a kind of following, so whatever takes the camera elsewhere ends it; a flight under way is not cut short. */
+  /** Circle a point (what is selected, or your location), which may move: a drag turns and tilts about it, zoom keeps it in the
+   *  middle, and the movement keys turn and close in. It is a kind of following, so whatever takes the camera elsewhere ends it.
+   *  A flight under way carries on and lands on the point, unless `cut` stops it where it is, for a flight that was bound elsewhere. */
   private orbitAt: (() => THREE.Vector3) | null = null;
-  orbit(at: () => THREE.Vector3) { this.follow = this.orbitAt = at; this.followBlend = 0; }
+  orbit(at: () => THREE.Vector3, cut = false) { if (cut && this.fly) { this.fly = null; this.goal = { ...this.pose }; } this.follow = this.orbitAt = at; this.followBlend = 0; }
   get orbiting() { return !!this.follow && this.follow === this.orbitAt; }
   /** Pushed across below the point being circled, the view turns the other way, as a turntable does when pushed on its near side.
    *  The side is the finger's as it moves, so a swipe that goes down past the point and then across turns as one begun below;
@@ -80,7 +81,7 @@ export class CameraRig {
     this.carryOff = [q[0] - p.x, q[1] - p.y]; this.carry = this.carried = true; this.mode = null; this.onCarry?.('lift', null);
   }
   private unhold() { clearTimeout(this.hold); this.hold = 0; if (this.carry) { this.carry = false; this.onCarry?.('drop', null); } }
-  snap(p: Partial<Pose>) { Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
+  snap(p: Partial<Pose>) { this.follow = null; Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
   private place() {
     const p = this.pose, t = (p.tilt * Math.PI) / 180, a = (p.az * Math.PI) / 180; this.focus.set(p.x, this.focusY, p.z);
     this.cam.position.set(p.x - Math.sin(a) * Math.cos(t) * p.dist, this.focusY + Math.sin(t) * p.dist, p.z + Math.cos(a) * Math.cos(t) * p.dist); this.cam.up.set(0, 1, 0);
@@ -97,7 +98,7 @@ export class CameraRig {
     }
     if (this.drift) g.az += this.drift * dt;
     if (this.fly) {
-      const f = this.fly; f.t = Math.min(1, f.t + dt / f.T); const e = ease(f.t), L = (a: number, b: number) => a + (b - a) * e; p.x = L(f.a.x, f.b.x); p.z = L(f.a.z, f.b.z); p.az = L(f.a.az, f.b.az); p.tilt = L(f.a.tilt, f.b.tilt); p.dist = Math.exp(L(Math.log(f.a.dist), Math.log(f.b.dist))) + Math.sin(f.t * Math.PI) ** 2 * f.hop; if (f.t >= 1) this.fly = null; else { Object.assign(g, f.b); }
+      const f = this.fly, to = this.follow?.(); if (to) { f.b.x = clamp(to.x, LIMIT.x0, LIMIT.x1); f.b.z = clamp(to.z, LIMIT.z0, LIMIT.z1); } f.t = Math.min(1, f.t + dt / f.T); const e = ease(f.t), L = (a: number, b: number) => a + (b - a) * e; p.x = L(f.a.x, f.b.x); p.z = L(f.a.z, f.b.z); p.az = L(f.a.az, f.b.az); p.tilt = L(f.a.tilt, f.b.tilt); p.dist = Math.exp(L(Math.log(f.a.dist), Math.log(f.b.dist))) + Math.sin(f.t * Math.PI) ** 2 * f.hop; if (f.t >= 1) this.fly = null; else { Object.assign(g, f.b); }
     } else {
       if (this.follow) { const v = this.follow(); if (!v) { this.follow = null; this.onFollowLost?.(); } else { g.x = v.x; g.z = v.z; this.followBlend = Math.min(1, this.followBlend + dt * 0.7); } }
       g.x = clamp(g.x, LIMIT.x0, LIMIT.x1); g.z = clamp(g.z, LIMIT.z0, LIMIT.z1);
