@@ -24,7 +24,7 @@ def south(k, b1):
     for b in W3:
         S.box(k.gl, b - .93, b + .93, 44.43, 46.4, -.26, -.2); S.box(dress, b - 1.0, b + 1.0, 44.32, 44.44, -.1, .1)
     ashlar(S, brown(k), rect(B0, G, 76.0, under(A0) - .02).difference(unary_union([rect(b - 1.1, 44.2, b + 1.1, 46.9) for b in W3])), **OLDER, seed=21)                # the link covers the rest
-    k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G + .9, 46.6, .06, .18))
+    k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G, 46.6, .06, .18))
 
 
 def link(k):
