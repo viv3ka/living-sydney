@@ -5,8 +5,8 @@
     five lights under ogee heads and a cusped wheel, over four small lights and a stone porch; eight short columns under cusped heads in the gable.
   Sides: six bays of eleven feet, one tall light in each with a buttress between, then a second pair of turrets and a narrower, higher-eaved
     chancel of two bays. South, a gabled doorway fills the third bay. North, the vestry wing stands there, with low rooms of the 1950s about it.
-  East: three stepped lancets between two piers with spirelets of their own; slimmer turrets, all stone above the eaves, with gabled fins.
-  The fleche: a battered stone lantern on diagonal buttresses, three lights a side, an open parapet, sixteen pinnacles, and a copper spire.
+  East: three stepped lancets between two piers with blunt spirelets; slimmer turrets, all stone above the eaves, with gabled fins.
+  The fleche: a battered stone lantern on diagonal buttresses, three lights a side, an open parapet, twelve small pinnacles and four crocketed, and a copper spire.
 
 Sources, and what each gave
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to 0.25 m: every wall plane, roof slope, ridge and parapet, the turrets' axes, the wing, the
@@ -22,8 +22,9 @@ Sources, and what each gave
     Theological School, Melbourne", and the college's Campus-chapel.jpg. "Trinity College's Church" (Commons) gave the east end as it stands.
   The heritage register's page (place 65776) refused to open; the National Trust's words of 1982 are quoted on the college's page.
 
-Cameras solved for four more of the photographs put most of the model's points within 5 pixels of their own, a hand's breadth or two. The spire's
-height, 69.8 m, is from photographs (two solved cameras agree within 0.1 m, and the drawing's taper fits): the cloud's last point, at 66.1, is 3.7 m short.
+Cameras solved for four more of the photographs put most of the model's points within 5 pixels of their own, a hand's breadth or two. The spire above
+66 m is from photographs, to about 0.5 m: five readings put its collar between 68.0 and 69.0 and its ball between 68.9 and 70.1, the drawing's taper
+fits them, and the cloud's last point, at 66.1, is well short of its top.
 
 Estimated: the two doorways and the window in the east wall of the north rooms, read from one small photograph; how deep that side is; the priest's door
 in the chancel's south side, which only the drawing shows; that the south lights have the north's toothed stones (the one photograph of that side is in
@@ -38,7 +39,7 @@ from cities.melbourne_forum import loft
 from cities.trinity.kit import Kit, RED, DRESS, LEAD, COPPER
 from cities.trinity.chapel_parts import arched, boss, eased, gablet_buttress, light, orders, post, spurs, strokes, trefoil
 
-TOP, PLOT, MOST = 69.8, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 70.35, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 C, G = -53.74, 40.0                                                 # the middle line, and a level under all the ground about it
 BAY, FRONT, MIDDLE, EAST = 3.353, -17.98, 2.14, 8.84                # the nave's bays are eleven feet; the three pairs of turrets
@@ -189,15 +190,16 @@ class Chapel(Kit):
         W = s.F.wall(9.68, C, 'E'); lights = ((0, 53.3, .53), (-2.07, 52.1, .47), (2.07, 52.1, .47)); wall = Polygon([(-3.3, G), (3.3, G), (3.3, 54.1), (0, 58.05), (-3.3, 54.1)])
         rake = lambda z: (58.15 - z) * 2.9 / 3.5; course = lambda z0, z1: Polygon([(-rake(z0), z0), (rake(z0), z0), (rake(z1), z1), (-rake(z1), z1)])
         for u, t, h in lights: wall = wall.difference(pointed(u, 45.85, t, h, 6))
-        W.relief(s.brick, wall.difference(pointed(0, 54.95, 56.3, .24, 5)), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.4).difference(trefoil(0, 55.0, 56.15, .15, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.9, 56.3, -.45, -.3)
-        for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
-        W.relief(s.deep, pointed(0, 55.6, 56.62, .44, 5).difference(pointed(0, 50, 56.3, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.56, .08, .09, .16) for e in (-1, 1)]
-        for z0, z1, c in ((54.62, 54.93, .24), (55.5, 55.8, .5), (56.1, 56.32, .5)): W.relief(s.stone, course(z0, z1).difference(rect(-c, 50, c, 60)), .035, -.1)
+        W.relief(s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
+        for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
+        W.relief(s.deep, pointed(0, 55.85, 56.75, .44, 5).difference(pointed(0, 50, 56.4, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.78, .08, .09, .16) for e in (-1, 1)]
+        for z0, z1, c in ((54.62, 55.0, 0), (55.55, 55.95, .24), (56.25, 56.58, .5)): W.relief(s.stone, (course(z0, z1).difference(rect(-c, 50, c, 60)) if c else course(z0, z1)), .035, -.1)
+        W.relief(s.stone, Polygon([(-.38, 57.62), (.38, 57.62), (0, 58.05)]), .035, -.1)
         W.relief(s.stone, Polygon([(-2.98, 54.5), (0, 58.05), (2.98, 54.5), (2.98, 54.75), (0, 58.3), (-2.98, 54.75)]), .14, -.62)
         W.box(s.brick, -3.2, 3.2, G, 45.55, -.1, .17); W.moved(turn=90).relief(s.stone, Polygon([(-.1, 45.52), (.22, 45.52), (.22, 45.62), (.02, 45.86), (-.1, 45.86)]), 3.1, -3.1); W.moved(d=.17).moved(turn=90).relief(s.stone, Polygon([(-.1, G), (.08, G), (.08, PLINTH - .06), (.01, PLINTH), (-.1, PLINTH)]), 3.1, -3.1)
-        for e in (-1, 1):                                                                                                                                                          # two piers between the lights, each under a spirelet of its own
-            X = s.at(W, e * 1.07); X.box(s.brick, -.3, .3, G, 52.7, -.1, .42); X.moved(turn=90).relief(s.deep, Polygon([(-.1, 52.66), (.44, 52.66), (.44, 52.74), (.02, 53.15), (-.1, 53.15)]), .3, -.3); s.foot(X, .3, .42)
-            post(X, s.brick, .1, [(.03, 53.1), (.3, 53.5), (.3, 54.35)], 8); post(X, s.stone, .1, [(.33, 54.33), (.33, 54.42), (.28, 54.46), (.015, 55.65)], 8)
+        for e in (-1, 1):                                                                                                                                                          # two piers between the lights, each ending in a blunt little spirelet
+            X = s.at(W, e * 1.07); X.box(s.brick, -.3, .3, G, 53.38, -.1, .42); X.moved(turn=90).relief(s.deep, Polygon([(-.1, 53.34), (.44, 53.34), (.44, 53.42), (.02, 53.86), (-.1, 53.86)]), .3, -.3); s.foot(X, .3, .42)
+            post(X, s.brick, .1, [(.03, 53.55), (.25, 53.85), (.25, 54.42)], 8); post(X, s.stone, .1, [(.28, 54.4), (.28, 54.47), (.02, 55.0)], 8)
 
     # ---- the vestry wing, and the low rooms built beside it in the 1950s
     def vestry(s):
@@ -215,7 +217,7 @@ class Chapel(Kit):
         V.relief(s.stone, rect(-1.1, 45.28, .7, 46.5).difference(rect(-.95, 45.42, .55, 46.22)), .05, -.1); V.box(s.pane, -.95, .55, 45.4, 46.24, -.1, .02); [V.box(s.stone, u - .09, u + .09, 45.4, 46.24, -.1, .05) for u in (-.45, .05)]; s.pipe(V, -2.28, 44.4, 46.7)
         # the low rooms: parapets, arches with quoined stone round them, and doors at each end
         b0, b1, a1 = -14.82, 5.8, -42.78; N = s.F.wall(0, a1, 'N'); arches = [FRONT + (i + .5) * BAY for i in (3, 4, 5)]; small = (3.85, -13.0); four = lambda h, z, t: [(h, z), (.97 * h, z + .45 * (t - z)), (.72 * h, z + .76 * (t - z)), (.36 * h, z + .92 * (t - z)), (0, t)]
-        shift = lambda q, u: Polygon([(x + u, z) for x, z in q.exterior.coords]); big, tiny, lancet = arched(four(.62, 42.75, 43.35), G - 1), arched(four(.29, 43.1, 43.32), 42.1), arched(four(.2, 43.1, 43.32), 42.1)
+        shift = lambda q, u: Polygon([(x + u, z) for x, z in q.exterior.coords]); big, tiny = arched(four(.62, 42.75, 43.35), G - 1), arched(four(.29, 43.1, 43.32), 42.1)
         wall = rect(-b1, G, -b0, 44.6).difference(rect(-WING[1], G - 1, -WING[0], 50))
         for b in arches: wall = wall.difference(shift(big, -b))
         for b in small: wall = wall.difference(shift(tiny, -b))
@@ -230,8 +232,8 @@ class Chapel(Kit):
         for b in small: X = s.at(N, -b); surround(X, tiny, .29, 41.9); X.box(s.pane, -.3, .3, 42, 43.35, -.3, -.2)
         for b in (2.1, -1.24, -4.6): X = s.at(N, -b); X.box(s.iron, -.03, .03, 43.9, 43.96, 0, .25); X.box(s.iron, -.1, .1, 43.86, 43.92, .1, .32); X.box(s.p('#e6d3a0', GLASS), -.07, .07, 43.62, 43.87, .13, .29)
         E = s.F.wall(b1, -46.0, 'E'); ring = rect(-3.2, G, 3.22, 44.6)
-        for u, h in ((-1.7, .38), (-.4, .48)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
-        E.relief(s.brick, ring.difference(shift(lancet, 1.75)), 0, -.4); E.box(s.void, -2.2, .2, G, 43.4, -.39, -.36); surround(s.at(E, 1.75), lancet, .2, 41.9); E.box(s.pane, 1.5, 2.0, 42, 43.35, -.3, -.2)
+        for u, h in ((-2.05, .4), (-.83, .55)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
+        E.relief(s.brick, ring.difference(shift(tiny, 1.56)), 0, -.4); E.box(s.void, -2.5, -.2, G, 43.4, -.39, -.36); surround(s.at(E, 1.56), tiny, .29, 41.9); E.box(s.pane, 1.26, 1.86, 42, 43.35, -.3, -.2)
         V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); V.relief(s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), 0, -.4); surround(V, door, .52, 40.75, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
         for z0, z1, o in ((44.2, 44.28, .05), (44.56, 44.74, .08)):                                                                                                                  # the string and the coping, right round
             for q in ((b0 - o, WING[0] - .02, a1 - .34, a1 + o), (WING[1] + .02, b1 + o, a1 - .34, a1 + o), (b0 - o, b0 + .34, C + NAVE + .5, a1 - .33), (b1 - .34, b1 + o, C + CHANCEL + .3, a1 - .33)): s.F.block(s.stone, q, z0, z1)
@@ -262,9 +264,9 @@ class Chapel(Kit):
                 for g in (-1, 1):
                     for h in (-1, 1): F.block(s.stone, (x + g * r - .05, x + g * r + .05, y + h * r - .05, y + h * r + .05), z, z + .1)
             s.turned(s.stone, x, y, [(.03, 63.7), (.09, 63.84), (.02, 63.98)], 4)
-        s.turned(s.copper, b, a, [(.98, 61.88), (.9, 62.1), (.72, 63.5), (.56, 65.0), (.24, 68.05)])
-        for z, r in ((65.05, .57), (66.5, .415)): s.turned(s.copper, b, a, [(r - .02, z), (r + .025, z + .03), (r + .015, z + .09), (r - .04, z + .12)])
-        s.turned(s.lead, b, a, [(.2, 68.0), (.31, 68.07), (.29, 68.13), (.15, 68.15), (.05, 68.95), (.05, 69.0)]); s.turned(s.lead, b, a, [(.03, 68.95), (.12, 69.03), (.12, 69.1), (.03, 69.18), (.022, 69.3), (.015, 69.8)], 6)
+        s.turned(s.copper, b, a, [(.98, 61.88), (.9, 62.1), (.72, 63.5), (.56, 65.0), (.19, 68.65)])
+        for z, r in ((65.05, .565), (66.6, .405)): s.turned(s.copper, b, a, [(r - .02, z), (r + .025, z + .03), (r + .015, z + .09), (r - .04, z + .12)])
+        s.turned(s.lead, b, a, [(.15, 68.58), (.26, 68.65), (.24, 68.71), (.13, 68.74), (.045, 69.6), (.045, 69.66)]); s.turned(s.lead, b, a, [(.03, 69.58), (.12, 69.66), (.12, 69.73), (.03, 69.81), (.022, 69.95), (.015, 70.35)], 6)
         for k in range(4):                                                                                                                                                            # its lucarnes, each under a flared hood on brackets
             W = F.wall(b, a, k * 90); loft(s.copper, [[W.P(x, z, y) for x, y in ((-h, f), (h, f), (h, g), (-h, g))] for h, f, g, z in ((.44, 1.16, .5, 63.66), (.45, 1.17, .5, 63.72), (.2, .84, .45, 64.05), (.07, .62, .4, 64.9), (.015, .53, .4, 65.5))])
             W.box(s.void, -.2, .2, 62.45, 63.66, .5, .84); [W.box(s.lead, -.2, .2, 62.6 + .25 * i, 62.66 + .25 * i, .7, .92) for i in range(4)]

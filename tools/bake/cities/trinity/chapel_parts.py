@@ -68,15 +68,16 @@ def quoins(z0, spring, top, wide, narrow, hw, step=.36):
     r = top - spring; return unary_union(b + [rect(-x, spring + p * r, x, spring + q * r) for x, p, q in ((wide if n % 2 == 0 else .97 * narrow, 0, .46), (.9 * narrow, .46, .85), (.5 * narrow, .85, 1.17))])
 
 
-def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, deep=.3, net=True):
+def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, deep=.3, net=True, rim=.3):
     """One tall light in an opening already cut through the wall: a moulded frame, its tracery, the glass, a transom with a small cusped light
-    under it, and (teeth) quoins. bands: how far stone courses run each way at the transom and the sill."""
-    o = pointed(0, foot, top, hw, 6); spring = top - 1.732 * hw; f = .3 * hw; inner = o.buffer(-f, join_style='mitre').simplify(.002); g = hw - f
+    under it, and (teeth) quoins. rim: how much of the opening the frame takes; a slim one has cusps and no ogee. bands: how far stone courses run each way at the transom and the sill."""
+    o = pointed(0, foot, top, hw, 6); spring = top - 1.732 * hw; f = rim * hw; inner = o.buffer(-f, join_style='mitre').simplify(.002); g = hw - f
     W.relief(stone, o.difference(inner), -.1, -deep - .1); W.relief(glass, inner.buffer(.03, join_style='mitre').simplify(.002), -deep, -deep - .1)
     if teeth: W.relief(stone, quoins(foot - .25, spring, top, *teeth, hw).difference(o.buffer(-.025, join_style='mitre').simplify(.002)), .05, -.13)                 # a little inside the brick's edge, so the two never share a plane
     W.relief(stone, rect(-hw, foot - .02, hw, foot + .12), -.05, -deep - .1)
     a = top - 1.27 * hw - (.72 if net else .5); t = a + (.48 if net else .32)                                           # the head: an ogee over its cusps (net: on a stem that runs up to the arch's point, an eye to each side)
-    strokes(W, stone, [[(g, a), (.9 * g, a + .36 * (t - a)), (.55 * g, a + .6 * (t - a)), (.2 * g, a + .8 * (t - a)), (0, t)]], .06, -.14, -deep, inner); spurs(W, stone, 0, g, a + .02, -.17, -deep, inner, -.22)
+    if rim > .25: strokes(W, stone, [[(g, a), (.9 * g, a + .36 * (t - a)), (.55 * g, a + .6 * (t - a)), (.2 * g, a + .8 * (t - a)), (0, t)]], .06, -.14, -deep, inner)
+    spurs(W, stone, 0, g, a + .02, -.17, -deep, inner, -.22)
     if net: strokes(W, stone, [[(0, t - .06), (0, top)]], .055, -.14, -deep, inner); strokes(W, stone, [[(g, t + .06), (.6 * g, t), (.35 * g, t + .07)]], .045, -.17, -deep, inner)
     if transom:
         W.box(stone, -hw, hw, transom - .07, transom + .08, -deep, -.06); W.relief(stone, rect(-g, foot + .1, g, transom - .05).difference(trefoil(0, foot + .05, transom - .14, .78 * g)), -.15, -deep)
