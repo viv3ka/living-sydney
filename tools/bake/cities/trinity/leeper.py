@@ -114,7 +114,7 @@ def leeper(): return lodge(2027, 'Leeper')
 def lodge(year, name):
     """The building as it stood in a year, for today's model and for leeper_past.py, which draws its past from the same parts."""
     was, two = year < 1958, year >= 1878                                 # before its first front door was glazed; since the principal was given a door of his own
-    k = Kit(); F = k.F; wall, dress, cope, slate, lead, blue = k.c(SAND), k.c(DRESS), k.c('#a8977a'), k.c('#786a5c'), k.c(LEAD), k.c(BLUESTONE); sill = k.c('#9a8768'); came, door = k.p('#5d646a', DARK), k.p('#2c323c', DARK)
+    k = Kit(); F = k.F; wall, dress, cope, slate, lead, blue = k.c(SAND), k.c(DRESS), k.c('#a8977a'), k.c('#5f4f42'), k.c(LEAD), k.c(BLUESTONE); sill = k.c('#9a8768'); came, door = k.p('#5d646a', DARK), k.p('#2c323c', DARK)
     if was: door = k.c('#77624c')                                        # timber, as the photographs of 1876 and about 1888 show both pairs
 
     rng = jog = None
@@ -271,7 +271,7 @@ def lodge(year, name):
             for p, q in zip(t, t[1:]): p, q = p + (.008 if p else 0), q - (.008 if q < h else 0); W.relief(cope, Polygon([(c + e * p, y(p)), (c + e * q, y(q)), (c + e * q, y(q) + .24), (c + e * p, y(p) + .24)]), .09, -.45)
         W.box(cope, c - .14, c + .14, y(0) + .02, y(0) + .36, -.34, .11)
         for e, h, f in ((-1, h0, feet[0]), (1, h1, feet[1])):
-            if f: o = c + e * (h - .06); P = [(o - e * .42, 52.84), (o - e * .3, 52.84), (o - e * .2, 52.95), (o - e * .2, 53.02), (o - e * .08, 53.1), (o - e * .08, 53.2), (o, 53.27), (o, y(h) + .12), (o - e * .42, y(h) + .2)]; W.relief(cope, Polygon(P), .035, -.43)
+            if f: o = c + e * (h - .06); P = [(o - e * .42, 52.84), (o - e * .3, 52.84), (o - e * .2, 52.95), (o - e * .2, 53.02), (o - e * .08, 53.1), (o - e * .08, 53.2), (o, 53.27), (o, y(h) + .12), (o - e * .42, y(h) + .54)]; W.relief(cope, Polygon(P), .035, -.43)
     def eaves(W, u0, u1, first, step=.4375):
         """The stone cornice under the gutter, on square brackets from `first` southwards (or whichever way u falls)."""
         run(W, dress, [(-.1, 53.02), (.1, 53.02), (.19, 53.11), (.26, 53.13), (.26, 53.23), (-.1, 53.23)], u0, u1); run(W, lead, [(-.1, 53.21), (.28, 53.21), (.33, 53.35), (-.1, 53.35)], u0, u1)
@@ -288,7 +288,8 @@ def lodge(year, name):
         """A chimney: a square foot, a sloped offset, flues standing together as one grooved shaft, and a moulded cap that breaks round them. z: the offset's
         lower edge, then the shaft's foot, its head and the cap's top. turn: its flues stand in a row along a."""
         f = (lambda P: [(c[0] + y, c[1] + x) for x, y in P]) if turn else (lambda P: [(c[0] + x, c[1] + y) for x, y in P]); plan = lobed(hb, ha, cuts, *cutting); crown = lobed(hb, ha, cuts, (cutting or (.17,))[0], .08, .08); big = lambda g: [(x * (1 + g / hb), y * (1 + g / ha)) for x, y in crown]; sq = lambda g: [(-hb - g, -ha - g), (hb + g, -ha - g), (hb + g, ha + g), (-hb - g, ha + g)]
-        F.plan(wall, f(sq(.1)), foot, z[0]); F.plan(dress, f(sq(.17)), z[0] - .02, z[0] + .1); F.plan(dress, f(sq(.15)), z[0] + .1, z[1], min(hb / (hb + .15), ha / (ha + .15)) + .02, c); F.plan(k.c('#c0aa84'), f(plan), z[1] - .05, z[2])
+        F.plan(wall, f(sq(.1)), foot, z[0]); F.plan(dress, f(sq(.17)), z[0] - .02, z[0] + .1); F.plan(dress, f(sq(.15)), z[0] + .1, z[1], min(hb / (hb + .15), ha / (ha + .15)) + .02, c); F.plan(bed, f([(x * .95, y * .94) for x, y in plan]), z[1] - .05, z[2]); start(60, int(10 * c[1])); n = max(1, round((z[2] - z[1]) / (13 * IN))); h = (z[2] - z[1]) / n; flues = [k.c(q) for q in ('#c0aa84', '#a8916c', '#d0bd98')]
+        for i in range(n): F.plan(flues[rng.choice(3, p=(.5, .3, .2))], f(plan), z[1] + i * h - (.05 if i == 0 else -J * .7), z[1] + (i + 1) * h - J * .7)          # its stones, each course one grooved block
         F.plan(dress, f(big(.03)), z[2] - .02, z[2] + .16, (hb + .1) / (hb + .03), c); F.plan(dress, f(big(.11)), z[2] + .16, z[3] - .1); F.plan(dress, f(big(.1)), z[3] - .1, z[3], .9, c)
         for x in pots: q = f([(x, 0)])[0]; k.turned(k.c('#d8c6a0'), *q, [(.19, z[3] - .05), (.17, z[3] + .1), (.15, z[3] + .7), (.2, z[3] + .76), (.2, z[3] + .84), (.15, z[3] + .9), (.13, z[3] + .9)], 8)
 
@@ -304,9 +305,15 @@ def lodge(year, name):
             while t < a1 - .01:
                 e = t + float(rng.uniform(1.0, 3.6)); e = a1 if a1 - e < .8 else e; v = np.array([P(q, x, y) for q in (t, e) for x, y in ((x0, -.03), (x0, .035), (x1, .012), (x1, -.03))]); f = np.array([(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)] + [q for j in range(4) for q in ((j, 4 + j, 4 + (j + 1) % 4), (j, 4 + (j + 1) % 4, (j + 1) % 4))])
                 w = v[f] - v[0]; shade[rng.choice(3, p=(.5, .28, .22))].add(v, f if np.einsum('ij,ij->i', w[:, 0], np.cross(w[:, 1], w[:, 2])).sum() > 0 else f[:, ::-1]); t = e
-    shade = [slate, k.c('#82715f'), k.c('#6c5f53')]
+    shade = [slate, k.c('#6a5848'), k.c('#54473d')]
     for q in ((R1, SOUTH + .45, NORTH - .45, 3.42, 'a', -1), (R1, SOUTH + .45, NORTH - .45, 3.42, 'a', 1), (R2, R3, NORTH - .45, 3.4, 'a', -1), (R2, R3, NORTH - .45, 3.4, 'a', 1), (R3, R1, WING[0] - .45, 3.68, 'b', -1), (R3, R1, WING[0] - .45, 3.68, 'b', 1)): slates(*q)
     roof(R1, SOUTH + .1, NORTH - .1, 3.42, 'a'); roof(R2, R3, NORTH - .1, 3.4, 'a'); roof(R3, R1, WING[0] - .1, 3.68, 'b')
+
+    def gutter(b0, a0, b1, a1, w=.13):
+        """The lead in a valley, from a ridge down to the eaves."""
+        l = math.hypot(b1 - b0, a1 - a0); x, y = (a1 - a0) / l * w, -(b1 - b0) / l * w; v = np.array([k.P(b + e * x, a + e * y, z + t) for b, a, z in ((b0, a0, RIDGE), (b1, a1, EAVE + (.05 if b1 > 83 or a1 < 2 else .6))) for e, t in ((-1, 0), (1, 0), (1, .1), (-1, .1))])
+        f = np.array([(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)] + [q for j in range(4) for q in ((j, 4 + j, 4 + (j + 1) % 4), (j, 4 + (j + 1) % 4, (j + 1) % 4))]); q = v[f] - v[0]; lead.add(v, f if np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).sum() > 0 else f[:, ::-1])
+    gutter(R2, R3, R2 + 3.3, R3 + 3.57); gutter(R1, R3, R1 + 3.3, R3 - 3.55); gutter(R2, R3, 81.9, R3 + 3.08); gutter(R1, R3, 81.9, R3 + 3.17)
 
     # ---- the walls: a core, and a sheet on each face with the windows' holes through it
     for q in ((WEST, RETURN, SOUTH, NORTH), (81.5, EAST, 3.0, NORTH), (81.5, WING[0], WING[1], WING[2])): F.block(bed, (q[0] + .38, q[1] - .38, q[2] + .38, q[3] - .38), G, 53.2); F.block(blue, q, G, 43.3, .1); F.frustum(blue, (q[0] - .1, q[1] + .1, q[2] - .1, q[3] + .1), (q[0] - .01, q[1] + .01, q[2] - .01, q[3] + .01), 43.3, 43.42)
