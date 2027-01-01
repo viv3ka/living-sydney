@@ -1,4 +1,4 @@
-"""The Summer House, Trinity College (mid 1920s; its architect was not found): one stone room under a tiled gable in the garden east of Leeper,
+"""The Summer House, Trinity College (built by the two Wynnes, father and son, in the 1920s; no architect is named): one stone room under a tiled gable in the garden east of Leeper,
 built as a pavilion beside the Warden's tennis court.
 
 Its walls are large rough-hewn stones, no two alike, brought to courses in pale mortar, with the biggest at the corners and in the piers. The north side, to the old court, has black glazed doors four panes high; the south side, to the
@@ -22,7 +22,9 @@ Measured from:
 The cameras of the first of the college's pictures, of Hayball's and of both old ones were solved from the surveyed roof, and everything else read through them. They
 agree within about 0.05 m on the walls, the piers by the room and the doors and windows, and 0.15 m on the breast, the east opening and the
 farther piers. Levels are good to about 0.1 m.
-The college's page on its buildings gives the date and the first use.
+The college's page on its buildings gives the date, "mid-1920s", and the first use. James Grant's history of the college (1972, page 181, found by the history session) gives the
+builders, the Wynnes, and the stone: "acquired somehow or other from Newman College and St Paul's Cathedral", which is why no two blocks match. Sydney Wynne was employed
+from March 1920, so it is no older than that.
 
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with

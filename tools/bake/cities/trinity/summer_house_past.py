@@ -3,6 +3,9 @@
 All share today's frame, and the very same walls, stones, openings and roof shape: they are one function, `room`, given a year. Before about 1925 nothing stood here (the Board of
 Works plan of 1897 shows a bare garden, with a tennis court beginning 2 m to the north).
 
+It was built by the two Wynnes, father and son, of stone from Newman College and St Paul's Cathedral (James Grant's history of the college, 1972, page 181), after March 1920,
+when Sydney Wynne was first employed, and in the "mid-1920s" by the college's own page; 1925 stands for that here.
+
 1928, the pavilion beside the Warden's tennis court. From two photographs of 1928-1929 in Trinity College Collections on Flickr, both solved against the surveyed roof: "The
   Summerhouse", MM 008388 (52716908630), and "View north towards the Summerhouse and the Warden's tenniscourts" (52716964818); and one of about 1936 from over the court, MM 002859
   (24667680082). The east opening's two leaves are folded out (their angles read to about 10 degrees) from a cream post, the room open behind and a blind rolled up over it. The doorway
