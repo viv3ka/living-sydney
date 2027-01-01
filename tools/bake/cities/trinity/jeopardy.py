@@ -45,11 +45,13 @@ Estimated: the east wall's ventilators; that the south wall's top floor has all 
 east windows its ground floor has; the aprons and lights of its north face (to about 0.3 m); the mullions of the stair's east side, its door and the steps to
 it; the flights' exact run behind the glass, the doors to the corridors and the lamps; the units inside the plant's screens, and the ladder and box at the north of the south block's roof;
 which blinds are down. No night photograph was found: the stair's lamps and the lit windows are a guess, and nothing is floodlit.
-Left out: the brick's courses, the white and red chips in the green mosaic, the slots in the aprons, weep holes, the aerials, loose cables and a notice on the south wall, the bicycle hoops and the hedge.
+The brick's courses are paint (painted.BRICK, level from 0 m AHD, so they do not start at the sills); its colour was matched to the photograph's by the ratio of red to blue.
+Left out: the white and red chips in the green mosaic, the slots in the aprons, weep holes, the aerials, loose cables and a notice on the south wall, the bicycle hoops and the hedge.
 """
 import numpy as np
 from shapely.geometry import LineString, Polygon, box as rect
-from cities.painted import CLEAR, GLASS, LIT
+from cities import painted
+from cities.painted import CLEAR, DARK, GLASS, LIT
 from cities.trinity.kit import Kit
 
 TOP, PLOT, MOST = 54.7, (72.4, 86.5, -79.8, -25.8), 18500          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have: 3,500 over
@@ -80,7 +82,7 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
     """The building as it stood in `year`: before 1987 without the south block, before 2013 in its first windows and with nothing on the roof.
     more(k, paints) adds what only an earlier year had (jeopardy_past.py)."""
     k = Kit(); F = k.F; south, now = year >= 1987, year >= 2013
-    brick, sill, joint, cap = k.c('#deb986', .08), k.c('#ccb386', .15), k.c('#6d5a42'), k.c('#4c4a4a')
+    brick, sill, joint, cap = k.p('#dbb98b', getattr(painted, 'BRICK', DARK)), k.c('#ccb386', .15), k.c('#6d5a42'), k.c('#4c4a4a')
     tile, edge, frame, pale = k.c('#658f85', .38), k.c('#cdc8ba'), k.c('#35343b'), k.c('#d9d6c9')
     steel, metal, white, slab = k.c('#c6c0c4'), k.c('#a9acb2'), k.c('#efeee9'), k.c('#bdb8ac')
     sash = frame if now else k.c('#ddd8c8'); dull, blind, clear = k.gl, k.p('#8b9aa3', GLASS), k.p('#b9c6ca', CLEAR)
@@ -166,7 +168,7 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
         for a in (-28.0, -29.7): F.block(k.p('#fff0d2', LIT), (79.0, 81.6, a - .08, a + .08), z - .07, z + .01)                                  # tubes under each landing's ceiling
     for z in (47.28 - .2, 51.15): F.block(k.p('#fff0d2', LIT), (74.9, 75.06, -30.2, -27.4), z - .07, z + .01)
 
-    # ---- the south block of 1987: brick, a window with a metal apron to the east and pale panels round the corner to the north, a sloping-topped projection to the west
+    # ---- the south block of 1987: brick, a window with a metal apron to the east and pale panels round the corner to the north, a projection with a parapet to the west
     if south:
         s0, e1, top, t = SOUTH, 85.88, 51.55, .4; sand, lilac = k.c('#d2bb92', .15), k.c('#a49ca3'); coping, tray = k.c('#cfa98c'), k.c('#b8917d')
         F.block(brick, (WEST + .3, EAST, s0 + t + .05, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + t + .05, -73.0), FOOT, top)
