@@ -152,16 +152,21 @@ class Clarkes(Kit):
         if kind == 'cloister': return unary_union([rect(u - .71, 43.5, u + .71, 45.91), bowed(u, 44.6, 46.1, 46.48, .68)]).simplify(.001)
         base, cap, up, top, hw, g = {'upper': (48.45, 50.44, .2, 51.1, .72, bowed), 'ground': (43.75, 46.72, 0, 47.78, .68, lancet), 'gable': (48.42, 50.48, 0, 51.33, .62, lancet)}[kind]
         return unary_union([rect(u - hw - .03, base, u + hw + .03, cap), g(u, cap - .2, cap + up, top, hw), g(u, cap + up - .06, cap + up - .05, top + .12, hw + .07)]).simplify(.001)
+    @staticmethod
+    def true(W, u, by):
+        """The place nearest the wall's own plane once the bake has rounded it, within `by` of u: panels whose edges stand at such places do not tip."""
+        v = u + np.linspace(-by, by, 41); q = W.P(v, 0, 0); e = np.abs((np.round(q * 64) / 64 - q) @ W.N); return float(v[np.argmin(e + np.abs(v - u) * .002)])
     def front(s, W, u0, u1, z0, z1, kind, us):
         """A length of wall a third of a metre thick, a panel for each window: in one piece its triangles are so long and thin that the bake's rounding
         tilts them, and the brick shows streaks."""
-        us = sorted(us); e = [u0] + [(a + b) / 2 for a, b in zip(us, us[1:])] + [u1]
+        us = sorted(us); e = [u0] + [s.true(W, (a + b) / 2, .03 if b - a < 2 else .1) for a, b in zip(us, us[1:])] + [u1]
         for u, a, b in zip(us, e, e[1:]):
-            x = [a] + [u - 1] * (u - a > 1.45) + [u + 1] * (b - u > 1.45) + [b]
+            x = [a] + [s.true(W, u - 1, .1)] * (u - a > 1.9) + [s.true(W, u + 1, .1)] * (b - u > 1.9) + [b]
             for p, q in zip(x, x[1:]):
                 if not p < u < q: W.relief(s.wall_, rect(p, z0, q, z1), 0, -.36); continue
-                hole = s.hole(kind, u); lo, hi = hole.bounds[1], hole.bounds[3]; cap = {'upper': 50.38, 'ground': 46.66, 'cloister': 45.9}[kind]; z = [z0, lo, cap, min(hi + .06, (hi + z1) / 2), z1]          # a band at a time: under the window, its jambs, its head, above it
-                for a_, b_ in zip(z, z[1:]): W.relief(s.wall_, rect(p, a_, q, b_).difference(hole), 0, -.36)
+                hole = s.hole(kind, u); lo, hi = hole.bounds[1], hole.bounds[3]; cap = {'upper': 50.38, 'ground': 46.64, 'cloister': 45.88}[kind]; z = [z0, lo, cap, min(hi + .06, (hi + z1) / 2), z1]          # a band at a time: under the window, its jambs, its head, above it
+                w = hole.bounds[2] - u + .06; c = [p] + [v for v in (u - w, u + w) if p + .1 < v < q - .1] + [q]                # and beside the head, cut close to the arch, so that no long triangle runs from its curve
+                for i, (a_, b_) in enumerate(zip(z, z[1:])): [W.relief(s.wall_, rect(l, a_, r, b_).difference(hole), 0, -.36) for l, r in (zip(c, c[1:]) if i == 2 else [(p, q)])]
     def eaves(s, path, z=EZ):
         """The cornice along a path, mitred where it turns: a projecting course, headers set out as dentils a brick apart, two courses over them, and an iron gutter."""
         sweep(s, s.wall_, path, [(-.05, z - .43), (.05, z - .43), (.05, z - .35), (-.05, z - .35)]); sweep(s, s.wall_, path, [(-.05, z - .21), (.13, z - .21), (.13, z - .14), (.16, z - .14), (.16, z - .08), (-.05, z - .08)]); sweep(s, s.black, path, lift(GUTTER, z - .09))
