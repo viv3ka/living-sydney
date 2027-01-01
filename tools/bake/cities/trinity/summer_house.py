@@ -78,13 +78,14 @@ def room(year=2025, flat=False):
     joinery = k.c('#6f6353') if old else k.c('#d5d2c8') if s70 else black; cream = k.c('#d8cfb6') if old or s70 else k.c('#9a8970'); gut = k.c('#5f5a50') if old else k.c('#b9b6ac') if s70 else black
 
     def hewn(W, c, m=None, out=1.0):
-        """One rough stone in the convex outline c, swelling from its edge in the mortar to a broken face 3 to 11 cm out of the wall, a large one furthest."""
+        """One rough stone in the convex outline c, swelling from its edge in the mortar to a broken face 1 to 6 cm out of the wall, a large one furthest: any more, and on a shaded side
+        every edge catches the sun."""
         if c.buffer(-.026, join_style='mitre').is_empty: return                                 # a sliver, which the bake's grid would close up
         c = c.simplify(.022); q = np.array(c.exterior.coords[:-1]); q = q[np.hypot(*(q - np.roll(q, 1, 0)).T) > .035]          # nor a corner cut so small that it would
         if len(q) < 3 or Polygon(q).buffer(-.022, join_style='mitre').is_empty: return
-        mid = q.mean(0); big = min(1, c.area / .09); j = rnd.uniform; d = (.032 + .032 * big) * out; face = []
-        for p in q: v = mid - p; l = float(np.hypot(*v)) + 1e-6; face.append(p + v / l * min(j(.014, .042), j(.12, .24) * l))
-        loft(stones[rnd.choice(USED)] if m is None else stones[m] if isinstance(m, int) else m, [[W.P(x, y, -.004) for x, y in q], [W.P(x, y, d + j(-.02, .025) * out * (1 - .45 * big)) for x, y in face]])
+        mid = q.mean(0); big = min(1, c.area / .09); j = rnd.uniform; d = (.02 + .024 * big) * out; face = []
+        for p in q: v = mid - p; l = float(np.hypot(*v)) + 1e-6; face.append(p + v / l * min(j(.01, .026), j(.1, .2) * l))
+        loft(stones[rnd.choice(USED)] if m is None else stones[m] if isinstance(m, int) else m, [[W.P(x, y, -.004) for x, y in q], [W.P(x, y, d + j(-.011, .014) * out * (1 - .3 * big)) for x, y in face]])
 
     def natural(r, fine=1.0):
         """Outlines filling r, for stones no photograph gave, in the way of those it did: a few large ones thrown in first, smaller and smaller ones in what room is left,
@@ -144,7 +145,7 @@ def room(year=2025, flat=False):
             z = g[1]
         takes = ([], [])
         for lo, hi, side, l, m in rows:
-            ls = [0, 0]; ls[side] = l; ls[1 - side] = rnd.uniform(.17, .24) if l > .27 else rnd.uniform(.3, .42); ls = [min(x, y) for x, y in zip(ls, most)]; j = lambda v: rnd.uniform(-v, v); p = (.045 + j(.014), .045 + j(.014)); g = .005
+            ls = [0, 0]; ls[side] = l; ls[1 - side] = rnd.uniform(.17, .24) if l > .27 else rnd.uniform(.3, .42); ls = [min(x, y) for x, y in zip(ls, most)]; j = lambda v: rnd.uniform(-v, v); p = (.034 + j(.008), .034 + j(.008)); g = .005
             def ring(w, inset): return [W.P(u + x, w + j(.01) * (inset > 0) * .5, y) for x, y in ((-ls[0] + g, -.1), (-ls[0] + g, p[1] - inset + j(.01)), (p[0] - inset + j(.012), p[1] - inset + j(.012)), (p[0] - inset + j(.01), -ls[1] + g), (-.1, -ls[1] + g), (-.1, -.1))]
             loft(stones[m] if m is not None else stones[rnd.choice(USED)], [ring(lo + g, .02), ring(lo + g + .016, 0), ring(hi - g - .016, 0), ring(hi - g, .02)])
             for i in (0, 1): takes[i].append((ls[i], lo, hi))
