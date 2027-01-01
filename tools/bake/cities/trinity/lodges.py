@@ -1,31 +1,40 @@
-"""The Old Warden's Lodge (late 1950s), the Theological School beside it, and the Deanery, Trinity College:
-cream brick under a low hipped roof round a courtyard; grey metal under a flat roof; a hipped house.
+"""The Old Warden's Lodge, the Theological School's pavilion and the Deanery, Trinity College, at its south-west corner by Royal Parade and Tin Alley.
 
-Surveyed as structure 815058, 815059 and 815047 (City of Melbourne, 2023 building footprints, CC BY 4.0), with levels from its 3D Point Cloud 2018 (CC BY 4.0).
-The first drawing of 2 January 2027: cities/melbourne_trinity.py lists the photographs it was read from and what was estimated.
+The Old Warden's Lodge (structure 815058): McGlashan and Everist, 1960, "designed in the late 1950s as a private home for the Warden and his family". Cream brick under a low slate roof
+with a deep dark fascia, tall slots of glass from the soffit to the ground, and every room off a glazed corridor round a court.
+The Theological School's pavilion (815059): Peter Elliott Architecture + Urban Design, 2010, with the lodge's refurbishment. A metal box framing one great window to the lawn and the chapel, two
+roof lanterns, a ribbed store, a grey brick wall to Royal Parade, and a glazed link under a timber canopy.
+The Deanery (815047): absent from the university's plan of 1919; the Warden's family is photographed in its drive in an entry for 1946; renovated 2008. Its architect and year were not found.
+Rough-faced sandstone with mullioned windows, slate, steep gables, an upper floor in the roof.
+
+Drawn in lodges_warden.py, lodges_school.py and lodges_deanery.py, each with its table of every face and the evidence for it; what they share is in lodges_parts.py.
+
+Sources
+  drawings     Peter Elliott's plan, four elevations and section, 1:200 (architectures.jidipi.com/j00032250): every opening, panel, rib and level of the lodge and the pavilion, to about 0.05 m
+  cloud        City of Melbourne 3D Point Cloud 2018 (CC BY 4.0): roofs, eaves, chimneys, walls, the boundary walls, and nearly all of the Deanery. The drawings lie on it within 0.2 m
+  footprints   City of Melbourne 2023 (CC BY 4.0): plans and tiers; the Deanery's canted bay
+  photographs  John Gollings' ten of the pavilion and the court, 2010 (same page); the college's OWL.jpg, taken from the north-east, about 28 m from the lodge's front; Peter Clarke's two and Kane
+               Constructions' one of the Gateway Building, with the Deanery and its street wall at their edges. Four were solved for their cameras and the model drawn through them: its edges fall
+               within 1 or 2 pixels in 1200 of the photographs' at the median. Where building and drawing differ (the pavilion's south window) the photograph is followed
+  words        the college's pages on its buildings and its timeline of 150 years; "Historical Jeopardy" (2013) and the architects' text for the lodge's authorship
+
+Estimated: the height of the lodge's two bathroom strips on the east; the planting and the pool's exact place in the court; most of the Deanery's windows (its table says which), its chimneys' heads
+and pots, its west side under a tree; the floor of the enclosure by Royal Parade, known from the cloud alone; that only glass is lit at night.
+Left out: brick and stone courses, slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
 """
-import numpy as np
-from shapely.geometry import Polygon, box as rect
-from cities.classical import Frame
-from cities.sydney_landmarks import UP
 from cities.trinity.kit import Kit
+from cities.trinity.lodges_parts import turned_frame, along
+from cities.trinity.lodges_warden import warden
+from cities.trinity.lodges_school import school
+from cities.trinity.lodges_deanery import deanery
 
-TOP, PLOT, MOST = 49.0, (-41.3, 26.6, -117.8, -84.7), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 49.0, (-41.3, 39.2, -117.8, -82.2), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def lodges():
     """The Old Warden's Lodge round its courtyard, the Theological School beside it, and the Deanery."""
-    k = Kit(); F = k.F; cream, slate, fascia, panel = k.c('#c9a26a'), k.c('#8f7a75'), k.c('#3c3b3d'), k.c('#b3b8ba'); G = 39.2; T = F.wall(-13.0, -102.0, 0).moved(turn=-2.3); L = Frame.__new__(Frame); L.O = T.O.copy(); L.A, L.B = T.N, -T.U; L._plan = L.wall(0, 0, 'N')
-    o, i = (-12.4, 12.4, -9.8, 9.8), (-4.2, 4.2, -3.9, 3.0); L.extrude(cream, rect(o[0], o[2], o[1], o[3]).difference(rect(i[0], i[2], i[1], i[3])), G, 42.45); m = (-8.3, 8.3, -6.85, 6.4)
-    def ringroof(z0, z1, a, b):
-        """One closed solid: the eaves outside, the ridge, the eaves inside, and flat beneath."""
-        R = [[L.O + L.B * x + L.A * y + UP * z for x, y in ((q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3]))] for q, z in ((a, z0), (m, z1), (b, z0))]; v = np.array(R).reshape(-1, 3); f = [t for r in range(3) for j in range(4) for t in ((r * 4 + j, r * 4 + (j + 1) % 4, (r + 1) % 3 * 4 + (j + 1) % 4), (r * 4 + j, (r + 1) % 3 * 4 + (j + 1) % 4, (r + 1) % 3 * 4 + j))]; slate.add(v, f)
-    g = lambda q, d: (q[0] - d, q[1] + d, q[2] - d, q[3] + d); ringroof(42.7, 44.35, g(o, .6), g(i, -.5)); L.extrude(fascia, rect(*[g(o, .62)[j] for j in (0, 2, 1, 3)]).difference(rect(*[g(i, -.52)[j] for j in (0, 2, 1, 3)])), 42.45, 42.72)
-    for s, W, h in L.faces(o): [W.box(k.gl, u - .6, u + .6, 40.0, 42.4, -.1, .08) for u in np.arange(-h + 2.4, h - 1, 3.9)]
-    for s, W, h in L.faces((-4.2, 4.2, -3.9, 3.0)): V = W.moved(turn=180); [V.box(k.gl, u - 1.2, u + 1.2, 39.9, 42.3, -.1, .08) for u in (-1.6, 1.6)]
-    q = Polygon([(-27.4, -85.7), (-36.7, -85.3), (-37.2, -96.4), (-37.4, -102.4), (-37.6, -106.2), (-34.1, -106.4), (-28.3, -106.6)]); F.extrude(panel, q, G, 43.85); F.extrude(fascia, q.buffer(.08, join_style='mitre'), 43.8, 44.0); F.extrude(panel, Polygon([(-37.9, -114.4), (-34.4, -114.5), (-34.1, -106.4), (-37.6, -106.2)]), G, 43.0); F.extrude(panel, Polygon([(-40.6, -96.3), (-40.8, -102.2), (-37.3, -102.3), (-37.1, -96.4)]), G, 41.5)
-    for y in (-91.7, -101.0): F.block(panel, (-34.9, -30.6, y - 2.1, y + 2.1), 43.9, 45.5); [W.box(k.gl, -1.9, 1.9, 44.3, 45.2, -.1, .08) for s, W, _ in F.faces((-34.9, -30.6, y - 2.1, y + 2.1))]
-    W = F.wall(-36.9, -91, 'W'); [W.box(k.gl, u - .8, u + .8, 40.2, 42.6, -.1, .3) for u in (-3.5, 0, 3.5)]
-    red, tile, trim = k.c('#9a5a45'), k.c('#a06048'), k.c('#d8cdb8'); q = (13.5, 24.9, -116.7, -101.9); F.block(red, q, G, 44.3); F.hip(tile, (12.9, 25.5, -117.3, -101.3), 44.2, 48.15); F.block(trim, q, 43.9, 44.2, .1); F.block(red, (24.9, 26.1, -106, -102.9), G, 44.1)
-    for s, W, h in F.faces(q): [k.window(k.at(W, u), 41.0, 43.0, .7, trim, head='flat', lights=2) for u in ((-4.6, 0, 4.6) if h > 6 else (-3.4, 3.4))]
-    [k.chimney(red, trim, b, a, .45, .6, 45, 49.0) for b, a in ((16.2, -106), (22, -112))]; return k.out("Old Warden's Lodge and the Deanery")
+    k = Kit(); L = turned_frame(k.F, -12.70, -102.0, 2.27); warden(k, L); school(k, L); deanery(k)
+    tan = k.c('#d8c49a'); N = L.wall(0, -13.66, 'N')                                                                    # the cream brick wall along Tin Alley, with its piers
+    L.plan(tan, [(-21.05, -13.72), (13.0, -14.0), (13.0, -13.77), (-21.05, -13.49)], 38.3, 41.88); L.plan(tan, [(13.0, -14.0), (25.6, -14.1), (25.6, -13.87), (13.0, -13.77)], 38.3, 42.55)
+    for x in (-15.2, -6.4, -2.8, .8, 4.4, 8.0, 11.6): along(N, -x).box(tan, -.24, .24, 38.3, 41.95, -.4, .1)
+    return k.out("Old Warden's Lodge and the Deanery")
