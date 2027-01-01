@@ -8,7 +8,7 @@ const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
-  if(uFine>.5&&vA.w>14.5&&vA.w<30.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  if(uFine>.5&&vA.w>14.5&&vA.w<31.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
@@ -20,10 +20,11 @@ varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec
 vec3 bump(vec3 n,vec3 t,vec2 g){ g*=min(1.,1.2/max(length(g),1e-4)); vec3 b=normalize(n-t*g.x-vec3(0.,1.,0.)*g.y); float s=max(dot(n,uSunDir),0.); return normalize(b-uSunDir*max(dot(b,uSunDir)-s*3.,0.)); }
 float mortar(float d,float j,float w){ return clamp((min(d+w*.5,j*.5)-max(d-w*.5,-j*.5))/w,0.,1.); }   // how much of a pixel w wide, d from a joint's middle, is joint
 // Brickwork in the wall's plane: q along it and up it in metres, w a pixel's size there. k 0 is smooth brick, 1 rock-faced, 2 long thin brick in mixed colours, 4 old brick
-// in English bond (a course of stretchers, a course of headers), 5 the same in garden-wall bond (three courses to one), its headers often burnt blue, 6 split-faced block 400 by 200 mm. Gives the
+// in English bond (a course of stretchers, a course of headers), 5 the same in garden-wall bond (three courses to one), its headers often burnt blue, 6 split-faced block 400 by 200 mm,
+// 7 new brick in mixed greys and browns with pale joints. Old brick is 230 by 85 mm with its joint. Gives the
 // colour and the slopes g. Past the size where a course is a pixel it is the paint's own colour, which the bricks and joints average to.
 vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
-  float c=k==2?.0533:k==6?.2:.0858, L=k==2||k==6?.40:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
+  bool old=k==4||k==5; float c=k==2?.0533:k==6?.2:old?.085:.0858, L=k==2||k==6?.40:old?.23:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
   float m4=mod(r,4.);   // the long brick's bond, read from a photograph of Ryall: two courses of whole bricks half a brick apart, then two with headers and cut pieces worked in, every 2 m
   if(k==2&&m4<1.5){ bool d=m4<.5; float x=q.x-(d?.2:0.), n=floor(x*.5), a=x-n*2., i=0., lo=0., hi=.12; vec4 s=d?vec4(.68,1.08,1.2,1.6):vec4(.8,1.08,1.48,1.6);
     if(a>=.12){ i=1.; lo=.12; hi=.52; } if(a>=.52){ i=2.; lo=.52; hi=s.x; } if(a>=s.x){ i=3.; lo=s.x; hi=s.y; } if(a>=s.y){ i=4.; lo=s.y; hi=s.z; } if(a>=s.z){ i=5.; lo=s.z; hi=s.w; } if(a>=s.w){ i=6.; lo=s.w; hi=2.; }
@@ -34,9 +35,10 @@ vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
   float h=h21(vec2(id,r)), h2=h21(vec2(r+31.,id+17.)), grey=dot(own,vec3(.3,.59,.11)); vec3 b=own, m;
   if(k==0){ b*=mix(vec3(.93,.91,.87),vec3(1.07,1.09,1.13),h); if(h2>.93) b*=.86; m=mix(own,vec3(grey),.45)*1.04; }
   else if(k==1){ b*=.84+.32*h; m=own*.42; }
-  else if(k==4){ b*=.74+.5*h; if(h2>.88) b*=vec3(.62,.66,.74); else if(h2<.1) b*=vec3(1.3,1.1,.9); m=vec3(grey)*vec3(2.7,2.5,2.1); }
+  else if(k==4){ bool head=hl<L*.3; b*=(.74+.5*h)*(head?vec3(1.1,1.,.93):vec3(.95,1.,1.05)); if(h2>.88) b*=vec3(.62,.66,.74); else if(h2<(head?.2:.05)) b*=vec3(1.3,1.1,.9); m=vec3(grey)*vec3(2.7,2.5,2.1); }
   else if(k==5){ b*=.8+.38*h; if(h2>(hl<L*.3?.5:.93)) b=mix(b,vec3(dot(b,vec3(.3,.59,.11))),.3)*vec3(.8,.76,.86); m=mix(own,vec3(grey),.65)*2.2; }
   else if(k==6){ b*=.88+.22*h; m=own*.72; }
+  else if(k==7){ b*=(.66+.68*h)*mix(vec3(1.1,1.,.88),vec3(.9,1.,1.12),h2); m=vec3(grey)*vec3(3.3,3.2,2.9); }
   else { b*=.72+.5*h; b=h2<.11?b*vec3(1.34,1.08,.82):h2>.62?mix(b,vec3(dot(b,vec3(.3,.59,.11))),.75)*vec3(.98,1.,1.1):b; m=mix(own,vec3(grey),.5)*.62; }
   float e=k==1?.022:k==6?.03:.007, a=k==1?.75:k==6?.5:.55, fine=1.-smoothstep(e*.6,e*2.2,max(w.x,w.y));   // the brick's edges fall away into the joint
   g=-a*fine*vec2(sign(dx)*smoothstep(j*.5+e,j*.5,ex),sign(y)*smoothstep(j*.5+e,j*.5,ey));
@@ -65,7 +67,7 @@ void main(){
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
   // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
-  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 30 are below. It is drawn here and leaves: nothing below is touched,
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 31 are below. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
   // 23 stands under its building's own lamps, which burn all day: whatever its colour, they add warm light to it, which by day warms the shade and at
@@ -78,8 +80,8 @@ void main(){
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
   // 24 to 26 are brick, laid in the shader: courses, joints and the brick's own relief, all in one plane, its tops and undersides left plain; 27 is dressed stone,
-  // weathered on every face; 28 to 30 are old brick in two bonds and split-faced block, laid as 24 to 26 are. They stand in the dark as 17 does.
-  if(vA.w>23.5&&vA.w<30.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
+  // weathered on every face; 28 to 31 are old brick in two bonds, split-faced block and a mixed new brick, laid as 24 to 26 are. They stand in the dark as 17 does.
+  if(vA.w>23.5&&vA.w<31.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
     if(abs(vA.w-27.)<.5&&uRefl<.5){ vec3 t=abs(N.y)>.7?vec3(1.,0.,0.):normalize(vec3(-N.z,0.,N.x)), u=abs(N.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.); t=abs(N.y)>.7?t:abs(N.x)>abs(N.z)?vec3(0.,0.,sign(t.z)):vec3(sign(t.x),0.,0.);
       vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dot(dx,u),dot(dy,u)))),1e-4), g; own=weathered(own,vec2(dot(vP,t),dot(vP,u)),w,g); if(abs(N.y)<.7) n=bump(N,t,g); }
     // along the wall it is measured on the map's own axis, drawn out for the slant in three steps, so that pieces of one wall a hair out of true keep one pattern: a brick is within 8% of its length
@@ -234,7 +236,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<30.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<31.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */

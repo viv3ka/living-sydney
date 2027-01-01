@@ -52,7 +52,7 @@ def shares(v):
 
 def tall(p, a):
     """tall.ts markTall for one far tile: a tower over 255 m keeps its height in the byte that says so."""
-    a = a.copy(); m = (a[:, 2] == 255) & (a[:, 0] < TALL_STYLE) & ((a[:, 3] < 15) | (a[:, 3] > 30))
+    a = a.copy(); m = (a[:, 2] == 255) & (a[:, 0] < TALL_STYLE) & ((a[:, 3] < 15) | (a[:, 3] > 31))
     if not m.any(): return a
     _, k = np.unique(a[m][:, [0, 1, 3]], axis=0, return_inverse=True); k = k.reshape(-1); top = np.zeros(k.max() + 1); np.maximum.at(top, k, p[m, 3]); h = np.floor(top / 8 + .5)[k]; at = np.flatnonzero(m)[h > 255]
     a[at, 0] += TALL_STYLE; a[at, 2] = np.minimum(255, h[h > 255] - TALL_FROM); return a
