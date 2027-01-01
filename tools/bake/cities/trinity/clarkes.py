@@ -20,7 +20,7 @@ The bays, in the college's frame (b east, a north, metres; z m AHD). The two sta
            the cross wing's. Downpipes at b 1.76, 15.4, 41.95, 47.55 and the stair bay's corners.
   East     cross wing b 55-62.2, ridge b 58.6 at 56.0; bow to a 84.5, a window on each of three faces and floors, battlements to 52.1.
   West     two gables at b 1.5, ridges a 73.13 and 78.44 at 55.2, the south one carrying the stump of a stack, the north one a slit. The link to b -3.7, its
-           roof at 52.1: two windows and battlements to the south, one strip of three lights to the north.
+           roof at 52.1: two windows and battlements to the south, a wide low window on each floor to the north.
   Stacks   b 9.75, 20.75, 36.4, 47.45 on the south roof, .7 by 1.5 m, to 56.5; smaller ones at b 26.2 and, on the north ridge, 25.72.
 
 Sources
@@ -33,9 +33,10 @@ Sources
     its positions read off in metres: the two fronts, read apart, agree to about 0.15 m. Also "Postcard view of Clarke and Bishops' buildings"
     (stacks, steps, pedestals), "The Oak and Clarke Buildings" (1920-23) and the football team of 1901 (capitals).
   The college's aerial from the north (getmedia/06a5ac7b..., 3000 px, about 2021): the whole north side as it is now, the iron cresting still standing, the
-    brown of the slates, which finials have lost their iron, the stump on the west gable, the slit beside the north door, the link.
+    brown of the slates, which finials have lost their iron, the stump on the west gable, the slits beside the north door, the link.
   Melbourne and Metropolitan Board of Works detail plan 1168 (1897, State Library Victoria): every buttress, straight or diagonal, and the cloister's
     openings. Fitted to the survey it agrees with the places read off photographs to 0.2 m.
+  From Ormond College's tower, about 1920 (MM 000002), and "Wooden wing" from Janet Clarke Hall, 1962-63 (MM 003045): the whole north side, clear of trees.
   "Oak and Clarke's from the north-west" (MM 000177, 1935): the south front square on, with the link's two windows and battlements. "Sharwood Court looking
     south" (MM 000145, 1970): the low wing's south end, its door, battlements and corner buttress; Hayball's photograph 09 of 2025, the creeper on it.
   "The Clarke-Buildings, Trinity College", The Australasian Sketcher, 11 March 1885: the north front from the east
@@ -69,8 +70,8 @@ BAY, FA = (25.9, 31.05), 67.0                                     # the entrance
 STAIR, TA = (25.85, 31.15), 82.35                                 # the stair bay opposite, and its front
 PAV, PE, PS, PN = 58.6, 62.2, 70.35, 82.35                        # the east pavilion: its ridge, east, south and north walls
 CA, CW = 66.85, -3.7                                              # the cloister's front, and its west end
-WEST, LINK, COURT = 1888, 1912, 1957                              # when the west end was finished, the link given its upper floor, and the court side rebuilt (clarkes_past.py says how each is known)
-STAGE = 9.55                                                      # where the first stage stopped
+WEST, LINK, COURT, IRON = 1888, 1912, 1957, 1976                  # when the west end was finished, the link given its upper floor, the court side rebuilt, and the gables last had their iron (clarkes_past.py says how each is known)
+STAGE = 15.05                                                      # where the first stage stopped
 # ---- the bays, counted and placed (the table is in the docstring)
 PAIRS = (6.92, 12.47, 18.05, 23.6, 33.6, 39.05, 44.5, 49.95)      # middles of the paired windows, the same on both fronts and both floors
 SINGLE, EAST, HALF = 2.8, 54.05, .8                                # the single windows at the west end and, north only, hard by the cross wing; half the distance between a pair
@@ -211,7 +212,7 @@ class Clarkes(Kit):
 
 def clarkes(year=None):
     """The building as it stands, or, for cities/trinity/clarkes_past.py, as it stood in a year: the same parts, with what has come and gone since."""
-    now = year is None; old, low_link, first = (not now and year < t for t in (COURT, LINK, WEST)); W0 = STAGE if first else WEND
+    now = year is None; old, low_link, first, iron = (not now and year < t for t in (COURT, LINK, WEST, IRON)); W0 = STAGE if first else WEND
     k = Clarkes(); F = k.F; wall, stone, slate = k.wall_, k.stone, k.slate; S, N = F.wall(0, S0, 'S'), F.wall(0, N0, 'N'); c = sum(BAY) / 2; cn = sum(STAIR) / 2
     at = lambda w: [w + e * HALF for e in (-1, 1)]
     pairs = [p for p in PAIRS if p > W0]; south = [SINGLE] * (not first) + [u for p in pairs for u in at(p)]; north = [-u for u in south + [EAST]]
@@ -237,7 +238,7 @@ def clarkes(year=None):
     W = F.wall(W0, 0, 'W')
     if first: [W.relief(wall, Polygon([(a - h, 51.2), (a + h, 51.2), (a + h, EZ + .1), (a, RZ + .25), (a - h, EZ + .1)]), .05, -.5) for a, h in ((-SA, SA - S0), (-NA, N0 - NA))]           # a plain brick end, meant to be built on
     else:
-        k.end(W, -SA, SA - S0, EZ, RZ, (1, 1)); k.end(W, -NA, N0 - NA, EZ, RZ, (1, 1)); k.finish(W0 + .25, NA, RZ + .42, old)
+        k.end(W, -SA, SA - S0, EZ, RZ, (1, 1)); k.end(W, -NA, N0 - NA, EZ, RZ, (1, 1)); k.finish(W0 + .25, NA, RZ + .42, iron)
         for a in (-SA, -NA): X = k.at(W, a); X.relief(stone, stilted(0, 52.7, 53.75, 54.0, .3).difference(stilted(0, 52.85, 53.68, 53.86, .13)), .08, -.1); X.relief(k.gl, stilted(0, 52.8, 53.68, 53.86, .14), .02, -.1)
     for b in STACKS + ((1.87,) if old and not first else ()):                                                                               # four broad stacks through the south roof by its ridge
         if b < W0: continue
@@ -249,7 +250,7 @@ def clarkes(year=None):
     # ---- the cloister, nine arches west of the entrance and five and a piece east of it, by turns narrow and wide
     C = F.wall(0, CA, 'S'); g = .3
     def bays(xs, first): return [(a, b, (i + first) % 2 == 0) for i, (a, b) in enumerate(xs)]
-    west = [b for b in COLS_W if b > W0 + .6]; x = [(W0 if first else 0) + .62] + [v for q in west for v in (q - g, q + g)] + [25.02]; x = list(zip(x[::2], x[1::2])); k.arcade(C, x[0][0] - .52, BAY[0] + .05, bays(x, 1 - len(x) % 2))
+    west = [b for b in COLS_W if b > W0 + (2 if first else 0)]; x = [16.85 if first else .62] + [v for q in west for v in (q - g, q + g)] + [25.02]; x = list(zip(x[::2], x[1::2])); k.arcade(C, W0 + .05 if first else .1, BAY[0] + .05, bays(x, 1 - len(x) % 2))
     x = [32.33] + [v for q in COLS_E for v in (q - g, q + g)] + [46.8]; x = list(zip(x[::2], x[1::2]))[:-1]; k.arcade(C, BAY[1] - .05, 50.0 if old else 46.82, bays(x + [(46.57, 48.5)] * old, 0))
     for b in tuple(west) + COLS_E: k.column(b)
     for b0, b1 in ((W0 + .1 if first else CW + .1, BAY[0]), (BAY[1], 52.4)):
@@ -289,7 +290,7 @@ def clarkes(year=None):
     W.box(stone, -1.46, 1.46, 46.66, 46.8, -.05, .12); W.relief(stone, toothed(stilted(0, 42.5, 45.2, 45.8, .72), 0, .8, [(43.4, 43.8), (44.3, 44.7)]).difference(stilted(0, 42, 45.0, 45.35, .5)), .08, -.1); W.relief(k.dark, stilted(0, 42.5, 45.0, 45.35, .51), .02, -.1); W.relief(k.red, stilted(0, 45.15, 45.2, 45.92, .83).difference(stilted(0, 42, 45.2, 45.79, .71)), .09, -.1)
     for e in (-1, 1):
         k.corner(STAIR[1] - .05 if e > 0 else STAIR[0] + .05, TA - .05, 45 if e > 0 else 315); Q = F.wall(STAIR[1] if e > 0 else STAIR[0], 0, 'E' if e > 0 else 'W'); k.eaves(Q, *sorted((e * (N0 + .3), e * TA))); k.pipe(N, -cn - e * (h + .16), 42.3, 51.5)
-    X = k.at(W, -1.5); X.relief(stone, rect(-.3, 44.2, .3, 45.75).difference(rect(-.13, 44.4, .13, 45.55)), .08, -.1); X.box(k.gl, -.14, .14, 44.38, 45.57, -.1, .02)
+    for u in (-1.5, 1.5): X = k.at(W, u); X.relief(stone, rect(-.3, 44.2, .3, 45.75).difference(rect(-.13, 44.4, .13, 45.55)), .08, -.1); X.box(k.gl, -.14, .14, 44.38, 45.57, -.1, .02)
     for b, t in ((STAIR[0] - .1, 27.5), (STAIR[1] + .1, 29.5)): k.rib((b, TA + .1, EZ - .06), (t, 81.0, 55.88))
     k.eaves(W, -h, h); F.frustum(slate, (STAIR[0] - .12, STAIR[1] + .12, VA - .2, TA + .12), (27.5, 29.5, 77.5, 81.0), EZ - .1, 55.86); q = (27.5, 29.5, 77.5, 81.0); F.block(k.lead, q, 55.82, 55.95, .1)
     for s_, w, hh in F.faces(q):
@@ -299,7 +300,7 @@ def clarkes(year=None):
     for b in (47.55, 41.95, 15.4, 1.76): b < W0 or k.pipe(N, -b, 42.3, 51.5)
     # ---- the east pavilion, its roof across the others, and its bow
     Q = (E0, PE, PS + .1, PN - .1); F.block(wall, Q, G, 51.5); hp = PE - PAV; F.wall(PAV, PS + .25, 'N').relief(slate, Polygon([(-hp - .1, EZ - .14), (hp + .1, EZ - .14), (0, 56.0)]), PN - PS - .5, 0); F.block(k.lead, (PAV - .09, PAV + .09, PS + .4, PN - .4), 55.9, 56.06)
-    for nm, a, e in (('N', PN, 1), ('S', PS, -1)): W = F.wall(PAV, a, nm); W.box(wall, -hp, hp, G, 51.6, -.3, 0); k.end(W, 0, hp, EZ, 56.02, foot=.1); k.finish(PAV, a - e * .25, 56.4, old); X = k.at(W, 0); X.relief(stone, toothed(bowed(0, 52.3, 54.05, 54.4, .5), 0, .58, [(52.3, 52.65), (53.05, 53.4)]).difference(stilted(0, 52.55, 53.85, 54.1, .29)), .08, -.1); X.relief(k.gl, stilted(0, 52.5, 53.85, 54.1, .3), .02, -.1); X.box(k.sash, -.29, .29, 53.25, 53.31, 0, .05); X.relief(k.red, bowed(0, 54.0, 54.05, 54.52, .58).difference(bowed(0, 52, 54.05, 54.39, .49)), .09, -.1)
+    for nm, a, e in (('N', PN, 1), ('S', PS, -1)): W = F.wall(PAV, a, nm); W.box(wall, -hp, hp, G, 51.6, -.3, 0); k.end(W, 0, hp, EZ, 56.02, foot=.1); k.finish(PAV, a - e * .25, 56.4, iron); X = k.at(W, 0); X.relief(stone, toothed(bowed(0, 52.3, 54.05, 54.4, .5), 0, .58, [(52.3, 52.65), (53.05, 53.4)]).difference(stilted(0, 52.55, 53.85, 54.1, .29)), .08, -.1); X.relief(k.gl, stilted(0, 52.5, 53.85, 54.1, .3), .02, -.1); X.box(k.sash, -.29, .29, 53.25, 53.31, 0, .05); X.relief(k.red, bowed(0, 54.0, 54.05, 54.52, .58).difference(bowed(0, 52, 54.05, 54.39, .49)), .09, -.1)
     k.corner(E0 + .05, PN - .05, 315); k.corner(PE - .05, PN - .05, 45)
     k.eaves(F.wall(PE, 0, 'E'), PS, PN)
     bow = [(61.0, 82.0), (61.0, 83.15), (59.68, 84.5), (57.68, 84.5), (56.3, 83.12), (56.3, 82.0)]; F.extrude(wall, Polygon(bow).buffer(-.34, join_style='mitre').union(rect(56.64, 82, 60.66, 82.6)), G, 51.5); F.plan(k.lead, bow, 51.45, 51.72)
@@ -318,7 +319,8 @@ def clarkes(year=None):
         for W, u0, u1 in ((F.wall(CW, 0, 'W'), -80.72, -CA), (F.wall(0, 80.72, 'N'), -W0, -CW)): W.box(stone, u0, u1, 47.5, 47.64, -.05, .13); k.merlons(W, u0, u1, 47.95, 1.0)
     else:
         F.block(wall, (CW, W0 + .1, S0 + .05, 80.72), G, 51.72); F.block(k.lead, (CW, W0 - .1, S0 + .05, 80.72), 51.95, 52.1, .06); F.wall(0, 80.72, 'N').box(stone, -W0 + .1, -CW, 51.5, 51.62, -.05, .1); F.block(wall, (CW, W0, S0 + .05, 80.72), 51.7, 51.96)
-        X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, 50.05, 50.2, -.1, .14); X.relief(k.sash, rect(-1.25, 50.2, 1.25, 51.1).difference(unary_union([rect(-1.17 + .8 * i, 50.28, -.43 + .8 * i, 51.02) for i in range(3)])), .09, -.1); X.box(k.gl, -1.2, 1.2, 50.25, 51.05, -.1, .02)
+        for z, t in ((50.2, 51.1), (46.5, 47.6)):                                                                # one wide low window a floor, already there about 1920
+            X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, z - .15, z, -.1, .14); X.relief(k.sash, rect(-1.25, z, 1.25, t).difference(unary_union([rect(-1.17 + .8 * i, z + .08, -.43 + .8 * i, t - .08) for i in range(3)])), .09, -.1); X.box(k.gl, -1.2, 1.2, z + .05, t - .05, -.1, .02)
         W = F.wall(0, S0 - .29, 'S'); k.front(W, CW, W0, 47.4, 52.0, 'upper', (-1.85, .32)); k.row(W, (-1.85, .32), k.upper); W.box(stone, CW, W0 - .05, 51.5, 51.62, -.05, .1); k.merlons(W, CW, W0 - .1, 52.0, .86)
     return k.out("Clarke's")
 
