@@ -2,7 +2,7 @@
 timeline, trinity-college.shorthandstories.com/timeline-150-years-of-trinity, 1935).
 
 Until then the wing was the same both ways from its middle and ended at its southern pair of chimneys, a 24.56 m: a blank gable with a flue's shallow breast up
-it under each stack and one small window near the top, like the north end's. It is today's own geometry (`wing`) from that end northward, without the added
+it under each stack and one small window near the top. The north end was as it is, but for a flue added later behind its eastern stack. It is today's own geometry (`wing`) from that end northward, without the added
 5.5 m, its two-light windows, its darker slates and gutter, and the downpipe at the joint.
 
 It rests on the college's photographs: "Newly completed Behan building from Royal Parade 1935", whose right-hand end is this gable with the chimney on it;
