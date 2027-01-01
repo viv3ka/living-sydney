@@ -24,7 +24,7 @@ ap.add_argument('--frame'); ap.add_argument('--size', default='1400x1000'); ap.a
 o = ap.parse_args(); mod, fn = o.model.split(':'); M = importlib.import_module(mod)
 if o.grid and hasattr(M, 'GRID'): M.GRID = 1 / o.grid
 screen = lambda c: tuple(int(round(255 * (12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055))) for v in (min(1, x / 255 / o.gain) for x in c))
-ps = [(*p[:6], screen(p[6])) if len(p) > 6 and p[5] in (15, 17, 19, 20, 22, 23, 24, 25, 26, 27) else p for p in getattr(M, fn)()]
+ps = [(*p[:6], screen(p[6])) if len(p) > 6 and p[5] in (15, 17, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30) else p for p in getattr(M, fn)()]
 V = np.concatenate([p[2] for p in ps]); lo, hi = V.min(0), V.max(0); mid = (lo + hi) / 2; rad = np.linalg.norm(hi - lo) / 2
 if o.frame:
     from geo import fwd
