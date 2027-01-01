@@ -25,7 +25,8 @@ from shapely.geometry import Polygon
 from cities.trinity.lodges_parts import pane, skin, beam
 
 
-def deanery(k):
+def deanery(k, first=False):
+    """first: with its porch open and its garage slated, as in the photograph of 1937, for lodges_past.py."""
     F = k.F; stone, dress, street, slate, cap = k.c('#b09a70'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#857d78'), k.c('#a39c92'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
     def roof(W, line, d0, d1, t=.16): W.relief(slate, skin(line, t), d1, d0)
     # ---- the house: a gabled body and its roof, black gutters at the eaves
@@ -53,9 +54,9 @@ def deanery(k):
         for i, v in enumerate(x): h = .09 if 0 < i < n else .1; o = 0 if 0 < i < n else (-.08 if i == 0 else .08); V.box(dress, v + o - h, v + o + h, w0, w1, -.1, .09)
         if sill: V.box(dress, u - hw - .22, u + hw + .22, w0 - .14, w0, -.1, .16)
     N = F.wall(0, -101.85, 'N'); win(N, -18.72, 45.41, 46.54, 1.17, 4); win(N, -15.65, 41.9, 43.4, .6); win(N, -23.24, 41.9, 43.2, .27, 1)
-    N.box(k.gl, -19.8, -17.8, 40.6, 43.38, -.1, .03); N.box(dress, -20.02, -17.58, 43.38, 43.74, -.1, .1)                                               # the porch, its flat lintel; glazed doors now, by the cloud
-    for u in (-19.75, -18.8, -17.85): N.box(k.c('#5b4031'), u - .06, u + .06, 40.6, 43.38, -.1, .1)
-    N.box(k.c('#5b4031'), -19.8, -17.8, 42.75, 42.85, -.1, .09)
+    N.box(k.dark if first else k.gl, -19.8, -17.8, 40.6, 43.38, -.1, .03); N.box(dress, -20.02, -17.58, 43.38, 43.74, -.1, .1)                                               # the porch, its flat lintel; glazed doors now, by the cloud
+    for u in () if first else (-19.75, -18.8, -17.85): N.box(k.c('#5b4031'), u - .06, u + .06, 40.6, 43.38, -.1, .1)
+    if not first: N.box(k.c('#5b4031'), -19.8, -17.8, 42.75, 42.85, -.1, .09)
     win(E, -116.2, 41.75, 43.25, .58); [win(E, a, 41.75, 43.25, .68) for a in (-113.8, -109.2)]
     win(F.wall(26.2, 0, 'E'), -103.3, 41.3, 43.25, .95, 3); win(W, 109.05, 45.3, 46.5, .8, 3); win(W, 109.05, 41.6, 43.1, 1.0, 3); win(F.wall(13.35, 0, 'W'), 103.4, 41.7, 43.1, .75); win(S, 18.9, 45.4, 46.45, .7)
     T = F.wall(0, -116.95, 'S'); T.box(dress, 19.38, 20.52, 39.5, 42.12, -.05, .05); T.box(k.c('#4a3a30'), 19.5, 20.4, 39.5, 42.0, 0, .1)
@@ -64,5 +65,5 @@ def deanery(k):
     g = Polygon([(28.8, -117.45), (36.05, -117.72), (36.2, -111.48), (32.4, -111.38), (32.4, -113.08), (29.0, -113.0)]); F.extrude(stone, g, G, 43.5); F.extrude(street, Polygon([(28.78, -117.47), (36.07, -117.74), (36.07, -117.4), (28.78, -117.13)]), G, 44.2)
     for b0, b1, a1 in ((28.75, 32.45, -112.9), (32.38, 36.3, -111.2)):
         V = F.wall(b1, 0, 'E'); z = lambda a: 44.40 - .145 * (a + 117.55); V.relief(stone, Polygon([(-117.3, 43.4), (a1 - .2, 43.4), (a1 - .2, z(a1 - .2) - .08), (-117.3, z(-117.3) - .08)]), -.12, -(b1 - b0) + .12)
-        V.relief(pale, Polygon([(-117.6, z(-117.6) - .1), (a1, z(a1) - .1), (a1, z(a1)), (-117.6, z(-117.6))]), 0, -(b1 - b0))
+        V.relief(slate if first else pale, Polygon([(-117.6, z(-117.6) - .1), (a1, z(a1) - .1), (a1, z(a1)), (-117.6, z(-117.6))]), 0, -(b1 - b0))
     D = F.wall(0, -111.42, 'N'); D.box(k.c('#4b4742'), -35.5, -33.1, 40.3, 43.0, -.05, .1); D.box(dress, -35.7, -32.9, 43.0, 43.2, -.05, .14)
