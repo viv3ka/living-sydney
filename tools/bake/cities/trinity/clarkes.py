@@ -72,6 +72,7 @@ import numpy as np
 import mapbox_earcut as earcut
 from shapely.geometry import Polygon, Point, LineString, box as rect
 from shapely.ops import unary_union
+from cities import painted
 from cities.painted import DARK
 from cities.melbourne_forum import loft, jewel
 from cities.trinity.clarkes_masonry import sweep, battlement, parted, at as lift, STRING, BAND, PLINTH, GUTTER
@@ -116,8 +117,11 @@ def toothed(o, hw, out, bands):
 
 class Clarkes(Kit):
     def __init__(s):
-        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#866050', .4), s.c(DRESS), s.c('#6a5a4c'), s.c(RED); s.shade = s.c('#a8946d'); s.cope = s.c('#8f897c')
-        s.lead, s.blue, s.pave, s.sash = s.c(LEAD), s.c('#77736b'), s.c('#8a7a6e'), s.p('#23272e', DARK); s.black = s.p('#1d1f22', DARK); s.white = s.c('#d9d6cc'); s.ivy = s.c('#56663a')
+        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#866050', .4), s.faced(DRESS), s.c('#6a5a4c'), s.c(RED); s.shade = s.faced('#a8946d'); s.cope = s.faced('#8f897c')
+        s.lead, s.blue, s.render, s.pave, s.sash = s.c(LEAD), s.faced('#77736b'), s.c('#77736b'), s.c('#8a7a6e'), s.p('#23272e', DARK); s.black = s.p('#1d1f22', DARK); s.white = s.c('#d9d6cc'); s.ivy = s.c('#56663a')
+    def faced(s, h, kind='DRESSED'):
+        """Stone with its surface drawn in the paint: DRESSED for the building's own, cut and left to the weather, ROUGH for split-faced. Plain where the map has not that paint yet."""
+        q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return s.p(tuple(round(v + (g - v) * .32) for v in q), getattr(painted, kind, DARK))
     # ---- small parts
     def face(s, m, X, v, w, a, b, d=0.0, back=.34):
         """A stone or brick of which only the face is seen: it tapers to a point inside the wall, in 6 triangles where a block takes 12 (Behan's)."""
@@ -416,7 +420,7 @@ def clarkes(year=None):
             X = k.at(Q, 1.4); [k.face(stone, X, p, q, t, t + l) for p, q in ((-1.25, -.01), (.01, 1.25))]; k.side(stone, X, [(-.3, z - .09), (.05, z - .09), (.05, z - .05), (-.3, z + .02)], 1.25); X.box(stone, -1.25, 1.25, t - .01, t + .02, -.3, -.02)
             [X.box(wall, *sorted((e * 1.2, e * 1.26)), z - .09, t, -.3, 0) for e in (-1, 1)]; X.relief(k.sash, rect(-1.2, z, 1.2, t).difference(unary_union([rect(-1.13 + .775 * i, z + .07, -.42 + .775 * i, t - .07) for i in range(3)])), -.18, -.3); X.box(k.gl, -1.17, 1.17, z + .04, t - .04, -.31, -.25)
             if now: X = k.at(Q, -.15); X.box(k.white, -.16, .16, z + .33, z + .65, -.05, .03); X.box(k.dark, -.1, .1, z + .39, z + .59, -.02, .045)                     # a vent beside each
-        if now: k.pipe(Q, 3.2, 42.3, 51.78); Q.box(k.blue, -W0 + .1, 3.3, G, 43.2, -.05, .06)                    # a downpipe through the string, and a rendered foot, as in 2007
+        if now: k.pipe(Q, 3.2, 42.3, 51.78); Q.box(k.render, -W0 + .1, 3.3, G, 43.2, -.05, .06)                    # a downpipe through the string, and a rendered foot, as in 2007
         Y = F.wall(CW, 0, 'W'); k.front(Y, -80.42, .29 - S0, 47.1, 51.96, 'upper', (-75.2,)); k.front(Y, -80.42, .29 - S0, G, 47.1, 'cloister', (-75.2,)); k.upper(k.at(Y, -75.2)); cloistered(k.at(Y, -75.2))          # the west face, hidden now by Gourlay
         sweep(k, stone, [(CW, 80.72), (CW, S0 - .25)], lift(STRING, 47.06)); k.prop(Q, 3.59, .26, .5, .3, (46.75, 47.35, 50.95, 51.45), cap=k.shade)                                  # the string of its first state, carried round; a buttress at the corner
         if iron: path = [(W0 - .1, 80.72), (CW, 80.72), (CW, S0 - .29)]; sweep(k, wall, path, [(0, 51.9), (0, 52.36), (-.3, 52.36), (-.3, 51.9)]); sweep(k, k.cope, path, [(.05, 52.35), (.05, 52.42), (-.35, 52.47), (-.35, 52.35)])        # a plain parapet, since covered in metal
@@ -426,7 +430,7 @@ def clarkes(year=None):
 
 def corner_wall(k):
     """The short wall of Behan's stone that returns from the end of its cloister to Clarke's corner: courses right through, breaking joint, under a coping of three stones."""
-    F = k.F; b0, b1, a0, a1 = CW - .4, CW, 65.07, CA; core, tones = k.c('#86755b'), (k.c(BARRABOOL), k.c('#a59273'), k.c('#968264')); F.block(core, (b0 + .03, b1 - .03, a0, a1), G, 48.05); n = 15; h = (48.05 - 43.1) / n
+    F = k.F; b0, b1, a0, a1 = CW - .4, CW, 65.07, CA; core, tones = k.c('#86755b'), tuple(k.faced(h, 'ROUGH') for h in (BARRABOOL, '#a59273', '#968264')); F.block(core, (b0 + .03, b1 - .03, a0, a1), G, 48.05); n = 15; h = (48.05 - 43.1) / n
     for W, e in ((F.wall(b1, 0, 'E'), 1), (F.wall(b0, 0, 'W'), -1)):
         for i in range(n):
             x = [a0] + [a0 + f * (a1 - a0) for f in ((.27, .68), (.44, .8), (.2, .55))[i % 3]] + [a1]
