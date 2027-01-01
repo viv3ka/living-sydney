@@ -70,7 +70,7 @@ bool whole(float j){ return vFade<fract(tz+j*.618034); }
 ${'' /* the tree's sway in the wind, its thinning (uKeep), and where it is drawn */}
 ${'' /* and what stands before a building looked at by itself shrinks out of its way (focus.ts) */}
 void finish(vec3 base, vec3 q, vec3 N){
-  if(uAim.x>0.||uBare>0.) q*=1.-shrunk((modelMatrix*vec4(base,1.)).xyz,H,R);
+  if(uAim.x>0.) q*=1.-shrunk((modelMatrix*vec4(base,1.)).xyz,H,R);
   q.x+=sin(uTime*1.3+I.x*.02+I.z*.013)*.02*H*(q.y/H)*(q.y/H); vLp=vec3(q.x/rad,q.y/H,q.z/rad);
   if(hh(I.zyx*.017)>uKeep) q*=0.;
   vec4 w=modelMatrix*vec4(base+q,1.); vW=w.xyz; vN=N;

@@ -21,7 +21,7 @@ import { SU, type MaskList } from '../engine/select.ts';
 import type { Level } from '../engine/focus.ts';
 
 /** What may be hidden about a building (engine/focus.ts), each with all before it. */
-const HIDE: [Level, string][] = [[1, 'What’s in front'], [2, 'Other buildings'], [3, 'All but the land']];
+const HIDE: [Level, string][] = [[1, 'What’s in front'], [2, 'Other buildings'], [3, 'All but the landscape']];
 /** The kinds of named place that are the building standing there, whatever the map calls it. */
 const INDOORS = new Set(['Museum', 'Attraction', 'Theater', 'Library', 'Hospital', 'Stadium', 'Lighthouse', 'Place of worship', 'Hotel', 'City or town hall', 'Courthouse', 'Gallery', 'Cinema', 'Tower', 'Arts centre', 'Building']);
 /** Reports about one ship or aircraft, the first of what they rest on (server/src/intel/rules.ts). */

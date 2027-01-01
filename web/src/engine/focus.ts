@@ -5,7 +5,7 @@ import type { Lots } from './lots.ts';
 /**
  * A building looked at by itself. At level 1 whatever stands between the eye and it goes: a building sinks into the ground and
  * rises again once it is out of the way, a tree shrinks to nothing. At 2 every other building goes too, and at 3 everything but
- * the land and the water: trees, bridges, lamps and all that moves (Engine.stays).
+ * the landscape, which is the land, the water and the trees: bridges, lamps and all that moves (Engine.stays).
  *
  * What is in the way is found on the screen, in outlines of eight sides (`sides`): one goes that overlaps the building's and is
  * nearer. Near tiles know their buildings apart (lots.ts) and sink each by its own vertices' `gone`; trees are tried in their
@@ -32,11 +32,11 @@ float sunk(vec2 xz,vec4 A){
 export const SINK = 'float sk=sunk(w.xz,vA); w.y-=sk*max(vH,0.);', SUNK = `if(sk>${GONE}) gl_Position=vec4(0.,0.,2.,1.);`;
 /** GLSL: how far a tree has shrunk, by its foot, height and crown's half-width. */
 export const SHRINK_VERT = /* glsl */ `
-uniform mat4 uAimView; uniform vec4 uAim,uAimLo,uAimHi; uniform float uBare;
-float shrunk(vec3 foot,float H,float R){ float s=uBare; if(uAim.x<=0.) return s;
-  vec4 c=uAimView*vec4(foot+vec3(0.,H*.5,0.),1.); if(c.w<1.||c.w>uAim.y) return s;
+uniform mat4 uAimView; uniform vec4 uAim,uAimLo,uAimHi;
+float shrunk(vec3 foot,float H,float R){
+  vec4 c=uAimView*vec4(foot+vec3(0.,H*.5,0.),1.); if(c.w<1.||c.w>uAim.y) return 0.;
   vec2 p=c.xy/c.w; p.x*=uAim.z; vec4 q=vec4(p,p.x+p.y,p.x-p.y), o=max(uAimLo-q,q-uAimHi); o.zw*=.7071;
-  float r=max(H*.5,R)*uAim.w/c.w; return max(s,uAim.x*(1.-smoothstep(r*.7,r*1.3,max(max(o.x,o.y),max(o.z,o.w))))); }
+  float r=max(H*.5,R)*uAim.w/c.w; return uAim.x*(1.-smoothstep(r*.7,r*1.3,max(max(o.x,o.y),max(o.z,o.w)))); }
 `;
 /** GLSL: in a bridge's fragment while only the land is kept: gone unless it is part of what is looked at. */
 export const KEPT_FRAG = /* glsl */ `uniform vec4 uPlanLo,uPlanHi;
@@ -90,7 +90,7 @@ export class Focus {
   private pd: Float64Array[] = []; private pw: number[] = []; private pb: number[][] = []; private all = sides(); private far = 0; private one = sides(); private dirty = true;
   /** sunk or sinking, so that shadows are drawn with what follows it */ get on() { return this.level > 0 || U.uLone.value > 0 || U.uAim.value.x > 0 || this.live; }
   /** every other building is gone or going */ get lone() { return U.uLone.value > 0; }
-  /** only the land is kept */ get bare() { return this.level === 3; }
+  /** only the landscape is kept */ get bare() { return this.level === 3; }
   private live = false;
 
   /** Look at a building, or at none. */
@@ -134,7 +134,7 @@ export class Focus {
   /** Each frame: choose what is in the way from `cam`, among the near tiles being drawn, and move it. `deckAt`: whether a deck is drawn over a place between two heights. */
   update(dt: number, cam: THREE.PerspectiveCamera, tiles: FocusTile[], deckAt: (x: number, z: number, lo: number, hi: number) => boolean) {
     this.stirred = false; if (!this.on) return; const go = (v: number, to: number) => (v < to ? Math.min(to, v + dt / SINK_S) : Math.max(to, v - dt / SINK_S)), T = this.target!;
-    const set = (u: { value: number }, to: number) => { const v = go(u.value, to); if (v !== u.value) { u.value = v; this.stirred = true; } }; set(U.uLone, this.level > 1 ? 1 : 0); set(U.uBare, this.level > 2 ? 1 : 0);
+    const set = (u: { value: number }, to: number) => { const v = go(u.value, to); if (v !== u.value) { u.value = v; this.stirred = true; } }; set(U.uLone, this.level > 1 ? 1 : 0);
     const A = U.uAim.value, a = go(A.x, this.level ? 1 : 0); if (a !== A.x) { A.x = a; this.stirred = true; }
     if (this.level && !this.found) { this.find(tiles); if (this.found) { this.serial++; this.dirty = true; } }
     if (this.level && !this.deck) this.deck = deckAt((T.box[0] + T.box[2]) / 2, (T.box[1] + T.box[3]) / 2, T.base - 2, T.top);
@@ -175,7 +175,7 @@ export class Focus {
   }
   /** Whether a tree is out of sight, as its shader has it. */
   hidesTree(x: number, y: number, z: number, h: number, r: number): boolean {
-    if (!this.level) return false; if (this.level > 2) return true; const E = this.eye, A = this.all; E.see(x, y + h / 2, z); if (E.w < 1 || E.w > U.uAim.value.y) return false;
+    if (!this.level) return false; const E = this.eye, A = this.all; E.see(x, y + h / 2, z); if (E.w < 1 || E.w > U.uAim.value.y) return false;
     const q = [E.x, E.y, E.x + E.y, E.x - E.y]; let d = -Infinity; for (let i = 0; i < 4; i++) d = Math.max(d, Math.max(A[i] - q[i], q[i] - A[i + 4]) * (i > 1 ? 0.7071 : 1)); return d < (Math.max(h / 2, r) * U.uAim.value.w) / E.w;
   }
 }

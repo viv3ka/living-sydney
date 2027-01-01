@@ -15,7 +15,7 @@ function tile(list: B[]): FocusTile {
   const { p, a } = verts(list), info = Int16Array.from(list.flatMap((b) => record(b as number[]))), g = new THREE.BufferGeometry(); return { key: 'b0_0', cx: 0, cz: 0, lots: lotsOf(p, a, info), objs: [new THREE.Mesh(g)], info };
 }
 function eye(x: number, y: number, z: number) { const c = new THREE.PerspectiveCamera(20, 1.5, 10, 20000); c.position.set(x, y, z); c.lookAt(0, 20, 0); c.updateMatrixWorld(true); c.updateProjectionMatrix(); return c; }
-const reset = () => { U.uLone.value = U.uBare.value = 0; U.uAim.value.set(0, 0, 1, 1); };
+const reset = () => { U.uLone.value = 0; U.uAim.value.set(0, 0, 1, 1); };
 
 describe('a tile’s buildings told apart', () => {
   it('takes each run of one style, chance and tint for a building, and loses no vertex', () => {
@@ -51,10 +51,10 @@ describe('a building looked at by itself', () => {
     const m = t.sink!.mark.array; expect([m[0], m[8], m[16], m[24]]).toEqual([255, 254, 1, 1]); expect([0, 1, 2, 3].map((k) => f.hides(t, k))).toEqual([false, true, false, false]);
     run(f, t, eye(0, 150, -600)); expect([...t.sink!.to]).toEqual([0, 0, 1, 0]); expect(t.sink!.at[1]).toBe(0);
   });
-  it('hides every other building at 2, trees and all at 3, and puts it all back', () => {
-    reset(); const f = new Focus(), t = tile(list), c = eye(0, 150, 600); f.aim(target, 2); run(f, t, c); expect(U.uLone.value).toBe(1); expect(U.uBare.value).toBe(0); expect([0, 1, 2, 3].map((k) => f.hides(t, k))).toEqual([false, true, true, true]);
-    f.aim(target, 3); run(f, t, c); expect(U.uBare.value).toBe(1); expect(f.hidesTree(500, 0, 500, 8, 3)).toBe(true);
-    f.aim(null, 0); run(f, t, c, 12); expect(f.on).toBe(false); expect([U.uLone.value, U.uBare.value, U.uAim.value.x]).toEqual([0, 0, 0]); expect([...t.sink!.at].every((v) => v === 0)).toBe(true);
+  it('hides every other building at 2 and 3, of the trees only those in the way, and puts it all back', () => {
+    reset(); const f = new Focus(), t = tile(list), c = eye(0, 150, 600); f.aim(target, 2); run(f, t, c); expect(U.uLone.value).toBe(1); expect([0, 1, 2, 3].map((k) => f.hides(t, k))).toEqual([false, true, true, true]);
+    f.aim(target, 3); run(f, t, c); expect(f.bare).toBe(true); expect(f.hidesTree(500, 0, 0, 8, 3)).toBe(false); expect(f.hidesTree(0, 0, 20, 8, 3)).toBe(true);
+    f.aim(null, 0); run(f, t, c, 12); expect(f.on).toBe(false); expect([U.uLone.value, U.uAim.value.x]).toEqual([0, 0]); expect([...t.sink!.at].every((v) => v === 0)).toBe(true);
   });
   it('leaves nothing sunk in a tile the camera has turned from', () => {
     reset(); const f = new Focus(), t = tile(list); f.aim(target, 1); run(f, t, eye(0, 150, 600)); f.aim(null, 0); f.restore(t); expect(t.sink!.at[1]).toBe(0); expect((t.sink!.mark.array as Uint8Array)[8]).toBe(1);
