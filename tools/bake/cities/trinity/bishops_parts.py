@@ -90,6 +90,12 @@ def arch(u, z0, s, hw, rise, b=.14, n=4):
 def foil(u, z, r, n, turn=90.0):
     """n round lobes about a point."""
     k = .52 * r; return unary_union([Point(u + k * math.cos(t), z + k * math.sin(t)).buffer(r - k, 2) for t in np.radians(turn + np.arange(n) * 360 / n)] + [Point(u, z).buffer(.45 * r, 2)]).simplify(.004)
+def rays(ring, u, z, step):
+    """Every other brick of an arch: the ring cut by joints that point to (u, z), a brick being step radians wide and the joints even either side."""
+    out = []
+    for e in (-1, 1):
+        for i in range(1, int(1.7 / step), 2): a, b = ((i + k - .5) * step for k in (0, 1)); out.append(Polygon([(u, z), (u + 9 * e * math.sin(a), z + 9 * math.cos(a)), (u + 9 * e * math.sin(b), z + 9 * math.cos(b))]))
+    return ring.intersection(unary_union(out))
 def span(u0, u1, z0, z1): return rect(min(u0, u1), z0, max(u0, u1), z1)
 def shield(u, z, w, h):
     """A plain shield hung from z: a flat top, and sides that bow in to its point."""
@@ -100,22 +106,29 @@ def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h
 class Dress:
     """The building's dressings: brick, stone and the windows, drawn into a Face."""
     def __init__(s, k):
-        c = k.c; s.k = k; s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
+        c = k.c; s.k = k; s.rose = c('#9d5b48'); s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
         s.tin, s.timber, s.pipe = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46')
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
         k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
         if rail: z = z0 + .5 * (top - z0); W.box(s.timber, u - hw, u + hw, z - .04, z + .05, -GLASS - .02, -GLASS + .05)
         if two: W.box(s.timber, u - .07, u + .07, z0, top + .1, -GLASS - .02, -GLASS + .12); W.box(s.timber, u - .11, u + .11, top - .38, top - .2, -GLASS - .02, -GLASS + .16)
+    def splay(s, f, u, hw, z0, z1, c=.06):
+        """The brick jambs either side of a light cut back at 45 degrees between two stops: what to add to its opening, and the cut faces themselves."""
+        for e in (-1, 1): x = u + e * hw; f.W.prism(s.brick, [(x + e * c, 0), (x, -c), (x, -BACK), (x + e * c, -BACK)], z0, z1)
+        return rect(u - hw - c, z0, u + hw + c, z1)
     def sill(s, f, u, hw, z, h=.13, ears=True):
         f.lay(s.cream, rect(u - hw - .12, z - h, u + hw + .12, z), 5)
         if ears: [f.lay(s.cream, rect(u + e * (hw + .06) - .06, z - .01, u + e * (hw + .06) + .06, z + .09), 5) for e in (-1, 1)]
-    def peak(s, f, u, hw, z0, spring, t=.22, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1)):
+    def peak(s, f, u, hw, z0, spring, t=.22, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1), splay=True):
         """A light under a straight-sided head: two legs of red brick at 45 degrees meeting in a stone set on its corner, a course of dark headers over them
         with a smaller stone at its point, and a stone at each foot. stone: its head is filled with stone, over a square sash."""
         A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); foot = spring - .06
         def chevron(a0, a1): h0, h1 = a0 - foot, a1 - foot; return Polygon([(u - h1, foot), (u - h0, foot), (u, a0), (u + h0, foot), (u + h1, foot), (u, a1)])
-        f.cut(hole, Polygon([(u - hw - t * r - .06, foot), (u + hw + t * r + .06, foot), (u, A + t * r)])); f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
+        if splay and foot - z0 > 1: f.cut(s.splay(f, u, hw, z0 + .28, foot - .2))
+        f.cut(hole, Polygon([(u - hw - t * r - .06, foot), (u + hw + t * r + .06, foot), (u, A + t * r)])); f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); leg = lambda a, b: [Polygon([(u + e * a / r, A - a / r), (u + e * b / r, A - b / r), (u + e * (b + t) / r, A - (b - t) / r), (u + e * (a + t) / r, A - (a - t) / r)]) for e in (-1, 1)]
+        for a in np.arange(t + .11, 2 * hw + .2, .22 if hw > .24 else .17): [f.lay(s.rose, q.intersection(chevron(A, A + t * r)), 2) for q in leg(a, a + (.11 if hw > .24 else .085))]
+        f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
         if small: f.lay(s.cream, diamond(u, A + t * r + ring / r, ring / r + .01), 4)
         o = (t + ring) / r
         for e in feet: f.lay(s.cream, Polygon([(u + e * hw, foot), (u + e * (hw + .31), foot), (u + e * (hw + .31), spring + 2 * o - .31), (u + e * (hw + o), spring + o), (u + e * hw, spring)]), 4)
@@ -123,11 +136,12 @@ class Dress:
         if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .08, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .16 * hw / .36, .1, 3), -.11, -.16)
         if glass: s.glaze(f, hole, u, hw, z0, spring - .08 if stone else 99)
         return hole
-    def point(s, f, u, hw, z0, spring, rise, b=.14, t=.27, ring=.09, stone=True, foot=.37, wide=.42, two=False, sill=True, glass=True, key=.1, n=4):
+    def point(s, f, u, hw, z0, spring, rise, b=.14, t=.27, ring=.09, stone=True, foot=.37, wide=.42, two=False, sill=True, glass=True, key=.1, n=4, splay=True):
         """A light under a pointed arch: red brick about a stone key, a dark course over it, a block of stone at each springing (as deep as the cream band it
         stands in), and its head filled with stone carved with a trefoil."""
         hole = arch(u, z0, spring, hw, rise, b, n); up = rect(u - 9, spring, u + 9, 99); a = lambda q: arch(u, spring - .5, spring, hw + q, rise + 1.12 * q, b, n).intersection(up)
-        f.cut(hole, a(t)); f.lay(s.header, a(t + ring).difference(a(t)), 1); R = a(t).difference(a(0)); f.lay(s.red, R, 2); f.lay(s.cream, R.intersection(Polygon([(u - .7 * key, spring + rise - .2), (u + .7 * key, spring + rise - .2), (u + 1.5 * key, spring + rise + 1.3 * t), (u - 1.5 * key, spring + rise + 1.3 * t)])), 4)
+        if splay and spring - z0 > 1: f.cut(s.splay(f, u, hw, z0 + .28, spring - foot - .12))
+        f.cut(hole, a(t)); f.lay(s.header, a(t + ring).difference(a(t)), 1); R = a(t).difference(a(0)); f.lay(s.rose, rays(R, u, spring - .9 * hw if rise > hw else spring - 2.2 * hw, .13 if rise > hw else .075), 2); f.lay(s.red, R, 2); f.lay(s.cream, R.intersection(Polygon([(u - .7 * key, spring + rise - .2), (u + .7 * key, spring + rise - .2), (u + 1.5 * key, spring + rise + 1.3 * t), (u - 1.5 * key, spring + rise + 1.3 * t)])), 4)
         if foot: [f.lay(s.cream, span(u + e * hw, u + e * (hw + wide), spring - foot, spring), 4) for e in (-1, 1)]
         if sill: s.sill(f, u, hw, z0)
         if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .1, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .36 * rise, .34 * hw + .02, 3), -.11, -.16)
@@ -146,6 +160,13 @@ class Dress:
     def toes(s, f, u, e, z, k=1.0):
         """The stones in the wall under a gable's foot (e: which way is outward): a wide one, a narrow one and a wide one."""
         for w, z0, z1 in ((.5, -.34, .04), (.3, -.56, -.34), (.56, -.9, -.56)): f.lay(s.cream, span(u, u - e * w * k, z + z0 * k, z + z1 * k), 4)
+    def cant(s, b, a, x, y, z0, z1, c, stone=(), stops=(0, 0)):
+        """A wall's outer corner at (b, a) cut off c back between z0 and z1 (x, y: which way the building lies). stone: the levels of stones built across it;
+        stops: how high the stones are that bring it out to a square corner again, below and above."""
+        F, k = s.k.F, s.k; T = BACK; ring = lambda g, m: [(b - x * g, a + y * (c - .41 * g)), (b + x * (c - .41 * g), a - y * g), (b + x * (T + .002), a - y * g), (b + x * (T + .002), a + y * (c + .1)), (b + x * .1, a + y * (c + .1)), (b - x * g, a + y * (c + .1))]
+        F.plan(s.brick, ring(0, 0), z0, z1); [F.plan(s.cream, ring(.047, 0), p, q) for p, q in stone]
+        for h, lo in zip(stops, (True, False)):
+            if h: p, q = (z0 - h, z0) if lo else (z1, z1 + h); g = .047; w, u = (q, p) if lo else (p, q); s.hull(s.cream, [(*v, z) for v in ring(g, 0) for z in (p, q)] + [(b - x * g, a - y * g, u)])
     def kneel(s, W, u, e, z, m, k=1.0, back=BACK + .1):
         """The stone a coping stands on, corbelled out past the wall's corner in three rolls, under a small pointed cap."""
         P = lambda x, y: (u + e * x * k, z + y * k); slab(W, m, Polygon([P(-.06, .1), P(-.06, -.78), P(.0, -.78), P(.03, -.66), P(.1, -.62), P(.11, -.5), P(.08, -.46), P(.17, -.42), P(.18, -.28), P(.14, -.24), P(.25, -.2), P(.26, .06), P(.1, .2)]), .05, -back)
