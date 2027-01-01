@@ -29,7 +29,7 @@ from March 1920, so it is no older than that.
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
 its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies some 0.4 m
-under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and a step. The tiles' colours are laid by chance.
+under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and two steps. The tiles' colours are laid by chance.
 
 The stones (summer_house_stones.py) are the real ones wherever a photograph shows them: 463, traced by eye, each in its own colour. That is the north side above the
 plants, the piers' and garden wall's north faces, most of the south side above its hedge, and the corner by the east end. Elsewhere (the west end, the gable, below
@@ -52,12 +52,12 @@ from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 from cities.trinity.summer_house_stones import COLOURS, ORIGIN, STONES
 
-TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 48000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 52000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B0, B1, A0, A1 = 99.95, 104.6, 13.95, 17.85                       # the walls' faces
 V0, V1, RA, EAVE, RIDGE, REACH = 99.42, 105.08, 15.93, 46.05, 47.36, 2.45          # the roof: its verges, ridge, eaves' level and how far they stand from the ridge
 OPEN = 155, 60                                                   # how far the east leaves stood open in 1928, in degrees, south and north
-FOOT, HEAD, LOW = 42.9, 45.47, 44.27                              # below the ground; the piers' tops; the garden wall's top
+FOOT, HEAD, LOW = 42.6, 45.47, 44.27                              # below the ground; the piers' tops; the garden wall's top
 _P = lambda face, mid: [(face, -mid, False), ('', 0, False), (face, mid, True), ('', 0, False)]          # a traced face in front and, mirrored, behind; the ends are not seen
 USED = [int(t.split()[0]) for f in STONES.values() for t in f.split(';')]                # the traced stones' colours, each as often as it was met
 PIERS = [(112.5, 17.34, 0, .2, .31, _P('P2', -97.19)), (109.83, 17.34, 0, .2, .31, _P('WS', -99.64)), (107.43, 17.34, 0, .2, .31, _P('P0', -107.38)), (97.2, 17.34, 0, .2, .31, _P('P2', -97.19)),
@@ -80,7 +80,7 @@ def room(year=2025, flat=False):
     def hewn(W, c, m=None, out=1.0):
         """One rough stone in the convex outline c, swelling from its edge in the mortar to a broken face 3 to 11 cm out of the wall, a large one furthest."""
         if c.buffer(-.026, join_style='mitre').is_empty: return                                 # a sliver, which the bake's grid would close up
-        c = c.simplify(.012); q = np.array(c.exterior.coords[:-1]); q = q[np.hypot(*(q - np.roll(q, 1, 0)).T) > .035]          # nor a corner cut so small that it would
+        c = c.simplify(.022); q = np.array(c.exterior.coords[:-1]); q = q[np.hypot(*(q - np.roll(q, 1, 0)).T) > .035]          # nor a corner cut so small that it would
         if len(q) < 3 or Polygon(q).buffer(-.022, join_style='mitre').is_empty: return
         mid = q.mean(0); big = min(1, c.area / .09); j = rnd.uniform; d = (.032 + .032 * big) * out; face = []
         for p in q: v = mid - p; l = float(np.hypot(*v)) + 1e-6; face.append(p + v / l * min(j(.014, .042), j(.12, .24) * l))
@@ -99,7 +99,7 @@ def room(year=2025, flat=False):
         cells = [r] if len(at) < 2 else [scale(c, S, 1, origin=(0, 0)) for c in voronoi_polygons(MultiPoint([(x / S, y) for x, y, _ in at]), extend_to=scale(rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1), 1 / S, 1, origin=(0, 0))).geoms]
         for c in cells:
             for p in getattr(c.intersection(r), 'geoms', [c.intersection(r)]):
-                if p.geom_type != 'Polygon' or p.area < .009: continue
+                if p.geom_type != 'Polygon' or p.area < .011: continue
                 h = p.convex_hull
                 if h.area > 1.25 * p.area: p = p.buffer(-.025, join_style='mitre'); p = max(getattr(p, 'geoms', [p]), key=lambda g: g.area); h = p.convex_hull if not p.is_empty else p
                 if h.is_empty or h.area < .007: continue
@@ -190,12 +190,12 @@ def room(year=2025, flat=False):
     t = .35; under = lambda a: RIDGE - .16 - (RIDGE - EAVE) / REACH * abs(a - RA); D0, D1, SILL, LINTEL = 101.49, 103.09, 43.8, 45.95
     O0, O1, OS, OH = 14.67 - RA, 17.12 - RA, 44.3, 45.76                                       # the east end's opening
     E_, W_, N_, S_ = F.wall(B1, RA, 'E'), F.wall(B0, RA, 'W'), F.wall(0, A1, 'N'), F.wall(0, A0, 'S'); aN, aS = A1 - RA, A0 - RA; n1, n2, sc, ej = (seen(x) for x in ([('N1', 0, False)], [('N2', 0, False)], [('SC', 0, False), ('SL', 0, False)], [('EJ', 0, False)]))
-    ne = bond(E_, aN, 43.2, OH, (), (n1, -B1), (.29, .5)); nw = bond(N_, -B0, 43.2, under(A1) - .03, n2, ((), 0)); se = bond(S_, B1, 43.2, OH, sc, (ej, aS)); sw = bond(W_, -aS, 43.2, under(A0) - .03, (), (sc, B0))
+    ne = bond(E_, aN, 42.86, OH, (), (n1, -B1), (.29, .5)); nw = bond(N_, -B0, 42.86, under(A1) - .03, n2, ((), 0)); se = bond(S_, B1, 42.86, OH, sc, (ej, aS)); sw = bond(W_, -aS, 42.86, under(A0) - .03, (), (sc, B0))
     for s, b in (('E', B1), ('W', B0)):
         e = 1 if s == 'E' else -1; W = F.wall(b, RA, s); lo, hi = sorted((e * (A0 - RA), e * (A1 - RA))); g = Polygon([(e * (A0 - RA), FOOT), (e * (A1 - RA), FOOT), (e * (A1 - RA), under(A1)), (0, under(RA)), (e * (A0 - RA), under(A0))])
-        if s == 'W': W.relief(wall, g, 0, -t); masonry(W, g.intersection(rect(lo, 43.2, hi, 48)), corners=back(nw[1], -aN, False) + back(sw[0], -aS, True), quilt=1.3); continue
+        if s == 'W': W.relief(wall, g, 0, -t); masonry(W, g.intersection(rect(lo, 42.86, hi, 48)), corners=back(nw[1], -aN, False) + back(sw[0], -aS, True), quilt=1.3); continue
         W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH, 46.1, -.05, .05)          # a smooth lintel from corner to corner
-        masonry(W, rect(lo, 43.2, hi, OH).difference(rect(O0, OS - .07, O1, 48)), [('EJ', 0, False)], back(se[1], aS, False) + back(ne[0], aN, True), quilt=1.25); masonry(W, g.intersection(rect(lo, 46.1, hi, 48)), fine=.9, out=.6, quilt=1.0)
+        masonry(W, rect(lo, 42.86, hi, OH).difference(rect(O0, OS - .07, O1, 48)), [('EJ', 0, False)], back(se[1], aS, False) + back(ne[0], aN, True), quilt=1.25); masonry(W, g.intersection(rect(lo, 46.1, hi, 48)), fine=.9, out=.6, quilt=1.0)
         X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .07, OS, -.1, .17)
 
         def leaf(Y, e):
@@ -208,7 +208,7 @@ def room(year=2025, flat=False):
     N, S = F.wall(0, A1, 'N'), F.wall(0, A0, 'S'); top = under(A1)
     for u0, u1 in ((-B1 + t, -D1), (-D0, -B0 - t)): N.box(wall, u0, u1, FOOT, top, -t, 0)
     N.box(wall, -D1, -D0, FOOT, SILL - .02, -t, 0); S.box(wall, B0 + t, B1 - t, FOOT, under(A0), -t, 0)
-    masonry(N, (-B1, 43.2, -D1, top), [('N1', 0, False)], back(ne[1], -B1, False), quilt=1.1); masonry(N, (-D0, 43.2, -B0, top), [('N2', 0, False)], back(nw[0], -B0, True), quilt=1.1)
+    masonry(N, (-B1, 42.86, -D1, top), [('N1', 0, False)], back(ne[1], -B1, False), quilt=1.1); masonry(N, (-D0, 42.86, -B0, top), [('N2', 0, False)], back(nw[0], -B0, True), quilt=1.1)
 
     # ---- the doors: two glazed leaves, each two panes by four, black, between white-edged jambs
     X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2
@@ -225,15 +225,15 @@ def room(year=2025, flat=False):
             u = e * (.1 + hw - .145) / 2; X.box(black, u - .012, u + .012, 44.0, 45.84, -.05, .045)
             for z in (44.47, 44.92, 45.37): X.box(black, u - .29, u + .29, z - .014, z + .014, -.05, .04)
         if not (old or s70): N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .14)                         # the sign beside them
-    brick = k.c('#a08672')                                                                     # the brick path's end at the doors: a landing, with a step down where the map's ground is lower
-    F.block(brick, (101.2, 103.4, A1 + .04, 18.75), FOOT, SILL - .03); F.block(brick, (100.9, 103.7, A1 + .04, 19.1), FOOT, 43.5)
+    brick = k.c('#a08672')                                                                     # the brick path's end at the doors: a landing, and two steps down to the map's lower ground
+    for i in range(3): F.block(brick, (101.4 - .1 * i, 103.2 + .1 * i, A1 + .04, 18.5 + .35 * i), FOOT, SILL - .03 - .24 * i)
 
     # ---- the south side: two leaded windows, and between them a breast of stone with a sloping head
-    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); front, left_, right_ = S.moved(d=out), F.wall(P0, A0, 'W'), F.wall(P1, A0, 'E'); br, be = seen([('BR', 0, False)]), seen([('BE', 0, False)]); r_ = bond(front, P1, 43.2, 45.46, br, (be, -out), (.5, .46)); l_ = bond(left_, out, 43.2, 45.46, (), (br, P0), (.46, .5))
-    masonry(front, (P0, 43.2, P1, 45.46), [('BR', 0, False)], back(r_[0], P1, True) + back(l_[1], P0, False), quilt=1.25)
-    masonry(right_, (-out, 43.2, 0, 45.46), [('BE', 0, False)], back(r_[1], -out, False)); masonry(left_, (0, 43.2, out, 45.46), [('BE', 0, True)], back(l_[0], out, True))
+    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); front, left_, right_ = S.moved(d=out), F.wall(P0, A0, 'W'), F.wall(P1, A0, 'E'); br, be = seen([('BR', 0, False)]), seen([('BE', 0, False)]); r_ = bond(front, P1, 42.86, 45.46, br, (be, -out), (.5, .46)); l_ = bond(left_, out, 42.86, 45.46, (), (br, P0), (.46, .5))
+    masonry(front, (P0, 42.86, P1, 45.46), [('BR', 0, False)], back(r_[0], P1, True) + back(l_[1], P0, False), quilt=1.25)
+    masonry(right_, (-out, 42.86, 0, 45.46), [('BE', 0, False)], back(r_[1], -out, False)); masonry(left_, (0, 42.86, out, 45.46), [('BE', 0, True)], back(l_[0], out, True))
     top = under(A0)
-    holes = unary_union([rect(c - .295, 44.67, c + .295, 48) for c in (100.94, 103.62)] + [rect(P0, 40, P1, 48)]); sides = rect(B0, 43.2, B1, top).difference(holes)
+    holes = unary_union([rect(c - .295, 44.67, c + .295, 48) for c in (100.94, 103.62)] + [rect(P0, 40, P1, 48)]); sides = rect(B0, 42.86, B1, top).difference(holes)
     for p in sides.geoms: masonry(S, p, [('SC', 0, False), ('SL', 0, False)], back(se[0], B1, True) + back(sw[1], B0, False), quilt=1.25)
     for c in (100.94, 103.62): leaded(k, k.at(F.wall(0, A0, 'S'), c), joinery, k.c('#8f9492'))
 
@@ -281,26 +281,26 @@ def room(year=2025, flat=False):
     def pier(b, a, turn, t, h, faces):
         W = F.wall(b, a, turn); W.box(wall, -h, h, FOOT, HEAD - .04, -t, t); W.box(mortar, -h - .05, h + .05, HEAD - .04, HEAD, -t - .05, t + .05)
         Ws = [F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]) for i in range(4)]; xs = [(h, t)[i % 2] for i in range(4)]; ps = [seen([q]) if q[0] else [] for q in faces]; top = HEAD - .04
-        cs = [bond(Ws[i], xs[i], 43.2, top, ps[i], (ps[i - 1], -xs[i - 1]), (xs[i] * 1.25, xs[i - 1] * 1.25)) for i in range(4)]          # face i's right-hand end is face i - 1's left
-        for i in range(4): masonry(Ws[i], (-xs[i], 43.2, xs[i], top), [faces[i]] if faces[i][0] else (), back(cs[i][0], xs[i], True) + back(cs[(i + 1) % 4][1], -xs[i], False), 1.2)
+        cs = [bond(Ws[i], xs[i], 42.86, top, ps[i], (ps[i - 1], -xs[i - 1]), (xs[i] * 1.25, xs[i - 1] * 1.25)) for i in range(4)]          # face i's right-hand end is face i - 1's left
+        for i in range(4): masonry(Ws[i], (-xs[i], 42.86, xs[i], top), [faces[i]] if faces[i][0] else (), back(cs[i][0], xs[i], True) + back(cs[(i + 1) % 4][1], -xs[i], False), 1.2)
     for b0, b1 in ((B1, 105.2), (99.33, B0)):
         F.block(wall, (b0, b1, 17.14, 17.54), FOOT, HEAD - .04); F.block(mortar, (b0 - (b0 < 100) * .05, b1 + (b0 > 100) * .05, 17.09, 17.59), HEAD - .04, HEAD)
         name = 'ES' if b0 > 100 else 'WS'; top = HEAD - .04; n_, s_ = F.wall(0, 17.54, 'N'), F.wall(0, 17.14, 'S'); pn, pt = seen([(name, 0, False)]), seen([(name, 0, True)])
-        if b0 > 100: e_ = F.wall(b1, 17.34, 'E'); c1 = bond(e_, .2, 43.2, top, (), (pn, -b1), (.22, .5)); c2 = bond(s_, b1, 43.2, top, pt, ((), 0), (.5, .22)); on, os_, oe = back(c1[1], -b1, False), back(c2[0], b1, True), back(c1[0], .2, True) + back(c2[1], -.2, False)
-        else: e_ = F.wall(b0, 17.34, 'W'); c1 = bond(n_, -b0, 43.2, top, pn, ((), 0), (.5, .22)); c2 = bond(e_, .2, 43.2, top, (), (pt, b0), (.22, .5)); on, os_, oe = back(c1[0], -b0, True), back(c2[1], b0, False), back(c1[1], -.2, False) + back(c2[0], .2, True)
-        masonry(n_, (-b1, 43.2, -b0, top), [(name, 0, False)], on); masonry(s_, (b0, 43.2, b1, top), [(name, 0, True)], os_); masonry(e_, (-.2, 43.2, .2, top), (), oe)
+        if b0 > 100: e_ = F.wall(b1, 17.34, 'E'); c1 = bond(e_, .2, 42.86, top, (), (pn, -b1), (.22, .5)); c2 = bond(s_, b1, 42.86, top, pt, ((), 0), (.5, .22)); on, os_, oe = back(c1[1], -b1, False), back(c2[0], b1, True), back(c1[0], .2, True) + back(c2[1], -.2, False)
+        else: e_ = F.wall(b0, 17.34, 'W'); c1 = bond(n_, -b0, 42.86, top, pn, ((), 0), (.5, .22)); c2 = bond(e_, .2, 42.86, top, (), (pt, b0), (.22, .5)); on, os_, oe = back(c1[0], -b0, True), back(c2[1], b0, False), back(c1[1], -.2, False) + back(c2[0], .2, True)
+        masonry(n_, (-b1, 42.86, -b0, top), [(name, 0, False)], on); masonry(s_, (b0, 42.86, b1, top), [(name, 0, True)], os_); masonry(e_, (-.2, 42.86, .2, top), (), oe)
     for q in PIERS: pier(*q)
     runs = [[(105.2, 17.34), (107.14, 17.34)], [(107.76, 17.34), (109.52, 17.34)], [(110.14, 17.34), (112.19, 17.34)], [(99.33, 17.34), (97.51, 17.34)], [(97.2, 17.34), (95.65, 18.95)], [(95.65, 18.95), (95.25, 21.2)]]
     for i, ((b, a), (d, c)) in enumerate(runs):
         l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
         W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.25, .25)
-        for V, flip in ((W.moved(d=.2), False), (W.moved(d=.2 - .4, turn=180), True)): masonry(V, (-h, 43.2, h, LOW - .05), [('LW', (-1 if flip else 1) * (99.33 - l / 2), flip)], quilt=1.0)
+        for V, flip in ((W.moved(d=.2), False), (W.moved(d=.2 - .4, turn=180), True)): masonry(V, (-h, 42.86, h, LOW - .05), [('LW', (-1 if flip else 1) * (99.33 - l / 2), flip)], quilt=1.0)
     if year != 2009:                                                                           # the rail on the piers: timber once, steel now, and none in 2009
         for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
             l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old or s70 else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old or s70 else .07), -.05, .05)
     if old: boxes(k, F)
     if s70:                                                                                    # creeper over the whole south side, its windows kept clear
-        for W, ps in ((S, [p.buffer(-.01, join_style='mitre') for p in sides.geoms]), (front, [rect(P0 - .05, 43.2, P1 + .05, 45.86)]), (left_, [rect(0, 43.2, out + .05, 45.86)]), (right_, [rect(-out - .05, 43.2, 0, 45.86)])):
+        for W, ps in ((S, [p.buffer(-.01, join_style='mitre') for p in sides.geoms]), (front, [rect(P0 - .05, 42.86, P1 + .05, 45.86)]), (left_, [rect(0, 42.86, out + .05, 45.86)]), (right_, [rect(-out - .05, 42.86, 0, 45.86)])):
             for p in ps: creeper(k, W, p)
     return k.out('Summer House')
 
