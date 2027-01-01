@@ -1,18 +1,161 @@
-"""The Summer House, Trinity College:
-one stone room under a tiled gable in the garden east of Leeper.
+"""The Summer House, Trinity College (mid 1920s; its architect was not found): one stone room under a tiled gable in the garden east of Leeper,
+built as a pavilion beside the Warden's tennis court.
 
-Surveyed as structure 901430 (City of Melbourne, 2023 building footprints, CC BY 4.0), with levels from its 3D Point Cloud 2018 (CC BY 4.0).
-The first drawing of 2 January 2027: cities/melbourne_trinity.py lists the photographs it was read from and what was estimated.
+Its walls are coursed rubble with squared corners. The north side, to the old court, has black glazed doors four panes high; the south side, to the
+lawn, a leaded window at each end of a deep stone breast with a sloping head; the east end a wide opening with glazed leaves under a smooth lintel.
+The roof is of ribbed terracotta tiles, orange, brown and lichened, eight courses a side, greenest at the east of its south slope. It stands in a
+low garden wall: a tall pier against each end of the room, three more to the east, and to the west two and then a turn north to a last one.
+
+Measured from:
+- City of Melbourne's 2023 building footprints, structure 901430 (CC BY 4.0): the roof's outline, 5.7 by 4.9 m.
+- Its 3D Point Cloud 2018 (CC BY 4.0), of which trees leave about sixty points on the roof: the ridge at 47.4 m AHD, both slopes near 29 degrees, the
+  south and east walls' faces, the ground (43.4 south to 43.8 north).
+- OpenStreetMap (way 45544632) agrees on the east and south sides but, traced from above, stops 1.4 m short at the west, where a tree covers the
+  roof, and was not followed. Its path comes to the north side, at the doors.
+- The college's aerial, about-campus.png, which shows the doors on the north side.
+- The college's Summerhouse.jpg (trinity.unimelb.edu.au/getmedia/0529249e-438d-4b94-9a33-e70c16915596): the north side. Leeper's east front and
+  the valley of its roof are at the right of it, so it looks south, and the doors are on the north.
+- Hayball's Farran Hall page, photographs by Thurston Empson, 2020s: Screen_01, the south side (its windows, breast, rail and the piers to the east),
+  and Screen_16, the north-west corner (the west end is stone to the roof, the soffits are pale, and daylight comes through from the east end).
+- Trinity College Collections on Flickr: "The Summerhouse", MM 008388, 1928-1929 (52716908630), the east end and the breast's depth; "View north
+  towards the Summerhouse and the Warden's tenniscourts" (52716964818), the three piers to the east.
+The cameras of the first of the college's pictures, of Hayball's and of both old ones were solved from the surveyed roof, and everything else read through them. They
+agree within about 0.05 m on the walls, the piers by the room and the doors and windows, and 0.15 m on the breast, the east opening and the
+farther piers. Levels are good to about 0.1 m.
+The college's page on its buildings gives the date and the first use.
+
+Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
+are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
+its last pier, which no later photograph shows; how far the walls go into the ground. The stones are laid by chance to the courses' true
+size, not copied one by one, and so are the tiles' colours. At night the glass is lit as other windows are. Left out: the tiles' ribs, the plants, lights and
+air conditioner, and the window boxes and awning of 1928.
 """
-from shapely.geometry import Polygon
+import random
+import numpy as np
+from shapely.geometry import Polygon, box as rect
+from cities.melbourne_forum import snap
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 47.0, (99.0, 105.5, 12.9, 19.2), 4000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 18000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+
+B0, B1, A0, A1 = 99.95, 104.6, 13.95, 17.85                       # the walls' faces
+V0, V1, RA, EAVE, RIDGE, REACH = 99.42, 105.08, 15.93, 46.05, 47.36, 2.45          # the roof: its verges, ridge, eaves' level and how far they stand from the ridge
+FOOT, HEAD, LOW = 42.9, 45.47, 44.27                              # below the ground; the piers' tops; the garden wall's top
+PIERS = [(112.5, 17.34, 0, .2), (109.83, 17.34, 0, .2), (107.43, 17.34, 0, .2), (97.2, 17.34, 0, .2), (95.65, 18.95, 30, .2), (95.25, 21.2, 80, .3)]          # the free-standing piers' middles, and which way each is turned, and half its thickness
 
 
 def summer_house():
-    k = Kit(); F = k.F; stone, tile = k.c('#a89b82'), k.c('#9c5f47'); q = (99.5, 105.0, 13.9, 18.2); F.block(stone, q, 42.8, 45.5); k.gabled(tile, q, 45.5, 46.95, 'b', .45); [W.relief(stone, Polygon([(-2.15, 45.4), (2.15, 45.4), (0, 46.85)]), .02, -.3) for s, W, _ in F.faces(q) if s in 'EW']
-    for s, W, _ in F.faces(q):
-        if s == 'N': W.box(k.gl, -.9, .9, 43.5, 45.3, -.1, .08); [W.box(k.iron, u - .05, u + .05, 43.5, 45.35, 0, .14) for u in (-.9, 0, .9)]; W.box(k.iron, -.95, .95, 45.3, 45.4, 0, .14)
-        if s == 'S': [W.box(k.gl, u - .35, u + .35, 44.1, 45.2, -.1, .08) for u in (-1.9, 1.3)]
+    k = Kit(); F = k.F; rnd = random.Random(1925)
+    wall, mortar = k.c('#94876c'), k.c('#b3ab9d'); stones = [k.c(h) for h in ('#786b57', '#b8a784', '#a39272', '#888069')]; rust = k.c('#ae8850')
+    brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#ad6244'), k.c('#86836f'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
+
+    def rubble(W, u0, u1, w0, w1, inside=None, much=.72, quoins=True):
+        """Coursed rubble on W: squared stones at the ends of each course, and most of those between, standing a little out of the wall, cut to `inside`."""
+        w = w0
+        while w < w1 - .1:
+            h = min(rnd.choice((.19, .24, .29, .33)), w1 - w); h = w1 - w if w1 - w - h < .12 else h; u = u0
+            while u < u1 - .05:
+                l = min(rnd.uniform(.24, .52), u1 - u); l = u1 - u if u1 - u - l < .14 else l; last = u + l > u1 - .01
+                if (quoins and (u == u0 or last)) or rnd.random() < much:
+                    m = rust if rnd.random() < .06 else rnd.choice(stones); q = (u + (u > u0) * .014, u + l - (not last) * .014, w + .014, w + h - .014)
+                    if inside is None: W.box(m, *q, -.05, .035)
+                    else:
+                        c = rect(q[0], q[2], q[1], q[3]).intersection(inside)
+                        if c.geom_type == 'Polygon' and c.area > .012: W.relief(m, c.simplify(.002), .035, -.05)
+                u += l
+            w += h
+
+    # ---- the room: four walls carried up into two gables, with the door's opening cut out of the north one
+    t = .35; under = lambda a: RIDGE - .16 - (RIDGE - EAVE) / REACH * abs(a - RA); D0, D1, SILL, LINTEL = 101.49, 103.09, 43.8, 45.95
+    O0, O1, OS, OH = 14.67 - RA, 17.12 - RA, 44.3, 45.76                                       # the east end's opening
+    for s, b in (('E', B1), ('W', B0)):
+        e = 1 if s == 'E' else -1; W = F.wall(b, RA, s); lo, hi = sorted((e * (A0 - RA), e * (A1 - RA))); g = Polygon([(e * (A0 - RA), FOOT), (e * (A1 - RA), FOOT), (e * (A1 - RA), under(A1)), (0, under(RA)), (e * (A0 - RA), under(A0))])
+        if s == 'W': W.relief(wall, g, 0, -t); rubble(W, lo, hi, 43.5, 47.2, g, .85); continue
+        W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH, 46.1, -.05, .03)          # a smooth lintel from corner to corner
+        rubble(W, lo, O0, 43.5, OH); rubble(W, O1, hi, 43.5, OH); rubble(W, O0, O1, 43.5, OS, None, .72, False); rubble(W, lo, hi, 46.1, 47.2, g, .9)
+        X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.gl, -w + .03, w - .03, OS + .03, OH - .03, -.1, 0)          # two leaves, each of two panes by two
+        X.box(black, -w, w, OS, OS + .2, -.12, .06); X.box(black, -w, w, OH - .09, OH, -.12, .06); X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .07, OS, -.1, .17)
+        for u, h in ((-w + .045, .045), (w - .045, .045), (0, .1), (-w / 2 - .01, .022), (w / 2 + .01, .022)): X.box(black, u - h, u + h, OS, OH, -.11, .05 - (h < .03) * .01)
+        X.box(black, -w, w, 45.07, 45.13, -.1, .045)
+    N, S = F.wall(0, A1, 'N'), F.wall(0, A0, 'S'); top = under(A1)
+    for u0, u1 in ((-B1 + t, -D1), (-D0, -B0 - t)): N.box(wall, u0, u1, FOOT, top, -t, 0)
+    N.box(wall, -D1, -D0, FOOT, SILL - .02, -t, 0); S.box(wall, B0 + t, B1 - t, FOOT, under(A0), -t, 0)
+    rubble(N, -B1, -D1, 43.5, top); rubble(N, -D0, -B0, 43.5, top)
+
+    # ---- the doors: two glazed leaves, each two panes by four, black, between white-edged jambs
+    X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2; X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
+    for e in (-1, 1): X.box(black, *sorted((e * hw, e * (hw - .145))), SILL - .02, LINTEL, -.15, .07); X.box(mortar, *sorted((e * hw, e * (hw + .03))), SILL, 45.85, .0, .115)
+    X.box(black, -.1, .1, SILL - .02, LINTEL, -.1, .07); X.box(black, -hw, hw, 45.82, top, -.15, .065); X.box(black, -hw, hw, SILL - .02, 44.02, -.15, .065); X.box(white, .02, .05, 44.95, 45.1, .05, .1)
+    for e in (-1, 1):
+        u = e * (.1 + hw - .145) / 2; X.box(black, u - .012, u + .012, 44.0, 45.84, -.05, .045)
+        for z in (44.47, 44.92, 45.37): X.box(black, u - .29, u + .29, z - .014, z + .014, -.05, .04)
+    N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .06)                         # the sign beside them
+
+    # ---- the south side: two leaded windows, and between them a breast of stone with a sloping head
+    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#b0a590'), P0, P1, out); rubble(S.moved(d=out), P0, P1, 43.5, 45.44)
+    for s, b in (('E', P1), ('W', P0)): W = F.wall(b, A0, s); rubble(W, *((-out, 0) if s == 'E' else (0, out)), 43.5, 45.44)
+    top = under(A0)
+    for u0, u1, w0, w1 in ((B0, 100.64, 43.5, top), (103.92, B1, 43.5, top), (100.64, P0, 43.5, 44.66), (P1, 103.92, 43.5, 44.66), (101.24, P0, 44.66, top), (P1, 103.32, 44.66, top)): rubble(S, u0, u1, w0, w1)
+    for c in (100.94, 103.62): leaded(k, k.at(F.wall(0, A0, 'S'), c), black, k.c('#8f9492'))
+
+    # ---- the roof: eight courses of tiles a side, as one stepped solid, with the red and the lichened tiles laid over it
+    E = F.wall(V1, RA, 'E'); L = V1 - V0; n, c, lift = 8, REACH / 8, .045; z = lambda x: RIDGE - (RIDGE - EAVE) / REACH * x
+    side = [p for i in range(n) for p in ((REACH - i * c, z(REACH - i * c) + lift), (REACH - (i + 1) * c + .004, z(REACH - (i + 1) * c)))]; lowline = [(REACH, EAVE - .03), (0, RIDGE - .05)]
+    E.relief(brown, Polygon([(0, RIDGE - .05)] + [(REACH, EAVE - .03)] + side + [(-x, w) for x, w in side[::-1]] + [(-REACH, EAVE - .03)]), 0, -L)
+    E.relief(soffit, Polygon([(0, RIDGE - .05), (-REACH + .06, EAVE - .03 + .02), (-REACH + .06, EAVE - .07), (0, RIDGE - .11), (REACH - .06, EAVE - .07), (REACH - .06, EAVE - .03 + .02)]), -.03, -L + .03)
+    m, pitch = 28, L / 28
+    for e in (1, -1):
+        for i in range(n):
+            x0, x1 = REACH - i * c, REACH - (i + 1) * c; p = [(x0 - .0, z(x0) + lift + .022), (x1 + .03, z(x1) + .025), (x1 + .03, z(x1) - .03), (x0 - .0, z(x0) + lift - .03)]; q = Polygon([(e * x, w) for x, w in p])
+            for j in range(m):
+                mossy = .42 if e < 0 and j < 13 else .09; r = rnd.random(); paint = moss if r < mossy else orange if r < mossy + .24 else russet if r < mossy + .46 else None          # j runs west from the east verge, whose south side is the greenest
+                if paint: V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * pitch)), 0.]); V.relief(paint, q, -.008, -pitch + .008)
+    cap = Polygon([(-.15, RIDGE - .05), (.15, RIDGE - .05), (.13, RIDGE + .02), (.06, RIDGE + .07), (-.06, RIDGE + .07), (-.13, RIDGE + .02)]); E.relief(brown, cap, .01, -L - .01)
+    for j in range(14): V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * (L - .05) / 13)), 0.]); V.relief(brown, Polygon([(x * 1.08, w + .012) for x, w in cap.exterior.coords[:-1]]), .0, -.05)
+    for s, b in (('E', V1), ('W', V0)):                                                        # the bargeboards
+        W = F.wall(b, RA, s)
+        for e in (-1, 1): W.relief(k.c('#9a8970'), Polygon([(0, RIDGE - .035), (e * REACH, EAVE - .035), (e * REACH, EAVE - .17), (0, RIDGE - .17)]), .02, -.02)
+    for s, a in (('N', RA + REACH), ('S', RA - REACH)):                                        # the fascias, and the gutters standing out past the verges
+        W = F.wall((V0 + V1) / 2, a, s); W.box(black, -L / 2, L / 2, EAVE - .18, EAVE - .03, -.07, -.03); W.moved(u=-L / 2 - .07, turn=90).relief(black, Polygon([(-.04, EAVE - .1), (.02, EAVE - .1), (.06, EAVE - .06), (.07, EAVE + .01), (-.04, EAVE + .01)]), 0, -L - .14)
+    for b0, b1 in ((B1, V1 - .03), (V0 + .03, B0)):                                            # the wall plates run on out to carry the verges
+        for a in (A0 + .08, A1 - .08): F.block(soffit, (b0, b1, a - .07, a + .07), under(a) - .2, under(a) - .03)
+    pipe(k, F, black, white)
+
+    # ---- the garden wall the room stands in: a pier against each end of it, others along a low wall, and a steel rail over them
+    def pier(b, a, turn, t, h=.31):
+        W = F.wall(b, a, turn); W.box(wall, -h, h, FOOT, HEAD - .04, -t, t); W.box(mortar, -h - .01, h + .01, HEAD - .04, HEAD, -t - .01, t + .01)
+        for i in range(4): rubble(F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]), -(h, t)[i % 2], (h, t)[i % 2], 43.5, HEAD - .05, None, .8)
+    for b0, b1 in ((B1, 105.2), (99.33, B0)): 
+        F.block(wall, (b0, b1, 17.14, 17.54), FOOT, HEAD - .04); F.block(mortar, (b0 - (b0 < 100) * .01, b1 + (b0 > 100) * .01, 17.13, 17.55), HEAD - .04, HEAD); rubble(F.wall(0, 17.54, 'N'), -b1, -b0, 43.55, HEAD - .05, None, .8); rubble(F.wall(0, 17.14, 'S'), b0, b1, 43.55, HEAD - .05, None, .8)
+        rubble(F.wall(b1 if b0 > 100 else b0, 17.34, 'E' if b0 > 100 else 'W'), -.2, .2, 43.55, HEAD - .05, None, .8)
+    for q in PIERS: pier(*q)
+    runs = [[(105.2, 17.34), (107.14, 17.34)], [(107.76, 17.34), (109.52, 17.34)], [(110.14, 17.34), (112.19, 17.34)], [(99.33, 17.34), (97.51, 17.34)], [(97.2, 17.34), (95.65, 18.95)], [(95.65, 18.95), (95.25, 21.2)]]
+    for i, ((b, a), (d, c)) in enumerate(runs):
+        l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
+        W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.22, .22)
+        for V in (W.moved(d=.2), W.moved(d=.2 - .4, turn=180)): rubble(V, -h, h, 43.55, LOW - .06, None, .75, False)
+    for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
+        l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(black, -l / 2, l / 2, HEAD + .005, HEAD + .07, -.05, .05)
     return k.out('Summer House')
+
+
+def breast(k, F, wall, slab, b0, b1, out):
+    """The stone breast between the south windows: its front upright to a slab course, then leaning back to the wall."""
+    W = F.wall(b1, A0, 'E')                                                                    # its profile, seen from the east: u is +a, so out of the wall is -u
+    W.relief(wall, Polygon([(.1, FOOT), (.1, 45.46), (-out, 45.46), (-out, FOOT)]), 0, -(b1 - b0)); W.relief(slab, Polygon([(.1, 45.46), (.1, 45.95), (-.02, 45.93), (-out - .03, 45.56), (-out - .03, 45.46)]), .02, -(b1 - b0) - .02)
+
+
+def leaded(k, X, black, lead):
+    """A window of diamond panes in a black frame, .59 by 1.18 m."""
+    w, z0, z1, f = .295, 44.67, 45.85, .065; X.relief(black, rect(-w, z0, w, z1).difference(rect(-w + f, z0 + f + .03, w - f, z1 - f)), .05, -.1); g = rect(-w + f, z0 + f + .03, w - f, z1 - f); X.relief(k.gl, g, .005, -.1)
+    from shapely.geometry import LineString
+    dx, dz = .115, .2
+    for e, d in ((1, .022), (-1, .016)):
+        for i in range(-12, 13):
+            q = LineString([(i * dx - e * 2 * dx * 5, 45.26 - 5 * dz * 2), (i * dx + e * 2 * dx * 5, 45.26 + 5 * dz * 2)]).buffer(.008, cap_style='flat').intersection(g)
+            if q.area > .0015: X.relief(lead, q.simplify(.001), d, -.01)
+
+
+def pipe(k, F, black, white):
+    """The downpipe at the north-east corner: out of the gutter, back to the wall, black above and white below."""
+    W = F.wall(B1 + .07, A1, 'N'); W.box(black, -.04, .04, 45.78, 45.97, .47, .55); W.moved(u=-.04, turn=90).relief(black, Polygon([(.47, 45.8), (.55, 45.8), (.55, 45.72), (.12, 45.58), (.04, 45.58), (.04, 45.66)]), 0, -.08); W.box(black, -.04, .04, 45.3, 45.6, .04, .12); W.box(white, -.045, .045, FOOT, 45.3, .035, .125)
