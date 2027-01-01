@@ -15,7 +15,7 @@ Sources, and what each gave
     show behind the gables, which fixes the camera (b 55, a -16.24, 43.4 m AHD, 5280 pixels to a metre at a metre); everything on that front is read through it.
   The college's Flickr album "2016 Cowan Refurbishment": close views of the brick, eaves, downpipes, balustrades and the stairs' treads on their steel strings; the lawn
     front before 2016, from the north-east and south-east; two views of the first stage, and one of it building.
-  "1965_cowan_mm-003072" on the college's timeline: the north end's splay. "about-campus.png" on the college's site: the north end and the roof from the air.
+  "1965_cowan_mm-003072" on the college's timeline (the archive dates it 1962): the north end's splay. "about-campus.png" on the college's site: the north end and the roof from the air.
   A street photograph by eneerhut on Mapillary, 9 December 2018 (CC BY-SA 4.0), from Royal Parade: through the elms, a blank brick slab with slates above it. Too hidden
     to measure, but it bears out the survey.
   Looked at and measured from, nothing copied. Also looked at: cowan.jpg (the lawn front at dusk, the lower landings lit).
@@ -30,7 +30,7 @@ Each face, from the survey and photographs (a = metres along the frame; every wi
   corridor ends: 28 dark points of the survey in 1.3 m and none in the rest of the wall, between the floors as well as at them. A view of 1976 (MM 004995) has the wall in
   shade and shows nothing on it, so nothing pale.
 
-Accuracy. The lawn front is within 0.1 m of its photograph, one pixel (0.05 m) of a colour view of 1976 from the south-east (MM 004995), and 2 pixels (0.05 m) of a view of 1965 from the south that nothing was measured from, but for the north gable's
+Accuracy. The lawn front is within 0.1 m of its photograph, one pixel (0.05 m) of a colour view of 1976 from the south-east (MM 004995), and 2 pixels (0.05 m) of a view of 1962 from the south that nothing was measured from, but for the north gable's
 apex, 0.15 m. West front: planes to 0.1 m, windows to about 0.2 m. No clear photograph of it was found: the elms hide it.
 Estimated: that the west windows match the lawn front's in size and level; the west downpipes; the glazing down the slabs' sides, where the survey has dark points from
 floor to floor but no pattern; the west corners' splays (the survey has the end walls standing 0.6 m out, not their shape); whether the north end has a window in
