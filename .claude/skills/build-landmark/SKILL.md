@@ -241,6 +241,11 @@ Look from the street corner, square on to each front from above the buildings op
 that the old block is gone from under it, that it meets the ground on a sloping street, that nothing flickers, that repeated parts
 are even close up, and that the colour matches the photographs in daylight. Send the user two or three of these pictures.
 
+**In the whole city.** Where the finished city and the inputs it was baked from are both on the machine, `tools/swap-landmark.sh "<Name>"`
+puts the model into it in two to five minutes, checked against what was there (docs/CITIES.md, One landmark). It shows the landmark among
+all its neighbours without the box's fog, and it is how a changed model reaches the map without a whole bake. It does not
+touch the ground, road decks, routes or seats.
+
 ## 8. Report
 
 Say what the model is measured from and to what accuracy, what is estimated, and what is left out, in the same words as the header.
