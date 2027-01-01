@@ -207,12 +207,13 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
                 else: angle(m, X, w1, v1, a + G, b - G, f, f + deep(1))
     BRICK, SMOOTH = (.24, .5), (.16, .36)
     def bricks(X, u0, u1, z0, z1, holes, tones, returns=None, inside=None):
-        """Thin courses of brown brick, built up against the corner's stones; only their beds are drawn."""
+        """Thin courses of brown brick, built up against the corner's stones; each bed is told from the next by its shade alone, since a
+        joint this fine catches the sun along its whole length and reads as corrugated iron."""
         rnd, p = random.Random('bricks'), .09375; z = math.ceil(z0 / p) * p
         while z + p <= z1:
             j = sum(q < z + .03 + .05 for q in BEDS); t = returns[j % 2] if returns and z < 52.86 else 0; m = inside(z + p) if inside else 99; x, hi = max(u0 + t, -m), min(u1 - t, m)
             for q in sorted(q for q in holes if q[2] < z + p - .02 and q[3] > z + .02) + [(hi, hi, 0, 0)]:
-                if q[0] - x > .05: face(rnd.choice(tones), X, x, q[0], z, z + p - 1 / 64, .03, .5)
+                if q[0] - x > .05: face(rnd.choice(tones), X, x, q[0], z, z + p, .02, .5)
                 x = max(x, q[1])
             z += p
     def stack(q, z0, z1, tones=None):
@@ -432,7 +433,7 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
             X.box(dress, -.13, .13, 54.5, 54.75, -.1, .05)
             rake = [(-3.46, 54.08), (-3.46, 54.3), (-3.2, 54.36), (-3.2, 54.5), (-2.92, 54.52), (0, 57.85)]; X.relief(dress, Polygon(rake + [(-x, z) for x, z in rake[-2::-1]] + [(2.68, 54.08), (0, 57.28), (-2.68, 54.08)]), .1, -.5)
         for side, a in (('S', a0), ('N', a1)):
-            e = -1 if side == 'S' else 1; Y = F.wall((B + R) / 2, a, side); l = (R - B) / 2; site or (Y.box(wall, -l + .02, l, 54.2, 54.42, -.4, 0), Y.box(dress, -l + .1, l + .05, 54.38, 54.52, -.46, .08)); masonry(Y, -l, l, 40.95, 54.36, back=.3, wrap=(0, 2) if side == 'S' else (2, 0)); Y.box(dress, -l - .05, l + .05, 42.5, 42.95, -.1, .06)
+            e = -1 if side == 'S' else 1; Y = F.wall((B + R) / 2, a, side); l = (R - B) / 2; site or (Y.box(wall, -l + .02, l, 54.2, 54.42, -.4, 0), Y.box(dress, -l + .1, l + .05, 54.38, 54.52, -.46, .08)); masonry(Y, -l, l, 40.95, 54.36, back=.3, proud=(.016,), wrap=(0, 2) if side == 'S' else (2, 0)); Y.box(dress, -l - .05, l + .05, 42.5, 42.95, -.1, .06)
             # behind it a set-back return, under the eaves, with the stair's windows
             V = F.wall((R + BW) / 2, a - e * .28, side); l = (BW - R) / 2; hs = [hole(0, *z, .6, .13) for z in ROWS]; skin(mortar, V, -l, l, GROUND, 53.84, hs); masonry(V, -l, l, 40.95, 52.95, hs)
             for z in ROWS[:2] if site else ROWS: window(V, 0, *z, .6, 2, .13); V.box(dress, -l, l, z[0] - .2, z[0] - .02, -.1, .075); V.box(dress, -l, l, z[1] + .02, z[1] + .15, -.1, .065)
@@ -468,7 +469,7 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
         X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' and new else (); hs = [hole(0, *z, .52, .17) for z in rows]; rough = bool(rows); skin(k.c('#7c6c55'), X, l + .3 * rough, r - .3 * rough, GROUND, 53.84, hs)
         for z in rows: window(X, 0, *z, .52, 2, .17)
         under = lambda z: 5.56 * (RIDGE - .3 - z) / (RIDGE - EAVE); gh = [(-.36, .36, 57.28, 58.86)]
-        if rough: bricks(X, l, r, 40.95, 59.6, hs + gh, (k.c('#93846f'), k.c('#8d7e69'), k.c('#998a75')), BRICK, lambda z: 99 if z < 53.84 else under(z))
+        if rough: bricks(X, l, r, 40.95, 59.6, hs + gh, (k.c('#93846f'), k.c('#8b7c68'), k.c('#9a8b77'), k.c('#8f806c')), BRICK, lambda z: 99 if z < 53.84 else under(z))
         else:
             tones = (ends, ends, k.c('#a59273'), k.c('#968264')); east = (None, SMOOTH) if side == 'S' else (SMOOTH, None)                                       # below the terrace there is no pier at the east corner
             masonry(X, l, r, 40.95, 46.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=tuple(None if q else SMOOTH for q in east)); masonry(X, l, r, 46.84, 53.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=(SMOOTH, SMOOTH))                   # big smooth blocks
