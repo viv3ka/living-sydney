@@ -1,8 +1,8 @@
 """A C C Farran Hall: the broad slate roof and stone walls of 1926 and, east of b 86, the pale stone end of 2025 with its slots of glass; the long clerestory; the entrance beside the lower kitchens."""
-import numpy as np
 from shapely.geometry import Polygon, box as rect
+from shapely.ops import unary_union
 from cities.trinity.kit import LEAD
-from cities.trinity.hall_parts import face, solid, core, rounded, cambered
+from cities.trinity.hall_parts import face, ashlar, solid, core, rounded, cambered
 
 OLD, DRESSED = '#a08c6c', '#c4af87'                                                                # the stone of 1926 and its dressings
 B0, B1, A0, A1, RIDGE, TOPZ, PITCH, NEW, G = 60.35, 94.2, 26.85, 40.4, 33.67, 51.45, .64, 86.1, 42.2      # the walls; the ridge, its level and the roof's slope; where 2025 begins
@@ -10,14 +10,10 @@ roof = lambda a: TOPZ - PITCH * abs(a - RIDGE)
 under = lambda a: roof(a) - .16
 
 
-def stones(k, u0, u1, w0, w1, seed=3):
-    """Some of a coursed wall's larger, paler and yellower stones, as (paint, outline): one in four, standing a few centimetres out as rock-faced stone does; the rest are the wall's own colour."""
-    r = np.random.default_rng(seed); tints = [k.c(h) for h in ('#bfb498', '#d0c6ad', '#c9b892')]; out = []; w = w0; i = 0
-    while w < w1:
-        h = (.3, .28, .47, .3, .26)[i % 5]; u = u0 + r.uniform(.1, 1.2)
-        while u < u1 - 1.3: l = r.uniform(.55, 1.25); out.append((tints[r.choice(3, p=(.45, .35, .2))], rect(u, w + .002 * (len(out) % 7), u + l, w + h - .03 - .002 * (len(out) % 5)))); u += l + r.uniform(.9, 3.2)
-        w += h; i += 1
-    return out
+NEWER = dict(z0=43.45, h=.1576, lengths=(.4, .6, .8))                                                # the courses of 2025, measured on the north-east corner and on the gable
+OLDER = dict(z0=42.9, h=.24, lengths=(.3, .45, .6))                                                 # and of 1926, off the photograph of the north side before 1954
+def pale(k): return [(k.c('#c8bda3'), .56), (k.c('#cec4aa'), .22), (k.c('#c1b69b'), .15), (k.c('#c9b68c'), .07)]
+def brown(k): return [(k.c(OLD), .5), (k.c('#ab9877'), .22), (k.c('#948061'), .2), (k.c('#a98f62'), .08)]
 
 
 def south(k, b1):
@@ -27,7 +23,8 @@ def south(k, b1):
     face(S, rect(B0, G, b1, under(A0) - .02), old, lights, [(dress, rect(b - 1.1, 44.2, b + 1.1, 46.9)) for b in W3])
     for b in W3:
         S.box(k.gl, b - .93, b + .93, 44.43, 46.4, -.26, -.2); S.box(dress, b - 1.0, b + 1.0, 44.32, 44.44, -.1, .1)
-    k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G + .9, 46.6, .02, .14))
+    ashlar(S, brown(k), rect(B0, G, 76.0, under(A0) - .02).difference(unary_union([rect(b - 1.1, 44.2, b + 1.1, 46.9) for b in W3])), **OLDER, seed=21)                # the link covers the rest
+    k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G + .9, 46.6, .06, .18))
 
 
 def link(k):
@@ -68,18 +65,16 @@ def farran(k):
     for m, q in ((old, (B0 - .34, NEW + .34, A0, A1)), (new, (NEW - .34, B1, A0, A1))): core(k, m, q, G, under(A0) - .02, (RIDGE, under(RIDGE) - .25), 'b')
     # ---- the east end: one slot, set at the back of a splayed recess in a strip of smooth stone
     strip = rect(33.38, 46.9, 34.04, 51.3).intersection(gable); face(E, gable, new, [rect(33.40, 48.2, 34.02, 50.05)], [(smooth, strip)])
-    for m, q in stones(k, A0 + .25, A1 - .25, 43.5, 51.0, 4):
-        if q.within(gable.buffer(-.35)) and not q.buffer(.05).intersects(strip): x0, y0, x1, y1 = q.bounds; E.box(m, x0, x1, y0, y1, -.1, .03)
+    ashlar(E, pale(k), unary_union([gable, rect(A0 - .04, G, A1 + .04, under(A1) - .03)]).difference(strip).buffer(0), **NEWER, seed=4, back=-.12)                # its end stones turn the corners: they are the long walls' too
     E.box(k.gl, 33.79, 34.03, 48.19, 50.06, -.33, -.28); E.moved(33.40, 0, -.31).prism(smooth, [(0, 0), (0, .2), (.4, .05), (.4, 0)], 48.2, 50.05)
     # ---- the long walls
     for side, a, e, SL in (('S', A0, 1, ((92.7, .34), (88.05, .35))), ('N', A1, -1, ((92.75, .33), (88.42, .31)))):
         W = F.wall(0, a, side); up = under(a) - .02
         hole = [rect(e * b - h, G + .9, e * b + h, up) for b, h in SL] + [rect(e * 93.96 - .12, G - 1, e * 93.96 + .12, up + 1)]
         face(W, rect(min(e * NEW, e * B1), G, max(e * NEW, e * B1), up), new, hole)
-        for m, q in stones(k, *sorted((e * (NEW + .2), e * 93.7)), 43.5, 46.2, 5):
-            if not any(q.buffer(.05).intersects(o) for o in hole): x0, y0, x1, y1 = q.bounds; W.box(m, x0, x1, y0, y1, -.1, .03)
-        W.box(steel, e * 93.96 - .11, e * 93.96 + .11, G, up, -.3, .03)
-        for b, h in SL: W.box(k.gl, e * b - h - .02, e * b + h + .02, G + .88, 46.05, -.28, -.2); W.box(steel, e * b - h - .02, e * b + h + .02, 46.05, up, -.3, -.12); [W.box(steel, e * b + s * (h - .02) - .035, e * b + s * (h - .02) + .035, G + .9, up, -.33, .03) for s in (-1, 1)]
+        ashlar(W, pale(k), rect(*((87.7, G, 94.07, up) if e > 0 else (-94.07, G, -NEW, up))).difference(unary_union(hole)), **NEWER, seed=5 + (e > 0))
+        W.box(steel, e * 93.96 - .11, e * 93.96 + .11, G, up, -.3, .09)
+        for b, h in SL: W.box(k.gl, e * b - h - .02, e * b + h + .02, G + .88, 46.05, -.28, -.2); W.box(steel, e * b - h - .02, e * b + h + .02, 46.05, up, -.3, -.12); [W.box(steel, e * b + s * (h - .02) - .035, e * b + s * (h - .02) + .035, G + .9, up, -.33, .07) for s in (-1, 1)]
     south(k, NEW); link(k)
     N = F.wall(0, A1, 'N'); N.box(old, -NEW, -B0 - .2, G, under(A1) - .02, -.34, 0)                                                        # indoors now, behind the servery
     west(k)

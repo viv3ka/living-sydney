@@ -72,6 +72,34 @@ def _courses(W, m, q, d, h=.72):
                 for v in getattr(p, 'geoms', [p]): W.relief(m, v, d, -REVEAL)
 
 
+def ashlar(W, paints, region, z0, h, lengths, seed, front=(.016, .038), back=-.06):
+    """A wall's split-faced stones, every one a block of its own, over `region` of W (an outline with its openings cut out). They are laid as the photographs show: courses h high in pairs, from z0 up; in
+    every pair, now and then, a stone two courses deep, and between two of those the courses run each to its own joints, which never meet. Each face swells toward its foot, so it throws a shadow on the
+    stone below it. paints: (paint, share)."""
+    r = np.random.default_rng(seed); ps = [p for p, _ in paints]; share = [s for _, s in paints]; u0, _, u1, top = region.bounds; unit = lengths[1] - lengths[0]; n = [round(l / unit) for l in lengths]; z = z0; g = .004
+    def fill(run):                                                                                 # stones that make up a run exactly, as the places of their joints
+        while True:
+            s, out = 0, []
+            while s < run: s += n[r.integers(len(n))]; out.append(s)
+            if s == run: return out
+    def lay(a, b, lo, hi, deep):
+        q = region.intersection(rect(a + g, lo + g, b - g, hi - g)); lip = front[1] + r.uniform(-.01, .012)
+        for v in getattr(q, 'geoms', [q]):
+            if v.geom_type != 'Polygon' or v.area < .006 or min(v.bounds[2] - v.bounds[0], v.bounds[3] - v.bounds[1]) < .05: continue
+            W.relief(ps[r.choice(len(ps), p=share)], v.simplify(.003), (lambda u, w: front[0] + .012 + (hi - w) / (hi - lo) * .012) if deep else (lambda u, w: front[0] + (hi - w) / (hi - lo) * (lip - front[0])), back)
+    while z < top:
+        u = u0 - unit * r.integers(0, 6)
+        while u < u1:
+            run = int(r.integers(2 * n[0] + 2, 3 * n[-1] + 1)); A = fill(run)
+            for _ in range(40):
+                B = fill(run)
+                if not set(A[:-1]) & set(B[:-1]): break
+            for c, J in enumerate((A, B)):
+                for a, b in zip([0, *J], J): lay(u + a * unit, u + b * unit, z + c * h, z + (c + 1) * h, False)
+            u += run * unit; l = n[r.integers(len(n))] * unit; lay(u, u + l, z, z + 2 * h, True); u += l
+        z += 2 * h
+
+
 def solid(k, m, top, drop):
     """A slab under the flat convex ring `top` of (b, a, z), `drop` thick straight down: a roof slope."""
     n = len(top); v = np.array([k.P(*p) for p in top] + [k.P(b, a, z - drop) for b, a, z in top]); f = [(0, i, i + 1) for i in range(1, n - 1)] + [(n, n + i + 1, n + i) for i in range(1, n - 1)]

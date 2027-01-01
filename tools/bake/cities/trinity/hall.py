@@ -30,9 +30,11 @@ Estimated
   The Kitchens' east wall either side of its gabled bay, one window to a floor (the survey has a gap where one of them would be; no photograph shows either); the lower kitchens' window north of
   their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the slate-clad riser beside Bishops' (its top is seen in two photographs: where
   it stands is good to a metre or two, how it comes down is a guess); the low link from the hall to Leeper, whose roof and west end are
-  surveyed or photographed from before 2023, and which is kept because the hall's south door still opens on it; the hall's south side from b 75 to 86, which Leeper hides; the clerestory's south side, drawn
+  surveyed or photographed from before 2023, and which is kept because nothing shows it gone; the hall's south side from b 75 to 86, which Leeper hides; the clerestory's south side, drawn
   as its north. Chimney tops follow four photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
   Which windows are lit is the app's choice; nothing is floodlit.
+The hall's stones are laid by the rule of the real ones, not copied one by one. That rule for 2025 was measured on the north-east corner and the gable: courses 0.158 m high in pairs, stones 0.4, 0.6 or 0.8 m
+  long, now and then one two courses deep, every corner stone in both walls. For 1926 it is read by eye from the photograph of the north side before 1954. The west wall, close beside Bishops', is plain.
 Left out: leading, brick and slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
 """
 from cities.trinity.kit import Kit
@@ -41,7 +43,7 @@ from cities.trinity.hall_servery import servery
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens
 from cities.trinity.hall_sharwood import sharwood
 
-TOP, PLOT, MOST = 58.8, (58.85, 94.75, 24.05, 94.1), 42000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 58.8, (58.85, 94.75, 24.05, 94.1), 62000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def hall():

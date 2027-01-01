@@ -17,9 +17,10 @@ What each rests on. The research is history-east's dossier (2 January 2027); eve
 Left out: interiors, the works of 1954-55, 2012 and 2023-25, fences, sheds and creeper. These models are not on the map.
 """
 from shapely.geometry import Polygon, box as rect
+from shapely.ops import unary_union
 from cities.trinity.kit import Kit
-from cities.trinity.hall_parts import face, blocks, solid, core, coping, cambered, pointed, rounded, REVEAL
-from cities.trinity.hall_farran import south, west, link, clerestory, roof, under, OLD, DRESSED, B0, A0, A1, RIDGE, TOPZ, G
+from cities.trinity.hall_parts import face, ashlar, blocks, solid, core, coping, cambered, pointed, rounded, REVEAL
+from cities.trinity.hall_farran import south, west, link, clerestory, brown, OLDER, roof, under, OLD, DRESSED, B0, A0, A1, RIDGE, TOPZ, G
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens, pots
 from cities.trinity.hall_sharwood import sharwood
 
@@ -119,6 +120,7 @@ def north_1926(k, b1, shown=True):
     its shadow and are supplied from the pattern."""
     F = k.F; old, dress, rough = k.c(OLD), k.c(DRESSED), k.c('#93805f'); N = F.wall(0, A1, 'N'); at = (-73.0, -69.25, -65.5, -61.75) if shown else (); top = under(A1) - .02
     face(N, rect(-b1, G, -B0, top), old, [rounded(u + x, 44.45, 46.38, .25) for u in at for x in (-.66, 0, .66)] + ([rect(-76.42, G, -75.58, 45.6)] if shown else []), [(dress, rect(u - 1.1, 44.2, u + 1.1, 46.9)) for u in at] + ([(dress, rect(-76.62, G, -75.38, 45.85))] if shown else []))
+    if shown: ashlar(N, brown(k), rect(-b1, G, -B0, top).difference(unary_union([rect(u - 1.1, 44.2, u + 1.1, 46.9) for u in at] + [rect(-76.62, G, -75.38, 45.85)])), **OLDER, seed=22)
     for u in at: N.box(k.gl, u - .93, u + .93, 44.43, 46.4, -.26, -.2); N.box(dress, u - 1.0, u + 1.0, 44.32, 44.44, -.1, .1)
     if shown: N.box(k.c('#4a4036'), -76.44, -75.56, G, 45.62, -.3, -.22)
     for u in (-71.1, -67.35, -63.6) if shown else ():
