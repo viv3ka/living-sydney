@@ -63,8 +63,8 @@ def arc(r, b0, b1, n=24):
 
 def building(year):
     k = Kit(); F = k.F; c = k.c
-    def stone(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * .32) for v in q), getattr(painted, 'ROUGH', DARK))
-    mortar = c('#aaa294'); blocks = [stone(h) for h in ('#c8c0ad', '#c8c0ad', '#c8c0ad', '#c1baab', '#cdc5b1', '#c4b8a0')]; smooth = c('#b9b3a6')
+    def stone(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * .2) for v in q), getattr(painted, 'ROUGH', DARK))
+    mortar = c('#aca087', .2); blocks = [stone(h) for h in ('#bcae8f', '#bcae8f', '#bcae8f', '#b5aa92', '#c2b494', '#b7a683')]; smooth = c('#b3a78e', .2)
     white, grey, metal, cheek, cap = c('#eeece6'), c('#a6a8a2'), c('#c3c6c3'), c('#9b9ea0'), c('#5d6165')
     steel, render, slate, paving, rail, red, gl, frost = c('#3f464d'), c('#d2cdc0'), c('#9d9a90'), c('#8d8a83'), c('#d5d7d6'), c('#8e2a1e'), k.gl, k.p('#4d5961', GLASS)
     flip = lambda q: Polygon([(-b, z) for b, z in q]); chance = np.random.default_rng(1996)
@@ -204,7 +204,7 @@ def building(year):
             deep = .22; F.block(cheek, (b0 + (deep if side == 'W' else 0), b1 - (deep if side == 'E' else 0), a0, a1), 49.75, 52.2); F.block(grey, (b0, b1, a0, a1), 52.15, 52.27, -.09)
             X = F.wall(b0 if side == 'W' else b1, (a0 + a1) / 2, side); h = (a1 - a0) / 2; z0 = 49.75; sl, hd = 50.3, 51.76
             for u0, u1, w0, w1 in ((-h, h, hd, 52.2), (-h, h, z0, sl), (-h, -h + .4, sl, hd), (h - .4, h, sl, hd)): X.box(metal, u0, u1, w0, w1, -deep, 0)
-            if a0 < -70 and side == 'W': X.box(steel, -h + .4, h - .4, sl, hd, -deep, -.16); [X.box(metal, -h + .4, h - .4, sl + .04 + .18 * i, sl + .12 + .18 * i, -deep, -.05) for i in range(8)]
+            if a0 < -70 and side == 'W': X.box(steel, -h + .4, h - .4, sl, hd, -deep, -.16); [X.box(metal, -h + .4, h - .4, 50.34375 + .171875 * i, 50.421875 + .171875 * i, -deep, -.05) for i in range(8)]
             else: sash(X, -h + .4, h - .4, sl, hd, -.16, (), f=.05)
 
     # ---- plant on the south roof, with a rail round it, and since about 2017 a platform over it
