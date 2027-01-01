@@ -18,7 +18,7 @@ TOP, FLOOR, HEAD, JOINT, WALL, G = 43.96, 40.03, 43.25, 42.15, 42.06, 38.3
 
 
 def school(k, L):
-    panel, seam, zinc, rib = k.c('#c3beb1'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); greybrick, timber, deck, white = k.c('#6c6869'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#e3e3df'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
+    panel, seam, zinc, rib = k.c('#bcb9af'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); greybrick, timber, deck, white = k.c('#6c6869'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#e3e3df'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
     x0, x1, y0, y1 = -24.54, -15.41, -5.07, 15.66; a0, a1, s0 = -23.83, -16.15, -21.05
     # ---- the box: a body, a frame round each opening, and the joints of its panels
     L.block(panel, (x0, x1, -4.42, 13.65), 40.08, TOP); L.block(k.c('#8d8c88'), (x0 + .15, x1 - .15, y0 + .2, y1 - .2), G, 40.1)
@@ -61,7 +61,8 @@ def school(k, L):
     L.block(k.dark, (x1, x2, 1.0, 8.44), 39.2, 40.06)
     for V, e, y in ((L.wall(0, 8.69, 'N'), -1, 8.69), (L.wall(0, .75, 'S'), 1, .75)):
         u = lambda a, b: (min(e * a, e * b), max(e * a, e * b)); pane(V, gl, silver, *u(x2, -13.22), 40.05, 42.34, d=-.06, bars=(41.25,)); pane(V, gl, timber, *u(-13.22, -14.27), 40.05, 42.34, d=-.04, f=.14); V.box(black, *u(-14.27, -14.69), 40.05, 42.34, -.15, 0); pane(V, gl, silver, *u(-14.69, x1), 40.05, 42.34, d=-.06, bars=(41.25,))
-    L.block(k.c('#cfc8bd'), (-14.73, x2 - .05, 8.69, 15.66), 39.2, 40.0)                                                 # the paved path to the door
+    from shapely.geometry import Polygon
+    L.wall(x2 - .05, 0, 'E').relief(k.c('#b9b2a6'), Polygon([(8.69, 39.0), (15.66, 39.0), (15.66, 39.64), (8.69, 40.01)]), 0, -(14.73 + x2 - .05))                                                 # the paved path to the door
     for i in range(4): L.block(deck, (x1 + .05, x2 - .05, -1.31 - .38 * i, .8), 39.0, 40.0 - .15 * i)
 
 

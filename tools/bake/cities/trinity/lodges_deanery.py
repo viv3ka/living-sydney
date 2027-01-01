@@ -29,12 +29,12 @@ from cities.trinity.lodges_stone import rubble, stack, paints, between
 
 def deanery(k, first=False):
     """first: with its porch open and its garage slated, as in the photograph of 1937, for lodges_past.py."""
-    F = k.F; stone, dress, street, slate, cap = k.c('#948568'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#857d78'), k.c('#a39c92'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
+    F = k.F; stone, dress, street, slate, cap = k.c('#948568'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#7b746f'), k.c('#99928a'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
     tones = paints(k, ('#b8a47c', '#a9936a', '#c2ae88', '#9f8a66', '#b39a6c')); holes = {}
     def roof(W, line, d0, d1, t=.16): W.relief(slate, skin(line, t), d1, d0)
     # ---- the house: a gabled body and its roof, black gutters at the eaves
-    S.relief(stone, Polygon([(13.35, G), (24.5, G), (24.5, 44.1), (18.9, 48.3), (13.35, 44.1)]), 0, -12.4); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.8, 44.0)], -12.52, .12); beam(cap, k.P(18.9, -114.37, 48.43), k.P(18.9, -101.73, 48.43), .14, .08)
-    F.block(black, (24.72, 24.86, -117.15, -106.2), 43.86, 43.98); F.block(black, (12.98, 13.12, -117.15, -111.75), 43.86, 43.98); F.block(black, (12.98, 13.12, -104.75, -101.8), 43.86, 43.98); E.box(black, -112.56, -112.45, G, 43.9, 0, .12)
+    S.relief(stone, Polygon([(13.35, G), (24.5, G), (24.5, 44.1), (18.9, 48.3), (13.35, 44.1)]), 0, -12.4); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.8, 44.0)], -8.2, .12); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.1, 44.53)], -12.52, -8.2); beam(cap, k.P(18.9, -114.37, 48.43), k.P(18.9, -101.73, 48.43), .14, .08)
+    F.block(black, (24.72, 24.86, -117.15, -106.05), 43.86, 43.98); F.block(black, (12.98, 13.12, -117.15, -111.75), 43.86, 43.98); F.block(black, (12.98, 13.12, -104.75, -101.8), 43.86, 43.98); E.box(black, -112.56, -112.45, G, 43.9, 0, .12)
     # ---- the cross gables
     W = F.wall(13.35, 0, 'W'); w = lambda q: [(-a, z) for a, z in q]
     W.relief(stone, Polygon(w([(-111.4, G), (-111.4, 46.0), (-109.05, 47.9), (-107.5, 46.9), (-106.3, 46.2), (-105.0, 45.8), (-105.0, G)])), 0, -5.6)
@@ -47,7 +47,7 @@ def deanery(k, first=False):
     for e in (-1, 1): R.relief(white, Polygon([(-108.45 + e * 1.79, 46.55), (-108.45, 47.79), (-108.45, 47.92), (-108.45 + e * 1.79, 46.68)][::e]), .38, .3)            # the bargeboards
     pane(R, k.gl, white, -109.45, -107.42, 45.42, 46.66, d=.04, posts=(-108.77, -108.10), f=.1)
     # ---- the flat-roofed bay, and the wings and lean-to on Tin Alley
-    bay = Polygon([(24.3, -106.1), (25.4, -106.1), (26.2, -105.0), (26.2, -101.85), (24.3, -101.85)]); F.extrude(stone, bay, G, 44.5); F.extrude(cap, bay.buffer(.07, join_style='mitre'), 44.5, 44.66); F.extrude(lead, bay.buffer(-.3, join_style='mitre'), 44.6, 44.69); F.extrude(black, bay.buffer(.06, join_style='mitre'), 43.9, 44.0)
+    bay = Polygon([(23.9, -106.1), (25.4, -106.1), (26.2, -105.0), (26.2, -101.85), (23.9, -101.85)]); F.extrude(stone, bay, G, 44.5); F.extrude(cap, bay.buffer(.07, join_style='mitre'), 44.5, 44.66); F.extrude(lead, bay.buffer(-.3, join_style='mitre'), 44.6, 44.69); F.extrude(black, bay.buffer(.06, join_style='mitre').intersection(rect(24.52, -107, 27, -101)), 43.9, 44.0)
     for b0, b1, r, m in ((13.35, 17.5, 15.25, 0), (20.5, 24.5, 22.6, 1)):
         F.block(stone if m else street, (b0, b1, -116.9, -114.22), G, 44.1); F.block(street, (b0 - .02, b1 + .02, -117.02, -116.75), G, 44.08); F.frustum(slate, (b0 - .28, b1 + (.3 if m else .18), -117.2, -114.2), (r - .05, r + .05, -115.1, -114.2), 44.0, 45.2)
     F.block(street, (17.3, 20.7, -116.95, -114.0), G, 42.85); F.wall(20.6, 0, 'E').relief(slate, Polygon([(-117.15, 42.88), (-117.15, 42.74), (-114.2, 44.2), (-114.2, 44.35)]), 0, -3.2)
@@ -70,8 +70,8 @@ def deanery(k, first=False):
     # ---- the walls' stones
     K = lambda z: (48.22 - z) / .758
     N.box(black, -22.68, -22.59, G, 44.9, 0, .13)
-    rubble(N, tones, Polygon([(-26.2, 39.9), (-13.35, 39.9), (-13.35, 43.99), (-13.33, 43.99), (-18.9, 48.22), (-24.45, 43.99), (-24.45, 43.88), (-26.2, 43.88)]), holes['N'] + [(-20.02, -17.58, 40.4, 43.74), (-22.47, -21.48, 44.95, 49), (-18.72, -18.5, 47.28, 47.97)], (0, 0))
-    rubble(N, tones, rect(-26.2, 44.0, -24.75, 44.5), (), (0, None))
+    rubble(N, tones, Polygon([(-26.2, 39.9), (-13.35, 39.9), (-13.35, 43.99), (-13.33, 43.99), (-18.9, 48.22), (-24.45, 43.99), (-24.45, 43.88), (-26.2, 43.88)]), holes['N'] + [(-19.84, -17.76, 40.58, 43.4), (-20.02, -17.58, 43.38, 43.74), (-22.47, -21.48, 44.95, 49), (-18.72, -18.5, 47.28, 47.97)], (0, 0))
+    rubble(N, tones, rect(-26.2, 44.0, -24.15, 44.5), (), (0, None))
     rubble(S, tones, Polygon([(18.9 - K(44.2), 44.2), (18.9 + K(44.2), 44.2), (18.9, 48.22)]), holes['S'])
     rubble(E, tones, rect(-116.74, 39.9, -106.1, 43.86), holes['E'] + [(-112.6, -112.4, 39, 44)])
     rubble(F.wall(26.2, 0, 'E'), tones, rect(-105.0, 39.9, -101.85, 43.88), holes['bay'], (None, 1)); rubble(F.wall(26.2, 0, 'E'), tones, rect(-105.0, 44.0, -101.85, 44.5), (), (None, 1))

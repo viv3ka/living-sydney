@@ -23,7 +23,7 @@ SILL, RAIL = 40.15, 41.42
 
 def warden(k, L, first=False):
     """first: as it stood before 2010, for lodges_past.py."""
-    brick, slate, fascia, white, timber = k.c('#c99e62'), k.c('#8d7370'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#e9e9e6'), k.c('#c9c5bf'); gl = k.gl
+    brick, slate, fascia, white, timber = k.c('#caa56c'), k.c('#70605e'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#e9e9e6'), k.c('#c9c5bf'); gl = k.gl
     N, So, Ea, We = L.wall(0, Y, 'N'), L.wall(0, -Y, 'S'), L.wall(X, 0, 'E'), L.wall(-X, 0, 'W'); win = lambda a, b: (min(a, b), max(a, b), SILL, S)
     # ---- walls: u runs west on the north side, east on the south, north on the east, south on the west
     def dress(W, holes, **q):
@@ -49,7 +49,7 @@ def warden(k, L, first=False):
     court = (-6.47, 7.29, -4.67, 3.56); cut = lambda q: rect(q[0], q[2], q[1], q[3]); g = .2
     L.extrude(k.dark, cut((-X + .25, X - .25, -Y + .25, Y - .25)).difference(cut((court[0] - g, court[1] + g, court[2] - g, court[3] + g))).difference(cut((-2.0, 1.77, 6.95, 11))), 39.6, S)
     for W, a, b in ((L.wall(-1.83, 0, 'E'), 7.0, Y - .25), (L.wall(1.60, 0, 'W'), -Y + .25, -7.0)): W.box(brick, a, b, G, S, -.15, 0)
-    D = L.wall(0, 7.23, 'N'); D.box(black, -1.77, 2.0, 40.0, S, -.3, -.2); pane(D, gl, black, -1.60, -.76, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, -.76, .34, 40.05, S, -.2, .04); pane(D, gl, black, .34, 1.50, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, 1.50, 1.83, 40.05, S, -.2, .04); L.block(stone, (-1.83, 1.60, 7.15, 9.9), 39.2, 40.05)
+    D = L.wall(0, 7.23, 'N'); D.box(black, -1.77, 2.0, 40.0, S, -.3, -.2); pane(D, gl, black, -1.60, -.76, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, -.76, .34, 40.05, S, -.2, .04); pane(D, gl, black, .34, 1.50, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, 1.50, 1.83, 40.05, S, -.2, .04); L.block(stone, (-1.83, 1.60, 7.15, 9.84), 39.2, 40.0)
     # ---- the court: posts every 1.83 m, a rail at 40.98, timber doors in three corners
     M = 1.8288; x = [-6.47 + .95 + i * M for i in range(7)]; lo, hi, rail = 40.08, S, 40.98
     c = L.wall(0, court[3], 'S'); pane(c, gl, timber, -6.47, -5.52, lo, hi, d=-.06, f=.11); pane(c, gl, white, -5.52, 7.29, lo, hi, d=-.06, bars=(rail,), posts=x[1:], f=.08)
@@ -64,7 +64,7 @@ def warden(k, L, first=False):
     # ---- the roof
     out, ridge, inn = (-12.69, 12.69, -10.07, 10.07), (-9.70, 9.20, -6.95, 6.92), (-6.25, 6.55, -3.50, 3.40); hole = (-6.25, 3.30, -3.50, 3.40); gr = lambda q, d: (q[0] - d, q[1] + d, q[2] - d, q[3] + d)
     L.extrude(fascia, cut(gr(out, .06)).difference(cut(gr(hole, -.06))), S, E); ringroof(slate, L, (out, ridge, inn), (E - .04, 44.42, 42.98)); L.block(pale, (3.42, 6.75, -3.42, 3.34), E - .05, 43.02)
-    z = lambda q, h: [L.O + L.B * a + L.A * b + UP * h for a, b in ((q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3]))]; a, b = z(out, E - .02), z(ridge, 44.42); hip = k.c('#a3918b')
+    z = lambda q, h: [L.O + L.B * a + L.A * b + UP * h for a, b in ((q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3]))]; a, b = z(out, E - .02), z(ridge, 44.42); hip = k.c('#8d7d78')
     for i in range(4): beam(hip, a[i], b[i], .12, .07); beam(hip, b[i], b[(i + 1) % 4], .12, .07)
     L.block(brick, (1.66, 2.24, 6.42, 7.60), 43.6, 45.30); L.block(stone, (1.62, 2.28, 6.38, 7.64), 45.30, 45.37); L.block(k.dark, (1.83, 2.07, 6.6, 7.4), 45.3, 45.42)
     if first: L.block(brick, (-7.9, -5.9, -10.9, -9.80), 39.0, 39.93); L.block(brick, (-7.9, -5.9, -11.25, -10.85), 39.0, 39.72); return
