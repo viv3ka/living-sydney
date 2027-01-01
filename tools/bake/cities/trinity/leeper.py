@@ -38,15 +38,20 @@ the levels of the east bay and the sills of both gables' tall lights, taken from
 north-west gables; the glass in the middle circle of the east bay and in the wing's south window; the ridge stacks' depth; the lantern being lit at night. Left
 out: the carving in the old door's spandrels beyond a boss, the east creeper, the handrails and signs.
 
-Masonry. The walls are laid, not painted on: squared stones 0.22 to 0.31 m high in courses that run right round the building, on a mortar bed sunk
-0.05 m behind them, joints broken from course to course, now and then a stone two courses high. Each corner stone is one solid block, long on one face and
-short on the other, turn about; the stack's stones run back through its thickness; the bays' piers are blocks that turn each of their corners; relieving
-arches are nine wedges each. The heights and lengths are those of the photographs; which stone lies where is chance, not traced, as are their five colours.
+Feet and inches. Terry drew in them, so the worked parts are given the whole or simple inches their measurements fall on: the west front's lights 1 ft 8 in
+wide and 2 ft 3 in apart; the bays' 1 ft 4 in wide and 2 ft 1 in apart under circles 1 ft 10 in across; a bay 8 ft 6 in wide in front, 15 ft at the wall and 3 ft 3 in
+deep, which makes its sides stand at exactly 45 degrees. Places and levels are the survey's. This is the likeliest reading, not proof: no drawing was found.
+
+Masonry. The walls are laid, not painted on: squared stones in courses of 9 to 12 in that run right round the building, on a mortar bed sunk 2 in behind
+them, joints broken from course to course, now and then a stone two courses high. Each corner stone is one solid block 13 in high, 20 in long on one face and
+10 1/2 in on the other, turn about, as measured at the south-east corner; the stack's stones run back through its thickness; the bays' piers are blocks
+that turn each of their corners, with their joints at the levels photographed; relieving arches are nine wedges each. Which rubble stone lies where is chance,
+not traced, as are their five colours.
 
 Leading. In a circle of eight foils one diamond stands in the very middle, its corners up, down and to the sides; its cames run from cusp to cusp, so its
 size follows from the cusps (half its height is .541 of their radius; .073 m by that rule; .078 up and down and .066 across, read off the flattened photograph), and
 the came next to each cuts across a slanting foil. The south bay's middle circle holds a shield and mantling, the canted sides' an iron ventilator. In the lights
-the diamonds are 0.125 by 0.187 m in the bays and 0.17 by 0.29 elsewhere, set out from the middle of each pane.
+the diamonds are 5 by 7 1/2 in in the bays and three across a light elsewhere, 11 1/2 in high, set out from the middle of each pane.
 """
 import math
 import numpy as np
@@ -62,7 +67,8 @@ TOP, PLOT, MOST = 59.85, (74.4, 92.0, -4.7, 24.9), 105000         # highest poin
 G, EAVE, RIDGE = 42.3, 53.35, 57.1                               # below the lowest ground; the top of the gutter; the ridges
 WEST, EAST, SOUTH, NORTH, RETURN, WING = 75.85, 87.85, -2.8, 24.1, 82.2, (90.1, .25, 7.0)      # the walls' planes: b, b, a, a; the west range's east side; the wing's gable and sides
 R1, R2, R3 = 78.95, 84.75, 3.62                                  # the ridges: two along a, the wing's along b
-TOPF, MID, LOW = (50.67, 52.26), (48.0, 49.44), (44.47, 45.75)   # the sills and crowns of the lights on each floor of the west front
+IN = .0254                                                       # it was drawn in feet and inches, and its parts are sized in them; places and levels stay as surveyed, in metres
+TOPF, MID, LOW = (50.67, 50.67 + 63 * IN), (48.0, 48.0 + 57 * IN), (44.47, 44.47 + 50 * IN)   # the sills and crowns of the lights on each floor of the west front
 # the west front, north to south: (a, lights, sill, crown, hood). Read off an upright, square-on photograph
 WESTFRONT = [(21.61, 2, *TOPF, 1), (19.06, 1, *TOPF, 1), (14.50, 2, *TOPF, 1), (10.61, 2, *TOPF, 1), (6.54, 2, 49.57, 51.49, 1),
              (21.59, 2, *MID, 1), (19.05, 1, *MID, 1), (16.88, 1, *MID, 1), (14.50, 2, *MID, 1), (12.13, 1, *MID, 1), (9.92, 1, *MID, 1),
@@ -98,7 +104,7 @@ def leeper():
 
     rng = np.random.default_rng(1872); ashlar = [k.c(c) for c in (DRESS, '#c9b284', '#d6c49d')]; bed, tooled = k.c('#978669'), k.c('#b3a081'); tones = [k.c(c) for c in (SAND, '#b5a27f', '#c3b392', '#95825f', '#87765b')]; share = (.42, .22, .12, .15, .09)
     beds = [43.43]                                                       # every course's bed: one set for the whole building, so that each runs on round the corners
-    while beds[-1] < 57.4: beds.append(beds[-1] + float(rng.choice((.22, .25, .28, .31), p=(.2, .35, .3, .15))))
+    while beds[-1] < 57.4: beds.append(beds[-1] + IN * float(rng.choice((9, 10, 11, 12), p=(.3, .35, .2, .15))))
     J = .012                                                             # half a joint
 
     k.gl_arms, k.gl_mantle = k.p('#4a5f8c', GLASS), k.p('#4f8f8c', GLASS)
@@ -130,13 +136,13 @@ def leeper():
                     (x0, y0), (x1, y1) = sorted((h.coords[0], h.coords[-1])); px, py = -e * s / L * r, r / L
                     v = W.P([x0 - px, x0 + px, x0, x1 - px, x1 + px, x1], [y0 - py, y0 + py, y0, y1 - py, y1 + py, y1], [d, d, d + .016, d, d, d + .016]); f = np.array([(0, 1, 2), (3, 5, 4), (0, 3, 4), (0, 4, 1), (1, 4, 5), (1, 5, 2), (2, 5, 3), (2, 3, 0)]); t = v[f] - v[0]
                     came.add(v, f if np.einsum('ij,ij->i', t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() > 0 else f[:, ::-1])
-    def glazing(X, q, bars=(), d=-.27, du=.17, dw=.29):
+    def glazing(X, q, bars=(), d=-.27, du=6.67 * IN, dw=11.5 * IN):
         """A light's panes between its iron bars, from the head down. Each pane's leading is set out from the light's middle: in the head the cames cross on
         it at the bar, in the panes below to either side of it."""
         u0, w0, u1, w1 = q.bounds; c = (u0 + u1) / 2; z = [w1, *bars, w0]
         for i, (hi, lo) in enumerate(zip(z, z[1:])): leading(X, q.intersection(rect(u0, lo + (.025 if i < len(bars) else 0), u1, hi - (.025 if i else 0))), d + .005, (c + (du / 2 if i else 0), lo + .025), du, dw)
         for w in bars: X.box(k.iron, u0, u1, w - .025, w + .025, d - .02, d + .05)
-    def octofoil(X, u, c, kind, d=-.27, r0=.135, r1=.21):
+    def octofoil(X, u, c, kind, d=-.27, r0=5.25 * IN, r1=8.25 * IN):
         """The glass of a circle of eight foils. 'lattice': one diamond in the middle with its corners up, down and to the sides, its cames run on from cusp to
         cusp, which is what sets its size (.541 of the cusps' radius), and the next came on each side cuts across a slanting foil. 'arms': a shield and its
         mantling. 'vent': an iron ring and a square casement with a single diamond."""
@@ -152,18 +158,18 @@ def leeper():
     def hood(X, t, top, drop, m=dress):
         """A square label: over the head, down each side, and a foot turned out."""
         o = [(-t, top), (t, top), (t, drop + .07), (t + .07, drop + .07), (t + .07, drop), (t - .1, drop), (t - .1, top - .1), (-t + .1, top - .1), (-t + .1, drop), (-t - .07, drop), (-t - .07, drop + .07), (-t, drop + .07)]; X.relief(m, Polygon(o[::-1]), .13, -.05)
-    def window(X, n, w0, w1, label=1, hw=.255, st=.69, shape=arched, grow=.06, d=0.0):
+    def window(X, n, w0, w1, label=1, hw=10 * IN, st=27 * IN, shape=arched, grow=.06, d=0.0):
         """n lights sunk in a square frame: a band flush with the wall, a splay, an arch round each light, the glass and its leading. Returns the hole to
         leave in the wall. label 1: a hood; 2: a plain lintel (the east front's top floor); 0: neither."""
         us = [(i - (n - 1) / 2) * st for i in range(n)]; t = us[-1] + hw + .09; q = (-t, w0, t, w1 + .09); o = (-t - .13, w0 - .15, t + .13, w1 + .21); X.relief(k.gl, rect(*q), -.27, -.43)
-        small = (.125, .187) if shape is cusped else (.17, .29); plate = rect(*q); [X.relief(dress, p, a, b) for p, a, b in ((plate.difference(unary_union([arched(u, w0 - .5, w1 + grow, hw + grow) for u in us])), -.12, -.2), (plate.difference(unary_union([shape(u, w0 - .5, w1, hw) for u in us])), -.2, -.3))]
+        small = (5 * IN, 7.5 * IN) if shape is cusped else (6.67 * IN, 11.5 * IN); plate = rect(*q); [X.relief(dress, p, a, b) for p, a, b in ((plate.difference(unary_union([arched(u, w0 - .5, w1 + grow, hw + grow) for u in us])), -.12, -.2), (plate.difference(unary_union([shape(u, w0 - .5, w1, hw) for u in us])), -.2, -.3))]
         splay(X, dress, o, [(-.1, .03), (0, .03), (.14, -.13), (.14, -.36), (-.1, -.36)])
         for u in us: g = shape(u, w0, w1, hw); glazing(X, g, (w1 - .92 * hw, (w0 + w1 - .92 * hw) / 2), du=small[0], dw=small[1])
         run(X, sill, [(-.36, o[1] - .08), (.08, o[1] - .08), (.08, o[1] - .02), (.02, o[1] + .02), (-.14, w0 + .02), (-.36, w0 + .02)], o[0] - .06, o[2] + .06)
         if label == 1: hood(X, t + .36, w1 + .37, w1 - .17)
         if label == 2: X.box(dress, -t - .3, t + .3, w1 + .2, w1 + .47, -.1, .06)
         e = next(jog); return rect(o[0] - .05 - e, o[1] - .06 - e, o[2] + .05 + e, o[3] + .05 + e), rect(o[0] - .1, o[1] - .1, o[2] + .1, o[3] + .1)
-    def tracery(X, n, kinds, w0=43.97, st=.64, hw=.205, r=.28):
+    def tracery(X, n, kinds, w0=43.97, st=25 * IN, hw=8 * IN, r=11 * IN):
         """The bays' lights: heads of five foils under a row of circles of eight, each foil the end of its own hollowed funnel, pierced between, as the
         photograph of 2010 shows them at full size. kinds: what fills each circle."""
         us = [(i - (n - 1) / 2) * st for i in range(n)]; c, s = 46.6, 46.0; t = us[-1] + .32; q = rect(-t, w0, t, 46.91); X.relief(k.gl, q, -.27, -.43); front = back = q; tri = []
@@ -173,9 +179,9 @@ def leeper():
         for i, g in enumerate(tri): front = front.difference(Polygon([(x, y + (i % 6) * .0016 + (i // 6) * .0007) for x, y in g.exterior.coords[:-1]]))
         X.relief(dress, front, -.09, -.17); X.relief(dress, back, -.19, -.3); pts = lambda g: list(g.exterior.coords)[:-1]
         for u, kind in zip(us, kinds):
-            a, b = foils((u, c), 8, .245, .277, 22.5, 382.5), foils((u, c), 8, .135, .21, 22.5, 382.5); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
+            a, b = foils((u, c), 8, .245, .277, 22.5, 382.5), foils((u, c), 8, 5.25 * IN, 8.25 * IN, 22.5, 382.5); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             a, b = pts(cusped(u, w0 - .03, s + .275, .275, .242, .277)), pts(cusped(u, w0 - .03, s + hw, hw)); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
-            g = cusped(u, w0, s + hw, hw); glazing(X, g, (45.96, 45.45, 44.97, 44.48), du=.125, dw=.187); octofoil(X, u, c, kind); [X.box(k.iron, u + e * .19 - .016, u + e * .19 + .016, w0, 45.96, -.29, -.235) for e in (-1, 1)]; [X.box(k.iron, u + e * .155 - .016, u + e * .155 + .016, 44.48, 45.45, -.29, -.222) for e in (-1, 1)]
+            g = cusped(u, w0, s + hw, hw); glazing(X, g, (45.96, 45.45, 44.97, 44.48), du=5 * IN, dw=7.5 * IN); octofoil(X, u, c, kind); [X.box(k.iron, u + e * .19 - .016, u + e * .19 + .016, w0, 45.96, -.29, -.235) for e in (-1, 1)]; [X.box(k.iron, u + e * .155 - .016, u + e * .155 + .016, 44.48, 45.45, -.29, -.222) for e in (-1, 1)]
         run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - .1, t + .1); o = (-t - .1, w0 - .14, t + .1, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (.1, -.12), (.1, -.36), (-.05, -.36)]); e = next(jog); return rect(o[0] - e, o[1] - e, o[2] + e, o[3] + e), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
     def block(W, q, back=-.14, out=None):
         """One stone: a solid block on a wall, its face worked a little prouder or shyer than the next."""
@@ -199,7 +205,7 @@ def leeper():
                     if rng.random() < .1 and l < .75 and i + 2 < len(beds):
                         up = rect(x + J, lo + J, x + l - J, beds[i + 2] - J)
                         if free.contains(up): top = beds[i + 2]; tall.append(rect(x, hi - J, x + l, top))
-                    cut = free.intersection(rect(x + (J if x > g.bounds[0] else 0), lo + J, x + l - (J if x + l < end - .001 else 0), top - J)); joints.append(x + l); x += l
+                    cut = (free if top > hi else g).intersection(rect(x + (J if x > g.bounds[0] else 0), lo + J, x + l - (J if x + l < end - .001 else 0), top - J)); joints.append(x + l); x += l
                     for part in getattr(cut, 'geoms', [cut]):
                         if part.geom_type != 'Polygon' or part.area < .006: continue
                         xs = sorted({round(c[0], 3) for c in part.exterior.coords}) if part.area < .97 * part.convex_hull.area and len(part.exterior.coords) < 9 else []      # a stone is never notched round a corner: it is two
@@ -217,9 +223,9 @@ def leeper():
     def corner(b, a, sb, sa, z0=43.43, z1=53.0):
         """The stones of a corner, each one solid block that turns it: long on one face and short on the other, and the next one the other way about.
         sb, sa: which way the building lies. Returns (bottom, top, length along b, length along a) for the walls to be laid up to."""
-        out = []; i = 0; n = 0
-        while i + 1 < len(beds) and beds[i] < z1 - .1:
-            lo, hi = beds[i], min(z1, beds[min(i + 2, len(beds) - 1)]); lb, la = ((.66, .33), (.33, .66))[n % 2]; i += 2; n += 1
+        out = []; n = math.ceil((z1 - 43.43) / (13 * IN) - .3); h = (z1 - 43.43) / n
+        for i in range(n):
+            lo, hi = 43.43 + i * h, 43.43 + (i + 1) * h; lb, la = ((20 * IN, 10.5 * IN), (10.5 * IN, 20 * IN))[i % 2]
             if hi < z0 + .1: continue
             x, y = sorted((b - sb * .028, b + sb * lb)), sorted((a - sa * .028, a + sa * la)); F.plan(tooled, [(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])], lo + J, hi - J); out.append((lo, hi, lb, la))
         return out
@@ -309,7 +315,8 @@ def leeper():
     k.turned(lead, 76.9, 18.42, [(.05, 54.5), (.05, 56.1)], 6); k.turned(lead, 76.9, 18.42, [(.17, 54.6), (.06, 55.1)], 6)
 
     # the bays at the foot of the south and east gables, and the three lights over each
-    def bay(X, middle, half=1.3, out=1.0, foot=2.3, top=47.55):
+    PIER = (43.66, 43.95, 44.50, 45.13, 45.58, 46.00, 46.31, 46.62, 46.95, 47.2)           # the joints of its piers, read off the photograph: the stones grow shorter as they rise
+    def bay(X, middle, half=51 * IN, out=39 * IN, foot=90 * IN, top=47.55):
         L = math.hypot(foot - half, out) / 2; faces = [(X.moved(d=out), half, 3, (-.46, .46))] + [(X.moved(u=e * (half + foot) / 2, d=out / 2, turn=-e * 45), L, 1, (0,)) for e in (-1, 1)]; ring = lambda g: [(-foot - g * .4, -.1), (foot + g * .4, -.1), (foot + g * .4, 0), (half + g * .41, out + g), (-half - g * .41, out + g), (-foot - g * .4, 0)]
         X.prism(blue, ring(.1), G, 43.25); X.prism(blue, ring(.05), 43.25, 43.35); X.prism(lead, ring(-.3), 47.2, 47.62); X.prism(dress, ring(0), 43.35, 43.65)
         for Y, h, n, br in faces:
@@ -317,7 +324,7 @@ def leeper():
         q = math.sqrt(.5); x = .287 * q                                   # the piers, in solid blocks that turn each corner of the bay, and a lintel over each light in one stone
         for e in (-1, 1):
             turn = [(1.06, out), (half, out), (half + x, out - x), (half + x - .3 * q, out - x - .3 * q), (half - .12, out - .3), (1.06, out - .3)]; end = [(foot - x, x), (foot, 0), (foot, -.1), (foot - .3, -.1), (foot - x - .3 * q, x - .3 * q)]
-            for lo, hi in zip(np.linspace(43.66, 47.2, 12), np.linspace(43.66, 47.2, 12)[1:]): [X.prism(ashlar[rng.choice(3)], [(e * a, b) for a, b in P], lo + .008, hi - .008) for P in (turn, end)]
+            for lo, hi in zip(PIER, PIER[1:]): [X.prism(ashlar[rng.choice(3)], [(e * a, b) for a, b in P], lo + .008, hi - .008) for P in (turn, end)]
         for Y, h, n, br in faces: w = 1.06 if n == 3 else .42; Y.box(dress, -w, w, 47.02, 47.2, -.3, 0); Y.box(dress, -w, w, 43.66, 43.82, -.3, 0)
         X.prism(dress, ring(.05), 47.2, 47.27); X.prism(dress, ring(.17), 47.44, 47.5); X.prism(dress, ring(.24), 47.5, 47.56)                # the cornice: a roll, a hollow, and a weathered edge
         X.prism(dress, ring(0), 47.26, 47.45); grey = k.c('#8f8470')
@@ -332,13 +339,13 @@ def leeper():
                 Y.box(dress, -m, m, mid - .08, hi + .07, -.28, .02); cope(-m - .03, m + .03, hi + .06); q = rect(-.36, 47.6, .36, 48.22); Y.relief(dress, q.difference(rect(-.27, 47.68, .27, 48.14)), .1, 0)
                 Y.relief(k.c('#dcc79c'), Polygon([(-.19, 48.1), (-.19, 47.95), (-.15, 47.84), (-.08, 47.76), (0, 47.71), (.08, 47.76), (.15, 47.84), (.19, 47.95), (.19, 48.1)]), .12, 0)
         for e in (-1, 1): Z = X.moved(u=e * half, d=out, turn=-e * 22.5); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.28, 47.42), (.28, 47.55), (-.05, 47.55)]), .12, -.12)
-    lancets = lambda X: window(X, 3, 49.05, 51.9, 1, .215, .66, cusped)
+    lancets = lambda X: window(X, 3, 49.05, 51.9, 1, .215, 27 * IN, cusped)
     sheet(S, gable_end(R1, R1 - WEST, RETURN - R1, 3.45), [place(S, R1, lancets)], [rect(R1 - 2.28, G, R1 + 2.28, 47.5)] + up_to(sw, WEST, 1, 2) + up_to(se, RETURN, -1, 2)); bay(k.at(S, R1), 'arms'); anchor(S, R1)
     y = 3.47; sheet(D, gable_end(R3, R3 - WING[1], WING[2] - R3, 3.7), [place(D, y, lancets)], [rect(R3 - 2.28, G, R3 + 2.28, 47.5)] + up_to(ws, WING[1], 1, 3) + up_to(wn, WING[2], -1, 3)); bay(k.at(D, R3), 'lattice'); anchor(D, R3)
     coping(S, R1, 3.45, 3.45); coping(D, R3, 3.7, 3.7)
 
     # the wing's south side: a window like the bays', two tall lights over it; its north side, and the west range's return, are blank
-    hs = [place(B, 86.0, lambda X: (tracery(X, 3, ('lattice',) * 3), hood(X, 1.2, 47.2, 46.6))[0]), place(B, 86.0, lambda X: window(X, 2, 49.05, 51.9, 1, .215, .66, cusped))]; sheet(B, rect(RETURN, G, WING[0], z), hs, up_to(ws, WING[0], -1, 2)); eaves(B, RETURN + .1, WING[0] - .42, 82.45)
+    hs = [place(B, 86.0, lambda X: (tracery(X, 3, ('lattice',) * 3), hood(X, 1.2, 47.2, 46.6))[0]), place(B, 86.0, lambda X: window(X, 2, 49.05, 51.9, 1, .215, 27 * IN, cusped))]; sheet(B, rect(RETURN, G, WING[0], z), hs, up_to(ws, WING[0], -1, 2)); eaves(B, RETURN + .1, WING[0] - .42, 82.45)
     V = F.wall(RETURN, 0, 'E'); sheet(V, rect(SOUTH, G, WING[1], z), [], up_to(se, SOUTH, 1, 3)); eaves(V, SOUTH + .42, WING[1], SOUTH + .66); V = F.wall(0, WING[2], 'N'); sheet(V, rect(-WING[0], G, -EAST, z), [], up_to(wn, -WING[0], 1, 2)); eaves(V, -WING[0] + .42, -EAST, -WING[0] + .66)
 
     # the east front
