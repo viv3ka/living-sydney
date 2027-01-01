@@ -24,7 +24,7 @@ float mortar(float d,float j,float w){ return clamp((min(d+w*.5,j*.5)-max(d-w*.5
 // 7 new brick in mixed greys and browns with pale joints. Old brick is 230 by 85 mm with its joint. Gives the
 // colour and the slopes g. Past the size where a course is a pixel it is the paint's own colour, which the bricks and joints average to.
 vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
-  bool old=k==4||k==5; float c=k==2?.0533:k==6?.2:old?.085:.0858, L=k==2||k==6?.40:old?.23:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
+  bool old=k==4||k==5; float c=k==2?.0533:k==6?.2:old?.085:.0858, L=k==2||k==6?.40:old?.23:.24, j=k==1?.013:.010, r, y, id, dx, hl=L*.5; if(k==6) q.y-=.1; r=floor(q.y/c); y=q.y-(r+.5)*c;   // the block's courses fall at odd tenths of a metre, as the Evan Burge Building's do
   float m4=mod(r,4.);   // the long brick's bond, read from a photograph of Ryall: two courses of whole bricks half a brick apart, then two with headers and cut pieces worked in, every 2 m
   if(k==2&&m4<1.5){ bool d=m4<.5; float x=q.x-(d?.2:0.), n=floor(x*.5), a=x-n*2., i=0., lo=0., hi=.12; vec4 s=d?vec4(.68,1.08,1.2,1.6):vec4(.8,1.08,1.48,1.6);
     if(a>=.12){ i=1.; lo=.12; hi=.52; } if(a>=.52){ i=2.; lo=.52; hi=s.x; } if(a>=s.x){ i=3.; lo=s.x; hi=s.y; } if(a>=s.y){ i=4.; lo=s.y; hi=s.z; } if(a>=s.z){ i=5.; lo=s.z; hi=s.w; } if(a>=s.w){ i=6.; lo=s.w; hi=2.; }
