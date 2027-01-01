@@ -271,7 +271,7 @@ def wing(south=A0, name='Behan'):
             # the copper valley up to the main ridge's slope
             p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
             r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
-        ashlar(X, -h + .1, h - .1, 43, 54.0, [(-2.5, 2.5, 0, 53.3)]); X.box(dress, -h - .05, h + .05, 42.5, 42.95, -.1, .06)
+        ashlar(X, -h + .1, h - .1, 43, 53.28, [(-2.5, 2.5, 0, 54)]); X.box(dress, -h - .05, h + .05, 42.5, 42.95, -.1, .06)
         for z in (53.3, 54.2, 55.0, 55.8): j = (57.1 - z - .85) * .93; ashlar(X, -min(j, 2.9), min(j, 2.9), z, z + .85, [(-.2, .2, 54.4, 56)])
         # its canted oriel, through all three storeys
         def ring(g, c=c): n = .75 / .96; s = math.hypot(.75, .96); y = g * (s - .75) / .96; return [(B + .1, c + 2.2 + g * s / .75 + .1 / n), (-21.85 - g, c + 1.24 + y), (-21.85 - g, c - 1.24 - y), (B + .1, c - 2.2 - g * s / .75 - .1 / n)]
