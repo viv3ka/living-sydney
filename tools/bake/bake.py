@@ -899,7 +899,7 @@ def hit_boxes(v, f, g=12.0):
     new = np.r_[True, (np.diff(c[:, :2], axis=0) != 0).any(1) | (np.diff(c[:, 2]) != 1)]; a = np.where(new)[0]; b = np.r_[a[1:], len(c)] - 1
     lo, hi = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0); r = np.column_stack([c[a, 0], c[a, 1], c[a, 0] + 1, c[a, 1] + 1, c[a, 2], c[b, 2] + 1]) * g
     return np.clip(r, [*lo[:2], *lo[:2], lo[2], lo[2]], [*hi[:2], *hi[:2], hi[2], hi[2]])   # no wider than the model itself
-OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 26 (cities/painted.py)
+OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 27 (cities/painted.py)
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
