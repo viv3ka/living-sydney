@@ -65,9 +65,10 @@ from shapely.geometry import Polygon, Point, LineString, box as rect
 from shapely.ops import unary_union
 from cities.painted import DARK, GLASS, LIT
 from cities.classical import gon
+from cities.sydney_landmarks import UP
 from cities.trinity.kit import Kit, SAND, DRESS, BLUESTONE, LEAD
 
-TOP, PLOT, MOST = 59.85, (74.4, 92.0, -4.7, 24.9), 105000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 59.85, (74.4, 92.0, -4.7, 24.9), 130000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 G, EAVE, RIDGE = 42.3, 53.35, 57.1                               # below the lowest ground; the top of the gutter; the ridges
 WEST, EAST, SOUTH, NORTH, RETURN, WING = 75.85, 87.85, -2.8, 24.1, 82.2, (90.1, .25, 7.0)      # the walls' planes: b, b, a, a; the west range's east side; the wing's gable and sides
@@ -110,7 +111,7 @@ def leeper():
 
     rng = np.random.default_rng(1872); ashlar = [k.c(c) for c in (DRESS, '#c9b284', '#d6c49d')]; bed, tooled = k.c('#978669'), k.c('#b3a081'); tones = [k.c(c) for c in (SAND, '#b5a27f', '#c3b392', '#95825f', '#87765b')]; share = (.42, .22, .12, .15, .09)
     beds = [43.43]                                                       # every course's bed: one set for the whole building, so that each runs on round the corners
-    while beds[-1] < 57.4: beds.append(beds[-1] + IN * float(rng.choice((9, 10, 11, 12), p=(.3, .35, .2, .15))))
+    while beds[-1] < 57.4: beds.append(beds[-1] + IN * float(rng.choice((8, 9, 10, 11), p=(.25, .35, .25, .15))))
     J = .012                                                             # half a joint
 
     k.gl_arms, k.gl_mantle = k.p('#4a5f8c', GLASS), k.p('#4f8f8c', GLASS)
@@ -188,7 +189,7 @@ def leeper():
             a, b = foils((u, c), 8, .245, .277, 22.5, 382.5), foils((u, c), 8, 5.25 * IN, 8.25 * IN, 22.5, 382.5); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             a, b = pts(cusped(u, w0 - .03, s + .275, .275, .242, .277)), pts(cusped(u, w0 - .03, s + hw, hw)); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             g = cusped(u, w0, s + hw, hw); glazing(X, g, (45.96, 45.45, 44.97, 44.48), du=5 * IN, dw=7.5 * IN); octofoil(X, u, c, kind); [X.box(k.iron, u + e * .19 - .016, u + e * .19 + .016, w0, 45.96, -.29, -.235) for e in (-1, 1)]; [X.box(k.iron, u + e * .155 - .016, u + e * .155 + .016, 44.48, 45.45, -.29, -.222) for e in (-1, 1)]
-        run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - .1, t + .1); o = (-t - .1, w0 - .14, t + .1, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (.1, -.12), (.1, -.36), (-.05, -.36)]); e = next(jog); return rect(o[0] - e, o[1] - e, o[2] + e, o[3] + e), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
+        v = .1 if n > 1 else .07; run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - v, t + v); o = (-t - v, w0 - .14, t + v, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (v, -.12), (v, -.36), (-.05, -.36)]); e = next(jog); return rect(o[0] - e, o[1] - e, o[2] + e, o[3] + e), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
     def block(W, q, back=-.25, out=None):
         """One stone: a solid block on a wall, its face worked a little prouder or shyer than the next."""
         d = float(rng.choice((0., .016, .031))) if out is None else out; u0, w0, u1, w1 = q.bounds; m = tones[rng.choice(5, p=share)] if out is None else tooled
@@ -254,7 +255,7 @@ def leeper():
         for e, h in ((-1, h0), (1, h1)):
             W.relief(w, Polygon([(c, y(0) + .03), (c + e * (h - .03), y(h - .03) + .03), (c + e * (h - .03), y(h - .03) + .2), (c, y(0) + .2)]), .06, -.42); n = max(2, round(h / .75)); t = np.linspace(0, h, n + 1)
             for p, q in zip(t, t[1:]): p, q = p + (.008 if p else 0), q - (.008 if q < h else 0); W.relief(cope, Polygon([(c + e * p, y(p)), (c + e * q, y(q)), (c + e * q, y(q) + .24), (c + e * p, y(p) + .24)]), .09, -.45)
-        W.box(cope, c - .16, c + .16, y(0) + .02, y(0) + .44, -.32, .12)
+        W.box(cope, c - .14, c + .14, y(0) + .02, y(0) + .36, -.34, .11)
         for e, h, f in ((-1, h0, feet[0]), (1, h1, feet[1])):
             if f: o = c + e * (h - .06); P = [(o - e * .42, 52.84), (o - e * .3, 52.84), (o - e * .2, 52.95), (o - e * .2, 53.02), (o - e * .08, 53.1), (o - e * .08, 53.2), (o, 53.27), (o, y(h) + .12), (o - e * .42, y(h) + .2)]; W.relief(dress, Polygon(P), .05, -.43)
     def eaves(W, u0, u1, first, step=.4375):
@@ -273,12 +274,23 @@ def leeper():
         lower edge, then the shaft's foot, its head and the cap's top. turn: its flues stand in a row along a."""
         f = (lambda P: [(c[0] + y, c[1] + x) for x, y in P]) if turn else (lambda P: [(c[0] + x, c[1] + y) for x, y in P]); plan = lobed(hb, ha, cuts); big = lambda g: [(x * (1 + g / hb), y * (1 + g / ha)) for x, y in plan]; sq = lambda g: [(-hb - g, -ha - g), (hb + g, -ha - g), (hb + g, ha + g), (-hb - g, ha + g)]
         F.plan(wall, f(sq(.1)), foot, z[0]); F.plan(dress, f(sq(.17)), z[0] - .02, z[0] + .1); F.plan(dress, f(sq(.15)), z[0] + .1, z[1], min(hb / (hb + .15), ha / (ha + .15)) + .02, c); F.plan(k.c('#c0aa84'), f(plan), z[1] - .05, z[2])
-        F.plan(dress, f(big(.03)), z[2] - .02, z[2] + .16, (hb + .13) / (hb + .03), c); F.plan(dress, f(big(.14)), z[2] + .16, z[3] - .16); F.plan(dress, f(big(.13)), z[3] - .16, z[3], .86, c)
+        F.plan(dress, f(big(.03)), z[2] - .02, z[2] + .16, (hb + .1) / (hb + .03), c); F.plan(dress, f(big(.11)), z[2] + .16, z[3] - .16); F.plan(dress, f(big(.1)), z[3] - .16, z[3], .86, c)
         for x in pots: q = f([(x, 0)])[0]; k.turned(k.c('#d8c6a0'), *q, [(.19, z[3] - .05), (.17, z[3] + .1), (.15, z[3] + .7), (.2, z[3] + .76), (.2, z[3] + .84), (.15, z[3] + .9), (.13, z[3] + .9)], 8)
 
     # ---- the roofs: two ridges side by side with a valley between, and the wing's ridge running back into both
     def roof(c, a0, a1, h, along):
-        z0 = EAVE - .06; s = (RIDGE - z0) / h; W = F.wall(c, a0, 'S') if along == 'a' else F.wall(a1, c, 'E'); W.relief(slate, Polygon([(-h, z0), (h, z0), (0, RIDGE)]), 0, -(a1 - a0)); W.relief(lead, Polygon([(-.15, RIDGE - .15 * s + .04), (.15, RIDGE - .15 * s + .04), (0, RIDGE + .09)]), 0, -(a1 - a0))
+        z0 = EAVE - .06; s = (RIDGE - z0) / h; W = F.wall(c, a0, 'S') if along == 'a' else F.wall(a1, c, 'E'); W.relief(slate, Polygon([(-h, z0), (h, z0), (0, RIDGE)]), 0, -(a1 - a0)); W.relief(lead, Polygon([(-.15, RIDGE - .15 * s + .09), (.15, RIDGE - .15 * s + .09), (0, RIDGE + .13)]), 0, -(a1 - a0))
+    def slates(c, a0, a1, h, along, side, gauge=10 * IN):
+        """One slope's slates in their courses, each course lapping the one below, in lengths of three tones."""
+        z0 = EAVE - .06; L = math.hypot(h, RIDGE - z0); up = (RIDGE - z0) / L; out = h / L; n = int((L - .12) / gauge)
+        P = lambda t, x, y: (lambda d, z: F.O + UP * z + (F.B * (c + side * d) + F.A * t if along == 'a' else F.B * t + F.A * (c + side * d)))(h - x * out + y * up, z0 + x * up + y * out)
+        for i in range(n):
+            t = a0; x0, x1 = .02 + i * gauge, .02 + (i + 1) * gauge + .03
+            while t < a1 - .01:
+                e = t + float(rng.uniform(1.0, 3.6)); e = a1 if a1 - e < .8 else e; v = np.array([P(q, x, y) for q in (t, e) for x, y in ((x0, -.03), (x0, .05), (x1, .012), (x1, -.03))]); f = np.array([(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)] + [q for j in range(4) for q in ((j, 4 + j, 4 + (j + 1) % 4), (j, 4 + (j + 1) % 4, (j + 1) % 4))])
+                w = v[f] - v[0]; shade[rng.choice(3, p=(.5, .28, .22))].add(v, f if np.einsum('ij,ij->i', w[:, 0], np.cross(w[:, 1], w[:, 2])).sum() > 0 else f[:, ::-1]); t = e
+    shade = [slate, k.c('#82715f'), k.c('#6c5f53')]
+    for q in ((R1, SOUTH + .45, NORTH - .45, 3.42, 'a', -1), (R1, SOUTH + .45, NORTH - .45, 3.42, 'a', 1), (R2, R3, NORTH - .45, 3.4, 'a', -1), (R2, R3, NORTH - .45, 3.4, 'a', 1), (R3, R1, WING[0] - .45, 3.68, 'b', -1), (R3, R1, WING[0] - .45, 3.68, 'b', 1)): slates(*q)
     roof(R1, SOUTH + .1, NORTH - .1, 3.42, 'a'); roof(R2, R3, NORTH - .1, 3.4, 'a'); roof(R3, R1, WING[0] - .1, 3.68, 'b')
 
     # ---- the walls: a core, and a sheet on each face with the windows' holes through it
@@ -307,11 +319,12 @@ def leeper():
             c = (e * .86, 46.44); ring4 = Polygon(foils(c, 4, .085, .125, 45, 405)); X.relief(dress, ring4.difference(Polygon(foils(c, 4, .06, .1, 45, 405))), .12, 0); X.relief(dress, Polygon([(c[0] + x, c[1] + w) for x, w in ((-.055, .045), (-.055, -.005), (-.03, -.045), (0, -.07), (.03, -.045), (.055, -.005), (.055, .045))]), .14, 0)
             X.relief(dress, Polygon(foils((e * .64, 46.57), 3, .025, .055, 30, 390)), .12, 0)
         hood(X, 1.155, 46.765, 45.88); X.box(blue, -1.0, 1.0, G, 43.45, -.3, .3); e = .006; return rect(o[0] + e, o[1] + e, o[2] - e, o[3] - e), rect(*o)
-    hs += [place(W, -DOOR, front_door), place(W, -GARDEN, garden_door)]; ivy = [Polygon([(-23.45, 43.5), (-13.5, 43.5), (-13.45, 45.3), (-13.9, 46.25), (-14.5, 46.42), (-16.2, 46.48), (-18.1, 46.4), (-20.3, 46.47), (-22.6, 46.42), (-23.4, 46.3)]), Polygon([(-8.5, 43.5), (-7.95, 43.5), (-7.95, 44.6), (-8.0, 46.3), (-8.45, 46.42), (-8.42, 44.7)])]
-    flue = Polygon([(-2.47, G), (.31, G), (.31, 49.95), (.1, 50.9), (.1, 54), (-2.26, 54), (-2.26, 50.9), (-2.47, 49.95)]); sheet(W, rect(-NORTH, G, -SOUTH, z), hs, tk + [g.buffer(-.1) for g in ivy] + [flue] + up_to(nw, -NORTH, 1, 3) + up_to(sw, -SOUTH, -1, 3))
-    eaves(W, -NORTH + .4, -2.32, -23.48); eaves(W, .07, -SOUTH - .4, .4, .44)
+    hs += [place(W, -DOOR, front_door), place(W, -GARDEN, garden_door)]; ivy = [Polygon([(-23.45, 43.5), (-13.5, 43.5), (-13.45, 45.3), (-13.9, 46.25), (-14.5, 46.42), (-16.2, 46.48), (-18.1, 46.4), (-20.3, 46.47), (-22.6, 46.42), (-23.4, 46.3)]), Polygon([(-10.95, 43.5), (-7.72, 43.5), (-7.7, 44.6), (-7.76, 46.35), (-8.95, 46.42), (-8.85, 44.3), (-9.8, 44.12), (-10.9, 44.1)]),
+           Polygon([(-5.0, 43.5), (-2.95, 43.5), (-2.8, 44.2), (-3.3, 44.9), (-2.75, 45.3), (-3.1, 45.8), (-2.72, 46.2), (-3.5, 46.5), (-4.4, 46.42), (-5.1, 46.45), (-5.05, 45.2), (-5.2, 44.5)])]
+    flue = Polygon([(-2.61, G), (.17, G), (.17, 49.89), (-.04, 50.83), (-.04, 54), (-2.4, 54), (-2.4, 50.83), (-2.61, 49.89)]); sheet(W, rect(-NORTH, G, -SOUTH, z), hs, tk + [g.buffer(-.1) for g in ivy] + [flue] + up_to(nw, -NORTH, 1, 3) + up_to(sw, -SOUTH, -1, 3))
+    eaves(W, -NORTH + .4, -2.42, -23.48); eaves(W, -.02, -SOUTH - .4, .4, .44)
     pipe(W, -23.65, G, 53.05); pipe(W, -13.25, G, 53.05)
-    for e, u0, u1 in ((-1, -2.55, -2.38), (1, .38, .13)): pipe(W, u0, G, 49.95, head=False); pipe(W, u1, 50.9, 53.05); X = W.moved(d=.09); X.relief(k.iron, Polygon([(u0 - .05, 49.9), (u0 + .05, 49.9), (u1 + .05, 50.95), (u1 - .05, 50.95)]), .05, -.05)
+    for e, u0, u1 in ((-1, -2.68, -2.5), (1, .25, .06)): pipe(W, u0, G, 49.95, head=False); pipe(W, u1, 50.9, 53.05); X = W.moved(d=.09); X.relief(k.iron, Polygon([(u0 - .05, 49.9), (u0 + .05, 49.9), (u1 + .05, 50.95), (u1 - .05, 50.95)]), .05, -.05)
     # a bracket lantern over the door
     X = k.at(W, -DOOR + .05); X.box(k.iron, -.05, .05, 46.5, 47.2, -.05, .08); X.relief(k.iron, Polygon([(-.03, 47.12), (.03, 47.12), (.03, 47.18), (-.03, 47.18)]), .6, 0); p = X.P(0, 0, .55) - F.O; b, a = float(p @ F.B), float(p @ F.A); k.turned(k.iron, b, a, [(.03, 46.38), (.08, 46.46), (.12, 46.5)], 6); k.turned(k.p('#efe6cc', LIT), b, a, [(.11, 46.49), (.19, 46.88)], 6); k.turned(k.iron, b, a, [(.22, 46.87), (.2, 46.93), (.05, 47.08), (.03, 47.2)], 6)
     # the creeper on the ground floor, clipped round the windows
@@ -319,12 +332,16 @@ def leeper():
     for g in ivy: W.relief(green, g.difference(cover).simplify(.002), .07, -.06)
 
     # the great stack: it climbs the whole front, draws in over sloped offsets, and ends in four flues under one cap, two with pots
-    c = 1.08; X = W.moved(u=-c); shape = Polygon([(-1.39, G), (1.39, G), (1.39, 49.95), (1.18, 50.9), (1.18, 55.05), (-1.18, 55.05), (-1.18, 50.9), (-1.39, 49.95)])
+    c = 1.22; X = W.moved(u=-c); shape = Polygon([(-1.39, G), (1.39, G), (1.39, 49.89), (1.18, 50.83), (1.18, 54.93), (-1.18, 54.93), (-1.18, 50.83), (-1.39, 49.89)])
     X.relief(bed, shape.buffer(-.03, join_style='mitre'), .36, -.53); X.box(blue, -1.47, 1.47, G, 43.35, 0, .48)
-    Y = X.moved(d=.4); lay(Y, shape.intersection(rect(-2, 43.43, 2, 53.3)), [], back=-.46, size=(.42, 1.0)); lay(Y, shape.intersection(rect(-2, 53.3, 2, 55.05)), [], back=-.97, size=(.42, 1.0))       # its stones run back through its thickness, so each shows round the corner
-    stack((75.94, c), 1.07, .41, (55.05, 55.52, 57.23, 57.72), (-.455, 0, .455), True, 55.0, (-.235, .235))
-    for (b, a), hb, ha, cuts in (((84.65, 19.45), .6, .48, (-.2, .2)), ((84.6, 13.15), .42, .4, (0,)), ((84.6, 6.3), .42, .4, (0,))): stack((b, a), hb, ha, (57.15, 57.6, 59.3, TOP), cuts)
-    k.turned(lead, 76.9, 18.42, [(.05, 54.5), (.05, 56.1)], 6); k.turned(lead, 76.9, 18.42, [(.17, 54.6), (.06, 55.1)], 6)
+    Y = X.moved(d=.4); n = 35; h = (54.93 - 43.43) / n; ends = []
+    for i in range(n):                                                   # dressed stones at its corners, long and short, cut to its offsets
+        for e in (-1, 1):
+            w = lambda z: 1.39 - .21 * min(1, max(0, (z - 49.89) / .94)); lo, hi = 43.43 + i * h, 43.43 + (i + 1) * h; l = (.52, .28)[i % 2]; g = Polygon([(e * (w(hi) - l), lo), (e * w(lo), lo), (e * w(hi), hi), (e * (w(hi) - l), hi)]); ends.append(g); Y.relief(tooled, g.buffer(-J, join_style='mitre'), .028, -.97 if lo > 53.2 else -.46)
+    lay(Y, shape.intersection(rect(-2, 43.43, 2, 53.3)), ends, back=-.46, size=(.3, .8)); lay(Y, shape.intersection(rect(-2, 53.3, 2, 54.93)), ends, back=-.97, size=(.3, .8))       # its stones run back through its thickness, so each shows round the corner
+    stack((75.94, c), 1.04, .41, (54.93, 55.39, 57.08, 57.57), (-.45, 0, .45), True, 54.88, (-.235, .235))
+    for (b, a), hb, ha, cuts in (((84.65, 19.45), .57, .51, (-.19, .19)), ((84.6, 13.15), .43, .31, (0,)), ((84.6, 6.3), .43, .31, (0,))): stack((b, a), hb, ha, (57.15, 57.6, 59.3, TOP), cuts)
+    k.turned(lead, 76.3, 18.6, [(.04, 53.9), (.04, 55.65)], 6); k.turned(lead, 76.3, 18.6, [(.2, 53.95), (.18, 54.15), (.06, 54.4)], 6)
 
     # the bays at the foot of the south and east gables, and the three lights over each
     PIER = (43.66, 43.95, 44.50, 45.13, 45.58, 46.00, 46.31, 46.62, 46.95, 47.2)           # the joints of its piers, read off the photograph: the stones grow shorter as they rise
@@ -341,16 +358,16 @@ def leeper():
         X.prism(dress, ring(.05), 47.2, 47.27); X.prism(dress, ring(.17), 47.44, 47.5); X.prism(dress, ring(.24), 47.5, 47.56)                # the cornice: a roll, a hollow, and a weathered edge
         X.prism(dress, ring(0), 47.26, 47.45); grey = k.c('#8f8470')
         for Y, h, n, br in faces:
-            for u in br: Z = k.at(Y, u); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.27, 47.42), (.27, 47.54), (-.05, 47.54)]), .11, -.11)
+            for u in br: Z = k.at(Y, u); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.27, 47.42), (.27, 47.54), (-.05, 47.54)]), .13, -.13)
             # the parapet: merlons under moulded copings, the gaps between them coped lower
-            lo, mid, hi = 47.55, 47.93, 48.2; m = .42 if n == 3 else .17; gap = .28; spans = [(-h, -m - gap), (m + gap, h)]; Y.box(dress, -h, h, lo, mid - .06, -.28, 0)
+            lo, mid, hi = 47.55, 47.84, 48.07; m = .42 if n == 3 else .17; gap = .28; spans = [(-h, -m - gap), (m + gap, h)]; Y.box(dress, -h, h, lo, mid - .06, -.28, 0)
             cope = lambda u0, u1, w: run(Y, k.c('#a59a80'), [(-.33, w), (.05, w), (.05, w + .05), (-.02, w + .12), (-.14, w + .17), (-.26, w + .12), (-.33, w + .05)], u0, u1)
             for u0, u1 in spans: Y.box(dress, u0 + (.03 if u0 == -h else 0), u1 - (.03 if u1 == h else 0), mid - .08, hi - .05, -.28, -.005); cope(u0, u1, hi - .06)
             for e in (-1, 1): cope(min(e * m, e * (m + gap)), max(e * m, e * (m + gap)), mid - .08)
             if n == 3:
-                Y.box(dress, -m, m, mid - .08, hi + .07, -.28, .02); cope(-m - .03, m + .03, hi + .06); q = rect(-.36, 47.6, .36, 48.22); Y.relief(dress, q.difference(rect(-.27, 47.68, .27, 48.14)), .1, 0)
-                Y.relief(k.c('#dcc79c'), Polygon([(-.19, 48.1), (-.19, 47.95), (-.15, 47.84), (-.08, 47.76), (0, 47.71), (.08, 47.76), (.15, 47.84), (.19, 47.95), (.19, 48.1)]), .12, 0)
-        for e in (-1, 1): Z = X.moved(u=e * half, d=out, turn=-e * 22.5); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.28, 47.42), (.28, 47.55), (-.05, 47.55)]), .12, -.12)
+                Y.box(dress, -m, m, mid - .08, hi + .07, -.28, .02); cope(-m - .03, m + .03, hi + .06); q = rect(-.36, 47.58, .36, 48.1); Y.relief(dress, q.difference(Polygon(foils((0, 47.84), 4, .2, .25, 45, 405))), .1, 0)           # the shield lies on a sunk panel of four foils
+                Y.relief(k.c('#dcc79c'), Polygon([(-.16, 48.03), (-.16, 47.88), (-.13, 47.78), (-.07, 47.69), (0, 47.63), (.07, 47.69), (.13, 47.78), (.16, 47.88), (.16, 48.03), (0, 48.0)]), .14, 0)
+        for e in (-1, 1): Z = X.moved(u=e * half, d=out, turn=-e * 22.5); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.28, 47.42), (.28, 47.55), (-.05, 47.55)]), .14, -.14)
     lancets = lambda X: window(X, 3, 49.05, 51.9, 1, .215, 27 * IN, cusped)
     sheet(S, gable_end(R1, R1 - WEST, RETURN - R1, 3.45), [place(S, R1, lancets)], [rect(R1 - 2.28, G, R1 + 2.28, 47.5), relieve(S, R1, 52.33, .9)] + up_to(sw, WEST, 1, 2) + up_to(se, RETURN, -1, 2)); bay(k.at(S, R1), 'arms'); anchor(S, R1)
     y = 3.47; sheet(D, gable_end(R3, R3 - WING[1], WING[2] - R3, 3.7), [place(D, y, lancets)], [rect(R3 - 2.28, G, R3 + 2.28, 47.5), relieve(D, y, 52.33, .9)] + up_to(ws, WING[1], 1, 3) + up_to(wn, WING[2], -1, 3)); bay(k.at(D, R3), 'lattice'); anchor(D, R3)
