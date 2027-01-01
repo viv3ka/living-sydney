@@ -31,10 +31,16 @@ from cities.trinity.lodges_deanery import deanery
 TOP, PLOT, MOST = 49.0, (-41.3, 39.2, -117.8, -82.2), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
+def start(): k = Kit(); return k, turned_frame(k.F, -12.70, -102.0, 2.27)
+
+
 def lodges():
     """The Old Warden's Lodge round its courtyard, the Theological School beside it, and the Deanery."""
-    k = Kit(); L = turned_frame(k.F, -12.70, -102.0, 2.27); warden(k, L); school(k, L); deanery(k)
-    tan = k.c('#d8c49a'); N = L.wall(0, -13.66, 'N')                                                                    # the cream brick wall along Tin Alley, with its piers
-    L.plan(tan, [(-21.05, -13.72), (13.0, -14.0), (13.0, -13.77), (-21.05, -13.49)], 38.3, 41.88); L.plan(tan, [(13.0, -14.0), (25.6, -14.1), (25.6, -13.87), (13.0, -13.77)], 38.3, 42.55)
+    k, L = start(); warden(k, L); school(k, L); deanery(k); street_wall(k, L); return k.out("Old Warden's Lodge and the Deanery")
+
+
+def street_wall(k, L, west=-21.05):
+    """The cream brick wall along Tin Alley, with its piers."""
+    tan = k.c('#d8c49a'); N = L.wall(0, -13.66, 'N'); y = -.0082 * (west + 21.05)
+    L.plan(tan, [(west, -13.72 + y), (13.0, -14.0), (13.0, -13.77), (west, -13.49 + y)], 38.3, 41.88); L.plan(tan, [(13.0, -14.0), (25.6, -14.1), (25.6, -13.87), (13.0, -13.77)], 38.3, 42.55)
     for x in (-15.2, -6.4, -2.8, .8, 4.4, 8.0, 11.6): along(N, -x).box(tan, -.24, .24, 38.3, 41.95, -.4, .1)
-    return k.out("Old Warden's Lodge and the Deanery")
