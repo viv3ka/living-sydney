@@ -48,6 +48,9 @@ Feet and inches. Terry drew in them, so the worked parts are given the whole or 
 wide and 2 ft 3 in apart; the bays' 1 ft 4 in wide and 2 ft 1 in apart under circles 1 ft 10 in across; a bay 8 ft 6 in wide in front, 15 ft at the wall and 3 ft 3 in
 deep, which makes its sides stand at exactly 45 degrees. Places and levels are the survey's. This is the likeliest reading, not proof: no drawing was found.
 
+From a distance. Walls and window plates are built of plain blocks side by side (`panel`), never one sheet with holes in it, which the map's coarser levels
+(lod.py) turn to shards.
+
 Masonry. The walls are laid, not painted on: squared stones in courses of 9 to 12 in that run right round the building, on a mortar bed sunk 1 in behind
 them, joints broken from course to course, now and then a stone two courses high. Each corner stone is one solid block 13 in high, 20 in long on one face and
 10 1/2 in on the other, turn about, as measured at the south-east corner; the stack's stones run back through its thickness; the bays' piers are blocks
@@ -64,13 +67,14 @@ import math
 import numpy as np
 from shapely.affinity import translate
 from shapely.geometry import Polygon, Point, LineString, box as rect
+from shapely import set_precision
 from shapely.ops import unary_union
 from cities.painted import DARK, GLASS, LIT
 from cities.classical import gon
 from cities.sydney_landmarks import UP
 from cities.trinity.kit import Kit, SAND, DRESS, BLUESTONE, LEAD
 
-TOP, PLOT, MOST = 59.85, (74.4, 92.0, -4.7, 24.9), 130000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 59.85, (74.4, 92.0, -4.7, 24.9), 136000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 G, EAVE, RIDGE = 42.3, 53.35, 57.1                               # below the lowest ground; the top of the gutter; the ridges
 WEST, EAST, SOUTH, NORTH, RETURN, WING = 75.85, 87.85, -2.8, 24.1, 82.2, (90.1, .25, 7.0)      # the walls' planes: b, b, a, a; the west range's east side; the wing's gable and sides
@@ -127,7 +131,7 @@ def lodge(year, name):
     start(0); ashlar = [k.c(c) for c in (DRESS, '#c9b284', '#d6c49d')]; bed, tooled = k.c('#978669'), k.c('#b3a081'); tones = [k.c(c) for c in (SAND, '#b5a27f', '#c3b392', '#95825f', '#87765b')]; share = (.42, .22, .12, .15, .09)
     beds = [43.43]                                                       # every course's bed: one set for the whole building, so that each runs on round the corners
     while beds[-1] < 57.4: beds.append(beds[-1] + IN * float(rng.choice((8, 9, 10, 11), p=(.25, .35, .25, .15))))
-    J = .012                                                             # half a joint
+    J = .0078                                                             # half a joint
 
     k.gl_argent, k.gl_gules, k.gl_vert, k.gl_mantle, k.gl_dusk = (k.p(q, GLASS) for q in ('#8d9abf', '#7d5f86', '#35708a', '#57999b', '#4b5878'))      # as the glass looks from outside, with the sky in it
 
@@ -180,34 +184,64 @@ def lodge(year, name):
             X.relief(k.gl_gules, at([(-.072, -.105), (-.072, -.075), (0, -.035), (.072, -.075), (.072, -.105), (0, -.066)]), d + .02, d - .01)
             for x, y in ((-.043, -.016), (.043, -.016), (0, -.112)): X.relief(k.gl_vert, translate(Polygon(foils((0, 0), 3, .006, .024, 30, 390)).union(rect(-.004, -.034, .004, 0)).simplify(.001), u + x, c + y), d + .02, d - .01)
             for h0, h1 in ((.07, .085), (.098, .113)): X.relief(came, at([(-.07, h0 - .012), (0, h0), (.07, h0 - .012), (.07, h1 - .012), (0, h1), (-.07, h1 - .012)]), d + .02, d - .01)
+    def panel(W, m, outline, holes, front, back):
+        """A wall or a plate with openings through it, as plain blocks side by side: the map's coarser levels (lod.py) keep a block or drop it, where
+        one sheet with holes in it comes out as shards. Holes are their bounding rectangles; what slopes is cut at its corners."""
+        u0, w0, u1, w1 = outline.bounds; lim = min([y for _, y in outline.exterior.coords if y > w0 + .01]); b = [list(h.bounds) for h in holes]; z = []; at = sorted(v for q in b for v in (q[1], q[3])); runs = []
+        for v in at: runs[-1].append(v) if runs and v - runs[-1][0] < .34 else runs.append([v])
+        for q in b: q[1], q[3] = next(g[0] for g in runs if q[1] in g), next(g[-1] for g in runs if q[3] in g)                     # openings on one floor share their levels, a hand's breadth out at most, behind the stones
+        for y in sorted({w0, lim, *[v for q in b for v in (q[1], q[3]) if w0 < v < lim]}):
+            if not z or y - z[-1] > .02: z.append(y)
+        z[-1] = lim
+        for lo, hi in zip(z, z[1:]):
+            x = u0
+            for a, c in sorted((q[0], q[2]) for q in b if q[1] < (lo + hi) / 2 < q[3]):
+                if a > x + .004: W.box(m, x, a, lo, hi, back, front)
+                x = max(x, c)
+            if u1 > x + .004: W.box(m, x, u1, lo, hi, back, front)
+        top = outline.intersection(rect(u0 - 1, lim, u1 + 1, w1 + 1)); xs = sorted({round(x, 4) for g in getattr(top, 'geoms', [top]) if g.geom_type == 'Polygon' for x, _ in g.exterior.coords})
+        for a, c in zip(xs, xs[1:]):
+            g = top.intersection(rect(a, lim, c, w1 + 1))
+            if g.geom_type == 'Polygon' and g.area > .01: W.relief(m, g, front, back)
     def hood(X, t, top, drop, m=dress):
         """A square label: over the head, down each side, and a foot turned out."""
-        o = [(-t, top), (t, top), (t, drop + .07), (t + .07, drop + .07), (t + .07, drop), (t - .1, drop), (t - .1, top - .1), (-t + .1, top - .1), (-t + .1, drop), (-t - .07, drop), (-t - .07, drop + .07), (-t, drop + .07)]; X.relief(m, Polygon(o[::-1]), .13, -.05)
+        X.box(m, -t, t, top - .1, top, -.05, .13); [X.box(m, *sorted((e * (t - .1), e * t)), drop, top - .1, -.05, .13) for e in (-1, 1)]; [X.box(m, *sorted((e * t, e * (t + .07))), drop, drop + .07, -.05, .13) for e in (-1, 1)]
     def window(X, n, w0, w1, label=1, bars=None, hw=10 * IN, st=27 * IN, shape=arched, grow=.06, d=0.0):
         """n lights sunk in a square frame: a band flush with the wall, a splay, an arch round each light, the glass and its leading. Returns the hole to
         leave in the wall. label 1: a hood; 2: a plain lintel (the east front's top floor); 0: neither."""
-        us = [(i - (n - 1) / 2) * st for i in range(n)]; t = us[-1] + hw + .09; q = (-t, w0, t, w1 + .09); o = (-t - .13, w0 - .15, t + .13, w1 + .21); X.relief(k.gl, rect(*q), -.27, -.43)
-        small = (5 * IN, 7.5 * IN) if shape is cusped else (6.67 * IN, 11.5 * IN); plate = rect(*q); [X.relief(dress, p, a, b) for p, a, b in ((plate.difference(unary_union([arched(u, w0 - .5, w1 + grow, hw + grow) for u in us])), -.12, -.2), (plate.difference(unary_union([shape(u, w0 - .5, w1, hw) for u in us])), -.2, -.3))]
-        splay(X, dress, o, [(-.1, .03), (0, .03), (.14, -.13), (.14, -.36), (-.1, -.36)])
+        us = [(i - (n - 1) / 2) * st for i in range(n)]; t = us[-1] + hw + .09; q = (-t, w0, t, w1 + .09); o = (-t - .13, w0 - .15, t + .13, w1 + .21); X.relief(k.gl, rect(q[0] - .12, q[1], q[2] + .12, q[3]), -.27, -.43)
+        small = (5 * IN, 7.5 * IN) if shape is cusped else (6.67 * IN, 11.5 * IN); z = w1 - .92 * hw if shape is arched else w1 - hw
+        for g, f0, f1, x in ((grow, -.12, -.2, arched), (0, -.2, -.3, shape)):                # jambs and mullions, then a head for each light
+            ed = [q[0]] + [v for u in us for v in (u - hw - g, u + hw + g)] + [q[2]]; [X.box(dress, ed[i], ed[i + 1], w0, z, f1, f0) for i in range(0, len(ed), 2) if ed[i + 1] - ed[i] > .01]
+            md = [q[0]] + [(a + b) / 2 for a, b in zip(us, us[1:])] + [q[2]]; [X.relief(dress, rect(a, z, b, q[3]).difference(x(u, w0 - .5, w1 + g, hw + g)), f0, f1) for a, b, u in zip(md, md[1:], us)]
+        if n > 1: splay(X, dress, o, [(-.1, .03), (0, .03), (.14, -.13), (.14, -.36), (-.1, -.36)])
+        else:                                                             # a single light's frame in its four stones, mitred
+            a, b, c, e = o; lo = [(a - .1, b - .1), (c + .1, b - .1), (c + .1, e + .1), (a - .1, e + .1)]; mi = [(a, b), (c, b), (c, e), (a, e)]; hi = [(a + .14, b + .14), (c - .14, b + .14), (c - .14, e - .14), (a + .14, e - .14)]
+            for i in range(4):
+                j = (i + 1) % 4; pr = [(lo, .03), (mi, .03), (hi, -.13), (hi, -.36), (lo, -.36)]; v = np.concatenate([X.P([g[k_][0] for g, _ in pr], [g[k_][1] for g, _ in pr], [d_ for _, d_ in pr]) for k_ in (i, j)])
+                f = np.array([(0, t, t + 1) for t in (1, 2, 3)] + [(5, t + 6, t + 5) for t in (1, 2, 3)] + [q_ for t in range(5) for q_ in ((t, t + 5, (t + 1) % 5 + 5), (t, (t + 1) % 5 + 5, (t + 1) % 5))]); w = v[f] - v.mean(0); dress.add(v, f if np.einsum('ij,ij->i', w[:, 0], np.cross(w[:, 1], w[:, 2])).sum() > 0 else f[:, ::-1])
         for u in us: g = shape(u, w0, w1, hw); glazing(X, g, (w1 - .92 * hw, *(((w0 + w1 - .92 * hw) / 2,) if (n == 1 if bars is None else bars) else ())), du=small[0], dw=small[1])
         run(X, sill, [(-.36, o[1] - .08), (.08, o[1] - .08), (.08, o[1] - .02), (.02, o[1] + .02), (-.14, w0 + .02), (-.36, w0 + .02)], o[0] - .06, o[2] + .06)
         if label == 1: hood(X, t + .36, w1 + .37, w1 - .17)
         if label == 2: X.box(dress, -t - .3, t + .3, w1 + .2, w1 + .47, -.1, .06)
-        e = next(jog); return rect(o[0] - .05 - e, o[1] - .06 - e, o[2] + .05 + e, o[3] + .05 + e), rect(o[0] - .1, o[1] - .1, o[2] + .1, o[3] + .1)
+        return rect(o[0] - .05, o[1] - .06, o[2] + .05, o[3] + .05), rect(o[0] - .1, o[1] - .1, o[2] + .1, o[3] + .1)
     def tracery(X, n, kinds, w0=43.97, st=25 * IN, hw=8 * IN, r=11 * IN):
         """The bays' lights: heads of five foils under a row of circles of eight, each foil the end of its own hollowed funnel, pierced between, as the
         photograph of 2010 shows them at full size. kinds: what fills each circle."""
-        us = [(i - (n - 1) / 2) * st for i in range(n)]; c, s = 46.6, 46.0; t = us[-1] + .32; q = rect(-t, w0, t, 46.91); X.relief(k.gl, q, -.27, -.43); front = back = q; tri = []
+        us = [(i - (n - 1) / 2) * st for i in range(n)]; c, s = 46.6, 46.0; t = us[-1] + .32; q = rect(-t, w0, t, 46.91); X.relief(k.gl, rect(-t - .1, w0, t + .1, 46.91), -.27, -.43); front = back = q; tri = []
         for u in us:
             front = front.difference(Point(u, c).buffer(r, 4)).difference(arched(u, w0 - .5, s + r, r, 9)); back = back.difference(Point(u, c).buffer(.245, 3)).difference(arched(u, w0 - .5, s + .245, .245, 7))
             for e in (-1, 1): x = u + e * .29; tri += [Polygon([(x, 46.88), (x - e * .15, 46.88), (x, 46.73)]), Polygon([(x, 46.34), (x - e * .12, 46.34), (x, 46.46)]), Polygon([(x, 46.29), (x - e * .12, 46.29), (x, 46.17)])]
         for i, g in enumerate(tri): front = front.difference(Polygon([(x, y + (i % 6) * .0016 + (i // 6) * .0007) for x, y in g.exterior.coords[:-1]]))
-        X.relief(dress, front, -.09, -.17); X.relief(dress, back, -.19, -.3); pts = lambda g: list(g.exterior.coords)[:-1]
+        for u in us:                                                      # cut between the lights and at their springing
+            for g, f0, f1 in ((front, -.09, -.17), (back, -.19, -.3)):
+                for lo, hi in ((w0, s), (s, 47)): g1 = g.intersection(rect(u - .32, lo, u + .32, hi)); [X.relief(dress, h, f0, f1) for h in getattr(g1, 'geoms', [g1]) if h.geom_type == 'Polygon' and h.area > 1e-4]
+        pts = lambda g: list(g.exterior.coords)[:-1]
         for u, kind in zip(us, kinds):
             a, b = foils((u, c), 8, .245, .277, 22.5, 382.5), foils((u, c), 8, 5.25 * IN, 8.25 * IN, 22.5, 382.5); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             a, b = pts(cusped(u, w0 - .03, s + .275, .275, .242, .277)), pts(cusped(u, w0 - .03, s + hw, hw)); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             g = cusped(u, w0, s + hw, hw); glazing(X, g, (45.96, 45.45, 44.97, 44.48), du=5 * IN, dw=7.5 * IN); octofoil(X, u, c, kind); [X.box(k.iron, u + e * .19 - .016, u + e * .19 + .016, w0, 45.96, -.29, -.235) for e in (-1, 1)]; [X.box(k.iron, u + e * .155 - .016, u + e * .155 + .016, 44.48, 45.45, -.29, -.222) for e in (-1, 1)]
-        v = .1 if n > 1 else .07; run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - v, t + v); o = (-t - v, w0 - .14, t + v, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (v, -.12), (v, -.36), (-.05, -.36)]); e = next(jog); return rect(o[0] - e, o[1] - e, o[2] + e, o[3] + e), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
+        v = .1 if n > 1 else .07; run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - v, t + v); o = (-t - v, w0 - .14, t + v, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (v, -.12), (v, -.36), (-.05, -.36)]); return rect(*o), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
     def block(W, q, back=-.25, out=None):
         """One stone: a solid block on a wall, its face worked a little prouder or shyer than the next."""
         d = float(rng.choice((0., .016))) if out is None else out; u0, w0, u1, w1 = q.bounds; m = tones[rng.choice(5, p=share)] if out is None else tooled
@@ -244,8 +278,10 @@ def lodge(year, name):
     def sheet(W, outline, cuts, taken=(), t=.4, stones=None, key=0):
         """A wall: its mortar bed with the openings through it, and the stones laid on the bed. cuts: (hole, what the dressings cover)."""
         o = outline.buffer(-.05, join_style='mitre')                    # the bed stops short of the corners, whose stones are solid
-        for h, _ in cuts: o = o.difference(h)
-        W.relief(bed, o, -.03, -t); lay(W, outline if stones is None else outline.intersection(stones), [g for _, g in cuts] + list(taken), key)
+        panel(W, bed, o, [h for h, _ in cuts], -.02, -t)
+        for h, _ in cuts:                                                 # an arched opening's own corners
+            if len(h.exterior.coords) > 6: u0, w0, u1, w1 = h.bounds; c = (u0 + u1) / 2; [W.relief(bed, g, -.02, -t) for x0, x1 in ((u0, c), (c, u1)) for q in [rect(x0, w0, x1, w1).difference(h)] for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > 1e-3]
+        lay(W, outline if stones is None else outline.intersection(stones), [g for _, g in cuts] + list(taken), key)
     def corner(b, a, sb, sa, z0=43.43, z1=53.0):
         """The stones of a corner, each one solid block that turns it: long on one face and short on the other, and the next one the other way about.
         sb, sa: which way the building lies. Returns (bottom, top, length along b, length along a) for the walls to be laid up to."""
@@ -321,7 +357,7 @@ def lodge(year, name):
     gutter(R2, R3, R2 + 3.3, R3 + 3.57); gutter(R1, R3, R1 + 3.3, R3 - 3.55); gutter(R2, R3, 81.9, R3 + 3.08); gutter(R1, R3, 81.9, R3 + 3.17)
 
     # ---- the walls: a core, and a sheet on each face with the windows' holes through it
-    for q in ((WEST, RETURN, SOUTH, NORTH), (81.5, EAST, 3.0, NORTH), (81.5, WING[0], WING[1], WING[2])): F.block(bed, (q[0] + .38, q[1] - .38, q[2] + .38, q[3] - .38), G, 53.2); F.block(blue, q, G, 43.3, .1); F.frustum(blue, (q[0] - .1, q[1] + .1, q[2] - .1, q[3] + .1), (q[0] - .01, q[1] + .01, q[2] - .01, q[3] + .01), 43.3, 43.42)
+    for q in ((WEST, RETURN, SOUTH, NORTH), (81.5, EAST, 3.0, NORTH), (81.5, WING[0], WING[1], WING[2])): F.block(bed, (q[0] + .32, q[1] - .32, q[2] + .32, q[3] - .32), G, 53.2); F.block(blue, q, G, 43.3, .1); F.frustum(blue, (q[0] - .1, q[1] + .1, q[2] - .1, q[3] + .1), (q[0] - .01, q[1] + .01, q[2] - .01, q[3] + .01), 43.3, 43.42)
     W, E, S, N, D, B = F.wall(WEST, 0, 'W'), F.wall(EAST, 0, 'E'), F.wall(0, SOUTH, 'S'), F.wall(0, NORTH, 'N'), F.wall(WING[0], 0, 'E'), F.wall(0, WING[1], 'S'); z = 53.25
 
     # the west front
@@ -367,7 +403,11 @@ def lodge(year, name):
     green = k.c('#4f5d36'); cover = unary_union([g.buffer(.02, join_style='mitre') for g in tk + [g for _, g in hs]])
     def leaves(W, g, d, key):
         """Creeper on a wall: one solid, its face uneven as leaves are."""
-        start(key); q = rng.uniform(0, 6.28, 4); W.relief(green, g.simplify(.004), lambda u, w: d + .16 * d * (np.sin(2.3 * u + q[0]) * np.sin(2.9 * w + q[1]) + np.sin(5.1 * u + q[2]) * np.sin(4.3 * w + q[3])) / 1.3, -.06, g=.45)
+        start(key); q = rng.uniform(0, 6.28, 4); face = lambda u, w: d + .16 * d * (np.sin(2.3 * u + q[0]) * np.sin(2.9 * w + q[1]) + np.sin(5.1 * u + q[2]) * np.sin(4.3 * w + q[3])) / 1.3
+        u0, w0, u1, w1 = g.bounds; n = 1.35                              # in tiles, which a distance makes plain blocks
+        for i in range(math.floor(u0 / n), math.ceil(u1 / n)):
+            for j in range(math.floor(w0 / n), math.ceil(w1 / n)):
+                t = set_precision(g.simplify(.02).intersection(rect(i * n, j * n, (i + 1) * n, (j + 1) * n)), .01); [W.relief(green, h, face, -.06, g=.45) for h in getattr(t, 'geoms', [t]) if h.geom_type == 'Polygon' and h.area > .004]
     if not was: [leaves(W, g.difference(cover), .08, 20 + i) for i, g in enumerate(ivy)]
     elif two:
         start(29); q = []
@@ -381,9 +421,9 @@ def lodge(year, name):
     Y = X.moved(d=.4); n = 35; h = (54.93 - 43.43) / n; ends = []
     for i in range(n):                                                   # dressed stones at its corners, long and short, cut to its offsets
         for e in (-1, 1):
-            w = lambda z: 1.39 - .21 * min(1, max(0, (z - 49.89) / .94)); lo, hi = 43.43 + i * h, 43.43 + (i + 1) * h; l = (.52, .28)[i % 2]; g = Polygon([(e * (w(hi) - l), lo), (e * w(lo), lo), (e * w(hi), hi), (e * (w(hi) - l), hi)]); ends.append(g); Y.relief(tooled, g.buffer(-J, join_style='mitre'), .028, -.97 if lo > 53.2 else -.46)
+            w = lambda z: 1.39 - .21 * min(1, max(0, (z - 49.89) / .94)); lo, hi = 43.43 + i * h, 43.43 + (i + 1) * h; l = (.52, .28)[i % 2]; g = Polygon([(e * (w(hi) - l), lo), (e * w(lo), lo), (e * w(hi), hi), (e * (w(hi) - l), hi)]); ends.append(g); Y.relief(tooled, g.buffer(-J, join_style='mitre'), .028, -.75 if lo > 53.2 else -.46)
     if was and two: leaves(Y, Polygon([(-1.3, 43.5), (1.3, 43.5), (1.3, 49.9), (1.1, 50.8), (1.1, 53.9), (.7, 54.7), (-.6, 54.8), (-1.0, 54.0), (-1.1, 50.8), (-1.3, 49.9)]), .15, 31)
-    lay(Y, shape.intersection(rect(-2, 43.43, 2, 53.3)), ends, 11, back=-.46, size=(.3, .8)); lay(Y, shape.intersection(rect(-2, 53.3, 2, 54.93)), ends, 12, back=-.97, size=(.3, .8))       # its stones run back through its thickness, so each shows round the corner
+    lay(Y, shape.intersection(rect(-2, 43.43, 2, 53.3)), ends, 11, back=-.46, size=(.3, .8)); lay(Y, shape.intersection(rect(-2, 53.3, 2, 54.93)), ends, 12, back=-.75, size=(.3, .8))       # its stones run back through its thickness, so each shows round the corner
     stack((75.94, c), 1.04, .41, (54.93, 55.39, 57.08, 57.57), (-.45, 0, .45), True, 54.88, (-.235, .235))
     for (b, a), hb, ha, cuts, t in (((84.65, 19.45), .57, .51, (-.19, .19), TOP), ((84.6, 13.15), .43, .31, (0,), TOP - .2), ((84.6, 6.3), .43, .31, (0,), TOP - .2)): stack((b, a), hb, ha, (57.15, 57.6, t - .5, t), cuts, cutting=(.13, .13, .12))
     if not was: k.turned(lead, 76.3, 18.6, [(.04, 53.9), (.04, 55.65)], 6); k.turned(lead, 76.3, 18.6, [(.2, 53.95), (.18, 54.15), (.06, 54.4)], 6)
@@ -394,7 +434,7 @@ def lodge(year, name):
         start(50, abs(int(X.O[0]))); L = math.hypot(foot - half, out) / 2; faces = [(X.moved(d=out), half, 3, (-.46, .46))] + [(X.moved(u=e * (half + foot) / 2, d=out / 2, turn=-e * 45), L, 1, (0,)) for e in (-1, 1)]; ring = lambda g: [(-foot - g * .4, -.1), (foot + g * .4, -.1), (foot + g * .4, 0), (half + g * .41, out + g), (-half - g * .41, out + g), (-foot - g * .4, 0)]
         X.prism(blue, ring(.1), G, 43.25); X.prism(blue, ring(.05), 43.25, 43.35); X.prism(lead, ring(-.3), 47.19, 47.6); X.prism(dress, ring(0), 43.35, 43.65)
         for Y, h, n, br in faces:
-            hole, _ = tracery(Y, n, ('lattice', middle, 'lattice') if n == 3 else ('lattice' if was else 'vent',)); Y.relief(bed, rect(-h, 43.64, h, 47.3).difference(hole), -.03, -.33)
+            hole, _ = tracery(Y, n, ('lattice', middle, 'lattice') if n == 3 else ('lattice' if was else 'vent',)); panel(Y, bed, rect(-h, 43.64, h, 47.3), [hole], -.03, -.33)
         q = math.sqrt(.5); x = .287 * q                                   # the piers, in solid blocks that turn each corner of the bay, and a lintel over each light in one stone
         for e in (-1, 1):
             turn = [(1.06, out), (half, out), (half + x, out - x), (half + x - .3 * q, out - x - .3 * q), (half - .12, out - .3), (1.06, out - .3)]; end = [(foot - x, x), (foot, 0), (foot, -.1), (foot - .3, -.1), (foot - x - .3 * q, x - .3 * q)]
