@@ -163,13 +163,13 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
         F.block(brick, (WEST + .3, EAST, s0 + .3, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + .3, -73.0), FOOT, top)
         F.block(brick, (WEST, e1, s0, s0 + .35), FOOT, 51.85)
         V = F.wall(WEST, 0, 'W'); G = F.wall(e1, 0, 'E'); H = F.wall(0, -72.7, 'N'); tops = [FOOT] + [z + HIGH for z in STRIPS]
-        for X, c0, c1 in ((V, 72.8, 78.9), (G, -78.9, -72.7)):
+        for X, c0, c1 in ((V, 72.8, 79.2), (G, -79.2, -72.7)):
             for z0, z1 in zip(tops, [*STRIPS, 51.8]): X.box(brick, c0, c1, z0, z1 - (.06 if z1 < 51 else 0), -.35, 0)
         for j, z in enumerate(STRIPS):
-            V.box(brick, 78.3, 78.9, z - .07, z + HIGH + .01, -.35, 0); V.box(brick, 72.8, 75.6, z - .07, z + HIGH + .01, -.35, -.02)
+            V.box(brick, 78.3, 79.2, z - .07, z + HIGH + .01, -.35, 0); V.box(brick, 72.8, 75.6, z - .07, z + HIGH + .01, -.35, -.02)
             V.box(sill, 75.6, 78.3, z - .1, z, -.2, .035); V.box(cap, 75.6, 78.3, z + HIGH - .05, z + HIGH + .01, -.2, .02)
             V.box(sand, 75.6, 76.36, z, z + HIGH, -.3, -.07); V.box(sand, 77.48, 78.3, z, z + HIGH, -.3, -.07); lights(V.moved(u=76.35), 1.14, z, [], (0,) if j == 2 else ())
-            for c0, c1 in ((-78.9, -78.3), (-75.08, -74.6), (-73.05, -72.7)): G.box(brick, c0, c1, z - .07, z + HIGH + .01, -.35, 0)
+            for c0, c1 in ((-79.2, -78.3), (-75.08, -74.6), (-73.05, -72.7)): G.box(brick, c0, c1, z - .07, z + HIGH + .01, -.35, 0)
             G.box(sill, -78.3, -75.08, z - .1, z, -.2, .035); G.box(cap, -78.3, -75.08, z + HIGH - .05, z + HIGH + .01, -.2, .02); G.box(sand, -76.1, -75.08, z, z + HIGH, -.3, -.07)
             lights(G.moved(u=-78.3), 2.2, z, [(1.1, .04)], (1,) if j else ())
             lights(G.moved(u=-74.6), 1.55, z, [(.36, .04)], (1,) if j != 1 else ()); G.box(lilac, -74.6, -73.05, z - .46, z, -.05, .12); G.box(sill, -74.66, -72.99, z - .54, z - .46, -.05, .14)
@@ -179,7 +179,7 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
         for z0, z1 in zip([42.9] + tops[1:], [*STRIPS, 51.75]): H.box(pale, -85.7, -EAST, z0, z1, -.3, -.03)
         for j, z in enumerate(STRIPS): lights(H.moved(u=-85.7), w, z, [(w / 2, .04)], (j % 2,), d=-.02); H.box(lilac, -85.7, -EAST - .06, z - .46, z, -.05, .1)
         coping = k.c('#cfa98c'); F.block(coping, (WEST + .2, e1 - .2, s0 + .2, END - .02), top - .1, 51.68)
-        for q in ((WEST - .05, WEST + .4, s0 - .05, END - .05), (e1 - .4, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .4), (EAST + .07, e1 + .05, -73.05, -72.65)): F.block(coping, q, 51.74, 51.9 if q[3] < -78 else 51.84)
+        for q in ((WEST - .05, WEST + .4, s0 - .05, END - .05), (e1 - .4, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .4), (EAST + .07, e1 + .05, -73.05, -72.65)): F.block(coping, q, 51.6, 51.9 if q[3] < -78 else 51.84)
         pb, p0, p1 = 72.87, -75.55, -72.5; C = F.wall(0, p1, 'N')
         C.relief(brick, Polygon([(-WEST - .1, FOOT), (-pb, FOOT), (-pb, 50.62), (-WEST, 51.3), (-WEST - .1, 51.3)]), 0, p0 - p1)
         C.relief(k.c('#a8967a'), Polygon([(-WEST, 51.28), (-pb + .07, 50.58), (-pb + .07, 50.68), (-WEST, 51.4)]), .05, p0 - p1 - .05)
@@ -189,11 +189,12 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
         X.box(joint, -.2, .2, 44.42, 44.5, -.1, .02); X.box(frame, -.55, .55, 41.9, 44.1, -.1, .02); X.box(joint, -.015, .015, 42.0, 44.1, 0, .04)
         W = F.wall(WEST, 0, 'W')
         if now: W.box(k.c('#766558'), 70.23, 70.94, 41.8, 43.58, -.1, .05); W.box(frame, 70.94, 72.36, 41.8, 43.58, -.1, .05); W.box(sill, 70.15, 72.36, 43.58, 43.7, -.1, .03); W.box(joint, 71.665, 71.695, 41.8, 43.56, 0, .07)     # the low cupboards by the door
-        for b in (79.75, 80.25):
-            T = F.wall(b, 0, 'E'); T.relief(white, LineString([(-73.25, 51.6), (-73.25, 53.35), (-73.15, 53.55), (-72.95, 53.62), (-72.4, 53.62), (-72.2, 53.5), (-72.15, 53.3), (-72.15, 52.3)]).buffer(.03, join_style='mitre', cap_style='flat'), .03, -.03)
-        for i in range(6): F.block(white, (79.78, 80.22, -73.28, -73.22), 51.8 + .2 * i, 51.84 + .2 * i)
-        F.block(k.c('#dedbd0'), (81.3, 82.3, -74.0, -73.45), 51.65, 52.45)
-        k.turned(white, 76.4, -77.9, [(.07, 51.6), (.07, 52.3), (.11, 52.3), (.11, 52.4)], 8)
+        if now:                                                                                              # seen from the air in 2021, and not dated
+            for b in (79.75, 80.25):
+                T = F.wall(b, 0, 'E'); T.relief(white, LineString([(-73.25, 51.6), (-73.25, 53.35), (-73.15, 53.55), (-72.95, 53.62), (-72.4, 53.62), (-72.2, 53.5), (-72.15, 53.3), (-72.15, 52.3)]).buffer(.03, join_style='mitre', cap_style='flat'), .03, -.03)
+            for i in range(6): F.block(white, (79.78, 80.22, -73.28, -73.22), 51.8 + .2 * i, 51.84 + .2 * i)
+            F.block(k.c('#dedbd0'), (81.3, 82.3, -74.0, -73.45), 51.65, 52.45)
+            k.turned(white, 76.4, -77.9, [(.07, 51.6), (.07, 52.3), (.11, 52.3), (.11, 52.4)], 8)
 
     # ---- on the roof: the plant behind its screens, a solar collector, a floodlight: all since the heating of 2012-13
     if now:
