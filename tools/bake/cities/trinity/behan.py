@@ -194,7 +194,7 @@ def wing(south=A0, name='Behan'):
         rustic(X, -h, h, 50.35, 52.9, .2); rustic(X, -h, h, 43.05 if out else 46.85, 49.88, .36)
     if new: X = k.at(E, EB[0]); X.box(dress, -.4, .4, 42.77, 43.0, -.1, .44); E.box(dress, A0 + .7, 24.5, 42.77, 43.0, -.1, .07)
     for a, b in zip(eb, eb[1:]): along(dress, E, a + .33, b - .33, ROLL)
-    short = lambda a, b: (a + .03 * (a == FIRST and not new), b - .03 * (b == A1))                       # a smooth end's wall covers the cornice's end
+    short = lambda a, b: (a, b - .03 * (b == A1))                       # a smooth end's wall covers the cornice's end
     for a, b in parts: cornice(E, *short(a, b)); gutter(pipe if a < FIRST else green, E, a, b)
     for u in EPIPE: downpipe(green if u < 50 else pipe, E, u, TERRACE)
 
@@ -291,7 +291,7 @@ def wing(south=A0, name='Behan'):
         loft(dress, [rim(.03, 52.5), rim(.17, 52.62), rim(.17, 52.84), rim(.09, 52.86), rim(.09, 53.06)]); F.extrude(dress, Polygon(ring(.12)).difference(Polygon(ring(-.22)).buffer(0)), 53.06, 53.18)
 
     # ---- the ends: coursed stone without buttresses, the north one blank but for its gable's window
-    for side, a in (('S', south), ('N', A1)):
+    for side, a in (('S', south - .03 * (not new)), ('N', A1)):
         X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' and new else (); hs = [hole(0, *z, .52, .17) for z in rows]; rough = bool(rows); skin(ends, X, l + .3 * rough, r - .3 * rough, GROUND, 53.84, hs)
         for z in rows: window(X, 0, *z, .52, 2, .17)
         if rough: ashlar(X, l + .35, r - .35, 43, 53.7, hs, .2, tones=(k.c('#a08c6d'), k.c('#978365')))
