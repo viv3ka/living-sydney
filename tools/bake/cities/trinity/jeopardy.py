@@ -29,9 +29,9 @@ The brick chimney with a dish on it that stands over the roof in the photograph 
 gone: the survey and the view from the air have nothing there. It is the top of some larger building behind.
 
 Estimated: the order of windows and panels along the east wall, drawn as the west's, and its ventilators; the widths of the later block's east
-window and of the strips on its west wall (to about 0.3 m); the mullions of the stair's east side and its door; the flights' exact run behind the glass, the
+window and of the strips on its west wall (to about 0.3 m); the mullions of the stair's east side, its door and the steps to it; the flights' exact run behind the glass, the
 doors to the corridors and the lamps; the plant inside its screens, the boxes, ladder and pipe on the later block's roof; which blinds are down. No
-night photograph was found: the stair's three lamps and the lit windows are a guess, and nothing is floodlit.
+night photograph was found: the stair's lamps and the lit windows are a guess, and nothing is floodlit.
 Left out: the brick's courses, the white and red chips in the green mosaic, weep holes, the aerials, the bicycle hoops and the hedge.
 """
 import numpy as np
@@ -64,8 +64,8 @@ def basin(k, m, outer, inner, foot, low, high):
 def jeopardy():
     k = Kit(); F = k.F
     brick, sill, joint, cap = k.c('#dcbd88'), k.c('#cba873'), k.c('#6d5a42'), k.c('#4c4a4a')
-    tile, edge, frame, pale = k.c('#5f8b73'), k.c('#cdc8ba'), k.c('#35343b'), k.c('#d9d6c9')
-    steel, metal, white, slab = k.c('#c6c0c4'), k.c('#a9acb2'), k.c('#efeee9'), k.c('#d8d5cc')
+    tile, edge, frame, pale = k.c('#6d9280', .4), k.c('#cdc8ba'), k.c('#35343b'), k.c('#d9d6c9')
+    steel, metal, white, slab = k.c('#c6c0c4'), k.c('#a9acb2'), k.c('#efeee9'), k.c('#bdb8ac')
     dull, blind, clear = k.gl, k.p('#8b9aa3', GLASS), k.p('#b9c6ca', CLEAR)
 
     def lights(X, w, z, cuts, pulled, d=-.1, back=-.3, h=HIGH):
@@ -123,7 +123,7 @@ def jeopardy():
     E = F.wall(b1, 0, 'E'); Y = F.wall(0, a1 - .12, 'N')                       # the east side and its return, in darker frames
     for X, c0, c1 in ((E, NORTH, a1 - .12), (Y, -b1, -79.75)):
         X.box(clear, c0, c1, 42.95, head, -.03, 0); n = round((c1 - c0) / .8); k.row(X, [c0 + (c1 - c0) * i / n for i in range(n + 1)], lambda Z: Z.box(frame, -.03, .03, 42.9, head, -.06, .05))
-        X.box(pale, c0, c1, 50.95, head, -.06, .02); X.box(slab, c0, c1, FOOT, 43.0, -.3, .06)
+        X.box(pale, c0, c1, 50.95, head, -.06, .02); X.box(k.c('#c3b596'), c0, c1, FOOT, 43.0, -.3, .06)
         for z in FLOORS[1:]: X.box(white, c0, c1, z - .22, z, -.1, .09)
         X.box(frame, c0, c1, 45.1, 45.2, -.05, .05)
     Y.box(frame, -81.9, -80.5, 43.0, 45.15, -.06, .06); [Y.box(dull, c - .29, c + .29, 43.1, 45.05, 0, .09) for c in (-81.53, -80.87)]
@@ -142,7 +142,10 @@ def jeopardy():
         for X, c0, c1 in ((E, NORTH + .1, a1 - .3), (Y, -b1 + .2, -79.85)): n = round((c1 - c0) / .22); k.row(X, [c0 + (c1 - c0) * t / n for t in range(n + 1)], lambda Z: Z.box(pale, -.015, .015, z, z + .95, -.16, -.13)); X.box(cap, c0, c1, z + .95, z + 1.0, -.18, -.12)
     D = F.wall(0, NORTH, 'N')
     for z in FLOORS: D.box(cap, -79.3, -77.9, z, z + 2.15, -.1, .06); D.box(dull, -79.15, -78.05, z + .1, z + 2.05, 0, .09)                          # the doors to the corridors
-    for z in (45.68, 48.48, 51.15): F.block(k.p('#fff0d2', LIT), (78.6, 80.0, -28.9, -28.7), z - .06, z + .01)                                      # a lamp under each ceiling
+    F.steps(slab, 80.3, 82.1, a1 - .1, -25.85, 42.45, 43.0, 3, 'N', FOOT)
+    for z in (45.68, 48.48, 51.15):
+        for a in (-28.0, -29.7): F.block(k.p('#fff0d2', LIT), (79.0, 81.6, a - .08, a + .08), z - .07, z + .01)                                  # tubes under each landing's ceiling
+    for z in (47.28 - .2, 51.15): F.block(k.p('#fff0d2', LIT), (74.9, 75.06, -30.2, -27.4), z - .07, z + .01)
 
     # ---- the later south block: brick, a bay of glass and pale panels in its north-east corner, a sloping-topped projection to the west
     s0, e1, top = SOUTH, 85.88, 51.55; sand = k.c('#e6cb9c')
@@ -163,7 +166,7 @@ def jeopardy():
         for j, z in enumerate(STRIPS): lights(X.moved(u=c0), c1 - c0, z, [((c1 - c0) / 2, .04)], (j % 2,), d=-.02)
         for c in (c0 + .04, (c0 + c1) / 2, c1 - .04): X.box(edge, c - .04, c + .04, 42.9, 51.75, -.1, .03)
     coping = k.c('#cfa98c'); F.block(coping, (WEST + .2, e1 - .2, s0 + .2, END - .02), top - .1, 51.68)
-    for q in ((WEST - .05, WEST + .25, s0 - .05, END - .05), (e1 - .25, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .25), (EAST + .07, e1 + .05, -72.9, -72.65)): F.block(coping, q, 51.74, 51.9 if q[3] < -78 else 51.84)
+    for q in ((WEST - .05, WEST + .4, s0 - .05, END - .05), (e1 - .4, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .4), (EAST + .07, e1 + .05, -73.05, -72.65)): F.block(coping, q, 51.74, 51.9 if q[3] < -78 else 51.84)
     pb, p0, p1 = 72.87, -75.55, -72.5; C = F.wall(0, p1, 'N')
     C.relief(brick, Polygon([(-WEST - .1, FOOT), (-pb, FOOT), (-pb, 50.62), (-WEST, 51.3), (-WEST - .1, 51.3)]), 0, p0 - p1)
     C.relief(k.c('#a8967a'), Polygon([(-WEST, 51.28), (-pb + .07, 50.58), (-pb + .07, 50.68), (-WEST, 51.4)]), .05, p0 - p1 - .05)
