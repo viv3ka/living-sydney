@@ -28,8 +28,8 @@ from March 1920, so it is no older than that.
 
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
-its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies some 0.4 m
-under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and two steps. The tiles' colours are laid by chance.
+its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies 0.5 m
+under the cloud's here (43.14 against 43.62 on the north lawn, 42.95 against 43.45 on the south), so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and two steps. The tiles' colours are laid by chance.
 
 The stones (summer_house_stones.py) are the real ones wherever a photograph shows them: 463, traced by eye, each in its own colour. That is the north side above the
 plants, the piers' and garden wall's north faces, most of the south side above its hedge, and the corner by the east end. Elsewhere (the west end, the gable, below
@@ -196,9 +196,9 @@ def room(year=2025, flat=False):
     for s, b in (('E', B1), ('W', B0)):
         e = 1 if s == 'E' else -1; W = F.wall(b, RA, s); lo, hi = sorted((e * (A0 - RA), e * (A1 - RA))); g = Polygon([(e * (A0 - RA), FOOT), (e * (A1 - RA), FOOT), (e * (A1 - RA), under(A1)), (0, under(RA)), (e * (A0 - RA), under(A0))])
         if s == 'W': W.relief(wall, g, 0, -t); masonry(W, g.intersection(rect(lo, 42.86, hi, 48)), corners=back(nw[1], -aN, False) + back(sw[0], -aS, True), quilt=1.3); continue
-        W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH, 46.1, -.05, .05)          # a smooth lintel from corner to corner
+        W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH + .02, 46.1, -.05, .05)          # a smooth lintel from corner to corner
         masonry(W, rect(lo, 42.86, hi, OH).difference(rect(O0, OS - .07, O1, 48)), [('EJ', 0, False)], back(se[1], aS, False) + back(ne[0], aN, True), quilt=1.25); masonry(W, g.intersection(rect(lo, 46.1, hi, 48)), fine=.9, out=.6, quilt=1.0)
-        X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .07, OS, -.1, .17)
+        X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .05, OS + .02, -.1, .17)
 
         def leaf(Y, e):
             """Half the opening's glazing, two panes by two in a deep-footed frame, from the middle of the opening (u = 0) to its jamb on side e."""
@@ -221,7 +221,7 @@ def room(year=2025, flat=False):
             X.box(joinery, u0, u1, SILL + .02, 45.84, d, d + .035); [X.box(joinery, u0, u1, w, w + .11, d + .02, d + .06) for w in (SILL + .14, 44.75, 45.62)]
     else:
         X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
-        for e in (-1, 1): X.box(black, *sorted((e * hw, e * (hw - .145))), SILL - .02, LINTEL, -.15, .07); X.box(mortar, *sorted((e * hw, e * (hw + .03))), SILL, 45.85, .0, .115)
+        for e in (-1, 1): X.box(black, *sorted((e * hw, e * (hw - .145))), SILL - .02, LINTEL, -.15, .07); X.box(mortar, *sorted((e * (hw - .02), e * (hw + .03))), SILL, 45.85, .0, .115)
         X.box(black, -.1, .1, SILL - .02, LINTEL, -.1, .07); X.box(black, -hw, hw, 45.82, top, -.15, .065); X.box(black, -hw, hw, SILL - .02, 44.02, -.15, .065); X.box(white, .02, .05, 44.95, 45.1, .05, .1)
         for e in (-1, 1):
             u = e * (.1 + hw - .145) / 2; X.box(black, u - .012, u + .012, 44.0, 45.84, -.05, .045)
@@ -360,10 +360,10 @@ def breast(k, F, wall, slab, b0, b1, out):
 
 def leaded(k, X, black, lead):
     """A window of diamond panes in a black frame, .59 by 1.18 m."""
-    w, z0, z1, f = .295, 44.67, 45.85, .065; X.relief(black, rect(-w, z0, w, z1).difference(rect(-w + f, z0 + f + .03, w - f, z1 - f)), .05, -.1); g = rect(-w + f, z0 + f + .03, w - f, z1 - f); X.relief(k.gl, g, .005, -.1)
+    w, z0, z1, f = .295, 44.67, 45.85, .065; X.relief(black, rect(-w, z0, w, z1).difference(rect(-w + f, z0 + f + .03, w - f, z1 - f)), .08, -.1); g = rect(-w + f, z0 + f + .03, w - f, z1 - f); X.relief(k.gl, g, .035, -.1)
     from shapely.geometry import LineString
     dx, dz = .115, .2
-    for e, d in ((1, .022), (-1, .016)):
+    for e, d in ((1, .066), (-1, .05)):
         for i in range(-12, 13):
             q = LineString([(i * dx - e * 2 * dx * 5, 45.26 - 5 * dz * 2), (i * dx + e * 2 * dx * 5, 45.26 + 5 * dz * 2)]).buffer(.008, cap_style='flat').intersection(g)
             if q.area > .0015: X.relief(lead, q.simplify(.001), d, -.01)
