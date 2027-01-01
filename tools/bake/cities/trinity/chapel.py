@@ -39,6 +39,7 @@ stone traced; other stone has no joints, and brick no courses. Left out: the sky
 import math
 import numpy as np
 from shapely.geometry import Polygon, box as rect
+from cities import painted
 from cities.painted import DARK, GLASS
 from cities.melbourne_cathedral import pointed
 from cities.melbourne_forum import loft
@@ -61,9 +62,12 @@ DOOR, DOORHOOD = [(.84, 42.95), (.82, 43.3), (.72, 43.62), (.5, 43.92), (.25, 44
 
 class Chapel(Kit):
     def __init__(s, year=2027):
-        super().__init__(); s.year, c = year, s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c('#a84f39'), c('#8a3f2e'), c('#c1ac84'), c('#a5906a'), c('#4d4137'), c('#bf5638'), c(COPPER), c(LEAD), c('#9a9a98')
-        s.slope, s.mix, s.cope = c('#6e3c33'), (c('#c1ac84'), c('#ad9a76'), c('#cbb78f')), c('#a59a84'); s.slab, s.cut, s.bluestone = c('#5d5850'), c('#47433d'), c('#7f8994'); s.verdigris, s.streak = c('#8fb596'), c('#5b6c5d')
+        super().__init__(); s.year, c, d = year, s.c, s.dressed; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c('#a84f39'), c('#8a3f2e'), d('#c1ac84'), d('#a5906a'), c('#4d4137'), c('#bf5638'), c(COPPER), c(LEAD), c('#9a9a98')
+        s.slope, s.mix, s.cope = c('#6e3c33'), (d('#c1ac84'), d('#ad9a76'), d('#cbb78f')), c('#a59a84'); s.slab, s.cut, s.bluestone = c('#5d5850'), c('#47433d'), c('#7f8994'); s.verdigris, s.streak = c('#8fb596'), c('#5b6c5d')
         s.pane, s.quarry, s.leaf, s.joint, s.void = s.p('#3b4f4b', GLASS), s.p('#375549', GLASS), s.p('#23272c', DARK), c('#85765a'), s.p('#191a1c', DARK)
+    def dressed(s, h):
+        """Weathered dressed stone in `Kit.c`'s softened colour: the app gives its face a grain and grey stains. Plain paint where painted.py has no such stone."""
+        q = painted.rgb(h); g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return s.p(tuple(round(v + (g - v) * .32) for v in q), getattr(painted, 'DRESSED', DARK))
     def face(s, side, out, b=0.0): return s.F.wall(b, C + out, 'N') if side == 'N' else s.F.wall(b, C - out, 'S')
     def steps(s, W, m, u0, u1, n, lo, hi, d0, going):
         """A flight of n steps up to a door, as one solid."""
