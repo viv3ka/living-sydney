@@ -25,9 +25,13 @@ From the history session's dossier on Clarke's, and the same photographs and pla
            1934 (MM 000175), and The Fleur-de-Lys of October 1935 shows the join complete.
 1957-1963  The court side rebuilt when the Common Room was enlarged in the late 1950s (Trinity Today, November 2017): the year within that is a guess, and so is
            taking the two stacks down then; they are gone in photographs of 1962-63 and 1970. The wing was pulled down in the summer of 1962-63.
-1963-1977  The wing gone. Iron still stood on every gable in 1976; since then three have lost it, and creeper has covered the court's battlements. 1977 is only the year
-           after the last photograph to show it. When the west gable's stack was cut down is not known: whole in 1935, a stump in the survey of 2018.
-In every state before 1957 the porch has plain timber doors, a GUESS: today's glazed screen is modern and no picture shows what it replaced.
+1963-1969  The wing gone.
+1969-1977  Restored, the west part from January 1969 and the east in 1970 (James Grant, Perspective of a Century, 1972, page 183): an enclosed bridge to Upper
+           Bishops', and a glazed entry in the porch. Iron still stood on every gable in 1976; since then three have lost it, and creeper has covered the
+           court's battlements. 1977 is only the year after the last photograph to show it. When the west gable's stack was cut down is not known:
+           whole in 1935, a stump in the survey of 2018.
+In every state before 1969 the porch has plain timber doors, a GUESS: no picture shows what the glazed entry replaced. Grant calls the second stage "an exact
+replica of the old" (pages 59-63), which is why both are carved and moulded alike here.
 
 The Wooden Wing: its plan is the dossier's (an aerial of the 1920s, the college plan, which writes the gap to Clarke's wall as 14 ft 8 1/2 in), its
 levels and its place from east to west solved in the photograph of 1962-63 (MM 003045) together with the camera: walls b 37.9 to 47.1 and a 85.5 to 126.5 (the north
@@ -46,7 +50,7 @@ Left out in every state: creeper, which covered much of the south front by 1920;
 """
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
-from cities.trinity.clarkes import clarkes, WEST, LINK, JOIN, COURT, IRON, G
+from cities.trinity.clarkes import clarkes, WEST, LINK, JOIN, COURT, BRIDGE, IRON, G
 from cities.trinity.kit import Kit
 
 WING, FLOOR, FOOT, EAVE, RIDGE = (37.9, 47.1, 85.5, 126.5), 43.25, 42.85, 46.32, 49.05       # FOOT: where the boards stop, just off the ground
@@ -76,7 +80,8 @@ def with_link(): return clarkes(1915)
 def with_wing(): return clarkes(1925) + wooden_wing()
 def joined(): return clarkes(1935) + wooden_wing()
 def court_rebuilt(): return clarkes(1960) + wooden_wing()
-def after_the_wing(): return clarkes(1970)
+def after_the_wing(): return clarkes(1965)
+def restored(): return clarkes(1972)
 
 
 PAST = [(1883, WEST, first_stage, 'the first stage'),
@@ -85,4 +90,5 @@ PAST = [(1883, WEST, first_stage, 'the first stage'),
         (1920, JOIN, with_wing, 'with the Wooden Wing behind'),
         (JOIN, COURT, joined, "the cloister joined to Behan's"),
         (COURT, 1963, court_rebuilt, 'the court side rebuilt, the Wooden Wing in its last years'),
-        (1963, IRON + 1, after_the_wing, 'the Wooden Wing gone; iron still on every gable, the court battlements bare of creeper')]
+        (1963, BRIDGE, after_the_wing, 'the Wooden Wing gone'),
+        (BRIDGE, IRON + 1, restored, "restored, and bridged to Bishops'; iron still on every gable, the court battlements bare of creeper")]
