@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BEAM, CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { PAD_GLSL, padUniforms } from './pools.ts';
+import { KEPT_FRAG } from './focus.ts';
 import { CITY } from '../../../shared/city.ts';
 
 // index order must match MAT in tools/bake/bake.py  [day colour]
@@ -23,7 +24,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
   if(uLift>0.){ vec3 e=cameraPosition-w.xyz; float d=max(length(e),1e-3); vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+e*(min(uLift,d*.5)/d),1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`
   ;
 
-const FRAG = COMMON_FRAG + PAD_GLSL + /* glsl */ `
+const FRAG = COMMON_FRAG + PAD_GLSL + `#ifdef KEPT\n${KEPT_FRAG}#endif\n` + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver; uniform vec3 uCarTone,uCarGlass; uniform float uCarPaint; uniform vec2 uCarHalf,uCarFade; ${BEAM}
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
@@ -31,6 +32,9 @@ void main(){
   int m=int(vMat+.5);
   ${'' /* far tiles give way, cell by cell, to loaded near tiles */}
   REFLCLIP
+#ifdef KEPT
+  if(!kept(vW.xz)) discard;
+#endif
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   ${'' /* a pool drawn whole (pools.ts) brings its own ground */}
   if(uPadN>0&&onPad(vW,uOver>.5)) discard;
@@ -111,9 +115,9 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 
-export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
+export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay', /** bridges: only the one looked at (focus.ts) */ kept = false) {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
-  const m = new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({ defines: kept ? { KEPT: 1 } : {},
     uniforms: { ...U, ...CAR_U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
