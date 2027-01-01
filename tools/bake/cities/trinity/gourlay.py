@@ -45,7 +45,8 @@ east end of the south balcony, taken to be glass like its west; the depth of the
 roof and their pale colour are measured: its roller door and door are a guess. Which windows are lit at night is a guess. Colours are read from photographs
 taken at dusk and checked against the aerial, in sun. Left out: brick courses, the stone's joints, stains, the terraces' furniture and plants, signs, kerbs and the gate.
 
-Before it: one outside state only, so there are no past versions. The Board of Works' plan of 1897 (no. 1168) shows the corner as open ground. The woodheap
+Before it: one outside state only, so there are no past versions. The Board of Works' plan of 1897 (no. 1168) and an aerial of
+1923 show the corner as open ground; later aerials of it are too coarse, or hidden by trees. The woodheap
 itself is in one photograph of the 1950s (Trinity College Archives, MM 000453): logs, a lean-to of rough posts and a brick wall with a bricked-up doorway. The
 shed runs out of the picture and which wall it is cannot be proved, so it is not drawn.
 """
