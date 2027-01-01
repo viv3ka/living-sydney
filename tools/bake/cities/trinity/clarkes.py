@@ -24,6 +24,8 @@ The bays, in the college's frame (b east, a north, metres; z m AHD). The two sta
   Stacks   b 9.75, 20.75, 36.4, 47.45 on the south roof, .7 by 1.5 m, to 56.5; smaller ones at b 26.2 and, on the north ridge, 25.72.
 
 Sources
+  The Fleur-de-Lys, October 1935 (Behan's east front, in the Behan session's dossier): at its edge, the cloister's last arch and the plain wall that joins it to
+    Behan's; the survey has that wall from a 65.0 to 66.9 at b -3.7, to 48.2, and a flat roof behind it at 47.6.
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.25 m: walls, eaves, ridges, valley, stacks, gables, the flat link (52.1), the low
     wing's roof, the ground; the north buttresses show as eight swellings of the wall. 2023 building footprints (CC BY 4.0), structures 815064
     and 815065: the plan, the bow.
@@ -48,7 +50,7 @@ Sources
 Measured: the plan, the roofs and the stacks. Read off photographs, to about 0.2 m: every bay of both long fronts, the levels of windows, strings, arches
 and parapet. Estimated: which of the cloister's ground windows are as drawn (they stand under the upper ones, as three bays show); the depth of reveals and
 mouldings; the gable window on the cross wing's south side; the north and east walls of the low wing, rebuilt since 1897 and seen in no photograph but for
-its south end and one window; the cloister's blank west end, drawn as in 1903. No night photograph was found: nothing is floodlit. Left out: creeper but
+its south end and one window; the arch at the cloister's west end, whose right half the picture cuts off. No night photograph was found: nothing is floodlit. Left out: creeper but
 for the low wing's, the panel's lettering, carving finer than a leaf, roof vents, aerials, furniture. Behind Bishops' the cloister has no arches: a
 later building fills the cloister's last two metres there. It takes more triangles than its neighbours because it is 70 m long and dressed on both sides,
 with eighty stone windows.
@@ -59,9 +61,9 @@ from shapely.geometry import Polygon, Point, box as rect
 from shapely.ops import unary_union
 from cities.painted import DARK
 from cities.melbourne_forum import loft, jewel
-from cities.trinity.kit import Kit, RED, DRESS, LEAD
+from cities.trinity.kit import Kit, RED, DRESS, LEAD, BARRABOOL
 
-TOP, PLOT, MOST = 57.2, (-6.5, 68.0, 65.1, 85.3), 75000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 57.2, (-6.6, 68.0, 65.0, 85.3), 75000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 G = 41.6                                                          # foot of everything, under the lowest ground (42.3 at the north-west corner)
 WEND, E0, S0, N0 = 1.5, 55.0, 70.42, 81.05                          # the long block: its west end, where the pavilion begins, its south and north walls
@@ -70,7 +72,7 @@ BAY, FA = (25.9, 31.05), 67.0                                     # the entrance
 STAIR, TA = (25.85, 31.15), 82.35                                 # the stair bay opposite, and its front
 PAV, PE, PS, PN = 58.6, 62.2, 70.35, 82.35                        # the east pavilion: its ridge, east, south and north walls
 CA, CW = 66.85, -3.7                                              # the cloister's front, and its west end
-WEST, LINK, COURT, IRON = 1888, 1912, 1957, 1976                  # when the west end was finished, the link given its upper floor, the court side rebuilt, and the gables last had their iron (clarkes_past.py says how each is known)
+WEST, LINK, JOIN, COURT, IRON = 1888, 1912, 1934, 1957, 1976      # when the west end was finished, the link given its upper floor, the cloister joined to Behan's, the court side rebuilt, and the gables last had their iron (clarkes_past.py says how each is known)
 STAGE = 15.05                                                      # where the first stage stopped
 # ---- the bays, counted and placed (the table is in the docstring)
 PAIRS = (6.92, 12.47, 18.05, 23.6, 33.6, 39.05, 44.5, 49.95)      # middles of the paired windows, the same on both fronts and both floors
@@ -212,7 +214,7 @@ class Clarkes(Kit):
 
 def clarkes(year=None):
     """The building as it stands, or, for cities/trinity/clarkes_past.py, as it stood in a year: the same parts, with what has come and gone since."""
-    now = year is None; old, low_link, first, iron = (not now and year < t for t in (COURT, LINK, WEST, IRON)); W0 = STAGE if first else WEND
+    now = year is None; old, low_link, first, iron, apart = (not now and year < t for t in (COURT, LINK, WEST, IRON, JOIN)); W0 = STAGE if first else WEND
     k = Clarkes(); F = k.F; wall, stone, slate = k.wall_, k.stone, k.slate; S, N = F.wall(0, S0, 'S'), F.wall(0, N0, 'N'); c = sum(BAY) / 2; cn = sum(STAIR) / 2
     at = lambda w: [w + e * HALF for e in (-1, 1)]
     pairs = [p for p in PAIRS if p > W0]; south = [SINGLE] * (not first) + [u for p in pairs for u in at(p)]; north = [-u for u in south + [EAST]]
@@ -257,7 +259,12 @@ def clarkes(year=None):
         a0 = CA + .1; F.wall(b0, 0, 'E').relief(k.lead, Polygon([(a0 + .3, 47.02), (S0 + .05, 47.02), (S0 + .05, 47.92), (a0 + .3, 47.25)]), b1 - b0 if b1 < 50 else 46.8 - b0, 0)
         F.block(k.pave, (b0, min(b1, 46.8), CA + .2, S0), G, 43.5)
     F.wall(46.8, 0, 'E').relief(k.lead, Polygon([(67.45, 47.0), (S0 + .05, 47.0), (S0 + .05, 47.9), (67.45, 47.3)]), 5.6, 0); F.block(k.pave, (46.8, 52.4, 67.45, S0), G, 43.5)
-    if not first: F.block(wall, (CW, .12, CA, CA + .42), G, 47.95); k.parapet(C, CW, .1); X = k.at(C, -.9); X.relief(stone, stilted(0, 43.5, 45.7, 46.1, .62).difference(stilted(0, 43, 45.5, 45.8, .42)), .09, -.1); X.relief(k.sash, stilted(0, 43.5, 45.5, 45.8, .43), .02, -.1)
+    if not first: k.parapet(C, CW, .1)                                                                        # the length beyond: blank, with a door, until Behan's cloister met it
+    if apart and not first:
+        F.block(wall, (CW, .12, CA, CA + .42), G, 47.95); X = k.at(C, -.9); X.relief(stone, stilted(0, 43.5, 45.7, 46.1, .62).difference(stilted(0, 43, 45.5, 45.8, .42)), .09, -.1); X.relief(k.sash, stilted(0, 43.5, 45.5, 45.8, .43), .02, -.1)
+    elif not first:                                                                                          # then a plain low arch over a dwarf wall, and a wall of Behan's stone across the corner
+        C.relief(wall, rect(CW, G, .12, 47.95).difference(stilted(-1.65, 44.2, 45.75, 46.45, 1.1, True)), 0, -.42); C.box(stone, -2.8, -.5, 44.14, 44.27, -.46, .08); q = (-6.4, CW, 65.07, 69.5)
+        F.block(k.c(BARRABOOL), q, G, 47.5); F.block(k.lead, (q[0] + .1, CW - .2, q[2] + .1, q[3]), 47.45, 47.62); F.block(k.c(BARRABOOL), (CW - .4, CW, 65.07, CA + .4), 47.4, 48.05); F.block(stone, (CW - .46, CW + .08, 65.07, CA - .1), 48.03, 48.18)
     F.block(wall, (52.4, 56.6, 67.45, S0 + .1), G, 50.3); F.block(k.lead, (52.4, 56.6, 67.45, S0 + .1), 50.3, 50.48, .05)      # the link to Bishops'
     # ---- the entrance bay
     W = F.wall(c, FA, 'S'); h = (BAY[1] - BAY[0]) / 2; x = .8; door = lambda hw, top, lo=40.0: porch(lo, 45.85, top, hw)

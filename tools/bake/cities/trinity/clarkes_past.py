@@ -17,7 +17,8 @@ From the history session's dossier on Clarke's, and the same photographs and pla
 1912-1920  The west end given its upper floor. The year is a GUESS between two photographs, about 1903 without it and about 1920 with it. If it was built for
            baths, as its wide low windows suggest, it is later than 1908, when The Fleur-de-Lys (vol. 1, no. 3, known to us second hand) joked that
            Clarke's men went to Bishops' for hot water.
-1920-1957  The Wooden Wing on the ground behind: 24 rooms for students back from the war, built by Clements Langford over the summer of 1919-20.
+1920-1934  The Wooden Wing on the ground behind: 24 rooms for students back from the war, built by Clements Langford over the summer of 1919-20.
+1934-1957  The cloister's blank west end opened in an arch and joined to Behan's, which was then building (The Fleur-de-Lys, October 1935).
 1957-1963  The court side rebuilt when the Common Room was enlarged in the late 1950s (Trinity Today, November 2017): the year within that is a guess, and so is
            taking the two stacks down then; they are gone in photographs of 1962-63 and 1970. The wing was pulled down in the summer of 1962-63.
 After that the one change outside is that two gables lost their iron finials, after 1976.
@@ -29,7 +30,7 @@ boards' brown before 1962 is not known from a colour picture. Left out: the clot
 """
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
-from cities.trinity.clarkes import clarkes, WEST, LINK, COURT, G
+from cities.trinity.clarkes import clarkes, WEST, LINK, JOIN, COURT, G
 from cities.trinity.kit import Kit
 
 WING, FLOOR, FOOT, EAVE, RIDGE = (38.6, 47.8, 86.0, 127.0), 42.75, 42.35, 45.8, 48.7       # FOOT: where the boards stop, just off the ground
@@ -56,12 +57,14 @@ def wooden_wing():
 def first_stage(): return clarkes(1885)
 def finished(): return clarkes(1903)
 def with_link(): return clarkes(1915)
-def with_wing(): return clarkes(1935) + wooden_wing()
+def with_wing(): return clarkes(1925) + wooden_wing()
+def joined(): return clarkes(1935) + wooden_wing()
 def court_rebuilt(): return clarkes(1960) + wooden_wing()
 
 
 PAST = [(1883, WEST, first_stage, 'the first stage'),
         (WEST, LINK, finished, 'finished, with one low floor at the west end'),
         (LINK, 1920, with_link, 'the west end given its upper floor'),
-        (1920, COURT, with_wing, 'with the Wooden Wing behind'),
+        (1920, JOIN, with_wing, 'with the Wooden Wing behind'),
+        (JOIN, COURT, joined, "the cloister joined to Behan's"),
         (COURT, 1963, court_rebuilt, 'the court side rebuilt, the Wooden Wing in its last years')]
