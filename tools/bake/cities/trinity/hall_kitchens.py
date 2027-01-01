@@ -1,7 +1,7 @@
 """The lower kitchens (now the cafe) and the Kitchens, once the maids' quarters: brick and pale stone, about 1891."""
 from shapely.geometry import Polygon, box as rect
 from cities.trinity.kit import LEAD, BLUESTONE
-from cities.trinity.hall_parts import face, blocks, solid, sash, core, coping, cambered, over, pointed, worn, REVEAL
+from cities.trinity.hall_parts import face, blocks, solid, sash, core, coping, cambered, over, pointed, worn, laid, REVEAL
 
 G = 42.2
 
@@ -12,7 +12,7 @@ def pots(k, m, b, a, z, h=1.05): k.turned(m, b, a, [(.15, z), (.15, z + .12), (.
 def lower_kitchens(k, year=2025):
     """Two roofs side by side along a, a higher one across them with a steep gable to the lawn, hipped to the west since about 1962 and gabled there too before; a louvred ventilator where they meet.
     Re-slated for 2025, when a window by the hall became a door."""
-    F = k.F; brick, red, pale, cut = k.c('#6f4d42'), k.c('#8a4c3d'), worn(k, '#c9b894'), worn(k, '#958a75'); slate, ridge, lead, panel = k.c('#4b4f58' if year >= 2025 else '#665c55'), k.c('#a4a6a5'), k.c(LEAD), k.c('#54585c')
+    F = k.F; brick, course, red, pale, cut = laid(k, '#6f4d42'), k.c('#6f4d42'), k.c('#8a4c3d'), worn(k, '#c9b894'), worn(k, '#958a75'); slate, ridge, lead, panel = k.c('#4b4f58' if year >= 2025 else '#665c55'), k.c('#a4a6a5'), k.c(LEAD), k.c('#54585c')
     
     core(k, brick, (76.5, 86.0, 41.6, 56.6), G, 46.9); core(k, brick, (76.1, 86.45, 45.45, 53.2), G, 47.0); core(k, brick, (79.2, 86.45, 45.45, 53.2), 46.0, 47.0, (49.33, 51.9), 'b')
     # ---- roofs: each is a whole solid, so the valleys come where they cut each other
@@ -31,7 +31,7 @@ def lower_kitchens(k, year=2025):
     face(W, rect(41.6, G, 45.5, 46.95), brick, ops, arcs + sills)
     sash(k, W, 42.78, 44.4 if door else 44.5, 46.36, .33, None if door else 45.45); W.box(panel, 42.43, 43.13, G, 44.4, -.3, -.2) if door else None; [sash(k, W, c, 44.5, 46.32, .28, 45.45) for c in (43.88, 44.95)]
     face(W, rect(53.1, G, 56.3, 46.95), brick, [cambered(54.6, 44.5, 46.3, .28, .17)], [(red, over(cambered(54.6, 44, 46.3, .28, .17), 46.13, .2)), (pale, rect(54.14, 44.24, 55.06, 44.5))]); sash(k, W, 54.6, 44.5, 46.32, .28, 45.45)
-    for u0, u1 in ((41.95, 45.3), (53.35, 56.1)): W.box(brick, u0, u1, 46.72, 46.85, -.05, .17); W.box(brick, u0, u1, 46.5, 46.58, -.05, .09); k.dentils(W, u0, u1, 46.59, brick, .25, .12, .15)
+    for u0, u1 in ((41.95, 45.3), (53.35, 56.1)): W.box(course, u0, u1, 46.72, 46.85, -.05, .17); W.box(course, u0, u1, 46.5, 46.58, -.05, .09); k.dentils(W, u0, u1, 46.59, course, .25, .12, .15)
     W.box(k.iron, 45.24, 45.36, G, 46.85, .06, .18)
     # ---- the south end: two coped gables, with sandstone corbels at their feet
     S = F.wall(0, 41.6, 'S'); blocks(S, brick, Polygon([(76.5, G), (86.0, G), (86.0, 46.9), (83.3, 50.45), (81.0, 47.9), (78.7, 50.45), (76.5, 47.2)]), 0, -REVEAL)
@@ -43,14 +43,14 @@ def lower_kitchens(k, year=2025):
     if year < 2025:                                                                                                                      # beside the house, two windows
         nw = (-53.95, -55.45); face(w, rect(-56.3, G, -53.1, 47.05), brick, [cambered(u, 44.5, 46.35, .36, .2) for u in nw], [(red, over(cambered(u, 44, 46.35, .36, .2), 46.15, .2)) for u in nw] + [(pale, rect(u - .5, 44.24, u + .5, 44.5)) for u in nw])
         for u in nw: sash(k, w, u, 44.5, 46.37, .36, 45.45)
-        w.box(brick, -56.1, -53.35, 46.82, 46.95, -.05, .17); k.dentils(w, -56.1, -53.35, 46.69, brick, .25, .12, .15)
+        w.box(course, -56.1, -53.35, 46.82, 46.95, -.05, .17); k.dentils(w, -56.1, -53.35, 46.69, course, .25, .12, .15)
     if year < 1962:                                                                                                                      # by the hall, two small ones, and the court open before them
         sm = (-42.87, -44.98); face(w, rect(-45.5, G, -41.6, 47.05), brick, [cambered(u, 44.5, 46.3, .3, .17) for u in sm], [(red, over(cambered(u, 44, 46.3, .3, .17), 46.13, .2)) for u in sm] + [(pale, rect(u - .46, 44.24, u + .46, 44.5)) for u in sm])
         for u in sm: sash(k, w, u, 44.5, 46.32, .3, 45.45)
-        w.box(k.iron, -44.1, -43.98, G, 47.0, .02, .14); w.box(brick, -45.3, -41.95, 46.82, 46.95, -.05, .17); k.dentils(w, -45.3, -41.95, 46.69, brick, .25, .12, .15)
+        w.box(k.iron, -44.1, -43.98, G, 47.0, .02, .14); w.box(course, -45.3, -41.95, 46.82, 46.95, -.05, .17); k.dentils(w, -45.3, -41.95, 46.69, course, .25, .12, .15)
         q, c = (77.2, 78.0, 53.05, 53.85), 52.05                                                                                          # a big stack, gone by 2012
         F.block(brick, q, 47.5, c); F.block(brick, q, 47.5, 50.4, .12); F.block(brick, q, 50.4, 51.1, .06); [F.block(cut, q, z, z + .08, g) for z, g in ((50.36, .14), (51.06, .08))]; F.block(cut, q, c - .1, c + .12, .14); F.frustum(cut, tuple(v + e * .05 for v, e in zip(q, (-1, 1, -1, 1))), tuple(v - e * .2 for v, e in zip(q, (-1, 1, -1, 1))), c + .12, c + .35)
-    r = (82.78, 83.66, 52.1, 52.72); F.block(brick, r, 48, 52.15); F.block(cut, r, 51.35, 51.47, .05); F.block(brick, r, 51.95, 52.2, .06); F.block(cut, r, 52.2, 52.4, .1)
+    r = (82.78, 83.66, 52.1, 52.72); F.block(brick, r, 48, 52.15); F.block(cut, r, 51.35, 51.47, .05); F.block(course, r, 51.95, 52.2, .06); F.block(cut, r, 52.2, 52.4, .1)
     # ---- the ventilator: a louvred box, a lead cone that flares over it, a vane
     b, a = 81.0, 49.35; q = (b - .42, b + .42, a - .42, a + .42); F.block(k.iron, q, 51.3, 53.0, -.07); F.block(lead, q, 51.2, 52.0, .03)
     for s_, X, x in F.faces(q): [X.box(k.iron, e * .37 - .05, e * .37 + .05, 51.9, 52.99, -.1, 0) for e in (-1, 1)]; [X.box(panel, -.33, .33, 52.06 + .13 * i, 52.12 + .13 * i, -.1, -.01) for i in range(7)]
@@ -90,7 +90,7 @@ def flower(k, b, a, z):
 
 def kitchens(k, ivy=True):
     """Two storeys under a steep slate roof cut off flat; five unequal bays to the court, three to the north, a gabled bay to the lawn."""
-    F = k.F; q = b0, b1, a0, a1 = 75.15, 86.95, 56.15, 73.88; brick, red, pale, shade = k.c('#85594a'), k.c('#9c5646'), worn(k, '#cab58a'), k.c('#553d33'); slate, black, metal, blue, green = k.c('#6a4f46'), k.c('#2b2d31'), k.c('#565c63'), k.c(BLUESTONE), k.c('#617738')
+    F = k.F; q = b0, b1, a0, a1 = 75.15, 86.95, 56.15, 73.88; brick, course, red, pale, shade = laid(k, '#85594a'), k.c('#85594a'), k.c('#9c5646'), worn(k, '#cab58a'), k.c('#553d33'); slate, black, metal, blue, green = k.c('#6a4f46'), k.c('#2b2d31'), k.c('#565c63'), k.c(BLUESTONE), k.c('#617738')
     core(k, brick, q, G, 51.4); TOP, UP, LO = 51.44, (48.26, 50.53), (44.2, 46.73); x = .385
     def dressings(u, w0, w1, sill=True):
         """A stone head with shoulders, a flat brick arch over it, and a stone sill."""
@@ -119,16 +119,16 @@ def kitchens(k, ivy=True):
     # the gabled bay to the lawn
     c, h, d = 64.9, 2.4, .79; Y = F.wall(b1 + d, c, 'E'); foot, apex = 51.5, 55.0; gable = Polygon([(-h, G), (h, G), (h, foot), (0, apex), (-h, foot)])
     bay = [(u, *z, '') for u in (-1.05, 1.05) for z in (UP, LO)]; ops = [cambered(u, w0, w1, x) for u, w0, w1, _ in bay] + [pointed(0, 51.62, 52.95, .33, 5)]
-    face(Y, gable, k.c('#775045'), ops, [i for u, w0, w1, _ in bay for i in dressings(u, w0, w1)] + [(red, over(pointed(0, 51, 52.95, .33, 5), 51.9, .22))]); [sash(k, Y, u, w0, w1, x, (w0 + w1) / 2 - .05) for u, w0, w1, _ in bay]; sash(k, Y, 0, 51.62, 52.97, .33)
-    core(k, k.c('#775045'), (b1 - .6, b1 + d, c - h, c + h), G, 51.5, (c, 54.6), 'b')
-    for side, a in (('N', c + h), ('S', c - h)): F.wall(b1 + d / 2, a, side).box(k.c('#775045'), -d / 2, d / 2, G, foot, -.34, 0); R = F.wall(b1 + d / 2, a, side); [R.box(pale, -d / 2 - .06, d / 2 + .06, z0, z1, -.05, .09) for z0, z1 in ((47.72, 47.82), (47.3, 47.47))]
+    face(Y, gable, laid(k, '#775045'), ops, [i for u, w0, w1, _ in bay for i in dressings(u, w0, w1)] + [(red, over(pointed(0, 51, 52.95, .33, 5), 51.9, .22))]); [sash(k, Y, u, w0, w1, x, (w0 + w1) / 2 - .05) for u, w0, w1, _ in bay]; sash(k, Y, 0, 51.62, 52.97, .33)
+    core(k, laid(k, '#775045'), (b1 - .6, b1 + d, c - h, c + h), G, 51.5, (c, 54.6), 'b')
+    for side, a in (('N', c + h), ('S', c - h)): F.wall(b1 + d / 2, a, side).box(laid(k, '#775045'), -d / 2, d / 2, G, foot, -.34, 0); R = F.wall(b1 + d / 2, a, side); [R.box(pale, -d / 2 - .06, d / 2 + .06, z0, z1, -.05, .09) for z0, z1 in ((47.72, 47.82), (47.3, 47.47))]
     Y.box(pale, -h - .09, h + .09, 47.72, 47.82, -.05, .09); Y.box(pale, -h - .09, h + .09, 47.3, 47.47, -.05, .1); Y.box(pale, -1.62, 1.62, 51.4, 51.52, -.05, .1)
     coping(Y, 0, h, h, foot, apex, foot, worn(k, '#b7aa90'), .37, .08, -.46); [Y.box(worn(k, '#c9b48c'), e * 2.45 - .16, e * 2.45 + .16, 50.98, 51.5, -.4, .1) for e in (-1, 1)]; k.turned(worn(k, '#b7aa90'), b1 + d - .2, c, [(.2, 55.15), (.2, 55.5), (.13, 55.55), (.17, 55.61), (.17, 55.67)], 4)
     for s in (-1, 1): solid(k, slate, [(84.9, c, 54.5), (87.55, c, 54.5), (87.55, c + s * 2.62, 51.3), (84.9, c + s * 2.62, 51.3)][::s], .25)
     F.block(k.c('#8d4a3e'), (85.0, 87.5, c - .09, c + .09), 54.42, 54.6)
     # ---- eaves: brick dentils, a black moulded gutter; the roof, its flat metal top with standing seams
     for s, X, h_ in F.faces(q):
-        k.dentils(X, -h_, h_, 51.15, brick, .257, .12, .14); X.box(shade, -h_, h_, 51.13, 51.29, -.05, .03); X.box(brick, -h_ - .1, h_ + .1, 51.28, 51.43, -.05, .17); X.box(brick, -h_ - .05, h_ + .05, 51.05, 51.14, -.05, .06)
+        k.dentils(X, -h_, h_, 51.15, course, .257, .12, .14); X.box(shade, -h_, h_, 51.13, 51.29, -.05, .03); X.box(course, -h_ - .1, h_ + .1, 51.28, 51.43, -.05, .17); X.box(course, -h_ - .05, h_ + .05, 51.05, 51.14, -.05, .06)
     F.block(black, q, 51.42, 51.56, .2); F.frustum(black, (b0 - .22, b1 + .22, a0 - .22, a1 + .22), (b0 - .35, b1 + .35, a0 - .35, a1 + .35), 51.56, 51.74); F.block(black, q, 51.74, 51.8, .37)
     flat = (76.95, 84.75, 58.0, 71.95); F.frustum(slate, (b0 - .32, b1 + .32, a0 - .32, a1 + .32), flat, 51.79, 54.66); F.block(metal, flat, 54.6, 54.74, .05); F.frustum(metal, flat, (80.84, 80.86, 62.0, 68.0), 54.73, 54.93)
     R = F.wall(80.85, 65.0, 'E'); seam = k.c('#6a7077')

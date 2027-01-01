@@ -2,13 +2,13 @@
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 from cities.trinity.kit import BLUESTONE
-from cities.trinity.hall_parts import face, solid, sash, core, coping, cambered, over, disc, worn
+from cities.trinity.hall_parts import face, solid, sash, core, coping, cambered, over, disc, worn, laid
 
 Q = (69.35, 76.55, 82.1, 92.87); MID, RIDGE, SLOPE, G = 72.95, 52.5, .98, 42.6
 
 
 def sharwood(k, cabinet=True):
-    F = k.F; brick, soft, pale, grey, slate, black = k.c('#7c5346'), k.c('#8a5345'), worn(k, '#c6b28a'), worn(k, '#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = worn(k, '#b8ad95')
+    F = k.F; brick, course, soft, pale, grey, slate, black = laid(k, '#7c5346'), k.c('#7c5346'), k.c('#8a5345'), worn(k, '#c6b28a'), worn(k, '#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = worn(k, '#b8ad95')
     b0, b1, a0, a1 = Q; h = (b1 - b0) / 2; eave = RIDGE - SLOPE * h; core(k, brick, Q, G, 48.6, (MID, RIDGE - .3)); F.block(blue, Q, G, 43.68, .09)
     def pent(x, top, lo=G): return Polygon([(-x, lo), (x, lo), (x, top - SLOPE * x), (0, top), (-x, top - SLOPE * x)])
     def quoined(u, w0, w1, x, out, rise, course=.36):
@@ -23,7 +23,7 @@ def sharwood(k, cabinet=True):
         face(W, rect(max(u0, -a1 + .34), G, min(u1, a1 - .34), eave - .05), brick, [cambered(u, 45.12, 47.94, .43, .45) for u in us], [(pale, quoined(u, 45.12, 47.94, .43, .26, .45)) for u in us] + [(pale, rect(u - .78, 44.86, u + .78, 45.12)) for u in us])
         for u in us: sash(k, W, u, 45.12, 47.35, .43, 46.25); W.box(k.c('#a5805a'), u - .45, u + .45, 47.35, 47.96, -.32, -.24); W.box(k.iron, u - .43, u + .43, 47.3, 47.4, -.3, -.17)
         k.row(W, [e * a for a in legs], lambda X: leg(k, X, brick, grey))
-        W.box(k.c('#5f4438'), u0, u1, 48.6, 48.76, -.05, .05); k.dentils(W, u0 + .1, u1 - .1, 48.62, brick, .25, .12, .13); W.box(brick, u0, u1, 48.74, 48.9, -.05, .16); W.box(k.iron, u0, u1 if e < 0 else u1 + .2, 48.8, 48.95, .12, .3)
+        W.box(k.c('#5f4438'), u0, u1, 48.6, 48.76, -.05, .05); k.dentils(W, u0 + .1, u1 - .1, 48.62, course, .25, .12, .13); W.box(course, u0, u1, 48.74, 48.9, -.05, .16); W.box(k.iron, u0, u1 if e < 0 else u1 + .2, 48.8, 48.95, .12, .3)
     if cabinet: F.wall(b0, 0, 'W').box(k.c('#c9c9c4'), -89.1, -88.4, 43.8, 44.8, .02, .2)                                                     # a white cabinet under the third window
     # ---- the roof
     F.frustum(slate, (b0 + .3, b1 - .3, a0 + .6, a1 - .6), (MID - .03, MID + .03, a0 + .6, a1 - .6), 48.72, RIDGE - .22)                       # what the far map shows once the slates are too thin for it
@@ -31,7 +31,7 @@ def sharwood(k, cabinet=True):
     F.block(k.c('#a7a49e'), (MID - .1, MID + .1, 82.5, 93.1), RIDGE - .07, RIDGE + .05)
     # ---- north: two windows and a loft door under brick arches, black bargeboards
     N = F.wall(MID, a1, 'N'); wins = (-1.45, 1.45)
-    face(N, pent(h, RIDGE - .2), k.c('#6f493e'), [cambered(u, 44.5, 47.8, .48, .42) for u in wins] + [cambered(0, 50.72, 51.9, .36, .36, 0)],
+    face(N, pent(h, RIDGE - .2), laid(k, '#6f493e'), [cambered(u, 44.5, 47.8, .48, .42) for u in wins] + [cambered(0, 50.72, 51.9, .36, .36, 0)],
          [(pale, Polygon([(u - .08, 47.84), (u + .08, 47.84), (u + .15, 48.17), (u - .15, 48.17)])) for u in wins] + [(soft, over(cambered(u, 44.5, 47.8, .48, .42), 47.38, .25)) for u in wins] + [(pale, rect(u - .8, 44.2, u + .8, 44.5)) for u in wins] + [(soft, over(cambered(0, 50.72, 51.9, .36, .36, 0), 51.54, .22)), (soft, rect(-.55, 50.58, .55, 50.72))])
     for u in wins: sash(k, N, u, 44.5, 47.1, .48, 45.85); N.box(k.c('#8a6a4c'), u - .5, u + .5, 47.1, 47.82, -.32, -.24); N.box(k.iron, u - .48, u + .48, 47.04, 47.16, -.3, -.17)
     N.box(black, -.38, .38, 50.7, 51.92, -.3, -.2); [N.box(k.iron, u - .02, u + .02, 50.72, 51.5, -.24, -.14) for u in (-.24, -.08, .08, .24)]

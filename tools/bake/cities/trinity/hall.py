@@ -46,9 +46,11 @@ Estimated
 The hall's stones are laid by the rule of the real ones, not copied one by one. That rule for 2025 was measured on the north-east corner and the gable: courses 0.158 m high in pairs, stones 0.4, 0.6 or 0.8 m
   long, now and then one two courses deep, every corner stone in both walls. For 1926 it is read by eye from the photograph of the north side before 1954. The west wall beside Bishops' is laid the same way as far as the
   photographs show it, to a 30.15; the rest, in the gap behind Bishops', is plain. The west door and its dressings are older readings.
-The stones' faces are the app's stone paints: split stone on the hall's walls and buttresses, weathered dressed stone on the dressings of 1926 and on the Kitchens' and the Sharwood Room's. Plain: the sawn
+The stones' faces are the app's stone paints: split stone on the hall's walls and buttresses, weathered dressed stone on the dressings of 1926 and on the Kitchens' and the Sharwood Room's. The brick
+  walls and stacks are its English bond, a course of stretchers and a course of headers, which photographs show brick by brick on the lower kitchens, the Kitchens and the Sharwood Room; on the chimneys
+  of the past versions it is likely, and the court range of 1962 is likely stretcher bond. Plain: the sawn
   stone of 2025, which is new, the mortar, and the bluestone.
-Left out: leading, brick and slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
+Left out: leading, slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
 """
 from cities.trinity.kit import Kit
 from cities.trinity.hall_farran import farran
