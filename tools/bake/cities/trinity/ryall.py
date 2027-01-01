@@ -24,7 +24,7 @@ The faces, each read left to right from outside (floors 1 to 4 are those of bric
   Ground floor                 North wing: a timber door, glass over a brick sill, a second door. The brick podium of the gymnasium: a window 6 m long in a
                                deep steel frame to the west, a door and three panes to the court. Study commons between steel blades; a garden wall with a fold in
                                it; the passage to the oval. East: sandstone, louvres, glass behind a fence, a brick plinth.
-  Common room                  Two floors, its steel blades in pairs 0.48 m apart every 1.9 m, three large panes each side of the re-entrant corner below; the
+  Common room                  Clear glass all round, seen into: timber ceilings held back from the glass, a white wall with a dark stair, round columns. Two floors, its steel blades in pairs 0.48 m apart every 1.9 m, three large panes each side of the re-entrant corner below; the
                                south-east half of the upper floor open behind glass balustrades; five arms with cables for vines on the court side.
 
 Sources
@@ -45,10 +45,13 @@ Measured. Each of eleven photographs had its camera solved from the footprint's 
   The north side is read from one aerial that looks along it, in shadow: the count of bays and their order are plain, their widths good to 0.3 m.
 Estimated. The north side's ground floor windows and how its floors 1-2 lie (drawn flat: a fold would hide their windows from the aerial, which shows them);
   the doors under the passage; the back of the common room's upper floor; the plant's sizes; the far side of the garden walls. The mesh is drawn solid, where
-  the stair shows through it. No photograph shows the whole at night: rooms light as the app lights windows, which the one dusk photograph bears out.
-Left out: the bricks' courses and mixed colours, curtains, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
-  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 50,000 triangles, more than its
-  neighbours: 3,900 parts, half of them louvres (9,000 from the middle distance).
+  the stair shows through it. The rooms seen into (common room, study commons) have what photographs
+  of them show, set out by the plan and by eye, and glow warmly after dark as the dusk photograph has them; the other windows light as the app lights windows. Lamps under the brick are where
+  photographs have them, or guessed beside those.
+The garden walls are whole sandstone blocks bonded at the corners (ryall_stone.py), from the cottage "Vatican" that stood here (ryall_past.py); which stone lies where is not traced.
+Left out: the bricks' courses and mixed colours, curtains, furniture, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
+  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 54,000 triangles, more than its
+  neighbours: 4,200 parts, a third of them louvres (9,000 from the middle distance).
 """
 import math
 import numpy as np
@@ -69,8 +72,8 @@ A, J = (72.8, 108.6), (102.4, 99.2)                                # the court f
 _L = math.dist(A, J); _e = ((J[0] - A[0]) / _L, (J[1] - A[1]) / _L); _n = (_e[1], -_e[0])
 def court(s, d=0.0): return (A[0] + _e[0] * s + _n[0] * d, A[1] + _e[1] * s + _n[1] * d)
 RIDGE = [2.31 + 3.19 * i for i in range(9)]                        # along that front, where its floors meet
-GC = ((102.0, 97.9), (100.0, 97.5), (100.55, 95.5))                # the brick return and the glazed corner of the east wing
-WR = [(100.55, 92.35 - 3.18 * i) for i in range(6)]; WV = [(101.0, 93.8)] + [(101.0, a - 1.79) for _, a in WR[:5]] + [(101.0, 75.0)]; SW = (100.92, 74.0)
+GC = ((102.0, 97.9), (100.0, 97.5), (100.5216, 95.5))                # the brick return and the glazed corner of the east wing
+WR = [(100.55, 92.35 - 3.18 * i) for i in range(6)]; WV = [(100.965, 93.8)] + [(101.0, a - 1.79) for _, a in WR[:5]] + [(101.0, 75.0)]; SW = (100.92, 74.0)
 ER = [(111.3 + max(0, i - 4) * .684, 75.95 + 3.21 * i) for i in range(10)]; NE = (115.4, 108.4)
 EV = [(p[0] + .487 * (q[0] - p[0]) - .47, p[1] + .487 * (q[1] - p[1]) + .05) for p, q in zip(ER, ER[1:])] + [(114.58, 105.95)]
 TIP, S1, SE = (112.1, 73.0), (111.0, 74.6), (110.88, 74.0)
@@ -148,14 +151,14 @@ def ryall():
     low_n = [x for i in range(9) for x in (court(RIDGE[i]), court(RIDGE[i] + 1.56, -.47))] + [J]
     top_w = [GC[0], GC[1], WV[0]] + [x for i in range(6) for x in (WR[i], WV[i + 1])] + [SW]
     upper = Polygon([A, J] + top_w + [(105.1, 74.0), (105.1, 75.0), (105.8, 75.0), (105.8, 73.35), (107.35, 73.8), TIP, S1] + east + [C2, (108.8, 107.0), (107.2, 107.0), C3, NW, W1, W2, W3])
-    lower = Polygon([PROW] + low_n + top_w + [SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.6, 112.85)])
-    first = Polygon([PROW] + low_n + list(GC) + WR + [WV[6], SW, SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.6, 112.85)])
+    lower = Polygon([PROW] + low_n + top_w + [SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.64, 112.85)])
+    first = Polygon([PROW] + low_n + list(GC) + WR + [WV[6], SW, SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.64, 112.85)])
     for ring in (upper, lower, first):
         q = list(ring.exterior.coords)[:-1]; q = q if ring.exterior.is_ccw else q[::-1]
         for x, y, z in zip(q[-1:] + q[:-1], q, q[1:] + q[:1]):
             h = math.atan2(z[1] - y[1], z[0] - y[0]) - math.atan2(y[1] - x[1], y[0] - x[0]); h = (h + math.pi) % (2 * math.pi) - math.pi             # how far the outline turns left there
             if h > .02: MITRE[y] = max(MITRE.get(y, 0), math.tan(h / 2))
-    TIMB, PLASTER, FLOOR, CONC, LAMP, PANE = k.p('#c08850'), k.p('#d9d4c8'), k.p('#6f6c68'), k.p('#9c9a96'), k.p('#ffe2b0', LIT), k.p('#9fb4b4', CLEAR)
+    TIMB, PLASTER, FLOOR, CONC, LAMP, PANE = k.p((120, 56, 20), LIT), k.p((150, 126, 92), LIT), k.p((58, 48, 38), LIT), k.p((92, 80, 64), LIT), k.p('#ffe2b0', LIT), k.p('#9fb4b4', CLEAR)
     inside = lambda P, d: P.buffer(-d, join_style='mitre')
     for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .25), z0 + .02, z1 - (.06 if P is not upper else 0))
     F.extrude(SOFF, first, Z0 - .03, Z0)
@@ -203,8 +206,8 @@ def ryall():
     run(NW, W1, Z0, Z2, dn, [('m', .57), ('s', .08), ('m', 3.47), ('s', .08), ('m', 9)])
     run(NW, W1, Z2, Z3, (), [('m', 1.18), ('s', .08), ('m', 1.16), ('s', .08), ('m', 2.72), ('s', .1), ('b', 9)]); run(NW, W1, Z3, ZP, (), [('m', 1.22), ('s', .08), ('m', 3.36), ('s', .08), ('m', .48), ('s', .1), ('b', 9)])
     run(W1, W2, Z2, ZP, (), [('b', 9)]); run(W1, W2b, Z0, Z2, (), [('b', 9)]); run(W2, W3, Z2, ZP, up, [('l', 9)]); run(W3, A, Z2, ZP, (), [('b', 9)])
-    run(W2b, (73.6, 112.85), Z0, Z2, dn, [('l', 9)]); run((73.6, 112.85), PROW, Z0, Z2, dn, [('g', 2.15), ('g', 9)])
-    h_ = court(0, -.03); v = np.array([k.P(b, a, Z2) for b, a in (W3, (73.6, 112.85), PROW, court(RIDGE[0], -.03), h_)] + [k.P(*h_, Z2 + .28)])
+    run(W2b, (73.64, 112.85), Z0, Z2, dn, [('l', 9)]); run((73.64, 112.85), PROW, Z0, Z2, dn, [('g', 2.15), ('g', 9)])
+    h_ = court(0, .016); v = np.array([k.P(b, a, Z2) for b, a in (W3, (73.64, 112.85), PROW, court(RIDGE[0], .016), h_)] + [k.P(*h_, Z2 + .28)])
     PALE.add(v, wind_outward(v, np.array([(0, 1, 5), (1, 2, 5), (2, 3, 5), (4, 1, 0), (4, 2, 1), (4, 3, 2), (3, 4, 5), (4, 0, 5)])))
 
     # ---- the roofs: a white deck and a grey one, a pale capping, panels in rows, and a louvred screen round the plant
@@ -280,10 +283,10 @@ def ryall():
     # ---- the junior common room: a steel and glass pavilion of two floors, its blades standing in pairs, half its upper floor open to the trees
     # Glass, slab edges, balustrades and the tips of the blades share one plane; only the roof's fascia is set back behind it.
     Q = [(91.5, 73.0), (91.5, 66.9), (96.7, 68.3), (103.8, 68.2), (109.1, 64.1), (112.1, 67.6), (111.3, 73.1)]; P = Polygon(Q); S1f, S2, ROOF = 47.45, 50.9, 51.6; DKR, CL = k.c('#6a7076'), PANE
-    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), GROUND, LOW); F.extrude(k.p('#9a6a3e'), inside(room, .2), S1f, S1f + .04)
+    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), GROUND, LOW); F.extrude(k.p((84, 42, 18), LIT), inside(room, .2), S1f, S1f + .04)
     F.extrude(TIMB, inside(P, .9), S1f - .32, S1f - .1); F.extrude(TIMB, inside(room, .9), S2 - .32, S2 - .06)                              # timber ceilings, held back from the glass by a dark margin
     F.block(PLASTER, (96.6, 105.6, 71.15, 71.35), LOW, S1f - .1); F.block(PLASTER, (92.5, 92.75, 68.6, 71.5), S1f + .04, S2 - .06); F.block(TIMB, (92.6, 94.6, 69.3, 71.4), LOW, S1f - .1); F.block(TIMB, (105.6, 106.8, 71.1, 71.4), LOW, S1f - .1)
-    X = F.wall(99.6, 71.1, 'S'); X.relief(STEEL, Polygon([(0, LOW), (.5, LOW), (4.9, S1f - .1), (4.4, S1f - .1)]), .1, 0); X.relief(STEEL, Polygon([(0, LOW), (.5, LOW), (4.9, S1f - .1), (4.4, S1f - .1)]), 1.1, 1.0); F.block(TIMB, (99.0, 104.4, 69.9, 71.1), LOW, LOW + .3)      # the stair along the back wall, on a timber step
+    X = F.wall(99.6, 71.1, 'S'); X.relief(STEEL, Polygon([(0, LOW), (.5, LOW), (4.9, S1f - .1), (4.4, S1f - .1)]), .1, 0); F.block(TIMB, (99.0, 104.4, 69.9, 71.1), LOW, LOW + .3)      # the stair along the back wall, on a timber step
     for b, a in ((94.6, 70.0), (97.6, 70.0), (100.6, 69.8), (103.4, 69.8), (106.0, 69.4), (108.4, 68.2), (109.4, 70.6)):
         F.block(LAMP, (b - .07, b + .07, a - .07, a + .07), S1f - .34, S1f - .32); F.block(LAMP, (b - .07, b + .07, a - .07, a + .07), S2 - .34, S2 - .32)
     for b, a in ((93.0, 67.9), (97.0, 69.0), (100.4, 69.0), (103.8, 69.0), (93.0, 72.2), (97.0, 72.2), (100.9, 72.2), (104.6, 72.2)): k.turned(STEEL, b, a, [(.1, LOW), (.1, S2 - .06)], 10)
