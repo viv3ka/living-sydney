@@ -47,14 +47,16 @@ class Yard(Kit):
             for j in range(rows): x, y = u0 + f + i * (w + f), z0 + f + j * (v + f); h = h.difference(rect(x, y, x + w, y + v))
         W.relief(m, h, d + .04, d - .08); W.box(glass or s.gl, u0 + .02, u1 - .02, z0 + .02, z1 - .02, d - .06, d)
     def door(s, W, u0, u1, z0, z1, m=None, d=-.12): W.box(s.white, u0, u0 + .08, z0, z1, d - .08, d + .04); W.box(s.white, u1 - .08, u1, z0, z1, d - .08, d + .04); W.box(s.white, u0 + .08, u1 - .08, z1 - .08, z1, d - .08, d + .04); W.box(m or s.wood, u0 + .08, u1 - .08, z0, z1 - .08, d - .06, d)
-    def walls(s, m, q, z0, z1, holes={}, t=.35, F=None):
+    def walls(s, m, q, z0, z1, holes={}, t=.35, F=None, inner=None):
         """Four solid walls round (b0, b1, a0, a1), with holes {side: [(u0, u1, w0, w1)]}, u from the middle of the side; returns the sides' walls."""
         b0, b1, a0, a1 = q; out = {}
         for side, W, h in (F or s.F).faces(q):
             e = h if side in 'NS' else h - t; p = rect(-e, z0, e, z1)
             for x0, x1, w0, w1 in holes.get(side, []): p = p.difference(rect(x0, w0, x1, w1))
             W.relief(m, p, 0, -t); out[side] = W
+        if t > .2: s.core(m, q, z0, inner or z1, t, F)
         return out
+    def core(s, m, q, z0, z1, t, F=None): (F or s.F).block(m, q, z0, z1 - .06, -t - .04)                          # a plain solid inside the walls: from far off, where lod.py drops or bends them, it is the building
     def caps(s, m, pts, r=.09):
         """Cappings along a roof's hips and ridge: pairs of points (b, a, z) in the frame F given with them."""
         for F, p, q in pts: P = lambda x: F.O + F.B * x[0] + F.A * x[1] + np.array([0, 0, x[2] + .02]); m.beam(P(p), P(q), np.array([0, 0, 1.]), r * 2, r)
@@ -86,7 +88,7 @@ def laundry(k, longer=False):
     k.stack(k.brick, k.stone, 93.65, 85.28, .32, 48.8, 50.95); k.stack(k.red if longer else k.pale, k.stone, 95.5, 93.5, .33, 47.9, 51.2)
     F.block(k.white, (97.5, 97.58, 89.56, 89.64), 43.9, 47.45)
     if longer:
-        q = (89.6, 98.0, 99.55, 104.0); W = k.walls(k.brick, q, FOOT, 47.05, {'N': [(2.6, 3.5, 44.0, 46.3), (.9, 1.9, 45.0, 46.3)], 'S': [(-4, 4, FOOT - 1, 46.8)], 'E': [(-1.5, -.7, 44.9, 46.5), (.5, 1.4, 44.1, 46.5)]}); F.block(k.pale, (89.95, 97.65, 99.9, 103.65), 46.7, 46.85); F.block(k.stone, (89.6, 98.0, 103.7, 104.0), 47.05, 47.12)
+        q = (89.6, 98.0, 99.55, 104.0); W = k.walls(k.brick, q, FOOT, 47.05, {'N': [(2.6, 3.5, 44.0, 46.3), (.9, 1.9, 45.0, 46.3)], 'S': [(-4, 4, FOOT - 1, 46.8)], 'E': [(-1.5, -.7, 44.9, 46.5), (.5, 1.4, 44.1, 46.5)]}, inner=46.7); F.block(k.pale, (89.95, 97.65, 99.9, 103.65), 46.7, 46.85); F.block(k.stone, (89.6, 98.0, 103.7, 104.0), 47.05, 47.12)
         k.door(W['N'], 2.6, 3.5, 44.0, 46.3); W['N'].box(k.brick, 2.6, 3.5, FOOT, 44.0, -.35, 0); k.light(W['N'], .9, 1.9, 45.0, 46.3, 2, 1); k.light(W['E'], -1.5, -.7, 44.9, 46.5, 1, 2); k.door(W['E'], .5, 1.4, 44.1, 46.5); W['E'].box(k.brick, .5, 1.4, FOOT, 44.1, -.35, 0)
 
 
@@ -96,7 +98,7 @@ def vatican(k, late=False):
     line = [(b0 + h, a0 + h), (b1 - h, a0 + h), (b1 - h, a1 - h), (b0 + h, a1 - h), (b0 + h, a0 + h)]; mid = (a1 - a0) / 2 - h
     north = [(110.4, 2), (106.9, 2), (98.6, 2), (95.0, 2)]; cut = [(n(b) - .85, n(b) + .85, 44.95, 46.35) for b, _ in north] + [(n(104.6) - .5, n(104.6) + .5, 44.3, 46.45), (n(102.65) - .57, n(102.65) + .57, 45.15, 46.6)]
     laid(k, stones(k), line, t, 43.6, 47.4, seed=25, holes={2: cut, 1: [(2.43, 2.78, 47.8, 48.5)]}, gables={1: (mid, 1.74), 3: (mid, 1.74)})
-    W = F.wall(b1 - h, a1, 'N')
+    k.core(stones(k)[0][0], (b0, b1, a0, a1), 43.6, 47.4, t); W = F.wall(b1 - h, a1, 'N')
     for b, m in north: k.light(W, n(b) - .85, n(b) + .85, 44.95, 46.35, 2, 2, k.pale, d=-.16); W.box(k.stones_lintel, n(b) - 1.05, n(b) + 1.05, 46.35, 46.6, -t + .04, .045); W.box(k.stones_lintel, n(b) - .95, n(b) + .95, 44.82, 44.95, -t + .04, .07)
     k.light(W, n(102.65) - .57, n(102.65) + .57, 45.15, 46.6, 4, 3, k.white, d=-.14, f=.045); W.box(k.stones_lintel, n(102.65) - .75, n(102.65) + .75, 46.6, 46.82, -t + .04, .045); W.box(k.stones_lintel, n(102.65) - .67, n(102.65) + .67, 45.02, 45.15, -t + .04, .07)
     k.door(W, n(104.6) - .5, n(104.6) + .5, 44.3, 46.45, d=-.2); W.box(k.stones_lintel, n(104.6) - .7, n(104.6) + .7, 46.45, 46.7, -t + .04, .045); W.box(k.stones_lintel, n(104.6) - .6, n(104.6) + .6, 44.1, 44.3, -t, .3)
@@ -118,6 +120,7 @@ def dorothy(k, painted=False):
     hE = [(a - h, b - h, 49.3, 50.9) for a, b in upE] + [(a - h, b - h, c, d) for a, b, c, d, _ in loE]; L = Aa - 2 * h; w = lambda u: L + h - u                # the west wall reads from its north end
     hW = [(w(b), w(a), 49.3, 50.9) for a, b, _ in upW] + [(w(b), w(a), 45.65, 47.3) for a, b, _ in loW] + [(w(8.1), w(5.0), 44.0, 46.9)]; hS = [(3.97 - h, 4.43 - h, 49.3, 50.9), (3.97 - h, 4.43 - h, 45.65, 47.25)]
     c = [(o + h, o + h), (B - o - h, o + h), (B - o - h, A - o - h), (o + h, A - o - h), (o + h, o + h)]; laid(k, tint, c, t, z0 - .9, top, seed=37, courses=(.28, .42), lengths=(.45, .95), rough=0, rake=1 / 64, holes={0: hS, 1: hE, 3: hW}, F=D)
+    for q_ in ((o + 1.6, B - o - t, o + t, A - o - t), (o + t, o + 1.6, o + t, o + 4.7), (o + t, o + 1.6, o + 8.5, A - o - t)): k.core(tint[0][0], q_, z0 - .9, top, 0, D)
     E, S, W = D.wall(B - o, o + h, 'E'), D.wall(o + h, o, 'S'), D.wall(o, A - o - h, 'W')
     def pane(X, a, b, c, d, n): k.light(X, a, b, c, d, n, 1, fr, d=-.1); X.relief(fr, rect(a - .12, c - .12, b + .12, d + .12).difference(rect(a, c, b, d)), .025, -.05)
     for (a, b, c_, d), n in zip(hE, [2] * 6 + [x[4] for x in loE]): pane(E, a, b, c_, d, n)
@@ -137,7 +140,8 @@ def dorothy(k, painted=False):
     m, r, e = B / 2, 55.35, 51.28; kk = (r - e) / m; g0, g1 = 4.3, 13.5; gz = e + 4.3 * kk; gw = (r - gz) / kk; P = lambda b, a, z: D.O + D.B * b + D.A * a + np.array([0, 0, z])
     v = np.array([P(0, 0, e), P(B, 0, e), P(B, A, e), P(0, A, e), P(m - gw, g0, gz), P(m + gw, g0, gz), P(m, g0, r), P(m + gw, A - g0, gz), P(m - gw, A - g0, gz), P(m, A - g0, r)])
     k.tile.add(v, wind_outward(v, np.array([(0, 2, 1), (0, 3, 2), (0, 1, 5), (0, 5, 4), (4, 5, 6), (1, 2, 7), (1, 7, 5), (5, 7, 9), (5, 9, 6), (2, 3, 8), (2, 8, 7), (7, 8, 9), (3, 0, 4), (3, 4, 8), (8, 4, 6), (8, 6, 9)])))
-    D.block(k.white if painted else k.pale, (0, B, 0, A), e - .12, e - .005); k.caps(k.pale, [(D, (0, 0, e), (m - gw, g0, gz)), (D, (B, 0, e), (m + gw, g0, gz)), (D, (B, A, e), (m + gw, A - g0, gz)), (D, (0, A, e), (m - gw, A - g0, gz)), (D, (m, g0 - .2, r), (m, A - g0 + .2, r)), (D, (m - gw - .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m + gw + .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m - gw - .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r)), (D, (m + gw + .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r))], .07)
+    D.block(k.tile, (.1, B - .1, .1, A - .1), e - .12, e - .005); D.frustum(k.tile, (.3, B - .3, .3, A - .3), (m - .1, m + .1, g0 + .9, A - g0 - .9), e, r - .4)
+    for q_ in ((0, B, 0, .1), (0, B, A - .1, A), (0, .1, .1, A - .1), (B - .1, B, .1, A - .1)): D.block(k.white if painted else k.pale, q_, e - .12, e - .005); k.caps(k.pale, [(D, (0, 0, e), (m - gw, g0, gz)), (D, (B, 0, e), (m + gw, g0, gz)), (D, (B, A, e), (m + gw, A - g0, gz)), (D, (0, A, e), (m - gw, A - g0, gz)), (D, (m, g0 - .2, r), (m, A - g0 + .2, r)), (D, (m - gw - .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m + gw + .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m - gw - .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r)), (D, (m + gw + .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r))], .07)
     for b, a, z, l, w_ in ((10.2, 6.65, 51.5, 1.35, .05), (10.2, 8.7, 51.5, 1.2, .07), (10.15, 11.2, 51.5, .7, .04), (8.03, 6.7, 53.2, .35, .03), (6.82, 8.84, 54.1, .35, .03)): D.plan(k.pale, [(b + w_ * x, a + w_ * y) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], z - .1, z + l)
 
 
@@ -146,6 +150,7 @@ def moorhouse(k):
     F = k.F; q = (104.1, 113.3, 76.7, 90.4); t = .35; h = t / 2; cream = [k.c(x, .1) for x in ('#d8cda9', '#d7cca7', '#d9cfac')], k.c('#d2c7a2', .1); b0, b1, a0, a1 = q; L = a1 - a0 - t; up = [L * (i + .5) / 6 for i in range(6)]
     hW = [(u - .35, u + .35, 48.0, 49.5) for u in up] + [(u - .35, u + .35, 44.9, 46.5) for u in up[::2] + up[5:]]; n = lambda b: b1 - h - b; hN = [(n(105.9) - .33, n(105.9) + .33, 48.0, 49.5), (n(105.9) - .33, n(105.9) + .33, 44.9, 46.5)]
     laid(k, cream, [(b0 + h, a0 + h), (b1 - h, a0 + h), (b1 - h, a1 - h), (b0 + h, a1 - h), (b0 + h, a0 + h)], t, 43.0, 49.9, seed=81, courses=(.3, .4), lengths=(.5, .95), rough=0, rake=1 / 64, holes={2: hN, 3: hW})
+    k.core(cream[0][0], q, 43.0, 49.9, t)
     for W, hs in ((F.wall(b0, a1 - h, 'W'), hW), (F.wall(b1 - h, a1, 'N'), hN)):
         for x in hs: k.light(W, *x, 1, 1, k.white); W.relief(k.white, rect(x[0] - .12, x[2] - .12, x[1] + .12, x[3] + .12).difference(rect(*[x[i] for i in (0, 2, 1, 3)])), .025, -.05)
     E, T = (103.6, 113.8, 76.2, 90.9), (107.0, 110.3, 79.6, 87.5); m = k.c('#9ba09f'); F.block(k.white, E, 49.9, 50.0); F.frustum(m, E, T, 50.0, 52.05)
