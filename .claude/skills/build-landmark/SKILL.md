@@ -108,7 +108,7 @@ The toolkit (read `cities/painted.py` and `cities/classical.py` once, they are s
 
 - `Paint(seen=1.3)`: `p('#hex')` is a mesh for that colour, floodlit at night; `p(c, DARK)` stands in the dark (roofs, lane walls),
   `p(c, LIT)` is lit itself (clock faces, signs, bulbs), `p(c, GLASS)` is window glass with lamplight behind at night, `p(c, CLEAR)` is glass you see through (a thin
-  closed box, with something modelled behind it), `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
+  closed box, with something modelled behind it), `p(c, ROUGH)` is rough-hewn stone, whose faces break the light by day, `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
   light at night (the Arts Centre). Import them by name from painted.py: their numbers have moved before. Give colours as
   photographs show them; `seen` converts them. The preview shows paint darker and more saturated than the app does, so judge colour
   in the app.

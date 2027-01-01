@@ -8,13 +8,14 @@ const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
-  if(uFine>.5&&vA.w>14.5&&vA.w<21.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  if(uFine>.5&&vA.w>14.5&&vA.w<22.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + GLASS_FRAG + /* glsl */ `
 #define FACES 20.371832715762604
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala;
+float hewn(vec2 p,vec2 x,vec2 y){return textureGrad(uNoise,p*.21,x*.21,y*.21).r*.5+textureGrad(uNoise,p*.63+.37,x*.63,y*.63).r*.32+textureGrad(uNoise,p*1.9+.71,x*1.9,y*1.9).r*.18;}
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -29,13 +30,16 @@ void main(){
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
   // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
-  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only. It is drawn here and leaves: nothing below is touched,
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
-  if(vA.w>14.5&&vA.w<21.5){
-    bool beam=vA.w>19.5, stone=vA.w>20.5, pane=vA.w>17.5&&!beam; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
+  if(vA.w>14.5&&vA.w<22.5){
+    bool rough=vA.w>21.5, beam=vA.w>19.5&&!rough, stone=vA.w>20.5&&!rough, pane=vA.w>17.5&&!beam&&!rough; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
     if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
+    if(rough){ vec3 ra=abs(N), rT=ra.y>.7||ra.z>ra.x?vec3(1.,0.,0.):vec3(0.,0.,1.), rU=ra.y>.7?vec3(0.,0.,1.):vec3(0.,1.,0.), px3=dFdx(vP), py3=dFdy(vP); vec2 rq=vec2(dot(vP,rT),dot(vP,rU)), rx=vec2(dot(px3,rT),dot(px3,rU)), ry=vec2(dot(py3,rT),dot(py3,rU)); float rp=max(length(rx),length(ry)); if(rp<.09&&uRefl<.5){   // the face of a hewn stone: light tilted by a surface of breaks 10 to 30 cm across, until they are a pixel or two
+      float e=.01, h0=hewn(rq,rx,ry), near=1.-smoothstep(.04,.09,rp), sun=max(dot(N,uSunDir),0.); vec2 g=vec2(hewn(rq+vec2(e,0.),rx,ry)-h0,hewn(rq+vec2(0.,e),rx,ry)-h0)/e*mix(.045,.11,smoothstep(.15,.7,sun))*near; g*=min(1.,1.1/max(length(g),1e-4));   // softer where the sun rakes the wall, or its breaks go black
+      vec3 B=normalize(N-rT*g.x-rU*g.y); N=normalize(B-uSunDir*max(dot(B,uSunDir)-sun*1.6,0.)); own*=1.+(.4*h0-.2)*near; } }   // and a wall turned from the sun catches none of it
     vec3 pc=lit(own,N,vW,1.)*(pane?1.:mix(1.,beam?.15:.8,uLamps))+pe*1.15;
     // 18 is a window: the sky in its glass by day; at night a lamp behind most panes, each pane its own
     if(pane){ vec3 R=reflect(-V,N); float fr=.08+.8*pow(1.-max(dot(N,V),0.),4.); pc=mix(pc,sky(vec3(R.x,max(R.y,.02),R.z)),fr*.6*(1.-uPlain));
@@ -173,7 +177,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<21.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<22.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */

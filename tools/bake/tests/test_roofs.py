@@ -110,7 +110,7 @@ class Names(unittest.TestCase):
         import re
         from cities import painted
         b = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake.py'), encoding='utf-8').read(); t = int(re.search(r'^OPEN_ROOF = (\d+)', b, re.M)[1])
-        s.assertNotIn(t, (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH)); s.assertFalse(10 <= t <= 14)
+        s.assertNotIn(t, (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH, painted.ROUGH)); s.assertFalse(10 <= t <= 14)
 
 
 if __name__ == '__main__':
