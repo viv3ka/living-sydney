@@ -1,10 +1,10 @@
 """The Horsfall Chapel, Trinity College (Alexander North of North & Williams; won in competition in 1909-11, given by John Horsfall in 1913, begun
-1914, consecrated 1917; north rooms 1950s; west window, turrets and fleche repaired 1982-83): red brick and sandstone, sheer and eight-sided.
+1914, consecrated 1917; north rooms 1958; west window, turrets and fleche repaired 1982-83): red brick and sandstone, sheer and eight-sided.
 
   West: two turrets with gableted buttresses, battlements and blunt stone spirelets; between them eight rings of moulded brick sink to a window of
     five lights under ogee heads and a cusped wheel, over four small lights and a stone porch; eight short columns under cusped heads in the gable.
   Sides: six bays of eleven feet, one tall light in each with a buttress between, then a second pair of turrets and a narrower, higher-eaved
-    chancel of two bays. South, a gabled doorway fills the third bay. North, the vestry wing stands there, with low rooms of the 1950s about it.
+    chancel of two bays. South, a gabled doorway fills the third bay. North, the vestry wing stands there, with the low rooms of 1958 about it.
   East: three stepped lancets between two piers with blunt spirelets; slimmer turrets, all stone above the eaves, with gabled fins.
   The fleche: a battered stone lantern on diagonal buttresses, three lights a side, an open parapet, twelve small pinnacles and four crocketed, and a copper spire.
 
@@ -14,8 +14,8 @@ Sources, and what each gave
   North & Williams' drawings, stamped by the Public Health Department on 30 June 1914 (south and east elevations, three sections; Trinity College Archives
     AT 002113, on the college's page "The Chapel", trinity-college.shorthandstories.com/the-chapel): every bay, light, buttress, set-off and
     stage of the fleche. Their scale was fixed by the cloud, and where both reach they agree within about 0.1 m: it was built as drawn.
-  Photographs on that page, looked at and not copied: MM 000199, 000200, 000201, 000204 and 002672 (1930s: the north, north-west, south-west), 005689
-    (1982-83, from the north-east), 005604 (down on the spirelets), 005630 (the front's foot), and the cover of Andronas's condition survey of 2019 (the
+  Photographs on that page, looked at and not copied: MM 000199, 000200, 000201, 000204 (about 1957) and 002672 (1948): the north, north-west and south-west; 005689
+    (1982-83, from the north-east); 005604 (down on the spirelets), 005630 (the front's foot), and the cover of Andronas's condition survey of 2019 (the
     north). They gave what was built otherwise than drawn: stones instead of brick hoods round the side lights, and the wing's gable and lancets.
   The west front was read off "Parkville - University of Melbourne (Trinity College Chapel)" (Wikimedia Commons) through a camera solved from the
     surveyed turrets, to about 0.05 m in its own plane; detail from "Trinity College Chapel Entrance ... (4598337617)", "Trinity College
@@ -42,7 +42,7 @@ from shapely.geometry import Polygon, box as rect
 from cities.painted import DARK, GLASS
 from cities.melbourne_cathedral import pointed
 from cities.melbourne_forum import loft
-from cities.trinity.kit import Kit, RED, LEAD, COPPER
+from cities.trinity.kit import Kit, LEAD, COPPER
 from cities.trinity.chapel_parts import arched, ashlar, boss, coursed, eased, gablet_buttress, light, orders, panels, parapet, pier, post, scroll, spurs, strokes, trefoil
 
 TOP, PLOT, MOST = 71.5, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
@@ -61,9 +61,9 @@ DOOR, DOORHOOD = [(.84, 42.95), (.82, 43.3), (.72, 43.62), (.5, 43.92), (.25, 44
 
 class Chapel(Kit):
     def __init__(s, year=2027):
-        super().__init__(); s.year, c = year, s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c(RED), c('#8a3a2e'), c('#c1ac84'), c('#a5906a'), c('#5a4c42'), c('#bf5638'), c(COPPER), c(LEAD), c('#9a9a98')
+        super().__init__(); s.year, c = year, s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c('#a84f39'), c('#8a3f2e'), c('#c1ac84'), c('#a5906a'), c('#4d4137'), c('#bf5638'), c(COPPER), c(LEAD), c('#9a9a98')
         s.slope, s.mix, s.cope = c('#6e3c33'), (c('#c1ac84'), c('#ad9a76'), c('#cbb78f')), c('#a59a84'); s.slab, s.cut, s.bluestone = c('#5d5850'), c('#47433d'), c('#7f8994'); s.verdigris, s.streak = c('#8fb596'), c('#5b6c5d')
-        s.pane, s.quarry, s.leaf, s.joint, s.void = s.p('#3b4f4b', GLASS), s.p('#2f5a44', GLASS), s.p('#23272c', DARK), c('#85765a'), s.p('#191a1c', DARK)
+        s.pane, s.quarry, s.leaf, s.joint, s.void = s.p('#3b4f4b', GLASS), s.p('#375549', GLASS), s.p('#23272c', DARK), c('#85765a'), s.p('#191a1c', DARK)
     def face(s, side, out, b=0.0): return s.F.wall(b, C + out, 'N') if side == 'N' else s.F.wall(b, C - out, 'S')
     def steps(s, W, m, u0, u1, n, lo, hi, d0, going):
         """A flight of n steps up to a door, as one solid."""
@@ -176,9 +176,9 @@ class Chapel(Kit):
         N, E, e = s.face(k, NAVE), s.face(k, CHANCEL), -1 if k == 'N' else 1; U = lambda b: e * b; mid = [FRONT + (i + .5) * BAY for i in range(6)]; W0, W1 = sorted((U(-17.3), U(MIDDLE))); E0, E1 = sorted((U(MIDDLE), U(EAST)))
         foot = {i: (44.87 if i != 2 else 45.75) for i in range(6) if not (k == 'N' and i == 2)}; wall = rect(W0, G, W1, 51.1); span = {4.37: 0, 6.94: 0}; HW, CW = .47, .33
         for i, z in foot.items(): wall = wall.difference(pointed(U(mid[i]), z, 49.72, HW, 6))
-        panels(N, s.brick, wall, [U(FRONT + i * BAY) for i in range(1, 6)], (44.87, 48.9), 0, -.5); choir = rect(E0, G, E1, 52.25)
+        panels(N, s.brick, wall, [U(FRONT + i * BAY) for i in range(1, 6)] + [U(mid[i]) + q for i in foot for q in (-.55, .55)], (44.87, 48.9, 49.78), 0, -.5); choir = rect(E0, G, E1, 52.25)
         for b in span: choir = choir.difference(pointed(U(b), 45.95, 50.35, CW, 6))
-        panels(E, s.brick, choir, (U(5.655),), (45.95, 49.77), 0, -.5)
+        panels(E, s.brick, choir, (U(5.655),) + tuple(U(b) + q for b in span for q in (-.41, .41)), (45.95, 49.77, 50.4), 0, -.5)
         for W, u0, u1 in ((N, W0, W1), (E, E0, E1)): W.moved(turn=90).relief(s.stone, Polygon([(-.1, G), (.08, G), (.08, PLINTH - .06), (.01, PLINTH), (-.1, PLINTH)]), -u0, -u1)
         for i, z in foot.items(): light(s.at(N, U(mid[i])), s.stone, s.pane, z, 49.72, HW, 45.97 if i != 2 else None, BAY / 2 - .34, (.8, .62))
         if k == 'N': [s.at(N, U(mid[i]) + .5).box(s.void, -.09, .09, 42.3, 42.45, -.1, .012) for i in (0, 1)]                                                                         # air bricks
@@ -204,7 +204,7 @@ class Chapel(Kit):
         W = s.F.wall(9.68, C, 'E'); lights = ((0, 53.3, .53), (-2.07, 52.1, .47), (2.07, 52.1, .47)); wall = Polygon([(-3.3, G), (3.3, G), (3.3, 54.1), (0, 58.05), (-3.3, 54.1)])
         rake = lambda z: (58.15 - z) * 2.9 / 3.5; course = lambda z0, z1: Polygon([(-rake(z0), z0), (rake(z0), z0), (rake(z1), z1), (-rake(z1), z1)])
         for u, t, h in lights: wall = wall.difference(pointed(u, 45.85, t, h, 6))
-        panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-1.07, 1.07), (45.85, 51.28, 54.0), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
+        panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-2.7, -1.44, -.66, .66, 1.44, 2.7), (45.85, 51.28, 52.25, 53.5, 54.9), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
         for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17, ogee=False); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
         W.relief(s.deep, pointed(0, 55.85, 56.75, .44, 5).difference(pointed(0, 50, 56.4, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.78, .08, .09, .16) for e in (-1, 1)]
         for z0, z1, c in ((54.62, 55.0, 0), (55.55, 55.95, .24), (56.25, 56.58, .5)): W.relief(s.stone, (course(z0, z1).difference(rect(-c, 50, c, 60)) if c else course(z0, z1)), .035, -.1)
@@ -240,7 +240,7 @@ class Chapel(Kit):
         wall = rect(-b1, G, -b0, 44.6).difference(rect(-WING[1], G - 1, -WING[0], 50))
         for b in arches: wall = wall.difference(shift(big, -b))
         for b in small: wall = wall.difference(shift(tiny, -b))
-        panels(N, s.brick, wall, (-4.8, -2.15, 1.24, 4.59), (42.1, 42.75), 0, -.4); s.F.block(s.brick, (b0 + .42, b1 - 1.3, C + CHANCEL - .2, a1 - .42), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
+        panels(N, s.brick, wall, (-4.8, -2.15, 1.24, 4.59) + tuple(q - b for b in arches for q in (-.76, .76)) + tuple(q - b for b in small for q in (-.38, .38)), (42.1, 42.75, 43.5), 0, -.4); s.F.block(s.brick, (b0 + .42, b1 - 1.3, C + CHANCEL - .2, a1 - .42), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
         def surround(X, q, h, z0, step=.36, w=.3):
             n = max(1, round((42.95 - z0) / step)); t = max(z for _, z in q.exterior.coords); r = [rect(-h - (w if i % 2 else .6 * w), z0 + i * step, h + (w if i % 2 else .6 * w), z0 + (i + 1) * step) for i in range(n)]; top = z0 + n * step; o = arched(four(h + w, min(top, t - .45), t + w * 1.05), z0)
             for p in r: o = o.union(p)
@@ -255,8 +255,8 @@ class Chapel(Kit):
         E = s.F.wall(b1, -46.0, 'E'); ring = rect(-3.2, G, 3.22, 44.6)
         for q in ((.3, 1.62), (2.24, 3.24), (-3.0, -2.11), (-1.3, -.94)): E.box(s.stone, *q, G, 41.05, -.3, .08)
         for u, h in ((-1.71, .36), (-.38, .54)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
-        panels(E, s.brick, ring.difference(shift(tiny, 1.93)), (.8,), (42.1, 43.08), 0, -.4); E.box(s.leaf, -2.1, -1.32, G, 43.35, -.32, -.2); E.box(s.pane, -2.0, -1.42, 42.85, 43.25, -.2, -.17); E.box(s.void, -.95, .2, G, 43.35, -1.25, -1.15); [E.box(s.brick, u, u + .1, G, 43.4, -1.25, -.39) for u in (-1.02, .16)]; [E.box(s.grey, u - .09, u + .09, 43.42, 43.6, -.05, .02) for u in (1.1, 2.75)]; surround(s.at(E, 1.93), tiny, .24, 41.9); E.box(s.pane, 1.6, 2.26, 42, 43.35, -.3, -.2); E.box(s.leaf, 1.66, 2.2, G, 41.78, -.1, .03)
-        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); panels(V, s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), (-1.0, 1.0), (42.55,), 0, -.4); surround(V, door, .52, 40.5, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
+        panels(E, s.brick, ring.difference(shift(tiny, 1.93)), (.8, 1.55, 2.31), (42.1, 43.08, 43.5), 0, -.4); E.box(s.leaf, -2.1, -1.32, G, 43.35, -.32, -.2); E.box(s.pane, -2.0, -1.42, 42.85, 43.25, -.2, -.17); E.box(s.void, -.95, .2, G, 43.35, -1.25, -1.15); [E.box(s.brick, u, u + .1, G, 43.4, -1.25, -.39) for u in (-1.02, .16)]; [E.box(s.grey, u - .09, u + .09, 43.42, 43.6, -.05, .02) for u in (1.1, 2.75)]; surround(s.at(E, 1.93), tiny, .24, 41.9); E.box(s.pane, 1.6, 2.26, 42, 43.35, -.3, -.2); E.box(s.leaf, 1.66, 2.2, G, 41.78, -.1, .03)
+        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); panels(V, s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), (-.72, .72), (42.55, 43.25), 0, -.4); surround(V, door, .52, 40.5, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
         for z0, z1, o in ((44.2, 44.28, .05), (44.56, 44.74, .08)):                                                                                                                  # the string and the coping, right round
             for q in ((b0 - o, WING[0] - .02, a1 - .34, a1 + o), (WING[1] + .02, b1 + o, a1 - .34, a1 + o), (b0 - o, b0 + .34, C + NAVE + .5, a1 - .33), (b1 - .34, b1 + o, C + CHANCEL + .3, a1 - .33)): s.F.block(s.cope if z0 > 44.5 else s.stone, q, z0, z1)
         for q in ((b0 - .08, WING[0] - .4, a1 - .3, a1 + .08), (WING[1] + .4, b1 + .08, a1 - .3, a1 + .08)):
