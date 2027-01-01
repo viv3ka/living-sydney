@@ -23,17 +23,34 @@ def disc(u, w, r, n=12): t = (np.arange(n) + .5) * 2 * np.pi / n; return Polygon
 
 
 def face(W, outline, wall, opens=(), inlays=()):
-    """A wall on W: `outline` less its openings and its inlays. opens: outlines cut right through. inlays: (paint, outline), each let in flush, less any opening and any inlay before it. Every
-    piece is drawn in by a millimetre and a half, so that none meets itself or a neighbour at a single point."""
-    cut = [q.buffer(0) for q in opens]; done = unary_union(cut) if cut else Polygon(); rest = outline
+    """A wall on W: `outline` less its openings and its inlays. opens: outlines cut right through. inlays: (paint, outline), each let in flush, less any opening and any inlay before it.
+    An inlay laps its hole by a hair, since the bake rounds the two apart. The wall round every shaped hole is a small panel of its own and the rest has square holes only: the app takes its
+    light from the rounded points, and the long thin triangles that would otherwise fan out from an arch each catch it differently."""
+    cut = [q.buffer(0) for q in opens]; done = unary_union(cut) if cut else Polygon()
     for m, q in inlays:
-        q = q.difference(done).buffer(-.0015, join_style='mitre').simplify(.002)
+        q = q.difference(done)
         for g in getattr(q, 'geoms', [q]):
-            if g.geom_type == 'Polygon' and g.area > .004: W.relief(m, g, .012, -REVEAL)
+            if g.geom_type == 'Polygon' and g.area > .004: _raise(W, m, g.buffer(.008, join_style='mitre').intersection(outline), .012)
         done = unary_union([done, q])
-    rest = rest.difference(done).buffer(-.0015, join_style='mitre').simplify(.002)
-    for g in getattr(rest, 'geoms', [rest]):
-        if g.geom_type == 'Polygon' and g.area > .01: W.relief(wall, g, 0, -REVEAL)
+    done = done.buffer(.0006, join_style='mitre').buffer(-.0006, join_style='mitre').simplify(.002); rest = outline.difference(done); boxes = []
+    for g in getattr(done, 'geoms', [done]):
+        if g.is_empty: continue
+        x0, y0, x1, y1 = g.bounds; square = abs(g.area - g.minimum_rotated_rectangle.area) < .002 and abs(g.area - (x1 - x0) * (y1 - y0)) < .002
+        if not square: boxes.append(rect(x0 - .1, y0 - .1, x1 + .1, y1 + .1))
+    while True:                                                                                    # panels that touch become one
+        u = unary_union(boxes) if boxes else Polygon(); new = [rect(*g.bounds) for g in getattr(u, 'geoms', [u]) if not g.is_empty]
+        if len(new) == len(boxes): break
+        boxes = new
+    for q in boxes: _raise(W, wall, rest.intersection(q), 0)
+    _raise(W, wall, rest.difference(unary_union(boxes)) if boxes else rest, 0)
+
+
+def _raise(W, m, q, d):
+    for g in getattr(q, 'geoms', [q]):
+        if g.geom_type != 'Polygon' or g.area < .004: continue
+        g = g.simplify(.002)
+        if any(a.distance(b) < .001 for i, a in enumerate(g.interiors) for b in [g.exterior, *list(g.interiors)[:i]]): g = g.buffer(-.0015, join_style='mitre')         # a hole that only touches
+        for h in getattr(g, 'geoms', [g]): W.relief(m, h, d, -REVEAL)
 
 
 def solid(k, m, top, drop):

@@ -8,7 +8,7 @@ Q = (69.35, 76.55, 82.1, 92.87); MID, RIDGE, SLOPE, G = 72.95, 52.5, .98, 42.6
 
 
 def sharwood(k):
-    F = k.F; brick, soft, pale, grey, slate, black = k.c('#8a5a4b'), k.c('#99594a'), k.c('#cdb88e'), k.c('#8b8778'), k.c('#7d6a5f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = k.c('#b8ad95')
+    F = k.F; brick, soft, pale, grey, slate, black = k.c('#7c5346'), k.c('#8a5345'), k.c('#c6b28a'), k.c('#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = k.c('#b8ad95')
     b0, b1, a0, a1 = Q; h = (b1 - b0) / 2; eave = RIDGE - SLOPE * h; core(k, k.dark, Q, G, 48.6); F.block(blue, Q, G, 43.68, .09)
     def pent(x, top, lo=G): return Polygon([(-x, lo), (x, lo), (x, top - SLOPE * x), (0, top), (-x, top - SLOPE * x)])
     def quoined(u, w0, w1, x, out, rise, course=.36):
@@ -30,7 +30,7 @@ def sharwood(k):
     F.block(k.c('#a7a49e'), (MID - .1, MID + .1, 82.5, 93.1), RIDGE - .07, RIDGE + .05)
     # ---- north: two windows and a loft door under brick arches, black bargeboards
     N = F.wall(MID, a1, 'N'); wins = (-1.45, 1.45)
-    face(N, pent(h, RIDGE - .2), k.c('#7c5044'), [cambered(u, 44.5, 47.8, .48, .42) for u in wins] + [cambered(0, 50.72, 51.9, .36, .36, 0)],
+    face(N, pent(h, RIDGE - .2), k.c('#6f493e'), [cambered(u, 44.5, 47.8, .48, .42) for u in wins] + [cambered(0, 50.72, 51.9, .36, .36, 0)],
          [(pale, Polygon([(u - .08, 47.84), (u + .08, 47.84), (u + .15, 48.17), (u - .15, 48.17)])) for u in wins] + [(soft, over(cambered(u, 44.5, 47.8, .48, .42), 47.38, .25)) for u in wins] + [(pale, rect(u - .8, 44.2, u + .8, 44.5)) for u in wins] + [(soft, over(cambered(0, 50.72, 51.9, .36, .36, 0), 51.54, .22)), (soft, rect(-.55, 50.58, .55, 50.72))])
     for u in wins: sash(k, N, u, 44.5, 47.1, .48, 45.85); N.box(k.c('#8a6a4c'), u - .5, u + .5, 47.1, 47.82, -.32, -.24); N.box(k.iron, u - .48, u + .48, 47.04, 47.16, -.3, -.17)
     N.box(black, -.38, .38, 50.7, 51.92, -.3, -.2); [N.box(k.iron, u - .02, u + .02, 50.72, 51.5, -.24, -.14) for u in (-.24, -.08, .08, .24)]

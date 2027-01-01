@@ -11,7 +11,7 @@ def pots(k, m, b, a, z, h=1.05): k.turned(m, b, a, [(.15, z), (.15, z + .12), (.
 
 def lower_kitchens(k):
     """Two roofs side by side along a, a higher one across them, hipped to the west and with a steep gable to the lawn; a louvred ventilator where they meet."""
-    F = k.F; brick, red, pale, cut = k.c('#7f584b'), k.c('#98503f'), k.c('#c9b894'), k.c('#958a75'); slate, ridge, lead, panel = k.c('#565a63'), k.c('#a4a6a5'), k.c(LEAD), k.c('#54585c')
+    F = k.F; brick, red, pale, cut = k.c('#6f4d42'), k.c('#8a4c3d'), k.c('#c9b894'), k.c('#958a75'); slate, ridge, lead, panel = k.c('#4b4f58'), k.c('#a4a6a5'), k.c(LEAD), k.c('#54585c')
     head = k.c('#8f8672')
     for q, z in (((75.95, 86.0, 41.6, 56.3), 46.95), ((75.9, 86.45, 45.45, 53.2), 47.0)): core(k, k.dark, q, G, z)
     # ---- roofs: each is a whole solid, so the valleys come where they cut each other
@@ -70,7 +70,7 @@ def flower(k, b, a, z):
 
 def kitchens(k):
     """Two storeys under a steep slate roof cut off flat; five unequal bays to the court, three to the north, a gabled bay to the lawn."""
-    F = k.F; q = b0, b1, a0, a1 = 75.15, 86.95, 56.15, 73.88; brick, red, pale, shade = k.c('#93604e'), k.c('#a95c4b'), k.c('#d3bd90'), k.c('#5f4438'); slate, black, metal, blue, ivy = k.c('#7c645b'), k.c('#2b2d31'), k.c('#565c63'), k.c(BLUESTONE), k.c('#6f8a3a')
+    F = k.F; q = b0, b1, a0, a1 = 75.15, 86.95, 56.15, 73.88; brick, red, pale, shade = k.c('#85594a'), k.c('#9c5646'), k.c('#cab58a'), k.c('#553d33'); slate, black, metal, blue, ivy = k.c('#6a4f46'), k.c('#2b2d31'), k.c('#565c63'), k.c(BLUESTONE), k.c('#617738')
     core(k, k.dark, q, G, 51.4); TOP, UP, LO = 51.44, (48.26, 50.53), (44.2, 46.73); x = .385
     def dressings(u, w0, w1, sill=True):
         """A stone head with shoulders, a flat brick arch over it, and a stone sill."""
@@ -99,9 +99,9 @@ def kitchens(k):
     # the gabled bay to the lawn
     c, h, d = 64.9, 2.4, .79; Y = F.wall(b1 + d, c, 'E'); foot, apex = 51.5, 55.0; gable = Polygon([(-h, G), (h, G), (h, foot), (0, apex), (-h, foot)])
     bay = [(u, *z, '') for u in (-1.05, 1.05) for z in (UP, LO)]; ops = [cambered(u, w0, w1, x) for u, w0, w1, _ in bay] + [pointed(0, 51.62, 52.95, .33, 5)]
-    face(Y, gable, k.c('#85564a'), ops, [i for u, w0, w1, _ in bay for i in dressings(u, w0, w1)] + [(red, over(pointed(0, 51, 52.95, .33, 5), 51.9, .22))]); [sash(k, Y, u, w0, w1, x, (w0 + w1) / 2 - .05) for u, w0, w1, _ in bay]; sash(k, Y, 0, 51.62, 52.97, .33)
+    face(Y, gable, k.c('#775045'), ops, [i for u, w0, w1, _ in bay for i in dressings(u, w0, w1)] + [(red, over(pointed(0, 51, 52.95, .33, 5), 51.9, .22))]); [sash(k, Y, u, w0, w1, x, (w0 + w1) / 2 - .05) for u, w0, w1, _ in bay]; sash(k, Y, 0, 51.62, 52.97, .33)
     F.block(k.dark, (b1 - .2, b1 + d - .32, c - h + .32, c + h - .32), G, 51.5)
-    for side, a in (('N', c + h), ('S', c - h)): F.wall(b1 + d / 2, a, side).box(k.c('#85564a'), -d / 2, d / 2, G, foot, -.34, 0); R = F.wall(b1 + d / 2, a, side); [R.box(pale, -d / 2 - .06, d / 2 + .06, z0, z1, -.05, .09) for z0, z1 in ((47.72, 47.82), (47.3, 47.47))]
+    for side, a in (('N', c + h), ('S', c - h)): F.wall(b1 + d / 2, a, side).box(k.c('#775045'), -d / 2, d / 2, G, foot, -.34, 0); R = F.wall(b1 + d / 2, a, side); [R.box(pale, -d / 2 - .06, d / 2 + .06, z0, z1, -.05, .09) for z0, z1 in ((47.72, 47.82), (47.3, 47.47))]
     Y.box(pale, -h - .09, h + .09, 47.72, 47.82, -.05, .09); Y.box(pale, -h - .09, h + .09, 47.3, 47.47, -.05, .1); Y.box(pale, -1.62, 1.62, 51.4, 51.52, -.05, .1)
     k.gable(Y, 0, h, foot, apex, None, k.c('#b7aa90'), t=.36, proud=-.02, rise=.3); [Y.box(k.c('#c9b48c'), e * 2.45 - .16, e * 2.45 + .16, 50.98, 51.5, -.4, .1) for e in (-1, 1)]; k.turned(k.c('#b7aa90'), b1 + d - .2, c, [(.2, 55.15), (.2, 55.5), (.13, 55.55), (.17, 55.61), (.17, 55.67)], 4)
     for s in (-1, 1): solid(k, slate, [(84.9, c, 54.5), (87.55, c, 54.5), (87.55, c + s * 2.62, 51.3), (84.9, c + s * 2.62, 51.3)][::s], .25)
@@ -111,8 +111,10 @@ def kitchens(k):
         k.dentils(X, -h_, h_, 51.15, brick, .257, .12, .14); X.box(shade, -h_, h_, 51.13, 51.29, -.05, .05); X.box(brick, -h_ - .1, h_ + .1, 51.28, 51.43, -.05, .17); X.box(brick, -h_ - .05, h_ + .05, 51.05, 51.14, -.05, .06)
     F.block(black, q, 51.42, 51.56, .2); F.frustum(black, (b0 - .22, b1 + .22, a0 - .22, a1 + .22), (b0 - .35, b1 + .35, a0 - .35, a1 + .35), 51.56, 51.74); F.block(black, q, 51.74, 51.8, .37)
     flat = (76.95, 84.75, 58.0, 71.95); F.frustum(slate, (b0 - .32, b1 + .32, a0 - .32, a1 + .32), flat, 51.79, 54.66); F.block(metal, flat, 54.6, 54.74, .05); F.frustum(metal, flat, (80.84, 80.86, 62.0, 68.0), 54.73, 54.93)
-    for s in (-1, 1): k.row(F.wall(80.85, 65.0, 'E'), [-3.0 + .6 * i for i in range(11)], lambda X: X.moved(turn=90).relief(metal, Polygon([(s * 3.8, 54.7), (s * .05, 54.9), (s * .05, 54.98), (s * 3.8, 54.79)]), .02, -.02))
-    for (p0, p1) in (((b0 - .31, a0 - .31), (76.95, 58.0)), ((b0 - .31, a1 + .31), (76.95, 71.95)), ((b1 + .31, a1 + .31), (84.75, 71.95)), ((b1 + .31, a0 - .31), (84.75, 58.0))): hip(k, k.c('#8b7a70'), p0, p1, 51.84, 54.72)
+    R = F.wall(80.85, 65.0, 'E'); seam = k.c('#6a7077')
+    for i in range(21):
+        u = -6.0 + .6 * i; t = min(1, (u + 7) / 4, (6.95 - u) / 3.95); [k.at(R, u).moved(turn=90).relief(seam, Polygon([(s * 3.86, 54.7), (s * 3.9 * (1 - t) + s * .04, 54.71 + .2 * t), (s * 3.9 * (1 - t) + s * .04, 54.78 + .2 * t), (s * 3.86, 54.79)]), .02, -.02) for s in (-1, 1)]
+    for (p0, p1) in (((b0 - .31, a0 - .31), (76.95, 58.0)), ((b0 - .31, a1 + .31), (76.95, 71.95)), ((b1 + .31, a1 + .31), (84.75, 71.95)), ((b1 + .31, a0 - .31), (84.75, 58.0))): hip(k, k.c('#7a665c'), p0, p1, 51.84, 54.72)
     # ---- two chimneys, one of them with pots
     for b, hb, top in ((78.05, .6, 57.66), (83.67, .95, 57.78)):
         r = (b - hb, b + hb, 67.82, 68.4); n = k.c('#77695a'); F.block(brick, r, 53.5, 56.81); F.block(k.c('#a08f74'), r, 54.9, 55.3, .05); F.block(pale, r, 56.78, 57.04, .03); F.block(n, r, 56.74, 56.81, .07); wide = lambda g: (r[0] - g, r[1] + g, r[2] - g, r[3] + g)

@@ -9,10 +9,10 @@
 How it was measured
   The council's footprints (structures 815064, in part, and 815065, City of Melbourne 2023, CC BY 4.0) and its 3D Point Cloud 2018 (CC BY 4.0) give everything that stood in 2018: walls, ridges,
   eaves, the valley between the lower kitchens' roofs, chimneys, the old clerestory. The hall's east end, the servery and the link are newer than either. They were measured from photographs
-  solved as cameras: fifteen photographs and some eighty points, solved together from surveyed corners of Leeper, Bishops' tower, the Kitchens and the Sharwood Room. Nearly all of them
+  solved as cameras: sixteen photographs and some ninety points, solved together from surveyed corners of Leeper, Bishops' tower, the Kitchens and the Sharwood Room. Nearly all of them
   agree to within 3 pixels, and the sightlines meet Bishops' chimney, the ground and the roofs where the survey has them.
-  Good to about 0.15 m: the Kitchens, the lower kitchens, the Sharwood Room, the servery's height and its bays. About 0.3 m: how far the servery stands into the court (its glass at a 57.0, its
-  screen at a 59.1). About 0.4 m: the hall's east wall (b 94.05), which also agrees with the floor Hayball publishes, 305 square metres before and 410 after.
+  Good to about 0.15 m: the Kitchens, the lower kitchens, the Sharwood Room, the servery's height and its bays. About 0.25 m: how far the servery stands into the court (its glass at a 57.0, its
+  screen at a 59.1). The hall's east wall is at b 94.2, give or take 0.2, which agrees with the floor Hayball publishes, 305 square metres before and 410 after.
 
 Sources, looked at and measured, never copied into the repository
   Hayball's pages on the hall, photographs by Thurston Empson (07 the east gable, 16 from the north, 09 the court at dusk, 28 and 33 inside) and Henry Lam (the court, square on; the cafe's three
@@ -27,8 +27,8 @@ Sources, looked at and measured, never copied into the repository
 Estimated
   The Kitchens' east wall either side of its gabled bay, one window to a floor (the survey has a gap where one of them would be; no photograph shows either); the lower kitchens' window north of
   their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the slate-clad riser beside Bishops' (its top is seen in two photographs: where
-  it stands is good to a metre or two, how it comes down is a guess); the hall's south side from b 75 to 86, and that the slots there match those on the north; the clerestory's south side, drawn
-  as its north. Chimney tops follow the photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
+  it stands is good to a metre or two, how it comes down is a guess); the hall's south side from b 75 to 86; the clerestory's south side, drawn
+  as its north. Chimney tops follow four photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
   Which windows are lit is the app's choice; nothing is floodlit.
 Left out: leading, brick and slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
 """
