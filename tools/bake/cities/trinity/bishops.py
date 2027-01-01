@@ -108,7 +108,7 @@ def bishops(year=2027):
     slab(W, brick, rect(c - hw - .01, 43.8, c + hw + .01, 45.7).difference(low.union(great)), -.1, -BACK)                                       # the piers, set back under the arch
     head = great.difference(unary_union([foil(c, 46.13, .2, 4), foil(c - .5, 46.05, .12, 3), foil(c + .5, 46.05, .12, 3), low])); slab(W, cream, head, -.1, -BACK)
     for e in (-1, 1): W.moved(u=c + e * .88, turn=0).relief(cream, Polygon([(0, 45.78), (0, 45.5), (-e * .07, 45.53), (-e * .2, 45.72), (-e * .2, 45.78)]), -.1, -BACK)
-    W.box(cream, c - .17, c + .17, 45.68, 45.78, -.36, -.03); shaft(W, c, -.2, 43.82, 45.7, .085, 44.72, .17, k.c('#a9a29a')); W.box(cream, c - 1.36, c + 1.36, 43.58, 43.82, -BACK, .1)
+    W.box(cream, c - .17, c + .17, 45.68, 45.78, -.36, -.03); shaft(W, c, -.2, 43.82, 45.7, .085, 44.72, .17, k.c('#a9a29a')); W.box(cream, c - 1.36, c + 1.36, 43.58, 43.82, .03 - BACK, .1)
     f.lay(red, rect(c - 1.3, 43.07, c + 1.3, 43.58), 2); porch = f; f.cut(rect(-36.68, 47.62, -34.72, 51.0)); f = Face(W.moved(d=-.07), rect(-36.69, 47.61, -34.71, 51.0), BACK - .07)   # from here the panel sunk in the front over it W.box(buff, c - .15, c + .15, 43.13, 43.43, 0, .05)
     # the tablet, and the pair over it
     now and W.box(blue, -36.5, -34.84, 47.62, 48.06, 0, .03); W.box(lead if now else cream, -36.69, -34.7, 48.05, 48.2, 0, .14); [W.box(cream, u - .08, u + .08, 47.62, 48.05, 0, .07) for u in (-36.59, -34.8)]; W.relief(worn, shield(-35.7, 47.62, .46, .44), .11, 0)
@@ -126,7 +126,7 @@ def bishops(year=2027):
     # inside the porch: its floor, its dark walls with their cream bands, and the inner door
     F.block(blue, (46.4, 49.1, 33.6, 37.5), G, 42.98); F.block(gloom, (48.75, 49.3, 33.6, 37.6), 42.9, 47.3); F.block(gloom, (46.3, 49.0, 37.18, 37.6), 42.9, 47.3); F.block(k.dark, (46.5, 48.8, 33.7, 37.3), 46.95, 47.3)
     for z in (45.0, 46.2): F.block(dim, (48.71, 48.8, 33.8, 37.2), z, z + .3); F.block(dim, (46.5, 48.8, 37.14, 37.2), z, z + .3)
-    west(48.75).relief(dim, arch(-35.6, 42.98, 45.0, .78, .8).difference(arch(-35.6, 42.9, 45.0, .6, .6)), .1, -.05); west(48.75).relief(s.door, arch(-35.6, 42.98, 45.0, .6, .6), .04, -.05)
+    west(48.75).relief(dim, arch(-35.6, 42.98, 45.0, .78, .8).difference(arch(-35.6, 42.9, 45.0, .6, .6)), .1, -.05); west(48.75).relief(s.door, arch(-35.6, 42.98, 45.0, .6, .6), .06, -.05)
     # four steps of bluestone, the sloping block beside them, and the two rails
     slab(south(S0).moved(u=46.98, turn=90), blue, Polygon([(0, G)] + [(1.3, G), (1.3, 42.4), (.98, 42.4), (.98, 42.56), (.66, 42.56), (.66, 42.72), (.34, 42.72), (.34, 42.88), (-.3, 42.88)] + [(-.3, G)]), 0, -1.9)
     south(S0).moved(u=46.75, turn=90).relief(blue, Polygon([(.1, G), (1.5, G), (1.5, 42.62), (1.2, 42.66), (.1, 43.0)]), .22, 0)
@@ -140,6 +140,7 @@ def bishops(year=2027):
     k.turned(worn, T0 + .015, S0 + .015, [(.11, 48.4), (.11, 48.5), (.06, 48.56), (.06, 49.3), (.1, 49.33), (.1, 49.4), (.06, 49.43), (.06, 50.12), (.11, 50.2), (.11, 50.24)], 8)
     def rimmed(m, q, prof): loft(m, [[k.P(x, y, z) for x, y in ((q[0] - g, q[2] - g), (q[1] + g, q[2] - g), (q[1] + g, q[3] + g), (q[0] - g, q[3] + g))] for g, z in prof])
     low = (T0, T1, S0, S1); up = (46.19, 49.43, 33.62, 37.92); bell = (46.43, 49.07, 33.8, 37.6); rimmed(worn, low, [(0, 51.2), (.06, 51.26), (.1, 51.36), (.15, 51.38), (.15, 51.46), (.1, 51.5), (-.13, 51.74), (-.3, 51.74)])
+    loft(brick, [[k.P(b, a, z) for b, a in ((46.8, 34.15), (48.7, 34.15), (48.7, n), (46.8, n))] for n, z in ((38.3, 47.3), (38.3, 48.3), (37.25, 48.3), (37.25, 57.3))])   # a core with a foot hidden in the house behind: wide enough for lod.py to keep the tower standing under its cap from far off
     F.block(brick, (T0 + .44, T1, S0 + .3, S1), 47.2, 51.3); F.block(brick, (up[0] + .33, up[1] - .33, up[2] + .33, up[3] - .33), 51.2, 54.9)
     us = (-37.12, -36.38, -35.24, -34.5)
     for i, j, x, y in ((0, 2, 1, 1), (0, 3, 1, -1), (1, 2, -1, 1), (1, 3, -1, -1)): s.cant(up[i], up[j], x, y, 51.6, 54.05, .12, ((52.8, 53.02),), (0, .22))    # its corners are cut off, up to a stone that squares them
@@ -182,12 +183,12 @@ def bishops(year=2027):
         # the lucarne stands on the slope: its front upright, its little roof running back into the slates
         b0, b1, a0, a1 = lo; run = {'W': hi[0] - b0, 'E': b1 - hi[1], 'S': hi[2] - a0, 'N': a1 - hi[3]}[sd] / 4.8; b, a = (b0 + b1) / 2, (a0 + a1) / 2; L = {'W': west(b0), 'E': east(b1), 'S': south(a0), 'N': north(a1)}[sd].moved(u={'W': -a, 'E': a, 'S': b, 'N': -b}[sd]); d = -run * 1.2 + .03; f = Polygon([(-.23, 58.8), (.23, 58.8), (.23, 59.5), (0, 60.0), (-.23, 59.5)]); o = arch(0, 58.98, 59.5, .14, .17, .1, 3)
         L.relief(frame, f.difference(o), d, d - .1); L.relief(s.pipe, f, d - .09, d - 1.0); s.louvres(L, 0, .13, 58.99, 59.55, d - .095, d - .01, .11)
-        for e in (-1, 1): L.relief(s.pipe, Polygon([(0, 60.28), (e * .36, 59.4), (e * .36, 59.34), (e * .31, 59.34), (0, 60.12)]), d + .09, d - .02)
+        for e in (-1, 1): L.relief(s.pipe, Polygon([(0, 60.36), (e * .38, 59.43), (e * .38, 59.34), (e * .31, 59.34), (0, 60.12)]), d + .09, d - .02)
         L.relief(patina, Polygon([(-.35, 59.36), (0, 60.2), (.35, 59.36), (.35, 59.44), (0, 60.3), (-.35, 59.44)]), d + .07, d - 1.0)
 
     # ---- the great gable, and the bay of two storeys on it
-    c, h, foot, apex = -41.04, 3.52, 51.5, 56.72; tri = Polygon([(-44.56, G), (-37.52, G), (-37.52, foot), (c, apex), (-44.56, foot)]); f = face(west(45.2), -44.56, -37.52); f.o = tri; W = f.W
-    hole = arch(c + .03, 53.9, 53.95, .44, .84, .16, 5); o = arch(c + .03, 53.64, 54.1, .79, 1.0, .16, 5); f.cut(hole, o); f.lay(cream, o, 4); eye = arch(c + .03, 54.12, 54.16, .37, .56, .16, 5).union(foil(c + .03, 54.34, .33, 3)).intersection(hole); slab(W, cream, hole.difference(eye), -.16, -.3); slab(W, k.dark, hole, -.28, -BACK - .02); s.louvres(W, c + .03, .34, 54.14, 54.66, -.27, -.14); W.relief(cream, Polygon([(c - .42, 53.86), (c + .48, 53.86), (c + .48, 53.9), (c - .42, 53.9)]), .02, -.2)
+    c, h, foot, apex = -41.04, 3.52, 51.5, 56.72; tri = Polygon([(-44.56, G), (-37.52, G), (-37.52, foot), (c, apex), (-44.56, foot)]); f = face(west(45.2), -44.56, -37.52); f.o = tri; f.peak = (c, foot); W = f.W
+    W.relief(brick, Polygon([(c - h + .1, foot), (c + h - .1, foot), (c, apex - .15)]), -.34, -.4); hole = arch(c + .03, 53.9, 53.95, .44, .84, .16, 5); o = arch(c + .03, 53.64, 54.1, .79, 1.0, .16, 5); f.cut(hole, o); f.lay(cream, o, 4); eye = arch(c + .03, 54.12, 54.16, .37, .56, .16, 5).union(foil(c + .03, 54.34, .33, 3)).intersection(hole); slab(W, cream, hole.difference(eye), -.16, -.3); slab(W, k.dark, hole, -.28, -BACK - .02); s.louvres(W, c + .03, .34, 54.14, 54.66, -.27, -.14); W.relief(cream, Polygon([(c - .42, 53.86), (c + .48, 53.86), (c + .48, 53.9), (c - .42, 53.9)]), .02, -.2)
     for z, u0, u1 in ((55.3, .46, .93), (54.07, 1.3, 1.86), (52.77, 2.22, 2.75)): [f.lay(cream, span(c + e * u0, c + e * u1, z, z + .28), 4) for e in (-1, 1)]
     f.lay(cream, Polygon([(c - .24, apex - .48), (c + .24, apex - .48), (c, apex)]), 4); [s.toes(f, c + e * h, e, foot) for e in (-1, 1)]; f.done(brick); grow(f, (), [[(-44.7, 42.35), (-43.4, 42.35), (-43.4, 50.6), (-44.0, 51.0), (-44.7, 50.4)]], 9); s.cope(W, c, h + .1, foot + .02, apex + .18, worn); [s.kneel(W, c + e * h, e, foot, cream) for e in (-1, 1)]; W.relief(worn, Polygon([(c - .16, apex - .05), (c + .16, apex - .05), (c + .2, apex + .12), (c + .1, apex + .2), (c + .1, apex + .27), (c - .1, apex + .27), (c - .1, apex + .2), (c - .2, apex + .12)]), .2, -.5)
     for e in (-1, 1): u = c + e * 1.84; W.relief(worn, Polygon([(u - .09, 54.12), (u + .09, 54.12), (u + .09, 54.3), (u + e * .02, 54.4), (u - .09, 54.3)]), .08, -.43)
@@ -199,7 +200,7 @@ def bishops(year=2027):
             for e in (-1, 1): X.relief(k.iron, Point(e * .56 * r, z + .49 * h).buffer(.4 * r, 3).difference(Point(e * .56 * r, z + .49 * h).buffer(.3 * r, 3)), .014, -.014); X.relief(k.iron, Polygon([(0, z + .58 * h), (e * .5 * r, z + .71 * h), (e * .36 * r, z + .58 * h), (0, z + .5 * h)]), .012, -.012)
     cross(45.2, -c, apex + .25, 1.35, .28)
     f = face(south(37.52), 45.2, 46.22, ends=(1, 0)); f.done(brick); f = face(north(44.56), -48.1, -45.2, ends=(0, 1)); f.done(brick); q = [[(-48.1, 42.35), (-45.2, 42.35), (-45.2, 47.1), (-48.1, 47.0)]]; grow(f, q, q, 31)
-    B0, A0, A1, bc = 43.98, 38.45, 43.55, -41.0; f = face(west(B0), -A1, -A0, 51.3); W = f.W; f.o = f.o.union(Polygon([(bc - 1.2, 51.2), (bc + 1.2, 51.2), (bc + 1.2, 51.4), (bc, 52.85), (bc - 1.2, 51.4)]))
+    B0, A0, A1, bc = 43.98, 38.45, 43.55, -41.0; f = face(west(B0), -A1, -A0, 51.3); W = f.W; f.o = f.o.union(Polygon([(bc - 1.2, 51.2), (bc + 1.2, 51.2), (bc + 1.2, 51.4), (bc, 52.85), (bc - 1.2, 51.4)])); f.peak = (bc, 51.3)
     for z0, sp in ((48.1, 50.05), (43.83, 46.07)): [s.peak(f, u, hw, z0, sp) for u, hw in ((-42.55, .33), (-41.55, .42), (-40.45, .42), (-39.45, .33))]
     [W.relief(cream, shield(u, 47.64, .48, .46), .12, 0) for u in (-A1 + .25, bc, -A0 - .25)]                          # three plain shields along the band, at its ends and its middle
     # the sunk panel under the small gable: a lozenge with its sides cut off, edged in red, a cream point above and below, and a stone quatrefoil within
@@ -226,7 +227,7 @@ def bishops(year=2027):
 
     # ---- the two gablets, and the walls set back between them
     for g0, g1 in ((47.36, 50.82), (51.87, 55.27)):
-        c = -(g0 + g1) / 2; h = (g1 - g0) / 2; foot, apex = 51.5, 53.95; f = face(west(47.52), -g1, -g0); W = f.W; f.o = Polygon([(-g1, G), (-g0, G), (-g0, foot), (c, apex), (-g1, foot)]); belts(f, upper=False, sill=True)
+        c = -(g0 + g1) / 2; h = (g1 - g0) / 2; foot, apex = 51.5, 53.95; f = face(west(47.52), -g1, -g0); W = f.W; f.o = Polygon([(-g1, G), (-g0, G), (-g0, foot), (c, apex), (-g1, foot)]); f.peak = (c, foot); belts(f, upper=False, sill=True)
         W.box(buff, -g1 - .0, -g0 + .0, 47.15, 47.6, -.1, .09); W.box(worn, -g1, -g0, 47.09, 47.16, -.1, .06)
         [s.peak(f, c + e * .42, .27, 48.13, 50.0) for e in (-1, 1)]; s.point(f, c + .06, .69, 43.67, 45.98, .3, .07, stone=False, two=True, wide=.3, sill=True)
         hole = s.point(f, c, .42, 51.9, 52.05, .66, .16, .2, .06, stone=False, foot=0, sill=False, glass=False, key=.09); slab(W, k.dark, hole, -.28, -BACK - .02); eye = arch(c, 52.0, 52.06, .33, .5, .16, 5).union(foil(c, 52.25, .3, 3)).intersection(hole); slab(W, cream, hole.difference(eye), -.16, -.28); s.louvres(W, c, .31, 52.02, 52.52, -.27, -.14); f.lay(cream, rect(c - .77, 51.62, c + .77, 51.9), 5)
@@ -288,10 +289,10 @@ def bishops(year=2027):
     oct8 = [(48.3, 57.48), (46.8, 57.48), (45.05, 58.96), (45.05, 61.34), (46.8, 62.76), (48.3, 62.76)]; A = (47.42, 60.15, 53.56); s.hull(slate, [(b, a, 51.3) for b, a in oct8] + [A, (50.7, 60.15, 53.8), (50.7, 57.48, 51.3), (50.7, 62.76, 51.3)])
     for b, a in oct8[1:5]: s.roll(lead, (b, a, 51.34), A, .085)
     s.roll(lead, A, (50.7, 60.15, 53.82), .07); cross(A[0], A[1], 53.6, 1.05, .16)
-    c, apex = 41.04, 56.5; s.hull(slate, [(45.5, 37.3, 51.25), (53.0, 37.3, 51.25), (45.5, 44.78, 51.25), (53.0, 44.78, 51.25), (45.5, c, apex), (53.0, c, apex)]); s.roll(lead, (45.5, c, apex + .03), (53.0, c, apex + .03), .08)
+    c, apex = 41.04, 56.5; s.hull(slate, [(45.62, 37.3, 51.25), (53.0, 37.3, 51.25), (45.62, 44.78, 51.25), (53.0, 44.78, 51.25), (45.62, c, apex), (53.0, c, apex)]); s.roll(lead, (45.5, c, apex + .03), (53.0, c, apex + .03), .08)
     f = Face(east(53.23), Polygon([(37.52, 51.3), (44.56, 51.3), (44.56, 51.5), (c, 56.72), (37.52, 51.5)])); f.lay(cream, Polygon([(c - .24, 56.24), (c + .24, 56.24), (c, 56.72)]), 4); f.done(brick); s.cope(f.W, c, 3.62, 51.52, 56.9, worn)   # its east gable, standing over the valley
     for p, q in (((51.75, 33.14, R), (57.95, 33.14, R)), ((48.72, 29.88, e), (51.75, 33.14, R)), ((61.25, 29.88, e), (57.95, 33.14, R)), ((61.25, 36.4, e), (57.95, 33.14, R)), ((56.0, 33.2, R), (56.0, 64.9, R)), ((56.0, 64.9, R), (53.4, 66.85, 51.92)), ((56.0, 64.9, R), (58.98, 68.0, e)), ((50.72, 42.9, 53.87), (50.72, 60.7, 53.87)), ((51.5, 61.5, 52.95), (51.5, 65.25, 52.82)), ((51.5, 65.25, 52.82), (53.2, 67.5, 51.25)), *((((48.8, 65.2, 52.73), (51.5, 65.2, 52.82)), ((48.8, 65.2, 52.73), (46.78, 62.9, 51.14)), ((48.8, 65.2, 52.73), (46.78, 67.64, 51.14))) if now else (((51.5, 65.25, 52.82), (49.6, 67.64, 51.14)),))): s.roll(lead, p, q, .07)
-    F.block(lead, (53.05, 53.6, 45.0, 66.5), 51.4, 52.0); F.block(lead, (53.05, 53.5, 66.4, 67.6), 51.2, 51.5); s.hull(old, [(53.3, 68.01, 51.46), (58.99, 68.01, 51.46), (56.0, 64.88, 53.82), (56.0, 66.0, 51.5)])
+    F.block(lead, (53.05, 53.6, 45.0, 66.5), 51.4, 52.0); F.block(lead, (53.05, 53.5, 66.4, 67.6), 51.2, 51.5); s.hull(old, [(53.3, 68.01, 51.46), (58.99, 68.01, 51.46), (56.0, 64.86, 53.86), (56.0, 66.0, 51.5)])
     for q, z in (((48.66, 48.82, 29.86, 33.3), 51.38), ((48.7, 50.42, 29.82, 29.98), 51.38), ((52.05, 61.3, 29.82, 29.98), 51.38), ((61.15, 61.31, 29.82, 36.4), 51.38), *(((58.88, 59.06, a0, a1), 51.38) for a0, a1 in ((36.4, 41.84), (42.96, 57.99), (59.11, 68.0))), ((47.76, 47.92, 55.4, 57.5), 51.24), ((47.76, 47.92, 44.7, 47.25), 51.24), ((47.76, 47.92, 50.95, 51.75), 51.24), *((((46.72, 46.86, 62.8, 67.7), 51.04), ((46.72, 53.2, 67.58, 67.74), 51.04)) if now else (((49.54, 49.68, 62.8, 67.7), 51.04), ((49.54, 53.2, 67.58, 67.74), 51.04))), ((53.4, 59.06, 67.92, 68.06), 51.38)): F.block(s.pipe, q, z, z + .12)
     for p, q in zip(oct8[1:4], oct8[2:5]): s.roll(s.pipe, (*p, 51.3), (*q, 51.3), .07)
     for b, a, z in ((50.15 if now else 50.3, 30.06, 51.4), (50.32, 30.06, 51.4), (45.98, 37.4, 51.3), (48.0, 50.95, 51.25), (48.0, 57.7, 51.25), (60.85, 30.08, 51.4)): k.turned(s.pipe, b, a, [(.05, G), (.05, z)], 6)

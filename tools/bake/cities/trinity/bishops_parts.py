@@ -55,7 +55,7 @@ def slab(W, m, poly, front, back):
 
 
 class Face:
-    def __init__(s, W, outline, back=BACK): s.W, s.o, s.back, s.holes, s.sockets, s.laid = W, outline, back, [], [], []
+    def __init__(s, W, outline, back=BACK): s.W, s.o, s.back, s.holes, s.sockets, s.laid, s.peak = W, outline, back, [], [], [], None
     def cut(s, poly, *socket):
         """An opening; and the plainer, larger outline of brick left out round it for its dressings to fill."""
         s.holes.append(poly); s.sockets += [poly, *socket]
@@ -72,11 +72,14 @@ class Face:
             for m, ps in by.values():
                 g = unary_union(ps).intersection(s.o); g = unary_union([g] + [translate(g, e * d).intersection(rect(x0, 0, x1, 99)) for e, x0, x1 in ((-1, u0 - d, u0), (1, u1, u1 + d))])   # round the corner, as proud there
                 q = g.difference(over)
-                slab(s.W, m, q.buffer(-.001, join_style='mitre').simplify(.002), d, -s.back); over = over.union(g)
+                slab(s.W, m, q.buffer(-.001, join_style='mitre').simplify(.002), d, .02 - s.back); over = over.union(g)
                 for x0, z0, x1, z1 in (c.bounds for c in parts(q) if rank == 3 and c.area > .98 * (c.bounds[2] - c.bounds[0]) * (c.bounds[3] - c.bounds[1])):   # a plain bar behind each length of
                     x0, x1 = max(x0, u0) + .03, min(x1, u1) - .03                                                                                          # band, run back into the core: thick
                     if x1 - x0 > .8: s.W.box(m, x0, x1, z0 + .02, z1 - .02, -1.0, .02)                                                                     # enough for lod.py to keep far off
-        slab(s.W, brick, s.o.difference(unary_union(s.sockets)) if s.sockets else s.o, 0, -s.back)
+        wall = s.o
+        if s.sockets: wall = wall.difference(unary_union(s.sockets + [over.difference(holes).intersection(holes.buffer(.04, join_style='mitre'))]))      # where a stone or a band ends at an opening the brick stops
+        if s.peak: c, z = s.peak; cuts = (rect(-99, 0, 99, z), rect(-99, z, c, 99), rect(c, z, 99, 99))                                                # short of it, or both would lie in one plane there
+        for g in [wall.intersection(q) for q in cuts] if s.peak else [wall]: slab(s.W, brick, g, 0, -s.back)                                      # a gable is cut at its foot and its point: lod.py would box it whole
 
 
 # ---- outlines
@@ -178,7 +181,8 @@ class Dress:
             m = max(1, int(math.dist(p, n) / .45)); q += [(p[0] + (n[0] - p[0]) * i / m + (rng.uniform(-.1, .1) if i else 0), p[1] + (n[1] - p[1]) * i / m + (rng.uniform(-.13, .13) if i else 0)) for i in range(m)]
         g = Polygon(q).buffer(0).intersection(s_box(f.o)); g = g.difference(unary_union(f.holes).buffer(.09, join_style='mitre')) if f.holes else g
         face = lambda u, w: d + .07 * np.sin(3.1 * np.asarray(u) + 1.9 * np.asarray(w)) + .06 * np.sin(6.3 * np.asarray(w) - 4.7 * np.asarray(u)) + .04 * np.cos(11 * np.asarray(u) + 3 * np.asarray(w))
-        for t in parts(g.buffer(-.01).simplify(.02)): f.W.relief(s.leaf, t, face, -.02, .47)
+        u0, _, u1, _ = g.bounds; n = math.ceil((u1 - u0) / 3.6); w = (u1 - u0) / n                                                           # in pieces that lod.py drops whole far off
+        for i in range(n): [f.W.relief(s.leaf, t, face, -.02, .47) for t in parts(g.intersection(rect(u0 + i * w, 0, u0 + (i + 1) * w, 99)).buffer(-.01).simplify(.02))]
     def flash(s, W, u0, z0, u1, z1, n):
         """Lead let into the courses of a wall where a roof climbs it from (u0, z0) to (u1, z1), in n steps."""
         du, dz = (u1 - u0) / n, (z1 - z0) / n; q = [(u0, z0 - .05)]
@@ -225,4 +229,4 @@ class Dress:
         for sd, W, half in F.faces(q):
             m = max(2, round(2 * half / .27)); p = 2 * half / m; k.row(W, [-half + (i + .5) * p for i in range(m)], lambda X: X.box(s.brick, -.07, .07, top - .43, top - .16, -.02, .13))
             j = n[0] if (half > min(hb, ha) + .01) else n[1]
-            for i in range(j): u = (i - (j - 1) / 2) * 2 * half / (j + .25); X = k.at(W, u); X.relief(s.cream, rect(-.16, top - .95, .16, top - .6).difference(rect(-.08, top - 2, .08, top - .78)), .025, -.02); X.box(k.dark, -.08, .08, string + .5, top - .78, -.02, .012)
+            for i in range(j): u = (i - (j - 1) / 2) * 2 * half / (j + .25); X = k.at(W, u); X.relief(s.cream, rect(-.16, top - .95, .16, top - .6).difference(rect(-.08, top - 2, .08, top - .78)), .05, -.02); X.box(k.dark, -.08, .08, string + .5, top - .78, -.02, .03)
