@@ -22,8 +22,11 @@ float mortar(float d,float j,float w){ return clamp((min(d+w*.5,j*.5)-max(d-w*.5
 // Brickwork in the wall's plane: q along it and up it in metres, w a pixel's size there. k 0 is smooth brick, 1 rock-faced, 2 long thin brick in mixed colours. Gives the
 // colour and the slopes g. Past the size where a course is a pixel it is the paint's own colour, which the bricks and joints average to.
 vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
-  float c=k==2?.0533:.0858, L=k==2?.42:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
-  if(k==2){ float S=.14, P=2.*L+S, x=q.x+P*fract(r*.37+h21(vec2(r,7.))*.12), n=floor(x/P), a=x-n*P; id=3.*n; if(a<S){ hl=S*.5; dx=a-hl; } else if(a<S+L){ id+=1.; dx=a-S-L*.5; } else { id+=2.; dx=a-S-L*1.5; } }
+  float c=k==2?.0533:.0858, L=k==2?.40:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
+  float m4=mod(r,4.);   // the long brick's bond, read from a photograph of Ryall: two courses of whole bricks half a brick apart, then two with headers and cut pieces worked in, every 2 m
+  if(k==2&&m4<1.5){ bool d=m4<.5; float x=q.x-(d?.2:0.), n=floor(x*.5), a=x-n*2., i=0., lo=0., hi=.12; vec4 s=d?vec4(.68,1.08,1.2,1.6):vec4(.8,1.08,1.48,1.6);
+    if(a>=.12){ i=1.; lo=.12; hi=.52; } if(a>=.52){ i=2.; lo=.52; hi=s.x; } if(a>=s.x){ i=3.; lo=s.x; hi=s.y; } if(a>=s.y){ i=4.; lo=s.y; hi=s.z; } if(a>=s.z){ i=5.; lo=s.z; hi=s.w; } if(a>=s.w){ i=6.; lo=s.w; hi=2.; }
+    id=n*7.+i; hl=(hi-lo)*.5; dx=a-(lo+hi)*.5; }
   else { float x=q.x/L+.5*mod(r,2.); id=floor(x); dx=(x-id-.5)*L; }
   float near=1.-smoothstep(.35,.95,max(w.y/c,w.x/(L*.6))), ey=c*.5-abs(y), ex=hl-abs(dx), gap=1.-(1.-mortar(ey,j,w.y))*(1.-mortar(ex,j,w.x)), part=1.-(1.-j/c)*(1.-j/L);
   float h=h21(vec2(id,r)), h2=h21(vec2(r+31.,id+17.)), grey=dot(own,vec3(.3,.59,.11)); vec3 b=own, m;
@@ -74,7 +77,9 @@ void main(){
   if(vA.w>23.5&&vA.w<27.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
     if(vA.w>26.5&&uRefl<.5){ vec3 t=abs(N.y)>.7?vec3(1.,0.,0.):normalize(vec3(-N.z,0.,N.x)), u=abs(N.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.); t=abs(N.y)>.7?t:abs(N.x)>abs(N.z)?vec3(0.,0.,sign(t.z)):vec3(sign(t.x),0.,0.);
       vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dot(dx,u),dot(dy,u)))),1e-4), g; own=weathered(own,vec2(dot(vP,t),dot(vP,u)),w,g); if(abs(N.y)<.7) n=bump(N,t,g); }
-    else if(vA.w<26.5&&abs(N.y)<.5){ float th=floor(atan(N.x,-N.z)*FACES+.5)/FACES; vec3 t=vec3(cos(th),0.,sin(th)), dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dx.y,dy.y))),1e-4), g; own=brickwork(own,vec2(dot(vP,t),vP.y),w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
+    // along the wall it is measured on the map's own axis, drawn out for the slant in three steps, so that pieces of one wall a hair out of true keep one pattern: a brick is within 8% of its length
+    else if(vA.w<26.5&&abs(N.y)<.5){ bool ew=abs(N.z)>abs(N.x); vec2 h=normalize(abs(N.xz)); float c=max(h.x,h.y); vec3 t=normalize(vec3(-N.z,0.,N.x)); t*=(ew?t.x:t.z)<0.?-1.:1.;
+      vec2 q=vec2((ew?vP.x:vP.z)*(c>.927?1.035:c>.819?1.145:1.31),vP.y), w=max(fwidth(q),1e-4), g; own=brickwork(own,q,w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
     if(uPlain>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain); n=normalize(mix(n,N,uPlain)); }
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,n,vW,1.)*mix(1.,.8,uLamps)+glow; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);

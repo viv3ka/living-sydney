@@ -11,7 +11,7 @@ light. 22 is rough-hewn stone: the light by day is broken across each face, as i
 stone as the weather leaves it: a fine grain, faint bedding and grey stains, for frames, copings, quoins, porches and chimneys. Neither draws a joint: the stones are
 modelled, each a solid. 23 stands under lamps of the building's own that burn by day too: it keeps its colour and they add warm light to it, fading above
 them; pure white is such a lamp itself. 24 to 26 are brick, whose courses, joints and relief the app draws on walls in one flat plane, with no triangles: 24 is smooth brick of the ordinary size (240 by
-86 mm with its joint), 25 the same size rock-faced, and 26 long thin brick (420 by 53 mm) in mixed colours. Give the colour the whole wall has from far off. Brick
+86 mm with its joint), 25 the same size rock-faced, and 26 long thin brick (400 by 53 mm, in the bond of the Ryall building) in mixed colours. Give the colour the whole wall has from far off. Brick
 and both stones stand in the dark at night. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
