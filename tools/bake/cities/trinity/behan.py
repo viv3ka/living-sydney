@@ -46,6 +46,7 @@ grant of 1964 put three stars on the chevron. The college's page on its arms nam
 "Swiss" shield "with a double-scooped upper border". Outline, chevron and trefoils are traced from a shield square on in 1947 (MM 002626), and agree with
 the northern one in the view of c. 1957 and the southern in Commons 4598955422: stalked trefoils, two over one, no stars. They are carved, not
 coloured; their slightly darker tone here stands for the shadows. The panels on the oriels hold a shield too, plain as far as the photograph of 1935 shows.
+The map's ground lies some 0.7 m below the surveyed lawn here, so the bluestone base shows deeper than it is, and the four steps stand on a plain footing.
 Left out: the wire guards on the terrace, soil pipes on the bays, the slates' pattern, and bicycles. Blocks standing proud of the stone
 are scattered to suggest its rock face, not surveyed."""
 import math, random
@@ -60,7 +61,7 @@ TOP, PLOT, MOST = 62.1, (-22.7, -0.7, 18.2, 65.7), 72000          # highest poin
 
 A0, FIRST, A1, BE, BW = 19.08, 24.56, 65.05, -6.47, -16.95         # the south end, the first south end (to 1964) and the north end; the east and west walls
 BR, EAVE, RIDGE, OUT = -11.72, 53.84, 60.02, .33                  # the ridge's line, the slates' foot and the ridge, and how far the eaves stand out
-GROUND, FLOOR, TERRACE = 41.2, 42.95, 46.8                        # below the ground, the cloister's floor and its roof
+GROUND, FLOOR, TERRACE = 40.6, 42.95, 46.8                        # below the ground, the cloister's floor and its roof
 ROLL = [(-.1, 52.85), (.05, 52.85), (.06, 52.89), (.03, 52.91), (.1, 52.93), (.1, 52.99), (-.1, 52.99)]      # the double moulding under the cornice's fascia
 ROWS = ((43.7, 45.3), (47.45, 49.05), (51.0, 52.62))              # the glass of the three storeys
 # east front, south to north: buttresses; (middle, lights) of each window
@@ -82,7 +83,7 @@ def wing(south=A0, name='Behan'):
     """The building from its `south` end: A0 is today's, FIRST the one it had until 1964 (behan_past.py). What both have is the same to the last triangle."""
     k = Kit(); F = k.F; new = south < FIRST; parts = ((A0, FIRST), (FIRST, A1)) if new else ((FIRST, A1),); ours = lambda q: tuple(x for x in q if (x[0] if isinstance(x, tuple) else x) > south)
     eb, etop, emid, wb, wwin = (ours(q) for q in (EB, ETOP, EMID, WB, WWIN)); seed = lambda X, u, z, d: random.Random(','.join('%.1f' % v for v in X.P(u, z, d)))
-    wall, pale, deep = k.c('#b49b69'), k.c('#bda573'), k.c('#a8905f'); dress, pink, ends = k.c('#d3b88a'), k.c('#c4a07c'), k.c('#9c8768')
+    wall, pale, deep = k.c('#a98f60'), k.c('#b39a6a'), k.c('#9d8456'); dress, pink, ends = k.c('#d3b88a'), k.c('#c4a07c'), k.c('#9c8768')
     slate, old, green, lead = k.c('#84705a'), k.c('#766b5e'), k.c('#8fb39c'), k.c(LEAD); pipe, blue, step = k.c('#4b524e'), k.c('#7c786d'), k.c('#806355')
     shade = k.c('#77644a'); cream, inner, soot, edge, oak = k.c('#cdc0a4'), k.c('#b9a582'), k.c('#4a4339'), k.c('#4a4c50'), k.c('#4a3a2c')
     E, W = F.wall(BE, 0, 'E'), F.wall(BW, 0, 'W'); w = lambda a: -a          # u on E is a; on W it is -a
@@ -113,7 +114,7 @@ def wing(south=A0, name='Behan'):
                 l = rnd.uniform(.32, .78)
                 if x + l > u1: break
                 if rnd.random() < share and not any(x < q[1] + .03 and x + l > q[0] - .03 and z < q[3] + .03 and z + h > q[2] - .03 for q in avoid):
-                    X.box(rnd.choice(tones or (pale, deep)), x, x + l, z, z + h, d - .05, d + rnd.choice((.03, .05)))
+                    X.box(rnd.choice(tones or (pale, deep)), x, x + l, z, z + h, d - .05, d + rnd.choice((.02, .035)))
                 x += l + .03
             z += h + .03
     def rustic(X, u0, u1, z0, z1, d, share=.9):
@@ -232,7 +233,8 @@ def wing(south=A0, name='Behan'):
     for (x, y), m in zip(ndoor, (35.07, 55.11)):
         window(E, x, 44.0, 45.15, .18, 1); X = k.at(E, y); X.relief(inner, rect(-.55, FLOOR - .05, .55, 45.35).difference(rect(-.43, 42, .43, 45.2)), .05, -.29); X.box(oak, -.43, .43, FLOOR, 45.2, -.29, -.2)
         X.box(k.gl, -.33, .33, 44.3, 45.05, -.22, -.17); X = k.at(C, m); X.box(pipe, -.015, .015, 45.75, 46.36, -1.5, -1.47); X.prism(k.p('#ffc870', LIT), [(-.08, -1.57), (.08, -1.57), (.08, -1.4), (-.08, -1.4)], 45.5, 45.75, 1.3)
-        for j in range(4): X.box(step, -2.0 + .24 * j, 2.0 - .24 * j, GROUND, 42.3 + .165 * j, -.3, 1.75 - .33 * j)
+        X.box(blue, -1.96, 1.96, GROUND, 42.13, -.3, 1.71)                                             # the map's ground lies lower than the surveyed path
+        for j in range(4): X.box(step, -2.0 + .24 * j, 2.0 - .24 * j, 42.12, 42.3 + .165 * j, -.3, 1.75 - .33 * j)
 
     # ---- the west front, with its strings and its buttresses in three stages
     bay = [(w(b), w(a), 0, 99) for a, b in BAYS]; wh = [hole(w(a), *z, HW[n]) for a, n in wwin for z in ROWS]
@@ -270,6 +272,7 @@ def wing(south=A0, name='Behan'):
             p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
             r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
         ashlar(X, -h + .1, h - .1, 43, 54.0, [(-2.5, 2.5, 0, 53.3)]); X.box(dress, -h - .05, h + .05, 42.5, 42.95, -.1, .06)
+        for z in (53.3, 54.2, 55.0, 55.8): j = (57.1 - z - .85) * .93; ashlar(X, -min(j, 2.9), min(j, 2.9), z, z + .85, [(-.2, .2, 54.4, 56)])
         # its canted oriel, through all three storeys
         def ring(g, c=c): n = .75 / .96; s = math.hypot(.75, .96); y = g * (s - .75) / .96; return [(B + .1, c + 2.2 + g * s / .75 + .1 / n), (-21.85 - g, c + 1.24 + y), (-21.85 - g, c - 1.24 - y), (B + .1, c - 2.2 - g * s / .75 - .1 / n)]
         F.plan(wall, ring(-.28), GROUND, 52.5); O = F.wall(-21.85, c, 'W')
