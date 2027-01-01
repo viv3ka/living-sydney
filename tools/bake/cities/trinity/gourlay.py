@@ -12,12 +12,11 @@ What it is made of, and how the parts meet, which is most of its character
   Brown render in large panels, some darker, faces the south. Dark brick stands only between the windows, 0.14 m back with the window frames, and in the
     base, which is flush with the wall over it. Windows fill their openings from sill to concrete. Under the west end a pale ceiling lies just up between edge beams.
   The roof storey is light: metal panels and glass on the north, under a white blade that turns the west corner, and roof lights leaning back above it.
-Its own light, which the photographs were taken at dusk to show, is drawn where the lamps are: two round lamps in the undercroft's ceiling wash the ceiling, the
+Its own light, which the photographs were taken at dusk to show, is drawn where the lamps are, and burns by day as well, warming the shade (LAMPLIT, paint 23): two round lamps in the undercroft's ceiling wash the ceiling, the
   stone wall, the brick, the inner halves of the columns and up into the slot; the stair hall is hollow behind clear glass, a white wall with lights on it and
-  the dark flight before it; the basement's low lights and the two slits glow; the windows' light lies on the undersides of the hoods and inside the west
+  the dark flight before it; the basement's low lights and the two slits glow. After dark only, the windows' light lies on the undersides of the hoods and inside the west
   balcony; lamps stand in the porch's ceiling. A lit face and an unlit one meet only on an arris. The stone, render and brick outside carry no floodlight.
-  The pool of light on the drive is its own paving, a few
-  centimetres thick, lit between the concrete lines that cross the drive at either end of the overhang. The app's ground is 0.45 m lower here than the survey's, so
+  The pool of light on the drive is its own paving, a few centimetres thick, lit between the concrete lines that cross the drive at either end of the overhang. The app's ground is 0.45 m lower here than the survey's, so
   the paving follows the app's and the outside stair has two steps more than it was built with. The rooms' windows come and go as the app lights any building's.
 Nothing small stands between these planes that is not in a photograph: every step of under 0.16 m was listed by measuring the finished model, and accounted for or removed.
 
@@ -50,8 +49,9 @@ Each window has four lights, one of them narrow, second or third from the left: 
 Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the last two
 metres of the south front, hidden behind Behan, which the cloud gives as the same plane; the west side of the low way in, hidden behind Behan; the
 east end of the south balcony, taken to be glass like its west; the depth of the slot; the plant behind the screens. The workshop is the college's, not
-Gourlay's; it is drawn here because its footprint (815056) was given to this file. Only its plan, its nearly flat roof and its pale colour are known, so it has no doors. The lamps' strength and warmth are judged by eye; the brick, bench and paving keep their daytime colours when lit, so they are less amber than in the photographs. Colours are read from photographs
-taken at dusk and checked against the aerial, in sun. The render's panels and their tones are
+Gourlay's; it is drawn here because its footprint (815056) was given to this file. Only its plan, its nearly flat roof and its pale colour are known, so it has no doors. The lamps' strength and
+warmth are judged by eye, against photographs taken at dusk. That they burn by day is Viveka's word; that the basement's lights, the slits and the porch's
+lamps do so with the undercroft's is supposed. Colours are read from photographs taken at dusk and checked against the aerial, in sun. The render's panels and their tones are
 where photograph 2864 has them. Left out: the stone's joints (hairlines between flush slabs a metre long, in courses of 0.6 m, five to a storey: tried as changes of
 tone, they streaked a front the photographs show as one even plane), brick courses, stains, the terraces' furniture and plants, signs and the gate.
 
@@ -59,7 +59,7 @@ Gourlay has had one outside state. Before it the corner was open ground (the Boa
 Woodheap, which gourlay_past.py sketches from the one photograph there is.
 """
 from shapely.geometry import Polygon, box as rect
-from cities.painted import LIT, CLEAR, WASH
+from cities.painted import CLEAR, LAMPLIT, WASH
 from cities.trinity.kit import Kit
 from cities.sydney_landmarks import Mesh, wind_outward
 import numpy as np
@@ -102,10 +102,12 @@ def gourlay():
     brick, frame, zinc, sheet, white = c('#62535a'), c('#303236'), c('#8a9299'), c('#c3c8c9'), c('#dfe1de')
     pipe, screen, slot, silver, glass = c('#55575b'), c('#4d555e'), c('#8a949c'), c('#b9bbb6'), k.p('#b9cdd0', CLEAR)
     blue = c('#8ea0a6')
-    # what the building's own lamps light after dark: each is pale by day and this colour at night, so a lit face and an unlit one meet only on an arris
-    glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
-    ceiling, inner, beam, slotted, soffit, room, cellar = glow(.42), glow(.42, (1, .62, .25)), glow(.30), glow(.22, (1, .55, .20)), glow(.20), glow(.80, (1, .72, .40)), glow(.62, (1, .50, .18))
-    warmbrick, lamp = k.p((37, 28, 25), LIT), k.p('#ffe9c4', LIT)
+    # What stands under the building's own lamps, which burn by day as well: each in its own material's colour (LAMPLIT adds the light), so a lit face and an
+    # unlit one meet only on an arris. What a room's window lights, the hoods and the inside of the west balcony, is lit only after dark (glow).
+    def soft(h, by=.32): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return tuple(round(v + (g - v) * by) for v in q)                                                      # as Kit.c does for its unlit paints
+    under_lamp = lambda h: k.p(soft(h), LAMPLIT); glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
+    ceiling, inner, room, warmbrick, lamp = under_lamp('#cec8b9'), under_lamp('#cbbfa3'), under_lamp('#d3cdc0'), under_lamp('#62535a'), k.p((255, 255, 255), LAMPLIT)
+    beam = slotted = under_lamp('#c3bba7'); cellar, soffit = under_lamp('#d3cdc0'), glow(.20)
     IN, BACK, SET = .3, -.36, -.14                                # the core's distance behind the wall planes; how deep the skins go into it; where the brick and the window frames stand
 
     # ---- the core: it shows nowhere, for every skin in front of it is whole
@@ -200,13 +202,13 @@ def gourlay():
     F.plan(warmbrick, [(U0, S), (U0, S + .3), (U0 + .3, S + .3)], 41, BRICK); F.plan(brick, [(U0, S), (U0 + .3, S + .3), (U0 + .3, S)], 41, BRICK)
     X.box(silver, -76.65, -70.04, BRICK, BRICK + .06, BACK, .05); X.box(glass, -76.62, -70.06, BRICK + .05, 45.58, -.13, -.1); X.box(blue, -70.04, -S + BACK, BRICK, 45.6, BACK, 0)
     k.row(X, [-76.61, -75.5, -74.25, -73.45, -72.6, -71.7, -70.9, -70.08], lambda Y: Y.box(silver, -.04, .04, BRICK + .05, 45.6, -.15, .04))
-    X.box(k.p((104, 42, 19), LIT), -81.2, -70.15, 42.1, 42.22, -.05, .36)                                                   # the bench
+    X.box(under_lamp('#b4603a'), -81.2, -70.15, 42.1, 42.22, -.05, .36)                                                   # the bench
     def paving(m, ring, rise):
         """A slab on the ground, which falls south and west here."""
         t = Mesh(); F.extrude(t, Polygon(ring), 0, 1); v, f = t.arrays(); d = v - F.O; top = v[:, 2] > .5; v[:, 2] = np.where(top, 41.20 + .02 * (d @ F.B + 30) + .0085 * (d @ F.A - 70) + rise, 40.9); m.add(v, f)
-    paving(k.p((40, 35, 28), LIT), [(-30.0, 68.5), (-27.2, 68.5), (-27.2, 82.3), (-30.0, 80.9)], .05)                         # the drive, between the concrete lines across its ends; the path beside it; the columns' island
-    paving(k.p((74, 64, 48), LIT), [(U0 - .02, S), (U0 - .02, 82.9), (-26.6, 82.7), (-27.2, 82.3), (-27.2, 69.2), (-27.0, 68.5), (-26.5, S - 1.6), (U0 - .02, S - 1.7)], .16); paving(conc, [(U0, S - 1.7), (-20.0, S - 1.7), (-20.0, S), (U0, S)], .16)
-    paving(k.p((56, 49, 38), LIT), [(-30.0, 69.0), (-30.0, 78.6), (-30.3, 79.2), (-31.2, 79.3), (-31.2, 69.0)], .16)
+    paving(under_lamp('#5e5d5a'), [(-30.0, 68.5), (-27.2, 68.5), (-27.2, 82.3), (-30.0, 80.9)], .05)                         # the drive, between the concrete lines across its ends; the path beside it; the columns' island
+    paving(under_lamp('#8f8b80'), [(U0 - .02, S), (U0 - .02, 82.9), (-26.6, 82.7), (-27.2, 82.3), (-27.2, 69.2), (-27.0, 68.5), (-26.5, S - 1.6), (U0 - .02, S - 1.7)], .16); paving(conc, [(U0, S - 1.7), (-20.0, S - 1.7), (-20.0, S), (U0, S)], .16)
+    paving(under_lamp('#7d796f'), [(-30.0, 69.0), (-30.0, 78.6), (-30.3, 79.2), (-31.2, 79.3), (-31.2, 69.0)], .16)
     # ---- the stair hall, seen through its glass and lit: a white wall with two lights on it, and the dark flight climbing south beside the window
     F.block(k.dark, (U0 + .3, -22.95, S + .2, 76.8), 42.9, 43.08); F.block(room, (-23.1, -22.93, S + .3, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, 76.6, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, S + .36, 76.65), 45.9, 46.0)
     Y = F.wall(-24.55, 0, 'W'); Y.relief(k.dark, Polygon([(-75.6, 43.06), (-75.2, 43.06), (-70.9, 45.55), (-70.9, 45.9), (-71.0, 45.9)]), 1.15, 0); Y.relief(silver, Polygon([(-75.5, 44.0), (-75.5, 43.95), (-72.3, 45.85), (-72.4, 45.85)]), 1.16, 1.11)
