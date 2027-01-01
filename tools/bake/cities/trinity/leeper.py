@@ -60,6 +60,10 @@ not traced, as are their five colours. A stone seen only on its face tapers to a
 wall (`shard`), and a corner stone from its two faces; those seen behind are whole. The north wall is laid to its foot, though the hall's link hides most
 of that, for the map can show a building with its neighbours taken away.
 
+Faces, as the photographs of the bay and the stacks show them. The rubble of the walls is rock-faced. The corner stones are combed level, and they, the frames,
+tracery, arches, copings, brackets, chimneys and the bluestone plinth, which is finely pecked, are worked faces that the weather has stained. The merlon with the
+shield is newer, clean stone on the bay photographed in 2010, and so drawn on both bays today, with plain paint, like the mortar; in the past versions it is weathered like the rest. The chimney pots are clay.
+
 Leading. In a circle of eight foils one diamond stands in the very middle, its corners up, down and to the sides; its cames run from cusp to cusp, so its
 size follows from the cusps (half its height is .541 of their radius; .073 m by that rule; .078 up and down and .066 across, read off the flattened photograph), and
 the came next to each cuts across a slanting foil. The south bay's middle circle holds the college's arms of 1964, silver, a red chevron between three green trefoils, in
@@ -73,6 +77,7 @@ from shapely.affinity import translate
 from shapely.geometry import Polygon, Point, LineString, box as rect
 from shapely import set_precision
 from shapely.ops import unary_union
+from cities import painted
 from cities.painted import DARK, GLASS, LIT
 from cities.classical import gon
 from cities.sydney_landmarks import UP
@@ -124,7 +129,11 @@ def leeper(): return lodge(2027, 'Leeper')
 def lodge(year, name):
     """The building as it stood in a year, for today's model and for leeper_past.py, which draws its past from the same parts."""
     was, two = year < 1965, year >= 1878                                 # before its first front door was glazed; since the principal was given a door of his own
-    k = Kit(); F = k.F; wall, dress, cope, slate, lead, blue = k.c(SAND), k.c(DRESS), k.c('#a8977a'), k.c('#5f4f42'), k.c(LEAD), k.c(BLUESTONE); sill = k.c('#9a8768'); came, door = k.p('#5d646a', DARK), k.p('#2c323c', DARK)
+    k = Kit(); F = k.F
+    def stone(h, face='DRESSED'):
+        """A stone's paint, its colour softened as Kit.c does: 'DRESSED', worked smooth and weathered since, or 'ROUGH', left as it was split. Plain where the app has neither yet."""
+        q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * .32) for v in q), getattr(painted, face, DARK))
+    wall, dress, cope, slate, lead, blue = stone(SAND), stone(DRESS), stone('#a8977a'), k.c('#5f4f42'), k.c(LEAD), stone(BLUESTONE); sill = stone('#9a8768'); came, door = k.p('#5d646a', DARK), k.p('#2c323c', DARK)
     if was: door = k.c('#77624c')                                        # timber, as the photographs of 1876 and about 1888 show both pairs
 
     rng = jog = None
@@ -132,7 +141,7 @@ def lodge(year, name):
         """Every wall, and every course of it, has a chance of its own, so that a door made or stopped in one place moves no stone in another."""
         nonlocal rng, jog
         rng = np.random.default_rng([1872, *key]); jog = iter(np.arange(1, 400) * .0011 % .0173)
-    start(0); ashlar = [k.c(c) for c in (DRESS, '#c9b284', '#d6c49d')]; bed, body, tooled = k.c('#978669'), k.c('#aa9676'), k.c('#b3a081'); tones = [k.c(c) for c in (SAND, '#b5a27f', '#c3b392', '#95825f', '#87765b')]; share = (.42, .22, .12, .15, .09)
+    start(0); ashlar = [stone(c) for c in (DRESS, '#c9b284', '#d6c49d')]; bed, body, tooled = k.c('#978669'), k.c('#aa9676'), stone('#b3a081'); tones, smooth = ([stone(c, f) for c in (SAND, '#b5a27f', '#c3b392', '#95825f', '#87765b')] for f in ('ROUGH', 'DRESSED')); share = (.42, .22, .12, .15, .09)
     beds = [43.43]                                                       # every course's bed: one set for the whole building, so that each runs on round the corners
     while beds[-1] < 57.4: beds.append(beds[-1] + IN * float(rng.choice((8, 9, 10, 11), p=(.25, .35, .25, .15))))
     J = .0078                                                             # half a joint
@@ -321,7 +330,7 @@ def lodge(year, name):
     def relieve(W, u, z, half, rise=.15, h=.33, n=9):
         """A relieving arch: n wedge-shaped stones. Returns what it takes of the wall."""
         R = (half * half + rise * rise) / (2 * rise); c = z + rise - R; t = math.asin(half / R); at = lambda r, f: (u + r * math.sin(f), c + r * math.cos(f)); j = J / R; a = np.linspace(-t, t, n + 1)
-        for p, q in zip(a, a[1:]): W.relief(tones[rng.choice(4, p=(.4, .3, .15, .15))], Polygon([at(R, p + j), at(R, q - j), at(R + h, q - j * .8), at(R + h, p + j * .8)]), float(rng.choice((.016, .031))), -.25)
+        for p, q in zip(a, a[1:]): W.relief(smooth[rng.choice(4, p=(.4, .3, .15, .15))], Polygon([at(R, p + j), at(R, q - j), at(R + h, q - j * .8), at(R + h, p + j * .8)]), float(rng.choice((.016, .031))), -.25)
         return Polygon([at(R, f) for f in a] + [at(R + h, f) for f in a[::-1]])
     def jambs(W, u, x0, w0, w1, n=5, short=.12, long=.36):
         """Long and short dressed stones up both sides of an opening whose frame ends x0 from its middle. Returns them."""
@@ -332,7 +341,7 @@ def lodge(year, name):
     def gable_end(c, h0, h1, h): s = (RIDGE - 53.15) / h; y = RIDGE + .15; return Polygon([(c - h0, G), (c + h1, G), (c + h1, y - s * h1), (c, y), (c - h0, y - s * h0)])        # h: to the coping's foot
     def coping(W, c, h0, h1, feet=(1, 1)):
         """A gable's coping: a slab standing over the roof, a corbelled kneeler at each foot, and a square stone at the point."""
-        slope = (RIDGE - 53.15) / max(h0, h1); y = lambda x: RIDGE + .12 - slope * x; w = k.c('#998a6f')
+        slope = (RIDGE - 53.15) / max(h0, h1); y = lambda x: RIDGE + .12 - slope * x; w = stone('#998a6f')
         for e, h in ((-1, h0), (1, h1)):
             W.relief(w, Polygon([(c, y(0) + .03), (c + e * (h - .03), y(h - .03) + .03), (c + e * (h - .03), y(h - .03) + .2), (c, y(0) + .2)]), .06, -.42); n = max(2, round(h / .75)); t = np.linspace(0, h, n + 1)
             for p, q in zip(t, t[1:]): p, q = p + (.008 if p else 0), q - (.008 if q < h else 0); W.relief(cope, Polygon([(c + e * p, y(p)), (c + e * q, y(q)), (c + e * q, y(q) + .24), (c + e * p, y(p) + .24)]), .09, -.45)
@@ -355,7 +364,7 @@ def lodge(year, name):
         """A chimney: a square foot, a sloped offset, flues standing together as one grooved shaft, and a moulded cap that breaks round them. z: the offset's
         lower edge, then the shaft's foot, its head and the cap's top. turn: its flues stand in a row along a."""
         f = (lambda P: [(c[0] + y, c[1] + x) for x, y in P]) if turn else (lambda P: [(c[0] + x, c[1] + y) for x, y in P]); plan = lobed(hb, ha, cuts, *cutting); crown = lobed(hb, ha, cuts, (cutting or (.17,))[0], .08, .08); big = lambda g: [(x * (1 + g / hb), y * (1 + g / ha)) for x, y in crown]; sq = lambda g: [(-hb - g, -ha - g), (hb + g, -ha - g), (hb + g, ha + g), (-hb - g, ha + g)]
-        F.plan(wall, f(sq(.1)), foot, z[0]); F.plan(dress, f(sq(.17)), z[0] - .02, z[0] + .1); F.plan(dress, f(sq(.15)), z[0] + .1, z[1], min(hb / (hb + .15), ha / (ha + .15)) + .02, c); F.plan(bed, f([(x * .95, y * .94) for x, y in plan]), z[1] - .05, z[2]); start(60, int(10 * c[1])); n = max(1, round((z[2] - z[1]) / (13 * IN))); h = (z[2] - z[1]) / n; flues = [k.c(q) for q in ('#c0aa84', '#a8916c', '#d0bd98')]
+        F.plan(wall, f(sq(.1)), foot, z[0]); F.plan(dress, f(sq(.17)), z[0] - .02, z[0] + .1); F.plan(dress, f(sq(.15)), z[0] + .1, z[1], min(hb / (hb + .15), ha / (ha + .15)) + .02, c); F.plan(bed, f([(x * .95, y * .94) for x, y in plan]), z[1] - .05, z[2]); start(60, int(10 * c[1])); n = max(1, round((z[2] - z[1]) / (13 * IN))); h = (z[2] - z[1]) / n; flues = [stone(q) for q in ('#c0aa84', '#a8916c', '#d0bd98')]
         for i in range(n): F.plan(flues[rng.choice(3, p=(.5, .3, .2))], f(plan), z[1] + i * h - (.05 if i == 0 else -J * .7), z[1] + (i + 1) * h - J * .7)          # its stones, each course one grooved block
         F.plan(dress, f(big(.03)), z[2] - .02, z[2] + .16, (hb + .1) / (hb + .03), c); F.plan(dress, f(big(.11)), z[2] + .16, z[3] - .1); F.plan(dress, f(big(.1)), z[3] - .1, z[3], .9, c)
         for x in pots: q = f([(x, 0)])[0]; k.turned(k.c('#d8c6a0'), *q, [(.19, z[3] - .05), (.17, z[3] + .1), (.15, z[3] + .7), (.2, z[3] + .76), (.2, z[3] + .84), (.15, z[3] + .9), (.13, z[3] + .9)], 8)
@@ -467,17 +476,17 @@ def lodge(year, name):
             for lo, hi in zip(PIER, PIER[1:]): [X.prism(ashlar[rng.choice(3)], [(e * a, b) for a, b in P], lo + .008, hi - .008) for P in (turn, end)]
         for Y, h, n, br in faces: w = 1.06 if n == 3 else .42; Y.box(dress, -w, w, 47.02, 47.2, -.3, 0); Y.box(dress, -w, w, 43.66, 43.82, -.3, 0)
         X.prism(dress, ring(.05), 47.22, 47.28); X.prism(dress, ring(.17), 47.4, 47.45); X.prism(dress, ring(.24), 47.45, 47.51)                # the cornice: a roll, a hollow, and a weathered edge
-        X.prism(dress, ring(0), 47.19, 47.42); grey = k.c('#8f8470')
+        X.prism(dress, ring(0), 47.19, 47.42); grey = stone('#8f8470')
         for Y, h, n, br in faces:
             for u in br: Z = k.at(Y, u); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.22), (.06, 47.22), (.27, 47.4), (.27, 47.49), (-.05, 47.49)]), .13, -.13)
             # the parapet: merlons under moulded copings, the gaps between them coped lower
             lo, mid, hi = 47.505, 47.82, 48.06; m, gap = (.37, .31) if n == 3 else (0, .16); spans = [(-h, -m - gap), (m + gap, h)]; Y.box(bed, -h + .03, h - .03, lo, mid - .06, -.26, -.03); cutx = [-h, -m - gap / 2, m + gap / 2, h] if n == 3 else [-h, .25, h]; [Y.box(ashlar[rng.choice(3)], x0 + (J if x0 > -h else 0), x1 - (J if x1 < h else 0), lo, mid - .07, -.28, 0) for x0, x1 in zip(cutx, cutx[1:])]
-            cope = lambda u0, u1, w: run(Y, k.c('#a59a80'), [(-.33, w), (.05, w), (.05, w + .05), (-.02, w + .12), (-.14, w + .17), (-.26, w + .12), (-.33, w + .05)], u0, u1)
+            cope = lambda u0, u1, w: run(Y, stone('#a59a80'), [(-.33, w), (.05, w), (.05, w + .05), (-.02, w + .12), (-.14, w + .17), (-.26, w + .12), (-.33, w + .05)], u0, u1)
             for u0, u1 in spans: Y.box(dress, u0 + (.03 if u0 == -h else 0), u1 - (.03 if u1 == h else 0), mid - .08, hi - .05, -.28, -.005); cope(u0, u1, hi - .06)
             for u0, u1 in ((-m - gap, -m), (m, m + gap)) if n == 3 else ((-gap, gap),): cope(u0, u1, mid - .08)
             if n == 3:
-                Y.box(dress, -m, m, mid - .08, hi + .07, -.28, .02); cope(-m - .03, m + .03, hi + .06); q = rect(-.34, 47.54, .34, 48.06); Y.relief(dress, q.difference(Polygon(foils((0, 47.8), 4, .2, .25, 45, 405))), .1, 0)           # the shield lies on a sunk panel of four foils
-                Y.relief(k.c('#dcc79c'), Polygon([(-.16, 47.99), (-.16, 47.84), (-.13, 47.74), (-.07, 47.65), (0, 47.59), (.07, 47.65), (.13, 47.74), (.16, 47.84), (.16, 47.99), (0, 47.96)]), .14, 0)
+                new, sh = (stone(DRESS), stone('#dcc79c')) if was else (k.c(DRESS), k.c('#dcc79c')); Y.box(new, -m, m, mid - .08, hi + .07, -.28, .02); cope(-m - .03, m + .03, hi + .06); q = rect(-.34, 47.54, .34, 48.06); Y.relief(new, q.difference(Polygon(foils((0, 47.8), 4, .2, .25, 45, 405))), .1, 0)           # the shield lies on a sunk panel of four foils
+                Y.relief(sh, Polygon([(-.16, 47.99), (-.16, 47.84), (-.13, 47.74), (-.07, 47.65), (0, 47.59), (.07, 47.65), (.13, 47.74), (.16, 47.84), (.16, 47.99), (0, 47.96)]), .14, 0)
         for e in (-1, 1): Z = X.moved(u=e * half, d=out, turn=-e * 22.5); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.22), (.06, 47.22), (.28, 47.4), (.28, 47.495), (-.05, 47.495)]), .14, -.14)
     lancets = lambda X: window(X, 3, 49.05, 51.9, 1, True, .215, 27 * IN, cusped)
     start(2); sheet(S, gable_end(R1, R1 - WEST, RETURN - R1, 3.45), [place(S, R1, lancets)], [rect(R1 - 2.28, G, R1 + 2.28, 47.5), relieve(S, R1, 52.33, .9)] + up_to(sw, WEST, 1, 2) + up_to(se, RETURN, -1, 2), key=2); bay(k.at(S, R1), 'lattice' if was else 'arms'); anchor(S, R1)
