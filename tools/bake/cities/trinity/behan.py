@@ -14,7 +14,7 @@ and a dark gutter.
             entrances in the same two bays. 12 buttresses, 4 downpipes (each against a buttress, north, south, north, south of it), 10 arches, 11 buttresses
     west    each storey: 2 two-light, 2 three-light; bay; 4 three-light; bay; 2 three-light. 8 buttresses, 1 downpipe. Each bay: on each storey three lights
             between two single ones in the oriel, and two lights in each return
-    south   a two-light window on each storey in the middle, and a small one in the gable
+    south   brown brick in thin courses between the corners' stones (1964); a two-light window on each storey in the middle, and a small one in the gable
     north   big smooth blocks, not rock-faced, blank but for the small window in the gable
 
 Sources, and what each gave:
@@ -52,7 +52,8 @@ coloured; their slightly darker tone here stands for the shadows. The panels on 
 The map's ground lies some 0.7 m below the surveyed lawn here, so the bluestone base shows deeper than it is, and the four steps stand on a plain footing.
 Left out: the wire guards on the terrace, soil pipes on the bays, the slates' pattern, and bicycles. The walls are laid
 in whole stones as the photographs of 1935, 1947 and c. 1957 show the bond: tall stones beside pairs of long thin ones, on beds a third of a metre apart that run level through
-wall, pier, jamb and quoin; a long stone and a short by turns in the piers; quoins through the corners. Which stone lies where is not surveyed."""
+wall, pier, jamb and quoin; a long stone and a short by turns in the piers; and at every corner stones that turn it,
+by turns a short way and a long way along the other wall. Which stone lies where is not surveyed."""
 import math, random
 import numpy as np
 from shapely.geometry import Point, Polygon, box as rect
@@ -115,10 +116,11 @@ def wing(south=A0, name='Behan'):
         """The building's beds between z0 and z1, each (its number, foot, top); or, given h, beds of their own about h apart."""
         c = [z0] + [z for z in BEDS if z0 + .09 < z < z1 - .09] + [z1] if h is None else list(np.linspace(z0, z1, max(1, round((z1 - z0) / h)) + 1))
         return [(sum(z < a + .05 for z in BEDS) if h is None else i, a, b) for i, (a, b) in enumerate(zip(c, c[1:]))]
-    def masonry(X, u0, u1, z0, z1, holes=(), d=0.0, back=.25, tones=None, proud=(.02, .032, .045), wrap=(None, None), h=None, size=.55, inside=None, bond=True):
+    def masonry(X, u0, u1, z0, z1, holes=(), d=0.0, back=.25, tones=None, proud=(.02, .032, .045), wrap=(None, None), h=None, size=.55, inside=None, bond=True, returns=(None, None)):
         """A wall of whole stones, each `back` deep, bonded as the building's are: in every course a tall stone stands beside pairs of long thin ones, and no upright
         joint stands over another. Stones are cut to fit round the holes. wrap: at a corner, 0 or 1 says in which courses this face's stone runs through to show its
-        end on the other face, where the other's stops short. inside(z): half the width left under a gable. bond=False: plain coursed blocks, joints broken."""
+        end on the other face, where the other's stops short. inside(z): half the width left under a gable. bond=False: plain coursed blocks, joints broken. returns: the
+        lengths, by turns, that the corner's own stones take of this face at either end."""
         rnd = seed(X, u0, z0, d); near = sorted(q for q in holes if q[0] < u1 - .01 and q[1] > u0 + .01); below = []
         def lay(v, w, a, b):
             if w - v > .05 and b - a > .05: X.box(rnd.choice(tones or stone), v + G, w - G, a + G, b - G, d - back, d + rnd.choice(proud))
@@ -130,6 +132,7 @@ def wing(south=A0, name='Behan'):
             return t + [q]
         for j, a, b in courses(z0, z1, h):
             lo, hi = ((e if w is None else e + s * (.035 if (j + w) % 2 else -.33)) for e, w, s in zip((u0, u1), wrap, (-1, 1)))
+            if a < 52.86: lo, hi = lo + (returns[0][j % 2] if returns[0] else 0), hi - (returns[1][j % 2] if returns[1] else 0)
             if inside: m = inside(b); lo, hi = max(lo, -m), min(hi, m)
             x, runs, here = lo, [], []
             for q in near:
@@ -153,22 +156,32 @@ def wing(south=A0, name='Behan'):
                         else: lay(v, e, c, b)
                     tall = not tall
             below = here
-    def fitted(X, u0, u1, z0, z1, gap, d=0.0, back=.25, h=None, size=.6, tones=None):
+    def fitted(X, u0, u1, z0, z1, gap, d=0.0, back=.25, h=None, size=.6, tones=None, returns=None):
         """Masonry cut to a shape: the same whole stones, each trimmed where it meets `gap`."""
         rnd = seed(X, u0, z0, d); gap = gap.buffer(G, join_style='mitre')
         for j, a, b in courses(z0, z1, h):
-            n = max(1, round((u1 - u0) / size)); t = np.cumsum([0] + [rnd.uniform(.65, 1.35) + (.5 if i == 0 and j % 2 else 0) for i in range(n)]); t = u0 + (u1 - u0) * t / t[-1]
+            n = max(1, round((u1 - u0) / size)); t = np.cumsum([0] + [rnd.uniform(.65, 1.35) + (.5 if i == 0 and j % 2 else 0) for i in range(n)]); t = u0 + (u1 - (returns[j % 2] if returns else 0) - u0) * t / t[-1]
             for v, w in zip(t, t[1:]):
                 q = rect(v + G, a + G, w - G, b - G).difference(gap); c, f = rnd.choice(tones or stone), d + rnd.choice((.02, .032, .045))
                 for g in getattr(q, 'geoms', [q]):
                     if g.area > .012 and g.buffer(-.02).area > 0: X.relief(c, g.simplify(.002), f, d - back)
-    def rustic(X, u0, u1, z0, z1, d, back=.05, ends=(.03, .03)):
+    def rustic(X, u0, u1, z0, z1, d, back=.05, ends=(.03, .03), corner=0, returns=(.24, .5)):
         """A pier on the building's beds: a long stone and a short in each course, the short one left and right by turns, as deep as the pier and a little out of it
-        on every free side."""
+        on every free side. corner: -1 or 1 where that end is the building's own corner: its stones turn it, by turns a short way and a long way along the other wall."""
         rnd = seed(X, u0, z0, d)
         for j, a, b in courses(z0, z1):
             x = u0 + (u1 - u0) * ((.34, .63) if j % 2 else (.66, .38))[rnd.random() < .5] ; cut = [(u0, x), (x, u1)] if u1 - u0 > .4 and rnd.random() < .85 else [(u0, u1)]
-            for v, w in cut: X.box(rnd.choice(stone), v - ends[0] * rnd.uniform(.5, 1) if v == u0 else v + G, w + ends[1] * rnd.uniform(.5, 1) if w == u1 else w - G, a + G, b - G, -back, d + rnd.choice((.03, .045, .06)))
+            for v, w in cut: X.box(rnd.choice(stone), v - ends[0] * rnd.uniform(.5, 1) if v == u0 else v + G, w + ends[1] * rnd.uniform(.5, 1) if w == u1 else w - G, a + G, b - G, -(returns[j % 2] if corner and (u0 if corner < 0 else u1) in (v, w) else back), d + rnd.choice((.03, .045, .06)))
+    BRICK, SMOOTH = (.24, .5), (.16, .36)
+    def bricks(X, u0, u1, z0, z1, holes, tones, returns=None, inside=None):
+        """Thin courses of brown brick, built up against the corner's stones; only their beds are drawn."""
+        rnd, p = random.Random('bricks'), .09375; z = math.ceil(z0 / p) * p
+        while z + p <= z1:
+            j = sum(q < z + .03 + .05 for q in BEDS); t = returns[j % 2] if returns and z < 52.86 else 0; m = inside(z + p) if inside else 99; x, hi = max(u0 + t, -m), min(u1 - t, m)
+            for q in sorted(q for q in holes if q[2] < z + p - .02 and q[3] > z + .02) + [(hi, hi, 0, 0)]:
+                if q[0] - x > .05: X.box(rnd.choice(tones), x, q[0], z, z + p - 1 / 64, -.2, .03)
+                x = max(x, q[1])
+            z += p
     def stack(q, z0, z1, tones=None):
         """A chimney's courses, each of two stones right through it."""
         b0, b1, a0, a1 = q; rnd = random.Random('%.2f %.2f %.2f' % (b0, a0, z0))
@@ -238,7 +251,9 @@ def wing(south=A0, name='Behan'):
     for a in eb:
         out = a < FIRST; h, z0 = .33, GROUND if out else 46.2; X = k.at(E, a); s0, s1 = (-h - (.05 if out else 0), h + (.02 if a == EB[-1] else 0))
         X.box(wall, s0, s1, z0, 49.94, -.1, .36); X.box(wall, s0, s1, 49.94, 53.0, -.1, .2); setoff(X, 0, h, 49.9, .36, .2, .42)
-        rustic(X, -h, h, 50.35, 52.95, .2, *(((.33, (.05, .03)) if out else (.05, (.03, .03)) if a < EB[-1] else (.33, (.03, .01))))); rustic(X, -h, h, 40.95 if out else 46.85, 49.88, .36, *(((.33, (.05, .03)) if out else (.05, (.03, .03)) if a < EB[-1] else (.33, (.03, .01)))))
+        turn = -1 if a == eb[0] else 1 if a == EB[-1] else 0; ret = BRICK if turn < 0 and new else SMOOTH; side = (.05 if turn < 0 and new else .03, .01 if turn > 0 else .03)
+        rustic(X, -h, h, 50.35, 52.95, .2, .05, side, turn, ret); rustic(X, -h, h, 40.95 if out else 46.85, 49.88, .36, .05, side, turn, ret)
+        if turn: u = turn * (h + (.05 if out else .0)); X.box(pink, min(u, u - turn * .4), max(u, u - turn * .4), 49.9, 50.33, -.4, .1)
     if new: X = k.at(E, EB[0]); X.box(dress, -.4, .4, 42.77, 43.0, -.1, .44); E.box(dress, A0 + .7, 24.5, 42.77, 43.0, -.1, .07)
     for a, b in zip(eb, eb[1:]): along(dress, E, a + .33, b - .33, ROLL)
     short = lambda a, b: (a, b - .03 * (b == A1))                       # a smooth end's wall covers the cornice's end
@@ -271,7 +286,7 @@ def wing(south=A0, name='Behan'):
     C.box(wall, N0, A1, 46.4, 47.52, -.4, 0); STR = [(-.1, 46.67), (.04, 46.67), (.04, 46.79), (.06, 46.8), (.12, 46.85), (.12, 46.9), (.06, 46.95), (-.1, 46.95)]; COPE = [(-.46, 47.52), (.03, 47.52), (.1, 47.58), (.1, 47.63), (.04, 47.68), (-.46, 47.68)]
     lengths = lambda a, b, prof, n=1.6: [along(dress, C, a + (b - a) * i / m + .006, a + (b - a) * (i + 1) / m - .006, prof) for m in [max(1, round((b - a) / n))] for i in range(m)]
     def corner(prof, a): loft(dress, [[k.P(BE - .05, N0 - o, z) for o, z in prof], [k.P(-2.95 + o, N0 - o, z) for o, z in prof], [k.P(-2.95 + o, a, z) for o, z in prof]])
-    corner(STR, 25.6); corner(COPE, 25.6); lengths(25.612, A1, STR); masonry(C, N0, A1, 46.48, 46.67, back=.38, h=.19, size=.85, bond=False); masonry(C, N0, A1, 46.95, 47.52, [(a, b, 0, 99) for a, b, _ in hi], back=.43, h=.285, size=.6)
+    corner(STR, 25.6); corner(COPE, 25.6); lengths(25.612, A1, STR); masonry(C, N0, A1, 46.48, 46.67, back=.38, h=.19, size=.85, bond=False); masonry(C, N0, A1, 46.95, 47.52, [(a, b, 0, 99) for a, b, _ in hi], back=.43, h=.285, size=.6, wrap=(0, None))
     lo = 25.612; cope = lambda a, b, z: [along(dress, C, a + (b - a) * i / n + .008, a + (b - a) * (i + 1) / n - .008, [(-.46, z), (.03, z), (.1, z + .06), (.1, z + .11), (.04, z + .16), (-.46, z + .16)]) for n in [max(1, round((b - a) / 1.3))] for i in range(n)]
     for a, b, m in hi:
         cope(lo, a, 47.52); lo = b; C.box(wall, a, b, 47.5, 47.75, -.4, .0); cope(a - .08, m - .43, 47.75); cope(m + .43, b + .08, 47.75)
@@ -288,10 +303,10 @@ def wing(south=A0, name='Behan'):
     for a, b in zip(cb, cb[1:]): masonry(C, a + .43, b - .43, GROUND, 42.84, d=-.03, back=.4, tones=blues, h=.45, size=.95, bond=False)
     for i, a in enumerate(cb):
         X = k.at(C, a); h, e = .37, (.04 if i == len(cb) - 1 else 0); X.box(wall, -h, h - e, 43.1, 46.24, -.45, .58); X.box(blue, -h - .06, h + .06 - 2 * e, GROUND, 42.84, -.4, .68); X.box(dress, -h - .06, h + .06 - 2 * e, 42.84, 43.02, -.4, .67)
-        Y = X.moved(turn=90); Y.relief(pink, Polygon([(-.05, 46.2), (.63, 46.2), (.63, 46.28), (.09, 46.79), (-.05, 46.79)]), h + .03 - e, -h - .03); rustic(X, -h, h - e, 43.02, 46.2, .58, .05, (.03, .0 if e else .03)); rustic_blue(X, -h - .06, h + .06 - 2 * e, .68)
+        Y = X.moved(turn=90); Y.relief(pink, Polygon([(-.05, 46.2), (.63, 46.2), (.63, 46.28), (.09, 46.79), (-.05, 46.79)]), h + .03 - e, -h - .03); rustic(X, -h, h - e, 43.02, 46.2, .58, .05, (.03, .0 if e else .03), -1 if i == 0 else 0, (.06, .46)); rustic_blue(X, -h - .06, h + .06 - 2 * e, .68)
     F.block(lead, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.55, TERRACE); F.block(cream, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.35, 46.56)
-    S = F.wall(-4.7, N0, 'S'); q = four(0, 1.05, 45.2, 45.75, 0); S.relief(mortar, rect(-1.77, FLOOR - .1, 1.35, 47.52).difference(q), 0, -.4); S.box(mortar, 1.3, 1.72, GROUND, 47.5, -.3, -.01); fitted(S, -1.77, 1.72, FLOOR - .1, 46.69, q, back=.38, size=.6); masonry(S, -1.77, 1.72, 40.95, FLOOR - .1, back=.38); S.relief(dress, four(0, 1.05, 45.2, 45.75, FLOOR).difference(four(0, .85, 45.1, 45.55, 0)), .05, -.45); S.box(mortar, -1.77, 1.35, GROUND, FLOOR - .1, -.4, 0)   # the south end, behind its iron grille
-    masonry(S, -1.77, 1.72, 46.95, 47.52, back=.38, h=.285, size=.6)
+    S = F.wall(-4.7, N0, 'S'); q = four(0, 1.05, 45.2, 45.75, 0); S.relief(mortar, rect(-1.77, FLOOR - .1, 1.35, 47.52).difference(q), 0, -.4); S.box(mortar, 1.3, 1.72, GROUND, 47.5, -.3, -.01); fitted(S, -1.77, 1.72, FLOOR - .1, 46.69, q, back=.38, size=.6, returns=(.03, .43)); masonry(S, -1.77, 1.72, 40.95, FLOOR - .1, back=.38); S.relief(dress, four(0, 1.05, 45.2, 45.75, FLOOR).difference(four(0, .85, 45.1, 45.55, 0)), .05, -.45); S.box(mortar, -1.77, 1.35, GROUND, FLOOR - .1, -.4, 0)   # the south end, behind its iron grille
+    masonry(S, -1.77, 1.75, 46.95, 47.52, back=.38, h=.285, size=.6, wrap=(None, 1))
     for i in range(8): x = -.74 + i * .211; k.at(S, x).box(k.iron, -.015, .015, FLOOR, 45.12 + .4 * (1 - abs(x) / .85), -.24, -.2)
     for z in (43.1, 43.8, 44.5, 45.1): S.box(k.iron, -.85, .85, z, z + .035, -.25, -.19)
     for a in cb[1:-1]:                                                                                    # an arch across the walk from every pier to the building's wall
@@ -312,7 +327,9 @@ def wing(south=A0, name='Behan'):
         for z in (45.95, 49.6): vent(W, w(a), z)
     for a in wb:
         h = .28; X = k.at(W, w(a)); X.box(wall, -h, h, GROUND, 46.86, -.1, .4); X.box(wall, -h, h, 46.86, 50.2, -.1, .25); X.box(wall, -h, h, 50.2, 53.0, -.1, .13); setoff(X, 0, h, 46.84, .4, .25, .5); setoff(X, 0, h, 50.18, .25, .13, .4); X.box(dress, -h - .05, h + .05 - (.06 if a < FIRST else 0), 42.5, 42.95, -.1, .47)
-        for z0, z1, d in ((40.95, 46.83, .4), (47.35, 50.17, .25), (50.58, 52.95, .13)): rustic(X, -h, h, z0, z1, d, *((.33, (.01, .05)) if a < FIRST else (.33, (.01, .03)) if a == WB[-1] else (.05, (.03, .03))))
+        turn = 1 if a == wb[0] else -1 if a == WB[-1] else 0
+        if turn: u = turn * (h + (.04 if a < FIRST else .0)); [X.box(pink, min(u, u - turn * .35), max(u, u - turn * .35), z0, z1, -.4, .1) for z0, z1 in ((46.84, 47.34), (50.18, 50.57))]
+        for z0, z1, d in ((40.95, 46.83, .4), (47.35, 50.17, .25), (50.58, 52.95, .13)): rustic(X, -h, h, z0, z1, d, .05, (.01 if turn < 0 else .03, .05 if turn > 0 and new else .03), turn, BRICK if turn > 0 and new else SMOOTH)
     runs = ((A0, FIRST),) * new + ((FIRST, BAYS[0][0]), (BAYS[0][1], BAYS[1][0]), (BAYS[1][1], A1))
     for a, b in runs:
         W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); a2, b2 = short(a, b); cornice(W, -b2, -a2); stops = [a] + [x for x in wb if a < x < b] + [b]
@@ -344,8 +361,13 @@ def wing(south=A0, name='Behan'):
         def ring(g, c=c): n = .75 / .96; s = math.hypot(.75, .96); y = g * (s - .75) / .96; return [(B + .1, c + 2.2 + g * s / .75 + .1 / n), (-21.85 - g, c + 1.24 + y), (-21.85 - g, c - 1.24 - y), (B + .1, c - 2.2 - g * s / .75 - .1 / n)]
         F.plan(wall, ring(-.28), GROUND, 52.5); O = F.wall(-21.85, c, 'W')
         fac = [(O, 1.24, .71, 3, .2)] + [(F.wall(-21.475, c + e * 1.72, 270 + e * 38), .61, .23, 1, .2) for e in (-1, 1)]; oz = ((44.3, 45.3), (48.2, 49.1), (51.2, 52.1))
+        LONG, SHORT = (.16, .32), (.165, .165)
+        for e in (-1, 1):
+            P0, dF, nF = np.array([-21.85, c + e * 1.24]), np.array([0., -e]), np.array([-1., 0.]); dC = np.array([.75, e * .96]); dC /= np.hypot(*dC); nC = np.array([-dC[1] * e, dC[0] * e]); m = (nF + nC) / (1 + nF @ nC)
+            for j, a, b in courses(40.95, 52.5):
+                t1, t2, g = LONG[j % 2] - G, SHORT[0] - G, random.Random('%d %.1f %d' % (j, c, e)); o = g.choice((.025, .035, .045)); F.plan(g.choice(stone), [tuple(v) for v in (P0 + t1 * dF + o * nF, P0 + o * m, P0 + t2 * dC + o * nC, P0 + t2 * dC - .2 * nC, P0 - .2 * m, P0 + t1 * dF - .2 * nF)], a + G, b - G)
         for V, l, hw, n, f in fac:
-            hs = [hole(0, *z, hw, f) for z in oz]; skin(mortar, V, -l, l, GROUND, 52.52, hs, .27); masonry(V, -l, l, 40.95, 52.5, hs + [(-.43, .43, 46.5, 47.38)] * (n == 3), back=.2)
+            hs = [hole(0, *z, hw, f) for z in oz]; skin(mortar, V, -l, l, GROUND, 52.52, hs, .27); masonry(V, -l, l, 40.95, 52.5, hs + [(-.43, .43, 46.5, 47.38)] * (n == 3), back=.2, returns=(LONG, LONG) if n == 3 else (None, SHORT) if V is fac[1][0] else (SHORT, None))
             for z in oz: window(V, 0, *z, hw, n, f, hood=True)
             for z in (45.95, 49.6): vent(V, 0, z)
         O.relief(dress, rect(-.43, 46.5, .43, 47.38).difference(rect(-.305, 46.6, .305, 47.28)), .07, -.1); O.box(sunk, -.305, .305, 46.6, 47.28, -.1, -.04); arms(O, 46.66, .55, .03, False)
@@ -355,15 +377,16 @@ def wing(south=A0, name='Behan'):
 
     # ---- the ends: coursed stone without buttresses, the north one blank but for its gable's window
     for side, a in (('S', south - .03 * (not new)), ('N', A1)):
-        X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' and new else (); hs = [hole(0, *z, .52, .17) for z in rows]; rough = bool(rows); skin(k.c('#857454'), X, l + .3 * rough, r - .3 * rough, GROUND, 53.84, hs)
+        X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' and new else (); hs = [hole(0, *z, .52, .17) for z in rows]; rough = bool(rows); skin(k.c('#7c6c55'), X, l + .3 * rough, r - .3 * rough, GROUND, 53.84, hs)
         for z in rows: window(X, 0, *z, .52, 2, .17)
-        tones = (ends, ends, k.c('#a59273'), k.c('#968264')); under = lambda z: 5.56 * (RIDGE - .3 - z) / (RIDGE - EAVE)
-        if rough: masonry(X, l + .34, r - .34, 40.95, 53.84, hs, tones=tones, size=.8, bond=False)
-        else: masonry(X, l, r, 40.95, 53.84, tones=tones, proud=(.016,), h=.5, size=1.3, bond=False)                   # big smooth blocks
-        masonry(X, l, r, 53.84, 59.5, [(-.36, .36, 57.28, 58.86)], tones=tones, proud=(.02, .032) if rough else (.016,), h=.33 if rough else .5, size=.8 if rough else 1.3, inside=under, bond=False)
+        under = lambda z: 5.56 * (RIDGE - .3 - z) / (RIDGE - EAVE); gh = [(-.36, .36, 57.28, 58.86)]
+        if rough: bricks(X, l, r, 40.95, 59.6, hs + gh, (k.c('#93846f'), k.c('#8d7e69'), k.c('#998a75')), BRICK, lambda z: 99 if z < 53.84 else under(z))
+        else:
+            tones = (ends, ends, k.c('#a59273'), k.c('#968264')); masonry(X, l, r, 40.95, 53.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=(SMOOTH, SMOOTH))                   # big smooth blocks
+            masonry(X, l, r, 53.84, 59.5, gh, tones=tones, proud=(.016,), h=.5, size=1.3, inside=under, bond=False)
         sl = (RIDGE - EAVE) / 5.56; top = lambda x: RIDGE - .06 - abs(x) * sl; att = rect(-.24, 57.4, .24, 58.75)
         X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.35, 57.28, .35, 58.86)), 0, -.3); X.relief(dress if rough else ends, rect(-.35, 57.28, .35, 58.86).difference(att), .05 if rough else .02, -.29); X.box(k.gl, -.24, .24, 57.4, 58.75, -.29, -.15)
-        for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(pink, min(x, x - s * .55), max(x, x - s * .55), 53.0, 53.72, -.1, .05)
+        for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(k.c('#b8a48c'), min(x, x - s * .55), max(x, x - s * .55), 52.98, 53.76, -.1, .07)
         if rough: X.box(dress, l, r, 42.5, 42.95, -.1, .06)
         v = [(x, top(x) + .1) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
 
