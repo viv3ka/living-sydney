@@ -222,7 +222,7 @@ def gateway():
     gx0, gx1, gy0, gy1, GT = 31.25, 43.4, 21.53, 33.5, 52.06; G = Polygon([(gx0, gy0), (43.0, gy0), (43.0, 28.7), (gx1, 28.7), (gx1, gy1), (gx0, gy1)]); gc = rect(gx0 - 1, 32.3, 32.46, 34); L.extrude(brick, G.difference(gc), BR, GT - .05); L.extrude(ceil, G.buffer(-.13, join_style='mitre').difference(rect(43.1, 28, 45, 34)), BR - .14, BR - .015); shadow(L, G)
     L.extrude(metal, G.buffer(.06, join_style='mitre').intersection(rect(0, 0, 42.66, 40).union(rect(43.1, 28.95, 50, 40))).difference(G.buffer(-.3)), GT - .06, GT + .07); L.extrude(roof, G.buffer(-.28), GT - .1, GT)
     W, n = face(L, (gx1, gy1), (32.46, gy1)); projecting(W, .02, n - .02, BR + .08, GT - .1, .6, 3); W, n = face(L, (gx0, 32.3), (gx0, gy0)); projecting(W, .02, n - .02, BR + .08, GT - .1, .6, 4)
-    glasscorner(L, gx0, 32.46, 32.3, gy1, BR, GT + .02, (BR + .04, T1, T3 + .04), ((gx0, gy1), (32.46, gy1), (gx0, 32.3)), ((T1, T3 + .04),))
+    glasscorner(L, gx0, 32.46, 32.3, gy1, BR, GT - .05, (BR + .04, T1, T3 + .04), ((gx0, gy1), (32.46, gy1), (gx0, 32.3)), ((T1, T3 + .04),))
     lx0, lx1, ly = 32.29, 43.23, 32.26; L.block(floor, (lx0, 43, 21.6, ly), FL - .25, FL); L.block(stone, (lx0 - .02, lx1 + .02, 21.55, ly + .02), 40.9, FL - .02)
     for p0, p1, xs in (((lx1, ly), (lx0, ly), [lx1 - v for v in (43.18, 42.55, 41.4, 40.2, 38.95, 37.7, 36.6, 35.4, 34.2, 33.0, 32.34)]), ((lx0, ly), (lx0, 21.55), [ly - v for v in (32.2, 31.55, 30.34, 29.12, 27.9, 26.7, 25.5, 24.3, 23.08, 21.7)]), ((lx1, 28.9), (lx1, ly), [v - 28.9 for v in (29.3, 30.5, 31.7)])):
         W, n = face(L, p0, p1); W.box(clear, 0, n, FL + .04, BR - .12, -.06, -.02); bars(W, xs, FL, BR - .12); rails(W, 0, n, (FL + .05, BR - .16)); W.box(white, 0, n, 42.72, 42.78, -.1, -.065)
