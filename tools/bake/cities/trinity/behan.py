@@ -194,7 +194,8 @@ def wing(south=A0, name='Behan'):
         rustic(X, -h, h, 50.35, 52.9, .2); rustic(X, -h, h, 43.05 if out else 46.85, 49.88, .36)
     if new: X = k.at(E, EB[0]); X.box(dress, -.4, .4, 42.77, 43.0, -.1, .44); E.box(dress, A0 + .7, 24.5, 42.77, 43.0, -.1, .07)
     for a, b in zip(eb, eb[1:]): along(dress, E, a + .33, b - .33, ROLL)
-    for a, b in parts: cornice(E, a, b); gutter(pipe if a < FIRST else green, E, a, b)
+    short = lambda a, b: (a + .03 * (a == FIRST and not new), b - .03 * (b == A1))                       # a smooth end's wall covers the cornice's end
+    for a, b in parts: cornice(E, *short(a, b)); gutter(pipe if a < FIRST else green, E, a, b)
     for u in EPIPE: downpipe(green if u < 50 else pipe, E, u, TERRACE)
 
     # ---- the cloister: ten four-centred arches between buttresses, its parapet raised over each entrance round a shield
@@ -251,7 +252,7 @@ def wing(south=A0, name='Behan'):
         for z0, z1, d in ((43, 46.8, .4), (47.4, 50.15, .25), (50.6, 52.9, .13)): rustic(X, -h, h, z0, z1, d, .75)
     runs = ((A0, FIRST),) * new + ((FIRST, BAYS[0][0]), (BAYS[0][1], BAYS[1][0]), (BAYS[1][1], A1))
     for a, b in runs:
-        W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); cornice(W, -b, -a); stops = [a] + [x for x in wb if a < x < b] + [b]
+        W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); a2, b2 = short(a, b); cornice(W, -b2, -a2); stops = [a] + [x for x in wb if a < x < b] + [b]
         for p, q in zip(stops, stops[1:]):
             if q - p > .5: W.box(dress, -q + .2, -p - .2, 50.38, 50.53, -.1, .09); along(dress, W, -q + .2, -p - .2, ROLL)
         gutter(pipe if a < FIRST else green, W, -b, -a)
@@ -304,7 +305,7 @@ def wing(south=A0, name='Behan'):
         X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.35, 57.28, .35, 58.86)), 0, -.3); X.relief(dress if rough else ends, rect(-.35, 57.28, .35, 58.86).difference(att), .05 if rough else .02, -.29); X.box(k.gl, -.24, .24, 57.4, 58.75, -.29, -.15)
         for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(pink, min(x, x - s * .55), max(x, x - s * .55), 53.0, 53.72, -.1, .05)
         if rough: X.box(dress, l, r, 42.5, 42.95, -.1, .06)
-        v = [(x, top(x) + .06) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
+        v = [(x, top(x) + .1) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
 
     # ---- the roof, its added end in darker slates, and six chimneys no two pairs alike
     R0 = F.wall(BR, 0, 'E'); he, hw = BE + OUT - BR, BR - BW + OUT; slates = [(-hw, EAVE), (0, RIDGE), (he, EAVE), (he - .2, EAVE), (0, RIDGE - .24), (-hw + .2, EAVE)]
@@ -331,7 +332,7 @@ def wing(south=A0, name='Behan'):
         for y, side in ((a0, 'S'), (a1, 'N')): ashlar(F.wall((b0 + b1) / 2, y, side), -(b1 - b0) / 2 + .03, (b1 - b0) / 2 - .03, 59.5, 61.2, share=.6, tones=(soot, k.c('#5a5145')) if sooty else None)
     first = ('S', 'N') if new else ('N',); chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28, sides=first); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=True, sides=('S',))
     chimney(-14.68, -13.5, 24.37, 25.34, -1, (.2, .2), .25, sides=first); chimney(-14.68, -13.45, 44.2, 45.42, -1, (.13, .13), .25); chimney(-14.68, -13.5, 63.9, 64.82, -1, (.05, .2), .25, sides=('S',))
-    if new: Y = F.wall(-8.95, 65.0, 'E'); Y.relief(wall, Polygon([(-.05, 55.7), (.28, 55.9), (.28, 58.3), (-.05, 59.0)]), .55, -.55)        # a flue added later behind the dark stack
+    if new: X = F.wall(BR, A1, 'N'); vz = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56; X.relief(wall, Polygon([(-3.32, vz(-3.32)), (-2.22, vz(-2.22)), (-2.22, 58.45), (-3.32, 58.45)]), .26, -.1)        # a flue added later behind the dark stack
     for b, z in ((-8.02, 59.1), (-7.64, 59.7)) if new else ():                                          # and two steel ones up the north wall
         steel = k.c('#b4b8ba'); k.turned(steel, b, 65.33, [(.13, GROUND), (.13, z - .12), (.16, z - .1), (.16, z)], 8); F.block(k.iron, (b - .04, b + .04, 65.0, 65.3), 55.9, 55.96)
     if not new:
