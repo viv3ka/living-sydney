@@ -68,7 +68,7 @@ def building(year=2027):
     2015. cowan_past.py draws from this, so that whatever has survived is the same geometry."""
     k = Kit(); F = k.F; whole, now = year >= 1965, year >= 2015; ridges, s0 = RIDGES if whole else RIDGES[:1], S0 + .35 if whole else STAGE - .4      # s0: where the roof stops
     # few materials: brick, one dark metal for frames, gutters, pipes, rails and strings, slate, pale metal on the roof, concrete underfoot, and off-white
-    brick, slate, metal, steel, black = k.c('#886c55'), k.c('#665d57'), k.c('#94979a'), k.c('#dcdedd'), k.c('#262b31')
+    brick, slate, metal, steel, black = k.c('#806754'), k.c('#665d57'), k.c('#94979a'), k.c('#dcdedd'), k.c('#262b31')
     pale, cream, concrete = k.c('#c3b9a8'), k.c('#bdb3a0'), k.c('#99968e'); frame = pipe = black; sill = tread = concrete; cope = brick
     blind, white, curtain = k.c('#68717a'), k.c('#cfcfca'), k.c('#a5a295')
     door, hall, soffit, lamp = k.p('#a9abad', PAINT), k.p('#75604d', PAINT), k.p('#b3aa98', PAINT), k.p('#ffe2a8', LIT)
@@ -96,7 +96,7 @@ def building(year=2027):
         for z0, z1 in zip(levels[::2], levels[1::2]): W.box(brick, u0, u1, z0, z1, -.2, 0)
         for z in SILL:
             for a0, a1 in zip(piers[::2], piers[1::2]):
-                if a1 - a0 > .02: W.box(brick, a0, a1, z, z + HEAD, -.2, 0)
+                if a1 - a0 > .02: W.box(brick, a0, a1, z - .05, z + HEAD + .05, -.2, 0)
         k.row(W, cols, (column if now else old) if rooms else lambda X: column(X, frame))
         for i, u in enumerate(cols if rooms else ()):                                          # a blind down here and there, at no one's choosing; before 2015 a white curtain, drawn or half drawn
             for j, z in enumerate(SILL):
