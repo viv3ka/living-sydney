@@ -102,7 +102,7 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
         """`Kit.c` for a rock-faced stone: in the rough-stone paint (light 22) once cities/painted.py has it, until then in the plain one."""
         q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * soft) for v in q), getattr(painted, 'ROUGH', DARK))
     wall, pale, deep = rock('#a98f60'), rock('#b39a6a'), rock('#9d8456'); dress, pink, ends = k.c('#d3b88a'), k.c('#c4a07c'), k.c('#9c8768')
-    slate, old, green, lead = k.c('#84705a'), k.c('#766b5e'), k.c('#8fb39c'), k.c(LEAD); pipe, blue, step = k.c('#4b524e'), k.c('#7c786d'), k.c('#806355')
+    slate, old, green, lead = k.c('#70604c'), k.c('#655b50'), k.c('#8fb39c'), k.c(LEAD); pipe, blue, step = k.c('#4b524e'), k.c('#7c786d'), k.c('#806355')
     shade = k.c('#77644a'); cream, inner, soot, edge, oak = k.c('#cdc0a4'), k.c('#b9a582'), k.c('#4a4339'), k.c('#4a4c50'), k.c('#4a3a2c')
     E, W = F.wall(BE, 0, 'E'), F.wall(BW, 0, 'W'); w = lambda a: -a          # u on E is a; on W it is -a
 
@@ -472,7 +472,7 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
         X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' and new else (); hs = [hole(0, *z, .52, .17) for z in rows]; rough = bool(rows); skin(k.c('#7c6c55'), X, l + .3 * rough, r - .3 * rough, GROUND, 53.84, hs)
         for z in rows: window(X, 0, *z, .52, 2, .17)
         under = lambda z: 5.56 * (RIDGE - .3 - z) / (RIDGE - EAVE); gh = [(-.36, .36, 57.28, 58.86)]
-        if rough: bricks(X, l, r, 40.95, 59.6, hs + gh, (k.c('#968772'), k.c('#8a7b67'), k.c('#685b4b')), BRICK, lambda z: 99 if z < 53.84 else under(z))
+        if rough: bricks(X, l, r, 40.95, 59.6, hs + gh, (k.c('#96846b'), k.c('#8b7961'), k.c('#786852')), BRICK, lambda z: 99 if z < 53.84 else under(z))
         else:
             tones = (ends, ends, k.c('#a59273'), k.c('#968264')); east = (None, SMOOTH) if side == 'S' else (SMOOTH, None)                                       # below the terrace there is no pier at the east corner
             masonry(X, l, r, 40.95, 46.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=tuple(None if q else SMOOTH for q in east)); masonry(X, l, r, 46.84, 53.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=(SMOOTH, SMOOTH))                   # big smooth blocks
