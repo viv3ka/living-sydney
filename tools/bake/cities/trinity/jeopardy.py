@@ -171,11 +171,12 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
         s0, e1, top, t = SOUTH, 85.88, 51.55, .4; sand, lilac = k.c('#d2bb92', .15), k.c('#a49ca3'); coping, tray = k.c('#cfa98c'), k.c('#b8917d')
         F.block(brick, (WEST + .3, EAST, s0 + t + .05, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + t + .05, -73.0), FOOT, top)
         V = F.wall(WEST, 0, 'W'); G = F.wall(e1, 0, 'E'); H = F.wall(0, -72.7, 'N'); S = F.wall(0, s0, 'S'); tops = [FOOT] + [z + HIGH for z in STRIPS]; lo, hi = -s0 - t - .05, s0 + t + .05
-        for z0, z1 in zip(tops, [*STRIPS, 51.85]): S.box(brick, WEST, e1, z0, z1 - (.07 if z1 < 51 else 0), -t, 0)            # the end wall, whose thickness is the pier at each corner, with a dark joint behind it
-        for z in STRIPS:                                                                                               # its four narrow windows to a floor
-            ends = [WEST] + [v for q in SLITS for v in q] + [e1]; S.box(dull, SLITS[0][0], SLITS[-1][1], z + .02, z + HIGH - .02, -t + .04, -t + .1)
-            for c0, c1 in zip(ends[::2], ends[1::2]): S.box(brick, c0, c1, z - .14, z + HIGH + .05, -t, 0)
-            for c0, c1 in SLITS: S.box(sill, c0, c1, z - .1, z, -t, .035); lights(S.moved(u=c0), c1 - c0, z, [], (), d=-.16, back=-t + .04)
+        ends = [WEST] + [v for q in SLITS for v in q] + [e1]                                                            # the end wall, whose thickness is the pier at each corner, with a dark joint behind it
+        for c0, c1 in zip(ends[::2], ends[1::2]): S.box(brick, c0, c1, FOOT, 51.85, -t, 0)                             # brick from foot to coping between its four columns of narrow windows, and short pieces
+        for c0, c1 in SLITS:                                                                                           # over and under them on the same corners, so that the bake rounds them into one plane: bands
+            for z0, z1 in zip(tops, [*STRIPS, 51.85]): S.box(brick, c0, c1, z0, z1 - (.07 if z1 < 51 else 0), -t, 0)     # the wall's whole length were each rounded apart, and their edges caught the sun
+            for z in STRIPS: S.box(sill, c0, c1, z - .1, z, -t, .035); lights(S.moved(u=c0), c1 - c0, z, [], (), d=-.16, back=-t + .04)
+        for z in STRIPS: S.box(dull, SLITS[0][0], SLITS[-1][1], z + .02, z + HIGH - .02, -t + .04, -t + .1)
         for X, u in ((V, -s0 - t - .025), (G, s0 + t + .025)): X.box(joint, u - .025, u + .025, FOOT, 51.8, -.2, -.04)
         for X, c0, c1 in ((V, 72.8, lo), (G, hi, -72.7)):
             for z0, z1 in zip(tops, [*STRIPS, 51.8]): X.box(brick, c0, c1, z0, z1 - (.06 if z1 < 51 else 0), -.35, 0)
