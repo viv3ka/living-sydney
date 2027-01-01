@@ -53,7 +53,7 @@ from shapely.geometry import Polygon, box as rect
 from cities.painted import DARK, LIT, CLEAR
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 56.5, (-32.4, -3.7, 65.1, 95.5), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 56.5, (-32.4, -3.7, 65.05, 95.5), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 N, S, W0, W1, E = 81.8, 69.55, -31.35, -30.6, -6.5                # the wall planes: north, south, the two west ends (the north block's, the south block's), east
 NS, SS = 76.35, 75.1                                              # the slot between the two west ends, from a 75.1 to 76.35
@@ -100,7 +100,7 @@ def gourlay():
     face = Polygon([(e, BRICK), (-U0, BRICK), (-U0, OFF), (w - .3, OFF), (w - .3, 53.0), (e, 53.0)])
     for i, row in enumerate(((WIDE, NARROW, NARROW, WIDE), (NARROW, WIDE, NARROW, WIDE, NARROW), (WIDE, NARROW, WIDE, WIDE, NARROW))):
         at = [(26.63 - 4.57 * (j + (i == 0)), q) for j, q in enumerate(row)]; u0, u1 = at[-1][0], at[0][0] + 3.07
-        face = face.difference(rect(u0, SILL[i], u1, T[i])); bays(X, u0, u1, SILL[i], T[i], at); X.box(conc, u0, u1, T[i], T[i] + .14, BACK, .45)
+        face = face.difference(rect(u0, SILL[i], u1, T[i] + .14)); bays(X, u0, u1, SILL[i], T[i], at); X.box(conc, u0, u1, T[i], T[i] + .14, BACK, .45)
     X.relief(stone, face, 0, BACK); base(X, e, -U0, [(21.73, 3.14), (17.07, 3.0), (13.0, 2.53), (9.47, 1.86)], 42.36, 42.72)
     F.plan(stone, [(W0, N), (W0 + .3, N), (W0 + .3, N - .3)], OFF, 53.0)                                                    # the stone and the concrete of the west end meet on the corner itself
     for u in (16.72, 25.87): X.box(pipe, u - .05, u + .05, 41.5, T[2], .31, .41); X.box(silver, u - .45, u + .45, T[2] + .14, T[2] + .2, .33, .41)
@@ -118,7 +118,7 @@ def gourlay():
         X.relief(brick, wall.difference(at_door) if i == 3 else wall, SET, BACK)
         if i: X.box(conc, O[i], R, T[i], T[i] + .21, BACK, 0); face = face.difference(rect(O[i], T[i], R, T[i] + .21))
     dark = rect(R, 41, E, 60)                                                                                              # the render was cast in panels, and some are darker
-    for u0, u1, z in ((-25.3, -24.05, 49.4), (-22.6, -21.4, 49.4), (-16.6, R, 49.4), (-23.2, -21.2, 46.5), (-14.7, R, 46.5)): dark = dark.union(rect(u0, z - .85, u1, z + .9))
+    for u0, u1, z in ((-25.3, -24.05, 49.4), (-22.6, -21.4, 49.4), (-16.6, R, 49.4), (-23.2, -21.2, 46.5), (-14.7, R, 46.5)): dark = dark.union(rect(u0, z - .55, u1, z + .9))
     X.relief(render, face.difference(dark), 0, BACK); darker = c('#aa8b59'); X.relief(darker, face.intersection(dark), 0, BACK); base(X, U0, E, [(-19.56, 2.4), (-15.56, 2.5), (-11.4, 1.9)], 42.25, 42.6)
     Y = X.moved(-20.655, turn=90); Y.relief(conc, Polygon([(-.34, 52.02), (1.33, 52.02), (1.33, 53.34), (1.15, 53.34), (1.15, 52.18), (-.34, 52.18)]), 2.295, -2.295)        # the balcony: floor and front one fold of concrete, out of the wall
     for u in (-22.9, -18.44): X.box(glass, u, u + .03, 52.25, 53.24, .12, 1.15); X.box(silver, u - .01, u + .04, 53.24, 53.28, -.2, 1.15); X.box(silver, u - .01, u + .04, 52.18, 53.24, .1, .14)
