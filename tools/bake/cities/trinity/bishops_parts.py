@@ -85,7 +85,7 @@ class Face:
         whole = []
         if s.peak: c, z = s.peak; cuts = (rect(-99, 0, 99, z), rect(-99, z, c, 99), rect(c, z, 99, 99))                                                # short of it, or both would lie in one plane there
         for g in [wall.intersection(q) for q in cuts] if s.peak else [wall]:                                                                          # a gable is cut at its foot and its point: lod.py would box it whole
-            for c in (x for y in blocks(g) for p in parts(y) for x in lifts(p)): slab(s.W, brick, c, 0, -s.back); whole.append(c)
+            for c in (x for y in blocks(g, s.W) for p in parts(y) for x in lifts(p)): slab(s.W, brick, c, 0, -s.back); whole.append(c)
         if s.back > .2: s.stand(brick, [c for c in whole if len(c.exterior.coords) < 6 and min(c.bounds[2] - c.bounds[0], c.bounds[3] - c.bounds[1]) > .82])
     def stand(s, brick, had):
         """What is left of the wall from two kilometres, where lod.py would melt a pierced skin over its own windows: the skin's lifts are too slight for it to
@@ -115,10 +115,11 @@ class Face:
 
 
 # ---- outlines
-def blocks(g, m=.08):
+def blocks(g, W, m=.08):
     """A wall as plain blocks wherever it runs clear of its openings, up and down between them first and then across; and what is left round these. Every
     seam along a course has the same corners above it and below, m clear of any opening: the bake rounds corners, and a seam whose two sides were
-    rounded at different places showed in the app as a dotted line."""
+    rounded at different places showed in the app as a dotted line. Upright cuts are moved up to 0.05 m, to where the wall falls nearest the bake's grid."""
+    def even(u): v = u + np.arange(-.05, .0501, .002); p = np.array([W.P(float(x), 0, 0)[:2] for x in v]) * 64; return float(v[np.abs(p - np.round(p)).max(1).argmin()])
     u0, z0, u1, z1 = g.bounds; shut = [c.bounds for c in parts(rect(u0, z0, u1, z1).difference(g))]
     if not shut: return [g]
     def gaps(a, b, spans):
@@ -128,7 +129,8 @@ def blocks(g, m=.08):
             e = max(e, r)
         return out + [(a, b, False)] if b - e <= .85 else out + [(a, e, False)] * (e > a) + [(e, b, True)]
     rows = gaps(z0, z1, [(q[1], q[3]) for q in shut]); out = []
-    for a, b, free in gaps(u0, u1, [(q[0], q[2]) for q in shut]):
+    cols = gaps(u0, u1, [(q[0], q[2]) for q in shut]); cut = [u0, *(even(c[0]) for c in cols[1:]), u1]
+    for a, b, free in zip(cut, cut[1:], [c[2] for c in cols]):
         out += [rect(a, z0, b, z1)] if free else [rect(a, c, b, d) if f else g.intersection(rect(a, c, b, d)) for c, d, f in rows]
     return out
 def lifts(g, h=50 / 64, w=6.2):
