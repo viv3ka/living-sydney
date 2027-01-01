@@ -1,52 +1,268 @@
-"""Behan (1933-35), Trinity College:
-three floors of Barrabool sandstone under a steep roof, six chimneys, a cloister of nine arches to the east, two gabled stair bays to the west.
+"""Behan (1933-35), Trinity College: a long residential wing of rock-faced Barrabool sandstone, three storeys under one steep slate roof, built as the
+first part of a plan of 1920 by Blackett and Forster for the whole college. It first ended at its southern pair of chimneys (a 24.56), the same both ways from
+its middle, in a blank gable. The 5.5 m beyond, with two-light windows and no cloister before it, was added later, at a date not found.
 
-Surveyed as structure 815064, its west range (City of Melbourne, 2023 building footprints, CC BY 4.0), with levels from its 3D Point Cloud 2018 (CC BY 4.0).
-The first drawing of 2 January 2027: cities/melbourne_trinity.py lists the photographs it was read from and what was estimated.
-"""
+To the lawn, bays of leaded casements between stepped buttresses, and before all but the added part a cloister of ten four-centred
+arches with a terrace on top. Two bays are entrances: steps, a door with a narrow light beside it, a lantern, and above them a parapet raised round a carved
+shield; on the terrace behind each a smaller window and a door. To Royal Parade, buttresses in three stages tied by a string, and two gabled stair
+bays, each with a canted oriel through all its storeys, a louvred slit and kneelered coping; behind its parapeted front part a bay draws in to a narrower
+return under the main cornice, with windows of its own. Six chimneys with eight-sided heads and three flues each. The added part has darker, patchy slates
+and a dark gutter.
+
+    face    openings and buttresses, south to north (the numbers are the tables below, metres north in the college's frame)
+    east    top: 2 two-light windows, 10 three-light. Middle: the same, but a two-light window and a door in bays 4 and 9. Ground: windows under those above,
+            entrances in the same two bays. 12 buttresses, 4 downpipes (each against a buttress, north, south, north, south of it), 10 arches, 11 buttresses
+    west    each storey: 2 two-light, 2 three-light; bay; 4 three-light; bay; 2 three-light. 8 buttresses, 1 downpipe. Each bay: on each storey three lights
+            between two single ones in the oriel, and two lights in each return
+    south   a two-light window on each storey in the middle, and a small one in the gable
+    north   the small window in the gable alone, and a flue's shallow breast to the east
+
+Sources, and what each gave:
+  the City of Melbourne's 2023 building footprints (CC BY 4.0), structure 815064: the plan;
+  its 3D Point Cloud 2018 (CC BY 4.0), to about 0.1 m for a wall's plane: every wall, the ridge, eaves, terrace, parapet, gables and bays, each chimney's place,
+    size and top but the darkest one's (a few points only), the returns behind the bays, the south end's windows (dark points at their levels) and the north's breast;
+  the college's photograph Behan.jpg, square on to the east front: every opening, buttress, arch, pipe and level there, to about 0.1 m along the front and 0.05 m
+    in height (fitted to the two ends, the eaves and the terrace), the arches' outline, the shields, steps and plinths, and the chimneys' stages;
+  Wikimedia Commons, "Trinity College Behan Building ... (4598955422)": the same front from the south-east, the soot on the north-eastern chimney and the flue
+    behind it, the splayed terrace doors, and the south end's windows;
+  the college's "Newly completed Behan building from Royal Parade 1935" (trinity-college.shorthandstories.com/evolving-campus): the west front, its oriels, copings
+    and buttresses, to about 0.15 m (the south end it shows is the first one, at a 24.56);
+  the college's "MM 003058" (the same site, the-chapel), looking north before Cowan was built: that first south end, blank, with the gable's small window and
+    two flues' breasts;
+  Wikimedia Commons, "Trinity college behan.jpg": the south-west corner in colour, with the added part and its two-light windows;
+  the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys;
+  the same page's "Behan building under construction 1934": the northern bays behind today's trees. Trinity Today 84 (2018) for Blackett and Forster's plan; that they
+    also drew this wing is likely, and not confirmed. The Victorian Heritage Database refused to open.
+
+Estimated: the ground-floor windows of the east front's southern bays, behind a tree, and the tenth arch's details; the added part's windows to the west,
+seen only at a slant (0.3 m); the two-light windows in the bays' returns below the top storey; the north end's blank wall, hidden by its neighbour and
+drawn like the first south end; the form of the small window in today's south gable; the arches drawn across the cloister either side of each
+entrance, glimpsed in shadow; the northern door, taken to be like the southern; the cloister's grille. No photograph after dark was found: the stone is unlit and the two lanterns burn.
+Left out: the wire guards on the terrace, soil pipes on the bays, the carving on the shields, the slates' pattern, and bicycles. Blocks standing proud of the stone
+are scattered to suggest its rock face, not surveyed."""
+import math, random
+import numpy as np
 from shapely.geometry import Polygon, box as rect
-from cities.melbourne_cathedral import pointed
-from cities.trinity.kit import Kit, BARRABOOL, WARM, BROWNSLATE, LEAD, COPPER
+from cities.melbourne_forum import loft
+from cities.painted import LIT
+from cities.trinity.kit import Kit, LEAD
 
-TOP, PLOT, MOST = 62.0, (-22.7, -0.7, 18.2, 65.7), 45000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 62.1, (-22.7, -0.7, 18.2, 65.7), 45000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+
+A0, A1, BE, BW = 19.08, 65.05, -6.47, -16.95                      # the south and north ends, the east and west walls
+BR, EAVE, RIDGE, OUT = -11.72, 53.84, 60.02, .33                  # the ridge's line, the slates' foot and the ridge, and how far the eaves stand out
+GROUND, FLOOR, TERRACE = 41.2, 42.95, 46.8                        # below the ground, the cloister's floor and its roof
+ROWS = ((43.7, 45.3), (47.45, 49.05), (51.0, 52.62))              # the glass of the three storeys
+# east front, south to north: buttresses; (middle, lights) of each window
+EB = (19.41, 24.89, 28.91, 32.92, 37.24, 41.2, 45.13, 49.04, 52.95, 57.14, 61.0, 64.72)
+ETOP = ((21.03, 2), (23.45, 2), (26.99, 3), (30.99, 3), (35.12, 3), (39.22, 3), (43.11, 3), (47.01, 3), (50.89, 3), (54.88, 3), (58.93, 3), (62.67, 3))
+EMID = tuple(w for w in ETOP if w[0] not in (35.12, 54.88)) + ((34.15, 2), (53.91, 2))          # over each entrance a smaller window and, beside it,
+EDOOR, EARCH = (36.26, 55.9), (26.79, 30.87, 35.07, 39.23, 43.19, 47.13, 51.07, 55.11, 59.13, 62.87)   # the door to the terrace; the cloister's ten arches
+EPIPE = (29.36, 40.75, 49.49, 60.55)
+# west front, south to north
+WB = (19.36, 24.84, 28.4, 41.1, 44.65, 48.2, 61.2, 64.77)
+WWIN = ((20.8, 2), (23.24, 2), (26.6, 3), (30.1, 3), (39.45, 3), (42.85, 3), (46.4, 3), (49.95, 3), (59.45, 3), (63.0, 3))
+BAYS = ((31.45, 38.25), (51.42, 58.25))                            # the stair bays
 
 
 def behan():
-    k = Kit(); F = k.F; wall, dress, slate, green, top = k.c(BARRABOOL), k.c(WARM), k.c(BROWNSLATE), k.c(COPPER), k.c('#c2b08c')
-    G, EAVE, RIDGE = 41.5, 54.25, 60.05; M = (-17.1, -6.7, 19.05, 65.0); F.block(wall, M, G, EAVE); k.gabled(slate, M, EAVE + .1, RIDGE, 'a', .3); F.block(green, (-12.05, -11.75, 19.4, 64.6), RIDGE - .12, RIDGE + .12)
-    for W, c in ((F.wall(0, 19.05, 'S'), -11.9), (F.wall(0, 65.0, 'N'), 11.9)): k.gable(W, c, 5.2, EAVE, RIDGE, wall, dress, .4, 1.0)
-    S = F.wall(-11.9, 19.0, 'S')
-    for z0, z1 in ((43.6, 45.2), (47.7, 49.2), (50.7, 52.6)): [k.window(k.at(S, u), z0, z1, .55, dress, head='flat', lights=2) for u in (-2.6, 2.6)]
-    k.window(S, 55.4, 57.0, .4, dress, head='flat')
-    def storeys(W, us, low=True):
-        """A bay of the upper floors: a wide three-light window over a lower one."""
-        for u in us:
-            X = k.at(W, u); k.window(X, 50.55, 52.55, .95, dress, head='flat', lights=3, f=.2); k.window(X, 48.0, 49.3, .9, dress, head='flat', lights=3, f=.2)
-            if low: k.window(X, 43.6, 45.3, .9, dress, head='flat', lights=3, f=.2)
-    n, a0, a1 = 9, 24.5, 65.0; p = (a1 - a0) / n; E = F.wall(-6.7, 0, 'E'); mid = [a0 + (i + .5) * p for i in range(n)]; storeys(E, mid, False)
-    [k.window(k.at(E, u), 50.55, 52.55, .55, dress, head='flat', lights=2) for u in (20.5, 22.9)]; [k.window(k.at(E, u), z, z + 1.5, .55, dress, head='flat', lights=2) for u in (20.5, 22.9) for z in (43.6, 47.8)]
-    for i in range(n): X = k.at(E, a0 + i * p); X.box(wall, -.36, .36, 47, 53.5, -.1, .3); X.box(dress, -.4, .4, 49.55, 49.9, -.1, .46); X.box(wall, -.36, .36, 47, 49.55, -.1, .42)
-    for W, u0, u1 in ((E, 19.05, 65.0), (F.wall(-17.1, 0, 'W'), -65.0, -19.05)):
-        W.box(dress, u0, u1, 53.45, 53.6, -.1, .12); k.dentils(W, u0, u1, 53.65, dress, .42, .28, .24); W.box(dress, u0, u1, 53.95, 54.12, -.1, .32); W.box(green, u0, u1, 53.98, 54.16, .34, .48)
-    for u in (28.9, 42.5, 51.5, 60.4): X = k.at(E, u); X.box(green, .5, .62, 47.6, 53.9, .05, .17); X.box(green, .42, .7, 53.5, 53.85, .03, .26)
-    # the cloister: nine arches between buttresses, a parapet with two shields, a flat roof
-    F.block(wall, (-6.9, -3.1, a0 - .15, a1), 46.35, 46.85); F.block(k.c('#8e8577'), (-6.9, -3.3, a0 - .15, a1), G, 42.6); F.block(k.c(LEAD), (-6.7, -3.5, a0 + .3, a1), 46.8, 47.0)
-    W = F.wall(-3.1, 0, 'E'); k.arcade(W, a0, a1, n, G, 47.1, 1.6, 45.85, wall, dress, .55, 44.5); W.box(dress, a0, a1, 46.45, 46.6, -.1, .14); W.box(dress, a0, a1, 47.1, 47.3, -.5, .14); V = F.wall(0, a0, 'S'); V.relief(wall, rect(-6.7, G, -3.1, 47.1).difference(rect(-5.9, G - 1, -4.2, 45.0)), .14, -.4); V.box(dress, -6.7, -3.1, 47.1, 47.3, -.4, .24)
-    k.dentils(W, a0, a1, 46.2, dress, .42, .22, .15)
-    for i in range(n + 1):
-        X = k.at(W, min(a0 + i * p, a1 - .45) if i else a0 + .35); X.box(wall, -.42, .42, G, 45.7, -.1, .6); Y = X.moved(turn=90); Y.relief(dress, Polygon([(0, 45.7), (.66, 45.7), (.66, 45.85), (0, 46.5)]), .46, -.46); X.box(dress, -.47, .47, G, 42.5, -.1, .72)
-    for i in (2, 7): X = k.at(W, mid[i]); X.box(wall, -2.6, 2.6, 47.1, 47.65, -.45, .05); X.box(dress, -2.7, 2.7, 47.6, 47.78, -.5, .12); X.box(dress, -.5, .5, 46.75, 48.0, -.4, .2); X.relief(wall, Polygon([(0, 46.95), (.3, 47.3), (.3, 47.75), (-.3, 47.75), (-.3, 47.3)]), .3, .1); [X.box(k.c('#77726a'), -1.7, 1.7, G, 42.5 - .22 * j, .4, .9 + .33 * j) for j in range(4)]
-    for i, u in enumerate(mid):
-        X = k.at(E, u)
-        if i in (2, 7): X.relief(k.dark, pointed(0, 42.6, 45.2, .8, 5), .1, -.1); X.relief(dress, pointed(0, 42.6, 45.5, 1.0, 5).difference(pointed(0, 42, 45.2, .8, 5)), .2, -.1)
-        else: k.window(X, 43.5, 45.2, .9, dress, head='flat', lights=3)
-    # the west side, with its two stair bays
-    W = F.wall(-17.1, 0, 'W'); storeys(W, [-u for u in (22.0, 28.0, 41.3, 45.0, 48.6, 61.6)])
-    for a in (54.9, 34.85):
-        F.block(wall, (-20.9, -16.5, a - 2.65, a + 2.65), G, 54.4); k.gabled(slate, (-20.7, -13.6, a - 2.65, a + 2.65), 54.4, 57.15, 'b', .15); F.block(wall, (-20.9, -17, a - 3.3, a + 3.3), G, 49.2); F.frustum(dress, (-21.0, -17, a - 3.4, a + 3.4), (-20.9, -17, a - 2.6, a + 2.6), 49.15, 50.1)
-        X = F.wall(-20.9, a, 'W'); k.gable(X, 0, 2.65, 54.4, 57.15, wall, dress, .4, 1.0); foot = [(-20.8, a + 2.3), (-21.9, a + 1.3), (-21.9, a - 1.3), (-20.8, a - 2.3)]; F.plan(wall, foot, G, 46.9); F.plan(dress, foot, 46.85, 47.1, 1.05); F.plan(slate, foot, 47.1, 47.9, .5, (-20.8, a))
-        for u in (-.85, .85): k.window(k.at(X, u), 48.4, 52.6, .5, dress, head='flat', lights=2, transom=50.6)
-        k.window(F.wall(-21.9, a, 'W'), 43.6, 46.0, .8, dress, head='flat', lights=3)
-    for a in (25.1, 44.9, 63.9):
-        k.chimney(wall, top, -14.2, a, .48, .62, 55, 61.6, (58.1, .18)); k.chimney(wall, top, -9.55, a, .48, .62, 55, 62.0, (58.3, .18))
+    k = Kit(); F = k.F; rnd = random.Random(1935)
+    wall, pale, deep = k.c('#b49b69'), k.c('#bda573'), k.c('#a8905f'); dress, pink, ends = k.c('#d3b88a'), k.c('#c4a07c'), k.c('#9c8768')
+    slate, old, green, lead = k.c('#84705a'), k.c('#766b5e'), k.c('#8fb39c'), k.c(LEAD); pipe, blue, step = k.c('#4b524e'), k.c('#7c786d'), k.c('#806355')
+    shade = k.c('#77644a'); cream, inner, soot, edge, oak = k.c('#cdc0a4'), k.c('#b9a582'), k.c('#4a4339'), k.c('#4a4c50'), k.c('#4a3a2c')
+    E, W = F.wall(BE, 0, 'E'), F.wall(BW, 0, 'W'); w = lambda a: -a          # u on E is a; on W it is -a
+
+    def along(m, X, u0, u1, prof):
+        """A moulding of one (out, up) outline run along a wall from u0 to u1."""
+        Y = X.moved(u=(u0 + u1) / 2).moved(turn=90); h = (u1 - u0) / 2; Y.relief(m, Polygon(prof), h, -h)
+    def skin(m, X, u0, u1, z0, z1, holes, t=.3):
+        """The outer stones of a wall, left open at each (u0, u1, z0, z1)."""
+        cut = sorted({z0, z1, *(min(max(z, z0), z1) for h in holes for z in h[2:])}); runs = []
+        for a, b in zip(cut, cut[1:]):
+            hs = tuple(sorted((h[0], h[1]) for h in holes if h[2] < b - 1e-6 and h[3] > a + 1e-6))
+            if runs and runs[-1][2] == hs: runs[-1][1] = b
+            else: runs.append([a, b, hs])
+        for a, b, hs in runs:
+            x = u0
+            for p, q in hs:
+                if p > x + .01: X.box(m, x, p, a, b, -t, 0)
+                x = max(x, q)
+            if u1 > x + .01: X.box(m, x, u1, a, b, -t, 0)
+    def ashlar(X, u0, u1, z0, z1, avoid=(), share=.27, d=0.0, tones=None):
+        """Rock-faced blocks standing a little proud of their neighbours, here and there, in two shades of the stone."""
+        z = z0 + .04
+        while z + .2 < z1:
+            h = rnd.choice((.2, .27, .34)); x = u0 + rnd.random() * .4
+            if z + h > z1: break
+            while True:
+                l = rnd.uniform(.32, .78)
+                if x + l > u1: break
+                if rnd.random() < share and not any(x < q[1] + .03 and x + l > q[0] - .03 and z < q[3] + .03 and z + h > q[2] - .03 for q in avoid):
+                    X.box(rnd.choice(tones or (pale, deep)), x, x + l, z, z + h, d - .05, d + rnd.choice((.03, .05)))
+                x += l + .03
+            z += h + .03
+    def window(X, u, z0, z1, hw, lights, f=.19, hood=False, cill=.2):
+        """Casements with leaded panes, set back in a flat stone surround. Its hole in the wall is `hole`'s."""
+        Y = k.at(X, u); Y.relief(dress, rect(-hw - f, z0 - cill, hw + f, z1 + f).difference(rect(-hw, z0, hw, z1)), .05, -.29); Y.box(k.gl, -hw, hw, z0, z1, -.28, -.16)
+        n = 2 * hw / lights
+        for i in range(1, lights): x = -hw + n * i; Y.box(dress, x - .06, x + .06, z0, z1, -.2, -.01)
+        for i in range(lights): x = -hw + n * (i + .5); Y.box(k.iron, x - .014, x + .014, z0, z1, -.18, -.135)
+        m = max(2, round((z1 - z0) / .4))
+        for j in range(1, m): z = z0 + (z1 - z0) * j / m; Y.box(k.iron, -hw, hw, z - .014, z + .014, -.18, -.135)
+        if hood:
+            t = z1 + f; Y.box(dress, -hw - f - .12, hw + f + .12, t, t + .09, -.1, .13)
+            for e in (-1, 1): Y.box(dress, e * (hw + f + .06) - .06, e * (hw + f + .06) + .06, t - .2, t, -.1, .13)
+    def hole(u, z0, z1, hw, f=.19, cill=.2): return (u - hw - f, u + hw + f, z0 - cill, z1 + f)
+    HW = {2: .6, 3: .91}
+    def setoff(X, u, h, z, d0, d1, tall):
+        """A buttress's sloped head, pink stone, where it steps in from d0 to d1."""
+        Y = k.at(X, u).moved(turn=90); Y.relief(pink, Polygon([(-.1, z), (d0 + .06, z), (d0 + .06, z + .08), (d1 + .01, z + tall), (-.1, z + tall)]), h + .04, -h - .04)
+    def cornice(X, u0, u1):
+        """Fascia, dentils and crown under a half-round gutter."""
+        along(dress, X, u0, u1, [(-.1, 52.98), (.07, 52.98), (.07, 53.36), (.2, 53.36), (.2, 53.46), (.27, 53.58), (.27, 53.72), (-.1, 53.72)])
+        n = max(1, round((u1 - u0) / .2447)); p = (u1 - u0) / n; X.box(shade, u0, u1, 53.2, 53.37, 0, .085); k.row(X, [u0 + (i + .5) * p for i in range(n)], lambda Y: Y.box(dress, -.07, .07, 53.13, 53.37, 0, .185))
+    def gutter(m, X, u0, u1): along(m, X, u0, u1, [(.24, 53.74), (.38, 53.74), (.43, 53.8), (.43, 53.88), (.24, 53.88)])
+    def downpipe(m, X, u, z0, head=pipe):
+        Y = k.at(X, u); Y.box(m, -.05, .05, z0, 52.5, .03, .13); Y.prism(head, [(-.09, .02), (.09, .02), (.09, .2), (-.09, .2)], 52.45, 52.66, 1.5, (0, .0)); Y.box(head, -.15, .15, 52.66, 52.86, .02, .3); Y.box(head, -.05, .05, 52.86, 53.78, .2, .3)
+    def vent(X, u, z): k.at(X, u).box(k.dark, -.13, .13, z, z + .13, -.05, .02)
+
+    # ---- the long block: a core, and its four skins of stone
+    F.block(wall, (BW + .3, BE - .3, A0 + .3, A1 - .3), GROUND, 53.84)
+    eh = [hole(a, *ROWS[2], HW[n]) for a, n in ETOP] + [hole(a, *ROWS[1], HW[n]) for a, n in EMID] + [hole(a, *ROWS[0], HW[n]) for a, n in ETOP[:2]] + [(a - .5, a + .42, 46.7, 49.24) for a in EDOOR]
+    low = [(a, n) for a, n in ETOP if a > 25 and a not in (35.12, 54.88)]; eh += [hole(a, *ROWS[0], HW[n]) for a, n in low]
+    ndoor = [(33.98, 35.15), (53.97, 55.14)]; eh += [hole(x, 44.0, 45.15, .18) for x, _ in ndoor] + [(y - .55, y + .55, FLOOR, 45.35) for _, y in ndoor]
+    skin(wall, E, A0, A1, GROUND, 53.84, eh); ashlar(E, A0 + .7, A1 - .7, TERRACE + .2, 52.85, eh + [(b - .36, b + .36, 0, 99) for b in EB] + [(a - .15, a + .15, 49.5, 49.7) for a, _ in ETOP]); ashlar(E, A0 + .7, 24.4, 43.1, TERRACE, eh)
+    for a, n in ETOP: window(E, a, *ROWS[2], HW[n], n)
+    for a, n in EMID: window(E, a, *ROWS[1], HW[n], n)
+    for a, n in ETOP[:2] + tuple(low): window(E, a, *ROWS[0], HW[n], n)
+    for a, n in ETOP:
+        if a not in (35.12, 54.88): vent(E, a, 49.55)
+    for a in EDOOR:                                                                                 # the terrace's doors, deep in a splayed reveal
+        X = k.at(E, a); X.relief(dress, rect(-.5, 46.7, .42, 49.24).difference(rect(-.3, 46, .24, 49.05)), .05, -.29); X.box(k.dark, -.3, .24, 46.7, 49.05, -.29, -.24)
+    for a in (35.1, 54.85): X = k.at(E, a); X.box(pipe, -.04, .04, 48.7, 48.78, -.05, .32); X.prism(pipe, [(-.1, .2), (.1, .2), (.1, .4), (-.1, .4)], 48.45, 48.72, .6)
+    for i, a in enumerate(EB):
+        h, z0 = .33, GROUND if i == 0 else 46.2; X = k.at(E, a); s0, s1 = (-h - (.05 if i == 0 else 0), h + (.02 if i == len(EB) - 1 else 0))
+        X.box(wall, s0, s1, z0, 49.94, -.1, .36); X.box(wall, s0, s1, 49.94, 53.0, -.1, .2); setoff(X, 0, h, 49.9, .36, .2, .42)
+        ashlar(X, -h, h, 50.35, 52.9, share=.45, d=.2); ashlar(X, -h, h, 43.1 if i == 0 else 46.9, 49.85, share=.45, d=.36)
+    X = k.at(E, EB[0]); X.box(dress, -.4, .4, 42.77, 43.0, -.1, .44); E.box(dress, A0 + .7, 24.5, 42.77, 43.0, -.1, .07)
+    for a, b in zip(EB, EB[1:]): E.box(dress, a + .33, b - .33, 52.88, 52.99, -.1, .1)
+    cornice(E, A0, A1); gutter(pipe, E, A0, 24.6); gutter(green, E, 24.6, A1)
+    for u in EPIPE: downpipe(green if u < 50 else pipe, E, u, TERRACE)
+
+    # ---- the cloister: ten four-centred arches between buttresses, its parapet raised over each entrance round a shield
+    C = F.wall(-2.95, 0, 'E'); N0, SP, CR = 24.5, 45.43, 45.93
+    def four(u, hw, sp, cr, lo):
+        q = [(1, 0), (.9, .21), (.74, .44), (.55, .66), (.35, .84), (.17, .95), (0, 1)]; h = cr - sp
+        return Polygon([(u - hw, lo), (u + hw, lo)] + [(u + x * hw, sp + y * h) for x, y in q] + [(u - x * hw, sp + y * h) for x, y in q[-2::-1]])
+    F.block(blue, (BE - .2, -2.98, N0 + .03, A1), GROUND, FLOOR); cb = [24.88] + list(EB[2:]); hi = ((32.5, 37.45, 34.98), (53.0, 57.7, 55.37))
+    for i, m in enumerate(EARCH):
+        u0, u1 = cb[i], cb[i + 1]; X = k.at(C, m); o = four(0, 1.55, 45.62, 46.27, 0)
+        C.relief(wall, rect(u0 + .5, FLOOR, u1 - .5, 46.4).difference(four(m, 1.5, 45.62, 46.22, 0)), -.1, -.45)
+        X.relief(dress, four(0, 1.55, 45.62, 46.27, FLOOR - .05).difference(four(0, 1.215, SP, CR, 0)), -.02, -.5)
+        for a, b in ((u0 + .3, u0 + .56), (u1 - .56, u1 - .3)): C.box(wall, a, b, 43.1, 46.4, -.45, 0); C.box(dress, a, b + .0, 42.85, 43.1, -.4, .05)
+        along(dress, C, u0 + .5, u1 - .5, [(-.12, 46.3), (-.04, 46.3), (.06, 46.38), (.06, 46.47), (-.12, 46.47)])
+    C.box(wall, N0, A1, 46.4, 47.52, -.4, 0); along(dress, C, N0 - .06, A1, [(-.1, 46.76), (.04, 46.76), (.12, 46.84), (.12, 46.89), (.03, 46.95), (-.1, 46.95)]); ashlar(C, N0 + .1, A1 - .1, 46.48, 46.76, share=.4); ashlar(C, N0 + .1, A1 - .1, 46.97, 47.5, [(a - .1, b + .1, 0, 99) for a, b, _ in hi], share=.3)
+    lo = N0 - .06
+    for a, b, m in hi:
+        C.box(dress, lo, a, 47.52, 47.68, -.46, .08); lo = b; C.box(wall, a, b, 47.5, 47.75, -.4, .0); C.box(dress, a - .08, m - .46, 47.75, 47.91, -.46, .1); C.box(dress, m + .46, b + .08, 47.75, 47.91, -.46, .1)
+        for s in (a + .32, b - .32): C.box(wall, s - .32, s + .32, 46.95, 47.75, -.1, .07)
+        C.box(dress, a + .64, b - .64, 46.95, 47.04, -.1, .06); ashlar(C, a + .7, m - .5, 47.06, 47.74, share=.35); ashlar(C, m + .5, b - .7, 47.06, 47.74, share=.35)
+        X = k.at(C, m); X.relief(pink, rect(-.45, 46.95, .45, 47.95).difference(rect(-.27, 47.2, .27, 47.77)), .14, -.42); X.box(pink, -.27, .27, 47.2, 47.77, -.1, .04); X.box(dress, -.56, .56, 47.95, 48.07, -.48, .24)
+        X.relief(dress, Polygon([(0, 47.25), (.12, 47.34), (.19, 47.48), (.19, 47.72), (-.19, 47.72), (-.19, 47.48), (-.12, 47.34)]), .1, .02)
+    C.box(dress, lo, A1, 47.52, 47.68, -.46, .08)
+    for i, a in enumerate(cb):
+        X = k.at(C, a); h, e = .37, (.04 if i == len(cb) - 1 else 0); X.box(wall, -h, h - e, 43.1, 46.24, -.45, .58); X.box(blue, -h - .06, h + .06 - 2 * e, GROUND, 42.84, -.4, .68); X.box(dress, -h - .06, h + .06 - 2 * e, 42.84, 43.02, -.4, .67)
+        Y = X.moved(turn=90); Y.relief(pink, Polygon([(-.05, 46.2), (.63, 46.2), (.63, 46.28), (.1, 46.72), (-.05, 46.72)]), h + .03 - e, -h - .03); ashlar(X, -h, h - e, 43.1, 46.2, share=.5, d=.58)
+    F.block(lead, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.55, TERRACE); F.block(cream, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.35, 46.56)
+    S = F.wall(-4.7, N0, 'S'); q = four(0, 1.05, 45.2, 45.75, 0); S.relief(wall, rect(-1.77, FLOOR - .1, 1.35, 47.52).difference(q), 0, -.4); S.relief(dress, four(0, 1.05, 45.2, 45.75, FLOOR).difference(four(0, .85, 45.1, 45.55, 0)), .05, -.45); S.box(wall, -1.77, 1.35, GROUND, FLOOR - .1, -.4, 0)   # the south end, behind its iron grille
+    S.box(dress, -1.77, 1.4, 47.52, 47.68, -.46, .08); S.box(dress, -1.77, 1.4, 46.78, 46.94, -.1, .1)
+    for i in range(8): x = -.74 + i * .211; k.at(S, x).box(k.iron, -.015, .015, FLOOR, 45.12 + .4 * (1 - abs(x) / .85), -.24, -.2)
+    for z in (43.1, 43.8, 44.5, 45.1): S.box(k.iron, -.85, .85, z, z + .035, -.25, -.19)
+    for a in (cb[2], cb[3], cb[7], cb[8]):                                                              # arches across the walk, either side of each entrance
+        X = F.wall(-4.9, a, 'S'); X.relief(inner, rect(-1.6, FLOOR, 1.58, 46.4).difference(four(0, 1.12, 45.2, 45.75, 0)), .2, -.2)
+    for (x, y), m in zip(ndoor, (35.07, 55.11)):
+        window(E, x, 44.0, 45.15, .18, 1); X = k.at(E, y); X.relief(inner, rect(-.55, FLOOR - .05, .55, 45.35).difference(rect(-.43, 42, .43, 45.2)), .05, -.29); X.box(oak, -.43, .43, FLOOR, 45.2, -.29, -.2)
+        X.box(k.gl, -.33, .33, 44.3, 45.05, -.22, -.17); X = k.at(C, m); X.box(pipe, -.015, .015, 45.75, 46.36, -1.5, -1.47); X.prism(k.p('#ffc870', LIT), [(-.08, -1.57), (.08, -1.57), (.08, -1.4), (-.08, -1.4)], 45.5, 45.75, 1.3)
+        for j in range(4): X.box(step, -2.0 + .24 * j, 2.0 - .24 * j, GROUND, 42.3 + .165 * j, -.3, 1.75 - .33 * j)
+
+    # ---- the west front, with its strings and its buttresses in three stages
+    bay = [(w(b), w(a), 0, 99) for a, b in BAYS]; wh = [hole(w(a), *z, HW[n]) for a, n in WWIN for z in ROWS]
+    skin(wall, W, -A1, -A0, GROUND, 53.84, wh); ashlar(W, -A1 + .7, -A0 - .7, 43.0, 52.85, wh + bay + [(w(a) - .15, w(a) + .15, z, z + .15) for a, _ in WWIN for z in (45.95, 49.6)] + [(w(b) - .31, w(b) + .31, 0, 99) for b in WB])
+    for a, n in WWIN:
+        for j, z in enumerate(ROWS): window(W, w(a), *z, HW[n], n)
+        for z in (45.95, 49.6): vent(W, w(a), z)
+    for i, a in enumerate(WB):
+        h = .28; X = k.at(W, w(a)); X.box(wall, -h, h, GROUND, 46.86, -.1, .4); X.box(wall, -h, h, 46.86, 50.2, -.1, .25); X.box(wall, -h, h, 50.2, 53.0, -.1, .13); setoff(X, 0, h, 46.84, .4, .25, .5); setoff(X, 0, h, 50.18, .25, .13, .4); X.box(dress, -h - .05, h + .05 - (.06 if i == 0 else 0), 42.5, 42.95, -.1, .47)
+        for z0, z1, d in ((43, 46.8, .4), (47.4, 50.15, .25), (50.6, 52.9, .13)): ashlar(X, -h, h, z0, z1, share=.4, d=d)
+    runs = ((A0, BAYS[0][0]), (BAYS[0][1], BAYS[1][0]), (BAYS[1][1], A1))
+    for a, b in runs:
+        W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); cornice(W, -b, -a); stops = [a] + [x for x in WB if a < x < b] + [b]
+        for p, q in zip(stops, stops[1:]):
+            if q - p > .5: W.box(dress, -q + .2, -p - .2, 50.38, 50.53, -.1, .09); W.box(dress, -q + .2, -p - .2, 52.88, 52.99, -.1, .08)
+    gutter(pipe, W, -24.6, -A0); gutter(green, W, -BAYS[0][0], -24.6); gutter(green, W, -BAYS[1][0], -BAYS[0][1]); gutter(green, W, -A1, -BAYS[1][1]); downpipe(k.c('#8b8d85'), W, -24.46, GROUND)
+    for a0, a1 in BAYS:                                                                                  # each stair bay
+        c, h, B, R = (a0 + a1) / 2, (a1 - a0) / 2, -21.1, -18.55; X = F.wall(B, c, 'W')
+        F.block(wall, (B + .02, R, a0, a1), GROUND, 54.3); F.block(wall, (R - .1, BW - .1, a0 + .58, a1 - .58), GROUND, 53.84)
+        k.gabled(slate, (B + .3, -13.6, a0 + .3, a1 - .3), 54.25, 57.3, 'b', 0); F.block(green, (B + .4, -14.1, c - .09, c + .09), 57.22, 57.34)
+        G = Polygon([(-h, 54.0), (h, 54.0), (2.6, 54.3), (0, 57.4), (-2.6, 54.3)]); slit = rect(-.11, 54.75, .11, 55.82); X.relief(wall, G.difference(slit), 0, -.42); X.box(k.dark, -.11, .11, 54.75, 55.82, -.4, -.2)
+        for j in range(6): X.box(dress, -.11, .11, 54.83 + .17 * j, 54.89 + .17 * j, -.22, -.03)
+        X.box(dress, -.13, .13, 54.5, 54.75, -.1, .05)
+        rake = [(-3.46, 54.08), (-3.46, 54.3), (-3.2, 54.36), (-3.2, 54.5), (-2.92, 54.52), (0, 57.85)]; X.relief(dress, Polygon(rake + [(-x, z) for x, z in rake[-2::-1]] + [(2.68, 54.08), (0, 57.28), (-2.68, 54.08)]), .1, -.5)
+        for side, a in (('S', a0), ('N', a1)):
+            e = -1 if side == 'S' else 1; Y = F.wall((B + R) / 2, a, side); l = (R - B) / 2; Y.box(wall, -l + .02, l, 54.2, 54.42, -.4, 0); Y.box(dress, -l + .1, l + .05, 54.38, 54.52, -.46, .08); ashlar(Y, -l + .1, l - .05, 43, 54.2); Y.box(dress, -l - .05, l + .05, 42.5, 42.95, -.1, .06)
+            # behind it a set-back return, under the eaves, with the stair's windows
+            V = F.wall((R + BW) / 2, a - e * .28, side); l = (BW - R) / 2; hs = [hole(0, *z, .46, .16) for z in ROWS]; skin(wall, V, -l, l, GROUND, 53.84, hs)
+            for z in ROWS: window(V, 0, *z, .46, 2, .16)
+            cornice(V, -l, l); gutter(green, V, -l, l); V.box(dress, -l, l, 42.5, 42.95, -.1, .07); V.box(dress, -l, l, 50.38, 50.53, -.1, .09)
+            s = F.wall((R - 13.2) / 2, a - e * .28, side); z0 = 53.9; along(slate, V, -l - .1, l + .2, [(.36, z0), (.36, z0 + .07), (-.5, z0 + .87), (-.5, z0)])
+            # the copper valley up to the main ridge's slope
+            p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
+            r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
+        ashlar(X, -h + .1, h - .1, 43, 54.0, [(-2.5, 2.5, 0, 53.3)]); X.box(dress, -h - .05, h + .05, 42.5, 42.95, -.1, .06)
+        # its canted oriel, through all three storeys
+        def ring(g, c=c): n = .75 / .96; s = math.hypot(.75, .96); y = g * (s - .75) / .96; return [(B + .1, c + 2.2 + g * s / .75 + .1 / n), (-21.85 - g, c + 1.24 + y), (-21.85 - g, c - 1.24 - y), (B + .1, c - 2.2 - g * s / .75 - .1 / n)]
+        F.plan(wall, ring(-.28), GROUND, 52.5); O = F.wall(-21.85, c, 'W')
+        fac = [(O, 1.24, .71, 3, .2)] + [(F.wall(-21.475, c + e * 1.72, 270 + e * 38), .61, .23, 1, .2) for e in (-1, 1)]; oz = ((44.3, 45.3), (48.2, 49.1), (51.2, 52.1))
+        for V, l, hw, n, f in fac:
+            hs = [hole(0, *z, hw, f) for z in oz]; skin(wall, V, -l, l, GROUND, 52.52, hs, .27); ashlar(V, -l + .05, l - .05, 43, 52.4, [(q[0] - .14, q[1] + .14, q[2], q[3] + .12) for q in hs] + [(-l, l, 50.2, 50.5), (-.5, .5, 46.5, 47.5)] + [(-.15, .15, z, z + .15) for z in (45.95, 49.6)], share=.25)
+            for z in oz: window(V, 0, *z, hw, n, f, hood=True)
+            for z in (45.95, 49.6): vent(V, 0, z)
+        O.relief(dress, rect(-.36, 46.68, .36, 47.42).difference(rect(-.25, 46.79, .25, 47.31)), .07, -.1); O.box(pink, -.25, .25, 46.79, 47.31, -.1, .02); O.box(dress, -.42, .42, 47.42, 47.5, -.1, .12)
+        for z0, z1, g in ((42.5, 42.95, .06), (50.27, 50.42, .1)): F.plan(dress, ring(g), z0, z1)
+        rim = lambda g, z: [k.P(b, a, z) for b, a in ring(g)][::-1]
+        loft(dress, [rim(.03, 52.5), rim(.17, 52.62), rim(.17, 52.84), rim(.09, 52.86), rim(.09, 53.06)]); F.extrude(dress, Polygon(ring(.12)).difference(Polygon(ring(-.22)).buffer(0)), 53.06, 53.18)
+
+    # ---- the ends: coursed stone without buttresses, the north one blank but for its gable's window
+    for side, a in (('S', A0), ('N', A1)):
+        X = F.wall(BR, a, side); e = 1 if side == 'S' else -1; l, r = (BW - BR, BE - BR) if side == 'S' else (BR - BE, BR - BW); rows = ROWS if side == 'S' else (); hs = [hole(0, *z, .52, .17) for z in rows]; skin(ends, X, l + .3, r - .3, GROUND, 53.84, hs)
+        for z in rows: window(X, 0, *z, .52, 2, .17)
+        ashlar(X, l + .35, r - .35, 43, 53.7, hs, .2, tones=(k.c('#a08c6d'), k.c('#978365')))
+        sl = (RIDGE - EAVE) / 5.56; top = lambda x: RIDGE - .06 - abs(x) * sl; att = rect(-.3, 57.3, .3, 58.6)
+        X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.44, 57.16, .44, 58.74)), 0, -.3); X.relief(dress, rect(-.44, 57.16, .44, 58.74).difference(att), .05, -.29); X.box(k.gl, -.3, .3, 57.3, 58.6, -.29, -.15)
+        for x in (l, r): s = 1 if x > 0 else -1; X.box(pink, min(x, x - s * .55), max(x, x - s * .55), 53.0, 53.72, -.1, .05)
+        X.box(dress, l, r, 42.5, 42.95, -.1, .06)
+        v = [(x, top(x) + .06) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
+
+    # ---- the roof, its added end in darker slates, and six chimneys no two pairs alike
+    R0 = F.wall(BR, 0, 'E'); he, hw = BE + OUT - BR, BR - BW + OUT; slates = [(-hw, EAVE), (0, RIDGE), (he, EAVE), (he - .2, EAVE), (0, RIDGE - .24), (-hw + .2, EAVE)]
+    along(old, R0, A0 - .03, 24.6, slates); along(slate, R0, 24.6, A1 + .03, slates); along(green, R0, A0, A1, [(-.14, RIDGE - .12), (.14, RIDGE - .12), (.05, RIDGE + .08), (-.05, RIDGE + .08)])
+    def chimney(b0, b1, a0, a1, face, lowa, out, sooty=False, top=62.05):
+        """A stack b0..b1 by a0..a1; below its shoulder it is wider, lowa = (south, north) and `out` down the slope it faces (face 1 east, -1 west)."""
+        st, cap = (soot if sooty else wall), (k.c('#57534c') if sooty else cream); q = (b0, b1, a0, a1); lb = (b0, b1 + out) if face > 0 else (b0 - out, b1); lq = (*lb, a0 - lowa[0], a1 + lowa[1])
+        if sooty: F.block(wall, q, 55, 60.3); F.block(st, q, 60.3, 61.3)
+        else: F.block(wall, q, 55, 61.3)
+        F.block(wall, lq, 54.6, 58.76); F.block(pink, lq, 58.76, 58.86, .05); F.frustum(pink, tuple(x + .05 * s for x, s in zip(lq, (-1, 1, -1, 1))), tuple(x + .02 * s for x, s in zip(q, (-1, 1, -1, 1))), 58.86, 59.2)
+        for x in (b0, b1):
+            for y in (a0, a1): F.block(pink, (x - .27 if x == b1 else x - .03, x + .03 if x == b1 else x + .27, y - .25 if y == a1 else y - .03, y + .03 if y == a1 else y + .25), 59.1, 59.44)
+        def o(g, z, ch=.2): x0, x1, y0, y1 = b0 - g, b1 + g, a0 - g, a1 + g; return [k.P(x, y, z) for x, y in ((x0 + ch, y0), (x1 - ch, y0), (x1, y0 + ch), (x1, y1 - ch), (x1 - ch, y1), (x0 + ch, y1), (x0, y1 - ch), (x0, y0 + ch))]
+        loft(cap, [o(.02, 61.24, .1), o(.08, 61.3, .12), o(.08, 61.38, .12), o(.05, 61.42, .14), o(.13, 61.56), o(.14, top - .06), o(.07, top, .17)])
+        for i in range(3): x = b0 + (b1 - b0) * (i + .5) / 3; F.block(k.dark, (x - .12, x + .12, (a0 + a1) / 2 - .16, (a0 + a1) / 2 + .16), top - .1, top + .035)
+        slope = (RIDGE - EAVE) / 5.56; f = lb[1] if face > 0 else lb[0]; zf = RIDGE - abs(f - BR) * slope; F.block(green, (min(f, f + .07 * face) - .02, max(f, f + .07 * face) + .02, lq[2] - .07, lq[3] + .07), zf - .25, zf + .1)
+        for y, side in ((lq[2], 'S'), (lq[3], 'N')):
+            X = F.wall(0, y, side); g = 1 if side == 'S' else -1; i = b0 if face > 0 else b1; zi = RIDGE - abs(i - BR) * slope; X.relief(green, Polygon([(g * f, zf - .2), (g * i, zi - .2), (g * i, zi + .12), (g * f, zf + .12)]), .05, -.05)
+        fw = F.wall(f, (lq[2] + lq[3]) / 2, 'E' if face > 0 else 'W'); hw = (lq[3] - lq[2]) / 2; ashlar(fw, -hw + .04, hw - .04, zf + .1, 58.75, share=.35); s = F.wall(b1 if face > 0 else b0, (a0 + a1) / 2, 'E' if face > 0 else 'W'); hw = (a1 - a0) / 2
+        if not sooty: ashlar(s, -hw + .03, hw - .03, 59.5, 61.2, share=.35)
+    chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=True)
+    chimney(-14.68, -13.5, 24.37, 25.34, -1, (.2, .2), .25); chimney(-14.68, -13.45, 44.2, 45.42, -1, (.13, .13), .25); chimney(-14.68, -13.5, 63.9, 64.82, -1, (.05, .2), .25)
+    Y = F.wall(-8.95, 65.0, 'E'); Y.relief(ends, Polygon([(-.05, GROUND), (.28, GROUND), (.28, 56.4), (-.05, 56.4)]), .7, -.6); Y.relief(wall, Polygon([(-.05, 56.4), (.28, 56.4), (.28, 58.3), (-.05, 59.0)]), .7, -.6)        # the flue's breast up the north end, behind the dark stack
     return k.out('Behan')
