@@ -1,20 +1,197 @@
-"""The Evan Burge Building (1995-96), Trinity College:
-the Leeper Library under a shallow vault with a strip of glass along its crown.
+"""The Evan Burge Building, Trinity College, Parkville (Bates Smart, 1995-96; opened 19 April 1996): the Leeper Library on the first floor, the
+Buzzard Lecture Theatre and teaching rooms below. Split-face concrete block under a pale vault, with a two-storey verandah along the west after the
+college's cloisters, and one sheet of glass under the vault's arch to the north. Kosloff Architecture refitted the library in 2026 and closed the upper
+verandah. Its two earlier states are in evan_burge_past.py, cut from the same `building(year)`. The bridge of 2016 to the Gateway Building is in gateway.py.
 
-Surveyed as structure 815048 (City of Melbourne, 2023 building footprints, CC BY 4.0), with levels from its 3D Point Cloud 2018 (CC BY 4.0).
-The first drawing of 2 January 2027: cities/melbourne_trinity.py lists the photographs it was read from and what was estimated.
+The blocks are split-faced: Bickle's review says so, and the photograph of 2008 shows the broken faces and the uneven edge of the verandah's corner. The walls are
+flat panels in the average of their blocks' colours, in the block paint, which draws the blocks; the sides of the openings are smooth, as the piers' are in 2008.
+
+The building is set out on its block, 400 x 200 mm with the joint, and every opening falls on half blocks and whole courses counted down from 49.9. The
+verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall. The paint counts its courses from 0 m AHD, which puts
+them half a course, 0.1 m, from the real ones on every wall: a course is cut in half at each sill and head (43.3 and 49.1 in the verandah, 47.5 and 49.1 on the
+oval's front) and at the coping. Its upright joints hang on the map, not on the openings. The corner's bond, each wall's courses beginning by turns with a whole
+block and a half, is left to the paint.
+
+Each face, with what it rests on (b east, a north of the lawn's middle, metres; z m AHD)
+  Vault: an arc of radius 8.86 about b 106.88, z 44.31, from a -38.6 to -75.4. Fitted to the point cloud, whose points lie within 0.05 m of it.
+  Lantern along the crown, b 105.85 to 107.9, its roof falling west, glass both sides in 14 bays of 2.5 m: cloud; bays from the overhead view.
+  Four boxes through the vault, a pair at each end, 6 m long, flat at 52.2: cloud. The north-west one blank to the north and one deep-set pane to the west:
+    the photograph of 2008. Louvres to the south-west one: overhead view. East sides, glass: the cloud's colours.
+  North: under an arch of radius 8.1, two full mullions below the lantern's sides and a pair of lighter ones each side, rails at 48.05 and 49.9, a frosted band from
+    45.09 to the floor at 46.5, clear glass below it with a dark panel in the middle: the photographs of 1997 and 2008, and the views of 2026 from inside.
+  Verandah: seven openings, 3.4 m wide and nearly the whole height, 43.3 to 49.1, with the upper floor's edge, slate over a rendered beam, set back in them; then 6 m
+    of wall. One opening in the north end, to the ground. 2008 (fitted to 5 pixels of 4288), 1997, and the cloud's colours. The doors behind: three places lit in
+    1997, the red doors in Kane Constructions' dusk photograph of 2016.
+  East: seven picture windows of 1.6 m at 5.0 m, a slot from floor to ceiling between each two and one near each end, and below each slot a pair of narrow windows.
+    From the cloud's colours, to about 0.2 m, then moved to the nearest half block; the southernmost window and slot are in a view from inside. The review of
+    1997 calls this side flat and plain, and so it is.
+  South: a window at the verandah's end, and two deep glazed openings under one lintel: the cloud's colours, and a photograph of 2016 past the bridge.
+
+Sources
+  City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.1 m here on roofs and 0.3 m for openings read from its colours; the council's 2023
+    building footprints (CC BY 4.0), structure 815048.
+  The college's photograph of the north end, 2008, in its "150 years" timeline: the blocks, the verandah's end and piers, the glass, the roof box.
+  Peter Bickle, "Tradition and Tomorrow", Architecture Australia, March 1997 (architectureau.com): the architects, the block, the verandah, and Tim
+    Griffith's photographs: the north and west fronts at dusk, and two of the inside.
+  "Trinity College's Evan Burge Library by Kosloff Architecture" (architectureau.com) with Pier Carthew's photographs; the college's "Evan Burge building
+    turns 20", its pages on the library and on campus development, its photographs of the library before and after, and its overhead view of the campus.
+  Peter Clarke's photograph along the Gateway's front (ArchDaily 869491) and Kane Constructions' of its bridge at dusk.
+  The photographs of 1997, 2008 and 2016 and the overhead view were each fitted with a camera from surveyed corners, and the model drawn through it and laid
+  beside them: it agrees with the first two to about 0.1 m, and with the others to 0.3 m. Nothing is copied from any of them.
+
+Estimated: the glass now in the verandah's upper openings (no photograph found shows it from outside), and that the steel balustrades went with it; the sills of
+the east's lower windows, which a hedge hides; the low opening at that side's south end; how the south's openings are divided; the plant on the south roof, of which
+only the platform, rails and heights are seen.
+Left out: the open-treaded stair at the verandah's north end, of which 2008 shows only the edges of some treads; the round lamps beside that opening; the timber deck and ramp
+made south of the building in 2026, for want of any picture; a course of half-length blocks over the opening in the north end, in the photograph of 2008, which the paint does not draw.
 """
+import math
+import numpy as np
 from shapely.geometry import Polygon
-from cities.painted import GLASS
+from cities import painted
+from cities.painted import GLASS, DARK
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 53.9, (95.7, 114.7, -80.2, -37.7), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 10000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+
+B, Z, R, INNER = 106.88, 44.31, 8.86, 8.1                            # the vault: a true arc, its centre and radius as surveyed; and the north window's own, under it
+NORTH, SOUTH = -38.55, -79.55                                        # the ends of the blockwork, 102 and a half blocks apart
+WEST, BACK, EAST = 96.42, 99.95, 114.12                              # the verandah's front, the wall behind it, and the oval's front
+TOPS, EASTTOP, FLOOR, LOW = 49.9, 49.7, 46.5, 41.3
+BAY, FIRST, WIDE, BAYS = 5.0, 1.6, 3.4, 7                            # the verandah, measured from the north corner: seven openings, then six metres of wall
 
 
-def evan_burge():
-    k = Kit(); F = k.F; wall, pale, roof, frame = k.c('#b9a98c'), k.c('#cdc4b0'), k.c('#9a9fa1'), k.c('#4a4d50'); G = 41.6
-    Q = (99.9, 113.9, -79.6, -38.7); F.block(wall, (96.45, 100, -79.6, -38.7), G, 49.75); F.block(roof, (96.45, 100, -79.6, -38.7), 49.7, 49.95, .08); F.block(wall, Q, G, 50.0); F.block(pale, (96.45, 113.9, -79.6, -38.7), 45.6, 45.8, .08)
-    arc = [(-7.25, 50.0), (-5.6, 51.35), (-4, 52.1), (-2.2, 52.85), (0, 53.4), (2.2, 52.85), (4, 52.1), (5.6, 51.35), (7.25, 50.0)]; S = F.wall(106.9, -74.9, 'S'); S.relief(roof, Polygon([(u, z + .0) for u, z in arc][::-1]), .3, -36.6); F.block(roof, (99.9, 113.9, -79.6, -74.9), 50.0, 50.6); F.block(k.p('#6f8088', GLASS), (106.1, 107.7, -73, -41), 52.9, 53.85)
-    for X in (S.moved(d=.3), F.wall(106.9, -38.3, 'N')): X.relief(k.gl, Polygon([(u * .72, 50.3 + (z - 50.0) * .78) for u, z in arc][::-1]), .09, -.1)
-    for side, b, sg in (('W', 96.45, -1), ('E', 113.9, 1)): W = F.wall(b, 0, side); k.row(W, [sg * (-77 + 3.4 * i) for i in range(12)], lambda X: [(X.box(frame, -1.1, 1.1, z, z + 1.7, -.1, .12), X.box(k.gl, -1.0, -.05, z + .1, z + 1.6, 0, .2), X.box(k.gl, .05, 1.0, z + .1, z + 1.6, 0, .2)) for z in (43.0, 47.0)])
-    W = F.wall(105.2, -38.7, 'N'); [W.box(k.gl, u - 1.2, u + 1.2, z, z + 2.0, -.1, .1) for u in (-6.5, -2.5, 1.5, 5.5) for z in (43.0, 47.0)]; return k.out('Evan Burge Building')
+def arc(r, b0, b1, n=24):
+    """Points (b, z) of a circle about the vault's centre, from b0 over the top to b1."""
+    t0, t1 = (math.acos((b - B) / r) for b in (b0, b1)); return [(B + r * math.cos(t0 + (t1 - t0) * i / n), Z + r * math.sin(t0 + (t1 - t0) * i / n)) for i in range(n + 1)]
+
+
+def building(year):
+    k = Kit(); F = k.F; c = k.c
+    skin = .04; smooth = c('#b3a78e', .2); split = k.p(tuple(round(v + (173.6 - v) * .2) for v in (187, 173, 142)), getattr(painted, 'SPLITBLOCK', DARK))          # the blocks' colour, softened as Kit.c does
+    white, grey, metal, cheek, cap = c('#eeece6'), c('#a6a8a2'), c('#c3c6c3'), c('#9b9ea0'), c('#5d6165')
+    steel, render, slate, paving, rail, red, gl, frost = c('#3f464d'), c('#d2cdc0'), c('#9d9a90'), c('#8d8a83'), c('#d5d7d6'), c('#8e2a1e'), k.gl, k.p('#4d5961', GLASS)
+    flip = lambda q: Polygon([(-b, z) for b, z in q])
+
+    def wall(W, u0, u1, w0, top, holes, back, flipped=False, butt=(0, 0)):
+        """A wall of split-faced block: its skin, flat and flush, with smooth block behind, both in upright boxes from opening to opening, which hold together at
+        every distance. Holes (u0, u1, w0, w1) are in u from the wall's own first corner; flipped: that corner is on the right of someone facing it. butt: 1 at
+        an end that stops against the skin of the wall round the corner."""
+        edge = [0, u1 - u0, *(u for h in holes for u in h[:2])]; us = sorted({round(u, 4) for u in edge})
+        for a, b in zip(us, us[1:]):
+            over = sorted((h for h in holes if h[0] <= a + .001 and h[1] >= b - .001), key=lambda h: h[2]); rows = list(zip([w0, *(h[3] for h in over)], [*(h[2] for h in over), top]))
+            for m, d0, d1, e, cap in ((split, -skin, 0, 0, 0), (smooth, back, -skin, skin, .07)):          # the smooth block stops short of the corners' skins, and under the roof's edge
+                x, y = u0 + a + (max(e, skin * butt[0]) if a == 0 else 0), u0 + b - (max(e, skin * butt[1]) if b == us[-1] else 0)
+                for lo, hi in rows:
+                    if hi - lo > .01: W.box(m, *((-y, -x) if flipped else (x, y)), lo, hi - (cap if hi == top else 0), d0, d1)
+
+    def sash(W, u0, u1, w0, w1, d, us=(), ws=(), f=.06, m=steel, g=gl):
+        """Glass in an opening, its face at depth d, with a frame, uprights at us and rails at ws."""
+        W.box(g, u0, u1, w0, w1, d - .1, d)
+        for u in (u0 + f / 2, *us, u1 - f / 2): W.box(m, u - f / 2, u + f / 2, w0, w1, d - .02, d + .08)
+        for w in (w0 + f / 2, *ws, w1 - f / 2): W.box(m, u0, u1, w - f / 2, w + f / 2, d - .02, d + .095)
+
+    N, S, W, E = F.wall(0, NORTH, 'N'), F.wall(0, SOUTH, 'S'), F.wall(WEST, 0, 'W'), F.wall(EAST, 0, 'E')          # u is -b, b, -a and a along them
+    open_ = year < 2026                                                                                            # the upper verandah, until Kosloff's refit
+
+    # ---- the body: all that stands under the vault, and the flat-roofed end south of it
+    X = F.wall(0, -39.4, 'N'); F.block(split, (BACK, 113.72, -75.1, -39.4), LOW, 49.72)
+    def staves(m, r, b0, b1, n, foot, front, back):
+        """A curved solid as n staves of four sides, side by side to the same points, which the map's far levels keep as they are; a single one they melt."""
+        o = arc(r, b0, b1, n); i = foot(o)
+        for j in range(n): X.relief(m, flip([o[j], o[j + 1], i[j + 1], i[j]]), front, back)
+    staves(smooth, 8.64, 113.7, BACK + .02, 6, lambda o: [(b, 49.6) for b, z in o], 0, -35.7)
+    staves(white, R, 113.76, BACK - .02, 24, lambda o: arc(R - .17, 113.76, BACK - .02), .77, -36.0)
+    F.block(split, (BACK, 113.5, SOUTH + .95, -75.1), LOW, 49.75); F.block(grey, (BACK - .02, 113.7, SOUTH + .25, -75.3), 49.7, 49.86)
+
+    # ---- the verandah: seven bays five metres apart, each one tall opening between piers four blocks wide, with the upper floor's edge set back in it
+    bays = [FIRST + BAY * i for i in range(BAYS)]; n0 = -NORTH; length = NORTH - SOUTH; door = (98.02, 99.82); head, beam, sill = 49.1, 45.7, 43.3
+    wall(W, n0, n0 + length, LOW, TOPS, [(u, u + WIDE, sill, head) for u in bays], -.4)
+    wall(N, WEST, 100.42, LOW, TOPS, [(door[0] - WEST, door[1] - WEST, 42.9, head)], -.4, flipped=True, butt=(1, 0))
+    F.block(paving, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), LOW, 42.88)
+    F.block(render, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), 45.9, 46.4); F.block(slate, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), 46.38, FLOOR); F.block(render, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), head + .02, 49.4)
+    F.block(grey, (WEST + .25, BACK, SOUTH + .25, NORTH - .25), 49.3, 49.86)
+    def edge(X, u0, u1, d, through=False):
+        """The upper floor in an opening: slate over a rendered beam, and what closes the opening above it."""
+        X.box(slate, u0, u1, 46.36, 46.6, d - .3, d); X.box(render, u0, u1, beam, 46.37, d - .3, d - .09)
+        if not open_: sash(X, u0, u1, 46.6, head, d - .08, [u0 + (u1 - u0) * i / 3 for i in (1, 2)] if u1 - u0 > 2 else (), ()); return
+        if through: return
+        X.box(steel, u0, u1, 47.55, 47.61, d - .2, d - .14)
+        for z in (46.69, 47.42): X.box(steel, u0, u1, z, z + .035, d - .11, d - .075)
+        for i in range(1, round((u1 - u0) / .14)): v = u0 + .14 * i; X.box(steel, v - .01, v + .01, 46.7, 47.43, d - .1, d - .08)
+    for i, u in enumerate(bays): edge(W, n0 + u, n0 + u + WIDE, -.16, through=i == BAYS - 1 and year >= 2016)
+    edge(N, -door[1], -door[0], -.02)
+    V = F.wall(BACK, 0, 'W')
+    for z0, z1 in ((42.8, 45.95), *([(46.45, 49.15)] if open_ else [])): V.box(split, 39.45, 75.0, z0, z1, -.05, .05)          # the wall behind, split-faced too: the doors and windows stand in front
+    for u0, u1, n in ((39.95, 41.1, 1), (55.35, 57.45, 2), (61.9, 64.5, 3)): sash(V, u0, u1, 42.88, 45.7, .1, [u0 + (u1 - u0) * i / n for i in range(1, n)], (45.1,))
+    V.box(red, 70.5, 72.1, 42.88, 45.1, -.1, .1); V.box(steel, 71.28, 71.32, 42.88, 45.1, 0, .12); sash(V, 72.5, 74.0, 42.88, 45.1, .1)
+    if open_:
+        sash(V, 43.3, 44.5, FLOOR, 48.9, .1, (43.9,))
+        for u in (49.35, 54.35): sash(V, u - .8, u + .8, 47.5, head, .1)
+        for u in (46.85, 51.85, 56.85): V.box(steel, u - .03, u + .03, FLOOR, head + .05, .05, .13)
+        F.block(steel, (WEST + .41, BACK, -59.5, -59.4), FLOOR, head + .1)
+
+    # ---- the north window: one sheet of glass under the arch, a frosted band at the floor, and clear glass below it
+    X = F.wall(0, -39.18, 'N'); q = lambda m, b0, b1, z0, z1, d: X.box(m, -b1, -b0, z0, z1, -.25, d); g0, g1 = 100.7, 113.2; lines = (103.15, 103.95, 109.81, 110.61)
+    X.relief(metal, flip([*arc(8.69, 113.72, BACK), *arc(INNER, BACK, 113.72)]), .3, -.25)
+    staves(gl, 8.55, 113.3, 100.5, 3, lambda o: [(b, 42.9) for b, z in o], 0, -.25); q(frost, g0, g1, 45.09, FLOOR, .04)                 # its edge is under the arch
+    for z, h in ((FLOOR, .07), (45.09, .07), (49.9, .08), (48.05, .05), (43.5, .05)): half = math.sqrt(INNER ** 2 - (z - Z) ** 2) + .05 if z > 49 else 9; q(steel, max(g0, B - half), min(g1, B + half), z - h / 2, z + h / 2, .09)
+    for b in (106.05, 107.71): q(steel, b - .1, b + .1, 42.9, Z + math.sqrt((INNER + .1) ** 2 - (b - B) ** 2), .16)
+    for b in lines: q(steel, b - .05, b + .05, 42.9, 49.9, .12)
+    for b in (109.1, 112.5): q(steel, b - .04, b + .04, 42.9, 45.09, .1)
+    q(steel, 106.15, 107.61, 42.9, 46.0, .08)
+    for b0, b1, z in ((100.42, g0, 49.2), (g1, 113.42, 49.2)): q(steel, b0, b1, 42.9, z, .2)
+    F.block(smooth, (100.3, 113.5, -39.5, -39.0), LOW, 42.92)
+    wall(N, 113.42, EAST, LOW, EASTTOP, [], -.86, flipped=True, butt=(0, 1)); F.block(smooth, (100.0, 100.42, -39.5, NORTH - .4), LOW, 49.0)
+
+    # ---- the oval's front: on the verandah's own five metres, a picture window in the middle of each bay and a slot on each pier's line, over a pair of narrow windows
+    M = F.wall(EAST, 0, 'E'); views = [2.4 + 5 * i for i in range(7)]; slots = [1.2, *(5.6 + 5 * i for i in range(6)), 35.2]; up, tall, dn = (47.5, 49.1), (FLOOR, 49.1), (43.7, 46.1)
+    lower = [v for u in slots[1:-1] for v in (u - .6, u + .4)] + [1.1, 35.1]; L0 = -NORTH; span = -75.15 - NORTH
+    wall(M, L0, L0 - span, LOW, EASTTOP, [(u, u + 1.6, *up) for u in views] + [(u, u + .4, *tall) for u in slots] + [(u, u + .6, *dn) for u in lower], -.4, flipped=True, butt=(0, 1)); F.wall(0, -75.15, 'S').box(split, 113.8, EAST, LOW, EASTTOP, -skin, 0)
+    at = lambda u, w, z, us=(): sash(M, -L0 - u - w, -L0 - u, *z, -.2, us, f=.05)
+    for u in views: at(u, 1.6, up, (-L0 - u - .8,))
+    for u in slots: at(u, .4, tall)
+    for u in lower: at(u, .6, dn)
+    F.block(cap, (113.62, EAST + .02, -75.15, NORTH + .02), EASTTOP - .005, EASTTOP + .06)
+    L = F.wall(113.82, 0, 'E'); wall(L, SOUTH, -75.15, LOW, TOPS, [(.8, 2.2, 43.9, 45.3)], -.32, butt=(1, 0)); sash(L, SOUTH + .8, SOUTH + 2.2, 43.9, 45.3, -.2)
+    L.box(steel, SOUTH + .09, SOUTH + .21, LOW, 49.3, -.02, .13); L.box(steel, SOUTH + .02, SOUTH + .28, 49.3, 49.62, -.02, .22)
+
+    # ---- the south front: a window at the verandah's end, and two deep glazed openings under one smooth lintel
+    doors = (3.8, 9.4), (12.2, 16.0); wall(S, WEST, 113.82, LOW, TOPS, [(.8, 2.4, 47.1, 49.1), *((*d, 42.5, 45.3) for d in doors), (3.4, 16.4, 45.3, 45.7)], -.9, butt=(1, 0))
+    S.box(smooth, WEST + 3.4, WEST + 16.4, 45.3, 45.7, -.95, .0); sash(S, WEST + .8, WEST + 2.4, 47.1, 49.1, -.2)
+    for (u0, u1), n in zip(doors, (4, 3)): u0 += WEST; u1 += WEST; sash(S, u0, u1, 42.5, 45.3, -.8, [u0 + (u1 - u0) * i / n for i in range(1, n)], (44.6,))
+    W.box(steel, 79.2, 79.3, LOW, 46.65, -.02, .12); W.box(steel, 79.13, 79.37, 46.65, 46.95, -.02, .2)
+    X = F.wall(0, -75.1, 'S'); X.relief(metal, Polygon([*arc(8.69, 112.9, 100.86), *arc(INNER, 100.86, 112.9)]), .12, -.1); X.relief(gl, Polygon([(112.6, 49.9), *arc(INNER + .08, 112.6, 101.16), (101.16, 49.9)]), .04, -.1)
+    for b in (106.05, 107.71): X.box(steel, b - .07, b + .07, 49.9, 52.4, 0, .12)
+    for q4 in ((WEST - .02, WEST + .3, SOUTH - .02, NORTH + .02), (WEST + .3, 100.3, NORTH - .28, NORTH + .02), (WEST + .3, 113.84, SOUTH - .02, SOUTH + .3), (113.54, 113.84, SOUTH + .3, -75.5)): F.block(cap, q4, TOPS - .005, TOPS + .045)
+
+    # ---- the roof: a glazed lantern along the crown, and four boxes breaking through the vault
+    F.block(metal, (BACK - .3, BACK - .04, -75.4, -45.4), 49.8, 49.97)
+    X = F.wall(0, -39.2, 'N'); X.relief(metal, flip([(107.9, 53.02), (107.9, 53.9), (105.85, 53.75), (105.85, 53.02)]), 0, -35.9); X.relief(grey, flip([(107.97, 53.86), (107.97, 53.95), (105.78, 53.79), (105.78, 53.70)]), .05, -35.95)
+    X.relief(grey, flip([(105.95, 53.01), (105.95, 53.32), (105.1, 52.98), (105.1, 52.87)]), .3, -36.0)
+    for side, b, z in (('W', 105.85, 53.27), ('E', 107.9, 53.35)):
+        X = F.wall(b, 0, side); e = 1 if side == 'E' else -1; k.row(X, [e * (-41.1 - 2.5 * i) for i in range(14)], lambda Y: Y.box(gl, -1.13, 1.13, z, z + .26, -.1, .03))
+    for a, side in ((-39.2, 'N'), (-75.1, 'S')): X = F.wall(B, a, side); X.box(steel, -.98, .98, 53.16, 53.7, -.1, .03); X.box(gl, -.88, .88, 53.26, 53.62, -.1, .06)
+    for a0, a1 in ((-45.45, -39.35), (-75.52, -69.35)):
+        for side, b0, b1 in (('W', 99.97, 103.2), ('E', 110.56, 113.95 if a0 > -70 else 113.8)):
+            deep = .22; F.block(cheek, (b0 + (deep if side == 'W' else 0), b1 - (deep if side == 'E' else 0), a0, a1), 49.75, 52.2); F.block(grey, (b0, b1, a0, a1), 52.15, 52.27, -.09)
+            X = F.wall(b0 if side == 'W' else b1, (a0 + a1) / 2, side); h = (a1 - a0) / 2; z0 = 49.75; sl, hd = 50.3, 51.76
+            for u0, u1, w0, w1 in ((-h, h, hd, 52.2), (-h, h, z0, sl), (-h, -h + .4, sl, hd), (h - .4, h, sl, hd)): X.box(metal, u0, u1, w0, w1, -deep, 0)
+            if a0 < -70 and side == 'W': X.box(steel, -h + .4, h - .4, sl, hd, -deep, -.16); [X.box(metal, -h + .4, h - .4, 50.34375 + .171875 * i, 50.421875 + .171875 * i, -deep, -.05) for i in range(8)]
+            else: sash(X, -h + .4, h - .4, sl, hd, -.16, (), f=.05)
+
+    # ---- plant on the south roof, with a rail round it, and since about 2017 a platform over it
+    def rails(ring, z, h=1.1, step=1.4):
+        for (b0, a0), (b1, a1) in zip(ring, ring[1:]):
+            n = max(1, round(math.hypot(b1 - b0, a1 - a0) / step)); t = .03
+            for w in (z + h, z + h / 2): F.block(rail, (min(b0, b1) - t, max(b0, b1) + t, min(a0, a1) - t, max(a0, a1) + t), w - t, w + t)
+            for i in range(n + 1): b, a = b0 + (b1 - b0) * i / n, a0 + (a1 - a0) * i / n; F.block(rail, (b - t, b + t, a - t, a + t), z, z + h - t)
+    F.block(metal, (100.2, 102.4, -78.5, -76.6), 49.8, 51.3); F.block(metal, (104.2, 106.5, -78.7, -76.2), 49.8, 50.7); rails([(103.75, -76.3), (103.75, -79.1), (96.9, -79.1), (96.9, -75.6)], 49.84)
+    if year > 2016:
+        rails([(103.0, -76.2), (103.0, -78.9), (99.7, -78.9), (99.7, -76.2)], 51.9); F.block(metal, (99.6, 103.1, -79.0, -76.1), 51.8, 51.92)
+        for b in (99.75, 101.35, 102.95):
+            for a in (-78.9, -76.2): F.block(rail, (b - .06, b + .06, a - .06, a + .06), 49.84, 51.8)
+    return k.out('Evan Burge Building')
+
+
+def evan_burge(): return building(2027)
