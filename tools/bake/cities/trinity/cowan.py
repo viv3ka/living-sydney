@@ -25,9 +25,11 @@ Each face, from the survey and photographs (a = metres along the frame; every wi
     between the 2nd and 3rd of each four, and the 2nd and 3rd from each end of the eight. Stairs: ridges at a -27.59 and -6.20, the fold beneath them 0.9 m forward, the
     opening 2.24 m wide; landings at 43.88, 46.55, 49.20; 21 slits, 6 to 1 in a column; two steps before the south stair only.
   Blinds are drawn in many rooms in the photographs; which ones here is made up, and it is what keeps some windows dark at night.
-  Royal Parade (b -27.74): the same columns. Slabs 6.2 m wide and 3.3 m forward, blank. North end: one column at b -21.15. South end: one at -23.15, the corridor's.
+  Royal Parade (b -27.74): the same columns. Slabs 6.2 m wide and 3.3 m forward, blank. North end: one column at b -21.15. South end: one dark strip from floor to floor at -23.15, where the
+  corridor ends: 28 dark points of the survey in 1.3 m and none in the rest of the wall, between the floors as well as at them. A view of 1976 (MM 004995) has the wall in
+  shade and shows nothing on it, so nothing pale.
 
-Accuracy. The lawn front is within 0.1 m of its photograph, and 2 pixels (0.05 m) of a view of 1965 from the south that nothing was measured from, but for the north gable's
+Accuracy. The lawn front is within 0.1 m of its photograph, one pixel (0.05 m) of a colour view of 1976 from the south-east (MM 004995), and 2 pixels (0.05 m) of a view of 1965 from the south that nothing was measured from, but for the north gable's
 apex, 0.15 m. West front: planes to 0.1 m, windows to about 0.2 m. No clear photograph of it was found: the elms hide it.
 Estimated: that the west windows match the lawn front's in size and level; the west downpipes; the glazing down the slabs' sides, where the survey has dark points from
 floor to floor but no pattern; the west corners' splays (the survey has the end walls standing 0.6 m out, not their shape); whether the north end has a window in
@@ -42,7 +44,7 @@ from cities.painted import GLASS, LIT, PAINT
 from cities.sydney_landmarks import Mesh, UP
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 20000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 23000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 E0, W0, N0, S0 = -18.46, -27.74, 6.34, -40.12                       # the four walls' planes
 EAVE, TAN_ = 51.87, 1.207                                           # the gutters' tops, and the gables' slope
@@ -80,16 +82,19 @@ def cowan():
         core = core.union(Polygon([(E0 - .3, r + L0), (E0, r + L0), (FOLD, r + .03), (E0, r + R0), (E0 - .3, r + R0)])).union(rect(BACK, r - 3.1, W0 + .3, r + 3.1))
         t = .36; void = Polygon([(-22, r - 2.75), (front(-2.75) - t, r - 2.75), (front(0) - t, r + SLOT), (-17, r + SLOT), (-17, r + JAMB), (-22, r + JAMB)]); core = core.difference(void)
     F.extrude(brick, core.simplify(.001), GROUND, 51.72)
-    def skin(W, u0, u1, cols):
-        o = rect(u0, GROUND, u1, 51.74)
-        for u in cols:
-            for z in SILL: o = o.difference(rect(u - HALF, z, u + HALF, z + HEAD))
-        W.relief(brick, o, 0, -.2); k.row(W, cols, column)
-        for i, u in enumerate(cols):                                                           # blinds: down in some rooms, half down in others, at no one's choosing
+    def skin(W, u0, u1, cols, rooms=True):
+        # whole bands between the floors and a pier between each two windows: one outline with holes in it is cut into long slivers, which the bake's rounding tilts and the sun finds
+        levels = [GROUND, *(x for z in SILL for x in (z, z + HEAD)), 51.74]; piers = [u0, *(x for u in sorted(cols) for x in (u - HALF, u + HALF)), u1]
+        for z0, z1 in zip(levels[::2], levels[1::2]): W.box(brick, u0, u1, z0, z1, -.2, 0)
+        for z in SILL:
+            for a0, a1 in zip(piers[::2], piers[1::2]):
+                if a1 - a0 > .02: W.box(brick, a0, a1, z, z + HEAD, -.2, 0)
+        k.row(W, cols, column if rooms else lambda X: column(X, frame))
+        for i, u in enumerate(cols if rooms else ()):                                                           # blinds: down in some rooms, half down in others, at no one's choosing
             for j, z in enumerate(SILL):
                 h = (i * 41 + j * 67 + round(abs(W.O[0])) * 13 + len(cols) * 29) % 100; lo = z + .15 if h < 40 else z + .8 if h < 58 else None
                 if lo: k.at(W, u).box(blind, -HALF + .09, HALF - .09, lo, z + HEAD - .09, -.15, -.06)
-    def column(X):
+    def column(X, sill=sill):
         for z in SILL:
             o = rect(-HALF, z, HALF, z + HEAD); X.relief(frame, o.difference(rect(-HALF + .1, z + .17, HALF - .1, z + HEAD - .1)), -.03, -.2); X.box(k.gl, -HALF + .08, HALF - .08, z + .15, z + HEAD - .08, -.2, -.09); X.box(sill, -HALF, HALF, z - .05, z + .02, -.1, .05)
     n, s_ = RIDGES
@@ -98,10 +103,11 @@ def cowan():
     east, west = F.wall(E0, 0, 'E'), F.wall(W0, 0, 'W')
     for a0, a1, cols in runs: skin(east, a0, a1, cols)
     for a0, a1, cols in ((n + 3.1, N0 - 1.1, north), (s_ + 3.1, n - 3.1, middle), (S0 + 1.1, s_ - 3.1, south)): skin(west, -a1, -a0, [-a for a in cols])
-    skin(F.wall(0, N0, 'N'), -TIP, -W0 + .66, [21.15]); skin(F.wall(0, S0, 'S'), W0 - .66, TIP, [-23.15])
+    skin(F.wall(0, N0, 'N'), -TIP, -W0 + .66, [21.15], False); skin(F.wall(0, S0, 'S'), W0 - .66, TIP, [-23.15], False)
+    for z0, z1 in zip([*(z + HEAD for z in SILL[:-1])], SILL[1:]): F.wall(-23.15, S0, 'S').box(frame, -HALF, HALF, z0 - .02, z1 + .02, -.1, .03)   # at the south end the corridor's windows and the panels between them make one dark strip
 
     # ---- the flat roof, its eaves and its gutters
-    for s, z in ((1, 52.28), (-1, 52.16)):                                                     # the ends stand over it as parapets
+    for s, z in ((1, 52.15), (-1, 52.05)):                                                     # the ends stand over it as parapets
         q = splay(s).intersection(rect(-40, N0 - .36, 0, 9) if s > 0 else rect(-40, -60, 0, S0 + .36)); F.extrude(brick, q, 51.7, z - .07); F.extrude(cope, q.buffer(.035, join_style='mitre'), z - .07, z)
     fall = lambda b, a: 52.02 - .037 * abs(b + 23.1)
     inner = lambda b, d: [q for r in RIDGES[::-1] for q in ((b, r - 3.2), (b + d, r - 3.2), (b + d, r + 3.2), (b, r + 3.2))]   # the sheets stop short where a gable crosses them
@@ -130,6 +136,7 @@ def cowan():
     b, a = -18.62, -16.94; k.turned(steel, b, a, [(.07, 51.8), (.06, 54.5), (.035, 56.5), (.07, 56.51), (.07, 56.6)], 6)
     for x, y in ((-.9, 0), (.1, .75), (.1, -.75)): steel.beam(k.P(b + x, a + y, 51.9), k.P(b, a, 52.85), UP, .05, .05)
     grey = k.c('#8f9596')
+    for q in RIDGES: k.turned(black, -26.0, q - .45, [(.05, 55.0), (.05, 55.95), (.08, 55.96), (.08, 56.05)], 6)   # a vent through each roof
     for i in range(4): F.block(grey, (-20.25, -19.9, -12.31 + .345 * i, -12.01 + .345 * i), 51.95, 52.8)     # by the north stair
     for i in range(4): F.block(steel, (-24.1, -23.4, 1.3 + 1.0 * i, 1.95 + 1.0 * i), 51.95, 52.5)            # and at the north end
     F.block(grey, (-23.85, -23.0, -3.75, -2.9), 51.9, 52.75); F.block(steel, (-24.15, -23.8, -4.25, -3.9), 53.0, 53.55); F.block(steel, (-26.0, -25.6, -4.5, -4.1), 53.1, 53.7)   # a hatch and two cowls on the slates
