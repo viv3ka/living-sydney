@@ -37,6 +37,10 @@ apex, 0.15 m. West front: planes to 0.1 m, windows to about 0.2 m. No clear phot
 Estimated: the stones' sizes and bond, which no photograph shows (beds of a third of a metre are Behan's, and go eight to a storey here); that the west windows match the lawn front's in size and level; the west downpipes; the glazing down the slabs' sides, where the survey has dark points from
 floor to floor but no pattern; the west corners' splays (the survey has the end walls standing 0.6 m out, not their shape); whether the north end has a window in
 the 2 m behind its cypress; the grey units' distance from the edge; how the flights turn behind the blank wall; and which lamps are lit at night.
+Whether the stone is rock-faced is not known either: Grant says it of the brick and not of the stone, and the survey's points stray from the blocks' planes by about 0.02 m, between this brick (0.01) and Behan's rock
+faces (0.03 to 0.04), behind trees. So it has the plain paint, not the rough one.
+Tried and taken out, 2 January 2027: courses in two close shades on the lawn front, flat in the wall's plane. From 26 m in the app they read as weatherboards, from 150 m hardly at all, for 15,400 triangles. What shows on the brick
+in photographs is its rough face and the joints round each one, which a shade to a course does not give.
 Left out: the brick's roughness, the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
 lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 22,000 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
 stones.
