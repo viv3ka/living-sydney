@@ -265,7 +265,8 @@ class Clarkes(Kit):
                 left = b != u1; e = b if left else a; w = lambda l: (e - l, e) if left else (e, e + l); stones = [(w(l), y, y + .46) for l, y in ((.3, 43.96), (.42, 44.42), (.3, 44.88))] + [(w(.42), 45.34, 45.7)]; stones = [(q, y, t) for q, y, t in stones if q[0] >= a - .01 and q[1] <= b + .01] or [((a, b), 43.96, 45.7)]
                 wall = wall.union(rect(a, 43.96, b, 46)).difference(unary_union([rect(q[0], y, q[1], t) for q, y, t in stones] + [rect(*w(.33)[:1], 45.7, w(.33)[1], 46.1)])); [W.box(s.stone, *q, y + .006, t - .006, -.5, 0) for q, y, t in stones]         # the respond, bonded long and short
                 W.box(s.stone, a, b, 43.1, 43.95, -.42, 0); q = w(.42); W.box(s.cope, q[0] - .06, q[1] + .06, 45.7, 45.8, -.55, .08); W.box(s.stone, q[0] - .02, q[1] + .02, 45.54, 45.7, -.52, .05); s.fan(W, e, -.25)
-        wall = wall.difference(unary_union([rect(a - .02, 40, b + .02, 46.1) for a, b, _ in bays])).simplify(.001); [W.relief(s.wall_, wall.intersection(rect(a, 40, b, 46.85)), 0, -.42) for a, b in zip(cut, cut[1:])]; W.box(s.wall_, u0, u1, 46.85, 47.55, -.42, 0); W.box(s.blue, u0, u1, G, 43.12, -.5, .18); W.box(s.blue, u0, u1, G, 42.92, -.5, .28)
+        wall = wall.difference(unary_union([rect(a - .02, 40, b + .02, 46.1) for a, b, _ in bays])).simplify(.001); cut = sorted(cut + [(a + b) / 2 + f * (b - a) / 2 for a, b, _ in bays for f in (-.65, .65)]); [W.relief(s.wall_, wall.intersection(rect(a, 40, b, 47.12)), 0, -.42) for a, b in zip(cut, cut[1:])]      # no joint along the brick but behind the string
+        W.box(s.wall_, u0, u1, 47.12, 47.55, -.42, 0); W.box(s.wall_, u0 + .02, u1 - .02, 46.94, 47.13, -.38, -.1); W.box(s.blue, u0, u1, G, 43.12, -.5, .18); W.box(s.blue, u0, u1, G, 42.92, -.5, .28)
     def flight(s, W, u0, u1, d=-.1, n=8, rise=.17, go=.22):
         """Bluestone steps from the cloister's floor, one solid, run on below the lawn."""
         q = [(-.45, G), (-.45, 43.09)]
