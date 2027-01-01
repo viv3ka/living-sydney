@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
+import { Focus, type FocusTile } from './focus.ts';
+import { lotsOf } from './lots.ts';
 import { markTall } from './tall.ts';
 import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
@@ -39,7 +41,7 @@ export interface CityMeta {
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number; lanes?: LaneLines };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
+interface Tile extends FocusTile { kind: string; tx: number; ty: number; state: 0 | 1 | 2 | 3; used: number; /** info: each building's record; hit: boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
   deck?: { p: Int16Array; i: Uint16Array | Uint32Array; at?: DeckIndex };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
@@ -107,6 +109,8 @@ export class City {
   private tiles = new Map<string, Tile>();
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), clear: clearMaterial(), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') };
+  /** a building looked at by itself (focus.ts): what casts shadows then, and a bridge kept where the rest go */
+  focus = new Focus(); private sinkD = sinkDepth(false); private sinkFar = sinkDepth(true); private kept: THREE.ShaderMaterial | null = null;
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
   quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
@@ -267,12 +271,12 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      markTall(s.p, s.a);
-      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true);
+      markTall(s.p, s.a); if (t.kind === 'b') t.lots = lotsOf(s.p, s.a, s.info, s.hit);
+      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
       // clear glass goes over all the solid things that may stand behind it: buildings 7, trees and people 8, cars 11 and 12. It casts no shadow
       if (split) { const g = new THREE.BufferGeometry(); for (const k of ['pos4', 'attr']) g.setAttribute(k, o.geometry.getAttribute(k)); g.setIndex(once(new THREE.BufferAttribute(split[1], 1))); g.boundingSphere = o.geometry.boundingSphere!.clone(); const c = new THREE.Mesh(g, this.mats.clear); add(c, 13); c.userData.clear = true; }
       if (t.kind === 'b') { t.info = s.info.slice(); t.hit = s.hit?.slice(); t.names = head.names; }
-    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; }
+    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
       if (s.t) {
@@ -340,19 +344,20 @@ export class City {
       if (b && b.state === 2) shown = b; else { if (!COARSE || !b) this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; if (!o.userData.clear) this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
+      if (d < TREE && this.showTrees && U.uBare.value < 1) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02 && !this.focus.bare; if (U.uLamps.value > 0.02 && !this.focus.bare) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
         if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
         if (holds) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
-    if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
+    if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged && !this.focus.on ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
     for (const kind of ['f', 'l'] as const) for (const F of this.far(kind)) {
       const { k, tx, ty, cx, cz } = F; if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; sph.center.set(cx, 60, cz); sph.radius = 3000;
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
       const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = (F.t ??= this.get(kind, tx, ty)!); this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
     }
+    if (this.focus.bare || this.kept) this.spare();
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const F of this.far(kind)) { const t = (F.t ??= this.get(kind, F.tx, F.ty)!); if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.nearSrc.push(...this.extraTrees); let near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; if (this.near.cull) near = this.near.view(frustum, U.uSunDir.value, cp.distanceTo(focus), cp); if (!this.wholeShade) for (const o of near) this.casters.push(o);
@@ -398,7 +403,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.lots = undefined; t.sink = undefined; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
   }
   /** The lanes of each ground tile drawn this frame within `reach` metres of `cam`, and its centre. A tile whose heights are put
    *  back here (settle) could not have its lanes read in the worker: they are read now, some 3 ms, for one tile a frame. */
@@ -407,6 +412,31 @@ export class City {
       if (!(t.lanes || t.unread) || !t.objs[0]?.visible || Math.hypot(cam.x - t.cx, cam.z - t.cz) - 720 > reach) continue;
       if (t.unread && !read) { t.lanes = laneLines(t.unread, CITY.drive === 'left'); t.unread = undefined; read = true; } if (t.lanes) see(t.lanes, t.cx, t.cz);
     }
+  }
+  /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
+  private spare() {
+    const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true);
+    const of = (o: THREE.Object3D) => (o as THREE.Mesh).material === this.mats.structure || (!!this.kept && (o as THREE.Mesh).material === this.kept);
+    for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2) for (const o of t.objs) if (of(o)) { if (bare && !stays) o.visible = false; (o as THREE.Mesh).material = bare && stays ? this.kept! : this.mats.structure; o.userData.sink = bare && stays ? keptDepth : undefined; }
+    if (bare && !stays) this.casters = this.casters.filter((o) => !of(o)); if (!bare) this.kept = null;
+  }
+  /** Look at one building by itself, or at all again: each frame, after update(). */
+  focusOn(dt: number, cam: THREE.PerspectiveCamera) {
+    if (!this.focus.on) return; const near: Tile[] = []; for (const t of this.tiles.values()) if (t.lots && t.state === 2) { if (this.frame - t.used < 3) near.push(t); else this.focus.restore(t); }
+    this.focus.update(dt, cam, near, (x, z, lo, hi) => { const y = this.deck(x, z); return y != null && y > lo && y < hi; });
+  }
+  /** The building drawn at a named place (x, z): one of that name close by, or with `any` whichever stands there. Null while its tile is not in. */
+  buildingAt(x: number, z: number, name: string, any: boolean): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number] } | null {
+    const plain = (s: string) => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, ' ').trim(), want = plain(name); let best = null, most = -Infinity;
+    for (const t of this.tiles.values()) {
+      if (!t.info || t.state !== 2 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info;
+      for (let k = 0; k < I.length; k += 7) {
+        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, out = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)); if (out > 150) continue;
+        const n = t.names?.[I[k + 6]] ?? '', same = !!n && plain(n) === want, area = (x1 - x0) * (z1 - z0); if (!same && !(any && out === 0)) continue;
+        const score = same ? 1e9 - out * 1e4 + Math.min(area, 1e4) : -area; if (score > most) { most = score; best = { id: `${t.key}:${k / 7}`, name: n || name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: I[k + 4] / 4, top: I[k + 5] / 4, box: [x0, z0, x1, z1] as [number, number, number, number] }; }
+      }
+    }
+    return best;
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it.
    *  A hand-built model is tried by the boxes that hold its surface (the tile's hit rows), not by the box round the whole of it:
@@ -422,8 +452,8 @@ export class City {
       const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
       const take = (k: number, lo: number) => { const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
         bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; };
-      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7)) continue; const lo = enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
-      if (H) for (let k = 0; k < H.length; k += 7) { const lo = enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
+      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7)) continue; const lo = this.focus.hides(t, k / 7) ? -1 : enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
+      if (H) for (let k = 0; k < H.length; k += 7) { const lo = this.focus.hides(t, H[k]) ? -1 : enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
     }
     return best;
   }
@@ -438,7 +468,7 @@ export class City {
         const h = P[i * 4 + 3] / 10, cw = T.c ? T.c[i] / 2 : 0, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
         c.set(t.cx + P[i * 4] / 16, P[i * 4 + 1] / 16 + h * 0.6, t.cz + P[i * 4 + 2] / 16); const ox = c.x - o.x, oy = c.y - o.y, oz = c.z - o.z, along = ox * d.x + oy * d.y + oz * d.z;
         if (along <= 0 || along - r > bt) continue; const off = ox * ox + oy * oy + oz * oz - along * along; if (off > r * r) continue;
-        const hit = along - Math.sqrt(r * r - off); if (hit < bt) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
+        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
       }
     }
     return best;

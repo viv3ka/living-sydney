@@ -26,7 +26,7 @@ export function lights(en: Engine, n: number, vertexShader: string, uniforms: Re
   const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = n;
   for (const [k, [a, size]] of Object.entries(attrs)) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, size));
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms, vertexShader, fragmentShader: FRAG }));
-  m.frustumCulled = false; m.renderOrder = 65; m.visible = false; en.scene.add(m); en.glows.push(m); return m;
+  m.frustumCulled = false; m.renderOrder = 65; m.visible = false; m.userData.span = true; en.scene.add(m); en.glows.push(m); return m;
 }
 
 /** Where the deck's lamps stand: at each of the arch's 28 panels, along both edges. */
