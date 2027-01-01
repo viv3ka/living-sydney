@@ -2,15 +2,17 @@
 garden wall this shares).
 
 It rests on two photographs of 1928-1929 in Trinity College Collections on Flickr, both solved against the surveyed roof: "The Summerhouse", MM 008388
-(52716908630), and "View north towards the Summerhouse and the Warden's tenniscourts" (52716964818). They show the same room, with these differences:
-the east opening's two leaves folded out, the room open behind a cream post, and a blind rolled up over it; cream bargeboards; new tiles, all of a
-colour; window frames and gutters of a middle tone; a timber rail along the piers where there is steel now; and boxes of flowers under the windows
-and along the garden wall. The leaves' angles are read from the first photograph, to about 10 degrees.
+(52716908630), and "View north towards the Summerhouse and the Warden's tenniscourts" (52716964818); on one of about 1936 from over the court, MM 002859
+(24667680082); and on the history session's dossier. The stone is today's. What differs:
+- The roof, which is the first of two: eleven flat, straight, thick-edged courses a side, with a plain roll along the ridge and up each verge. They are shingles or
+  flat tiles; no photograph tells which.
+- The east opening's two leaves folded out, the room open behind a cream post, and a blind rolled up over it. The leaves' angles are read to about 10 degrees.
+- The north side, dark and open to the court in the picture of about 1936, is drawn as a plain doorway where the doors are now; roses hide its shape there.
+- Cream bargeboards, window frames and gutters of a middle tone, a timber rail along the piers, and boxes of flowers under the windows and along the garden wall.
 
-Estimated: every colour, from sepia; the north side, which neither photograph shows, and is drawn as it is now, but without its downpipe; and the west end of
-the garden wall, hidden by shrubs, also as now. Left out: the climbing plants, and the court's posts and netting. The first year is the college's "mid 1920s". When each thing was
-changed is not recorded in anything found; by the centenary of the foundation stone in 1970 (Flickr 49421626003, 49421625843) the south side was under creeper and its
-window frames white, so the version ends there.
+Estimated: every colour, from sepia; the west end of the garden wall, hidden by shrubs and drawn as now. Left out: climbing plants, and the court's posts and netting.
+Dates: the first year is the college's "mid 1920s", and nothing stood here on the plan of 1897. By February 1970 (Flickr 49421625843, 49421626003) the roof had its present
+ribbed tiles; in the picture of about 1936 it did not. When between them it changed is not known, so the version ends at 1970, the latest it can have.
 """
 from cities.trinity.summer_house import room
 
