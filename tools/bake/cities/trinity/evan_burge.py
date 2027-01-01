@@ -1,38 +1,43 @@
 """The Evan Burge Building, Trinity College, Parkville (Bates Smart, 1995-96; opened 19 April 1996): the Leeper Library on the first floor, the
-Buzzard Lecture Theatre and teaching rooms below. Split-face concrete block under a white vault, with a two-storey verandah of square openings along
-the west, after the college's cloisters, and a sheet of glass under the vault's arch to the north. Kosloff Architecture refitted the library in 2026;
-McIldowie Partners' Gateway Building of 2016 brought the bridge at its south-west corner, which is drawn here, whole.
+Buzzard Lecture Theatre and teaching rooms below. Split-face concrete block under a pale vault, with a two-storey verandah along the west after the
+college's cloisters, and one sheet of glass under the vault's arch to the north. Kosloff Architecture refitted the library in 2026 and closed the upper
+verandah. Its two earlier states are in evan_burge_past.py, cut from the same `building(year)`. The bridge of 2016 to the Gateway Building is in gateway.py.
+
+The building is set out on its block, 400 x 200 mm with the joint, and the model on the same: every opening falls on half blocks and whole courses counted
+down from 49.9. The verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall.
 
 Each face, with what it rests on (b east, a north of the lawn's middle, metres; z m AHD)
   Vault: an arc of radius 8.86 about b 106.88, z 44.31, from a -38.6 to -75.4. Fitted to the point cloud, whose points lie within 0.05 m of it.
   Lantern along the crown, b 105.85 to 107.9, its roof falling west, glass both sides in 14 bays of 2.5 m: cloud; bays from the overhead view.
-  Four boxes through the vault, a pair at each end, 6 m long, flat at 52.2: cloud. West sides, glass to the north and louvres to the south: overhead
-    view. East sides, glass: the cloud's colours.
-  North: one window under the arch, which is 8.17 in radius. Two full-height mullions under the lantern's sides, a pair of lighter ones each side,
-    rails at 48.05 and 49.9, a dark band at the floor (46.5), and two glazed bays below with a dark pier between: the photograph of 1997, and the 2026
-    views from inside, which look at it nearly square on.
-  West: eight openings on each floor, 3.33 m wide every 4.93 m, heads at 48.95 and 45.85; one on each floor in the north end. From the photograph of
-    1997, and the cloud's colours show the same bays. Glazed doors behind the lower ones: two seen in 1997, the rest supposed.
-  East: on the first floor seven picture windows every 5.0 m with a slot from floor to ceiling midway between each two and one near each end; below, a
-    pair of narrow windows under each slot. From the cloud's colours; the southernmost window and slot are in a view from inside, 2.1 m apart as here.
+  Four boxes through the vault, a pair at each end, 6 m long, flat at 52.2: cloud. The north-west one blank to the north and one deep-set pane to the west:
+    the photograph of 2008. Louvres to the south-west one: overhead view. East sides, glass: the cloud's colours.
+  North: under an arch of radius 8.1, two full mullions below the lantern's sides and a pair of lighter ones each side, rails at 48.05 and 49.9, a frosted band from
+    45.09 to the floor at 46.5, clear glass below it with a dark panel in the middle: the photographs of 1997 and 2008, and the views of 2026 from inside.
+  Verandah: seven openings, 3.4 m wide and nearly the whole height, 43.3 to 49.1, with the upper floor's edge, slate over a rendered beam, set back in them; then 6 m
+    of wall. One opening in the north end, to the ground. 2008 (fitted to 5 pixels of 4288), 1997, and the cloud's colours. The doors behind: three places lit in
+    1997, the red doors in Kane Constructions' dusk photograph of 2016.
+  East: seven picture windows of 1.6 m at 5.0 m, a slot from floor to ceiling between each two and one near each end, and below each slot a pair of narrow windows.
+    From the cloud's colours, to about 0.2 m, then moved to the nearest half block; the southernmost window and slot are in a view from inside. The review of
+    1997 calls this side flat and plain, and so it is.
   South: a window at the verandah's end, and two deep glazed openings under one lintel: the cloud's colours, and a photograph of 2016 past the bridge.
-  Bridge: deck at 46.5, roof 50.0 to 50.28, posts about every 5.2 m, glass balustrades: McIldowie's plans and north elevation, the photograph of 2016, cloud.
 
 Sources
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.1 m here on roofs and 0.3 m for openings read from its colours; the council's 2023
     building footprints (CC BY 4.0), structure 815048.
+  The college's photograph of the north end, 2008, in its "150 years" timeline: the blocks, the verandah's end and piers, the glass, the roof box.
   Peter Bickle, "Tradition and Tomorrow", Architecture Australia, March 1997 (architectureau.com): the architects, the block, the verandah, and Tim
     Griffith's photographs: the north and west fronts at dusk, and two of the inside.
   "Trinity College's Evan Burge Library by Kosloff Architecture" (architectureau.com) with Pier Carthew's photographs; the college's "Evan Burge building
     turns 20", its pages on the library and on campus development, its photographs of the library before and after, and its overhead view of the campus.
-  McIldowie Partners' drawings of the Gateway Building and Peter Clarke's photograph along its front (ArchDaily 869491).
-  The dusk, overhead and 2016 photographs were each fitted with a camera from surveyed corners, and the model drawn through it and laid beside them:
-  it agrees with the first to 0.1 to 0.2 m, and with the other two to 0.3 m. Nothing is copied from any of them.
+  Peter Clarke's photograph along the Gateway's front (ArchDaily 869491) and Kane Constructions' of its bridge at dusk.
+  The photographs of 1997, 2008 and 2016 and the overhead view were each fitted with a camera from surveyed corners, and the model drawn through it and laid
+  beside them: it agrees with the first two to about 0.1 m, and with the others to 0.3 m. Nothing is copied from any of them.
 
-Estimated: the glass now in the verandah's upper openings (the balcony was enclosed in 2026 and no photograph found shows it from outside); the sills of
+Estimated: the glass now in the verandah's upper openings (no photograph found shows it from outside), and that the steel balustrades went with it; the sills of
 the east's lower windows, which a hedge hides; the low opening at that side's south end; how the south's openings are divided; the plant on the south roof, of which
-only the platform, rails and heights are seen; the screen at the bridge's north end, down to the ground; the colours, which are read from two photographs.
-Left out: the timber deck and ramp made south of the building in 2026, for want of any picture; the joints and split faces of the blocks; the other downpipes.
+only the platform, rails and heights are seen; which blocks are greyer or browner.
+Left out: the open-treaded stair at the verandah's north end, of which 2008 shows only the edges of some treads; the round lamps beside that opening; the timber deck and ramp
+made south of the building in 2026, for want of any picture.
 """
 import math
 import numpy as np
@@ -41,7 +46,7 @@ from cities import painted
 from cities.painted import GLASS, DARK
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 64000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B, Z, R, INNER = 106.88, 44.31, 8.86, 8.1                            # the vault: a true arc, its centre and radius as surveyed; and the north window's own, under it
 NORTH, SOUTH = -38.55, -79.55                                        # the ends of the blockwork, 102 and a half blocks apart
@@ -143,7 +148,8 @@ def building(year):
     for i, u in enumerate(bays): edge(W, n0 + u, n0 + u + WIDE, -.16, through=i == BAYS - 1 and year >= 2016)
     edge(N, -door[1], -door[0], -.02)
     V = F.wall(BACK, 0, 'W'); g0 = -NORTH; rows = [42.9 + HIGH * i for i in range(14)] + ([46.7 + HIGH * i for i in range(12)] if open_ else [])
-    faces(V, [(g0 + .9 + LONG * i + .2 * (j % 2), g0 + 1.3 + LONG * i + .2 * (j % 2), z, z + HIGH) for i in range(87) for j, z in enumerate(rows)], d=.03)
+    glazed = [(39.9, 41.2), (55.3, 57.5), (61.8, 64.6), (70.4, 74.1)], [(43.2, 44.6), (48.5, 50.2), (53.5, 55.2)]                              # no blocks where the doors and windows stand
+    faces(V, [(u, u + LONG, z, z + HIGH) for j, z in enumerate(rows) for u in (g0 + .9 + LONG * i + .2 * (j % 2) for i in range(87)) if not any(a < u and u + LONG < b for a, b in glazed[z > 46])], d=.03)
     for u0, u1, n in ((39.95, 41.1, 1), (55.35, 57.45, 2), (61.9, 64.5, 3)): sash(V, u0, u1, 42.88, 45.7, .1, [u0 + (u1 - u0) * i / n for i in range(1, n)], (45.1,))
     V.box(red, 70.5, 72.1, 42.88, 45.1, -.1, .1); V.box(steel, 71.28, 71.32, 42.88, 45.1, 0, .12); sash(V, 72.5, 74.0, 42.88, 45.1, .1)
     if open_:
