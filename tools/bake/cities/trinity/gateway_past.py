@@ -5,7 +5,7 @@ November and December 2014; the Gateway Building opened in 2016, and between the
 
   1938 to 1968  two grey courts in a wire fence, and the squash court at their south-east corner, its cement render mid grey with white trim,
                 a dark plinth, and the college's arms in a panel over the door.
-  1968 to 1978  the same, with the old kindergarten along the fence of Tin Alley: a wooden building, one floor, cream, part of the University's former Architecture School, moved here in the summer
+  1968 to 1978  the same, with the University Kindergarten (the Alice Paton Pre-School Centre) along the fence of Tin Alley: a wooden building, one floor, cream, part of the University's former Architecture School, moved here in the summer
                 of 1967-68. The kindergarten had its east end, entered from Tin Alley, and the college three small rooms at the west.
   1978 to 2014  the same, the courts green in red surrounds and the render weathered to buff; and Stewart House (opened 9 April 1978), two floors of brown
                 brick under a long slope to the north, which covers a balcony, and a short steep one to the south.
@@ -105,7 +105,7 @@ def stewart(k):
         for u in (-4.2, -.4, 3.4): X.box(frame, u - 1.0, u + 1.0, z(lo), z(hi), -.1, .05); [X.box(glass, u + o - .43, u + o + .43, z(lo + .08), z(hi - .08), 0, .08) for o in (-.48, .48)]
     for side, b, sg in (('E', b1, 1), ('W', b0, -1)):                                          # the tall slot beside the ridge, its head following the roof
         Y = F.wall(b, 0, side); p = lambda a, h: (sg * a, z(h)); s0, s1 = -90.15, -89.15; Y.relief(frame, Polygon([p(s0, .2), p(s1, .5), p(s1, R(s1) - .25), p(s0, R(s0) - .25)]), .05, -.1); Y.relief(glass, Polygon([p(s0 + .09, .32), p(s1 - .09, .58), p(s1 - .09, R(s1) - .38), p(s0 + .09, R(s0) - .38)]), .09, -.1); Y.box(frame, *sorted((sg * s0, sg * s1)), z(2.6), z(2.8), 0, .12)
-    F.block(brick, (59.0, 65.1, -97.8, a0 + .1), g - 1, z(2.6)); k.gabled(tile, (59.0, 65.1, -97.8, a0 - .02), z(2.6), z(3.5), 'a', over=.35); W = F.wall(62.05, -97.8, 'S'); W.relief(brick, Polygon([(-3.05, z(2.5)), (3.05, z(2.5)), (0, z(3.4))]), 0, -.2)
+    F.block(brick, (59.0, 65.1, -97.8, a0 + .1), g - 1, z(2.6)); k.gabled(tile, (59.0, 65.1, -97.8, a0 - .02), z(2.6), z(3.5), 'a', over=.35); W = F.wall(62.05, -97.8, 'S'); W.relief(brick, Polygon([(-3.05, z(2.2)), (3.05, z(2.2)), (3.05, z(2.52)), (0, z(3.4)), (-3.05, z(2.52))]), .08, -.2)
     W = F.wall(65.1, -94.6, 'E'); W.box(frame, -1.2, 1.2, z(.9), z(2.1), -.1, .05); W.box(glass, -1.1, 1.1, z(1.0), z(2.0), 0, .08)
 
 
@@ -113,7 +113,7 @@ def kindergarten(k, shed):
     """The old kindergarten, a recreation building and last a music room; and the white shed north of it."""
     F = k.F; cream, iron, trim, glass, white = k.c('#d9cfb2'), k.c('#a3a8a8'), k.c('#f0ece0'), k.p('#39444d', GLASS), k.c('#eceeed'); g = 41.5; z = lambda h: g + h; q = (48.1, 71.6, -112.8, -102.7)
     F.block(cream, q, g - 1.2, z(2.75)); k.gabled(iron, q, z(2.75), z(3.9), 'b', over=.5); m = (q[2] + q[3]) / 2; h = (q[3] - q[2]) / 2
-    for side, b in (('E', q[1]), ('W', q[0])): F.wall(b, m, side).relief(cream, Polygon([(-h, z(2.7)), (h, z(2.7)), (0, z(3.82))]), .08, -.15)
+    for side, b in (('E', q[1]), ('W', q[0])): F.wall(b, m, side).relief(cream, Polygon([(-h, z(2.3)), (h, z(2.3)), (h, z(2.72)), (0, z(3.82)), (-h, z(2.72))]), .08, -.15)
     W = F.wall(60, q[3], 'N')
     for b, hw, lo, hi, n in ((68.2, 1.0, .1, 2.2, 2), (65.0, .45, .1, 2.1, 1), (60.5, 2.1, .95, 2.15, 4), (56.4, .4, 1.5, 2.15, 1), (54.9, .4, 1.5, 2.15, 1), (52.4, .42, .9, 2.2, 1), (50.4, .42, .9, 2.2, 1)):
         u = 60 - b; W.box(trim, u - hw - .08, u + hw + .08, z(lo - .06), z(hi + .08), -.1, .05); [W.box(glass, u - hw + 2 * hw * i / n + .03, u - hw + 2 * hw * (i + 1) / n - .03, z(lo), z(hi), 0, .08) for i in range(n)]
@@ -130,11 +130,11 @@ def first(k):
 def courts_1938(): k = Kit(); first(k); return k.out('The squash court and tennis courts')
 
 
-def courts_1968(): k = Kit(); first(k); kindergarten(k, False); return k.out('The squash court, tennis courts and kindergarten')
+def courts_1968(): k = Kit(); first(k); kindergarten(k, False); return k.out('The squash court, tennis courts and University Kindergarten')
 
 
 def courts_1978():
     k = Kit(); squash(k, k.c('#b59d72'), k.c('#d3c4a2'), k.c('#8a8072'), k.c('#a08a66')); courts(k, k.c('#5f8a72'), k.c('#a4584e'), k.c('#eeeeea')); stewart(k); kindergarten(k, True); return k.out('The squash court, Stewart House and the old kindergarten')
 
 
-PAST = [(1938, 1968, courts_1938, 'the squash court and two tennis courts'), (1968, 1978, courts_1968, 'the same, with the kindergarten'), (1978, 2014, courts_1978, 'the same, with Stewart House')]
+PAST = [(1938, 1968, courts_1938, 'the squash court and two tennis courts'), (1968, 1978, courts_1968, 'the same, with the University Kindergarten'), (1978, 2014, courts_1978, 'the same, with Stewart House')]
