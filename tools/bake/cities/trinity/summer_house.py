@@ -3,7 +3,7 @@ built as a pavilion beside the Warden's tennis court.
 
 Its walls are large rough-hewn stones, no two alike, brought to courses in pale mortar, with the biggest at the corners and in the piers. The north side, to the old court, has black glazed doors four panes high; the south side, to the
 lawn, a leaded window at each end of a deep stone breast with a sloping head; the east end a wide opening with glazed leaves under a smooth lintel.
-The roof is of ribbed terracotta tiles, orange, brown and lichened, eight courses a side, greenest at the east of its south slope. It stands in a
+The roof is of terracotta tiles, orange, brown and lichened, eight courses a side, greenest at the east of its south slope. It stands in a
 low garden wall: a tall pier against each end of the room, three more to the east, and to the west two and then a turn north to a last one.
 
 Measured from:
@@ -34,7 +34,8 @@ plants, the piers' and garden wall's north faces, most of the south side above i
 the plants, the backs of the piers and wall) they are patches of those same stones borrowed and mirrored, large corner blocks, and rubble invented to fill
 what is left. How far each stands out of the wall is estimated everywhere. At night the glass is lit as other windows are. Left out: the plants, lights and air conditioner.
 
-The tiles follow two photographs of 1970 (Flickr 49421625843, 49421626003): two rolls to a tile, laid in broken bond. Tiles and stones take
+The roof's tiles are drawn flat and in line, which is Viveka's choice (2 January 2027) over the two rolls and broken bond that two photographs of 1970 show (Flickr
+49421625843, 49421626003); both roofs are in this file, the other on the version of 1928. Tiles and stones take
 nearly all the triangles, more than a room this size would otherwise be given: Viveka asked for the stones' own shapes, "larger, smaller, irregular and natural".
 """
 import random
@@ -48,7 +49,7 @@ from cities.melbourne_forum import snap, loft
 from cities.trinity.kit import Kit
 from cities.trinity.summer_house_stones import COLOURS, ORIGIN, STONES
 
-TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 52000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 48000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B0, B1, A0, A1 = 99.95, 104.6, 13.95, 17.85                       # the walls' faces
 V0, V1, RA, EAVE, RIDGE, REACH = 99.42, 105.08, 15.93, 46.05, 47.36, 2.45          # the roof: its verges, ridge, eaves' level and how far they stand from the ridge
@@ -232,10 +233,9 @@ def room(old=False):
 
     # ---- the roof: eight courses of tiles a side, as one stepped solid, with the red and the lichened tiles laid over it
     E = F.wall(V1, RA, 'E'); L = V1 - V0; n, c, lift = 8, REACH / 8, .045; z = lambda x: RIDGE - (RIDGE - EAVE) / REACH * x
-    E.relief(k.c('#8f8672') if old else brown, Polygon([(0, RIDGE), (-REACH + .01, EAVE + .006), (-REACH + .01, EAVE - .03), (0, RIDGE - .05), (REACH - .01, EAVE - .03), (REACH - .01, EAVE + .006)]), -.01, -L + .01)
+    E.relief(brown, Polygon([(0, RIDGE), (-REACH + .01, EAVE + .006), (-REACH + .01, EAVE - .03), (0, RIDGE - .05), (REACH - .01, EAVE - .03), (REACH - .01, EAVE + .006)]), -.01, -L + .01)
     E.relief(soffit, Polygon([(0, RIDGE - .05), (-REACH + .06, EAVE - .03 + .02), (-REACH + .06, EAVE - .07), (0, RIDGE - .11), (REACH - .06, EAVE - .07), (REACH - .06, EAVE - .03 + .02)]), -.03, -L + .03)
-    if old: shingles(k, E, L, z)
-    else:
+    if old:                                                                                    # in 1928: tiles of two rolls, each course half a tile along from the one below
         m, pitch = 26, L / 26
         def tile(paint, e, i, d, parts):
             """One tile, its foot standing on the course below: a roll along each side of a pan, `parts` of them (two to a tile, one to the half tile at a verge)."""
@@ -245,10 +245,18 @@ def room(old=False):
         for e in (1, -1):
             for i in range(n):
                 for d, parts in ([(0, 1)] if i % 2 else []) + [((j + (i % 2) / 2) * pitch, 2) for j in range(m - i % 2)] + ([(L - pitch / 2, 1)] if i % 2 else []):
-                    mossy = .42 if e < 0 and d < L * .46 else .09; r = rnd.random()          # the east of the south side is the greenest
-                    tile(moss if r < mossy else orange if r < mossy + .24 else russet if r < mossy + .46 else brown, e, i, d, parts)
-        cap = Polygon([(-.15, RIDGE - .05), (.15, RIDGE - .05), (.13, RIDGE + .02), (.06, RIDGE + .07), (-.06, RIDGE + .07), (-.13, RIDGE + .02)]); E.relief(brown, cap, .01, -L - .01)
-        for j in range(14): V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * (L - .05) / 13)), 0.]); V.relief(brown, Polygon([(x * 1.08, w + .012) for x, w in cap.exterior.coords[:-1]]), .0, -.05)
+                    r = rnd.random(); tile(orange if r < .6 else russet if r < .9 else brown, e, i, d, parts)
+    else:                                                                                      # today: flat tiles in line, the courses one stepped solid with the red and the lichened tiles raised on it
+        side = [p for i in range(n) for p in ((REACH - i * c, z(REACH - i * c) + lift), (REACH - (i + 1) * c + .004, z(REACH - (i + 1) * c)))]; m, pitch = 28, L / 28
+        E.relief(brown, Polygon([(0, RIDGE - .05), (REACH, EAVE - .03)] + side + [(-x, w) for x, w in side[::-1]] + [(-REACH, EAVE - .03)]), 0, -L)
+        for e in (1, -1):
+            for i in range(n):
+                x0, x1 = REACH - i * c, REACH - (i + 1) * c; q = Polygon([(e * x, w) for x, w in ((x0, z(x0) + lift + .022), (x1 + .03, z(x1) + .025), (x1 + .03, z(x1) - .03), (x0, z(x0) + lift - .03))])
+                for j in range(m):
+                    mossy = .42 if e < 0 and j < 13 else .09; r = rnd.random(); paint = moss if r < mossy else orange if r < mossy + .24 else russet if r < mossy + .46 else None          # the east of the south side is the greenest
+                    if paint: V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * pitch)), 0.]); V.relief(paint, q, -.008, -pitch + .008)
+    cap = Polygon([(-.15, RIDGE - .05), (.15, RIDGE - .05), (.13, RIDGE + .02), (.06, RIDGE + .07), (-.06, RIDGE + .07), (-.13, RIDGE + .02)]); ridge = russet if old else brown; E.relief(ridge, cap, .01, -L - .01)
+    for j in range(14): V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * (L - .05) / 13)), 0.]); V.relief(ridge, Polygon([(x * 1.08, w + .012) for x, w in cap.exterior.coords[:-1]]), .0, -.05)
     rnd.seed(1926)                                                                             # so that the garden wall's stones are the same under either roof
     for s, b in (('E', V1), ('W', V0)):                                                        # the bargeboards
         W = F.wall(b, RA, s)
@@ -281,15 +289,6 @@ def room(old=False):
         l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old else .07), -.05, .05)
     if old: boxes(k, F)
     return k.out('Summer House')
-
-
-def shingles(k, E, L, z):
-    """The first roof: eleven flat, thick-edged courses a side, one stepped solid, with a plain roll along the ridge and up each verge."""
-    grey, edge = k.c('#8f8672'), k.c('#7d745f'); n = 11; c = REACH / n; side = [p for i in range(n) for p in ((REACH - i * c, z(REACH - i * c) + .045), (REACH - (i + 1) * c + .002, z(REACH - (i + 1) * c) + .008))]
-    E.relief(grey, Polygon([(0, RIDGE - .04), (REACH, EAVE - .02)] + side + [(-x, w) for x, w in side[::-1]] + [(-REACH, EAVE - .02)]), -.01, -L + .01)
-    roll = lambda r, x, w: Polygon([(x + r * np.cos(t), w + r * np.sin(t)) for t in np.arange(8) * np.pi / 4]); E.relief(edge, roll(.065, 0, RIDGE + .015), .01, -L - .01)
-    for e in (1, -1):
-        for d in (-.005, -L + .065): p = [(e * REACH, EAVE), (0, RIDGE), (0, RIDGE + .075), (e * REACH, EAVE + .075)]; E.relief(edge, Polygon(p), d, d - .06)
 
 
 def open_east(k, F, X, w, leaf, cream, z0, z1):
