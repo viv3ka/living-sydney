@@ -101,7 +101,7 @@ def toothed(o, hw, out, bands):
 
 class Clarkes(Kit):
     def __init__(s):
-        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#80594f', .42), s.c(DRESS), s.c('#7b6c60'), s.c(RED); s.shade = s.c('#a8946d'); s.cope = s.c('#8f897c')
+        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#866050', .4), s.c(DRESS), s.c('#685a49'), s.c(RED); s.shade = s.c('#a8946d'); s.cope = s.c('#8f897c')
         s.lead, s.blue, s.pave, s.sash = s.c(LEAD), s.c('#77736b'), s.c('#8a7a6e'), s.p('#23272e', DARK); s.black = s.p('#1d1f22', DARK); s.white = s.c('#d9d6cc'); s.ivy = s.c('#56663a')
     # ---- small parts
     def spin(s, m, X, u, d, prof, n=6):
