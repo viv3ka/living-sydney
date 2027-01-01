@@ -26,7 +26,8 @@ The college's page on its buildings gives the date and the first use.
 
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
-its last pier, which no later photograph shows; how far the walls go into the ground. The stones are laid by chance to the courses' true
+its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies some 0.4 m
+under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and a step. The stones are laid by chance to the courses' true
 size, not copied one by one, and so are the tiles' colours. At night the glass is lit as other windows are. Left out: the plants, lights and air conditioner.
 
 The tiles follow two photographs of 1970 (Flickr 49421625843, 49421626003): two rolls to a tile, laid in broken bond. They take a third of the
@@ -54,8 +55,8 @@ def summer_house(): return room()
 def room(old=False):
     """The room and its garden wall, as they are or, `old`, as the two photographs of 1928-29 show them (trinity/summer_house_past.py)."""
     k = Kit(); F = k.F; rnd = random.Random(1925)
-    wall, mortar = k.c('#94876c'), k.c('#b3ab9d'); stones = [k.c(h) for h in ('#786b57', '#b8a784', '#a39272', '#8c8172')]; rust = k.c('#ae8850')
-    brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#ad6244'), k.c('#787760'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
+    wall, mortar = k.c('#94876c'), k.c('#b3ab9d'); stones = [k.c(h) for h in ('#786b57', '#b8a784', '#a39272', '#8c8172')]; rust = k.c('#a58861')
+    brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#a66046'), k.c('#787760'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
 
     joinery = k.c('#6f6353') if old else black; cream = k.c('#d8cfb6') if old else k.c('#9a8970'); gut = k.c('#5f5a50') if old else black
 
@@ -80,9 +81,9 @@ def room(old=False):
     O0, O1, OS, OH = 14.67 - RA, 17.12 - RA, 44.3, 45.76                                       # the east end's opening
     for s, b in (('E', B1), ('W', B0)):
         e = 1 if s == 'E' else -1; W = F.wall(b, RA, s); lo, hi = sorted((e * (A0 - RA), e * (A1 - RA))); g = Polygon([(e * (A0 - RA), FOOT), (e * (A1 - RA), FOOT), (e * (A1 - RA), under(A1)), (0, under(RA)), (e * (A0 - RA), under(A0))])
-        if s == 'W': W.relief(wall, g, 0, -t); rubble(W, lo, hi, 43.5, 47.2, g, .85); continue
+        if s == 'W': W.relief(wall, g, 0, -t); rubble(W, lo, hi, 43.0, 47.2, g, .85); continue
         W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH, 46.1, -.05, .03)          # a smooth lintel from corner to corner
-        rubble(W, lo, O0, 43.5, OH); rubble(W, O1, hi, 43.5, OH); rubble(W, O0, O1, 43.5, OS, None, .72, False); rubble(W, lo, hi, 46.1, 47.2, g, .9)
+        rubble(W, lo, O0, 43.0, OH); rubble(W, O1, hi, 43.0, OH); rubble(W, O0, O1, 43.0, OS, None, .72, False); rubble(W, lo, hi, 46.1, 47.2, g, .9)
         X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .07, OS, -.1, .17)
 
         def leaf(Y, e):
@@ -95,7 +96,7 @@ def room(old=False):
     N, S = F.wall(0, A1, 'N'), F.wall(0, A0, 'S'); top = under(A1)
     for u0, u1 in ((-B1 + t, -D1), (-D0, -B0 - t)): N.box(wall, u0, u1, FOOT, top, -t, 0)
     N.box(wall, -D1, -D0, FOOT, SILL - .02, -t, 0); S.box(wall, B0 + t, B1 - t, FOOT, under(A0), -t, 0)
-    rubble(N, -B1, -D1, 43.5, top); rubble(N, -D0, -B0, 43.5, top)
+    rubble(N, -B1, -D1, 43.0, top); rubble(N, -D0, -B0, 43.0, top)
 
     # ---- the doors: two glazed leaves, each two panes by four, black, between white-edged jambs
     X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2; X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
@@ -106,11 +107,14 @@ def room(old=False):
         for z in (44.47, 44.92, 45.37): X.box(black, u - .29, u + .29, z - .014, z + .014, -.05, .04)
     N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .06)                         # the sign beside them
 
+    brick = k.c('#a08672')                                                                     # the brick path's end at the doors: a landing, with a step down where the map's ground is lower
+    F.block(brick, (101.2, 103.4, A1 + .04, 18.75), FOOT, SILL - .03); F.block(brick, (100.9, 103.7, A1 + .04, 19.1), FOOT, 43.5)
+
     # ---- the south side: two leaded windows, and between them a breast of stone with a sloping head
-    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); rubble(S.moved(d=out), P0, P1, 43.5, 45.44)
-    for s, b in (('E', P1), ('W', P0)): W = F.wall(b, A0, s); rubble(W, *((-out, 0) if s == 'E' else (0, out)), 43.5, 45.44)
+    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); rubble(S.moved(d=out), P0, P1, 43.0, 45.44)
+    for s, b in (('E', P1), ('W', P0)): W = F.wall(b, A0, s); rubble(W, *((-out, 0) if s == 'E' else (0, out)), 43.0, 45.44)
     top = under(A0)
-    for u0, u1, w0, w1 in ((B0, 100.64, 43.5, top), (103.92, B1, 43.5, top), (100.64, P0, 43.5, 44.66), (P1, 103.92, 43.5, 44.66), (101.24, P0, 44.66, top), (P1, 103.32, 44.66, top)): rubble(S, u0, u1, w0, w1)
+    for u0, u1, w0, w1 in ((B0, 100.64, 43.0, top), (103.92, B1, 43.0, top), (100.64, P0, 43.0, 44.66), (P1, 103.92, 43.0, 44.66), (101.24, P0, 44.66, top), (P1, 103.32, 44.66, top)): rubble(S, u0, u1, w0, w1)
     for c in (100.94, 103.62): leaded(k, k.at(F.wall(0, A0, 'S'), c), joinery, k.c('#8f9492'))
 
     # ---- the roof: eight courses of tiles a side, as one stepped solid, with the red and the lichened tiles laid over it
@@ -142,16 +146,16 @@ def room(old=False):
     # ---- the garden wall the room stands in: a pier against each end of it, others along a low wall, and a steel rail over them
     def pier(b, a, turn, t, h=.31):
         W = F.wall(b, a, turn); W.box(wall, -h, h, FOOT, HEAD - .04, -t, t); W.box(mortar, -h - .01, h + .01, HEAD - .04, HEAD, -t - .01, t + .01)
-        for i in range(4): rubble(F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]), -(h, t)[i % 2], (h, t)[i % 2], 43.5, HEAD - .05, None, .8)
+        for i in range(4): rubble(F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]), -(h, t)[i % 2], (h, t)[i % 2], 43.0, HEAD - .05, None, .8)
     for b0, b1 in ((B1, 105.2), (99.33, B0)):
-        F.block(wall, (b0, b1, 17.14, 17.54), FOOT, HEAD - .04); F.block(mortar, (b0 - (b0 < 100) * .01, b1 + (b0 > 100) * .01, 17.13, 17.55), HEAD - .04, HEAD); rubble(F.wall(0, 17.54, 'N'), -b1, -b0, 43.55, HEAD - .05, None, .8); rubble(F.wall(0, 17.14, 'S'), b0, b1, 43.55, HEAD - .05, None, .8)
-        rubble(F.wall(b1 if b0 > 100 else b0, 17.34, 'E' if b0 > 100 else 'W'), -.2, .2, 43.55, HEAD - .05, None, .8)
+        F.block(wall, (b0, b1, 17.14, 17.54), FOOT, HEAD - .04); F.block(mortar, (b0 - (b0 < 100) * .01, b1 + (b0 > 100) * .01, 17.13, 17.55), HEAD - .04, HEAD); rubble(F.wall(0, 17.54, 'N'), -b1, -b0, 43.0, HEAD - .05, None, .8); rubble(F.wall(0, 17.14, 'S'), b0, b1, 43.0, HEAD - .05, None, .8)
+        rubble(F.wall(b1 if b0 > 100 else b0, 17.34, 'E' if b0 > 100 else 'W'), -.2, .2, 43.0, HEAD - .05, None, .8)
     for q in PIERS: pier(*q)
     runs = [[(105.2, 17.34), (107.14, 17.34)], [(107.76, 17.34), (109.52, 17.34)], [(110.14, 17.34), (112.19, 17.34)], [(99.33, 17.34), (97.51, 17.34)], [(97.2, 17.34), (95.65, 18.95)], [(95.65, 18.95), (95.25, 21.2)]]
     for i, ((b, a), (d, c)) in enumerate(runs):
         l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
         W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.22, .22)
-        for V in (W.moved(d=.2), W.moved(d=.2 - .4, turn=180)): rubble(V, -h, h, 43.55, LOW - .06, None, .75, False)
+        for V in (W.moved(d=.2), W.moved(d=.2 - .4, turn=180)): rubble(V, -h, h, 43.0, LOW - .06, None, .75, False)
     for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
         l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old else .07), -.05, .05)
     if old: boxes(k, F)
