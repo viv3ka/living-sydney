@@ -65,7 +65,7 @@ def bishops(year=2027):
     west = lambda b: F.wall(b, 0, 'W'); south = lambda a: F.wall(0, a, 'S'); east = lambda b: F.wall(b, 0, 'E'); north = lambda a: F.wall(0, a, 'N')   # u is -a, b, a, -b
     # ---- the core the glass is set in, a wall's thickness inside every front: plain boxes, which lod.py leaves as they are far off; none over the porch
     for q in ((49.35, 60.62, 30.51, 35.77), (53.3, 58.34, 35.0, 67.37), (49.35, 53.6, 33.5, 45.0), (48.43, 53.6, 44.0, 62.1), (50.23, 53.6, 61.8, 64.6), (47.39 if now else 50.23, 53.5, 64.13, 67.03), (45.53, 53.0, 37.85, 44.23), (47.85, 48.9, 47.69, 50.49),
-              (47.85, 48.9, 52.2, 54.94), (45.67, 48.8, 59.4, 60.9), (46.9, 48.8, 58.3, 62.0)): F.block(brick, q, G, EAVE - .1)
+              (47.85, 48.9, 52.2, 54.94), (45.67, 48.8, 59.4, 60.9), (46.9, 48.8, 58.3, 62.0)): F.block(brick, q, G, EAVE - .22)
 
     def face(W, u0, u1, top=EAVE, ends=(0, 0), low=True):
         """A front from u0 to u1, its ends cut short by a wall's thickness where its neighbour's end closes the corner; on it the cream band at the upper
@@ -261,8 +261,8 @@ def bishops(year=2027):
         f = face(north(67.36), -53.2, -47.06, 51.1, ends=(0, 1)); f.done(brick)
     else:                                                                                     # before it, a banded wall with a light to each floor, and the north end's corner there
         f = face(west(49.9), -67.36, -62.45, 51.05); belts(f, mid=True, sill=True); f.band(buff, 47.97, 48.25); [s.peak(f, -65.92, .36, z0, sp, .2, .08) for z0, sp in ((48.2, 50.14), (43.9, 45.98))]; f.done(brick); eaves(f.W, [-67.0, -66.1, -65.2, -64.3], 51.03)
-        f = face(north(67.36), -53.2, -49.9, 51.05, ends=(0, 1)); belts(f); f.done(brick)
-    f = face(north(67.7), -58.67, -53.2, ends=(1, 0)); now or belts(f); f.done(brick); f = face(north(62.45), -49.9, -46.9, 51.0, ends=(1, 0)); belts(f, sill=True); f.done(brick)
+        f = face(north(67.36), -53.2, -49.9, 51.05, ends=(0, 1)); belts(f, mid=True, sill=True); f.band(buff, 47.97, 48.25); f.done(brick)
+    f = face(north(67.7), -58.67, -53.2, ends=(1, 0)); now or (belts(f, mid=True, sill=True), f.band(buff, 47.97, 48.25)); f.done(brick); f = face(north(62.45), -49.9, -46.9, 51.0, ends=(1, 0)); belts(f, sill=True); f.done(brick)
 
     # ---- the east front, over the court: plain brick, a corbelled eaves course, peaked lights in two floors, two chimney breasts and a lean-to
     f = face(east(58.67), 36.1, 67.7, low=False); f.laid = []; W = f.W; rows = [a for a in (53.86, 56.51, 60.9, 63.55, 47.1, 44.45, 40.1)]
