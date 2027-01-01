@@ -49,7 +49,9 @@ Estimated. The north side's ground floor windows and how its floors 1-2 lie (dra
   of them show, set out by the plan and by eye, and glow warmly after dark as the dusk photograph has them; the other windows light as the app lights windows. Lamps under the brick are where
   photographs have them, or guessed beside those.
 The garden walls are whole sandstone blocks bonded at the corners (ryall_stone.py), from the cottage "Vatican" that stood here (ryall_past.py); which stone lies where is not traced.
-Left out: the bricks' courses and mixed colours, curtains, furniture, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
+The brick is paint (LONGBRICK) on walls that stay one flat plane: courses of 53 mm, 54 to a storey. The Emperor is 390 x 105 x 45 mm (Krause's technical guide), so 0.4 m
+  with its joint, which the closest photograph bears out.
+Left out: curtains, furniture, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
   south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 53,000 triangles in 4,200 parts,
   a third of them louvres (8,700 from the middle distance, 650 from far off).
 Seen from far off: the coarser forms (lod.py) keep only solids of a good size or of four sides, so plain blocks (CORE) stand behind the faces, panes run on inside
@@ -59,6 +61,7 @@ import math
 import numpy as np
 from shapely.geometry import Polygon, LineString, box as rect
 from shapely.ops import unary_union
+from cities import painted
 from cities.painted import GLASS, CLEAR, DARK, LIT
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
@@ -89,7 +92,7 @@ CORE = [(court(1.2, -.8), court(31.2, -.8), north(.5, -.35), north(_M - .5, -.35
 
 
 def ryall():
-    k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.c('#635758', 0), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
+    k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.p('#635758', getattr(painted, 'LONGBRICK', DARK)), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
     SOFF = k.c('#35302d'); CAP = k.c('#b4b8b8'); CLAD = k.c('#443f41', 0); GL, SILL, STONE, WOOD, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#a4907a', 0), k.c('#d09a55'), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
 
     # ---- the parts of a face, on a wall W between u0 and u1; every storey line in `at` carries a transom

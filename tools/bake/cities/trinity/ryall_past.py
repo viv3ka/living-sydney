@@ -25,6 +25,8 @@ Plain because nobody has seen them: Dorothy's north side and the north half of h
 import copy, math
 import numpy as np
 from shapely.geometry import Polygon, box as rect
+from cities import painted
+from cities.painted import DARK
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 from cities.trinity.ryall_stone import stones, laid
@@ -36,7 +38,10 @@ class Yard(Kit):
     """The college's kit, with what these plain buildings share."""
     def __init__(s):
         super().__init__(); c = s.c
-        s.brick, s.red, s.stone, s.slate, s.tile, s.white, s.pale, s.wood, s.iron_, s.render = c('#74493f'), c('#85513f'), c('#c2b295'), c('#55555a'), c('#4f5054'), c('#dcd9d0'), c('#b9b5aa'), c('#6d5a48'), c('#c3b9ab'), c('#cfc9bb')
+        s.brick, s.redbrick, s.red, s.stone, s.slate, s.tile, s.white, s.pale, s.wood, s.iron_, s.render = s.laid('#74493f'), s.laid('#85513f'), c('#85513f'), c('#c2b295'), c('#55555a'), c('#4f5054'), c('#dcd9d0'), c('#b9b5aa'), c('#6d5a48'), c('#c3b9ab'), c('#cfc9bb')
+    def laid(s, h, soft=.32):
+        """A wall of common brick: `Kit.c`'s softened colour in the paint that draws courses and joints, or flat where a branch has no such paint."""
+        q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return s.p(tuple(round(v + (g - v) * soft) for v in q), getattr(painted, 'BRICK', DARK))
     def turned_frame(s, b, a, deg):
         """A frame of its own for a building that stands `deg` degrees clockwise of the college, its origin at (b, a)."""
         D = copy.copy(s.F); t = math.radians(deg); D.O = s.F.O + s.F.B * b + s.F.A * a; D.A, D.B = s.F.A * math.cos(t) + s.F.B * math.sin(t), s.F.B * math.cos(t) - s.F.A * math.sin(t); D._plan = D.wall(0, 0, 'N'); return D
@@ -85,7 +90,7 @@ def laundry(k, longer=False):
         n = 8 if side in 'EW' else 2; X.box(k.red, -h, h, 50.2, 50.36, -.1, 0); g = 2 * h / n; k.row(X, [-h + g * i for i in range(n + 1)], lambda Y: Y.box(k.red, -.05, .05, 49.42, 50.2, -.1, 0))
         k.row(X, [-h + g * (i + .5) for i in range(n)], lambda Y: [Y.box(k.wood, -g / 2 + .05, g / 2 - .05, z, z + .04, -.09, -.02) for z in (49.52, 49.66, 49.8, 49.94, 50.08)])
     X = F.wall(93.65, 91.33, 'N'); X.relief(k.slate, Polygon([(-1.1, 50.3), (0, 50.85), (1.1, 50.3), (1.1, 50.42), (0, 50.97), (-1.1, 50.42)]), 0, -5.7); X.moved(d=-.15).relief(k.red, Polygon([(-.85, 50.3), (.85, 50.3), (0, 50.75)]), 0, -5.4)
-    k.stack(k.brick, k.stone, 93.65, 85.28, .32, 48.8, 50.95); k.stack(k.red if longer else k.pale, k.stone, 95.5, 93.5, .33, 47.9, 51.2)
+    k.stack(k.brick, k.stone, 93.65, 85.28, .32, 48.8, 50.95); k.stack(k.redbrick if longer else k.pale, k.stone, 95.5, 93.5, .33, 47.9, 51.2)
     F.block(k.white, (97.5, 97.58, 89.56, 89.64), 43.9, 47.45)
     if longer:
         q = (89.6, 98.0, 99.55, 104.0); W = k.walls(k.brick, q, FOOT, 47.05, {'N': [(2.6, 3.5, 44.0, 46.3), (.9, 1.9, 45.0, 46.3)], 'S': [(-4, 4, FOOT - 1, 46.8)], 'E': [(-1.5, -.7, 44.9, 46.5), (.5, 1.4, 44.1, 46.5)]}, inner=46.7); F.block(k.pale, (89.95, 97.65, 99.9, 103.65), 46.7, 46.85); F.block(k.stone, (89.6, 98.0, 103.7, 104.0), 47.05, 47.12)
@@ -107,7 +112,7 @@ def vatican(k, late=False):
     X.moved(d=-.04).relief(k.slate, Polygon(up(3.7, 0) + up(3.7, -.13)[::-1]), 0, -26.02); X.relief(k.white, Polygon(up(3.72, .03) + up(3.72, -.24)[::-1]), 0, -.04); k.caps(k.pale, [(F, (88.9, 70.6, 49.3), (114.9, 70.6, 49.3))], .07)
     for a, s_ in ((66.9, -1), (74.3, 1)): F.block(k.white, (88.85, 114.85, min(a, a + .11 * s_), max(a, a + .11 * s_)), 46.86, 46.98)
     for b in (92.0, 94.6): k.turned(k.white, b, 72.6, [(.05, 47.6), (.05, 50.1)], 6)
-    if late: k.stack(k.red, k.stone, 101.5, 70.6, .38, 48.4, 50.6)
+    if late: k.stack(k.redbrick, k.stone, 101.5, 70.6, .38, 48.4, 50.6)
 
 
 def dorothy(k, painted=False):
@@ -135,7 +140,7 @@ def dorothy(k, painted=False):
     for u in (1.57, 4.15, 6.8): S.box(k.dark, u - h - .11, u - h + .11, 47.8, 48.0, -.02, .012)
     # the porch on the west: open in front under a flat hood, low walls at its ends, a door and a narrow light at the back
     u0, u1 = w(8.1), w(5.0); W.box(k.pale, u0, u1, 43.2, 44.05, -1.25, -.01); W.box(tint[0][0], u0, u1, 44.05, 46.9, -1.5, -1.25); W.box(tint[0][0], u0 - .15, u0, 43.2, 46.9, -1.5, -.34); W.box(tint[0][0], u1, u1 + .15, 43.2, 46.9, -1.5, -.34); W.box(k.white, u0 - .35, u1 + .35, 46.9, 47.15, -1.25, .55)
-    k.door(W.moved(d=-1.05), w(7.9), w(7.1), 44.05, 46.15); k.light(W.moved(d=-1.05), w(6.9), w(6.4), 44.75, 46.15); [W.box(k.red, u0 + .2, u1 - .5, 43.2, 43.85 - .16 * i, 0, .35 * (i + 1)) for i in range(2)]; W.box(tint[0][0], u1 - .45, u1, 44.05, 44.75, -.15, 0); W.box(tint[0][0], u0, u0 + .45, 44.05, 44.75, -.15, 0)
+    k.door(W.moved(d=-1.05), w(7.9), w(7.1), 44.05, 46.15); k.light(W.moved(d=-1.05), w(6.9), w(6.4), 44.75, 46.15); [W.box(k.redbrick, u0 + .2, u1 - .5, 43.2, 43.85 - .16 * i, 0, .35 * (i + 1)) for i in range(2)]; W.box(tint[0][0], u1 - .45, u1, 44.05, 44.75, -.15, 0); W.box(tint[0][0], u0, u0 + .45, 44.05, 44.75, -.15, 0)
     # the roof
     m, r, e = B / 2, 55.35, 51.28; kk = (r - e) / m; g0, g1 = 4.3, 13.5; gz = e + 4.3 * kk; gw = (r - gz) / kk; P = lambda b, a, z: D.O + D.B * b + D.A * a + np.array([0, 0, z])
     v = np.array([P(0, 0, e), P(B, 0, e), P(B, A, e), P(0, A, e), P(m - gw, g0, gz), P(m + gw, g0, gz), P(m, g0, r), P(m + gw, A - g0, gz), P(m - gw, A - g0, gz), P(m, A - g0, r)])
@@ -171,14 +176,14 @@ def garage_north_west(k):
 def garage_by_laboratory(k, late=False):
     """A brick garage in two parts, by 1923 to 1962-63 or later: one iron slope falling west between brick parapets. late: with the low enclosure and the flue at its north end."""
     F = k.F; b0, b1, a0, a1 = 70.1, 75.5, 96.3, 112.0; t = .3; lo, hi = 45.8, 47.6; cope = k.c('#9a8579'); rust = k.c('#b5a796')
-    F.block(k.red, (b0, b0 + t, a0 + t, a1 - t), FOOT, lo); F.block(k.red, (b1 - t, b1, a0 + t, a1 - t), FOOT, hi - .06); F.block(cope, (b1 - t - .03, b1 + .03, a0, a1), hi - .06, hi)
+    F.block(k.redbrick, (b0, b0 + t, a0 + t, a1 - t), FOOT, lo); F.block(k.redbrick, (b1 - t, b1, a0 + t, a1 - t), FOOT, hi - .06); F.block(cope, (b1 - t - .03, b1 + .03, a0, a1), hi - .06, hi)
     rake = lambda d: [(-(b1 - t), hi - .06 + d), (-(b0 + .35), lo + .32 + d)]
     for a, z in ((a0 + t, FOOT), (a1, FOOT), (105.5 + t / 2, lo - .4)):
-        X = F.wall(0, a, 'N'); X.relief(k.red, Polygon([(-b1, z), (-b0, z), (-b0, lo + .32), (-(b0 + .35), lo + .32), (-(b1 - t), hi - .06), (-b1, hi - .06)]), 0, -t); X.relief(cope, Polygon(rake(0) + rake(.07)[::-1]), .03, -t - .03); X.box(cope, -(b0 + .35), -b0 + .02, lo + .32, lo + .4, -t - .03, .03)
+        X = F.wall(0, a, 'N'); X.relief(k.redbrick, Polygon([(-b1, z), (-b0, z), (-b0, lo + .32), (-(b0 + .35), lo + .32), (-(b1 - t), hi - .06), (-b1, hi - .06)]), 0, -t); X.relief(cope, Polygon(rake(0) + rake(.07)[::-1]), .03, -t - .03); X.box(cope, -(b0 + .35), -b0 + .02, lo + .32, lo + .4, -t - .03, .03)
     for p, q in ((a0 + t, 105.5 - t / 2), (105.5 + t / 2, a1 - t)):
         v = np.array([k.P(b, a, z) for b, z0, z1 in ((b0, lo - .02, lo + .06), (b1 - t, 47.2, 47.28)) for a in (p, q) for z in (z0, z1)]); rust.add(v, wind_outward(v, np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (1, 5, 7), (1, 7, 3), (0, 2, 6), (0, 6, 4)])))
     if late:
-        F.block(k.red, (b0 + .2, b0 + .45, a1, a1 + 2.6), FOOT, 44.7); F.block(k.red, (b0 + 3.0, b0 + 3.25, a1, a1 + 3.0), FOOT, 45.4); F.block(k.red, (b0 + .45, b0 + 1.6, a1 + 2.35, a1 + 2.6), FOOT, 44.7); k.turned(k.dark, b0 + 2.4, a1 + .25, [(.13, FOOT), (.13, 49.4)], 8); F.block(k.red, (b1 - .05, b1 + .35, a1 + .1, a1 + .5), FOOT, 45.2)
+        F.block(k.redbrick, (b0 + .2, b0 + .45, a1, a1 + 2.6), FOOT, 44.7); F.block(k.redbrick, (b0 + 3.0, b0 + 3.25, a1, a1 + 3.0), FOOT, 45.4); F.block(k.redbrick, (b0 + .45, b0 + 1.6, a1 + 2.35, a1 + 2.6), FOOT, 44.7); k.turned(k.dark, b0 + 2.4, a1 + .25, [(.13, FOOT), (.13, 49.4)], 8); F.block(k.redbrick, (b1 - .05, b1 + .35, a1 + .1, a1 + .5), FOOT, 45.2)
 
 
 def fowl_house(k, south=True):
