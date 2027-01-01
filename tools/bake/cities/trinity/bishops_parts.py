@@ -11,6 +11,7 @@ import numpy as np
 import mapbox_earcut as earcut
 from scipy.spatial import ConvexHull
 from shapely import constrained_delaunay_triangles
+from shapely.affinity import translate
 from shapely.geometry import Polygon, Point, box as rect
 from shapely.ops import unary_union
 from cities.melbourne_forum import loft
@@ -69,8 +70,12 @@ class Face:
             for r, m, p in s.laid:
                 if r == rank: by.setdefault(id(m), (m, []))[1].append(p)
             for m, ps in by.values():
-                g = unary_union(ps).intersection(s.o); w = g.buffer(d, join_style='mitre'); g = unary_union([g] + [w.intersection(rect(x0, g.bounds[1], x1, g.bounds[3])) for x0, x1 in ((u0 - d, u0), (u1, u1 + d))] if not g.is_empty else [g])   # round the corner, as proud there
-                slab(s.W, m, g.difference(over).buffer(-.001, join_style='mitre').simplify(.002), d, -s.back); over = over.union(g)
+                g = unary_union(ps).intersection(s.o); g = unary_union([g] + [translate(g, e * d).intersection(rect(x0, 0, x1, 99)) for e, x0, x1 in ((-1, u0 - d, u0), (1, u1, u1 + d))])   # round the corner, as proud there
+                q = g.difference(over)
+                slab(s.W, m, q.buffer(-.001, join_style='mitre').simplify(.002), d, -s.back); over = over.union(g)
+                for x0, z0, x1, z1 in (c.bounds for c in parts(q) if rank == 3 and c.area > .98 * (c.bounds[2] - c.bounds[0]) * (c.bounds[3] - c.bounds[1])):   # a plain bar behind each length of
+                    x0, x1 = max(x0, u0) + .03, min(x1, u1) - .03                                                                                          # band, run back into the core: thick
+                    if x1 - x0 > .8: s.W.box(m, x0, x1, z0 + .02, z1 - .02, -1.0, .02)                                                                     # enough for lod.py to keep far off
         slab(s.W, brick, s.o.difference(unary_union(s.sockets)) if s.sockets else s.o, 0, -s.back)
 
 
@@ -86,6 +91,9 @@ def foil(u, z, r, n, turn=90.0):
     """n round lobes about a point."""
     k = .52 * r; return unary_union([Point(u + k * math.cos(t), z + k * math.sin(t)).buffer(r - k, 2) for t in np.radians(turn + np.arange(n) * 360 / n)] + [Point(u, z).buffer(.45 * r, 2)]).simplify(.004)
 def span(u0, u1, z0, z1): return rect(min(u0, u1), z0, max(u0, u1), z1)
+def shield(u, z, w, h):
+    """A plain shield hung from z: a flat top, and sides that bow in to its point."""
+    k = ((1, 0), (1, .42), (.9, .62), (.66, .8), (.34, .93), (0, 1)); return Polygon([(u + w / 2 * x, z - h * y) for x, y in k] + [(u - w / 2 * x, z - h * y) for x, y in k[-2::-1]])
 def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h, z)])
 
 
@@ -156,7 +164,7 @@ class Dress:
         F, k = s.k.F, s.k; q = lambda g: (b - hb - g, b + hb + g, a - ha - g, a + ha + g); c = .1
         cut = lambda g, c=c: [(b - hb - g + c, a - ha - g), (b + hb + g - c, a - ha - g), (b + hb + g, a - ha - g + c), (b + hb + g, a + ha + g - c), (b + hb + g - c, a + ha + g), (b - hb - g + c, a + ha + g), (b - hb - g, a + ha + g - c), (b - hb - g, a - ha - g + c)]
         ring = lambda g, z, c=c: [k.P(x, y, z) for x, y in cut(g, c)]
-        loft(s.worn, [ring(.05, string - .1), ring(.14, string - .04), ring(.14, string + .02), ring(0, string + .14)]); F.plan(s.brick, cut(-.1), string - .1, head + .05)
+        loft(s.worn, [ring(.05, string - .1), ring(.14, string - .04), ring(.14, string + .02), ring(0, string + .14)]); F.plan(s.brick, cut(-.1), head - 6.5, head + .05)   # its core runs down inside the building, or lod.py drops it and leaves the cap in the air
         stop = s.worn if b < 52 else s.cream
         for sd, W, half in F.faces(q(0)):
             us = [0] if sd not in pair else [-.45 * half, .45 * half]; f = Face(W, rect(-half + c, string, half - c, head + .02), .12); w = .09
