@@ -141,7 +141,7 @@ class Clarkes(Kit):
         if tymp == 'carved':                                                                                # a spray: a stem, and three pairs of stems curling out of it
             c, H = gtop + .03, mid - gtop - .1; arch_ = lambda e, y, w, h: [(e * w * gx * u, c + H * (y + h * v)) for u, v in ((.03, 0), (.12, .5), (.38, .88), (.72, 1.), (1., .78))]
             for l in [[(0, c), (0, c + H)]] + [arch_(e, *q) for e in (-1, 1) for q in ((0, 1.25, .36), (.2, .92, .42), (.46, .5, .4))]: X.relief(s.stone, LineString(l).buffer(.017, quad_segs=1, cap_style='flat', join_style='mitre').simplify(.002), -.06, -.13)
-        X.relief(s.gl, light, -.25, -.34); X.relief(s.sash, light.difference(stilted(0, sill + .06, gtop - .2, gtop - .06, gx - .05)), -.2, -.3)
+        X.box(s.gl, -.43, .43, sill - .05, gtop, -.4, -.25); X.relief(s.sash, light.difference(stilted(0, sill + .06, gtop - .2, gtop - .06, gx - .05)), -.2, -.3)
         r = rail or (sill + gtop) / 2; X.box(s.sash, -gx, gx, r - .03, r + .03, -.3, -.19); s.side(s.cope, X, [(-.34, base + .08), (.09, base + .08), (.09, base + .13), (-.34, sill)], ix)
         if shafts: [s.shaft(X, e * (ix - .07), -.03, base + .24, cap) for e in (-1, 1)]
     def upper(s, X): s.opening(X, 'stilted', 48.45, 50.44, 51.1, 50.84, rail=49.72)
@@ -157,7 +157,8 @@ class Clarkes(Kit):
         tilts them, and the brick shows streaks."""
         us = sorted(us); e = [u0] + [(a + b) / 2 for a, b in zip(us, us[1:])] + [u1]
         for u, a, b in zip(us, e, e[1:]):
-            for p, q in ([(a, b)] if b - a < 3 else [(a, u - 1), (u - 1, b)] if u - a > b - u else [(a, u + 1), (u + 1, b)]): 
+            x = [a] + [u - 1] * (u - a > 1.45) + [u + 1] * (b - u > 1.45) + [b]
+            for p, q in zip(x, x[1:]):
                 if not p < u < q: W.relief(s.wall_, rect(p, z0, q, z1), 0, -.36); continue
                 hole = s.hole(kind, u); lo, hi = hole.bounds[1], hole.bounds[3]; cap = {'upper': 50.38, 'ground': 46.66, 'cloister': 45.9}[kind]; z = [z0, lo, cap, min(hi + .06, (hi + z1) / 2), z1]          # a band at a time: under the window, its jambs, its head, above it
                 for a_, b_ in zip(z, z[1:]): W.relief(s.wall_, rect(p, a_, q, b_).difference(hole), 0, -.36)
@@ -224,7 +225,7 @@ class Clarkes(Kit):
         for a, b, low in bays:
             W.relief(s.shade, inner(a, b, .1).difference(inner(a, b)), -.08, -.46)
             if low:                                                                                         # the dwarf wall: two courses, breaking joint
-                u0_, u1_ = a - .02, b + .02; n = max(2, round((u1_ - u0_) / .8)); q = (u1_ - u0_) / n; W.box(s.shade, u0_, u1_, 43.1, 43.89, -.38, -.06)
+                u0_, u1_ = a - .02, b + .02; n = max(2, round((u1_ - u0_) / .8)); q = (u1_ - u0_) / n; W.box(s.shade, u0_, u1_, 43.1, 43.89, -.34, -.06)
                 [W.box(s.stone, u0_ + i * q + .01, u0_ + (i + 1) * q - .01, 43.53, 43.91, -.4, 0) for i in range(n)]; [W.box(s.stone, max(u0_, u0_ + (i - .5) * q) + .01, min(u1_, u0_ + (i + .5) * q) - .01, 43.1, 43.51, -.4, 0) for i in range(n + 1)]
             else: s.flight(W, a + .12, b - .12)
         cut = [u0] + [(p[1] + q[0]) / 2 for p, q in zip(bays, bays[1:])] + [u1]; wall = rect(u0, 45.9, u1, 47.55).difference(out)
@@ -313,7 +314,7 @@ def clarkes(year=None):
         if not now: F.block(k.c(BARRABOOL), q, G, 47.3); F.block(k.lead, (q[0] + .1, CW - .2, q[2] + .1, q[3]), 47.25, 47.45)                 # the covered way behind, before Gourlay's open porch took its place in 2006-07: its form is a guess
         F.block(k.c(BARRABOOL), (CW - .4, CW, 65.07, CA), G, 48.05); F.block(stone, (CW - .46, CW + .08, 65.07, CA - .03), 48.03, 48.18)
     F.block(wall, (52.4, 58.95, 67.45, S0 + .1), G, 47.45); F.block(k.lead, (52.4, 58.95, 67.45, S0), 47.43, 47.6)
-    if not plain: F.block(wall, (52.4, 56.6, 67.45, S0 + .1), 47.5, 50.3); F.block(k.lead, (52.4, 56.6, 67.45, S0 + .1), 50.3, 50.48, .05)      # the bridge to Upper Bishops', 1969-70
+    if not plain: F.block(wall, (52.4, 56.6, 67.45, S0 + .1), 47.6, 50.3); F.block(k.lead, (52.4, 56.6, 67.45, S0 + .1), 50.3, 50.48, .05)      # the bridge to Upper Bishops', 1969-70
     # ---- the entrance bay
     W = F.wall(c, FA, 'S'); h = (BAY[1] - BAY[0]) / 2; x = .8; door = lambda hw, top, lo=40.0: porch(lo, 45.45, top, hw)
     F.block(wall, (BAY[0] + .34, BAY[1] - .34, FA + .34, S0 + .5), 46.8, 51.5)
