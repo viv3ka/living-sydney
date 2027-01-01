@@ -98,7 +98,11 @@ export class Store {
 
   putObservation(o: Observation) {
     const p = this.observations.get(o.id);
-    if (p && p.text === o.text) { p.expires = o.expires; return; }
+    if (p && p.text === o.text) {
+      p.expires = o.expires; if (p.evidence.join() === o.evidence.join() || !o.id.startsWith('inner:')) return;
+      // a ship another feed has taken over: the report points at it there
+      p.evidence = o.evidence; p.sources = o.sources; p.lat = o.lat; p.lon = o.lon; this.obsDirty.add(o.id); return;
+    }
     if (p) o.t = p.t; // same phenomenon, refined wording: keep its place in the feed
     this.observations.set(o.id, o); this.obsDel.delete(o.id); this.obsDirty.add(o.id);
   }
