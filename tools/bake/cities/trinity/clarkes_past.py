@@ -14,7 +14,9 @@ From the history session's dossier on Clarke's, and the same photographs and pla
            gable; iron finials on every gable; the cloister running on to b 50, where Bishops' met it; and toward the court a low wing battlemented all
            round, shorter than today's, with a door in its north end, under a great stack on the cross wing's east wall (the engraving; both still there
            about 1920, MM 000002). That stack's height is read off the engraving, to about a metre.
-1912-1920  The west end given its upper floor. The year is a GUESS between two photographs, about 1903 without it and about 1920 with it.
+1912-1920  The west end given its upper floor. The year is a GUESS between two photographs, about 1903 without it and about 1920 with it. If it was built for
+           baths, as its wide low windows suggest, it is later than 1908, when The Fleur-de-Lys (vol. 1, no. 3, known to us second hand) joked that
+           Clarke's men went to Bishops' for hot water.
 1920-1957  The Wooden Wing on the ground behind: 24 rooms for students back from the war, built by Clements Langford over the summer of 1919-20.
 1957-1963  The court side rebuilt when the Common Room was enlarged in the late 1950s (Trinity Today, November 2017): the year within that is a guess, and so is
            taking the two stacks down then; they are gone in photographs of 1962-63 and 1970. The wing was pulled down in the summer of 1962-63.
