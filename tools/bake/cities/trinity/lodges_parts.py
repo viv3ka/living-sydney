@@ -25,7 +25,7 @@ def front(W, m, u0, u1, w0, w1, t, holes):
 
 def pane(W, gl, frame, u0, u1, w0, w1, d=-.14, bars=(), posts=(), f=.06, out=.05):
     """Glass in a thin frame, with rails at the levels `bars` and uprights at `posts`; d is the glass's face, `out` how far the frame stands off it."""
-    W.box(gl, u0, u1, w0, w1, d - .08, d); e = d + out
+    W.box(gl, u0 + .03, u1 - .03, w0 + .03, w1 - .03, d - .07, d); e = d + out
     W.box(frame, u0, u1, w0, w0 + f, d - .1, e); W.box(frame, u0, u1, w1 - f, w1, d - .1, e)
     for u in (u0 + f / 2, *posts, u1 - f / 2): W.box(frame, u - f / 2, u + f / 2, w0 + f, w1 - f, d - .1, e)
     for w in bars:

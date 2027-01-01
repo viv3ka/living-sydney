@@ -46,7 +46,7 @@ def deanery(k, first=False):
     # ---- the flat-roofed bay, and the wings and lean-to on Tin Alley
     bay = Polygon([(24.3, -106.1), (25.4, -106.1), (26.2, -105.0), (26.2, -101.85), (24.3, -101.85)]); F.extrude(stone, bay, G, 44.5); F.extrude(cap, bay.buffer(.07, join_style='mitre'), 44.5, 44.66); F.extrude(lead, bay.buffer(-.3, join_style='mitre'), 44.6, 44.69); F.extrude(black, bay.buffer(.06, join_style='mitre'), 43.9, 44.0)
     for b0, b1, r, m in ((13.35, 17.5, 15.25, 0), (20.5, 24.5, 22.6, 1)):
-        F.block(stone if m else street, (b0, b1, -116.9, -114.0), G, 44.1); F.block(street, (b0 - .02, b1 + .02, -117.02, -116.75), G, 44.08); F.frustum(slate, (b0 - .28, b1 + (.3 if m else .18), -117.2, -114.2), (r - .05, r + .05, -115.1, -114.2), 44.0, 45.2)
+        F.block(stone if m else street, (b0, b1, -116.9, -114.22), G, 44.1); F.block(street, (b0 - .02, b1 + .02, -117.02, -116.75), G, 44.08); F.frustum(slate, (b0 - .28, b1 + (.3 if m else .18), -117.2, -114.2), (r - .05, r + .05, -115.1, -114.2), 44.0, 45.2)
     F.block(street, (17.3, 20.7, -116.95, -114.0), G, 42.85); F.wall(20.6, 0, 'E').relief(slate, Polygon([(-117.15, 42.88), (-117.15, 42.74), (-114.2, 44.2), (-114.2, 44.35)]), 0, -3.2)
     # ---- chimneys
     for q, z0, z1 in (((15.8, 16.6, -105.2, -104.25), 45.0, 48.92), ((16.35, 17.3, -111.2, -110.3), 45.0, 48.96), ((21.5, 22.45, -102.25, -101.78), 44.95, 48.92)):
@@ -63,7 +63,7 @@ def deanery(k, first=False):
     if not first: N.box(k.c('#5b4031'), -19.8, -17.8, 42.75, 42.85, -.1, .09)
     win(E, -116.2, 41.75, 43.25, .58, on='E'); [win(E, a, 41.75, 43.25, .68, on='E') for a in (-113.8, -109.2)]
     win(F.wall(26.2, 0, 'E'), -103.3, 41.3, 43.25, .95, 3, on='bay'); win(W, 109.05, 45.3, 46.5, .8, 3, on='W'); win(W, 109.05, 41.6, 43.1, 1.0, 3, on='W'); win(F.wall(13.35, 0, 'W'), 103.4, 41.7, 43.1, .75, on='NW'); win(S, 18.9, 45.4, 46.45, .7, on='S')
-    N.box(k.dark, -18.7, -18.52, 47.3, 47.95, -.05, .02); N.box(dress, -13.62, -13.2, 43.72, 43.95, -.3, .1); F.block(dress, (13.2, 13.58, -105.3, -104.88), 44.7, 45.85)          # the slit under the apex, the eave's corbel, the west gable's kneeler
+    N.box(k.dark, -18.7, -18.52, 47.3, 47.95, -.05, .035); N.box(dress, -13.62, -13.2, 43.72, 43.95, -.3, .1); F.block(dress, (13.2, 13.58, -105.3, -104.88), 44.7, 45.85)          # the slit under the apex, the eave's corbel, the west gable's kneeler
     # ---- the walls' stones
     K = lambda z: (48.22 - z) / .758
     N.box(black, -22.68, -22.59, G, 44.9, 0, .13)
