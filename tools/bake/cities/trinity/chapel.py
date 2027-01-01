@@ -104,12 +104,12 @@ class Chapel(Kit):
     def west(s):
         W = s.F.wall(-18.85, C, 'W'); D = 1.05; out = arched(eased(ARCH, 15), 47)
         slit = trefoil(0, 55.12, 57.15, .1, .34); heads = [trefoil(e * u, 55.8, 56.1, .135, .3) for e in (-1, 1) for u in (.45, .906, 1.362)]; bay = rect(-1.72, 55.12, 1.72, 55.82)
-        wall = Polygon([(-3.4, 47.72), (3.4, 47.72), (3.4, 54.1), (0, 58.0), (-3.4, 54.1)]).difference(out); panels(W, s.brick, wall.intersection(rect(-4, 47, 4, 55.02)), (-2.06, 0, 2.06), (), 0, -1.3)
+        wall = Polygon([(-3.4, 47.72), (3.4, 47.72), (3.4, 54.1), (0, 58.0), (-3.4, 54.1)]).difference(out); [panels(W, s.brick, wall.intersection(rect(-4, z0, 4, z1)), (-2.06, 0, 2.06), (), 0, back) for z0, z1, back in ((47, 53.5, -1.3), (53.5, 55.02, -.76))]
         rake = lambda z: (58.2 - z) * 3.1 / 3.7; course = lambda z0, z1, k=-.1: Polygon([(-rake(z0) - k, z0), (rake(z0) + k, z0), (rake(z1) + k, z1), (-rake(z1) - k, z1)])
         orders(W, s.brick, s.deep, eased(ARCH, 15), eased(LIGHT, 15), 47.72, 8, D, -1.3)
         W.relief(s.brick, arched(eased(HOOD, 15), 51.7).difference(arched(eased(ARCH, 15), 51)), .1, -.1); W.relief(s.deep, arched([(x * 1.025, z + .06) for x, z in eased(HOOD, 15)], 51.7).difference(arched(eased(HOOD, 15), 51)), .15, -.1); [scroll(s.at(W, e * 3.13).moved(w=51.62), s.buff, .95, -e) for e in (-1, 1)]; [W.box(s.deep, *sorted((e * 2.6, e * 3.35)), 53.0, 53.14, -.05, .08) for e in (-1, 1)]
         # the gable: bands of stone and brick, a slit, and eight short columns under cusped heads
-        [W.box(s.void, -1.75, 1.75, z, z + .63, -.6, -.42) for z in (55.05, 55.68)]; W.box(s.deep, -.16, .16, 55.1, 56.95, -.5, -.3); W.relief(s.stone, course(55.0, 55.13), .07, -.7); W.relief(s.stone, course(55.13, 55.82).difference(bay), 0, -.5); head = course(55.82, 56.21).difference(slit)
+        [W.box(s.void, -h, h, z, z + .58, -.6, -.42) for z, h in ((55.05, 1.75), (55.63, 1.5))]; W.box(s.deep, -.16, .16, 55.1, 56.95, -.5, -.3); W.relief(s.stone, course(55.0, 55.13), .07, -.7); W.relief(s.stone, course(55.13, 55.82).difference(bay), 0, -.5); head = course(55.82, 56.21).difference(slit)
         for h in heads: head = head.difference(h)
         W.relief(s.buff, rect(-1.72, 55.13, 1.72, 55.76).difference(slit), -.25, -.5)                                                       # the slabs the columns stand before
         W.relief(s.stone, head, .03, -.5); W.relief(s.brick, course(56.21, 56.9).difference(slit), 0, -.5); W.relief(s.stone, course(56.9, 57.31).difference(slit), .03, -.5); W.relief(s.brick, course(57.31, 57.69), 0, -.5); W.relief(s.stone, Polygon([(-rake(57.69) + .1, 57.69), (rake(57.69) - .1, 57.69), (0, 58.05)]), .03, -.5)
