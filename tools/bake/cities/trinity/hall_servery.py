@@ -46,10 +46,10 @@ def servery(k):
     riser(k)
 
 
-def riser(k, e=59.83, n=42.29, s=39.9, top=55.09, seen=50.9):
+def riser(k, e=59.83, n=42.29, s=39.9, top=55.09, seen=46.5):
     """The shaft hung with slates: plumb on the court side and the east, leaning in to the west over Bishops' eaves. Its top, its north face and the north part of its east face are in two photographs, and the
-    sightlines meet at (58.34, 42.29, 55.09). Its other two sides and its foot are not seen: the slates are carried round it, and it is
-    carried straight down to the roofs, its slates to where the plant screen hides them."""
+    sightlines meet at (58.34, 42.29, 55.09). Its other two sides and its foot are not seen: the slates are carried round it, and
+    straight down to the roofs."""
     F = k.F; edge, plain = k.c('#3a3d41'), k.c('#74777b'); N, E = F.wall(0, n, 'N'), F.wall(e, 0, 'E'); w = lambda z: 58.34 - (top - z) * .145; r = np.random.default_rng(9); slates = [k.c(c) for c in ('#a2a199', '#86898b', '#74777a')]
     N.relief(plain, Polygon([(-e, 51.6), (-w(51.6), 51.6), (-w(top - .03), top - .03), (-e, top - .03)]), 0, s - n); F.block(plain, (58.72, e, s, n), 46.45, 51.62)
     F.block(edge, (58.3, e + .05, s - .05, n + .05), top - .04, top + .03); wide, high = 7 / 64, 21 / 64
