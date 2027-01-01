@@ -71,7 +71,7 @@ from cities.melbourne_forum import loft, jewel
 from cities.trinity.clarkes_masonry import sweep, battlement, parted, at as lift, STRING, BAND, PLINTH, GUTTER
 from cities.trinity.kit import Kit, RED, DRESS, LEAD, BARRABOOL
 
-TOP, PLOT, MOST = 57.2, (-6.6, 68.0, 65.0, 85.3), 112000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 57.2, (-6.6, 68.0, 65.0, 85.3), 116000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 G = 41.6                                                          # foot of everything, under the lowest ground (42.3 at the north-west corner)
 WEND, E0, S0, N0 = 1.22, 55.0, 70.42, 81.05                          # the long block: its west end, where the pavilion begins, its south and north walls
@@ -109,7 +109,7 @@ def toothed(o, hw, out, bands):
 
 class Clarkes(Kit):
     def __init__(s):
-        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#866050', .4), s.c(DRESS), s.c('#685a49'), s.c(RED); s.shade = s.c('#a8946d'); s.cope = s.c('#8f897c')
+        super().__init__(); s.wall_, s.stone, s.slate, s.red = s.c('#866050', .4), s.c(DRESS), s.c('#6a5a4c'), s.c(RED); s.shade = s.c('#a8946d'); s.cope = s.c('#8f897c')
         s.lead, s.blue, s.pave, s.sash = s.c(LEAD), s.c('#77736b'), s.c('#8a7a6e'), s.p('#23272e', DARK); s.black = s.p('#1d1f22', DARK); s.white = s.c('#d9d6cc'); s.ivy = s.c('#56663a')
     # ---- small parts
     def spin(s, m, X, u, d, prof, n=6):
@@ -156,7 +156,10 @@ class Clarkes(Kit):
         tilts them, and the brick shows streaks."""
         us = sorted(us); e = [u0] + [(a + b) / 2 for a, b in zip(us, us[1:])] + [u1]
         for u, a, b in zip(us, e, e[1:]):
-            for p, q in ([(a, b)] if b - a < 3 else [(a, u - 1), (u - 1, b)] if u - a > b - u else [(a, u + 1), (u + 1, b)]): x = rect(p, z0, q, z1); W.relief(s.wall_, x.difference(s.hole(kind, u)) if p < u < q else x, 0, -.36)
+            for p, q in ([(a, b)] if b - a < 3 else [(a, u - 1), (u - 1, b)] if u - a > b - u else [(a, u + 1), (u + 1, b)]): 
+                if not p < u < q: W.relief(s.wall_, rect(p, z0, q, z1), 0, -.36); continue
+                hole = s.hole(kind, u); lo, hi = hole.bounds[1], hole.bounds[3]; cap = {'upper': 50.38, 'ground': 46.66, 'cloister': 45.9}[kind]; z = [z0, lo, cap, min(hi + .06, (hi + z1) / 2), z1]          # a band at a time: under the window, its jambs, its head, above it
+                for a_, b_ in zip(z, z[1:]): W.relief(s.wall_, rect(p, a_, q, b_).difference(hole), 0, -.36)
     def eaves(s, path, z=EZ):
         """The cornice along a path, mitred where it turns: a projecting course, headers set out as dentils a brick apart, two courses over them, and an iron gutter."""
         sweep(s, s.wall_, path, [(-.05, z - .43), (.05, z - .43), (.05, z - .35), (-.05, z - .35)]); sweep(s, s.wall_, path, [(-.05, z - .21), (.13, z - .21), (.13, z - .14), (.16, z - .14), (.16, z - .08), (-.05, z - .08)]); sweep(s, s.black, path, lift(GUTTER, z - .09))
