@@ -43,9 +43,10 @@ Checked by laying the model flat over both elevations, and from five of the phot
 Seen in the finished city by day, at dusk and at night. At night the atrium, the court's soffits and the ground floor are lit, as Peter Clarke's and Kane's photographs have them;
 the brick stands dark, and the glass over floors and parapets is never lit.
 
+The bridge's posts and its landing were measured separately for the Evan Burge Building (evan_burge.py) and agree to 0.1 m; the fall of its roof and the opening it lands at are from there.
+
 Estimated: the levels of the west slot's transoms, and that its fins run its whole height (the plans show them on both floors; no photograph looks
-into it); the height of the upper window over the lane beside the atrium; the bridge's far end along the Evan Burge Building's west wall, from the
-cloud; the plant in the eastern screens, as plain blocks; the heights of the benches and low walls, to 0.2 m; which projecting bricks project, at random,
+into it); the height of the upper window over the lane beside the atrium;  the plant in the eastern screens, as plain blocks; the heights of the benches and low walls, to 0.2 m; which projecting bricks project, at random,
 three in five on the gallery and two in five on the west; the rooms behind the glass, which are plain walls, floors, a stair and the timber
 lining, its boards' folds after the photographs and not one by one; and which windows are lit.
 Left out: the brick's bond, the stone's courses, tables and chairs, downpipes but the atrium's, signs, planting, bicycles.
@@ -340,8 +341,10 @@ def gateway():
     for i in range(3): W = L.wall(18.3 + 1.1 * i, 17.1, 90); W.relief(k.c('#3d4a60'), Polygon([(-.95, 56.55), (.95, 55.95), (.95, 56.02), (-.95, 56.62)]), 1.04, 0); W.relief(white2, Polygon([(-.9, 55.77), (-.85, 55.77), (-.85, 56.5), (-.9, 56.52)]), .9, .1)
 
     # ---- the steel bridge to the Evan Burge Building
-    x0, x1, y0, y1 = 50.66, 53.85, 28.75, 50.1; L.block(metal, (x0, x1, y0, y1), 46.2, T1 - .02); L.block(white, (x0 + .15, x1 - .15, y0 + .1, y1 - .15), 46.08, 46.22); L.block(metal, (x0 - .15, x1 + .15, y0 + .15, y1 + .15), 49.95, 50.2); L.block(white, (x0 + .1, x1 - .1, y0 + .3, y1 - .1), 49.86, 49.96); L.block(floor, (x0 + .1, x1 - .1, y0, y1 - .1), T1 - .03, T1)
-    for y in [29.65 + 5.1 * i for i in range(5)]: [L.block(metal, (x - .09, x + .09, y - .09, y + .09), 41.0, 50.0) for x in (x0 - .05, x1 + .05)]
+    x0, x1, y0, y1 = 50.66, 53.85, 28.75, 50.1; L.block(metal, (x0, x1, y0, y1), 46.2, T1 - .02); L.block(white, (x0 + .15, x1 - .15, y0 + .1, y1 - .15), 46.08, 46.22); L.block(floor, (x0 + .1, x1 - .1, y0, y1 - .1), T1 - .03, T1)
+    W = L.wall(0, y1 + .15, 'N'); W.relief(metal, Polygon([(-x1 - .15, 50.06), (-x0 + .15, 49.79), (-x0 + .15, 50.0), (-x1 - .15, 50.27)]), 0, y0 - y1); W.relief(white, Polygon([(-x1 + .1, 49.95), (-x0 - .1, 49.72), (-x0 - .1, 49.84), (-x1 + .1, 50.1)]), -.2, y0 - y1 + .1)          # its roof falls to the west
+    k.F.block(metal, (95.7, 96.38, -79.0, -69.75), 50.03, 50.24); k.F.block(metal, (95.7, 96.38, -79.0, -69.75), 46.2, 46.58)          # out to the Evan Burge Building's wall, whose last opening it lands at
+    for y in [29.65 + 5.1 * i for i in range(5)]: [L.block(metal, (x - .09, x + .09, y - .09, y + .09), 41.0, 49.86) for x in (x0 - .05, x1 + .05)]
     for x, e in ((x0 + .03, y1), (x1 - .03, 39.9)): L.block(clear, (x - .02, x + .02, y0 + .2, e), T1 + .08, 47.62); L.block(frame, (x - .03, x + .03, y0 + .2, e), 47.62, 47.68); [L.block(frame, (x - .03, x + .03, y - .03, y + .03), T1, 47.65) for y in [29.65 + 1.275 * i for i in range(17)] if y < e]
     L.block(clear, (x0 + .05, x1, y1 - .06, y1 - .02), T1 + .08, 47.62); L.block(frame, (x0, x1, y1 - .07, y1 - .01), 47.62, 47.68)
     return k.out('Gateway Building')
