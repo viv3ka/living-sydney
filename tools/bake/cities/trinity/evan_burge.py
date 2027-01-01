@@ -68,7 +68,7 @@ def arc(r, b0, b1, n=24):
 def building(year):
     k = Kit(); F = k.F; c = k.c
     def stone(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * .2) for v in q), getattr(painted, 'ROUGH', DARK))
-    mortar = c('#aca087', .2); blocks = [stone(h) for h in ('#bcae8f', '#bcae8f', '#bcae8f', '#b5aa92', '#c2b494', '#b7a683')]; smooth = c('#b3a78e', .2)
+    mortar = c('#aca087', .2); blocks = [stone(h) for h in ('#bcae8f', '#c0b294', '#b8aa8a', '#b5aa92', '#c2b494', '#b7a683')]; smooth = c('#b3a78e', .2)
     white, grey, metal, cheek, cap = c('#eeece6'), c('#a6a8a2'), c('#c3c6c3'), c('#9b9ea0'), c('#5d6165')
     steel, render, slate, paving, rail, red, gl, frost = c('#3f464d'), c('#d2cdc0'), c('#9d9a90'), c('#8d8a83'), c('#d5d7d6'), c('#8e2a1e'), k.gl, k.p('#4d5961', GLASS)
     flip = lambda q: Polygon([(-b, z) for b, z in q]); chance = np.random.default_rng(1996)
@@ -85,12 +85,12 @@ def building(year):
 
     def faces(W, quads, m=None, d=0.0):
         """Blocks' faces (u0, u1, w0, w1), each tapering to a point inside the wall: six triangles. Each leans back to its top, so that the foot of the next
-        course covers it: an open bed is a ledge, and a ledge catches the sun on a wall in shade. The lean and the joint at one end are whole steps of the
-        map's grid along its own axes, so that the bake, which rounds every corner, leaves each face flat and each joint alike."""
+        course covers it, and they stand end to end: an open bed is a ledge, an open upright joint shows the next block's end, and both catch the sun on a wall
+        in shade. The lean is one step of the map's grid along its own axis, so that the bake, which rounds every corner, leaves each face flat."""
         if not len(quads): return
         q = np.array(quads, 'f8'); n = len(q); pick = chance.integers(0, len(blocks), n) if m is None else np.zeros(n, int); u0, u1, w0, w1 = q.T; at = lambda u, w, e: W.P(u, w, np.full(n, e))
-        o, x, y = (np.ravel(W.P(*(np.array([float(v)]) for v in t))) for t in ((0, 0, 0), (1, 0, 0), (0, 0, 1))); along, out = (np.round(v - o) * STEP for v in (x, y))
-        P = np.stack([at(u0, w0, d) + along, at(u1, w0, d), at(u1, w1, d) - out, at(u0, w1, d) + along - out, at((u0 + u1) / 2, (w0 + w1) / 2, d - .22)], 1)
+        o, y = (np.ravel(W.P(*(np.array([float(v)]) for v in t))) for t in ((0, 0, 0), (0, 0, 1))); out = np.round(y - o) * STEP
+        P = np.stack([at(u0, w0, d), at(u1, w0, d), at(u1, w1, d) - out, at(u0, w1, d) - out, at((u0 + u1) / 2, (w0 + w1) / 2, d - .22)], 1)
         for j, mesh in enumerate(blocks if m is None else [m]):
             V = P[pick == j]
             if len(V): mesh.add(V.reshape(-1, 3), (np.array([[0, 1, 2], [0, 2, 3], [1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]])[None] + 5 * np.arange(len(V))[:, None, None]).reshape(-1, 3))
