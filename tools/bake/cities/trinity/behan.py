@@ -122,7 +122,7 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
                 if p > x + .01: X.box(m, x, p, a, b, -t, 0)
                 x = max(x, q)
             if u1 > x + .01: X.box(m, x, u1, a, b, -t, 0)
-    mortar = k.c('#8d7850'); stone = (wall, wall, pale, deep); G = .012
+    mortar = k.c('#98825a'); stone = (wall, wall, pale, deep); G = .012
     def face(m, X, v, w, a, b, d, back):
         """A stone of which only the face is seen: it tapers to a point deep inside the wall, which takes 6 triangles where a block takes 12. The deeper
         the point, the squarer its edges look in the joint."""
@@ -494,7 +494,8 @@ def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
 
     # ---- the roof, its added end in darker slates, and six chimneys no two pairs alike
     R0 = F.wall(BR, 0, 'E'); he, hw = BE + OUT - BR, BR - BW + OUT; slates = [(-hw, EAVE), (0, RIDGE), (he, EAVE), (he - .2, EAVE), (0, RIDGE - .24), (-hw + .2, EAVE)]
-    if new: along(old, R0, A0 - .03, FIRST, slates)
+    if new:                                                                            # two plain slopes: as one piece, this short a roof opens into a hole far off
+        for e, h in ((1, he), (-1, hw)): along(old, R0, A0 - .03, FIRST, [(0, RIDGE), (e * h, EAVE), (e * (h - .2), EAVE), (0, RIDGE - .24)])
     along(slate, R0, FIRST, A1 + .03, slates)
     for a, b in parts: along(green, R0, a, b, [(-.14, RIDGE - .12), (.14, RIDGE - .12), (.05, RIDGE + .08), (-.05, RIDGE + .08)])
     def chimney(b0, b1, a0, a1, face, lowa, out, sooty=False, top=62.05, sides=('S', 'N')):
