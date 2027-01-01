@@ -50,8 +50,8 @@ Estimated. The north side's ground floor windows and how its floors 1-2 lie (dra
   photographs have them, or guessed beside those.
 The garden walls are whole sandstone blocks bonded at the corners (ryall_stone.py), from the cottage "Vatican" that stood here (ryall_past.py); which stone lies where is not traced.
 Left out: the bricks' courses and mixed colours, curtains, furniture, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
-  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 54,000 triangles, more than its
-  neighbours: 4,200 parts, a third of them louvres (9,000 from the middle distance).
+  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 57,000 triangles, more than its
+  neighbours: 4,500 parts, a third of them louvres (9,000 from the middle distance).
 """
 import math
 import numpy as np
@@ -241,7 +241,7 @@ def ryall():
     F.extrude(DK, inside(G0, .25).difference(Polygon([(101.7, 97.2), (101.7, 83.1), (112.5, 83.1), (112.5, 97.2)])), GROUND, Z0 - .1); F.extrude(DK, inside(pod, .25), GROUND, 46.4); roof = unary_union([pod, g_n.difference(Polygon([north(-5, 5), north(18.3, 5), north(18.3, -3), north(-5, -3)])).intersection(Polygon([(69, 100), (89.5, 100), (89.5, 122), (69, 122)]))]); F.extrude(GREY, inside(roof, .3).difference(inside(first, .1)), 46.5, 46.76); F.extrude(MET, roof.difference(inside(roof, .3)).difference(inside(first, .1)), 46.45, Z0 - .03)
     # the study commons, glass on both sides: a timber ceiling in dark margins, round columns, timber seats rising at the south end
     run((102.0, 97.5), (102.0, 82.9), GROUND, ZG, (), [('m', .3), ('c', 1.3), ('c', 5.6, (2.8,)), ('c', 6.0, (2.0, 4.0)), ('c', 9)])
-    F.extrude(FLOOR, Polygon([(102.1, 97.3), (102.1, 83), (110.4, 83), (110.8, 92), (111.7, 97.3)]), GROUND, 44.1); F.extrude(STEEL, Polygon([(102.0, 97.4), (102.0, 82.9), (110.65, 82.9), (110.9, 92), (111.75, 97.4)]), 46.6, Z0 - .04); F.extrude(TIMB, Polygon([(103.3, 96.4), (103.3, 84.0), (109.3, 84.0), (109.3, 96.4)]), 46.5, 46.6)
+    CM = Polygon([(102.1, 97.3), (102.1, 83), (110.4, 83), (110.8, 92), (111.7, 97.3)]); F.extrude(FLOOR, inside(CM, .2), 43.9, 44.1); F.extrude(STEEL, CM.difference(inside(CM, .2)), GROUND, 44.1); F.extrude(STEEL, Polygon([(102.0, 97.4), (102.0, 82.9), (110.65, 82.9), (110.9, 92), (111.75, 97.4)]), 46.6, Z0 - .04); F.extrude(TIMB, Polygon([(103.3, 96.4), (103.3, 84.0), (109.3, 84.0), (109.3, 96.4)]), 46.5, 46.6)
     F.block(PLASTER, (102.2, 110.9, 97.1, 97.25), 44.1, 46.6); F.block(PLASTER, (102.2, 110.5, 82.95, 83.1), 44.1, 46.6)
     for i in range(3): F.block(TIMB, (103.6, 109.4, 83.1, 83.1 + 2.1 - .7 * i), 44.1 + .28 * i, 44.1 + .28 * (i + 1))
     for b, a in ((102.75, 93.6), (102.75, 88.0), (109.6, 93.6), (109.6, 88.0)): k.turned(CONC, b, a, [(.28, 44.1), (.28, 46.6)], 12)
@@ -283,7 +283,7 @@ def ryall():
     # ---- the junior common room: a steel and glass pavilion of two floors, its blades standing in pairs, half its upper floor open to the trees
     # Glass, slab edges, balustrades and the tips of the blades share one plane; only the roof's fascia is set back behind it.
     Q = [(91.5, 73.0), (91.5, 66.9), (96.7, 68.3), (103.8, 68.2), (109.1, 64.1), (112.1, 67.6), (111.3, 73.1)]; P = Polygon(Q); S1f, S2, ROOF = 47.45, 50.9, 51.6; DKR, CL = k.c('#6a7076'), PANE
-    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), GROUND, LOW); F.extrude(k.p((84, 42, 18), LIT), inside(room, .2), S1f, S1f + .04)
+    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), LOW - .2, LOW); F.extrude(k.p((84, 42, 18), LIT), inside(room, .2), S1f, S1f + .04)
     F.extrude(TIMB, inside(P, .9), S1f - .32, S1f - .1); F.extrude(TIMB, inside(room, .9), S2 - .32, S2 - .06)                              # timber ceilings, held back from the glass by a dark margin
     F.block(PLASTER, (96.6, 105.6, 71.15, 71.35), LOW, S1f - .1); F.block(PLASTER, (92.5, 92.75, 68.6, 71.5), S1f + .04, S2 - .06); F.block(TIMB, (92.6, 94.6, 69.3, 71.4), LOW, S1f - .1); F.block(TIMB, (105.6, 106.8, 71.1, 71.4), LOW, S1f - .1)
     X = F.wall(99.6, 71.1, 'S'); X.relief(STEEL, Polygon([(0, LOW), (.5, LOW), (4.9, S1f - .1), (4.4, S1f - .1)]), .1, 0); F.block(TIMB, (99.0, 104.4, 69.9, 71.1), LOW, LOW + .3)      # the stair along the back wall, on a timber step
