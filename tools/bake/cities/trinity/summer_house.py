@@ -27,26 +27,37 @@ The college's page on its buildings gives the date and the first use.
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
 its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies some 0.4 m
-under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and a step. The stones are each drawn in the round, of the
-sizes, colours and broken faces photographs show, but laid by chance, not copied one by one; so are the tiles' colours. At night the glass is lit as other windows are. Left out: the plants, lights and air conditioner.
+under the surveyed garden here, so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and a step. The tiles' colours are laid by chance.
+
+The stones (summer_house_stones.py) are the real ones wherever a photograph shows them: 463, traced by eye, each in its own colour. That is the north side above the
+plants, the piers' and garden wall's north faces, most of the south side above its hedge, and the corner by the east end. Elsewhere (the west end, the gable, below
+the plants, the backs of the piers and wall) they are patches of those same stones borrowed and mirrored, large corner blocks, and rubble invented to fill
+what is left. How far each stands out of the wall is estimated everywhere. At night the glass is lit as other windows are. Left out: the plants, lights and air conditioner.
 
 The tiles follow two photographs of 1970 (Flickr 49421625843, 49421626003): two rolls to a tile, laid in broken bond. Tiles and stones take
-nearly all the triangles, more than a room this size would otherwise be given: drawn flat, the stones looked like a panelled front (Viveka, 2 January 2027).
+nearly all the triangles, more than a room this size would otherwise be given: Viveka asked for the stones' own shapes, "larger, smaller, irregular and natural".
 """
 import random
 import numpy as np
-from shapely.geometry import Polygon, box as rect
+from shapely.geometry import MultiPoint, Polygon, box as rect
+from shapely.affinity import scale, translate
+from shapely.ops import unary_union
+from shapely import voronoi_polygons
 from cities.painted import CLEAR
 from cities.melbourne_forum import snap, loft
 from cities.trinity.kit import Kit
+from cities.trinity.summer_house_stones import COLOURS, ORIGIN, STONES
 
-TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 45000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 52000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B0, B1, A0, A1 = 99.95, 104.6, 13.95, 17.85                       # the walls' faces
 V0, V1, RA, EAVE, RIDGE, REACH = 99.42, 105.08, 15.93, 46.05, 47.36, 2.45          # the roof: its verges, ridge, eaves' level and how far they stand from the ridge
 OPEN = 155, 60                                                   # how far the east leaves stood open in 1928, in degrees, south and north
 FOOT, HEAD, LOW = 42.9, 45.47, 44.27                              # below the ground; the piers' tops; the garden wall's top
-PIERS = [(112.5, 17.34, 0, .2), (109.83, 17.34, 0, .2), (107.43, 17.34, 0, .2), (97.2, 17.34, 0, .2), (95.65, 18.95, 30, .2), (95.25, 21.2, 80, .3)]          # the free-standing piers' middles, and which way each is turned, and half its thickness
+_P = lambda face, mid: [(face, -mid, False), ('', 0, False), (face, mid, True), ('', 0, False)]          # a traced face in front and, mirrored, behind; the ends are not seen
+USED = [int(t.split()[0]) for f in STONES.values() for t in f.split(';')]                # the traced stones' colours, each as often as it was met
+PIERS = [(112.5, 17.34, 0, .2, .31, _P('P2', -97.19)), (109.83, 17.34, 0, .2, .31, _P('WS', -99.64)), (107.43, 17.34, 0, .2, .31, _P('P0', -107.38)), (97.2, 17.34, 0, .2, .31, _P('P2', -97.19)),
+         (95.555, 19.115, 30, .2, .285, _P('P3', .19)), (95.334, 21.27, 80, .205, .255, [('P4e', -.055, False), ('P4n', .105, True), ('P4e', .055, True), ('P4n', .105, False)])]          # the free-standing piers: their middles, which way each is turned, half its thickness and width, and the stones on its four sides
 
 
 def summer_house(): return room()
@@ -55,44 +66,85 @@ def summer_house(): return room()
 def room(old=False):
     """The room and its garden wall, as they are or, `old`, as the two photographs of 1928-29 show them (trinity/summer_house_past.py)."""
     k = Kit(); F = k.F; rnd = random.Random(1925)
-    wall, mortar = k.c('#a89d87'), k.c('#b3ab9d'); stones = [k.c(h) for h in ('#7b6f60', '#96886d', '#b5a585', '#a59478', '#6b6155', '#8f897f')]; rust = k.c('#a98c5e')          # wall is what shows between the stones
+    wall, mortar = k.c('#aaa08b'), k.c('#b3ab9d'); stones = [k.c(h, .05) for h in COLOURS]          # wall is the mortar that shows between the stones
     brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#a66046'), k.c('#787760'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
 
     joinery = k.c('#6f6353') if old else black; cream = k.c('#d8cfb6') if old else k.c('#9a8970'); gut = k.c('#5f5a50') if old else black
 
-    def hewn(W, c, ends=(False, False)):
-        """One rough-hewn stone filling the outline c: its edges uneven, its face broken back from a middle that stands 5 to 11 cm out of the wall."""
-        q = np.array(c.exterior.coords[:-1]); x0, y0, x1, y1 = c.bounds; mid = np.array([(x0 + x1) / 2, (y0 + y1) / 2]); size = np.array([x1 - x0, y1 - y0]); j = lambda a, b: rnd.uniform(a, b)
-        edge = []
-        for x, y in q:
-            free = (ends[0] and x < x0 + .01) or (ends[1] and x > x1 - .01); edge.append((x + (.02 if x > mid[0] else -.02) if free else x - np.sign(x - mid[0]) * j(.004, .022), y - np.sign(y - mid[1]) * j(.004, .022)))
-        face = [(x - np.sign(x - mid[0]) * min(j(.03, .085), .3 * size[0]), y - np.sign(y - mid[1]) * min(j(.025, .07), .3 * size[1])) for x, y in edge]; d = j(.05, .09)
-        loft(rust if rnd.random() < .05 else rnd.choice(stones), [[W.P(x, y, -.04) for x, y in edge], [W.P(x, y, j(.008, .03)) for x, y in edge], [W.P(x, y, d + j(-.022, .022)) for x, y in face]])
+    def hewn(W, c, m=None, out=1.0):
+        """One rough stone in the convex outline c, swelling from its edge in the mortar to a broken face 3 to 11 cm out of the wall, a large one furthest."""
+        if c.buffer(-.02, join_style='mitre').is_empty: return                                 # a sliver, which the bake's grid would close up
+        c = c.simplify(.012); q = np.array(c.exterior.coords[:-1]); mid = q.mean(0); big = min(1, c.area / .09); j = rnd.uniform; d = (.032 + .032 * big) * out; face = []
+        for p in q: v = mid - p; l = float(np.hypot(*v)) + 1e-6; face.append(p + v / l * min(j(.03, .075), j(.2, .34) * l))
+        loft(stones[m] if m is not None else stones[rnd.choice(USED)], [[W.P(x, y, -.006) for x, y in q], [W.P(x, y, d + j(-.02, .025) * out * (1 - .45 * big)) for x, y in face]])
 
-    def masonry(W, u0, u1, w0, w1, inside=None, tall=(.25, .3, .35, .4), ends=(True, True), fill=.3):
-        """Rough-hewn stones in courses on W, none missing: blocks as long as they are tall or up to twice that, here and there two or three thin ones
-        packed one on another in place of a block, cut to `inside`. ends: whether the wall turns a corner there, where the largest blocks go."""
-        w = w0
-        while w < w1 - .06:
-            h = rnd.choice(tall); h = w1 - w if w1 - w - h < .13 else h; u = u0
-            while u < u1 - .03:
-                corner = u == u0 and ends[0]; l = h * (rnd.uniform(1.25, 1.9) if corner else rnd.uniform(.85, 1.9)); l = u1 - u if u1 - u - l < .55 * h else l; last = u + l > u1 - .01
-                n = rnd.choice((2, 2, 3)) if h > .24 and not corner and not (last and ends[1]) and rnd.random() < fill else 1
-                for i in range(n):
-                    c = rect(u, w + h * i / n, u + l, w + h * (i + 1) / n)
-                    if inside is not None: c = c.intersection(inside)
-                    if c.geom_type == 'Polygon' and c.area > .006: hewn(W, c.simplify(.004), (corner, last and ends[1]))
-                u += l
-            w += h
+    def natural(W, r, fine=1.0, out=1.0):
+        """Fills r with stones no photograph gave, in the way of those it did: a few large ones thrown in first, smaller and smaller ones in what room is left,
+        each with the ground nearer to it than to its neighbours, wider than it is high, its corners knocked off."""
+        if r.area < .004: return
+        x0, y0, x1, y1 = r.bounds; at = []; S = 1.9                                           # widths are drawn S times less, to come out long
+        for size, tries in ((.155, .5), (.105, 2), (.068, 6)):
+            size *= fine
+            for _ in range(int(tries * r.area / size ** 2) + 3):
+                x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+                if all(((x - u) / S) ** 2 + (y - v) ** 2 > (size + z) ** 2 * .72 for u, v, z in at): at.append((x, y, size))
+        cells = [r] if len(at) < 2 else [scale(c, S, 1, origin=(0, 0)) for c in voronoi_polygons(MultiPoint([(x / S, y) for x, y, _ in at]), extend_to=scale(rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1), 1 / S, 1, origin=(0, 0))).geoms]
+        for c in cells:
+            for p in getattr(c.intersection(r), 'geoms', [c.intersection(r)]):
+                if p.geom_type != 'Polygon' or p.area < .007: continue
+                h = p.convex_hull
+                if h.area > 1.25 * p.area: p = p.buffer(-.025, join_style='mitre'); p = max(getattr(p, 'geoms', [p]), key=lambda g: g.area); h = p.convex_hull if not p.is_empty else p
+                if h.is_empty or h.area < .0055: continue
+                bx = h.bounds; tall = bx[3] - bx[1]; h = h.intersection(rect(bx[0], bx[1] + tall * rnd.uniform(.05, .2), bx[2], bx[3] - tall * rnd.uniform(.05, .2)))          # lying flat on its bed
+                q = list(h.simplify(.018).exterior.coords)[:-1]; n = len(q); ring = []
+                for i, v in enumerate(q):                                                      # knock off a corner here and there
+                    v = np.array(v); a, b = np.array(q[i - 1]) - v, np.array(q[(i + 1) % n]) - v
+                    if n < 7 and rnd.random() < .45: k_ = rnd.uniform(.14, .3); ring += [v + a * k_, v + b * k_]
+                    else: ring.append(v)
+                c_ = Polygon(ring).convex_hull.buffer(-.006, join_style='mitre')
+                if c_.geom_type == 'Polygon' and c_.area > .0035: hewn(W, c_, None, out)
+
+    def masonry(W, r, traced=(), ends=(False, False), fine=1.0, out=1.0, quilt=0):
+        """The stonework of r on W: first the stones traced from photographs, given as (face, how far to move it along, whether to mirror it), then large corner blocks,
+        long and short by turns, at the ends that turn a corner, then `quilt`, patches of traced stones borrowed from other faces, and rubble packed into all that is left."""
+        r = r if isinstance(r, Polygon) else rect(*r); laid = []; x0, y0, x1, y1 = r.bounds
+        def outlines(name, grow=1.0):
+            ou, oz = ORIGIN[name]
+            for t in STONES[name].replace('\n', '').split(';'): m, *q = t.split(); yield int(m), Polygon([(ou + float(x) / 100 * grow, oz + float(y) / 100 * grow) for x, y in (p.split(',') for p in q)])
+        def put(q, m, least=0.0):
+            whole = q.area; q = q.buffer(.004, join_style='mitre').intersection(r)
+            if q.geom_type != 'Polygon' or q.area < max(.0055 if least else .002, least * whole) or any(q.intersection(l).area > .12 * q.area for l in laid): return
+            laid.append(q); hewn(W, q, m, out)
+        for name, du, flip in traced:
+            for m, q in outlines(name): put(translate(scale(q, -1, 1, origin=(0, 0)) if flip else q, du), m)
+        free = lambda q: q.intersection(r).area > .9 * q.area and not any(q.intersection(l).area > .04 * q.area for l in laid)
+        for e, turn in zip((0, 1), ends):
+            z, long = y0, rnd.random() < .5
+            while turn and z < y1 - .1:
+                h = min(rnd.uniform(.2, .36) * fine, y1 - z); l = min(rnd.uniform(.3, .46) if long else rnd.uniform(.17, .25), (x1 - x0) * .62); q = rect(x0, z + .006, x0 + l, z + h - .006) if e == 0 else rect(x1 - l, z + .006, x1, z + h - .006); v = np.array(q.exterior.coords[:-1]); v += [[rnd.uniform(-.012, .012) if abs(x - (x0, x1)[e]) > .01 else 0, rnd.uniform(-.012, .012)] for x, _ in v]; q = Polygon(v).convex_hull.intersection(r)
+                if q.geom_type == 'Polygon' and free(q): laid.append(q); hewn(W, q, None, out); z += h; long = not long
+                else: z += .05
+        if quilt:                                                                              # patches of the traced stones laid over what no photograph shows, a little enlarged
+            z, i = y1, rnd.randrange(4)
+            while z > y0 + .1:
+                x, low = x0 - rnd.uniform(0, .5), 9
+                while x < x1:
+                    name = ('N1', 'N2', 'BR', 'N2')[i % 4]; i += 1; ps = list(outlines(name, quilt)); u0, w0, u1, w1 = unary_union([q for _, q in ps]).bounds; flip = rnd.random() < .5
+                    for m, q in ps: put(translate(scale(q, -1, 1, origin=((u0 + u1) / 2, 0)) if flip else q, x - u0, z - w1), m, .93)
+                    x += u1 - u0 + .01; low = min(low, w1 - w0)
+                z -= low
+        left = r.difference(unary_union([q.buffer(.012, join_style='mitre') for q in laid])) if laid else r
+        for p in getattr(left.buffer(-.016, join_style='mitre').buffer(.016, join_style='mitre'), 'geoms', [left.buffer(-.016, join_style='mitre').buffer(.016, join_style='mitre')]):
+            if p.geom_type == 'Polygon': natural(W, p, fine, out)
 
     # ---- the room: four walls carried up into two gables, with the door's opening cut out of the north one
     t = .35; under = lambda a: RIDGE - .16 - (RIDGE - EAVE) / REACH * abs(a - RA); D0, D1, SILL, LINTEL = 101.49, 103.09, 43.8, 45.95
     O0, O1, OS, OH = 14.67 - RA, 17.12 - RA, 44.3, 45.76                                       # the east end's opening
     for s, b in (('E', B1), ('W', B0)):
         e = 1 if s == 'E' else -1; W = F.wall(b, RA, s); lo, hi = sorted((e * (A0 - RA), e * (A1 - RA))); g = Polygon([(e * (A0 - RA), FOOT), (e * (A1 - RA), FOOT), (e * (A1 - RA), under(A1)), (0, under(RA)), (e * (A0 - RA), under(A0))])
-        if s == 'W': W.relief(wall, g, 0, -t); masonry(W, lo, hi, 43.05, 47.2, g); continue
+        if s == 'W': W.relief(wall, g, 0, -t); masonry(W, g.intersection(rect(lo, 43.2, hi, 48)), ends=(True, True), quilt=1.3); continue
         W.relief(wall, g.difference(rect(O0, OS, O1, OH)), 0, -t); W.box(k.c('#b9ae98'), lo, hi, OH, 46.1, -.05, .05)          # a smooth lintel from corner to corner
-        masonry(W, lo, O0, 43.05, OH); masonry(W, O1, hi, 43.05, OH); masonry(W, O0, O1, 43.05, OS - .07, ends=(False, False)); masonry(W, lo, hi, 46.1, 47.2, g, (.2, .24, .28))
+        masonry(W, rect(lo, 43.2, hi, OH).difference(rect(O0, OS - .07, O1, 48)), [('EJ', 0, False)], (True, False), quilt=1.25); masonry(W, g.intersection(rect(lo, 46.1, hi, 48)), fine=.9, out=.6, quilt=1.0)
         X = F.wall(b - .1, RA + (O0 + O1) / 2, s); w = (O1 - O0) / 2; X.box(k.c('#b9ae98'), -w - .05, w + .05, OS - .07, OS, -.1, .17)
 
         def leaf(Y, e):
@@ -105,7 +157,7 @@ def room(old=False):
     N, S = F.wall(0, A1, 'N'), F.wall(0, A0, 'S'); top = under(A1)
     for u0, u1 in ((-B1 + t, -D1), (-D0, -B0 - t)): N.box(wall, u0, u1, FOOT, top, -t, 0)
     N.box(wall, -D1, -D0, FOOT, SILL - .02, -t, 0); S.box(wall, B0 + t, B1 - t, FOOT, under(A0), -t, 0)
-    masonry(N, -B1, -D1, 43.05, top); masonry(N, -D0, -B0, 43.05, top)
+    masonry(N, (-B1, 43.2, -D1, top), [('N1', 0, False)], (True, False), quilt=1.1); masonry(N, (-D0, 43.2, -B0, top), [('N2', 0, False)], (False, True), quilt=1.1)
 
     # ---- the doors: two glazed leaves, each two panes by four, black, between white-edged jambs
     X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2; X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
@@ -120,10 +172,11 @@ def room(old=False):
     F.block(brick, (101.2, 103.4, A1 + .04, 18.75), FOOT, SILL - .03); F.block(brick, (100.9, 103.7, A1 + .04, 19.1), FOOT, 43.5)
 
     # ---- the south side: two leaded windows, and between them a breast of stone with a sloping head
-    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); masonry(S.moved(d=out), P0, P1, 43.05, 45.46)
-    for s, b in (('E', P1), ('W', P0)): W = F.wall(b, A0, s); masonry(W, *((-out, 0) if s == 'E' else (0, out)), 43.05, 45.46, ends=(s == 'E', s == 'W'), fill=0)
+    P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); masonry(S.moved(d=out), (P0, 43.2, P1, 45.46), [('BR', 0, False)], (True, True), quilt=1.25)
+    for s, b in (('E', P1), ('W', P0)): W = F.wall(b, A0, s); masonry(W, (-out, 43.2, 0, 45.46) if s == 'E' else (0, 43.2, out, 45.46), [('BE', 0, s == 'W')], (s == 'E', s == 'W'))
     top = under(A0)
-    for u0, u1, w0, w1, ends in ((B0, 100.64, 43.05, top, (True, False)), (103.92, B1, 43.05, top, (False, True)), (100.64, P0, 43.05, 44.66, (False, False)), (P1, 103.92, 43.05, 44.66, (False, False)), (101.24, P0, 44.66, top, (False, False)), (P1, 103.32, 44.66, top, (False, False))): masonry(S, u0, u1, w0, w1, ends=ends, fill=.2)
+    holes = unary_union([rect(c - .295, 44.67, c + .295, 48) for c in (100.94, 103.62)] + [rect(P0, 40, P1, 48)]); sides = rect(B0, 43.2, B1, top).difference(holes)
+    for p in sides.geoms: masonry(S, p, [('SC', 0, False), ('SL', 0, False)], (p.bounds[0] < B0 + .1, p.bounds[2] > B1 - .1), quilt=1.25)
     for c in (100.94, 103.62): leaded(k, k.at(F.wall(0, A0, 'S'), c), joinery, k.c('#8f9492'))
 
     # ---- the roof: eight courses of tiles a side, as one stepped solid, with the red and the lichened tiles laid over it
@@ -153,18 +206,19 @@ def room(old=False):
     if not old: pipe(k, F, black, white)
 
     # ---- the garden wall the room stands in: a pier against each end of it, others along a low wall, and a steel rail over them
-    def pier(b, a, turn, t, h=.31):
+    def pier(b, a, turn, t, h, seen):
         W = F.wall(b, a, turn); W.box(wall, -h, h, FOOT, HEAD - .04, -t, t); W.box(mortar, -h - .05, h + .05, HEAD - .04, HEAD, -t - .05, t + .05)
-        for i in range(4): masonry(F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]), -(h, t)[i % 2], (h, t)[i % 2], 43.05, HEAD - .04, fill=.12)
+        for i in range(4): x = (h, t)[i % 2]; face, du, flip = seen[i]; masonry(F.wall(b, a, turn + 90 * i).moved(d=(t, h)[i % 2]), (-x, 43.2, x, HEAD - .04), [(face, du, flip)] if face else (), (True, True), 1.2)
     for b0, b1 in ((B1, 105.2), (99.33, B0)):
         F.block(wall, (b0, b1, 17.14, 17.54), FOOT, HEAD - .04); F.block(mortar, (b0 - (b0 < 100) * .05, b1 + (b0 > 100) * .05, 17.09, 17.59), HEAD - .04, HEAD)
-        masonry(F.wall(0, 17.54, 'N'), -b1, -b0, 43.05, HEAD - .04, ends=(b0 > 100, b0 < 100), fill=.12); masonry(F.wall(0, 17.14, 'S'), b0, b1, 43.05, HEAD - .04, ends=(b0 < 100, b0 > 100), fill=.12); masonry(F.wall(b1 if b0 > 100 else b0, 17.34, 'E' if b0 > 100 else 'W'), -.2, .2, 43.05, HEAD - .04, fill=0)
+        seen = 'ES' if b0 > 100 else 'WS'
+        masonry(F.wall(0, 17.54, 'N'), (-b1, 43.2, -b0, HEAD - .04), [(seen, 0, False)], (b0 > 100, b0 < 100)); masonry(F.wall(0, 17.14, 'S'), (b0, 43.2, b1, HEAD - .04), [(seen, 0, True)], (b0 < 100, b0 > 100)); masonry(F.wall(b1 if b0 > 100 else b0, 17.34, 'E' if b0 > 100 else 'W'), (-.2, 43.2, .2, HEAD - .04), ends=(True, True))
     for q in PIERS: pier(*q)
     runs = [[(105.2, 17.34), (107.14, 17.34)], [(107.76, 17.34), (109.52, 17.34)], [(110.14, 17.34), (112.19, 17.34)], [(99.33, 17.34), (97.51, 17.34)], [(97.2, 17.34), (95.65, 18.95)], [(95.65, 18.95), (95.25, 21.2)]]
     for i, ((b, a), (d, c)) in enumerate(runs):
         l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
         W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.25, .25)
-        for V in (W.moved(d=.2), W.moved(d=.2 - .4, turn=180)): masonry(V, -h, h, 43.05, LOW - .05, None, (.17, .2, .24, .28), (False, False))
+        for V, flip in ((W.moved(d=.2), False), (W.moved(d=.2 - .4, turn=180), True)): masonry(V, (-h, 43.2, h, LOW - .05), [('LW', (-1 if flip else 1) * (99.33 - l / 2), flip)], quilt=1.0)
     for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
         l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old else .07), -.05, .05)
     if old: boxes(k, F)
