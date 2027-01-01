@@ -71,8 +71,8 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
     """The building as it stood in `year`: before 1987 without the south block, before 2013 in its first windows and with nothing on the roof.
     more(k, paints) adds what only an earlier year had (jeopardy_past.py)."""
     k = Kit(); F = k.F; south, now = year >= 1987, year >= 2013
-    brick, sill, joint, cap = k.c('#dcbd88'), k.c('#cbb488'), k.c('#6d5a42'), k.c('#4c4a4a')
-    tile, edge, frame, pale = k.c('#6d9280', .4), k.c('#cdc8ba'), k.c('#35343b'), k.c('#d9d6c9')
+    brick, sill, joint, cap = k.c('#deb986', .08), k.c('#ccb386', .15), k.c('#6d5a42'), k.c('#4c4a4a')
+    tile, edge, frame, pale = k.c('#658f85', .38), k.c('#cdc8ba'), k.c('#35343b'), k.c('#d9d6c9')
     steel, metal, white, slab = k.c('#c6c0c4'), k.c('#a9acb2'), k.c('#efeee9'), k.c('#bdb8ac')
     sash = frame if now else k.c('#ddd8c8'); dull, blind, clear = k.gl, k.p('#8b9aa3', GLASS), k.p('#b9c6ca', CLEAR)
 
@@ -124,7 +124,7 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
     # ---- the stair: a brick wall to the north, glass to the west, east and round the north-east corner, two flights and their landings behind it
     b0, b1, a1, head = 74.42, 82.85, -26.35, 51.15; W = F.wall(b0 + .12, 0, 'W'); in0, in1 = NORTH - .05, a1 - .38
     F.block(brick, (b0, 79.75, in1, a1), FOOT, head); F.block(white, (b0 - .1, b1 + .15, NORTH - .05, a1 + .1), head, 51.3); F.block(k.c('#8d8478'), (b0 - .12, b1 + .17, NORTH - .02, a1 + .12), 51.28, 51.36)
-    F.block(k.c('#c7b391'), (b0 - .02, b1 + .07, NORTH + .02, a1 + .02), 51.3, 51.43)
+    F.block(k.c('#c7b391'), (b0 + .02, b1 + .03, NORTH + .02, a1 - .02), 51.3, 51.39)
     u0, u1 = -in1, -NORTH; bars = [26.87 + .57 + .603 * i for i in range(6)]
     W.box(clear, u0, u1, 42.6, head, -.03, .0)
     k.row(W, bars, lambda X: X.box(steel, -.035, .035, 42.6, head, -.06, .1))
@@ -159,14 +159,14 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
 
     # ---- the south block of 1987: brick, a window with a metal apron to the east and pale panels round the corner to the north, a sloping-topped projection to the west
     if south:
-        s0, e1, top = SOUTH, 85.88, 51.55; sand, lilac = k.c('#d2bd92'), k.c('#a49ca3')
+        s0, e1, top = SOUTH, 85.88, 51.55; sand, lilac = k.c('#d2bb92', .15), k.c('#a49ca3')
         F.block(brick, (WEST + .3, EAST, s0 + .3, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + .3, -73.0), FOOT, top)
         F.block(brick, (WEST, e1, s0, s0 + .35), FOOT, 51.85)
         V = F.wall(WEST, 0, 'W'); G = F.wall(e1, 0, 'E'); H = F.wall(0, -72.7, 'N'); tops = [FOOT] + [z + HIGH for z in STRIPS]
         for X, c0, c1 in ((V, 72.8, 78.9), (G, -78.9, -72.7)):
             for z0, z1 in zip(tops, [*STRIPS, 51.8]): X.box(brick, c0, c1, z0, z1 - (.06 if z1 < 51 else 0), -.35, 0)
         for j, z in enumerate(STRIPS):
-            V.box(brick, 78.3, 78.9, z - .01, z + HIGH + .01, -.35, 0); V.box(brick, 72.8, 75.6, z - .01, z + HIGH + .01, -.35, -.02)
+            V.box(brick, 78.3, 78.9, z - .07, z + HIGH + .01, -.35, 0); V.box(brick, 72.8, 75.6, z - .07, z + HIGH + .01, -.35, -.02)
             V.box(sill, 75.6, 78.3, z - .1, z, -.2, .035); V.box(cap, 75.6, 78.3, z + HIGH - .05, z + HIGH + .01, -.2, .02)
             V.box(sand, 75.6, 76.36, z, z + HIGH, -.3, -.07); V.box(sand, 77.48, 78.3, z, z + HIGH, -.3, -.07); lights(V.moved(u=76.35), 1.14, z, [], (0,) if j == 2 else ())
             for c0, c1 in ((-78.9, -78.3), (-75.08, -74.6), (-73.05, -72.7)): G.box(brick, c0, c1, z - .07, z + HIGH + .01, -.35, 0)
