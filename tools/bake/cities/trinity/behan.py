@@ -33,8 +33,11 @@ Sources, and what each gave:
     shields and rainwater heads from close by; "extended slightly in 1964";
   the college's archive (flickr.com/photos/trinitycollegecollections), found by the history session: MM 002626, 1947, an entrance arch and its shield square on, for
     the arms, pier, string and stepped pilasters, to 1 cm; MM 002860, c. 1936, the north gable bare before Gourlay hid it, and the returns' windows on every storey;
+  The Fleur-de-Lys, October 1935 (found by the history session): the east front whole, ten arches and ten bays; and the first south end from the gate, smooth, with
+    its breasts and slit, and the arched opening in the cloister's end wall;
   Wikimedia Commons, "Trinity college behan.jpg": the south-west corner in colour, with the added part and its two-light windows;
-  the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys;
+  the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys,
+    and the two steel flues at the north end, which are not there about 1936;
   the same page's "Behan building under construction 1934": the northern bays behind today's trees. Trinity Today 84 (2018) for Blackett and Forster's plan; that they
     also drew this wing is likely, and not confirmed. The Victorian Heritage Database refused to open.
 
@@ -329,6 +332,8 @@ def wing(south=A0, name='Behan'):
     first = ('S', 'N') if new else ('N',); chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28, sides=first); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=True, sides=('S',))
     chimney(-14.68, -13.5, 24.37, 25.34, -1, (.2, .2), .25, sides=first); chimney(-14.68, -13.45, 44.2, 45.42, -1, (.13, .13), .25); chimney(-14.68, -13.5, 63.9, 64.82, -1, (.05, .2), .25, sides=('S',))
     if new: Y = F.wall(-8.95, 65.0, 'E'); Y.relief(wall, Polygon([(-.05, 55.7), (.28, 55.9), (.28, 58.3), (-.05, 59.0)]), .55, -.55)        # a flue added later behind the dark stack
+    for b, z in ((-8.02, 59.1), (-7.64, 59.7)) if new else ():                                          # and two steel ones up the north wall
+        steel = k.c('#b4b8ba'); k.turned(steel, b, 65.33, [(.13, GROUND), (.13, z - .12), (.16, z - .1), (.16, z)], 8); F.block(k.iron, (b - .04, b + .04, 65.0, 65.3), 55.9, 55.96)
     if not new:
         X = F.wall(BR, 24.12, 'S'); rise = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56                          # the two flues' breasts up the first south end, to the slates' edge
         for x0, x1 in ((-9.72 - BR, -8.32 - BR), (-14.93 - BR, -13.5 - BR)): X.relief(ends, Polygon([(x0, GROUND), (x1, GROUND), (x1, rise(x1)), (x0, rise(x0))]), 0, -.5)
