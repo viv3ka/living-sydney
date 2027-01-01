@@ -359,8 +359,8 @@ def wing(south=A0, name='Behan'):
         for z in rows: window(X, 0, *z, .52, 2, .17)
         tones = (ends, ends, k.c('#a59273'), k.c('#968264')); under = lambda z: 5.56 * (RIDGE - .3 - z) / (RIDGE - EAVE)
         if rough: masonry(X, l + .34, r - .34, 40.95, 53.84, hs, tones=tones, size=.8, bond=False)
-        else: masonry(X, l, r, 40.95, 53.84, tones=tones, proud=(.016,), h=.5, size=.95, bond=False)                   # big smooth blocks
-        masonry(X, l, r, 53.84, 59.5, [(-.36, .36, 57.28, 58.86)], tones=tones, proud=(.02, .032) if rough else (.016,), h=.33 if rough else .5, size=.8 if rough else .95, inside=under, bond=False)
+        else: masonry(X, l, r, 40.95, 53.84, tones=tones, proud=(.016,), h=.5, size=1.3, bond=False)                   # big smooth blocks
+        masonry(X, l, r, 53.84, 59.5, [(-.36, .36, 57.28, 58.86)], tones=tones, proud=(.02, .032) if rough else (.016,), h=.33 if rough else .5, size=.8 if rough else 1.3, inside=under, bond=False)
         sl = (RIDGE - EAVE) / 5.56; top = lambda x: RIDGE - .06 - abs(x) * sl; att = rect(-.24, 57.4, .24, 58.75)
         X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.35, 57.28, .35, 58.86)), 0, -.3); X.relief(dress if rough else ends, rect(-.35, 57.28, .35, 58.86).difference(att), .05 if rough else .02, -.29); X.box(k.gl, -.24, .24, 57.4, 58.75, -.29, -.15)
         for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(pink, min(x, x - s * .55), max(x, x - s * .55), 53.0, 53.72, -.1, .05)
