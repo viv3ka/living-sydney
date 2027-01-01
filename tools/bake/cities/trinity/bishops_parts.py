@@ -115,28 +115,21 @@ class Face:
 
 
 # ---- outlines
-def blocks(g):
-    """A wall as plain blocks wherever it runs clear of its openings, right across it first and then up and down between them; and what is left round these."""
-    u0, z0, u1, z1 = g.bounds; shut = [c.bounds for c in parts(rect(u0, z0, u1, z1).difference(g))]; out = []
+def blocks(g, m=.08):
+    """A wall as plain blocks wherever it runs clear of its openings, up and down between them first and then across; and what is left round these. Every
+    seam along a course has the same corners above it and below, m clear of any opening: the bake rounds corners, and a seam whose two sides were
+    rounded at different places showed in the app as a dotted line."""
+    u0, z0, u1, z1 = g.bounds; shut = [c.bounds for c in parts(rect(u0, z0, u1, z1).difference(g))]
     if not shut: return [g]
     def gaps(a, b, spans):
-        for p, r in sorted(spans):
-            if p > a: yield a, p, True
-            if r > a: yield a if p < a else p, r, False; a = r
-        if b > a: yield a, b, True
-    rows = []
-    for a, b, free in gaps(z0, z1, [(q[1], q[3]) for q in shut]):                    # rows too low to keep go with the openings next to them
-        free = free and b - a > .85
-        if rows and not free and not rows[-1][2]: rows[-1][1] = b
-        else: rows.append([a, b, free])
-    for a, b, free in rows:
-        if free: out.append(rect(u0, a, u1, b)); continue
-        cols = []
-        for c, d, f in gaps(u0, u1, [(q[0], q[2]) for q in shut if q[1] < b and q[3] > a]):
-            f = f and d - c > .85 and b - a > .85
-            if cols and not f and not cols[-1][2]: cols[-1][1] = d
-            else: cols.append([c, d, f])
-        out += [rect(c, a, d, b) if f else g.intersection(rect(c, a, d, b)) for c, d, f in cols]
+        out = []; e = a
+        for p, r in sorted((max(a, p - m), min(b, r + m)) for p, r in spans):
+            if p - e > .85: out += [(a, e, False)] * (e > a) + [(e, p, True)]; a = p
+            e = max(e, r)
+        return out + [(a, b, False)] if b - e <= .85 else out + [(a, e, False)] * (e > a) + [(e, b, True)]
+    rows = gaps(z0, z1, [(q[1], q[3]) for q in shut]); out = []
+    for a, b, free in gaps(u0, u1, [(q[0], q[2]) for q in shut]):
+        out += [rect(a, z0, b, z1)] if free else [rect(a, c, b, d) if f else g.intersection(rect(a, c, b, d)) for c, d, f in rows]
     return out
 def lifts(g, h=50 / 64, w=6.2):
     """A wall cut into lifts under 0.8 m high and 6.4 m long."""

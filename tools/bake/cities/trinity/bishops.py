@@ -52,7 +52,7 @@ from cities.melbourne_forum import loft
 from cities.trinity.kit import Kit
 from cities.trinity.bishops_parts import Face, Dress, slab, arch, foil, diamond, span, shield, rays, BACK, GLASS
 
-TOP, PLOT, MOST = 63.35, (43.0, 61.7, 29.1, 68.1), 79000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 63.35, (43.0, 61.7, 29.1, 68.1), 82000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 G, EAVE = 41.8, 51.4                                             # below the ground; the walls' tops
 
 # the walls, from the survey: each corner (b, a), anticlockwise from the south wing's south-west corner
