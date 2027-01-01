@@ -79,8 +79,8 @@ def north(s, d=0.0): return (C3[0] + _f[0] * s + _m[0] * d, C3[1] + _f[1] * s + 
 
 
 def ryall():
-    k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.c('#6b5a5a', 0), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
-    SOFF = k.c('#35302d'); CAP = k.c('#b4b8b8'); CLAD = k.c('#443f41', 0); GL, SILL, STONE, WOOD, CEIL, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#a88d6e', .1), k.c('#d09a55'), k.c('#dd8f4c', .1), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
+    k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.c('#635758', 0), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
+    SOFF = k.c('#35302d'); CAP = k.c('#b4b8b8'); CLAD = k.c('#443f41', 0); GL, SILL, STONE, WOOD, CEIL, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#a4907a', 0), k.c('#d09a55'), k.c('#dd8f4c', .1), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
 
     # ---- the parts of a face, on a wall W between u0 and u1; every storey line in `at` carries a transom
     def face(p, q): L = math.dist(p, q); return F.wall(*p, math.degrees(math.atan2((q[1] - p[1]) / L, -(q[0] - p[0]) / L))), L
