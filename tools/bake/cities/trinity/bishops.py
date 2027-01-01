@@ -8,7 +8,7 @@ and east, a hipped wing with two stone-capped chimneys, and a long plain back to
 Most of its windows have straight-sided heads, like a tent: two legs of red brick at 45 degrees, a cream stone set on its corner where they meet, a smaller
 one over it, a course of headers outside and a stone at each foot. The rest are pointed arches of red brick about a stone key. cities/trinity/
 bishops_parts.py draws both, in walls with real reveals. The pale bands are cream brick, as their joints show in the college's photograph; the heads' stones,
-sills, strings, copings, porch and chimney caps are stone, and the base is bluestone.
+sills, strings, copings, porch and chimney caps are stone, and the base is bluestone. The walls are in English bond with pale joints, the wing of 1957 in stretchers only; the app draws both.
 
 Sources
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0): every wall's plane, to about 0.1 m; the roofs, whose ridges, hips and valleys are drawn through its
@@ -42,7 +42,7 @@ windows are lit is a guess.
 The creeper is as the college's photograph has it, its leaves one rough face; on the octagon and along the south front its edge is partly behind bushes.
 The north end is plain because nothing shows an opening in it: Clarke's cloister roof stands against it up to 47.6 and the bridge of 1969-70 meets it, and
 what is left above is one even colour in the point cloud.
-Left out: the brickwork's courses, the curved corners of the sashes, the leaves on the porch column's capital, the tablet's words, which no
+Left out: the curved corners of the sashes, the leaves on the porch column's capital, the tablet's words, which no
 photograph shows clearly enough to read, the joints of the stone dressings, the bell, the floodlight, aerial and signs.
 """
 import math
@@ -127,7 +127,7 @@ def bishops(year=2027):
     for i in range(4):                                                                         # its arch: dark bricks with a red one here and there
         for e in (-1, 1): t = math.radians(10 + 21 * i + 5 * e); g.lay(red, ring.intersection(Polygon([(c, 45.1), (c + e * 3 * math.cos(t), 45.1 + 3 * math.sin(t) * 1.3), (c + e * 3 * math.cos(t + .05), 45.1 + 3 * math.sin(t + .05) * 1.3)])), 2)
     X.relief(cream, Polygon([(c - .15, 47.2), (c - .22, 46.95), (c - .1, 46.6), (c + .1, 46.6), (c + .22, 46.95), (c + .15, 47.2)]), .1, -.1); g.done(brick)
-    inner = lambda q: arch(c, 42.0, 45.15, .97 - q, 1.5 - 1.1 * q, .15, 8); slab(X, buff, inner(0).difference(inner(.1)), -.12, -BACK); slab(X, cream, inner(.1).difference(inner(.24)), -.2, -BACK - .06)
+    inner = lambda q: arch(c, 42.0, 45.15, .97 - q, 1.5 - 1.1 * q, .15, 8); slab(X, s.pale, inner(0).difference(inner(.1)), -.12, -BACK); slab(X, cream, inner(.1).difference(inner(.24)), -.2, -BACK - .06)
     gloom, dim = k.c('#3b2b27'), k.c('#6d6049')                                                 # what the porch's own shade leaves of brick and stone
     # inside the porch: its floor, its dark walls with their cream bands, and the inner door
     F.block(blue, (46.4, 49.1, 33.6, 37.5), G, 42.98); F.block(gloom, (48.75, 49.3, 33.6, 37.6), 42.9, 47.3); F.block(gloom, (46.3, 49.0, 37.18, 37.6), 42.9, 47.3); F.block(k.dark, (46.5, 48.8, 33.7, 37.3), 46.95, 47.3)
@@ -219,7 +219,7 @@ def bishops(year=2027):
     for W2, u, lo2 in ((south(A0), 44.78, (B0, 45.2)), (north(A1), -44.78, (-45.2, -B0))):
         f = face(W2, *lo2, 51.3, ends=((1, 0) if u > 0 else (0, 1))); s.peak(f, u, .25, 48.2, 50.1); s.peak(f, u, .25, 43.75, 46.08); f.done(brick)
     for W2, u0, u1 in ((west(B0), -A1 - .14, bc - 1.22), (west(B0), bc + 1.22, -A0 + .14), (south(A0), B0 + .005, 45.2), (north(A1), -45.2, -B0 - .005)):
-        for z0, z1, d in ((51.16, 51.24, .05), (51.24, 51.34, .1), (51.34, 51.42, .07), (51.42, 51.56, .15)): W2.box(buff if d != .07 else worn, u0, u1, z0, z1, -.1, d)
+        for z0, z1, d in ((51.16, 51.24, .05), (51.24, 51.34, .1), (51.34, 51.42, .07), (51.42, 51.56, .15)): W2.box(s.pale if d != .07 else worn, u0, u1, z0, z1, -.1, d)
     for e in (-1, 1):                                                                         # where the cornice stops against the small gable: a stone cut into three teeth
         X = west(B0).moved(u=bc + e * 1.42); X.box(cream, -.21, .21, 51.36, 51.56, -.05, .2); [X.relief(cream, Polygon([(u - .068, 51.37), (u, 51.14), (u + .068, 51.37)]), .2, -.02) for u in (-.14, 0, .14)]; [X.relief(k.dark, foil(u, 51.43, .03, 3), .215, .19) for u in (-.14, 0, .14)]
     F.block(brick, (B0 + .3, 45.5, A0 + .3, A1 - .3), G, 51.5); [s.hull(s.tin, [(b, 41.0 + e * a, z) for b, a, z in ((B0 - .2, 2.75, 51.56), (45.24, 2.75, 51.56), (B0 - .2, 1.18, 51.56), (45.24, 0, 51.56), (45.24, 1.75, 52.86), (45.24, 0, 52.86))]) for e in (-1, 1)]
@@ -259,10 +259,10 @@ def bishops(year=2027):
     def old3(f, us):
         for u in us: [s.peak(f, u, .33, z0, sp, .2, .08) for z0, sp in ((48.2, 50.14), (43.9, 45.98))]; [f.lay(cream, span(u + e * .33, u + e * .64, 45.61, 45.94), 4) for e in (-1, 1)]
     if now:
-        new = k.c('#8c6250'); f = face(west(47.06), -67.36, -63.8, 51.1, low=False); f.laid = []
+        new = s.laid('#8c6250', 'BRICK'); f = face(west(47.06), -67.36, -63.8, 51.1, low=False); f.laid = []
         for z0, z1, bar in ((48.0, 50.1, 48.95), (43.8, 46.2, 45.0)):
             o = rect(-66.07, z0, -65.32, z1); f.cut(o); s.glaze(f, o, -65.695, .375, z0, z1, rail=False); f.W.box(s.timber, -66.07, -65.32, bar - .03, bar + .03, -GLASS, -GLASS + .07); f.W.box(new, -66.13, -65.26, z0 - .09, z0, -.1, .05)
-        f.W.box(buff, -66.07, -65.32, 44.9, 45.1, -GLASS - .02, -GLASS + .09); [f.W.box(buff, u - .11, u + .11, 47.1, 47.25, -.05, .02) for u in (-66.45, -65.7)]; f.done(new)
+        f.W.box(s.pale, -66.07, -65.32, 44.9, 45.1, -GLASS - .02, -GLASS + .09); [f.W.box(s.pale, u - .11, u + .11, 47.1, 47.25, -.05, .02) for u in (-66.45, -65.7)]; f.done(new)
         f = face(south(63.8), 47.06, 49.9, 51.1, ends=(1, 0), low=False); f.laid = []
         for z in (49.5, 45.6): o = rect(48.1, z, 48.6, z + .6); f.cut(o); s.glaze(f, o, 48.35, .25, z, z + .6, rail=False)
         f.done(new); k.turned(s.pipe, 47.35, 63.72, [(.05, G), (.05, 51.1)], 6)
@@ -280,9 +280,9 @@ def bishops(year=2027):
     for a in rows:
         s.peak(f, a, .4, 48.2, 49.86, .19, 0, small=False, splay=False)
         if a > 41: s.peak(f, a, .4, 43.72, 45.76, .19, 0, small=False, splay=False)
-    f.done(brick); W.box(brick, 36.1, 67.7, 51.14, 51.28, -.1, .06); W.box(brick, 36.1, 67.7, 51.28, 51.42, -.1, .12)
+    f.done(brick); W.box(s.corbel, 36.1, 67.7, 51.14, 51.28, -.1, .06); W.box(s.corbel, 36.1, 67.7, 51.28, 51.42, -.1, .12)
     for a in (58.55, 42.4):
-        F.block(brick, (58.6, 58.92, a - .66, a + .66), 46.84, 49.66); F.block(brick, (58.6, 58.92, a - .56, a + .56), 49.6, 52.0); W.box(cream, a - .72, a + .72, 46.76, 46.86, -.1, .32); W.box(buff, a - .66, a + .66, 46.62, 46.77, -.1, .25); W.box(buff, a - .6, a + .6, 46.52, 46.63, -.1, .16)
+        F.block(brick, (58.6, 58.92, a - .66, a + .66), 46.84, 49.66); F.block(brick, (58.6, 58.92, a - .56, a + .56), 49.6, 52.0); W.box(cream, a - .72, a + .72, 46.76, 46.86, -.1, .32); W.box(s.pale, a - .66, a + .66, 46.62, 46.77, -.1, .25); W.box(s.pale, a - .6, a + .6, 46.52, 46.63, -.1, .16)
         for e in (-1, 1): W.relief(cream, Polygon([(a + e * .54, 49.64), (a + e * .7, 49.64), (a + e * .54, 49.9)]), .27, -.05)
     f = face(east(60.61), 48.57, 53.08, 49.75, low=False); f.laid = []; [s.peak(f, a, .36, 47.1, 48.6, .19, 0, small=False, splay=False) for a in (49.9, 51.75)]; [s.peak(f, a, .36, 43.75, 45.5, .19, 0, small=False, splay=False) for a in (49.9, 51.75)]; f.done(brick); F.block(brick, (58.9, 60.3, 48.9, 52.75), G, 49.7)
     for W, e in ((south(48.57), 1), (north(53.08), -1)):                                       # its ends, under a raking coping

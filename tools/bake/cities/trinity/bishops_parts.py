@@ -174,8 +174,10 @@ class Dress:
     def __init__(s, k, white=False, dark=True):
         """white: its sashes pale, as they were until the 1950s at least. dark: its louvres dark already."""
         c = k.c; s.k = k; s.stone = stone = lambda h: k.p(muted(h), getattr(painted, 'DRESSED', DARK))           # dressed stone left to the weather, where the bake has a paint for it
+        s.laid = laid = lambda h, bond: k.p(muted(h), getattr(painted, bond, DARK))                       # brick, its courses drawn by the app where the bake has the paint
+        s.corbel, s.pale = c('#755646'), c('#ccb388')                                                     # the same two bricks in narrow mouldings, which show no bond
         s.lap, s.cement, s.blank = c('#9a8e76'), c('#5b5c60'), c('#d8c7a1')                              # of those colours but not stone: a metal roof's laps, a rebuilt chimney's slab, a boarded opening
-        s.rose, s.flashing = c('#9d5b48'), c('#c3c9cc'); s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), stone('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = stone('#9a8e76'), c('#a9aeb0'), stone('#5b5c60'), c('#61626e'), c('#77706a')
+        s.rose, s.flashing = c('#9d5b48'), c('#c3c9cc'); s.brick, s.red, s.black, s.cream, s.buff, s.header = laid('#755646', 'ENGLISHBRICK'), c('#ae6a54'), c('#433733'), stone('#d8c7a1'), laid('#ccb388', 'BRICK'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = stone('#9a8e76'), c('#a9aeb0'), stone('#5b5c60'), c('#61626e'), c('#77706a')
         s.tin, s.door, s.pipe, s.leaf = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46'), c('#56663a'); s.timber = c('#d2cdbd') if white else s.door; s.slat = s.door if dark else s.timber
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
@@ -287,8 +289,8 @@ class Dress:
     def flue(s, b, a, hb, ha, z0, string, top, n=(2, 0)):
         """A chimney whose head was rebuilt: brick corbels like teeth under a thin slab. n: how many sunk panels on its long and its short faces."""
         F, k = s.k.F, s.k; q = (b - hb, b + hb, a - ha, a + ha); F.block(s.brick, q, z0, top - .1); F.block(s.worn, q, string, string + .09, .09); F.frustum(s.worn, tuple(x + e * .07 for x, e in zip(q, (-1, 1, -1, 1))), q, string + .08, string + .34)
-        F.block(s.brick, q, top - .52, top - .42, .08); F.block(s.brick, q, top - .17, top - .07, .14); F.block(s.cement, q, top - .07, top, .2)
+        F.block(s.corbel, q, top - .52, top - .42, .08); F.block(s.corbel, q, top - .17, top - .07, .14); F.block(s.cement, q, top - .07, top, .2)
         for sd, W, half in F.faces(q):
-            m = max(2, round(2 * half / .27)); p = 2 * half / m; k.row(W, [-half + (i + .5) * p for i in range(m)], lambda X: X.box(s.brick, -.07, .07, top - .43, top - .16, -.02, .13))
+            m = max(2, round(2 * half / .27)); p = 2 * half / m; k.row(W, [-half + (i + .5) * p for i in range(m)], lambda X: X.box(s.corbel, -.07, .07, top - .43, top - .16, -.02, .13))
             j = n[0] if (half > min(hb, ha) + .01) else n[1]
             for i in range(j): u = (i - (j - 1) / 2) * 2 * half / (j + .25); X = k.at(W, u); X.relief(s.cream, rect(-.16, top - .95, .16, top - .6).difference(rect(-.08, top - 2, .08, top - .78)), .05, -.02); X.box(k.dark, -.08, .08, string + .5, top - .78, -.02, .03)
