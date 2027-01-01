@@ -116,7 +116,7 @@ class Chapel(Kit):
         s.row(W, [e * (.228 + .456 * i) for e in (-1, 1) for i in range(4)], lambda X: post(X, s.stone, 0, [(.13, 55.1), (.13, 55.19), (.085, 55.25), (.075, 55.3), (.07, 55.64), (.1, 55.67), (.09, 55.7), (.155, 55.79), (.155, 55.86)]))
         for z, d, h in ((0, .16, .13), (-.14, .07, .15)):                                                                                   # the coping, with a moulding under it
             W.relief(s.stone, Polygon([(-3.14, 54.45 + z), (0, 58.19 + z), (3.14, 54.45 + z), (3.14, 54.45 + z + h * 1.5), (0, 58.19 + z + h * 1.5), (-3.14, 54.45 + z + h * 1.5)]), d, -.8)
-        W.relief(s.brick, Polygon([(-3.2, 54.2), (3.2, 54.2), (0, 58.02)]), -.55, -.76); W.relief(s.tiles, Polygon([(-3.4, 53.5), (3.4, 53.5), (3.4, 53.66), (0, 57.76), (-3.4, 53.66)]), -.74, -1.3); s.F.block(s.clay, (-18.1, -17.5, C - .1, C + .1), 57.66, 57.83)          # and the roof runs on to the back of it
+        W.relief(s.brick, Polygon([(-3.2, 54.2), (3.2, 54.2), (0, 58.02)]), -.55, -.76); W.relief(s.tiles, Polygon([(-3.4, 53.4), (0, 57.5), (3.4, 53.4), (3.4, 53.66), (0, 57.76), (-3.4, 53.66)]), -.74, -1.3); s.F.block(s.clay, (-18.1, -17.5, C - .1, C + .1), 57.66, 57.83)          # and the roof runs on to the back of it
         for e in (-1, 1): s.F.wall(FRONT, C - e * 4.115, 270 + e * 45).moved(d=1.255).box(s.stone, *sorted((e * .12, e * -.3)), 54.45, 54.95, -.1, .05)
         # under the orders the jambs run on, one plane with the turrets' faces, to the foot of the window
         for e in (-1, 1):
