@@ -20,7 +20,7 @@ export class Years {
   /** the year the whole city is shown in, null for today */ year: number | null = null;
   /** the landmark with its own slider out, and its year */ site: number | null = null; siteYear = 0;
   private on = false; private ways = new WeakMap<THREE.BufferGeometry, 1>(); private marks = new Map<string, Marks>(); private flying = 0; private made: (THREE.Mesh | null)[] = []; private seen = '';
-  private constructor(private en: Engine, readonly index: Index) { index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); en.city.isUp = (key, row) => this.standing(key, row); en.onFrame.push(() => this.frame()); }
+  private constructor(private en: Engine, readonly index: Index) { index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); en.city.isUp = (key, row) => this.standing(key, row); en.city.staged = (b) => index.sites.some((s, k) => ERA_U.uSiteYear.value[k] >= 0 && s.x > b[0] && s.x < b[2] && s.z > b[1] && s.z < b[3] && b[2] - b[0] > s.r); en.onFrame.push(() => this.frame()); }
   static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); return new Years(en, await r.json()); }
   /** What moves belongs to today, and is put away while the city or a landmark is shown in an earlier year. */
   get past(): boolean { const y = this.site !== null ? this.siteYear : this.year; return y !== null && y < new Date().getFullYear(); }
@@ -46,6 +46,7 @@ export class Years {
       g.setAttribute('pos4', new THREE.BufferAttribute(new Int16Array(b, o, n * 4), 4, true)); o += n * 8; g.setAttribute('attr', new THREE.BufferAttribute(new Uint8Array(b, o, n * 4), 4, true)); o += n * 4;
       g.setAttribute('era', new THREE.BufferAttribute(new Uint8Array(b, o, n * 4), 4, true)); o += n * 4; g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o, m), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30 / SC, 0), (s.r + 80) / SC);
       const o3 = new THREE.Mesh(g, this.en.city.buildingMaterials()[0]); o3.position.set(s.x, 0, s.z); o3.scale.setScalar(SC); o3.renderOrder = 7; o3.matrixAutoUpdate = false; o3.updateMatrix(); o3.visible = false;
+      o3.userData.sink = this.en.city.sinkD; o3.userData.land = true;     // its own shader sinks it when another building is looked at by itself (focus.ts)
       this.en.scene.add(o3); this.en.casters.push(o3); this.made[k] = o3; this.apply();
     } catch (e) { console.warn('stages:', e); setTimeout(() => { this.making.delete(k); if (this.on) this.apply(); }, 8000); }
   }

@@ -4,17 +4,19 @@ import { SEL_FRAG, maskMaterial } from './select.ts';
 import { GLASS_FRAG } from './glass.ts';
 import { TALL_VERT } from './tall.ts';
 import { ERA_HEAD, ERA_U, ERA_VERT, SPAN_FRAG } from './era.ts';
+import { KEPT_FRAG, SINK, SINK_VERT, SUNK } from './focus.ts';
 
-const VERT = COMMON_VERT + ERA_HEAD + /* glsl */ `
+const VERT = COMMON_VERT + ERA_HEAD + SINK_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
   if(uFine>.5&&vA.w>14.5&&vA.w<21.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   ${ERA_VERT}
-  vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w;
+  vec4 w=modelMatrix*vec4(p,1.); vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} ${SINK} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
 #ifdef ERA
   if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);
 #endif
+  ${SUNK}
 }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
@@ -173,6 +175,17 @@ export const farDepthMaterial = new THREE.ShaderMaterial({
   uniforms: { ...ERA_U, uMaskLo: { value: 0 } }, vertexShader: ERA_HEAD + '\n#ifdef ERA\nattribute vec4 attr;\n#endif\nattribute vec4 pos4; varying vec2 vL; void main(){ vL=pos4.xz*2047.9375; vec3 p=pos4.xyz;' + DEPTH_ERA + 'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);' + DEPTH_GONE + '}',
   fragmentShader: 'varying vec2 vL; uniform float uMaskLo;\n' + FAR_MASK + 'void main(){ if(farMasked(vL,uMaskLo)) discard; }', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+
+/** The same two while a building is looked at by itself (focus.ts): what has sunk casts no shadow. */
+export const sinkDepth = (far: boolean) => new THREE.ShaderMaterial({
+  uniforms: { ...U, ...ERA_U, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: far ? farDepthMaterial.fragmentShader : 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+  polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+/** A bridge's, while only the land is kept: the one looked at still casts its own. */
+export const keptDepth = new THREE.ShaderMaterial({
+  uniforms: { ...U, ...ERA_U }, vertexShader: 'attribute vec4 pos4; varying vec2 vK; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vK=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader: 'precision highp float; varying vec2 vK;\n' + SPAN_FRAG + KEPT_FRAG + 'void main(){ if(!kept(vK)) discard;\n#ifdef ERA\n if(noSpan(vK)) discard;\n#endif\n}', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
 
 /** The selected building alone, for the selection mask (select.ts): what of the tile lies in its box and, where they are

@@ -293,7 +293,7 @@ export class Pools {
       const rock = yield* this.grid(N, (i, j) => { const [x, z] = P(i, j); return [x, h[j * N + i], z]; }, (o) => m[o] < 0.7 && h[o] > -2.6 && f[o] > s.pad - 1.2, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: VERT, fragmentShader: REEF, side: THREE.DoubleSide }), at, size); rock.renderOrder = 6; this.en.casters.push(rock);
       const surf = yield* this.grid(SHEET, (i, j) => [x0 + ((i + 0.5) / SHEET) * size, 0, z0 + ((j + 0.5) / SHEET) * size], () => true, new THREE.ShaderMaterial({ uniforms: { ...U, ...padUniforms, ...own() }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false }), at, size); surf.renderOrder = 10; all.push(rock, surf);
     }
-    this.en.scene.add(...all); s.built = { water, solid, all, field, box: new THREE.Vector4(x0, z0, size, s.pad), slot: 0 };
+    for (const o of all) o.userData.land = true; this.en.scene.add(...all); s.built = { water, solid, all, field, box: new THREE.Vector4(x0, z0, size, s.pad), slot: 0 };
   }
 
   /** The rock round an ocean bath. To seaward it lies mostly under the lowest tide, ledges and boulders standing out of it, and
