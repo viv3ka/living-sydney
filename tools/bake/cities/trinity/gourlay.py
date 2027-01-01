@@ -61,7 +61,7 @@ tone, they streaked a front the photographs show as one even plane), brick cours
 Gourlay has had one outside state. Before it the corner was open ground (the Board of Works' plan of 1897, no. 1168, and an aerial of 1923), and then, by
 the college's word, a stockpile of firewood, of which no picture on this plot is known: gourlay_past.py says why it is not drawn.
 """
-from shapely.geometry import Polygon, box as rect
+from shapely.geometry import Point, Polygon, box as rect
 from cities.painted import CLEAR, LAMPLIT, WASH
 from cities.classical import Frame
 from cities.trinity.kit import AXIS, LAT, LON, Kit
@@ -120,9 +120,20 @@ def gourlay():
         F.block(n, (-22.93, -7.6, 74.2, N - IN), z0, z1); F.block(n, (U0 + IN, -22.93, 76.8, N - IN), z0, z1); F.block(s, (-22.93, E - IN, S + IN, 74.2), z0, z1); F.block(s, (-7.6, E - IN, 74.2, 79.3), z0, z1)
     for q, m in (((-28.9, -7.6, 74.8, N - IN), north), ((W0 + 1.1, -28.9, NS + .2, N - IN), north), ((-28.9, E - IN, S + IN, 74.8), south), ((W1 + .8, -28.9, S + IN, SS - .3), south), ((-7.6, E - IN, 74.8, 79.3), south), ((W0 + .6, W0 + 1.1, NS + .2, N - IN), conc), ((W1 + IN, W1 + .8, S + IN, SS - .2), conc)): F.block(m, q, 45.95, 52.2)
     F.block(attic, (-28.2, -7.4, 74.2, 79.0), 52.1, 55.3); F.block(south, (U0 + .25, E - IN, S + IN, 74.2), 52.1, 55.3)
-    def storeys(face, *cuts):
-        """A front in plain boxes, parted level with the sills and heads of its windows: whole it would be one pierced sheet, which the map melts into shards at a distance."""
-        b0, z0, b1, z1 = face.bounds; z = [z0, *cuts, z1]; return [face.intersection(rect(b0, lo, b1, hi)).simplify(.001) for lo, hi in zip(z, z[1:])]
+    def plates(X, face, paints, back, slabs=()):
+        """A front of square-cornered outline in plain boxes, parted only on upright lines through the corners of its openings: as one pierced sheet the map melts it into shards at a distance. Two boxes so parted
+        have the same corners in plan, which the bake's grid rounds alike, so they meet without a seam; parted on a level they would not. slabs: (outline, which paint), parts of the front in another tone."""
+        def parted(shape, us): return [q.bounds for lo, hi in zip(us, us[1:]) for q in getattr(shape.intersection(rect(lo, 0, hi, 99)), 'geoms', [shape.intersection(rect(lo, 0, hi, 99))]) if q.area > .001]
+        us = sorted({round(u, 4) for r in (face.exterior, *face.interiors) for u, _ in r.coords}); got = []
+        for q in parted(face, us):
+            for m in got:
+                if abs(m[2] - q[0]) < .001 and abs(m[1] - q[1]) < .001 and abs(m[3] - q[3]) < .001: m[2] = q[2]; break
+            else: got.append(list(q))
+        def on(m, e, lo, hi): return [lo] + sorted({round(v, 4) for g, _ in slabs if g.intersection(rect(*m)).area > .1 for v in (g.bounds[e], g.bounds[e + 2]) if lo + .12 < v < hi - .12}) + [hi]
+        for m in got:
+            u, w = on(m, 0, m[0], m[2]), on(m, 1, m[1], m[3])
+            for u0, u1 in zip(u, u[1:]):
+                for w0, w1 in zip(w, w[1:]): X.box(paints[next((i for g, i in slabs if g.contains(Point((u0 + u1) / 2, (w0 + w1) / 2))), 0)], u0, u1, w0, w1, back, 0)
 
     def window(X, w0, w1, lights):
         """A window on X from u = 0 to the right, filling its opening from sill to concrete: the glass, and a frame with a bar between each two lights."""
@@ -140,16 +151,8 @@ def gourlay():
         for u, n in lights:
             wall = wall.difference(rect(u, w0, u + n, w1)); Y = k.at(X, u); lit_pane(Y, .03, n - .03, w0 + .03, w1 - .03, SET - .05, cellar)
             Y.relief(frame, rect(0, w0, n, w1).difference(rect(.06, w0 + .06, n - .06, w1 - .06)), -.08, BACK)
-        X.relief(brick, wall, 0, BACK)
+        plates(X, wall, [brick], BACK)
     def lit_pane(X, u0, u1, w0, w1, d, colour): X.box(colour, u0 - .02, u1 + .02, w0 - .02, w1 + .02, d - .12, d - .08); X.box(glass, u0, u1, w0, w1, d - .03, d)          # clear glass with a lit room close behind
-    def laid(X, face, slabs, paints, back, cuts):
-        """A wall of large flush slabs: slabs are (outline, which paint), each cut to the face. They share one plane, so a joint is only a change of tone; the same wall stands just behind, for the hairlines."""
-        rest = face
-        for i, m in enumerate(paints[1:], 1):
-            for q, j in slabs:
-                if j == i: part = q.intersection(face); rest = rest.difference(part); X.relief(m, part, 0, -.05)
-        for q in storeys(rest.buffer(-.002, join_style='mitre'), *cuts): X.relief(paints[0], q, 0, -.05)
-        for q in storeys(face, *cuts): X.relief(paints[0], q, -.03, back)
     def downpipe(X, z1, h, t, d): X.box(pipe, -.05, .05, 41.5, z1, .03, .13); X.box(pipe, -h, h, z1, z1 + t, .0, d)
 
     # ---- the north front: stone in one plane from the base to the parapet, three bands of brick and glass, and over each a hood that goes into the wall
@@ -158,11 +161,10 @@ def gourlay():
     for i, row in enumerate(((WIDE, NARROW, NARROW, WIDE), (NARROW, WIDE, NARROW, WIDE, NARROW), (WIDE, NARROW, WIDE, WIDE, NARROW))):
         at = [(26.63 - 4.57 * (j + (i == 0)), q) for j, q in enumerate(row)]; u0, u1 = at[-1][0], at[0][0] + 3.07
         face = face.difference(rect(u0, SILL[i], u1, T[i] + .14 if i else LIP)); bays(X, u0, u1, SILL[i], T[i], at); lit_face(k, conc, soffit, (-u1, -u0, N + SET, N + .45), T[i], T[i] + .14, 'down', .05); X.box(conc, u0, u1, T[i], T[i] + .14, BACK, SET)
-    for q in storeys(face, SILL[0], LIP, SILL[1], T[1] + .14, SILL[2], T[2] + .14): X.relief(stone, q, 0, BACK)
-    base(X, e, -U0 - .3, [(21.73, 3.14), (17.07, 3.0), (13.0, 2.53), (9.47, 1.86)], 42.36, 42.72)
+    plates(X, face, [stone], BACK); base(X, e, -U0 - .3, [(21.73, 3.14), (17.07, 3.0), (13.0, 2.53), (9.47, 1.86)], 42.36, 42.72)
     F.plan(stone, [(W0, N), (W0 + .3, N), (W0 + .3, N - .3)], LIP, 53.0)                                                    # the stone and the concrete of the west end meet on the corner itself
     for u in (16.72, 25.87): X.box(pipe, u - .05, u + .05, 41.5, T[2], .31, .41); X.box(silver, u - .45, u + .45, T[2] + .14, T[2] + .2, .33, .41)
-    X = F.wall(-7.3, 0, 'E'); X.box(stone, 79.4, N + BACK, BRICK, 53.0, -.3, 0); X.relief(stone, Polygon([(79.4, 53.0), (80.65, 53.0), (80.35, 53.5), (79.4, 53.5)]), 0, -.3); X.box(brick, 79.4, N + BACK, 41, BRICK, -.3, 0)
+    X = F.wall(-7.3, 0, 'E'); X.box(stone, 79.4, 80.35, BRICK, 53.5, -.3, 0); X.relief(stone, Polygon([(80.35, BRICK), (80.65, BRICK), (80.65, 53.0), (80.35, 53.5)]), 0, -.3); X.box(stone, 80.65, N + BACK, BRICK, 53.0, -.3, 0); X.box(brick, 79.4, N + BACK, 41, BRICK, -.3, 0)
 
     # ---- the south front: brown render and smooth concrete in one plane, the concrete a frame: the west slab's edge, the band under the first floor, the coping
     X = F.wall(0, S, 'S'); R = -9.74; T = (45.69, 48.67, 51.68, 54.76); O = (-22.2, -29.66, -29.66, -24.86); P = (-29.66, -22.2, -17.53, -12.86)
@@ -177,7 +179,7 @@ def gourlay():
         if i: X.box(conc, O[i], R, T[i], T[i] + .21, BACK, 0); face = face.difference(rect(O[i], T[i], R, T[i] + .21))
     tone = [(-31, -26.1, 51.9, 53.0, 1), (-24.75, -24.0, 51.9, 53.08, 1), (-26.1, -24.86, 54.9, 55.7, 1), (-24.86, -23.0, 54.9, 55.7, 3), (-31, -25.35, 48.8, 50.1, 1), (-25.35, -24.0, 48.8, 50.1, 2), (-22.7, -21.35, 48.8, 50.1, 2),
             (-17.9, -16.6, 48.8, 50.1, 1), (-13.0, R, 48.8, 50.1, 2), (-25.8, -23.2, 45.8, 47.1, 3), (-23.2, -21.25, 45.8, 47.1, 2), (-21.25, -18.3, 45.8, 47.1, 3), (-14.75, R, 45.8, 47.1, 2), (R, E, 41, 60, 1)]                      # the render's panels and their tones, as photograph 2864 has them
-    darker = c('#ad8e5c'); laid(X, face, [(rect(u0, z0, u1, z1), i) for u0, u1, z0, z1, i in tone], (render, darker, c('#a68857'), c('#b79664')), BACK, (SILL[0], 45.91, SILL[1], T[1] + .21, SILL[2], T[2] + .21, 52.98, SILL[3], T[3] + .21)); base(X, U0 + .3, E, [(-19.56, 2.4), (-15.56, 2.5), (-11.4, 1.9)], 42.25, 42.6)
+    darker = c('#ad8e5c'); plates(X, face, (render, darker, c('#a68857'), c('#b79664')), BACK, [(rect(u0, z0, u1, z1), i) for u0, u1, z0, z1, i in tone]); base(X, U0 + .3, E, [(-19.56, 2.4), (-15.56, 2.5), (-11.4, 1.9)], 42.25, 42.6)
     Y = X.moved(-20.655, turn=90); Y.relief(conc, Polygon([(-.34, 52.02), (1.33, 52.02), (1.33, 53.34), (1.15, 53.34), (1.15, 52.18), (-.34, 52.18)]), 2.295, -2.295)        # the balcony: floor and front one fold of concrete, out of the wall
     for u in (-22.9, -18.44): X.box(glass, u, u + .03, 52.25, 53.24, .12, 1.15); X.box(silver, u - .01, u + .04, 53.24, 53.28, -.2, 1.15); X.box(silver, u - .01, u + .04, 52.18, 53.24, .1, .14)
     downpipe(X.moved(-25.8), 52.0, .41, .27, .32); downpipe(X.moved(-18.27), 55.05, .17, .24, .24); downpipe(X.moved(-9.5), 55.05, .17, .24, .24)
@@ -210,6 +212,7 @@ def gourlay():
     for b, a in ((-28.3, 72.2), (-28.3, 79.2)): k.turned(lamp, b, a, [(.15, 45.58), (.17, 45.62), (.17, 45.7)], 12)         # the two round lamps
     X = F.wall(U0, 0, 'W'); X.relief(inner, rect(-N + .3, BRICK, -S + BACK, 45.95).difference(rect(-76.65, BRICK - 1, -69, 45.6)), 0, -.3); X.box(warmbrick, -N + .3, -S - .3, 41, BRICK, -.3, 0)
     for m, t, z0, z1 in ((inner, stone, BRICK, OFF), (warmbrick, brick, 41, BRICK)): F.plan(m, [(U0, N), (U0 + .3, N - .3), (U0, N - .3)], z0, z1); F.plan(t, [(U0, N), (U0 + .3, N), (U0 + .3, N - .3)], z0, z1)
+    F.block(stone, (U0 + .18, U0 + .32, N + BACK, N), OFF, LIP)                                                              # the corner over the base's west end, between the front and the beam
     F.plan(warmbrick, [(U0, S), (U0, S + .3), (U0 + .3, S + .3)], 41, BRICK); F.plan(brick, [(U0, S), (U0 + .3, S + .3), (U0 + .3, S)], 41, BRICK)
     X.box(silver, -76.65, -70.04, BRICK, BRICK + .06, BACK, .05); X.box(glass, -76.62, -70.06, BRICK + .05, 45.58, -.13, -.1); X.box(blue, -70.04, -S + BACK, BRICK, 45.6, BACK, 0)
     k.row(X, [-76.61, -75.5, -74.25, -73.45, -72.6, -71.7, -70.9, -70.08], lambda Y: Y.box(silver, -.04, .04, BRICK + .05, 45.6, -.15, .04))
