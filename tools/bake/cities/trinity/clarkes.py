@@ -305,5 +305,6 @@ def clarkes():
     X = k.at(NW, -63.15); X.relief(stone, toothed(stilted(0, 42.5, 45.75, 46.2, .66), 0, .74, [(43.5, 43.9), (44.4, 44.8)]).difference(stilted(0, 42, 45.5, 45.85, .44)), .08, -.1); X.relief(k.c('#6b4f3a'), stilted(0, 42.5, 45.5, 45.85, .45), .02, -.1); X.relief(k.red, stilted(0, 45.7, 45.75, 46.33, .77).difference(stilted(0, 42, 45.75, 46.19, .65)), .09, -.1)
     # ---- the flat-roofed link toward Gourlay and Behan
     F.block(wall, (CW, W0 + .1, S0 + .05, 80.72), G, 51.72); F.block(k.lead, (CW, W0 - .1, S0 + .05, 80.72), 51.95, 52.1, .06); F.wall(0, 80.72, 'N').box(stone, -W0 + .1, -CW, 51.5, 51.62, -.05, .1); F.block(wall, (CW, W0, S0 + .05, 80.72), 51.7, 51.96)
-    for W, u in ((F.wall(0, 80.72, 'N'), 1.45), (F.wall(0, S0 + .05, 'S'), -1.45)): X = k.at(W, u); X.box(stone, -1.35, 1.35, 50.05, 50.2, -.1, .14); X.relief(k.sash, rect(-1.25, 50.2, 1.25, 51.1).difference(unary_union([rect(-1.17 + .8 * i, 50.28, -.43 + .8 * i, 51.02) for i in range(3)])), .09, -.1); X.box(k.gl, -1.2, 1.2, 50.25, 51.05, -.1, .02)
+    X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, 50.05, 50.2, -.1, .14); X.relief(k.sash, rect(-1.25, 50.2, 1.25, 51.1).difference(unary_union([rect(-1.17 + .8 * i, 50.28, -.43 + .8 * i, 51.02) for i in range(3)])), .09, -.1); X.box(k.gl, -1.2, 1.2, 50.25, 51.05, -.1, .02)
+    W = F.wall(0, S0 - .29, 'S'); k.front(W, CW, W0, 47.4, 52.0, 'upper', (-1.85, .32)); k.row(W, (-1.85, .32), k.upper); W.box(stone, CW, W0 - .05, 51.5, 51.62, -.05, .1); k.merlons(W, CW, W0 - .1, 52.0, .86)
     return k.out("Clarke's")
