@@ -104,7 +104,7 @@ def gourlay():
     # what the building's own lamps light after dark: each is pale by day and this colour at night, so a lit face and an unlit one meet only on an arris
     glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
     ceiling, inner, beam, slotted, soffit, room, cellar = glow(.42), glow(.42, (1, .62, .25)), glow(.30), glow(.22, (1, .55, .20)), glow(.20), glow(.80, (1, .72, .40)), glow(.62, (1, .50, .18))
-    warmbrick, lamp = k.p((46, 33, 28), LIT), k.p('#ffe9c4', LIT)
+    warmbrick, lamp = k.p((29, 21, 17), LIT), k.p('#ffe9c4', LIT)
     IN, BACK, SET = .3, -.36, -.14                                # the core's distance behind the wall planes; how deep the skins go into it; where the brick and the window frames stand
 
     # ---- the core: it shows nowhere, for every skin in front of it is whole
