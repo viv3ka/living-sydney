@@ -8,7 +8,7 @@ import numpy as np
 from cities import painted
 from cities.painted import DARK
 
-GAP, TURN = .011, .24                          # half a joint; how far a corner stone runs along the other wall
+GAP, TURN = .008, .24                          # half a joint; how far a corner stone runs along the other wall
 _r = random.Random('Deanery'); BEDS = [39.9]
 while BEDS[-1] < 49: BEDS.append(round(BEDS[-1] + _r.choice((.15, .18, .2, .22, .25, .28)), 3))
 
@@ -31,7 +31,7 @@ def rubble(W, tones, shape, holes=(), corners=(None, None), back=.3, size=.5):
     x0, z0, x1, z1 = shape.bounds; rnd = random.Random('%.2f %.2f %.2f %.1f' % (*(W.O[:2] % 100), x0, z0)); below = []
     def stone(v, w, a, b, angle=0):
         if w - v < .07 or b - a < .05: return
-        m, d, g = rnd.choice(tones), rnd.choice((.025, .035, .05)), GAP
+        m, d, g = rnd.choice(tones), rnd.choice((.02, .027, .035)), GAP
         if angle: W.prism(m, [(v, d), (w - g, d), (v, d - TURN - .03)] if angle < 0 else [(w, d), (v + g, d), (w, d - TURN - .03)], a + g, b - g); return
         j = min(.03, .12 * (b - a)); e = lambda: rnd.uniform(0, j); q = [(v + g + e(), a + g + e() * .7), (w - g - e(), a + g + e() * .7), (w - g - e(), b - g - e() * .7), (v + g + e(), b - g - e() * .7)]
         c = ((v + w) / 2, (a + b) / 2); m.add(W.P([p[0] for p in q] + [c[0]], [p[1] for p in q] + [c[1]], [d] * 4 + [d - back]), [0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4])

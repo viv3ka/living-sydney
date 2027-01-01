@@ -29,8 +29,8 @@ from cities.trinity.lodges_stone import rubble, stack, paints, between
 
 def deanery(k, first=False):
     """first: with its porch open and its garage slated, as in the photograph of 1937, for lodges_past.py."""
-    F = k.F; stone, dress, street, slate, cap = k.c('#948568'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#7b746f'), k.c('#99928a'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
-    tones = paints(k, ('#b8a47c', '#a9936a', '#c2ae88', '#9f8a66', '#b39a6c')); holes = {}
+    F = k.F; stone, dress, street, slate, cap = k.c('#a18f6c'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#7b746f'), k.c('#99928a'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
+    tones = paints(k, ('#b5a079', '#ab966d', '#bba681', '#a6916a', '#b19a6f')); holes = {}
     def roof(W, line, d0, d1, t=.16): W.relief(slate, skin(line, t), d1, d0)
     # ---- the house: a gabled body and its roof, black gutters at the eaves
     S.relief(stone, Polygon([(13.35, G), (24.5, G), (24.5, 44.1), (18.9, 48.3), (13.35, 44.1)]), 0, -12.4); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.8, 44.0)], -8.2, .12); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.1, 44.53)], -12.52, -8.2); beam(cap, k.P(18.9, -114.37, 48.43), k.P(18.9, -101.73, 48.43), .14, .08)
