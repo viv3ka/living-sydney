@@ -21,7 +21,8 @@ Sources
 
 Estimated: the height of the lodge's two bathroom strips on the east; the planting and the pool's exact place in the court; most of the Deanery's windows (its table says which), its
 west side under a tree; the floor of the enclosure by Royal Parade, known from the cloud alone; that only glass is lit at night.
-Left out: brick and stone courses, slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
+The Deanery's stones are of the size and in the thin, irregular courses of the 1937 photograph, not traced one by one.
+Left out: bricks, slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
 """
 from cities.trinity.kit import Kit
 from cities.trinity.lodges_parts import turned_frame, along
@@ -29,7 +30,7 @@ from cities.trinity.lodges_warden import warden
 from cities.trinity.lodges_school import school
 from cities.trinity.lodges_deanery import deanery
 
-TOP, PLOT, MOST = 49.0, (-41.3, 39.2, -117.8, -82.2), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 49.0, (-41.3, 39.2, -117.8, -82.2), 32000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def start(): k = Kit(); return k, turned_frame(k.F, -12.70, -102.0, 2.27)
