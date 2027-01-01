@@ -55,10 +55,8 @@ taken at dusk and checked against the aerial, in sun. The render's panels and th
 where photograph 2864 has them. Left out: the stone's joints (hairlines between flush slabs a metre long, in courses of 0.6 m, five to a storey: tried as changes of
 tone, they streaked a front the photographs show as one even plane), brick courses, stains, the terraces' furniture and plants, signs and the gate.
 
-Before it: one outside state only, so there are no past versions. The Board of Works' plan of 1897 (no. 1168) and an aerial of
-1923 show the corner as open ground; later aerials of it are too coarse, or hidden by trees. The woodheap
-itself is in one photograph of the 1950s (Trinity College Archives, MM 000453): logs, a lean-to of rough posts and a brick wall with a bricked-up doorway. The
-shed runs out of the picture and which wall it is cannot be proved, so it is not drawn.
+Gourlay has had one outside state. Before it the corner was open ground (the Board of Works' plan of 1897, no. 1168, and an aerial of 1923), and then the
+Woodheap, which gourlay_past.py sketches from the one photograph there is.
 """
 from shapely.geometry import Polygon, box as rect
 from cities.painted import LIT, CLEAR, WASH
