@@ -2,7 +2,7 @@
 strokes of stone, quoined lights, gableted buttresses. A `side` is a list of (out, up) from the springing to the crown, for one half of an arch."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from shapely.geometry import LineString, Polygon, box as rect
+from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from cities.melbourne_cathedral import pointed
 from cities.melbourne_forum import loft
@@ -40,28 +40,46 @@ def panels(W, m, wall, us, zs, front, back):
             for g in polys(wall.intersection(rect(a, c, b, d))): W.relief(m, g.simplify(.001), front, back)
 
 
-def coursed(k, stone, mortar, rings, h=.35, gap=.011):
-    """A turned stone piece, (centre b, a) and its profile (face, height), built of whole courses about `h` high with an open joint between: k is the Kit."""
-    (b, a), prof = rings; n = max(1, round((prof[-1][1] - prof[0][1]) / h)); z = np.linspace(prof[0][1], prof[-1][1], n + 1); f = lambda y: float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof]))
-    k.turned(mortar, b, a, [(max(.01, f(y) - .025), y) for y in (z[0], z[-1] - .1)])
-    for p, q in zip(z, z[1:]): k.turned(stone, b, a, [(f(p), p + gap), (f(q), q - gap if q < z[-1] else q)])
+def coursed(k, m, b, a, prof, h=.35, lap=.014):
+    """A turned stone piece through (face, height) in courses about `h` high, each standing a hair proud of the one above it, as one solid."""
+    n = max(1, round((prof[-1][1] - prof[0][1]) / h)); z = np.linspace(prof[0][1], prof[-1][1], n + 1); f = lambda y: float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof])); q = []
+    for lo, hi in zip(z, z[1:]): q += [(f(lo) + lap, lo + .004), (f(hi) + (lap if hi < z[-1] else 0), hi - .004)]
+    k.turned(m, b, a, q)
 
 
-def pier(W, stone, mortar, hw, z0, z1, depth, n, first=0):
+def pier(W, stones, mortar, hw, z0, z1, depth, n, first=0):
     """A pier of n courses of solid stones, each as deep as the pier: by turns one across its face and two, their joint off the middle and crossing over."""
-    W.box(mortar, -hw + .02, hw - .02, z0, z1, -depth, -.02); h = (z1 - z0) / n; g = .01
+    W.box(mortar, -hw + .02, hw - .02, z0, z1, -depth, -.02); h = (z1 - z0) / n; g = .008
     for i in range(n):
         lo, hi = z0 + i * h + g, z0 + (i + 1) * h - g; j = (None, .1, None, -.1)[(i + first) % 4]
-        for a, b in (((-hw, hw),) if j is None else ((-hw, j - g), (j + g, hw))): W.box(stone, a, b, lo, hi, -depth, 0)
+        for t, (a, b) in enumerate(((-hw, hw),) if j is None else ((-hw, j - g), (j + g, hw))): W.box(stones[(i * 5 + t * 2 + first) % 7 % len(stones)], a, b, lo, hi, -depth, 0)
 
 
-def ashlar(W, stone, mortar, wall, z0, h, joints, front, back):
+def ashlar(W, stones, mortar, wall, z0, h, joints, front, back):
     """A wall's outline cut into courses h high from z0 and into stones along them, the joints of one course over the stones of the next."""
     W.relief(mortar, wall.simplify(.001), front - .025, back); _, lo, _, hi = wall.bounds; i = 0
     while z0 + i * h < hi:
-        row = wall.intersection(rect(-9, z0 + i * h + .01, 9, z0 + (i + 1) * h - .01)); us = [-9] + list(joints[i % len(joints)]) + [9]; i += 1
-        for a, b in zip(us, us[1:]):
-            for g in polys(row.intersection(rect(a + .01, 0, b - .01, 99))): W.relief(stone, g.simplify(.002), front, front - .2)
+        row = wall.intersection(rect(-9, z0 + i * h + .008, 9, z0 + (i + 1) * h - .008)); us = [-9] + list(joints[i % len(joints)]) + [9]; i += 1
+        for t, (a, b) in enumerate(zip(us, us[1:])):
+            for g in polys(row.intersection(rect(a + .008, 0, b - .008, 99))): W.relief(stones[(i * 3 + t * 2) % 7 % len(stones)], g.simplify(.002), front, front - .2)
+
+
+def parapet(k, m, b, a, r, z):
+    """The turrets' battlement: on each face four upright stones with a narrow slot between, their fronts hollowed in a curve under a lip, and the
+    corners mitred; z is the top of the plain band they stand on."""
+    half = np.tan(np.pi / 8); prof = ((.0, z - .02), (.035, z + .14), (.09, z + .235), (.095, z + .285))
+    for i in range(8):
+        W = k.F.wall(b, a, i * 45)
+        for j in range(4):
+            edge = lambda d, t: (r + d) * half * (t / 2 - 1) + (0 if t in (0, 4) else (.018 if t == j else -.018))
+            loft(m, [[W.P(u, y, w) for u, w in ((edge(d, j), r + d), (edge(d, j + 1), r + d), (edge(-.2, j + 1), r - .2), (edge(-.2, j), r - .2))] for d, y in prof])
+
+
+def scroll(W, m, s=1.0, flip=1):
+    """A carved stop: a block under a bold volute like a fern's frond, broken leaf below. s: its size, flip: which way it curls."""
+    q = lambda pts: Polygon([(flip * s * x, s * z) for x, z in pts]); ring = Point(flip * .01 * s, .09 * s).buffer(.135 * s, quad_segs=3)
+    W.relief(m, rect(-.14 * s, -.2 * s, .14 * s, .19 * s), .1 * s, -.1); W.relief(m, ring.difference(Point(flip * .025 * s, .085 * s).buffer(.07 * s, quad_segs=2)), .24 * s, .05 * s); W.relief(m, Point(flip * .03 * s, .085 * s).buffer(.035 * s, quad_segs=2), .25 * s, .05 * s)
+    for p, d in ((((-.16, .0), (-.05, -.03), (-.03, -.16), (-.1, -.23), (-.17, -.13)), .2), (((-.02, -.05), (.07, -.02), (.09, -.15), (.03, -.25), (-.03, -.15)), .23), (((.09, .0), (.17, -.04), (.16, -.17), (.11, -.2)), .18)): W.relief(m, q(p), d * s, 0)
 
 
 def strokes(W, m, lines, w, front, back, clip=None, both=True):
@@ -101,28 +119,28 @@ def quoins(z0, spring, top, wide, narrow, hw, step=.36):
     r = top - spring; return unary_union(b + [rect(-x, spring + p * r, x, spring + q * r) for x, p, q in ((wide if n % 2 == 0 else .97 * narrow, 0, .46), (.9 * narrow, .46, .85), (.5 * narrow, .85, 1.17))])
 
 
-def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, deep=.3, net=True, rim=.3):
+def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, deep=.3, net=True, rim=.3, ogee=True):
     """One tall light in an opening already cut through the wall: a moulded frame, its tracery, the glass, a transom with a small cusped light
-    under it, and (teeth) quoins. rim: how much of the opening the frame takes; a slim one has cusps and no ogee. bands: how far stone courses run each way at the transom and the sill."""
+    under it, and (teeth) quoins. rim: how much of the opening the frame takes; ogee: False for a head with cusps alone. bands: how far stone courses run each way at the transom and the sill."""
     o = pointed(0, foot, top, hw, 6); spring = top - 1.732 * hw; f = rim * hw; inner = o.buffer(-f, join_style='mitre').simplify(.002); g = hw - f
-    W.relief(stone, o.difference(inner), -.1, -deep - .1); W.relief(glass, inner.buffer(.03, join_style='mitre').simplify(.002), -deep, -deep - .1)
-    if teeth: W.relief(stone, quoins(foot - .25, spring, top, *teeth, hw).difference(o.buffer(-.025, join_style='mitre').simplify(.002)), .05, -.13)                 # a little inside the brick's edge, so the two never share a plane
+    W.relief(stone, o.difference(inner), -.1, -deep - .1); W.box(glass, -max(hw, .42), max(hw, .42), foot, top - .02, -deep - .1, -deep)
+    if teeth: W.relief(stone, quoins(foot - .25, spring, top, *teeth, hw).difference(o.buffer(-.025, join_style='mitre').simplify(.002)), .03, -.13)                 # a little inside the brick's edge, so the two never share a plane
     W.relief(stone, rect(-hw, foot - .02, hw, foot + .12), -.05, -deep - .1)
     a = top - 1.27 * hw - (.72 if net else .5); t = a + (.48 if net else .32)                                           # the head: an ogee over its cusps (net: on a stem that runs up to the arch's point, an eye to each side)
-    if rim > .25: strokes(W, stone, [[(g, a), (.9 * g, a + .36 * (t - a)), (.55 * g, a + .6 * (t - a)), (.2 * g, a + .8 * (t - a)), (0, t)]], .06, -.14, -deep, inner)
+    if ogee: strokes(W, stone, [[(g, a), (.9 * g, a + .36 * (t - a)), (.55 * g, a + .6 * (t - a)), (.2 * g, a + .8 * (t - a)), (0, t)]], .06, -.14, -deep, inner)
     spurs(W, stone, 0, g, a + .02, -.17, -deep, inner, -.22)
     if net: strokes(W, stone, [[(0, t - .06), (0, top)]], .055, -.14, -deep, inner); strokes(W, stone, [[(g, t + .06), (.6 * g, t), (.35 * g, t + .07)]], .045, -.17, -deep, inner)
     if transom:
         W.box(stone, -hw, hw, transom - .07, transom + .08, -deep, -.06); W.relief(stone, rect(-g, foot + .1, g, transom - .05).difference(trefoil(0, foot + .05, transom - .14, .78 * g)), -.15, -deep)
     if bands:
         for e in (-1, 1):
-            for z in ((transom,) if transom else ()) + (foot - .12,): W.box(stone, *sorted((e * (teeth[1] - .02), e * bands)), z - .12, z + .11, -.1, .045)
+            for z in ((transom,) if transom else ()) + (foot - .12,): W.box(stone, *sorted((e * (teeth[1] - .02), e * bands)), z - .12, z + .11, -.1, .025)
 
 
-def gablet_buttress(W, m, shade, z0, w, low, up, top, fin=None):
+def gablet_buttress(W, m, shade, slope, z0, w, low, up, top, fin=None):
     """A brick buttress about u = 0: `low` (out, eaves, point) ends in a gablet, `up` (out, foot of its slope) over it is weathered back to the wall
-    at `top`. fin: (half width, out, foot, shoulder, point) of the pointed fillet that stands on the slope."""
+    at `top`, its brick (`slope`) weathered dark. fin: (half width, out, foot, shoulder, point) of the pointed fillet that stands on the slope."""
     d0, e, p = low; d1, s = up; W.box(m, -w, w, z0, e, -.15, d0); W.relief(m, Polygon([(-w, e), (w, e), (0, p)]), d0, -.1); W.box(m, -w + .01, w - .01, e - .3, s, -.15, d1)
     for i in range(3): h = .26 * i; W.relief(shade, Polygon([(-w * (.86 - h), e + .05 + h * (p - e) * .9), (0, e + .32 + h * (p - e) * .9), (w * (.86 - h), e + .05 + h * (p - e) * .9), (0, e + .24 + h * (p - e) * .9)]), d0 + .025, d0 - .05)     # its bricks run to a point
-    W.moved(turn=90).relief(shade, Polygon([(-.1, s - .02), (d1 + .03, s - .02), (d1 + .03, s + .05), (.02, top), (-.1, top)]), w, -w)
+    W.moved(turn=90).relief(slope, Polygon([(-.1, s - .02), (d1 + .03, s - .02), (d1 + .03, s + .05), (.02, top), (-.1, top)]), w, -w)
     if fin: h, d, a, b, c = fin; W.relief(m, Polygon([(-h, a), (h, a), (h, b), (0, c), (-h, b)]), d, -.1)

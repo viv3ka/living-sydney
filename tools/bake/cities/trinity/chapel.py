@@ -32,14 +32,16 @@ deep shade and ivy, and shows stone jambs and sills); downpipes, except on the n
 no night photograph was found. Simplified: carved stops are plain knobs, leading is a grid without its emblems. The porch, its piers and
 the spirelets are laid in courses of solid stones of about the right height, not each stone traced; other stone has no joints and brick no courses. Left out: bell, lettering, notices, the iron rods of the scaffolding years, and the plants against the walls.
 """
+import math
+import numpy as np
 from shapely.geometry import Polygon, box as rect
 from cities.painted import DARK, GLASS
 from cities.melbourne_cathedral import pointed
 from cities.melbourne_forum import loft
 from cities.trinity.kit import Kit, RED, LEAD, COPPER
-from cities.trinity.chapel_parts import arched, ashlar, boss, coursed, eased, gablet_buttress, light, orders, panels, pier, post, spurs, strokes, trefoil
+from cities.trinity.chapel_parts import arched, ashlar, boss, coursed, eased, gablet_buttress, light, orders, panels, parapet, pier, post, scroll, spurs, strokes, trefoil
 
-TOP, PLOT, MOST = 70.35, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 71.5, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 C, G = -53.74, 40.0                                                 # the middle line, and a level under all the ground about it
 BAY, FRONT, MIDDLE, EAST = 3.353, -17.98, 2.14, 8.84                # the nave's bays are eleven feet; the three pairs of turrets
@@ -54,8 +56,9 @@ DOOR, DOORHOOD = [(.84, 42.95), (.82, 43.3), (.72, 43.62), (.5, 43.92), (.25, 44
 
 
 class Chapel(Kit):
-    def __init__(s):
-        super().__init__(); c = s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c(RED), c('#8a3a2e'), c('#c1ac84'), c('#a5906a'), c('#75675f'), c('#b25c40'), c(COPPER), c(LEAD), c('#9a9a98')
+    def __init__(s, year=2027):
+        super().__init__(); s.year, c = year, s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c(RED), c('#8a3a2e'), c('#c1ac84'), c('#a5906a'), c('#5a4c42'), c('#bf5638'), c(COPPER), c(LEAD), c('#9a9a98')
+        s.slope, s.mix, s.cope = c('#6e3c33'), (c('#c1ac84'), c('#ad9a76'), c('#cbb78f')), c('#a59a84'); s.slab, s.cut, s.bluestone = c('#5d5850'), c('#47433d'), c('#7f8994'); s.verdigris, s.streak = c('#8fb596'), c('#5b6c5d')
         s.pane, s.leaf, s.joint, s.void = s.p('#3b4f4b', GLASS), s.p('#23272c', DARK), c('#85765a'), s.p('#191a1c', DARK)
     def face(s, side, out, b=0.0): return s.F.wall(b, C + out, 'N') if side == 'N' else s.F.wall(b, C - out, 'S')
     def steps(s, W, m, u0, u1, n, lo, hi, d0, going):
@@ -67,29 +70,29 @@ class Chapel(Kit):
         W = s.F.wall(b0, C, 'W'); W.relief(s.tiles, Polygon([(-half, eave), (half, eave), (half, eave + .06), (half - .85, kick), (0, ridge), (-half + .85, kick), (-half, eave + .06)]), 0, b0 - b1)
     def eaves(s, W, u0, u1, z):
         """The corbel table of moulded brick under the gutter, which stands `z` at its lip."""
-        W.box(s.deep, u0, u1, z - .5, z - .4, -.1, .07); W.box(s.brick, u0, u1, z - .24, z - .02, -.1, .2); W.box(s.iron, u0, u1, z - .03, z + .09, .2, .46); n = int((u1 - u0) / .42)
-        s.row(W, [u0 + .21 + .42 * i for i in range(n)], lambda X: X.box(s.deep, -.09, .09, z - .4, z - .22, -.05, .15))
+        W.box(s.deep, u0, u1, z - .5, z - .4, -.1, .07); W.box(s.brick, u0, u1, z - .24, z - .02, -.1, .2); W.box(s.iron, u0, u1, z - .03, z + .09, .2, .46); n = int((u1 - u0) / .26)
+        s.row(W, [u0 + .13 + .26 * i for i in range(n)], lambda X: X.box(s.brick, -.065, .065, z - .4, z - .23, -.05, .14))
     def pipe(s, W, u, z0, z1, d=.1):
         W.box(s.iron, u - .05, u + .05, z0, z1, d - .08, d + .03); W.box(s.iron, u - .15, u + .15, z1 - .1, z1 + .25, d - .1, d + .16)
 
     # ---- the turrets
-    def spirelet(s, b, a, r, z, top): coursed(s, s.stone, s.joint, ((b, a), [(r, z), (.02, top)]), .37)
+    def core(s, b, a, h, z, top): loft(s.stone, [[s.P(b + x * q, a + y * q, t) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for q, t in ((h, z), (.02, top - .15))])        # a plain pyramid inside, which is what shows from far off
+    def spirelet(s, b, a, r, z, top): coursed(s, s.stone, b, a, [(r, z), (.02, top)], .37); s.core(b, a, .7 * r, z, top)
     def turret(s, b, a, sides):
         """One of the front and middle pairs: eight-sided, a brick buttress on each of `sides`, a string, a stone parapet, a blunt spirelet."""
         r = 1.255; s.turned(s.brick, b, a, [(r, G), (r, 55.4)]); s.turned(s.stone, b, a, [(r + .08, G), (r + .08, PLINTH - .06), (r + .01, PLINTH)]); s.turned(s.deep, b, a, [(r + .01, 52.98), (r + .09, 53.03), (r + .09, 53.1), (r + .01, 53.18)])
-        s.turned(s.stone, b, a, [(r - .1, 55.32), (r + .04, 55.33), (r + .11, 55.46), (r + .11, 55.62), (.9, 55.63)]); s.spirelet(b, a, .965, 55.6, 58.55)
-        for i in range(8):
-            X = s.F.wall(b, a, i * 45).moved(d=r + .11); s.row(X, (-.42, -.14, .14, .42), lambda Y: Y.moved(turn=90).relief(s.stone, Polygon([(-.24, 55.55), (.02, 55.55), (.02, 55.78), (-.05, 55.86), (-.24, 55.86)]), .118, -.118))
+        s.turned(s.stone, b, a, [(r + .012, 55.3), (r + .012, 55.6)]); parapet(s, s.stone, b, a, r + .012, 55.6); s.spirelet(b, a, .965, 55.58, 58.55)
         for side in sides:
-            W = s.F.wall(b, a, side).moved(d=r); gablet_buttress(W, s.brick, s.deep, G, .34, (.62, 47.8, 48.8), (.4, 51.6), 52.75, (.13, .28, 52.25, 53.55, 54.3)); s.foot(W, .34, .62)
+            W = s.F.wall(b, a, side).moved(d=r); gablet_buttress(W, s.brick, s.deep, s.slope, G, .34, (.62, 47.8, 48.8), (.4, 51.6), 52.75, (.13, .28, 52.25, 53.55, 54.3)); s.foot(W, .34, .62)
+    def tablet(s): W = s.F.wall(FRONT, C - 4.115, 225).moved(d=1.335); W.box(s.bluestone, -.42, .42, 40.5, 41.08, -.05, .03); W.box(s.slab, -.34, -.2, 40.86, 41.0, 0, .04); [W.box(s.slab, -.12, .3, z, z + .025, 0, .04) for z in (40.94, 40.86, 40.78, 40.7)]
     def foot(s, W, w, d): W.moved(turn=90).relief(s.stone, Polygon([(-.1, G), (d + .08, G), (d + .08, PLINTH - .06), (d + .01, PLINTH), (-.1, PLINTH)]), w + .07, -w - .07)
     def east_turret(s, e):
         """One of the slimmer pair at the east end: brick to 54.4, then all stone, a gabled fin on each face of it running back into the spirelet."""
-        b, a, r = EAST, C + e * 3.73, .935; s.turned(s.brick, b, a, [(r, G), (r, 54.5)]); s.turned(s.stone, b, a, [(r + .07, G), (r + .07, PLINTH - .06), (r + .01, PLINTH)]); coursed(s, s.stone, s.joint, ((b, a), [(r + .02, 54.43), (r + .02, 56.06)]), .4); coursed(s, s.stone, s.joint, ((b, a), [(.965, 56.07), (.02, 58.9)]), .4)
+        b, a, r = EAST, C + e * 3.73, .935; s.turned(s.brick, b, a, [(r, G), (r, 54.5)]); s.turned(s.stone, b, a, [(r + .07, G), (r + .07, PLINTH - .06), (r + .01, PLINTH)]); coursed(s, s.stone, b, a, [(r + .02, 54.43), (r + .02, 56.06), (.965, 56.07), (.02, 58.9)], .4); s.core(b, a, .66, 56.0, 58.9)
         for side in ('N', 'E', 'S', 'W'):
             W = s.F.wall(b, a, side).moved(d=r); W.relief(s.stone, Polygon([(-.31, 54.38), (.31, 54.38), (.31, 55.9), (0, 57.0), (-.31, 55.9)]), .24, -.62)
             if side == 'E' or side == ('N' if e > 0 else 'S'):
-                W.box(s.brick, -.32, .32, G, 53.35, -.1, .6); W.moved(turn=90).relief(s.deep, Polygon([(-.1, 53.33), (.62, 53.33), (.62, 53.42), (.22, 54.4), (-.1, 54.4)]), .32, -.32); s.foot(W, .32, .6)
+                W.box(s.brick, -.32, .32, G, 53.35, -.1, .6); W.moved(turn=90).relief(s.slope, Polygon([(-.1, 53.33), (.62, 53.33), (.62, 53.42), (.22, 54.4), (-.1, 54.4)]), .32, -.32); s.foot(W, .32, .6)
             else: W.moved(turn=90).relief(s.brick, Polygon([(-.1, 53.2), (.24, 53.7), (.24, 54.4), (-.1, 54.4)]), .31, -.31)           # towards the roof the fins stand on a brick corbel
         for i in (45, 135, 225, 315): s.F.wall(b, a, i).moved(d=r).relief(s.stone, Polygon([(-.24, 54.9), (.24, 54.9), (0, 55.75)]), .1, -.1)
 
@@ -100,9 +103,9 @@ class Chapel(Kit):
         wall = Polygon([(-3.4, 47.72), (3.4, 47.72), (3.4, 54.1), (0, 58.0), (-3.4, 54.1)]).difference(out); panels(W, s.brick, wall.intersection(rect(-4, 47, 4, 55.02)), (-2.06, 0, 2.06), (), 0, -1.3)
         rake = lambda z: (58.2 - z) * 3.1 / 3.7; course = lambda z0, z1, k=-.1: Polygon([(-rake(z0) - k, z0), (rake(z0) + k, z0), (rake(z1) + k, z1), (-rake(z1) - k, z1)])
         orders(W, s.brick, s.deep, eased(ARCH, 15), eased(LIGHT, 15), 47.72, 8, D, -1.3)
-        W.relief(s.brick, arched(eased(HOOD, 15), 51.7).difference(arched(eased(ARCH, 15), 51)), .1, -.1); W.relief(s.deep, arched([(x * 1.025, z + .06) for x, z in eased(HOOD, 15)], 51.7).difference(arched(eased(HOOD, 15), 51)), .15, -.1); [boss(W, s.buff, e * 3.13, 51.62, .17, .24, .3) for e in (-1, 1)]; [W.box(s.deep, *sorted((e * 2.6, e * 3.35)), 53.0, 53.14, -.05, .08) for e in (-1, 1)]
+        W.relief(s.brick, arched(eased(HOOD, 15), 51.7).difference(arched(eased(ARCH, 15), 51)), .1, -.1); W.relief(s.deep, arched([(x * 1.025, z + .06) for x, z in eased(HOOD, 15)], 51.7).difference(arched(eased(HOOD, 15), 51)), .15, -.1); [scroll(s.at(W, e * 3.13).moved(w=51.62), s.buff, 1.15, -e) for e in (-1, 1)]; [W.box(s.deep, *sorted((e * 2.6, e * 3.35)), 53.0, 53.14, -.05, .08) for e in (-1, 1)]
         # the gable: bands of stone and brick, a slit, and eight short columns under cusped heads
-        W.relief(s.void, course(55.0, 57.5, -.3), -.42, -.6); W.box(s.deep, -.16, .16, 55.1, 56.95, -.5, -.3); W.relief(s.stone, course(55.0, 55.13), .07, -.7); W.relief(s.stone, course(55.13, 55.82).difference(bay), 0, -.5); head = course(55.82, 56.21).difference(slit)
+        [W.box(s.void, -1.75, 1.75, z, z + .63, -.6, -.42) for z in (55.05, 55.68)]; W.box(s.deep, -.16, .16, 55.1, 56.95, -.5, -.3); W.relief(s.stone, course(55.0, 55.13), .07, -.7); W.relief(s.stone, course(55.13, 55.82).difference(bay), 0, -.5); head = course(55.82, 56.21).difference(slit)
         for h in heads: head = head.difference(h)
         W.relief(s.buff, rect(-1.72, 55.13, 1.72, 55.5).difference(slit), -.25, -.5)                                                       # the slabs the columns stand before
         W.relief(s.stone, head, .03, -.5); W.relief(s.brick, course(56.21, 56.9).difference(slit), 0, -.5); W.relief(s.stone, course(56.9, 57.31).difference(slit), .03, -.5); W.relief(s.brick, course(57.31, 57.69), 0, -.5); W.relief(s.stone, Polygon([(-rake(57.69) + .1, 57.69), (rake(57.69) - .1, 57.69), (0, 58.05)]), .03, -.5)
@@ -139,22 +142,25 @@ class Chapel(Kit):
         for e in (-1, 1):
             u = sorted((e * 1.5, e * 3.44)); W.box(s.brick, *u, G, 44.34, -.6, 0); W.box(s.stone, *u, G, PLINTH, -.5, .08); W.box(s.stone, *u, 44.32, 44.58, -.6, .05); s.row(W, [e * (2.3 + .28 * i) for i in range(5)], lambda X: X.box(s.stone, -.115, .115, 44.56, 44.68, -.2, .05))
             W.moved(turn=90).relief(s.stone, Polygon([(-1.95, 44.3), (-.2, 44.3), (-.2, 44.56), (-1.95, 45.0)]), *sorted((-e * 1.4, -e * 3.44), reverse=True))
-            X = s.at(W, e * 2.92); X.box(s.iron, -.03, .03, 44.22, 44.28, 0, .3); X.box(s.iron, -.11, .11, 44.16, 44.24, .1, .34); X.box(s.p('#e6d3a0', GLASS), -.08, .08, 43.9, 44.17, .13, .31)
-        W.box(s.grey, 2.62, 3.4, 41.3, 41.72, -.05, .05)
+            X = s.at(W, e * 2.92)
+            if s.year > 1975: X.box(s.iron, -.03, .03, 44.22, 44.28, 0, .3); X.box(s.iron, -.11, .11, 44.16, 44.24, .1, .34); X.box(s.p('#e6d3a0', GLASS), -.08, .08, 43.9, 44.17, .13, .31)
+        W.box(s.slab, 2.1, 3.4, 41.24, 41.84, -.05, .03); [W.box(s.cut, 2.75 - h, 2.75 + h, z, z + .03, 0, .036) for z, h in ((41.72, .42), (41.61, .5), (41.5, .36), (41.39, .48))]                 # the stone of 1914, its words unread
     def porch(s):
         W = s.F.wall(-19.8, C, 'W'); d = .5; roof = Polygon([(-1.6, 44.2), (1.6, 44.2), (0, 45.72)]); body = Polygon([(-1.6, G), (1.6, G), (1.6, 44.2), (0, 45.72), (-1.6, 44.2)])
-        ashlar(W, s.stone, s.joint, body.difference(arched(eased(DOORHOOD, 11), G - 1)), 41.26 - 4 * .35, .35, ((-.62, .62), (-1.0, 0, 1.0)), 0, -d - .1); W.relief(s.lead, roof, -d - .05, -2.0); W.box(s.stone, -1.6, 1.6, G, 44.22, -2.0, -d - .2); orders(W, s.stone, s.buff, eased(DOORHOOD, 11), eased(DOOR, 11), 42.95, 4, d, -d - .1, .3)
+        ashlar(W, s.mix, s.joint, body.difference(arched(eased(DOORHOOD, 11), G - 1)), 41.26 - 4 * .35, .35, ((-.62, .62), (-1.0, 0, 1.0)), 0, -d - .1); W.relief(s.lead, roof, -d - .05, -2.0); W.box(s.stone, -1.6, 1.6, G, 44.22, -2.0, -d - .2); orders(W, s.stone, s.buff, eased(DOORHOOD, 11), eased(DOOR, 11), 42.95, 4, d, -d - .1, .3)
         W.relief(s.stone, arched([(x * 1.06, z + .07) for x, z in DOORHOOD], 42.95).difference(arched(DOORHOOD, 42)), .08, -.05); W.relief(s.stone, Polygon([(-1.66, 44.1), (0, 45.68), (1.66, 44.1), (1.66, 44.3), (0, 45.9), (-1.66, 44.3)]), .1, -2.0)
         for e in (-1, 1):
             q = Polygon([(-u if e < 0 else u, -v) for u, v in ((1.4, 0), (1.34, 0), (.84, d), (.84, .65), (1.4, .65))]); W.prism(s.stone, q, G, 42.97)                                     # the jamb, splayed, two shafts before it on a corbel
             W.prism(s.stone, Polygon([(e * u, -v) for u, v in ((1.42, -.07), (1.3, -.07), (.77, d - .04), (.84, .6), (1.42, .6))]), 42.86, 42.98)
             for u, v in ((1.2, -.08), (1.0, -.28)): post(W, s.stone, v, [(.02, 41.62), (.1, 41.85), (.13, 41.98), (.13, 42.04), (.075, 42.1), (.07, 42.7), (.1, 42.74), (.08, 42.78), (.13, 42.9)], u=e * u)
-            boss(W, s.buff, e * 1.43, 43.07, .12, .13, .16); P, c = s.F.wall(-20.1, C - e * 1.91, 'W'), .36                                                                                     # the piers, each under a stone pyramid that leans back to the wall
-            pier(P, s.stone, s.joint, c, 41.24, 43.74, .95, 7, 1 - e); P.moved(turn=90).relief(s.stone, Polygon([(-.95, G), (.1, G), (.1, 41.14), (0, 41.26), (-.95, 41.26)]), c + .07, -c - .07); P.box(s.stone, -c - .05, c + .05, 43.7, 43.8, -.95, .05)
+            scroll(s.at(W, e * 1.43).moved(w=43.1), s.buff, .62, e); P, c = s.F.wall(-20.1, C - e * 1.91, 'W'), .36                                                                                     # the piers, each under a stone pyramid that leans back to the wall
+            pier(P, s.mix, s.joint, c, 41.24, 43.74, .95, 7, 1 - e); P.moved(turn=90).relief(s.stone, Polygon([(-.95, G), (.1, G), (.1, 41.14), (0, 41.26), (-.95, 41.26)]), c + .07, -c - .07); P.box(s.stone, -c - .05, c + .05, 43.7, 43.8, -.95, .05)
             loft(s.stone, [[P.P(x, z, y) for x, y in ((-h, f), (h, f), (h, -.95), (-h, -.95))] for h, f, z in ((c + .03, .03, 43.78), (.02, -.26, 44.8))])
             R = s.F.wall(0, C - e * 1.12, 'S'); rail = [(-19.72, 41.9), (-19.86, 41.98), (-20.05, 41.9), (-20.85, 41.3), (-20.98, 41.3), (-21.0, 41.42)]                                  # two handrails, scrolled at each end
-            strokes(R, s.iron, [rail, [(-19.95, 40.6), (-19.95, 41.9)], [(-20.72, 40.3), (-20.72, 41.38)]], .045, .022, -.022, both=False)
-        X = W.moved(d=-d); X.box(s.leaf, -.84, .84, G, 43.02, -.1, -.03); X.box(s.iron, -.84, .84, 43.0, 43.1, -.1, .03); X.relief(s.pane, arched(DOOR, 43.05), -.06, -.12); [X.box(s.leaf, u - .035, u + .035, 43.05, 43.95 - .9 * abs(u) ** 2, -.1, 0) for u in (-.5, -.17, .17, .5)]
+            if s.year > 1975: strokes(R, s.iron, [rail, [(-19.95, 40.6), (-19.95, 41.9)], [(-20.72, 40.3), (-20.72, 41.38)]], .045, .022, -.022, both=False)
+        X = W.moved(d=-d); X.box(s.leaf, -.84, .84, G, 43.02, -.1, -.03); X.box(s.iron, -.84, .84, 43.0, 43.1, -.1, .03); head = arched(DOOR, 42.9).intersection(rect(-1, 43.05, 1, 50)); X.relief(s.pane, head, -.08, -.14)
+        for u, t in ((0, 44.02), (-.31, 43.9), (.31, 43.9), (-.61, 43.6), (.61, 43.6)): head = head.difference(pointed(u, 43.14, t, .115, 4))
+        X.relief(s.leaf, head, -.01, -.1)
         [X.box(s.void, u - .012, u + .012, 40.84, 43.0, -.08, -.018) for u in (-.56, -.28, 0, .28, .56)]; s.steps(W, s.grey, -1.45, 1.45, 3, 40.36, 40.84, -.5, .36)
 
     # ---- the sides
@@ -168,10 +174,10 @@ class Chapel(Kit):
         panels(E, s.brick, choir, (U(5.655),), (45.95, 49.77), 0, -.5)
         for W, u0, u1 in ((N, W0, W1), (E, E0, E1)): W.moved(turn=90).relief(s.stone, Polygon([(-.1, G), (.08, G), (.08, PLINTH - .06), (.01, PLINTH), (-.1, PLINTH)]), -u0, -u1)
         for i, z in foot.items(): light(s.at(N, U(mid[i])), s.stone, s.pane, z, 49.72, HW, 45.97 if i != 2 else None, BAY / 2 - .34, (.8, .62))
-        for b in span: light(s.at(E, U(b)), s.stone, s.pane, 45.95, 50.35, CW, 47.12, .97, (.62, .47), net=False)
-        for i in range(1, 6): X = s.at(N, U(FRONT + i * BAY)); gablet_buttress(X, s.brick, s.deep, G, .35, (.66, 47.75, 48.75), (.4, 49.6), 50.3); s.foot(X, .35, .66)
+        for b in span: light(s.at(E, U(b)), s.stone, s.pane, 45.95, 50.35, CW, 47.12, .97, (.62, .47), net=False, ogee=False); s.at(E, U(b)).box(s.void, -.13, .13, 42.55, 42.68, -.1, .01)
+        for i in range(1, 6): X = s.at(N, U(FRONT + i * BAY)); gablet_buttress(X, s.brick, s.deep, s.slope, G, .35, (.66, 47.75, 48.75), (.4, 49.6), 50.3); s.foot(X, .35, .66)
         X = s.at(E, U(5.655)); X.box(s.brick, -.3, .3, G, 48.5, -.1, .6); X.box(s.brick, -.29, .29, 48, 50.1, -.1, .36); X.box(s.brick, -.1, .1, 50.0, 51.4, -.1, .2); s.foot(X, .3, .6)
-        Y = X.moved(turn=90); Y.relief(s.deep, Polygon([(-.1, 48.45), (.62, 48.45), (.62, 48.52), (.3, 49.0), (-.1, 49.0)]), .3, -.3); Y.relief(s.deep, Polygon([(-.1, 50.05), (.38, 50.05), (.38, 50.12), (.02, 50.85), (-.1, 50.85)]), .3, -.3); Y.relief(s.deep, Polygon([(-.1, 51.38), (.21, 51.38), (.02, 51.6), (-.1, 51.6)]), .1, -.1)
+        Y = X.moved(turn=90); Y.relief(s.slope, Polygon([(-.1, 48.45), (.62, 48.45), (.62, 48.52), (.3, 49.0), (-.1, 49.0)]), .3, -.3); Y.relief(s.slope, Polygon([(-.1, 50.05), (.38, 50.05), (.38, 50.12), (.02, 50.85), (-.1, 50.85)]), .3, -.3); Y.relief(s.slope, Polygon([(-.1, 51.38), (.21, 51.38), (.02, 51.6), (-.1, 51.6)]), .1, -.1)
         s.eaves(N, *sorted((U(-17.62), U(1.78))), 51.15); s.eaves(E, *sorted((U(2.5), U(8.5))), 52.25); s.pipe(E, U(3.52), G, 51.7)
     def south_door(s):
         """The doorway in the third bay, its gable carried between two buttresses, four orders of brick dying on blocks of stone."""
@@ -180,7 +186,7 @@ class Chapel(Kit):
         W.relief(s.stone, Polygon([(-1.8, 44.02), (0, 45.58), (1.8, 44.02), (1.8, 44.2), (0, 45.78), (-1.8, 44.2)]), .1, -.95)
         for e in (-1, 1):
             W.box(s.stone, *sorted((e * 1.66, e * 2.1)), 44.0, 44.24, -.9, .07); W.box(s.stone, *sorted((e * .79, e * 1.5)), 41.98, 42.2, -.7, .05); boss(W, s.buff, e * 1.43, 42.4, .1, .12, .14); W.box(s.stone, *sorted((e * 1.2, e * 2.11)), G, PLINTH, -.8, .07)
-        X = W.moved(d=-.55); X.box(s.leaf, -.8, .8, G, 42.95, -.15, -.03); X.box(s.leaf, -.8, .8, 42.9, 43.02, -.15, .04); X.relief(s.pane, arched(door, 42.95), -.06, -.15); [X.box(s.leaf, u - .03, u + .03, 42.95, 43.85 - .8 * u * u, -.1, 0) for u in (-.48, -.16, .16, .48)]; X.box(s.void, -.012, .012, 40.9, 42.9, -.08, -.018)
+        X = W.moved(d=-.55); X.box(s.leaf, -.8, .8, G, 42.95, -.15, -.03); X.box(s.leaf, -.8, .8, 42.9, 43.02, -.15, .04); X.relief(s.pane, arched(door, 42.85), -.06, -.15); [X.box(s.leaf, u - .03, u + .03, 42.95, 43.85 - .8 * u * u, -.1, 0) for u in (-.48, -.16, .16, .48)]; X.box(s.void, -.012, .012, 40.9, 42.9, -.08, -.018)
         s.steps(W, s.grey, -1.18, 1.18, 3, 40.45, 40.9, -.6, .3)
         D = s.at(s.face('S', CHANCEL), 6.95); q = [(.4, 43.35), (.37, 43.55), (.22, 43.78), (0, 43.9)]; D.relief(s.deep, arched([(x * 1.45, z + .2) for x, z in q], 43.2).difference(arched(q, 43)), .06, -.1)      # the priest's door, which only the drawing shows
         D.relief(s.stone, arched([(x * 1.2, z + .08) for x, z in q], 41.2).difference(arched(q, 41)), .04, -.1); D.relief(s.leaf, arched(q, 41.2), .025, -.1); s.steps(D, s.stone, -.55, .55, 4, 40.5, 41.55, 0, .28)
@@ -191,14 +197,14 @@ class Chapel(Kit):
         rake = lambda z: (58.15 - z) * 2.9 / 3.5; course = lambda z0, z1: Polygon([(-rake(z0), z0), (rake(z0), z0), (rake(z1), z1), (-rake(z1), z1)])
         for u, t, h in lights: wall = wall.difference(pointed(u, 45.85, t, h, 6))
         panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-1.07, 1.07), (45.85, 51.28, 54.0), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
-        for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
+        for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17, ogee=False); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
         W.relief(s.deep, pointed(0, 55.85, 56.75, .44, 5).difference(pointed(0, 50, 56.4, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.78, .08, .09, .16) for e in (-1, 1)]
         for z0, z1, c in ((54.62, 55.0, 0), (55.55, 55.95, .24), (56.25, 56.58, .5)): W.relief(s.stone, (course(z0, z1).difference(rect(-c, 50, c, 60)) if c else course(z0, z1)), .035, -.1)
         W.relief(s.stone, Polygon([(-.38, 57.62), (.38, 57.62), (0, 58.05)]), .035, -.1)
         W.relief(s.stone, Polygon([(-2.98, 54.5), (0, 58.05), (2.98, 54.5), (2.98, 54.75), (0, 58.3), (-2.98, 54.75)]), .14, -.62)
         W.box(s.brick, -3.2, 3.2, G, 45.55, -.1, .17); W.moved(turn=90).relief(s.stone, Polygon([(-.1, 45.52), (.22, 45.52), (.22, 45.62), (.02, 45.86), (-.1, 45.86)]), 3.1, -3.1); W.moved(d=.17).moved(turn=90).relief(s.stone, Polygon([(-.1, G), (.08, G), (.08, PLINTH - .06), (.01, PLINTH), (-.1, PLINTH)]), 3.1, -3.1)
         for e in (-1, 1):                                                                                                                                                          # two piers between the lights, each ending in a blunt little spirelet
-            X = s.at(W, e * 1.07); X.box(s.brick, -.3, .3, G, 53.38, -.1, .42); X.moved(turn=90).relief(s.deep, Polygon([(-.1, 53.34), (.44, 53.34), (.44, 53.42), (.02, 53.86), (-.1, 53.86)]), .3, -.3); s.foot(X, .3, .42)
+            X = s.at(W, e * 1.07); X.box(s.brick, -.3, .3, G, 53.38, -.1, .42); X.moved(turn=90).relief(s.slope, Polygon([(-.1, 53.34), (.44, 53.34), (.44, 53.42), (.02, 53.86), (-.1, 53.86)]), .3, -.3); s.foot(X, .3, .42)
             post(X, s.brick, .1, [(.03, 53.55), (.25, 53.85), (.25, 54.42)], 8); post(X, s.stone, .1, [(.28, 54.4), (.28, 54.47), (.02, 55.0)], 8)
 
     # ---- the vestry wing, and the low rooms built beside it in the 1950s
@@ -212,74 +218,107 @@ class Chapel(Kit):
         for e in (-1, 1):
             X = s.at(W, e * 1.57); X.box(s.brick, -.38, .38, G, 48.0, -.45, .2); X.box(s.stone, -.38, .38, 47.98, 48.45, -.47, .22); X.box(s.stone, -.44, .44, 48.42, 48.56, -.53, .28); [X.box(s.stone, u - .14, u + .14, 48.54, 48.75, -.5, .25) for u in (-.29, 0, .29)]; X.box(s.stone, -.43, .43, G, PLINTH, -.4, .27)
         E, V = s.F.wall(b1, -45.8, 'E'), s.F.wall(b0, -45.8, 'W'); s.F.block(s.brick, (b0 + .04, b1 - .04, C + NAVE - .3, a1 - .3), G, 47.15); q = b1 - b0
-        R = s.F.wall(c, a1 - .35, 'N'); R.relief(s.tiles, Polygon([(-q / 2 - .22, 47.05), (q / 2 + .22, 47.05), (q / 2 + .22, 47.12), (0, 49.38), (-q / 2 - .22, 47.12)]), 0, -5.2); s.F.block(s.clay, (c - .08, c + .08, C + NAVE, a1 - .4), 49.28, 49.44); s.row(E, [-2.4 + .45 * i for i in range(12)], lambda X: X.moved(d=c - b1).box(s.clay, -.16, .16, 49.4, 49.53, -.04, .04))
-        for X in (E, V): X.box(s.deep, -2.5, 2.5, 46.6, 46.7, -.1, .05); X.box(s.brick, -2.5, 2.5, 46.86, 47.06, -.1, .15); s.row(X, [-2.3 + .42 * i for i in range(12)], lambda Y: Y.box(s.deep, -.09, .09, 46.7, 46.88, -.05, .11)); X.box(s.iron, -2.5, 2.5, 47.02, 47.14, .14, .32)
-        V.relief(s.stone, rect(-1.1, 45.28, .7, 46.5).difference(rect(-.95, 45.42, .55, 46.22)), .05, -.1); V.box(s.pane, -.95, .55, 45.4, 46.24, -.1, .02); [V.box(s.stone, u - .09, u + .09, 45.4, 46.24, -.1, .05) for u in (-.45, .05)]; s.pipe(V, -2.28, 44.4, 46.7)
-        # the low rooms: parapets, arches with quoined stone round them, and doors at each end
+        R = s.F.wall(c, a1 - .35, 'N'); R.relief(s.tiles, Polygon([(-q / 2 - .22, 47.05), (q / 2 + .22, 47.05), (q / 2 + .22, 47.12), (0, 49.38), (-q / 2 - .22, 47.12)]), 0, -5.2); s.F.block(s.clay, (c - .08, c + .08, C + NAVE, a1 - .4), 49.28, 49.44); s.row(E, [-2.45 + .3 * i for i in range(17)], lambda X: X.moved(d=c - b1).relief(s.clay, Polygon([(-.145, 49.4), (.145, 49.4), (.09, 49.56), (-.09, 49.56)]), .04, -.04))
+        for X in (E, V): X.box(s.deep, -2.5, 2.5, 46.6, 46.7, -.1, .05); X.box(s.brick, -2.5, 2.5, 46.86, 47.06, -.1, .15); s.row(X, [-2.37 + .26 * i for i in range(19)], lambda Y: Y.box(s.brick, -.065, .065, 46.7, 46.88, -.05, .11)); X.box(s.iron, -2.5, 2.5, 47.02, 47.14, .14, .32)
+        V.relief(s.stone, rect(-1.1, 45.28, .7, 46.5).difference(rect(-.95, 45.42, .55, 46.22)), .05, -.1); V.box(s.pane, -.95, .55, 45.4, 46.24, -.1, .02); [V.box(s.stone, u - .09, u + .09, 45.4, 46.24, -.1, .05) for u in (-.45, .05)]; s.pipe(V, -2.28, G if s.year < 1958 else 44.4, 46.7); [s.pipe(s.face('N', NAVE), -b, 47.2, 50.6) for b in (WING[0] - .14, WING[1] + .14)]
+    def annexe(s):
+        """The low rooms of 1958 round the vestry wing's foot: parapets, arches with quoined stone round them, and doors at each end."""
         b0, b1, a1 = -14.82, 5.8, -42.78; N = s.F.wall(0, a1, 'N'); arches = [FRONT + (i + .5) * BAY for i in (3, 4, 5)]; small = (3.85, -13.0); four = lambda h, z, t: [(h, z), (.97 * h, z + .45 * (t - z)), (.72 * h, z + .76 * (t - z)), (.36 * h, z + .92 * (t - z)), (0, t)]
-        shift = lambda q, u: Polygon([(x + u, z) for x, z in q.exterior.coords]); big, tiny = arched(four(.62, 42.75, 43.35), G - 1), arched(four(.29, 43.1, 43.32), 42.1)
+        shift = lambda q, u: Polygon([(x + u, z) for x, z in q.exterior.coords]); big, tiny = arched(four(.56, 42.75, 43.33), G - 1), arched(four(.24, 43.08, 43.33), 42.1)
         wall = rect(-b1, G, -b0, 44.6).difference(rect(-WING[1], G - 1, -WING[0], 50))
         for b in arches: wall = wall.difference(shift(big, -b))
         for b in small: wall = wall.difference(shift(tiny, -b))
-        panels(N, s.brick, wall, (-4.8, -2.15, 1.24, 4.59), (42.1, 42.75), 0, -.4); s.F.block(s.void, (b0 + .4, b1 - .4, C + CHANCEL - .2, a1 - .36), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
+        panels(N, s.brick, wall, (-4.8, -2.15, 1.24, 4.59), (42.1, 42.75), 0, -.4); s.F.block(s.brick, (b0 + .42, b1 - 1.3, C + CHANCEL - .2, a1 - .42), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
         def surround(X, q, h, z0, step=.36, w=.3):
             n = max(1, round((42.95 - z0) / step)); t = max(z for _, z in q.exterior.coords); r = [rect(-h - (w if i % 2 else .6 * w), z0 + i * step, h + (w if i % 2 else .6 * w), z0 + (i + 1) * step) for i in range(n)]; top = z0 + n * step; o = arched(four(h + w, min(top, t - .45), t + w * 1.05), z0)
             for p in r: o = o.union(p)
             lower = o.intersection(rect(-9, top - .001, 9, 60)); body = lower
             for p in r: body = body.union(p)
             X.relief(s.stone, body.buffer(0).simplify(.004).difference(q.buffer(-.025, join_style='mitre').simplify(.002)), .05, -.27)
-        for b in arches: X = s.at(N, -b); surround(X, big, .62, 40.9); X.box(s.void, -.6, .6, G, 43.4, -.38, -.28); X.box(s.iron, -.025, .025, 40.9, 43.3, -.3, -.24); X.box(s.iron, -.6, .6, 42.68, 42.75, -.3, -.24)
-        for b in small: X = s.at(N, -b); surround(X, tiny, .29, 41.9); X.box(s.pane, -.3, .3, 42, 43.35, -.3, -.2)
-        for b in (2.1, -1.24, -4.6): X = s.at(N, -b); X.box(s.iron, -.03, .03, 43.9, 43.96, 0, .25); X.box(s.iron, -.1, .1, 43.86, 43.92, .1, .32); X.box(s.p('#e6d3a0', GLASS), -.07, .07, 43.62, 43.87, .13, .29)
+        for b in arches: X = s.at(N, -b); surround(X, big, .56, 40.54); X.box(s.pane, -.56, .56, G, 43.35, -.38, -.28); X.relief(s.leaf, big.difference(big.buffer(-.1, join_style='mitre')).intersection(rect(-9, 40.9, 9, 99)), -.16, -.3); X.box(s.leaf, -.07, .07, 40.9, 43.24, -.3, -.15); X.box(s.leaf, -.5, .5, G, 41.2, -.3, -.15)
+        for b in small: X = s.at(N, -b); surround(X, tiny, .24, 41.9); X.box(s.pane, -.3, .3, 42, 43.35, -.3, -.2)
+        for b in (4.85, 2.2): s.at(N, -b).box(s.grey, -.09, .09, 43.42, 43.6, -.05, .02)
+        for b in (-.6, -1.72): X = s.at(N, -b); X.moved(turn=90).relief(s.iron, Polygon([(0, 43.6), (.12, 43.55), (.34, 43.82), (.3, 43.98), (0, 43.95)]), .13, -.13)                                # two floodlights, and a lantern under one
+        X.box(s.iron, -.09, .09, 43.38, 43.45, .05, .25); X.box(s.p('#e6d3a0', GLASS), -.07, .07, 43.14, 43.38, .08, .22)
         E = s.F.wall(b1, -46.0, 'E'); ring = rect(-3.2, G, 3.22, 44.6)
-        for u, h in ((-2.05, .4), (-.83, .55)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
-        panels(E, s.brick, ring.difference(shift(tiny, 1.56)), (.4,), (42.1, 43.1), 0, -.4); E.box(s.void, -2.5, -.2, G, 43.4, -.39, -.36); surround(s.at(E, 1.56), tiny, .29, 41.9); E.box(s.pane, 1.26, 1.86, 42, 43.35, -.3, -.2)
-        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); panels(V, s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), (-1.0, 1.0), (42.55,), 0, -.4); surround(V, door, .52, 40.75, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
+        for q in ((.3, 1.62), (2.24, 3.24), (-3.0, -2.11), (-1.3, -.94)): E.box(s.stone, *q, G, 41.05, -.3, .08)
+        for u, h in ((-1.71, .36), (-.38, .54)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
+        panels(E, s.brick, ring.difference(shift(tiny, 1.93)), (.8,), (42.1, 43.08), 0, -.4); E.box(s.leaf, -2.1, -1.32, G, 43.35, -.32, -.2); E.box(s.pane, -2.0, -1.42, 42.85, 43.25, -.2, -.17); E.box(s.void, -.95, .2, G, 43.35, -1.25, -1.15); [E.box(s.brick, u, u + .1, G, 43.4, -1.25, -.39) for u in (-1.02, .16)]; [E.box(s.grey, u - .09, u + .09, 43.42, 43.6, -.05, .02) for u in (1.1, 2.75)]; surround(s.at(E, 1.93), tiny, .24, 41.9); E.box(s.pane, 1.6, 2.26, 42, 43.35, -.3, -.2); E.box(s.leaf, 1.66, 2.2, G, 41.78, -.1, .03)
+        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); panels(V, s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), (-1.0, 1.0), (42.55,), 0, -.4); surround(V, door, .52, 40.5, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
         for z0, z1, o in ((44.2, 44.28, .05), (44.56, 44.74, .08)):                                                                                                                  # the string and the coping, right round
-            for q in ((b0 - o, WING[0] - .02, a1 - .34, a1 + o), (WING[1] + .02, b1 + o, a1 - .34, a1 + o), (b0 - o, b0 + .34, C + NAVE + .5, a1 - .33), (b1 - .34, b1 + o, C + CHANCEL + .3, a1 - .33)): s.F.block(s.stone, q, z0, z1)
+            for q in ((b0 - o, WING[0] - .02, a1 - .34, a1 + o), (WING[1] + .02, b1 + o, a1 - .34, a1 + o), (b0 - o, b0 + .34, C + NAVE + .5, a1 - .33), (b1 - .34, b1 + o, C + CHANCEL + .3, a1 - .33)): s.F.block(s.cope if z0 > 44.5 else s.stone, q, z0, z1)
         for q in ((b0 - .08, WING[0] - .4, a1 - .3, a1 + .08), (WING[1] + .4, b1 + .08, a1 - .3, a1 + .08)):
             X = N; lo, hi = -q[1], -q[0]; gaps = sorted([(-b - .62, -b + .62) for b in arches if lo < -b < hi]); u = lo
             for g0, g1 in gaps + [(hi, hi)]: (X.box(s.stone, u, g0, G, 41.05, -.3, .08) if g0 - u > .05 else None); u = g1
         s.pipe(N, -5.64, G, 44.0); s.pipe(N, 7.42, G, 44.0); s.pipe(V, -1.95, G, 44.0)
-        for b in (WING[0] - .14, WING[1] + .14): s.pipe(s.face('N', NAVE), -b, 47.2, 50.6)
+        
 
     # ---- the fleche
     def fleche(s):
-        """A stone lantern astride the ridge, leaning in to a belfry of three lights a side and an open parapet, with a spire of copper."""
-        b, a = FRONT + 2.5 * BAY, C; F = s.F; q = lambda h: (b - h, b + h, a - h, a + h); F.frustum(s.stone, q(1.64), q(1.42), 54.9, 58.62); F.block(s.void, q(1.02), 58.5, 61.86); F.block(s.lead, q(1.2), 61.82, 61.92)
-        for z0, z1, h in ((58.56, 58.74, 1.46), (60.8, 60.93, 1.42)): F.block(s.stone, q(h), z0, z1)
+        """A stone lantern astride the ridge: a battered base under a moulded sill, a belfry you see through, an open parapet of posts, and a spire of copper."""
+        b, a = FRONT + 2.5 * BAY, C; F = s.F; q = lambda h: (b - h, b + h, a - h, a + h); F.frustum(s.stone, q(1.64), q(1.42), 54.9, 58.62); F.block(s.void, q(.16), 58.5, 61.3); F.block(s.stone, q(1.3), 60.72, 60.84); F.block(s.lead, q(1.05), 60.82, 61.25)
+        rib = [(-.1, 55.3), (.37, 55.3), (.2, 58.6), (.14, 61.0), (.1, 62.1), (-.1, 62.1)]; lights = (-.74, 0, .74)
         for k in range(4):
-            W = F.wall(b, a, k * 90).moved(d=1.33); wall = rect(-1.3, 58.6, 1.3, 60.85); loft_ = rect(-1.25, 60.85, 1.25, 61.9)
-            for u in (-.74, 0, .74): wall = wall.difference(trefoil(u, 58.76, 60.25, .165, .5)); loft_ = loft_.difference(Polygon([(u - .27, 60.98), (u + .27, 60.98), (u + .27, 61.5), (u, 61.74), (u - .27, 61.5)]))
-            W.relief(s.stone, wall, 0, -.26); W.relief(s.stone, loft_, 0, -.2); boss(W.moved(d=.1), s.stone, 0, 58.22, .14, .14, .1)
+            W = F.wall(b, a, k * 90).moved(d=1.33); front, plate = rect(-1.3, 58.6, 1.3, 60.85), rect(-1.25, 58.6, 1.25, 60.8)
+            for u in lights: front = front.difference(pointed(u, 58.74, 60.42, .27, 5)); plate = plate.difference(trefoil(u, 58.74, 60.2, .15, .5))
+            panels(W, s.stone, front, (-.37, .37), (), 0, -.14); panels(W, s.stone, plate, (-.37, .37), (), -.13, -.27)
+            for z, h, d in ((58.56, .17, .13), (60.8, .13, .1)):                                                                                                                   # sill and string, stepping out round every rib
+                W.box(s.stone, -1.3, 1.3, z, z + h, -.1, d); s.row(W, (-.37, .37), lambda X: X.box(s.stone, -.13, .13, z - .01, z + h + .01, 0, d + .12))
+            s.row(W, [-1.12 + .16 * i for i in range(15)], lambda X: X.box(s.stone, -.04, .04, 60.72, 60.81, -.05, .06))
             def bay(X):
-                X.relief(s.stone, Polygon([(-.29, 60.1), (-.22, 60.1), (0, 60.52), (.22, 60.1), (.29, 60.1), (.29, 60.2), (0, 60.72), (-.29, 60.2)]), .09, -.05); X.box(s.stone, -.045, .045, 60.9, 61.72, -.12, .05); X.relief(s.stone, Polygon([(-.09, 61.7), (.09, 61.7), (.1, 61.84), (0, 62.15), (-.1, 61.84)]), .09, -.14)
-            s.row(W, (-.74, 0, .74), bay)
-            for u in (-.37, .37): X = s.at(W, u); X.moved(turn=90).relief(s.stone, Polygon([(-.1, 55.3), (.37, 55.3), (.2, 58.6), (.14, 61.0), (.1, 62.05), (-.1, 62.05)]), .075, -.075); loft(s.stone, [[X.P(x, z, y) for x, y in ((-r, .1), (r, .1), (r, -.1), (-r, -.1))] for r, z in ((.1, 62.0), (.1, 62.1))]); post(X, s.stone, 0, [(.1, 62.08), (.012, 62.92)], 4)
-            # at the corner a buttress set on the diagonal, ending in a gablet, and a pier that goes on to a crocketed pinnacle
-            e, f = ((1, 1), (1, -1), (-1, -1), (-1, 1))[k]; x, y = b + e * 1.33, a + f * 1.33; D = F.wall(x, y, 45 + 90 * k); D.moved(turn=90).relief(s.stone, Polygon([(-.4, 54.6), (1.06, 54.6), (.56, 59.5), (.5, 59.62), (.2, 60.45), (-.4, 60.45)]), .17, -.17)
-            F.block(s.stone, (x - .25, x + .25, y - .25, y + .25), 58.0, 62.35); F.block(s.stone, (x - .29, x + .29, y - .29, y + .29), 62.3, 62.42); F.plan(s.stone, [(x - .24, y - .24), (x + .24, y - .24), (x + .24, y + .24), (x - .24, y + .24)], 62.4, 63.75, taper=.12)
-            for i in range(4):
-                r = .24 * (1 - .88 * (i * .3 + .2) / 1.35); z = 62.6 + .3 * i
+                X.relief(s.stone, pointed(0, 59.95, 60.62, .36, 4).difference(pointed(0, 50, 60.44, .265, 4)), .1, -.05); X.box(s.stone, -.05, .05, 60.9, 62.02, -.12, 0)                # its hood, and over it a post under a little spreading cap
+                loft(s.stone, [[X.P(x, z, y - .06) for x, y in ((-r, r), (r, r), (r, -r), (-r, -r))] for r, z in ((.055, 61.98), (.13, 62.1), (.13, 62.15), (.03, 62.28))])
+            s.row(W, lights, bay); W.box(s.stone, -1.2, 1.2, 60.9, 61.5, -.28, -.16); W.box(s.iron, -1.15, 1.15, 61.84, 61.9, -.09, -.04)
+            for u in (-.37, .37):
+                X = s.at(W, u); X.moved(turn=90).relief(s.stone, Polygon(rib), .075, -.075); loft(s.stone, [[X.P(x, z, y) for x, y in ((-r, r), (r, r), (r, -r), (-r, -r))] for r, z in ((.1, 62.05), (.1, 62.14), (.085, 62.17), (.01, 63.0))])
+            # at the corner a buttress set on the diagonal, its head a gablet with the ridge running out level, and a pier that goes on to a crocketed pinnacle
+            e, f = ((1, 1), (1, -1), (-1, -1), (-1, 1))[k]; x, y = b + e * 1.33, a + f * 1.33; D = F.wall(x, y, 45 + 90 * k); D.moved(turn=90).relief(s.stone, Polygon([(-.4, 54.6), (1.06, 54.6), (.56, 59.5), (.56, 59.8), (-.4, 59.8)]), .2, -.2)
+            D.relief(s.stone, Polygon([(-.21, 59.76), (.21, 59.76), (.21, 59.85), (0, 60.52), (-.21, 59.85)]), .58, -.17)
+            quad = lambda h, z: [D.P(u, z, d) for u, d in ((-h, h), (h, h), (h, -h), (-h, -h))]; top = s.mix[2]
+            D.box(s.joint, -.185, .185, 59.7, 62.5, -.185, .185); [D.box(s.mix[(i + k) % 3], -.2, .2, 59.82 + .385 * i, 60.19 + .385 * i, -.2, .2) for i in range(7)]
+            loft(top, [quad(.23, 62.48), quad(.23, 62.58), quad(.2, 62.62), quad(.05, 64.0), quad(.07, 64.06), quad(.012, 64.42)]); reach = lambda z: .2 - .15 * (z - 62.62) / 1.38
+            for z in (62.74, 63.06, 63.38, 63.7):                                                                                                                                  # a bud up each arris
                 for g in (-1, 1):
-                    for h in (-1, 1): F.block(s.stone, (x + g * r - .05, x + g * r + .05, y + h * r - .05, y + h * r + .05), z, z + .1)
-            s.turned(s.stone, x, y, [(.03, 63.7), (.09, 63.84), (.02, 63.98)], 4)
-        s.turned(s.copper, b, a, [(.98, 61.88), (.9, 62.1), (.72, 63.5), (.56, 65.0), (.19, 68.65)])
-        for z, r in ((65.05, .565), (66.6, .405)): s.turned(s.copper, b, a, [(r - .02, z), (r + .025, z + .03), (r + .015, z + .09), (r - .04, z + .12)])
-        s.turned(s.lead, b, a, [(.15, 68.58), (.26, 68.65), (.24, 68.71), (.13, 68.74), (.045, 69.6), (.045, 69.66)]); s.turned(s.lead, b, a, [(.03, 69.58), (.12, 69.66), (.12, 69.73), (.03, 69.81), (.022, 69.95), (.015, 70.35)], 6)
-        for k in range(4):                                                                                                                                                            # its lucarnes, each under a flared hood on brackets
-            W = F.wall(b, a, k * 90); loft(s.copper, [[W.P(x, z, y) for x, y in ((-h, f), (h, f), (h, g), (-h, g))] for h, f, g, z in ((.44, 1.16, .5, 63.66), (.45, 1.17, .5, 63.72), (.2, .84, .45, 64.05), (.07, .62, .4, 64.9), (.015, .53, .4, 65.5))])
-            W.box(s.void, -.2, .2, 62.45, 63.66, .5, .84); [W.box(s.lead, -.2, .2, 62.6 + .25 * i, 62.66 + .25 * i, .7, .92) for i in range(4)]
-            for u in (-.28, .22): W.moved(u=u + .03).moved(turn=90).relief(s.copper, Polygon([(.5, 62.3), (.84, 62.3), (.86, 63.0), (.94, 63.35), (1.1, 63.67), (.5, 63.67)]), .03, -.03)
-        F.extrude(s.lead, Polygon([(b - 1.75, a - 1.9), (b + 1.75, a - 1.9), (b + 1.75, a + 1.9), (b - 1.75, a + 1.9)]), 55.0, 55.36)
+                    for h in (-1, 1): o = D.moved(u=g * reach(z), d=h * reach(z)); loft(top, [[o.P(u, w, d) for u, d in ((q, 0), (0, -q), (-q, 0), (0, q))] for q, w in ((.03, z - .04), (.06, z + .04), (.02, z + .12))])
+        # the spire, dark below its lucarnes and toward its head, green between
+        prof = ((1.0, 61.2), (.9, 61.7), (.68, 63.9), (.57, 65.65), (.43, 66.9), (.2, 69.45)); at = lambda z: float(np.interp(z, [p[1] for p in prof], [p[0] for p in prof]))
+        s.turned(s.verdigris, b, a, list(prof)); k8 = 1 / math.cos(math.pi / 8); arris = lambda i, z, o: s.P(b + (at(z) + o) * k8 * math.cos(math.radians(22.5 + 45 * i)), a + (at(z) + o) * k8 * math.sin(math.radians(22.5 + 45 * i)), z)
+        for z0, z1 in ((61.25, 61.7), (61.7, 64.0), (66.95, 69.42)):                                                                                                               # the dark panels lie on it face by face: the middle distance drops them and keeps the spire
+            for i in range(8): loft(s.streak, [[arris(i, z, .012), arris(i + 1, z, .012), arris(i + 1, z, -.05), arris(i, z, -.05)] for z in (z0, z1)])
+        for z in (65.65, 66.9): s.turned(s.streak, b, a, [(at(z) - .01, z), (at(z) + .02, z + .02), (at(z) + .015, z + .06), (at(z) - .03, z + .08)])
+        for i in range(8):                                                                                                                                                         # a rolled seam up every arris
+            t = math.radians(22.5 + 45 * i); ring = lambda z: [s.P(b + (at(z) * k8 + u) * math.cos(t) - v * math.sin(t), a + (at(z) * k8 + u) * math.sin(t) + v * math.cos(t), z) for u, v in ((-.04, -.025), (.022, -.025), (.022, .025), (-.04, .025))]
+            loft(s.copper, [ring(z) for z in (64.1, 65.65, 66.9, 69.43)])
+        s.turned(s.streak, b, a, [(.17, 69.37), (.25, 69.45), (.24, 69.51), (.14, 69.53), (.06, 70.3), (.1, 70.35), (.1, 70.4), (.05, 70.43), (.04, 70.5)]); s.turned(s.copper, b, a, [(.03, 70.48), (.07, 70.54), (.09, 70.6), (.07, 70.66), (.03, 70.71)], 8)
+        s.turned(s.copper, b, a, [(.02, 70.65), (.013, 71.5 if s.year > 1975 else 71.0)], 4)
+        for k in range(4):                                                                                                                                                         # four hooded louvres, each under a flared roof on brackets, with a spike
+            W = F.wall(b, a, k * 90); loft(s.verdigris, [[W.P(x, z, y) for x, y in ((-h, f), (h, f), (h, g), (-h, g))] for h, f, g, z in ((.44, 1.16, .5, 64.02), (.45, 1.17, .5, 64.07), (.17, .84, .45, 64.32), (.11, .68, .4, 64.45), (.05, .56, .4, 65.7))]); post(W, s.copper, .55, [(.02, 65.6), (.02, 65.86), (.045, 65.9), (.01, 65.98)], 4)
+            W.box(s.void, -.2, .2, 62.6, 64.02, .5, .8); [W.box(s.lead, -.2, .2, 62.8 + .26 * i, 62.86 + .26 * i, .66, .88) for i in range(5)]
+            for u in (-.28, .22): W.moved(u=u + .03).moved(turn=90).relief(s.streak, Polygon([(.5, 62.5), (.8, 62.5), (.84, 63.3), (.93, 63.72), (1.1, 64.03), (.5, 64.03)]), .03, -.03)
+        s.arms(b, a); F.extrude(s.lead, Polygon([(b - 1.75, a - 1.9), (b + 1.75, a - 1.9), (b + 1.75, a + 1.9), (b - 1.75, a + 1.9)]), 55.0, 55.36)
+    def arms(s, b, a):
+        """Under the belfry's sill, painted shields today, on the two faces photographs show; round stone bosses before the 1980s. Whose arms they are is not known: the colours are as seen."""
+        wall = lambda side: s.F.wall(b, a, side).moved(d=1.45)
+        if s.year < 1975: [boss(wall(k), s.stone, 0, 58.25, .15, .15, .16) for k in ('N', 'W', 'S', 'E')]; return
+        heater = lambda h, z: Polygon([(-h, z), (h, z), (h, z - 1.0 * h), (.8 * h, z - 1.65 * h), (.45 * h, z - 2.15 * h), (0, z - 2.5 * h), (-.45 * h, z - 2.15 * h), (-.8 * h, z - 1.65 * h), (-h, z - 1.0 * h)])
+        blue, white, red, pale, green = (s.c(h, .15) for h in ('#3f6685', '#d5dadb', '#b0523d', '#7fa0ae', '#56806f')); out, field = heater(.25, 58.56), heater(.185, 58.495)
+        N, E = wall('N'), wall('E'); N.relief(pale, out, .1, -.05); N.relief(green, Polygon([(-.03, 58.1), (.03, 58.1), (.045, 58.3), (.03, 58.46), (-.03, 58.46), (-.045, 58.3)]), .115, .05)
+        E.relief(white, out, .1, -.05); E.relief(white, field, .125, .05); E.relief(red, rect(.02, 58.3, .15, 58.47), .14, .1); E.relief(red, rect(-.1, 58.14, .01, 58.26), .14, .1)
+        border = out.difference(field)
+        for u0, z0 in ((-.25, 58.5), (-.07, 58.5), (.12, 58.5), (.16, 58.3), (-.28, 58.28), (.1, 58.08), (-.2, 58.06), (-.06, 57.9)):
+            for g in getattr(border.intersection(rect(u0, z0, u0 + .1, z0 + .1)), 'geoms', [border.intersection(rect(u0, z0, u0 + .1, z0 + .1))]):
+                if g.geom_type == 'Polygon' and g.area > .001: E.relief(blue, g.simplify(.002), .115, .05)
 
     def build(s):
-        F = s.F; F.block(s.void, (-17.3, MIDDLE, C - NAVE + .45, C + NAVE - .45), G, 51.0); F.block(s.void, (MIDDLE - .5, 9.2, C - CHANCEL + .45, C + CHANCEL - .45), G, 52.2)
+        F = s.F; F.block(s.brick, (-17.3, MIDDLE, C - NAVE + .45, C + NAVE - .45), G, 51.0); F.block(s.brick, (MIDDLE - .5, 9.2, C - CHANCEL + .45, C + CHANCEL - .45), G, 52.2)
         F.block(s.brick, (1.9, 2.6, C - NAVE, C + NAVE), G, 51.1)                                                       # where the nave steps in to the chancel, mostly behind the turrets
         s.roof(-17.6, MIDDLE + .2, 5.76, 51.15, 51.83, 57.77); s.roof(MIDDLE + .2, 8.55, 4.88, 52.25, 52.88, 57.75); s.roof(8.55, 9.3, 3.6, 53.0, 54.3, 57.75)
-        F.block(s.clay, (-17.6, 9.25, C - .1, C + .1), 57.66, 57.83); s.row(F.wall(0, C, 'S'), [-17.3 + .45 * i for i in range(59)], lambda X: X.box(s.clay, -.16, .16, 57.78, 57.92, -.04, .04))
+        F.block(s.clay, (-17.6, 9.25, C - .1, C + .1), 57.66, 57.83); s.row(F.wall(0, C, 'S'), [-17.45 + .3 * i for i in range(89)], lambda X: X.relief(s.clay, Polygon([(-.145, 57.78), (.145, 57.78), (.09, 57.94), (-.09, 57.94)]), .04, -.04))
         for e, k in ((1, 'N'), (-1, 'S')): s.turret(FRONT, C + e * 4.115, ('W', k)); s.turret(MIDDLE, C + e * 4.115, (k,)); s.east_turret(e); s.side(k)
-        s.west(); s.south_door(); s.east(); s.vestry(); s.fleche(); return s.out('Horsfall Chapel')
+        s.west(); s.south_door(); s.east(); s.vestry(); s.fleche()
+        if s.year > 1975: s.tablet()
+        if s.year >= 1958: s.annexe()
+        return s.out('Horsfall Chapel')
 
 
 def chapel(): return Chapel().build()
