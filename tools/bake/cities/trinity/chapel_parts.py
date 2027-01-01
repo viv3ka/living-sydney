@@ -31,6 +31,39 @@ def between(A, B, t): return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * 
 def polys(q): return [g for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > .0015]
 
 
+def panels(W, m, wall, us, zs, front, back):
+    """A pierced wall in panels cut along us and zs. In one piece its front is long slivers, which the bake's rounding tips a little out of plane, each
+    its own way, and the sun picks them out as a fan of lines; cut at every pier, sill and springing they are short, and the cuts do not show."""
+    u0, z0, u1, z1 = wall.bounds; us, zs = ([a] + sorted(x for x in q if a < x < b) + [b] for q, a, b in ((us, u0, u1), (zs, z0, z1)))
+    for a, b in zip(us, us[1:]):
+        for c, d in zip(zs, zs[1:]):
+            for g in polys(wall.intersection(rect(a, c, b, d))): W.relief(m, g.simplify(.001), front, back)
+
+
+def coursed(k, stone, mortar, rings, h=.35, gap=.011):
+    """A turned stone piece, (centre b, a) and its profile (face, height), built of whole courses about `h` high with an open joint between: k is the Kit."""
+    (b, a), prof = rings; n = max(1, round((prof[-1][1] - prof[0][1]) / h)); z = np.linspace(prof[0][1], prof[-1][1], n + 1); f = lambda y: float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof]))
+    k.turned(mortar, b, a, [(max(.01, f(y) - .025), y) for y in (z[0], z[-1] - .1)])
+    for p, q in zip(z, z[1:]): k.turned(stone, b, a, [(f(p), p + gap), (f(q), q - gap if q < z[-1] else q)])
+
+
+def pier(W, stone, mortar, hw, z0, z1, depth, n, first=0):
+    """A pier of n courses of solid stones, each as deep as the pier: by turns one across its face and two, their joint off the middle and crossing over."""
+    W.box(mortar, -hw + .02, hw - .02, z0, z1, -depth, -.02); h = (z1 - z0) / n; g = .01
+    for i in range(n):
+        lo, hi = z0 + i * h + g, z0 + (i + 1) * h - g; j = (None, .1, None, -.1)[(i + first) % 4]
+        for a, b in (((-hw, hw),) if j is None else ((-hw, j - g), (j + g, hw))): W.box(stone, a, b, lo, hi, -depth, 0)
+
+
+def ashlar(W, stone, mortar, wall, z0, h, joints, front, back):
+    """A wall's outline cut into courses h high from z0 and into stones along them, the joints of one course over the stones of the next."""
+    W.relief(mortar, wall.simplify(.001), front - .025, back); _, lo, _, hi = wall.bounds; i = 0
+    while z0 + i * h < hi:
+        row = wall.intersection(rect(-9, z0 + i * h + .01, 9, z0 + (i + 1) * h - .01)); us = [-9] + list(joints[i % len(joints)]) + [9]; i += 1
+        for a, b in zip(us, us[1:]):
+            for g in polys(row.intersection(rect(a + .01, 0, b - .01, 99))): W.relief(stone, g.simplify(.002), front, front - .2)
+
+
 def strokes(W, m, lines, w, front, back, clip=None, both=True):
     """Bars of stone `w` wide along lines of (u, z), each its own solid; both: and their mirror images."""
     for L in lines:

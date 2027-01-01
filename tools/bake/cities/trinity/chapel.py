@@ -29,15 +29,15 @@ fits them, and the cloud's last point, at 66.1, is well short of its top.
 Estimated: the two doorways and the window in the east wall of the north rooms, read from one small photograph; how deep that side is; the priest's door
 in the chancel's south side, which only the drawing shows; that the south lights have the north's toothed stones (the one photograph of that side is in
 deep shade and ivy, and shows stone jambs and sills); downpipes, except on the north; and that the windows glow at night, with nothing floodlit, since
-no night photograph was found. Simplified: carved stops are plain knobs, leading is a grid without its emblems, brick courses and stone joints are not
-drawn. Left out: bell, lettering, notices, the iron rods of the scaffolding years, and the plants against the walls.
+no night photograph was found. Simplified: carved stops are plain knobs, leading is a grid without its emblems. The porch, its piers and
+the spirelets are laid in courses of solid stones of about the right height, not each stone traced; other stone has no joints and brick no courses. Left out: bell, lettering, notices, the iron rods of the scaffolding years, and the plants against the walls.
 """
 from shapely.geometry import Polygon, box as rect
 from cities.painted import DARK, GLASS
 from cities.melbourne_cathedral import pointed
 from cities.melbourne_forum import loft
-from cities.trinity.kit import Kit, RED, DRESS, LEAD, COPPER
-from cities.trinity.chapel_parts import arched, boss, eased, gablet_buttress, light, orders, post, spurs, strokes, trefoil
+from cities.trinity.kit import Kit, RED, LEAD, COPPER
+from cities.trinity.chapel_parts import arched, ashlar, boss, coursed, eased, gablet_buttress, light, orders, panels, pier, post, spurs, strokes, trefoil
 
 TOP, PLOT, MOST = 70.35, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
@@ -55,8 +55,8 @@ DOOR, DOORHOOD = [(.84, 42.95), (.82, 43.3), (.72, 43.62), (.5, 43.92), (.25, 44
 
 class Chapel(Kit):
     def __init__(s):
-        super().__init__(); c = s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c(RED), c('#8a3a2e'), c(DRESS), c('#b9a277'), c('#75675f'), c('#b25c40'), c(COPPER), c(LEAD), c('#9a9a98')
-        s.pane, s.leaf, s.void = s.p('#3b4f4b', GLASS), s.p('#23272c', DARK), s.p('#191a1c', DARK)
+        super().__init__(); c = s.c; s.brick, s.deep, s.stone, s.buff, s.tiles, s.clay, s.copper, s.lead, s.grey = c(RED), c('#8a3a2e'), c('#c1ac84'), c('#a5906a'), c('#75675f'), c('#b25c40'), c(COPPER), c(LEAD), c('#9a9a98')
+        s.pane, s.leaf, s.joint, s.void = s.p('#3b4f4b', GLASS), s.p('#23272c', DARK), c('#85765a'), s.p('#191a1c', DARK)
     def face(s, side, out, b=0.0): return s.F.wall(b, C + out, 'N') if side == 'N' else s.F.wall(b, C - out, 'S')
     def steps(s, W, m, u0, u1, n, lo, hi, d0, going):
         """A flight of n steps up to a door, as one solid."""
@@ -73,7 +73,7 @@ class Chapel(Kit):
         W.box(s.iron, u - .05, u + .05, z0, z1, d - .08, d + .03); W.box(s.iron, u - .15, u + .15, z1 - .1, z1 + .25, d - .1, d + .16)
 
     # ---- the turrets
-    def spirelet(s, b, a, r, z, top): s.turned(s.stone, b, a, [(r, z), (.02, top)])
+    def spirelet(s, b, a, r, z, top): coursed(s, s.stone, s.joint, ((b, a), [(r, z), (.02, top)]), .37)
     def turret(s, b, a, sides):
         """One of the front and middle pairs: eight-sided, a brick buttress on each of `sides`, a string, a stone parapet, a blunt spirelet."""
         r = 1.255; s.turned(s.brick, b, a, [(r, G), (r, 55.4)]); s.turned(s.stone, b, a, [(r + .08, G), (r + .08, PLINTH - .06), (r + .01, PLINTH)]); s.turned(s.deep, b, a, [(r + .01, 52.98), (r + .09, 53.03), (r + .09, 53.1), (r + .01, 53.18)])
@@ -85,7 +85,7 @@ class Chapel(Kit):
     def foot(s, W, w, d): W.moved(turn=90).relief(s.stone, Polygon([(-.1, G), (d + .08, G), (d + .08, PLINTH - .06), (d + .01, PLINTH), (-.1, PLINTH)]), w + .07, -w - .07)
     def east_turret(s, e):
         """One of the slimmer pair at the east end: brick to 54.4, then all stone, a gabled fin on each face of it running back into the spirelet."""
-        b, a, r = EAST, C + e * 3.73, .935; s.turned(s.brick, b, a, [(r, G), (r, 54.5)]); s.turned(s.stone, b, a, [(r + .07, G), (r + .07, PLINTH - .06), (r + .01, PLINTH)]); s.turned(s.stone, b, a, [(r + .02, 54.43), (r + .02, 56.05), (.965, 56.07), (.02, 58.9)])
+        b, a, r = EAST, C + e * 3.73, .935; s.turned(s.brick, b, a, [(r, G), (r, 54.5)]); s.turned(s.stone, b, a, [(r + .07, G), (r + .07, PLINTH - .06), (r + .01, PLINTH)]); coursed(s, s.stone, s.joint, ((b, a), [(r + .02, 54.43), (r + .02, 56.06)]), .4); coursed(s, s.stone, s.joint, ((b, a), [(.965, 56.07), (.02, 58.9)]), .4)
         for side in ('N', 'E', 'S', 'W'):
             W = s.F.wall(b, a, side).moved(d=r); W.relief(s.stone, Polygon([(-.31, 54.38), (.31, 54.38), (.31, 55.9), (0, 57.0), (-.31, 55.9)]), .24, -.62)
             if side == 'E' or side == ('N' if e > 0 else 'S'):
@@ -97,7 +97,7 @@ class Chapel(Kit):
     def west(s):
         W = s.F.wall(-18.85, C, 'W'); D = 1.05; out = arched(eased(ARCH, 15), 47)
         slit = trefoil(0, 55.12, 57.15, .1, .34); heads = [trefoil(e * u, 55.8, 56.1, .135, .3) for e in (-1, 1) for u in (.45, .906, 1.362)]; bay = rect(-1.72, 55.12, 1.72, 55.82)
-        wall = Polygon([(-3.4, 47.72), (3.4, 47.72), (3.4, 54.1), (0, 58.0), (-3.4, 54.1)]).difference(out); W.relief(s.brick, wall.intersection(rect(-4, 47, 4, 55.02)), 0, -1.3)
+        wall = Polygon([(-3.4, 47.72), (3.4, 47.72), (3.4, 54.1), (0, 58.0), (-3.4, 54.1)]).difference(out); panels(W, s.brick, wall.intersection(rect(-4, 47, 4, 55.02)), (-2.06, 0, 2.06), (), 0, -1.3)
         rake = lambda z: (58.2 - z) * 3.1 / 3.7; course = lambda z0, z1, k=-.1: Polygon([(-rake(z0) - k, z0), (rake(z0) + k, z0), (rake(z1) + k, z1), (-rake(z1) - k, z1)])
         orders(W, s.brick, s.deep, eased(ARCH, 15), eased(LIGHT, 15), 47.72, 8, D, -1.3)
         W.relief(s.brick, arched(eased(HOOD, 15), 51.7).difference(arched(eased(ARCH, 15), 51)), .1, -.1); W.relief(s.deep, arched([(x * 1.025, z + .06) for x, z in eased(HOOD, 15)], 51.7).difference(arched(eased(HOOD, 15), 51)), .15, -.1); [boss(W, s.buff, e * 3.13, 51.62, .17, .24, .3) for e in (-1, 1)]; [W.box(s.deep, *sorted((e * 2.6, e * 3.35)), 53.0, 53.14, -.05, .08) for e in (-1, 1)]
@@ -143,14 +143,14 @@ class Chapel(Kit):
         W.box(s.grey, 2.62, 3.4, 41.3, 41.72, -.05, .05)
     def porch(s):
         W = s.F.wall(-19.8, C, 'W'); d = .5; roof = Polygon([(-1.6, 44.2), (1.6, 44.2), (0, 45.72)]); body = Polygon([(-1.6, G), (1.6, G), (1.6, 44.2), (0, 45.72), (-1.6, 44.2)])
-        W.relief(s.stone, body.difference(arched(DOORHOOD, G - 1)), 0, -d - .1); W.relief(s.lead, roof, -d - .05, -2.0); W.box(s.stone, -1.6, 1.6, G, 44.22, -2.0, -d - .2); orders(W, s.stone, s.buff, DOORHOOD, DOOR, 42.95, 4, d, -d - .1, .3)
+        ashlar(W, s.stone, s.joint, body.difference(arched(eased(DOORHOOD, 11), G - 1)), 41.26 - 4 * .35, .35, ((-.62, .62), (-1.0, 0, 1.0)), 0, -d - .1); W.relief(s.lead, roof, -d - .05, -2.0); W.box(s.stone, -1.6, 1.6, G, 44.22, -2.0, -d - .2); orders(W, s.stone, s.buff, eased(DOORHOOD, 11), eased(DOOR, 11), 42.95, 4, d, -d - .1, .3)
         W.relief(s.stone, arched([(x * 1.06, z + .07) for x, z in DOORHOOD], 42.95).difference(arched(DOORHOOD, 42)), .08, -.05); W.relief(s.stone, Polygon([(-1.66, 44.1), (0, 45.68), (1.66, 44.1), (1.66, 44.3), (0, 45.9), (-1.66, 44.3)]), .1, -2.0)
         for e in (-1, 1):
             q = Polygon([(-u if e < 0 else u, -v) for u, v in ((1.4, 0), (1.34, 0), (.84, d), (.84, .65), (1.4, .65))]); W.prism(s.stone, q, G, 42.97)                                     # the jamb, splayed, two shafts before it on a corbel
             W.prism(s.stone, Polygon([(e * u, -v) for u, v in ((1.42, -.07), (1.3, -.07), (.77, d - .04), (.84, .6), (1.42, .6))]), 42.86, 42.98)
             for u, v in ((1.2, -.08), (1.0, -.28)): post(W, s.stone, v, [(.02, 41.62), (.1, 41.85), (.13, 41.98), (.13, 42.04), (.075, 42.1), (.07, 42.7), (.1, 42.74), (.08, 42.78), (.13, 42.9)], u=e * u)
             boss(W, s.buff, e * 1.43, 43.07, .12, .13, .16); P, c = s.F.wall(-20.1, C - e * 1.91, 'W'), .36                                                                                     # the piers, each under a stone pyramid that leans back to the wall
-            P.box(s.stone, -c, c, G, 43.74, -.95, 0); P.moved(turn=90).relief(s.stone, Polygon([(-.95, G), (.1, G), (.1, 41.14), (0, 41.26), (-.95, 41.26)]), c + .07, -c - .07); P.box(s.stone, -c - .05, c + .05, 43.7, 43.8, -.95, .05)
+            pier(P, s.stone, s.joint, c, 41.24, 43.74, .95, 7, 1 - e); P.moved(turn=90).relief(s.stone, Polygon([(-.95, G), (.1, G), (.1, 41.14), (0, 41.26), (-.95, 41.26)]), c + .07, -c - .07); P.box(s.stone, -c - .05, c + .05, 43.7, 43.8, -.95, .05)
             loft(s.stone, [[P.P(x, z, y) for x, y in ((-h, f), (h, f), (h, -.95), (-h, -.95))] for h, f, z in ((c + .03, .03, 43.78), (.02, -.26, 44.8))])
             R = s.F.wall(0, C - e * 1.12, 'S'); rail = [(-19.72, 41.9), (-19.86, 41.98), (-20.05, 41.9), (-20.85, 41.3), (-20.98, 41.3), (-21.0, 41.42)]                                  # two handrails, scrolled at each end
             strokes(R, s.iron, [rail, [(-19.95, 40.6), (-19.95, 41.9)], [(-20.72, 40.3), (-20.72, 41.38)]], .045, .022, -.022, both=False)
@@ -163,9 +163,9 @@ class Chapel(Kit):
         N, E, e = s.face(k, NAVE), s.face(k, CHANCEL), -1 if k == 'N' else 1; U = lambda b: e * b; mid = [FRONT + (i + .5) * BAY for i in range(6)]; W0, W1 = sorted((U(-17.3), U(MIDDLE))); E0, E1 = sorted((U(MIDDLE), U(EAST)))
         foot = {i: (44.87 if i != 2 else 45.75) for i in range(6) if not (k == 'N' and i == 2)}; wall = rect(W0, G, W1, 51.1); span = {4.37: 0, 6.94: 0}; HW, CW = .47, .33
         for i, z in foot.items(): wall = wall.difference(pointed(U(mid[i]), z, 49.72, HW, 6))
-        N.relief(s.brick, wall, 0, -.5); choir = rect(E0, G, E1, 52.25)
+        panels(N, s.brick, wall, [U(FRONT + i * BAY) for i in range(1, 6)], (44.87, 48.9), 0, -.5); choir = rect(E0, G, E1, 52.25)
         for b in span: choir = choir.difference(pointed(U(b), 45.95, 50.35, CW, 6))
-        E.relief(s.brick, choir, 0, -.5)
+        panels(E, s.brick, choir, (U(5.655),), (45.95, 49.77), 0, -.5)
         for W, u0, u1 in ((N, W0, W1), (E, E0, E1)): W.moved(turn=90).relief(s.stone, Polygon([(-.1, G), (.08, G), (.08, PLINTH - .06), (.01, PLINTH), (-.1, PLINTH)]), -u0, -u1)
         for i, z in foot.items(): light(s.at(N, U(mid[i])), s.stone, s.pane, z, 49.72, HW, 45.97 if i != 2 else None, BAY / 2 - .34, (.8, .62))
         for b in span: light(s.at(E, U(b)), s.stone, s.pane, 45.95, 50.35, CW, 47.12, .97, (.62, .47), net=False)
@@ -190,7 +190,7 @@ class Chapel(Kit):
         W = s.F.wall(9.68, C, 'E'); lights = ((0, 53.3, .53), (-2.07, 52.1, .47), (2.07, 52.1, .47)); wall = Polygon([(-3.3, G), (3.3, G), (3.3, 54.1), (0, 58.05), (-3.3, 54.1)])
         rake = lambda z: (58.15 - z) * 2.9 / 3.5; course = lambda z0, z1: Polygon([(-rake(z0), z0), (rake(z0), z0), (rake(z1), z1), (-rake(z1), z1)])
         for u, t, h in lights: wall = wall.difference(pointed(u, 45.85, t, h, 6))
-        W.relief(s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
+        panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-1.07, 1.07), (45.85, 51.28, 54.0), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
         for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
         W.relief(s.deep, pointed(0, 55.85, 56.75, .44, 5).difference(pointed(0, 50, 56.4, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.78, .08, .09, .16) for e in (-1, 1)]
         for z0, z1, c in ((54.62, 55.0, 0), (55.55, 55.95, .24), (56.25, 56.58, .5)): W.relief(s.stone, (course(z0, z1).difference(rect(-c, 50, c, 60)) if c else course(z0, z1)), .035, -.1)
@@ -221,7 +221,7 @@ class Chapel(Kit):
         wall = rect(-b1, G, -b0, 44.6).difference(rect(-WING[1], G - 1, -WING[0], 50))
         for b in arches: wall = wall.difference(shift(big, -b))
         for b in small: wall = wall.difference(shift(tiny, -b))
-        N.relief(s.brick, wall, 0, -.4); s.F.block(s.void, (b0 + .4, b1 - .4, C + CHANCEL - .2, a1 - .36), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
+        panels(N, s.brick, wall, (-4.8, -2.15, 1.24, 4.59), (42.1, 42.75), 0, -.4); s.F.block(s.void, (b0 + .4, b1 - .4, C + CHANCEL - .2, a1 - .36), G, 44.3); s.F.block(s.lead, (b0 + .3, b1 - .3, C + CHANCEL - .2, a1 - .3), 44.28, 44.4)
         def surround(X, q, h, z0, step=.36, w=.3):
             n = max(1, round((42.95 - z0) / step)); t = max(z for _, z in q.exterior.coords); r = [rect(-h - (w if i % 2 else .6 * w), z0 + i * step, h + (w if i % 2 else .6 * w), z0 + (i + 1) * step) for i in range(n)]; top = z0 + n * step; o = arched(four(h + w, min(top, t - .45), t + w * 1.05), z0)
             for p in r: o = o.union(p)
@@ -233,8 +233,8 @@ class Chapel(Kit):
         for b in (2.1, -1.24, -4.6): X = s.at(N, -b); X.box(s.iron, -.03, .03, 43.9, 43.96, 0, .25); X.box(s.iron, -.1, .1, 43.86, 43.92, .1, .32); X.box(s.p('#e6d3a0', GLASS), -.07, .07, 43.62, 43.87, .13, .29)
         E = s.F.wall(b1, -46.0, 'E'); ring = rect(-3.2, G, 3.22, 44.6)
         for u, h in ((-2.05, .4), (-.83, .55)): ring = ring.difference(rect(u - h, G - 1, u + h, 43.3))
-        E.relief(s.brick, ring.difference(shift(tiny, 1.56)), 0, -.4); E.box(s.void, -2.5, -.2, G, 43.4, -.39, -.36); surround(s.at(E, 1.56), tiny, .29, 41.9); E.box(s.pane, 1.26, 1.86, 42, 43.35, -.3, -.2)
-        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); V.relief(s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), 0, -.4); surround(V, door, .52, 40.75, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
+        panels(E, s.brick, ring.difference(shift(tiny, 1.56)), (.4,), (42.1, 43.1), 0, -.4); E.box(s.void, -2.5, -.2, G, 43.4, -.39, -.36); surround(s.at(E, 1.56), tiny, .29, 41.9); E.box(s.pane, 1.26, 1.86, 42, 43.35, -.3, -.2)
+        V = s.F.wall(b0, -44.95, 'W'); door = arched(four(.52, 42.55, 43.1), G - 1); panels(V, s.brick, rect(-2.17, G, 3.4, 44.6).difference(door), (-1.0, 1.0), (42.55,), 0, -.4); surround(V, door, .52, 40.75, .44, .33); V.box(s.leaf, -.5, .5, G, 43.1, -.3, -.2); V.box(s.stone, -.9, .9, G, 40.72, -.1, .35)
         for z0, z1, o in ((44.2, 44.28, .05), (44.56, 44.74, .08)):                                                                                                                  # the string and the coping, right round
             for q in ((b0 - o, WING[0] - .02, a1 - .34, a1 + o), (WING[1] + .02, b1 + o, a1 - .34, a1 + o), (b0 - o, b0 + .34, C + NAVE + .5, a1 - .33), (b1 - .34, b1 + o, C + CHANCEL + .3, a1 - .33)): s.F.block(s.stone, q, z0, z1)
         for q in ((b0 - .08, WING[0] - .4, a1 - .3, a1 + .08), (WING[1] + .4, b1 + .08, a1 - .3, a1 + .08)):
