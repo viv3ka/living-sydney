@@ -5,20 +5,23 @@ A long block of two floors under two parallel slate roofs with a valley between.
 register calls its bays irregular): the wide ones over a dwarf wall, the narrow ones open to steps. A gabled entrance bay breaks it. North, toward
 Janet Clarke Hall, buttresses between pairs of windows, tall pointed ones below and shouldered ones above; a stair bay with one great window under
 a roof cut off flat and crested in iron; and at the east end a cross wing with a gable and a battlemented bow of two floors.
+Beyond it a low wing, its south end battlemented and hung with creeper; at the west end a flat-roofed link toward Behan and Gourlay.
 
 The bays, in the college's frame (b east, a north, metres; z m AHD). The two stages are alike: the spacing is 5.55 m west of the entrance, 5.45 east.
   Windows  in pairs 1.6 apart, their middles at b 6.92, 12.47, 18.05, 23.6, 33.6, 39.05, 44.5 and 49.95, and one alone at 2.8; the same on both fronts
-           and both floors. Stone from 48.45 to 51.1 above; on the north 43.75 to 47.8 below.
+           and both floors; on the north one more at 54.05. Stone from 48.45 to 51.1 above; on the north 43.75 to 47.8 below.
   South    wall a 70.42, eaves 51.66. Cloister front a 66.85: columns at b 2.9, 5.4, 8.45, 10.95, 14.0, 16.5, 19.6, 22.08 | 35.27, 37.7, 40.77, 43.22,
            46.27: nine arches west, five east before Bishops' stands against it. Floor 43.5, dwarf wall 44.3, capitals 46.2, crown 46.9, string
            47.5-47.65 with a boss every 1.6 m, merlons 1.0 m apart to 48.5.
   Entrance b 25.9-31.05, front a 67.0; two windows .8 either side; buttresses weathered at 46.75-47.4 and 49.8-50.35; apex 54.95; an inscribed panel
            at 52.4-53.6; one window in each flank.
   North    wall a 81.05: buttresses at b 4.25, 9.55, 15.05, 20.55 | 36.3, 41.6, 47.2, 53.0, weathered at 46.75-47.35 and 49.85-50.4; strings at 46.7 and
-           48.35. Stair bay b 25.85-31.15, front a 82.35, its roof cut off at 55.9. Downpipes at b 1.75, 15.45, 42.0, 47.6 and the stair bay's corners.
+           48.35. Stair bay b 25.85-31.15, front a 82.35, its roof cut off at 55.9. Diagonal buttresses on its corners, the west corner and
+           the cross wing's. Downpipes at b 1.76, 15.4, 41.95, 47.55 and the stair bay's corners.
   East     cross wing b 55-62.2, ridge b 58.6 at 56.0; bow to a 84.5, a window on each of three faces and floors, battlements to 52.1.
-  West     two gables at b 1.5, ridges a 73.13 and 78.44 at 55.2.
-  Stacks   b 9.75, 20.75, 36.4, 47.45 on the south roof, .7 by 1.5 m, to 56.5; smaller ones at b 26.2 and, on the north ridge, 25.75.
+  West     two gables at b 1.5, ridges a 73.13 and 78.44 at 55.2, the south one carrying the stump of a stack, the north one a slit. The link to b -3.7, its
+           roof at 52.1: two windows and battlements to the south, one strip of three lights to the north.
+  Stacks   b 9.75, 20.75, 36.4, 47.45 on the south roof, .7 by 1.5 m, to 56.5; smaller ones at b 26.2 and, on the north ridge, 25.72.
 
 Sources
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.25 m: walls, eaves, ridges, valley, stacks, gables, the flat link (52.1), the low
@@ -29,20 +32,25 @@ Sources
     stair bay to the west gable, the cresting, strings, pipes. Each photograph's camera was solved against the survey (stacks, ridges, corners) and
     its positions read off in metres: the two fronts, read apart, agree to about 0.15 m. Also "Postcard view of Clarke and Bishops' buildings"
     (stacks, steps, pedestals), "The Oak and Clarke Buildings" (1920-23) and the football team of 1901 (capitals).
-  "The Clarke-Buildings, Trinity College", a wood engraving of the 1880s shown by the Antique Print Map Room: the only view of the north front's east
-    half, the bow, the gable window over it and the low wing with its door.
+  The college's aerial from the north (getmedia/06a5ac7b..., 3000 px, about 2021): the whole north side as it is now, the iron cresting still standing, the
+    brown of the slates, which finials have lost their iron, the stump on the west gable, the slit beside the north door, the link.
+  Melbourne and Metropolitan Board of Works detail plan 1168 (1897, State Library Victoria): every buttress, straight or diagonal, and the cloister's
+    openings. Fitted to the survey it agrees with the places read off photographs to 0.2 m.
+  "Oak and Clarke's from the north-west" (MM 000177, 1935): the south front square on, with the link's two windows and battlements. "Sharwood Court looking
+    south" (MM 000145, 1970): the low wing's south end, its door, battlements and corner buttress; Hayball's photograph 09 of 2025, the creeper on it.
+  "The Clarke-Buildings, Trinity College", The Australasian Sketcher, 11 March 1885: the north front from the east
+    before creeper, the bow's ground floor, the cornice.
   The college's Clarke.jpg (6720 px) and "Trinity College Clarke's Building ..." (Rexness, 4598333909, Wikimedia Commons), full size: the outlines of
     the arches, windows, capitals, merlons, kneelers, buttresses, entrance arch, cornice, the glazed screen in the porch, and the colours.
   "Clarke: a brief history", Trinity Today, November 2017: stages and dates. The register's words reached us second hand; its site refuses reading.
 
 Measured: the plan, the roofs and the stacks. Read off photographs, to about 0.2 m: every bay of both long fronts, the levels of windows, strings, arches
-and parapet. Estimated: windows east of b 31 on the north are placed by the engraving's count and the survey's buttresses; the cloister's
-ground windows stand under the upper ones, as two bays show; the depth of reveals and mouldings; the gable window on the cross wing's south
-side; the link's south window (its north one is in the view of 1976); what the low wing's walls are like today, drawn as in the engraving though it
-was altered in the 1950s; whether the iron cresting still stands, since the survey did not catch it. A stack on the west gable in 1903 and
-one on the cross wing's east wall in the engraving are gone in the survey and are not drawn. No night photograph was found: nothing is floodlit.
-Left out: creeper, the panel's lettering, carving finer than a leaf, furniture. It takes more triangles than its neighbours because it is 70 m long
-and dressed on both sides, with nearly eighty stone windows.
+and parapet. Estimated: which of the cloister's ground windows are as drawn (they stand under the upper ones, as three bays show); the depth of reveals and
+mouldings; the gable window on the cross wing's south side; the north and east walls of the low wing, rebuilt since 1897 and seen in no photograph but for
+its south end and one window; the cloister's blank west end, drawn as in 1903. No night photograph was found: nothing is floodlit. Left out: creeper but
+for the low wing's, the panel's lettering, carving finer than a leaf, roof vents, aerials, furniture. Behind Bishops' the cloister has no arches: a
+later building fills the cloister's last two metres there. It takes more triangles than its neighbours because it is 70 m long and dressed on both sides,
+with eighty stone windows.
 """
 import math
 import numpy as np
@@ -141,10 +149,13 @@ class Clarkes(Kit):
     def rib(s, p, q, w=.08):
         """A lead roll along a hip or a valley, from one (b, a, z) to another."""
         loft(s.lead, [[s.P(x + e * w, y + f * w, z + g) for e, f, g in ((-1, -1, -.1), (1, -1, -.1), (1, 1, -.1), (-1, 1, -.1), (0, 0, .1))][:4] for x, y, z in (p, q)])
-    def prop(s, W, u, w, lo, hi, z=(46.75, 47.35, 49.85, 50.4), foot=43.5, cap=None):
+    def prop(s, W, u, w, lo, hi, z=(46.75, 47.35, 49.85, 50.4), foot=43.5, cap=None, back=-.05):
         """A buttress of two stages, lo and then hi out from the wall, each with a stone weathering, on a battered foot."""
-        X = s.at(W, u); s.side(s.wall_, X, [(-.05, G), (lo, G), (lo, z[0]), (hi, z[1] - .05), (hi, z[2]), (.02, z[3] - .05), (-.05, z[3] - .05)], w); X.box(s.wall_, -w - .09, w + .09, G, foot, -.05, lo + .1)
+        X = s.at(W, u); s.side(s.wall_, X, [(back, G), (lo, G), (lo, z[0]), (hi, z[1] - .05), (hi, z[2]), (.02, z[3] - .05), (back, z[3] - .05)], w); X.box(s.wall_, -w - .09, w + .09, G, foot, back, lo + .1)
         for a, b, p, q in ((z[0], z[1], lo, hi), (z[2], z[3], hi, .0)): s.side(cap or s.cope, X, [(q - .04, a - .06), (p + .07, a - .06), (p + .07, a + .06), (q + .04, b + .06), (q - .04, b + .06)], w + .04)
+    def corner(s, b, a, side):
+        """A buttress set diagonally on a corner of the north front (the plan of 1897 shows five)."""
+        s.prop(s.F.wall(b, a, side), 0, .27, .68, .4, cap=s.shade, back=-.5)
     def finish(s, b, a, z, iron=True):
         """An iron finial on its stone saddle: a knop, a cross with a ring of scrolls, a spike."""
         s.turned(s.stone, b, a, [(.2, z - .35), (.16, z), (.07, z + .18)], 4)
@@ -213,7 +224,8 @@ def clarkes():
     for u0, u1 in ((-54.9, -STAIR[1]), (-STAIR[0], -W0)):
         k.eaves(N, u0, u1); N.box(stone, u0, u1, 48.28, 48.4, -.05, .13); N.box(wall, u0, u1, G, 43.35, -.05, .1); N.box(k.cope, u0, u1, 43.35, 43.45, -.05, .14)
         x = [u0] + [v for w in sorted(w for w in north if u0 < w < u1) for v in (w - .66, w + .66)] + [u1]; [N.box(stone, p, q, 46.63, 46.76, -.05, .12) for p, q in zip(x[::2], x[1::2])]
-    for b in (1.3,) + BUTT: k.prop(N, -b, .26, .58, .3, cap=k.shade)
+    for b in BUTT: k.prop(N, -b, .26, .58, .3, cap=k.shade)
+    k.corner(W0 + .05, N0 - .05, 315)
     roof = lambda m, e0, r, v, b0, b1: F.wall(b0, 0, 'E').relief(m, Polygon([(e0, EZ - .13), (r, RZ), (v, 52.0), (v, 51.2), (e0 + (.5 if e0 < r else -.5), 51.3)]), b1 - b0, 0)          # across: eave, ridge, valley
     roof(slate, S0 - .1, SA, VA, W0 + .1, PAV - .2); roof(slate, N0 + .1, NA, VA, W0 + .1, PAV - .2)
     for a in (SA, NA): F.block(k.lead, (W0 + .3, PAV - .62, a - .09, a + .09), RZ - .12, RZ + .06)
@@ -266,10 +278,10 @@ def clarkes():
     for q in two: W.relief(k.gl, q, -.24, -.34); W.relief(k.sash, q.difference(q.buffer(-.045, join_style='mitre')), -.2, -.3)
     for e in (-1, 1): [W.box(k.sash, *sorted((e * .14, e * .94)), z, z + .06, -.28, -.18) for z in (48.35, 49.5)]
     k.side(k.cope, W, [(-.34, 46.88), (.1, 46.88), (.1, 46.95), (-.34, 47.32)], 1.12); [k.shaft(W, u, -.02, 47.2, 49.5, .06) for u in (-1.04, 0, 1.04)]
-    for u0, u1 in ((-h + .8, -1.46), (1.46, h - .8)): W.box(stone, u0, u1, 46.66, 46.78, -.05, .12)
+    for u0, u1 in ((-h, -1.46), (1.46, h)): W.box(stone, u0, u1, 46.66, 46.78, -.05, .12)
     W.box(stone, -1.46, 1.46, 46.66, 46.8, -.05, .12); W.relief(stone, toothed(stilted(0, 42.5, 45.2, 45.8, .72), 0, .8, [(43.4, 43.8), (44.3, 44.7)]).difference(stilted(0, 42, 45.0, 45.35, .5)), .08, -.1); W.relief(k.dark, stilted(0, 42.5, 45.0, 45.35, .51), .02, -.1); W.relief(k.red, stilted(0, 45.15, 45.2, 45.92, .83).difference(stilted(0, 42, 45.2, 45.79, .71)), .09, -.1)
     for e in (-1, 1):
-        k.prop(W, e * (h - .38), .38, .42, .2, cap=k.shade); Q = F.wall(STAIR[1] if e > 0 else STAIR[0], 0, 'E' if e > 0 else 'W'); k.eaves(Q, *sorted((e * (N0 + .3), e * TA))); k.pipe(N, -cn - e * (h + .16), 42.3, 51.5)
+        k.corner(STAIR[1] - .05 if e > 0 else STAIR[0] + .05, TA - .05, 45 if e > 0 else 315); Q = F.wall(STAIR[1] if e > 0 else STAIR[0], 0, 'E' if e > 0 else 'W'); k.eaves(Q, *sorted((e * (N0 + .3), e * TA))); k.pipe(N, -cn - e * (h + .16), 42.3, 51.5)
     X = k.at(W, -1.5); X.relief(stone, rect(-.3, 44.2, .3, 45.75).difference(rect(-.13, 44.4, .13, 45.55)), .08, -.1); X.box(k.gl, -.14, .14, 44.38, 45.57, -.1, .02)
     for b, t in ((STAIR[0] - .1, 27.5), (STAIR[1] + .1, 29.5)): k.rib((b, TA + .1, EZ - .06), (t, 81.0, 55.88))
     k.eaves(W, -h, h); F.frustum(slate, (STAIR[0] - .12, STAIR[1] + .12, VA - .2, TA + .12), (27.5, 29.5, 77.5, 81.0), EZ - .1, 55.86); q = (27.5, 29.5, 77.5, 81.0); F.block(k.lead, q, 55.82, 55.95, .1)
@@ -281,14 +293,14 @@ def clarkes():
     # ---- the east pavilion, its roof across the others, and its bow
     Q = (E0, PE, PS + .1, PN - .1); F.block(wall, Q, G, 51.5); hp = PE - PAV; F.wall(PAV, PS + .25, 'N').relief(slate, Polygon([(-hp - .1, EZ - .14), (hp + .1, EZ - .14), (0, 56.0)]), PN - PS - .5, 0); F.block(k.lead, (PAV - .09, PAV + .09, PS + .4, PN - .4), 55.9, 56.06)
     for nm, a, e in (('N', PN, 1), ('S', PS, -1)): W = F.wall(PAV, a, nm); W.box(wall, -hp, hp, G, 51.6, -.3, 0); k.end(W, 0, hp, EZ, 56.02, foot=.1); k.finish(PAV, a - e * .25, 56.4, False); X = k.at(W, 0); X.relief(stone, toothed(bowed(0, 52.3, 54.05, 54.4, .5), 0, .58, [(52.3, 52.65), (53.05, 53.4)]).difference(stilted(0, 52.55, 53.85, 54.1, .29)), .08, -.1); X.relief(k.gl, stilted(0, 52.5, 53.85, 54.1, .3), .02, -.1); X.box(k.sash, -.29, .29, 53.25, 53.31, 0, .05); X.relief(k.red, bowed(0, 54.0, 54.05, 54.52, .58).difference(bowed(0, 52, 54.05, 54.39, .49)), .09, -.1)
-    k.prop(F.wall(0, PN, 'N'), -55.42, .28, .55, .28, cap=k.shade)
+    k.corner(E0 + .05, PN - .05, 315); k.corner(PE - .05, PN - .05, 45)
     k.eaves(F.wall(PE, 0, 'E'), PS, PN)
     bow = [(61.0, 82.0), (61.0, 83.15), (59.68, 84.5), (57.68, 84.5), (56.3, 83.12), (56.3, 82.0)]; F.extrude(wall, Polygon(bow).buffer(-.34, join_style='mitre').union(rect(56.64, 82, 60.66, 82.6)), G, 51.5); F.plan(k.lead, bow, 51.45, 51.72)
     for (b0, a0), (b1, a1) in zip(bow, bow[1:]):
         W = F.wall((b0 + b1) / 2, (a0 + a1) / 2, 90 - math.degrees(math.atan2(b0 - b1, a1 - a0))); L = math.hypot(b1 - b0, a1 - a0) / 2; win = L > .8
         W.relief(wall, rect(-L, G, L, 51.6).difference(unary_union([k.hole('upper', 0), k.hole('ground', 0)])) if win else rect(-L, G, L, 51.6), 0, -.36); W.box(stone, -L - .04, L + .04, 48.24, 48.4, -.05, .13); W.box(stone, -L - .04, L + .04, 51.28, 51.42, -.05, .13); W.box(wall, -L - .03, L + .03, G, 43.4, -.05, .1)
         if win: k.upper(W); k.ground(W, 'carved'); [W.box(stone, *q, 46.63, 46.76, -.05, .12) for q in ((-L, -.66), (.66, L))]
-        k.merlons(W, -L, L, 51.6, .62 if win else .55, wall, -.3, .06)
+        k.merlons(W, -L, L, 51.6, .62 if win else .55, None, -.3, .06)
     # ---- the low wing beyond, battlemented, with a door in its north end; its roof falls east
     F.block(wall, (PE - .1, 67.2, S0, 82.3), G, 48.1); F.wall(0, S0, 'N').relief(k.lead, Polygon([(-PE, 48.0), (-PE, 48.68), (-66.9, 48.2), (-66.9, 48.0)]), 82.0 - S0, 0)
     F.block(wall, (58.95, 66.6, CA, S0), G, 47.05); F.wall(58.95, 0, 'E').relief(k.lead, Polygon([(CA + .36, 47.0), (S0, 47.0), (S0, 47.9), (CA + .36, 47.32)]), 7.65, 0)
@@ -302,7 +314,6 @@ def clarkes():
     leaf = lambda u, w: .26 + .09 * np.sin(2.3 * np.asarray(u) + 1.7 * np.asarray(w)) + .06 * np.cos(4.1 * np.asarray(w) - 1.3 * np.asarray(u))           # the creeper over its south end
     ES.relief(k.ivy, Polygon([(67.5, 45.1), (68.1, 45.95), (69.3, 46.0), (70.2, 45.0), (70.3, 48.5), (69.2, 48.8), (68.0, 48.7), (66.95, 48.9), (66.9, 46.0)]), leaf, -.05, .8)
     E.relief(k.ivy, Polygon([(70.5, 44.6), (71.1, 45.4), (71.3, 47.5), (73.0, 47.6), (74.5, 48.3), (74.2, 49.0), (70.45, 49.15)]), leaf, -.05, .8)
-    X = k.at(NW, -63.15); X.relief(stone, toothed(stilted(0, 42.5, 45.75, 46.2, .66), 0, .74, [(43.5, 43.9), (44.4, 44.8)]).difference(stilted(0, 42, 45.5, 45.85, .44)), .08, -.1); X.relief(k.c('#6b4f3a'), stilted(0, 42.5, 45.5, 45.85, .45), .02, -.1); X.relief(k.red, stilted(0, 45.7, 45.75, 46.33, .77).difference(stilted(0, 42, 45.75, 46.19, .65)), .09, -.1)
     # ---- the flat-roofed link toward Gourlay and Behan
     F.block(wall, (CW, W0 + .1, S0 + .05, 80.72), G, 51.72); F.block(k.lead, (CW, W0 - .1, S0 + .05, 80.72), 51.95, 52.1, .06); F.wall(0, 80.72, 'N').box(stone, -W0 + .1, -CW, 51.5, 51.62, -.05, .1); F.block(wall, (CW, W0, S0 + .05, 80.72), 51.7, 51.96)
     X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, 50.05, 50.2, -.1, .14); X.relief(k.sash, rect(-1.25, 50.2, 1.25, 51.1).difference(unary_union([rect(-1.17 + .8 * i, 50.28, -.43 + .8 * i, 51.02) for i in range(3)])), .09, -.1); X.box(k.gl, -1.2, 1.2, 50.25, 51.05, -.1, .02)
