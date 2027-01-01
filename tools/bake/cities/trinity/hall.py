@@ -38,7 +38,7 @@ from cities.trinity.hall_servery import servery
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens
 from cities.trinity.hall_sharwood import sharwood
 
-TOP, PLOT, MOST = 58.8, (58.85, 94.75, 25.9, 94.1), 35000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 58.8, (58.85, 94.75, 25.9, 94.1), 42000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def hall():

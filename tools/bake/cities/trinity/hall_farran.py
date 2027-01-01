@@ -2,7 +2,7 @@
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from cities.trinity.kit import LEAD
-from cities.trinity.hall_parts import face, solid, sash, rounded, cambered, REVEAL
+from cities.trinity.hall_parts import face, solid, core, rounded, cambered
 
 B0, B1, A0, A1, RIDGE, TOPZ, PITCH, NEW, G = 60.35, 94.2, 26.85, 40.4, 33.67, 51.45, .64, 86.1, 42.2      # the walls; the ridge, its level and the roof's slope; where 2025 begins
 roof = lambda a: TOPZ - PITCH * abs(a - RIDGE)
@@ -10,7 +10,7 @@ under = lambda a: roof(a) - .16
 
 
 def stones(k, u0, u1, w0, w1, seed=3):
-    """Some of a coursed wall's larger, paler and yellower stones, as (paint, outline), to be let in flush: one in four, the rest are the wall's own colour."""
+    """Some of a coursed wall's larger, paler and yellower stones, as (paint, outline): one in four, standing a few centimetres out as rock-faced stone does; the rest are the wall's own colour."""
     r = np.random.default_rng(seed); tints = [k.c(h) for h in ('#bfb498', '#d0c6ad', '#c9b892')]; out = []; w = w0; i = 0
     while w < w1:
         h = (.3, .28, .47, .3, .26)[i % 5]; u = u0 + r.uniform(.1, 1.2)
@@ -23,27 +23,29 @@ def farran(k):
     F = k.F; old, new, smooth, dress = k.c('#a08c6c'), k.c('#c8bda3'), k.c('#c6b696'), k.c('#c4af87'); slate, verge, steel, trim = k.c('#625f69'), k.c('#7c838c'), k.c('#3f4348'), k.c('#777a7e')
     wood = k.c('#8a5f42')
     gable = Polygon([(A0 + .35, G), (A1 - .35, G), (A1 - .35, under(A1) - .3), (A1, under(A1) - .3), (A1, under(A1)), (RIDGE, under(RIDGE)), (A0, under(A0)), (A0, under(A0) - .3), (A0 + .35, under(A0) - .3)])      # the long walls' own ends make the corners
-    inner = Polygon([(A0 + .32, G), (A1 - .32, G), (A1 - .32, under(A1) - .02), (RIDGE, under(RIDGE) - .3), (A0 + .32, under(A0) - .02)])
-    E = F.wall(B1, 0, 'E'); E.moved(d=-.32).relief(k.dark, inner, 0, -(B1 - B0 - .64))
+    E = F.wall(B1, 0, 'E')
+    for m, q in ((old, (B0 - .34, NEW + .34, A0, A1)), (new, (NEW - .34, B1, A0, A1))): core(k, m, q, G, under(A0) - .02, (RIDGE, under(RIDGE) - .25), 'b')
     # ---- the east end: one slot, set at the back of a splayed recess in a strip of smooth stone
-    strip = rect(33.38, 46.9, 34.04, 51.3).intersection(gable); ash = [(m, q) for m, q in stones(k, A0 + .25, A1 - .25, 43.5, 51.0, 4) if q.within(gable.buffer(-.35)) and not q.buffer(.05).intersects(strip)]
-    face(E, gable, new, [rect(33.40, 48.2, 34.02, 50.05)], [(smooth, strip)] + ash)
+    strip = rect(33.38, 46.9, 34.04, 51.3).intersection(gable); face(E, gable, new, [rect(33.40, 48.2, 34.02, 50.05)], [(smooth, strip)])
+    for m, q in stones(k, A0 + .25, A1 - .25, 43.5, 51.0, 4):
+        if q.within(gable.buffer(-.35)) and not q.buffer(.05).intersects(strip): x0, y0, x1, y1 = q.bounds; E.box(m, x0, x1, y0, y1, -.1, .03)
     E.box(k.gl, 33.79, 34.03, 48.19, 50.06, -.33, -.28); E.moved(33.40, 0, -.31).prism(smooth, [(0, 0), (0, .2), (.4, .05), (.4, 0)], 48.2, 50.05)
     # ---- the long walls
     for side, a, e, SL in (('S', A0, 1, ((92.7, .34), (88.05, .35))), ('N', A1, -1, ((92.75, .33), (88.42, .31)))):
         W = F.wall(0, a, side); up = under(a) - .02
         hole = [rect(e * b - h, G + .9, e * b + h, up) for b, h in SL] + [rect(e * 93.96 - .12, G - 1, e * 93.96 + .12, up + 1)]
-        face(W, rect(min(e * NEW, e * B1), G, max(e * NEW, e * B1), up), new, hole, [(m, q) for m, q in stones(k, *sorted((e * (NEW + .2), e * 93.7)), 43.5, 46.2, 5) if not any(q.buffer(.05).intersects(o) for o in hole)])
+        face(W, rect(min(e * NEW, e * B1), G, max(e * NEW, e * B1), up), new, hole)
+        for m, q in stones(k, *sorted((e * (NEW + .2), e * 93.7)), 43.5, 46.2, 5):
+            if not any(q.buffer(.05).intersects(o) for o in hole): x0, y0, x1, y1 = q.bounds; W.box(m, x0, x1, y0, y1, -.1, .03)
         W.box(steel, e * 93.96 - .11, e * 93.96 + .11, G, up, -.3, .03)
         for b, h in SL: W.box(k.gl, e * b - h - .02, e * b + h + .02, G + .88, 46.05, -.28, -.2); W.box(steel, e * b - h - .02, e * b + h + .02, 46.05, up, -.3, -.12); [W.box(steel, e * b + s * (h - .02) - .035, e * b + s * (h - .02) + .035, G + .9, up, -.33, .03) for s in (-1, 1)]
     # the south wall of 1926: four windows of three round-headed lights, each in one square stone frame, and a later door
     S = F.wall(0, A0, 'S'); W3 = (61.75, 65.5, 69.25, 73.0); lights = [rounded(b + x, 44.45, 46.25, .21) for b in W3 for x in (-.58, 0, .58)]
     face(S, rect(B0, G, NEW, under(A0) - .02), old, lights + [rect(76.9, G + 1, 78.3, 45.9)], [(dress, rect(b - 1.1, 44.2, b + 1.1, 46.9)) for b in W3] + [(dress, rect(76.7, G + 1, 78.5, 46.15))])
     for b in W3:
-        for x in (-.58, 0, .58): S.box(k.gl, b + x - .22, b + x + .22, 44.43, 46.27, -.26, -.2)
-        S.box(dress, b - 1.0, b + 1.0, 44.32, 44.44, -.1, .1)
+        S.box(k.gl, b - .82, b + .82, 44.43, 46.27, -.26, -.2); S.box(dress, b - 1.0, b + 1.0, 44.32, 44.44, -.1, .1)
     S.box(k.gl, 76.88, 78.32, G + 1, 45.92, -.3, -.24); S.box(steel, 77.56, 77.64, G + 1, 45.9, -.26, -.18); k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G + .9, 46.6, .02, .14))
-    N = F.wall(0, A1, 'N'); N.box(new, -NEW, -B0 - .2, G, under(A1) - .02, -REVEAL, 0)                                                        # indoors now, behind the servery
+    N = F.wall(0, A1, 'N'); N.box(old, -NEW, -B0 - .2, G, under(A1) - .02, -.34, 0)                                                        # indoors now, behind the servery
     # the west wall, a strip of it beside Bishops', with a pointed door
     w = F.wall(B0, 0, 'W'); face(w, Polygon([(-A1, G), (-A0, G), (-A0, under(A0)), (-RIDGE, under(RIDGE)), (-A1, under(A1))]), old, [cambered(-28.6, G + .9, 45.6, .45, .4)], [(dress, cambered(-28.6, G + .9, 45.86, .68, .46))])
     w.box(k.c('#8d8a7c'), -29.07, -28.13, G, 45.62, -.3, -.24)
