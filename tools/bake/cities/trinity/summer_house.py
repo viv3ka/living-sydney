@@ -44,7 +44,7 @@ from shapely.geometry import MultiPoint, Point, Polygon, box as rect
 from shapely.affinity import scale, translate
 from shapely.ops import nearest_points, unary_union
 from shapely import voronoi_polygons
-from cities.painted import CLEAR
+from cities.painted import CLEAR, ROUGH
 from cities.melbourne_forum import snap, loft
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
@@ -70,7 +70,7 @@ def room(year=2025, flat=False):
     The walls, their stones, the openings and the roof's shape are the same in all. flat: 1928 with its roof in flat courses."""
     old, s70 = year == 1928, year == 1970
     k = Kit(); F = k.F; rnd = random.Random(1925)
-    wall, mortar = k.c('#aaa08b'), k.c('#b3ab9d'); stones = [k.c(h, .05) for h in COLOURS]          # wall is the mortar that shows between the stones
+    wall, mortar = k.c('#aaa08b'), k.c('#b3ab9d'); stones = [rough(k, h, .05) for h in COLOURS]          # wall is the mortar that shows between the stones
     brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#a66046'), k.c('#787760'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
 
     joinery = k.c('#6f6353') if old else k.c('#d5d2c8') if s70 else black; cream = k.c('#d8cfb6') if old or s70 else k.c('#9a8970'); gut = k.c('#5f5a50') if old else k.c('#b9b6ac') if s70 else black
@@ -317,6 +317,11 @@ def open_east(k, F, X, w, leaf, cream, z0, z1):
     X.box(k.dark, -w, w, z0, z1, -.24, -.2); X.box(cream, -.05, .05, z0, z1, -.05, .1)
     for e, turn in ((-1, OPEN[0]), (1, OPEN[1])): Y = X.moved(u=e * w, d=.17, turn=-e * turn); leaf(Y.moved(u=-e * w), e)
     C = X.moved(d=.19); C.moved(u=1.35, turn=-90).relief(k.c('#b3aa95'), Polygon([(.055 * np.cos(t), 45.84 + .055 * np.sin(t)) for t in np.arange(8) * np.pi / 4]), 0, -3.3)
+
+
+def rough(k, h, soft):
+    """Kit.c's softened colour, as rough-hewn stone."""
+    q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * soft) for v in q), ROUGH)
 
 
 def creeper(k, W, p):
