@@ -9,8 +9,9 @@ The faces, in the college's frame (b east, a north, z m AHD; the tables WESTFRON
     Downpipes at a 23.65 and 13.25 and to each side of the stack, where they bend with it.
   South gable (a -2.8, ridge b 78.95) and the wing's east gable (b 90.1, ridge a 3.62): the bay, three tall cusped lights under a label, an iron tie.
   Wing, south (a 0.25): a window like the bays' and two tall cusped lights over it. Its north side and the west range's short east side: blank.
-  East (b 87.85, a 7 to 24.1): a pair, three lights and a pair on the top floor, under plain lintels; the same below under labels; two windows of three
-    lights on the ground. Downpipes at a 23.6, 15.26, 18.72 and 19.35.
+  East (b 87.85, a 7 to 24.1): north of the downpipe at a 15.26, three floors, a pair and three lights on the top one under plain lintels, the same
+    below under labels, and on the ground a single light, three lights and a single light; south of it two tall floors, each of two pairs under labels. Downpipes
+    at a 23.6, 15.26, 7.25, 18.72 and 19.35.
   North (a 24.1): two gables over the hall's roof, blank but for a small window beside the valley's downpipe; an iron tie in each.
 
 Sources
@@ -26,17 +27,21 @@ Sources
   Hayball's two photographs of Farran Hall that take in Leeper from the north-east and the south-east (Thurston Empson): the east front, the gables' copings,
     kneelers and ties, the ridge stacks. A camera was fitted to each from surveyed points and the windows read through it, to about 0.15 m.
   The college's aerial photograph of 2021: the north gables, and the small window there, to about 0.3 m.
+  Trinity College Archives, c. 1936 (MM 002859, found by the history session): the whole east front from the north-east, and so the two tall floors by the wing, the
+    single light at the north end and the relieving arches over the gables' windows, which no later picture shows; read through a fitted camera to about 0.25 m.
   The college's pages and the National Trust's citation (B0629, as a search quoted it; the register refused to open): the dates, builder and stone.
   Photographs are measured from, never copied.
 
 Where this leaves the survey: the southernmost ridge stack is as high as the other two, 59.85 m, as the photographs from the west and the south-east
 show; the cloud caught it only to 58.8.
 
-Estimated: on the east front, the top floor's window nearest the wing (only its edge is seen) and the one drawn under it, and the lower half of the ground
-window beside the pipe; the east front between that and the wing, left blank; how far the wing's two south windows reach (a strip 0.3 m wide is seen);
+The door in use, at a 12.09, is Frederick Wyatt's, of 1878; Terry's own front door is the one beside the stack, glazed between 1947 and 1970.
+
+Estimated: on the east front, that the windows of 1936 by the wing are there still and have plain round heads, and the whole of the ground floor's single light
+at a 14.43 (its edge alone is seen); how far the wing's two south windows reach (a strip 0.3 m wide is seen);
 the levels of the east bay and the sills of both gables' tall lights, taken from the south; the wing's north side; the ties on the south and
 north-west gables; the glass in the middle circle of the east bay and in the wing's south window; the ridge stacks' depth; the lantern being lit at night. Left
-out: the carving in the old door's spandrels beyond a boss, the east creeper, the handrails and signs.
+out: the east creeper, the handrails and signs.
 
 Feet and inches. Terry drew in them, so the worked parts are given the whole or simple inches their measurements fall on: the west front's lights 1 ft 8 in
 wide and 2 ft 3 in apart; the bays' 1 ft 4 in wide and 2 ft 1 in apart under circles 1 ft 10 in across; a bay 8 ft 6 in wide in front, 15 ft at the wall and 3 ft 3 in
@@ -74,8 +79,9 @@ WESTFRONT = [(21.61, 2, *TOPF, 1), (19.06, 1, *TOPF, 1), (14.50, 2, *TOPF, 1), (
              (21.59, 2, *MID, 1), (19.05, 1, *MID, 1), (16.88, 1, *MID, 1), (14.50, 2, *MID, 1), (12.13, 1, *MID, 1), (9.92, 1, *MID, 1),
              (16.87, 1, *LOW, 0), (14.49, 1, *LOW, 0), (9.89, 2, 44.49, 46.10, 1)]
 SLITS, DOOR, GARDEN = (21.66, 19.11), 12.09, 6.58
-# the east front, north to south; the last two are half seen past the wing
-EASTFRONT = [(21.82, 2, 50.65, 52.08, 2), (17.10, 3, 50.60, 52.03, 2), (11.90, 2, 50.60, 52.03, 2), (21.82, 2, 47.43, 49.13, 1), (17.10, 3, 47.43, 49.13, 1), (11.90, 2, 47.43, 49.13, 1), (17.10, 3, 44.2, 45.98, 1), (13.60, 3, 44.2, 45.98, 1)]
+# the east front, north to south: three low floors to the north of a 15.3, two tall ones between that and the wing
+EASTFRONT = [(21.82, 2, 50.65, 52.08, 2), (17.10, 3, 50.60, 52.03, 2), (11.40, 2, 49.2, 51.6, 1), (8.45, 2, 49.2, 51.6, 1), (21.82, 2, 47.43, 49.13, 1), (17.10, 3, 47.43, 49.13, 1),
+             (21.65, 1, 44.2, 45.75, 1), (17.10, 3, 44.2, 45.98, 1), (14.43, 1, 44.2, 45.75, 1), (11.35, 2, 43.75, 46.3, 1), (8.40, 2, 43.75, 46.3, 1)]
 
 
 def arched(u, w0, w1, hw, n=7):
@@ -183,12 +189,12 @@ def leeper():
             a, b = pts(cusped(u, w0 - .03, s + .275, .275, .242, .277)), pts(cusped(u, w0 - .03, s + hw, hw)); ringed(X, dress, [(a, -.11), (b, -.235), (b, -.3), (a, -.3)])
             g = cusped(u, w0, s + hw, hw); glazing(X, g, (45.96, 45.45, 44.97, 44.48), du=5 * IN, dw=7.5 * IN); octofoil(X, u, c, kind); [X.box(k.iron, u + e * .19 - .016, u + e * .19 + .016, w0, 45.96, -.29, -.235) for e in (-1, 1)]; [X.box(k.iron, u + e * .155 - .016, u + e * .155 + .016, 44.48, 45.45, -.29, -.222) for e in (-1, 1)]
         run(X, blue, [(-.36, w0 - .18), (.05, w0 - .18), (.05, w0 - .13), (-.11, w0 + .02), (-.36, w0 + .02)], -t - .1, t + .1); o = (-t - .1, w0 - .14, t + .1, 47.01); splay(X, dress, o, [(-.05, .01), (0, .01), (.1, -.12), (.1, -.36), (-.05, -.36)]); e = next(jog); return rect(o[0] - e, o[1] - e, o[2] + e, o[3] + e), rect(o[0] - .05, o[1] - .05, o[2] + .05, o[3] + .05)
-    def block(W, q, back=-.14, out=None):
+    def block(W, q, back=-.25, out=None):
         """One stone: a solid block on a wall, its face worked a little prouder or shyer than the next."""
         d = float(rng.choice((0., .016, .031))) if out is None else out; u0, w0, u1, w1 = q.bounds; m = tones[rng.choice(5, p=share)] if out is None else tooled
         if q.area > .995 * (u1 - u0) * (w1 - w0): W.box(m, u0, u1, w0, w1, back, d)
         else: W.relief(m, q, d, back)
-    def lay(W, outline, taken, back=-.14, u=None, size=(.38, .95)):
+    def lay(W, outline, taken, back=-.25, u=None, size=(.38, .95)):
         """Lay a wall in courses: stones of every length between its openings and dressings (`taken`), joints broken from course to course, now and then one
         two courses high, each cut to whatever it meets."""
         u0, w0, u1, w1 = outline.bounds; free = outline.buffer(-J, join_style='mitre').difference(unary_union([g.buffer(J, join_style='mitre') for g in taken])) if taken else outline.buffer(-J, join_style='mitre'); last = []
@@ -217,7 +223,7 @@ def leeper():
             if tall: free = free.difference(unary_union(tall))
     def sheet(W, outline, cuts, taken=(), t=.4, stones=None):
         """A wall: its mortar bed with the openings through it, and the stones laid on the bed. cuts: (hole, what the dressings cover)."""
-        o = outline
+        o = outline.buffer(-.05, join_style='mitre')                    # the bed stops short of the corners, whose stones are solid
         for h, _ in cuts: o = o.difference(h)
         W.relief(bed, o, -.05, -t); lay(W, outline if stones is None else outline.intersection(stones), [g for _, g in cuts] + list(taken))
     def corner(b, a, sb, sa, z0=43.43, z1=53.0):
@@ -233,7 +239,7 @@ def leeper():
     def relieve(W, u, z, half, rise=.15, h=.33, n=9):
         """A relieving arch: n wedge-shaped stones. Returns what it takes of the wall."""
         R = (half * half + rise * rise) / (2 * rise); c = z + rise - R; t = math.asin(half / R); at = lambda r, f: (u + r * math.sin(f), c + r * math.cos(f)); j = J / R; a = np.linspace(-t, t, n + 1)
-        for p, q in zip(a, a[1:]): W.relief(tones[rng.choice(4, p=(.4, .3, .15, .15))], Polygon([at(R, p + j), at(R, q - j), at(R + h, q - j * .8), at(R + h, p + j * .8)]), float(rng.choice((.016, .031))), -.14)
+        for p, q in zip(a, a[1:]): W.relief(tones[rng.choice(4, p=(.4, .3, .15, .15))], Polygon([at(R, p + j), at(R, q - j), at(R + h, q - j * .8), at(R + h, p + j * .8)]), float(rng.choice((.016, .031))), -.25)
         return Polygon([at(R, f) for f in a] + [at(R + h, f) for f in a[::-1]])
     def jambs(W, u, x0, w0, w1, n=5, short=.12, long=.36):
         """Long and short dressed stones up both sides of an opening whose frame ends x0 from its middle. Returns them."""
@@ -244,7 +250,11 @@ def leeper():
     def gable_end(c, h0, h1, h): s = (RIDGE - 53.15) / h; y = RIDGE + .15; return Polygon([(c - h0, G), (c + h1, G), (c + h1, y - s * h1), (c, y), (c - h0, y - s * h0)])        # h: to the coping's foot
     def coping(W, c, h0, h1, feet=(1, 1)):
         """A gable's coping: a slab standing over the roof, a corbelled kneeler at each foot, and a square stone at the point."""
-        slope = (RIDGE - 53.15) / max(h0, h1); y = lambda x: RIDGE + .12 - slope * x; L = Polygon([(c - h0, y(h0)), (c, y(0)), (c + h1, y(h1)), (c + h1, y(h1) + .24), (c, y(0) + .24), (c - h0, y(h0) + .24)]); W.relief(cope, L, .09, -.45); W.box(cope, c - .16, c + .16, y(0) + .02, y(0) + .44, -.32, .12)
+        slope = (RIDGE - 53.15) / max(h0, h1); y = lambda x: RIDGE + .12 - slope * x; w = k.c('#998a6f')
+        for e, h in ((-1, h0), (1, h1)):
+            W.relief(w, Polygon([(c, y(0) + .03), (c + e * (h - .03), y(h - .03) + .03), (c + e * (h - .03), y(h - .03) + .2), (c, y(0) + .2)]), .06, -.42); n = max(2, round(h / .75)); t = np.linspace(0, h, n + 1)
+            for p, q in zip(t, t[1:]): p, q = p + (.008 if p else 0), q - (.008 if q < h else 0); W.relief(cope, Polygon([(c + e * p, y(p)), (c + e * q, y(q)), (c + e * q, y(q) + .24), (c + e * p, y(p) + .24)]), .09, -.45)
+        W.box(cope, c - .16, c + .16, y(0) + .02, y(0) + .44, -.32, .12)
         for e, h, f in ((-1, h0, feet[0]), (1, h1, feet[1])):
             if f: o = c + e * (h - .06); P = [(o - e * .42, 52.84), (o - e * .3, 52.84), (o - e * .2, 52.95), (o - e * .2, 53.02), (o - e * .08, 53.1), (o - e * .08, 53.2), (o, 53.27), (o, y(h) + .12), (o - e * .42, y(h) + .2)]; W.relief(dress, Polygon(P), .05, -.43)
     def eaves(W, u0, u1, first, step=.4375):
@@ -293,8 +303,10 @@ def leeper():
         """The college's front door of 1872, glazed since with two lights: an arch in a square frame, its spandrels carved."""
         o = (-1.06, 43.3, 1.06, 46.67); q = rect(*o); X.relief(k.gl, rect(-.8, 43.58, .8, 46.3), -.3, -.43); X.relief(dress, q.difference(tudor(0, 42, 46.54, .96)), .03, -.4); arch_splay(X, dress, 43.3, 46.54, .96, [(-.02, .08), (.05, .08), (.1, -.03), (.14, -.05), (.24, -.2), (.24, -.4), (-.02, -.4)])
         g = [arched(e * .325, 43.58, 46.03, .235) for e in (-1, 1)]; X.relief(dress, tudor(0, 43.3, 46.32, .72).difference(unary_union(g)).difference(Polygon([(0, 46.22), (-.09, 46.08), (0, 45.94), (.09, 46.08)])), -.22, -.34); [glazing(X, h, (45.8, 44.5), -.3) for h in g]
-        for e in (-1, 1): X.relief(dress, Point(e * .88, 46.48).buffer(.1, 2).difference(Point(e * .88, 46.48).buffer(.05, 2)), .09, 0)
-        hood(X, 1.18, 46.82, 45.88); X.box(blue, -1.0, 1.0, G, 43.45, -.3, .3); e = .006; return rect(o[0] + e, o[1] + e, o[2] - e, o[3] - e), rect(*o)
+        for e in (-1, 1):                                                 # in each spandrel a small shield in a ring of four foils, and a leaf beside it, from the photograph of 1876
+            c = (e * .86, 46.44); ring4 = Polygon(foils(c, 4, .085, .125, 45, 405)); X.relief(dress, ring4.difference(Polygon(foils(c, 4, .06, .1, 45, 405))), .12, 0); X.relief(dress, Polygon([(c[0] + x, c[1] + w) for x, w in ((-.055, .045), (-.055, -.005), (-.03, -.045), (0, -.07), (.03, -.045), (.055, -.005), (.055, .045))]), .14, 0)
+            X.relief(dress, Polygon(foils((e * .64, 46.57), 3, .025, .055, 30, 390)), .12, 0)
+        hood(X, 1.155, 46.765, 45.88); X.box(blue, -1.0, 1.0, G, 43.45, -.3, .3); e = .006; return rect(o[0] + e, o[1] + e, o[2] - e, o[3] - e), rect(*o)
     hs += [place(W, -DOOR, front_door), place(W, -GARDEN, garden_door)]; ivy = [Polygon([(-23.45, 43.5), (-13.5, 43.5), (-13.45, 45.3), (-13.9, 46.25), (-14.5, 46.42), (-16.2, 46.48), (-18.1, 46.4), (-20.3, 46.47), (-22.6, 46.42), (-23.4, 46.3)]), Polygon([(-8.5, 43.5), (-7.95, 43.5), (-7.95, 44.6), (-8.0, 46.3), (-8.45, 46.42), (-8.42, 44.7)])]
     flue = Polygon([(-2.47, G), (.31, G), (.31, 49.95), (.1, 50.9), (.1, 54), (-2.26, 54), (-2.26, 50.9), (-2.47, 49.95)]); sheet(W, rect(-NORTH, G, -SOUTH, z), hs, tk + [g.buffer(-.1) for g in ivy] + [flue] + up_to(nw, -NORTH, 1, 3) + up_to(sw, -SOUTH, -1, 3))
     eaves(W, -NORTH + .4, -2.32, -23.48); eaves(W, .07, -SOUTH - .4, .4, .44)
@@ -340,8 +352,8 @@ def leeper():
                 Y.relief(k.c('#dcc79c'), Polygon([(-.19, 48.1), (-.19, 47.95), (-.15, 47.84), (-.08, 47.76), (0, 47.71), (.08, 47.76), (.15, 47.84), (.19, 47.95), (.19, 48.1)]), .12, 0)
         for e in (-1, 1): Z = X.moved(u=e * half, d=out, turn=-e * 22.5); Z.moved(turn=90).relief(grey, Polygon([(-.05, 47.18), (.06, 47.18), (.28, 47.42), (.28, 47.55), (-.05, 47.55)]), .12, -.12)
     lancets = lambda X: window(X, 3, 49.05, 51.9, 1, .215, 27 * IN, cusped)
-    sheet(S, gable_end(R1, R1 - WEST, RETURN - R1, 3.45), [place(S, R1, lancets)], [rect(R1 - 2.28, G, R1 + 2.28, 47.5)] + up_to(sw, WEST, 1, 2) + up_to(se, RETURN, -1, 2)); bay(k.at(S, R1), 'arms'); anchor(S, R1)
-    y = 3.47; sheet(D, gable_end(R3, R3 - WING[1], WING[2] - R3, 3.7), [place(D, y, lancets)], [rect(R3 - 2.28, G, R3 + 2.28, 47.5)] + up_to(ws, WING[1], 1, 3) + up_to(wn, WING[2], -1, 3)); bay(k.at(D, R3), 'lattice'); anchor(D, R3)
+    sheet(S, gable_end(R1, R1 - WEST, RETURN - R1, 3.45), [place(S, R1, lancets)], [rect(R1 - 2.28, G, R1 + 2.28, 47.5), relieve(S, R1, 52.33, .9)] + up_to(sw, WEST, 1, 2) + up_to(se, RETURN, -1, 2)); bay(k.at(S, R1), 'arms'); anchor(S, R1)
+    y = 3.47; sheet(D, gable_end(R3, R3 - WING[1], WING[2] - R3, 3.7), [place(D, y, lancets)], [rect(R3 - 2.28, G, R3 + 2.28, 47.5), relieve(D, y, 52.33, .9)] + up_to(ws, WING[1], 1, 3) + up_to(wn, WING[2], -1, 3)); bay(k.at(D, R3), 'lattice'); anchor(D, R3)
     coping(S, R1, 3.45, 3.45); coping(D, R3, 3.7, 3.7)
 
     # the wing's south side: a window like the bays', two tall lights over it; its north side, and the west range's return, are blank
@@ -349,8 +361,8 @@ def leeper():
     V = F.wall(RETURN, 0, 'E'); sheet(V, rect(SOUTH, G, WING[1], z), [], up_to(se, SOUTH, 1, 3)); eaves(V, SOUTH + .42, WING[1], SOUTH + .66); V = F.wall(0, WING[2], 'N'); sheet(V, rect(-WING[0], G, -EAST, z), [], up_to(wn, -WING[0], 1, 2)); eaves(V, -WING[0] + .42, -EAST, -WING[0] + .66)
 
     # the east front
-    sheet(E, rect(WING[2], G, NORTH, z), [place(E, a, lambda X: window(X, n, w0, w1, lab)) for a, n, w0, w1, lab in EASTFRONT], [relieve(E, a, 49.56, x) for a, x in ((21.82, .62), (17.10, .9), (11.90, .62))] + up_to(ne, NORTH, -1, 3)); eaves(E, WING[2] + .1, NORTH - .42, 7.35)
-    pipe(E, 23.6, G, 53.05); pipe(E, 15.26, G, 53.05); pipe(E, 18.72, G, 49.56, r=.065, head=False); pipe(E, 19.35, G, 45.77, head=False); pipe(E, 23.0, 48.5, 53.6, lead, r=.03, head=False)
+    sheet(E, rect(WING[2], G, NORTH, z), [place(E, a, lambda X: window(X, n, w0, w1, lab)) for a, n, w0, w1, lab in EASTFRONT], [relieve(E, a, 49.56, x) for a, x in ((21.82, .62), (17.10, .9))] + [relieve(E, a, 52.0, .6, .12) for a in (11.40, 8.45)] + up_to(ne, NORTH, -1, 3)); eaves(E, WING[2] + .1, NORTH - .42, 7.35)
+    pipe(E, 23.6, G, 53.05); pipe(E, 15.26, G, 53.05); pipe(E, 7.25, G, 53.05); pipe(E, 18.72, G, 49.56, r=.065, head=False); pipe(E, 19.35, G, 45.77, head=False); pipe(E, 23.0, 48.5, 53.6, lead, r=.03, head=False)
 
     # the two north gables over the hall: blank but for one small window by the valley's downpipe
     small = lambda X: (X.relief(k.gl, rect(-.2, 51.85, .2, 52.4), -.2, -.43), splay(X, dress, (-.3, 51.75, .3, 52.5), [(-.1, .04), (0, .04), (.11, -.12), (.11, -.36), (-.1, -.36)]), (rect(-.35, 51.7, .35, 52.55), rect(-.4, 51.65, .4, 52.6)))[-1]
