@@ -3,6 +3,9 @@ Buzzard Lecture Theatre and teaching rooms below. Split-face concrete block unde
 college's cloisters, and one sheet of glass under the vault's arch to the north. Kosloff Architecture refitted the library in 2026 and closed the upper
 verandah. Its two earlier states are in evan_burge_past.py, cut from the same `building(year)`. The bridge of 2016 to the Gateway Building is in gateway.py.
 
+The blocks are split-faced, so they ask for the rough-stone paint: Bickle's review says so, and the photograph of 2008 shows the broken faces and the uneven
+edge of the verandah's corner. The sides of its piers are smooth.
+
 The building is set out on its block, 400 x 200 mm with the joint, and the model on the same: every opening falls on half blocks and whole courses counted
 down from 49.9. The verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall.
 
@@ -51,6 +54,7 @@ TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 64000          # highest p
 B, Z, R, INNER = 106.88, 44.31, 8.86, 8.1                            # the vault: a true arc, its centre and radius as surveyed; and the north window's own, under it
 NORTH, SOUTH = -38.55, -79.55                                        # the ends of the blockwork, 102 and a half blocks apart
 WEST, BACK, EAST = 96.42, 99.95, 114.12                              # the verandah's front, the wall behind it, and the oval's front
+STEP = 1 / 64                                                        # the map's grid, metres
 LONG, HIGH = .4, .2                                                  # a block with its joint. Every opening falls on half blocks and whole courses, counted down from TOPS
 TOPS, EASTTOP, FLOOR, LOW = 49.9, 49.7, 46.5, 41.3
 BAY, FIRST, WIDE, BAYS = 5.0, 1.6, 3.4, 7                            # the verandah, measured from the north corner: seven openings, then six metres of wall
@@ -69,7 +73,7 @@ def building(year):
     steel, render, slate, paving, rail, red, gl, frost = c('#3f464d'), c('#d2cdc0'), c('#9d9a90'), c('#8d8a83'), c('#d5d7d6'), c('#8e2a1e'), k.gl, k.p('#4d5961', GLASS)
     flip = lambda q: Polygon([(-b, z) for b, z in q]); chance = np.random.default_rng(1996)
 
-    def backing(W, u0, u1, w0, w1, holes, back, front=-.03):
+    def backing(W, u0, u1, w0, w1, holes, back, front=-.045):
         """The wall behind the blocks' faces: upright boxes from opening to opening, so that it holds together at middle distance."""
         us = sorted({u0, u1, *(u for h in holes for u in h[:2])})
         for a, b in zip(us, us[1:]):
@@ -79,11 +83,14 @@ def building(year):
                 w = h[3]
             if w1 > w: W.box(mortar, a, b, w, w1, back, front)
 
-    def faces(W, quads, m=None, joint=.012, d=0.0):
-        """Blocks' faces (u0, u1, w0, w1), each tapering to a point inside the wall: six triangles, and a shadowed joint all round."""
+    def faces(W, quads, m=None, d=0.0):
+        """Blocks' faces (u0, u1, w0, w1), each tapering to a point inside the wall: six triangles. Each leans back to its top, so that the foot of the next
+        course covers it: an open bed is a ledge, and a ledge catches the sun on a wall in shade. The lean and the joint at one end are whole steps of the
+        map's grid along its own axes, so that the bake, which rounds every corner, leaves each face flat and each joint alike."""
         if not len(quads): return
-        q = np.array(quads, 'f8'); n = len(q); pick = chance.integers(0, len(blocks), n) if m is None else np.zeros(n, int); u0, u1, w0, w1 = q[:, 0] + joint, q[:, 1] - joint, q[:, 2] + joint, q[:, 3] - joint
-        P = np.stack([W.P(u, w, np.full(n, e)) for u, w, e in ((u0, w0, d), (u1, w0, d), (u1, w1, d), (u0, w1, d), ((u0 + u1) / 2, (w0 + w1) / 2, d - .22))], 1)
+        q = np.array(quads, 'f8'); n = len(q); pick = chance.integers(0, len(blocks), n) if m is None else np.zeros(n, int); u0, u1, w0, w1 = q.T; at = lambda u, w, e: W.P(u, w, np.full(n, e))
+        o, x, y = (np.ravel(W.P(*(np.array([float(v)]) for v in t))) for t in ((0, 0, 0), (1, 0, 0), (0, 0, 1))); along, out = (np.round(v - o) * STEP for v in (x, y))
+        P = np.stack([at(u0, w0, d) + along, at(u1, w0, d), at(u1, w1, d) - out, at(u0, w1, d) + along - out, at((u0 + u1) / 2, (w0 + w1) / 2, d - .22)], 1)
         for j, mesh in enumerate(blocks if m is None else [m]):
             V = P[pick == j]
             if len(V): mesh.add(V.reshape(-1, 3), (np.array([[0, 1, 2], [0, 2, 3], [1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]])[None] + 5 * np.arange(len(V))[:, None, None]).reshape(-1, 3))
@@ -108,8 +115,9 @@ def building(year):
         """Backing and blocks. Holes are in u from the wall's own first corner; flipped: that corner is on the right of
         someone facing it. cut: how far the backing keeps clear of the openings, where their sides are laid in blocks too."""
         put = [(u0 + h[0] - cut, u0 + h[1] + cut, *h[2:]) for h in holes]
-        if flipped: backing(W, -u1 + .03, -u0 - .03, w0, top - .1, [(-b, -a, z0, z1) for a, b, z0, z1 in put], back)
-        else: backing(W, u0 + .03, u1 - .03, w0, top - .1, put, back)
+        if flipped: backing(W, -u1 + .06, -u0 - .06, w0, top - .07, [(-b, -a, z0, z1) for a, b, z0, z1 in put], back)
+        else: backing(W, u0 + .06, u1 - .06, w0, top - .07, put, back)
+        W.box(mortar, *((-u1 + .06, -u0 - .06) if flipped else (u0 + .06, u1 - .06)), top - .09, top - .01, -.2, -.045)          # behind the top course's joints, under the coping
         laid(W, u0, u1, 42.1, top, holes, turn, flipped)
 
     def sash(W, u0, u1, w0, w1, d, us=(), ws=(), f=.06, m=steel, g=gl):
@@ -122,8 +130,13 @@ def building(year):
     open_ = year < 2026                                                                                            # the upper verandah, until Kosloff's refit
 
     # ---- the body: all that stands under the vault, and the flat-roofed end south of it
-    X = F.wall(0, -39.4, 'N'); X.relief(mortar, flip([(113.72, LOW), *arc(8.64, 113.72, BACK), (BACK, LOW)]), 0, -35.7)
-    X.relief(white, flip([*arc(R, 113.76, BACK - .02), *arc(R - .17, BACK - .02, 113.76)]), .77, -36.0)
+    X = F.wall(0, -39.4, 'N'); F.block(mortar, (BACK, 113.72, -75.1, -39.4), LOW, 49.72)
+    def staves(m, r, b0, b1, n, foot, front, back):
+        """A curved solid as n staves of four sides, side by side to the same points, which the map's far levels keep as they are; a single one they melt."""
+        o = arc(r, b0, b1, n); i = foot(o)
+        for j in range(n): X.relief(m, flip([o[j], o[j + 1], i[j + 1], i[j]]), front, back)
+    staves(mortar, 8.64, 113.7, BACK + .02, 6, lambda o: [(b, 49.6) for b, z in o], 0, -35.7)
+    staves(white, R, 113.76, BACK - .02, 24, lambda o: arc(R - .17, 113.76, BACK - .02), .77, -36.0)
     F.block(mortar, (BACK, 113.5, SOUTH + .95, -75.1), LOW, 49.75); F.block(grey, (BACK - .02, 113.7, SOUTH + .25, -75.3), 49.7, 49.86)
 
     # ---- the verandah: seven bays five metres apart, each one tall opening between piers four blocks wide, with the upper floor's edge set back in it
@@ -149,7 +162,7 @@ def building(year):
     edge(N, -door[1], -door[0], -.02)
     V = F.wall(BACK, 0, 'W'); g0 = -NORTH; rows = [42.9 + HIGH * i for i in range(14)] + ([46.7 + HIGH * i for i in range(12)] if open_ else [])
     glazed = [(39.9, 41.2), (55.3, 57.5), (61.8, 64.6), (70.4, 74.1)], [(43.2, 44.6), (48.5, 50.2), (53.5, 55.2)]                              # no blocks where the doors and windows stand
-    faces(V, [(u, u + LONG, z, z + HIGH) for j, z in enumerate(rows) for u in (g0 + .9 + LONG * i + .2 * (j % 2) for i in range(87)) if not any(a < u and u + LONG < b for a, b in glazed[z > 46])], d=.03)
+    faces(V, [(u, u + LONG, z, z + HIGH) for j, z in enumerate(rows) for u in (g0 + .9 + LONG * i + .2 * (j % 2) for i in range(87)) if not any(a < u and u + LONG < b for a, b in glazed[z > 46])], d=.05)
     for u0, u1, n in ((39.95, 41.1, 1), (55.35, 57.45, 2), (61.9, 64.5, 3)): sash(V, u0, u1, 42.88, 45.7, .1, [u0 + (u1 - u0) * i / n for i in range(1, n)], (45.1,))
     V.box(red, 70.5, 72.1, 42.88, 45.1, -.1, .1); V.box(steel, 71.28, 71.32, 42.88, 45.1, 0, .12); sash(V, 72.5, 74.0, 42.88, 45.1, .1)
     if open_:
@@ -161,12 +174,12 @@ def building(year):
     # ---- the north window: one sheet of glass under the arch, a frosted band at the floor, and clear glass below it
     X = F.wall(0, -39.18, 'N'); q = lambda m, b0, b1, z0, z1, d: X.box(m, -b1, -b0, z0, z1, -.25, d); g0, g1 = 100.7, 113.2; lines = (103.15, 103.95, 109.81, 110.61)
     X.relief(metal, flip([*arc(8.69, 113.72, BACK), *arc(INNER, BACK, 113.72)]), .3, -.25)
-    X.relief(gl, flip([(113.3, FLOOR), *arc(INNER + .08, 113.3, 100.5), (100.5, FLOOR)]), 0, -.25); q(frost, g0, g1, 45.09, FLOOR, .0); q(gl, g0, g1, 42.9, 45.09, 0)
+    staves(gl, 8.55, 113.3, 100.5, 3, lambda o: [(b, 42.9) for b, z in o], 0, -.25); q(frost, g0, g1, 45.09, FLOOR, .04)                 # its edge is under the arch
     for z, h in ((FLOOR, .07), (45.09, .07), (49.9, .08), (48.05, .05), (43.5, .05)): half = math.sqrt(INNER ** 2 - (z - Z) ** 2) + .05 if z > 49 else 9; q(steel, max(g0, B - half), min(g1, B + half), z - h / 2, z + h / 2, .09)
     for b in (106.05, 107.71): q(steel, b - .1, b + .1, 42.9, Z + math.sqrt((INNER + .1) ** 2 - (b - B) ** 2), .16)
     for b in lines: q(steel, b - .05, b + .05, 42.9, 49.9, .12)
     for b in (109.1, 112.5): q(steel, b - .04, b + .04, 42.9, 45.09, .1)
-    q(steel, 106.15, 107.61, 42.9, 46.0, .04)
+    q(steel, 106.15, 107.61, 42.9, 46.0, .08)
     for b0, b1, z in ((100.42, g0, 49.2), (g1, 113.42, 49.2)): q(steel, b0, b1, 42.9, z, .2)
     F.block(mortar, (100.3, 113.5, -39.5, -39.0), LOW, 42.92)
     wall(N, 113.42, EAST, LOW, EASTTOP, [], -.86, flipped=True); F.block(mortar, (100.0, 100.42, -39.5, NORTH - .4), LOW, 49.0)
