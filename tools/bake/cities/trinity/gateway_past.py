@@ -3,18 +3,21 @@
 Nothing of them survives, so nothing here is shared with cities/trinity/gateway.py but the college's frame, metres and levels. All were pulled down in
 November and December 2014; the Gateway Building opened in 2016, and between the two the plot was a building site, which is not drawn.
 
-  1938 to 1978  two grey courts in a wire fence, and the squash court at their south-east corner, its cement render mid grey with white trim,
+  1938 to 1968  two grey courts in a wire fence, and the squash court at their south-east corner, its cement render mid grey with white trim,
                 a dark plinth, and the college's arms in a panel over the door.
-  1978 to 2014  the same, the courts green in red surrounds and the render weathered to buff; Stewart House (opened 9 April 1978), two floors of brown
-                brick under a long slope to the north, which covers a balcony, and a short steep one to the south; and the old kindergarten, one floor, cream, along the fence of Tin Alley.
+  1968 to 1978  the same, with the old kindergarten along the fence of Tin Alley: a wooden building, one floor, cream, part of the University's former Architecture School, moved here in the summer
+                of 1967-68. The kindergarten had its east end, entered from Tin Alley, and the college three small rooms at the west.
+  1978 to 2014  the same, the courts green in red surrounds and the render weathered to buff; and Stewart House (opened 9 April 1978), two floors of brown
+                brick under a long slope to the north, which covers a balcony, and a short steep one to the south.
 
 Rests on the dossier of the college's history gathered on 2 January 2027 (history-south; outside the repository):
   The squash court opened on 9 June 1938: the plate in Fleur-de-Lys, October 1938, gives its first colours, the trim, the slit's label and sill, and the arms. Its north and west sides were read through a solved camera from photograph MM 003065 (Trinity College Archive, 1958 or 1959), to 0.1 m among themselves and 3% in scale, and agree with
     a panorama of 21 November 2014 (Trinity College on Flickr); its plan is OpenStreetMap's of 2009 (ODbL), to 0.5 m, and the photo-map of 1945 has it there.
   The plans of Stewart House, the kindergarten and the later courts are OpenStreetMap's of 2009, to 0.5 m. Stewart House's form is from MM 001091, its opening, and its east end from the panorama.
-  The kindergarten's north side is from the panorama, taken as it was being stripped.
+  The kindergarten's date, origin and entrance are from the college's newsletter of June 1968, page 2, and James Grant's history of 1972, page 182; its north side is from the panorama, taken as it was
+    being stripped.
 Estimated: the squash court's east and south sides, taken to match the west and north; Stewart House's heights, from the people on its balcony, and everything on its south; the kindergarten's height,
-the widths of its openings, and its south side; the shed's place; the courts' ground of 1938, taken where it was mapped in 2009 (in 1945 it reached further north, over what are now Jeopardy's and the Evan
+the widths of its openings, and its south side but for there being a door near the east end; the shed's place and its date; when the courts were coloured and the render turned buff, put with 1978; the courts' ground of 1938, taken where it was mapped in 2009 (in 1945 it reached further north, over what are now Jeopardy's and the Evan
 Burge Building's plots, so both are cut at a -82); the height of the fence, whose wire is left out.
 Left out: a building of unknown height at b 41 to 49, a -88 to -100; the portable classrooms and the marquee of 2012, whose places and sizes are not known; the courts of the 1890s to 1938, which
 were lines on the ground.
@@ -106,23 +109,32 @@ def stewart(k):
     W = F.wall(65.1, -94.6, 'E'); W.box(frame, -1.2, 1.2, z(.9), z(2.1), -.1, .05); W.box(glass, -1.1, 1.1, z(1.0), z(2.0), 0, .08)
 
 
-def kindergarten(k):
+def kindergarten(k, shed):
     """The old kindergarten, a recreation building and last a music room; and the white shed north of it."""
     F = k.F; cream, iron, trim, glass, white = k.c('#d9cfb2'), k.c('#a3a8a8'), k.c('#f0ece0'), k.p('#39444d', GLASS), k.c('#eceeed'); g = 41.5; z = lambda h: g + h; q = (48.1, 71.6, -112.8, -102.7)
     F.block(cream, q, g - 1.2, z(2.75)); k.gabled(iron, q, z(2.75), z(3.9), 'b', over=.5); m = (q[2] + q[3]) / 2; h = (q[3] - q[2]) / 2
-    for side, b in (('E', q[1]), ('W', q[0])): F.wall(b, m, side).relief(cream, Polygon([(-h, z(2.7)), (h, z(2.7)), (0, z(3.82))]), 0, -.15)
+    for side, b in (('E', q[1]), ('W', q[0])): F.wall(b, m, side).relief(cream, Polygon([(-h, z(2.7)), (h, z(2.7)), (0, z(3.82))]), .08, -.15)
     W = F.wall(60, q[3], 'N')
     for b, hw, lo, hi, n in ((68.2, 1.0, .1, 2.2, 2), (65.0, .45, .1, 2.1, 1), (60.5, 2.1, .95, 2.15, 4), (56.4, .4, 1.5, 2.15, 1), (54.9, .4, 1.5, 2.15, 1), (52.4, .42, .9, 2.2, 1), (50.4, .42, .9, 2.2, 1)):
         u = 60 - b; W.box(trim, u - hw - .08, u + hw + .08, z(lo - .06), z(hi + .08), -.1, .05); [W.box(glass, u - hw + 2 * hw * i / n + .03, u - hw + 2 * hw * (i + 1) / n - .03, z(lo), z(hi), 0, .08) for i in range(n)]
+    W = F.wall(60, q[2], 'S'); W.box(trim, 8.0, 9.1, z(.02), z(2.2), -.1, .05); W.box(k.c('#7d8a80'), 8.1, 9.0, z(.05), z(2.1), 0, .08); W.box(iron, 7.7, 9.4, z(2.3), z(2.38), -.1, .9)          # the kindergarten's own door, towards Tin Alley
+    if not shed: return
     s = (60.0, 66.0, -101.2, -98.2); F.block(white, s, g - .5, z(2.05)); k.gabled(white, s, z(2.05), z(2.5), 'b', over=.05)
 
 
-def courts_1938():
-    k = Kit(); grey = k.c('#83827d'); squash(k, k.c('#a09f9a'), k.c('#efede6', .1), k.c('#5c5a56'), k.c('#77756f')); courts(k, grey, grey, k.c('#eeeeea')); return k.out('The squash court and tennis courts')
+def first(k):
+    """The squash court in its first colours, and the grey courts."""
+    grey = k.c('#83827d'); squash(k, k.c('#a09f9a'), k.c('#efede6', .1), k.c('#5c5a56'), k.c('#77756f')); courts(k, grey, grey, k.c('#eeeeea'))
+
+
+def courts_1938(): k = Kit(); first(k); return k.out('The squash court and tennis courts')
+
+
+def courts_1968(): k = Kit(); first(k); kindergarten(k, False); return k.out('The squash court, tennis courts and kindergarten')
 
 
 def courts_1978():
-    k = Kit(); squash(k, k.c('#b59d72'), k.c('#d3c4a2'), k.c('#8a8072'), k.c('#a08a66')); courts(k, k.c('#5f8a72'), k.c('#a4584e'), k.c('#eeeeea')); stewart(k); kindergarten(k); return k.out('The squash court, Stewart House and the old kindergarten')
+    k = Kit(); squash(k, k.c('#b59d72'), k.c('#d3c4a2'), k.c('#8a8072'), k.c('#a08a66')); courts(k, k.c('#5f8a72'), k.c('#a4584e'), k.c('#eeeeea')); stewart(k); kindergarten(k, True); return k.out('The squash court, Stewart House and the old kindergarten')
 
 
-PAST = [(1938, 1978, courts_1938, 'the squash court and two tennis courts'), (1978, 2014, courts_1978, 'the same, with Stewart House and the old kindergarten')]
+PAST = [(1938, 1968, courts_1938, 'the squash court and two tennis courts'), (1968, 1978, courts_1968, 'the same, with the kindergarten'), (1978, 2014, courts_1978, 'the same, with Stewart House')]
