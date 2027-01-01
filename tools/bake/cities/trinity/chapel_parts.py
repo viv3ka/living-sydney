@@ -77,9 +77,9 @@ def parapet(k, m, b, a, r, z):
 
 def scroll(W, m, s=1.0, flip=1):
     """A carved stop: a block under a bold volute like a fern's frond, broken leaf below. s: its size, flip: which way it curls."""
-    q = lambda pts: Polygon([(flip * s * x, s * z) for x, z in pts]); ring = Point(flip * .01 * s, .09 * s).buffer(.135 * s, quad_segs=3)
+    q = lambda pts: Polygon([(flip * s * x, s * z) for x, z in pts]); ring = Point(flip * .01 * s, .09 * s).buffer(.135 * s, quad_segs=3).difference(q([(.0, .05), (.2, -.02), (.2, -.2), (.0, -.2)]))
     W.relief(m, rect(-.14 * s, -.2 * s, .14 * s, .19 * s), .1 * s, -.1); W.relief(m, ring.difference(Point(flip * .025 * s, .085 * s).buffer(.07 * s, quad_segs=2)), .24 * s, .05 * s); W.relief(m, Point(flip * .03 * s, .085 * s).buffer(.035 * s, quad_segs=2), .25 * s, .05 * s)
-    for p, d in ((((-.16, .0), (-.05, -.03), (-.03, -.16), (-.1, -.23), (-.17, -.13)), .2), (((-.02, -.05), (.07, -.02), (.09, -.15), (.03, -.25), (-.03, -.15)), .23), (((.09, .0), (.17, -.04), (.16, -.17), (.11, -.2)), .18)): W.relief(m, q(p), d * s, 0)
+    for p, d in ((((-.15, .02), (-.05, -.02), (-.04, -.12), (-.08, -.2), (-.14, -.16), (-.17, -.07)), .19), (((-.03, -.05), (.06, -.04), (.08, -.14), (.03, -.24), (-.02, -.17)), .23), (((.08, -.01), (.15, -.03), (.16, -.12), (.11, -.18), (.09, -.1)), .17)): W.relief(m, q(p), d * s, 0)
 
 
 def strokes(W, m, lines, w, front, back, clip=None, both=True):
@@ -92,7 +92,7 @@ def strokes(W, m, lines, w, front, back, clip=None, both=True):
 
 def trefoil(u, z0, top, hw, k=None):
     """A cusped opening's outline: straight jambs, a round lobe to each side, and a taller one that comes to a point. k: how high the lobes are."""
-    k = k or 1.9 * hw; s = [(hw, top - k), (.97 * hw, top - .72 * k), (.78 * hw, top - .56 * k), (.5 * hw, top - .57 * k), (.53 * hw, top - .36 * k), (.33 * hw, top - .16 * k), (0, top)]
+    k = k or 1.9 * hw; s = [(hw, top - k), (.985 * hw, top - .8 * k), (.88 * hw, top - .65 * k), (.68 * hw, top - .59 * k), (.5 * hw, top - .63 * k), (.55 * hw, top - .46 * k), (.5 * hw, top - .3 * k), (.3 * hw, top - .16 * k), (.1 * hw, top - .07 * k), (0, top)]
     return Polygon([(u - hw, z0), (u + hw, z0)] + [(u + x, z) for x, z in s] + [(u - x, z) for x, z in s[-2::-1]])
 
 
