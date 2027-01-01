@@ -33,8 +33,8 @@ export function lights(en: Engine, n: number, vertexShader: string, uniforms: Re
 export function lamps(b: Bridge): [number, number, number][] { return Array.from({ length: 29 }, (_, i) => [-0.5, 0.5].map((side) => along(b, (i / 28 - 0.5) * b.span, side * (b.width + 1), b.deck + 1))).flat(); }
 
 /** Hang the lamps; what comes back is called each frame. */
-export function lightSpan(en: Engine, b: Bridge): () => void {
+export function lightSpan(en: Engine, b: Bridge, up: () => boolean = () => true): () => void {
   const a = (b.bearing * Math.PI) / 180, G = U.uGala.value; G.set(Math.cos(a), Math.sin(a), Math.cos(a) * toX(b.lon) + Math.sin(a) * toZ(b.lat), G.w);
   const L = lamps(b), lit = { value: 0 }, m = lights(en, L.length, SIGN_VERT, { uT: { value: 0 }, uLit: lit, uPx: U.uPx, uLevel: U.uLevel }, { spot: [new Float32Array(L.flat()), 3], n: [Float32Array.from(L, (_, i) => i), 1] });
-  return () => { lit.value = U.uLamps.value * 1.5; m.visible = lit.value > 0.02; };
+  return () => { lit.value = U.uLamps.value * 1.5; m.visible = lit.value > 0.02 && up(); };
 }

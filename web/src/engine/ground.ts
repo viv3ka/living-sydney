@@ -1,3 +1,4 @@
+import { ERA_U, SPAN_FRAG } from './era.ts';
 import * as THREE from 'three';
 import { BEAM, CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { PAD_GLSL, padUniforms } from './pools.ts';
@@ -114,8 +115,8 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, ...CAR_U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
-    vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { ...U, ...ERA_U, ...CAR_U, ...padUniforms, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uLift: { value: ov ? 0.6 : 0 }, uOver: { value: mode === 'structure' ? 1 : 0 }, uKeepLeft: { value: CITY.drive === 'left' ? 1 : 0 } },
+    vertexShader: VERT, fragmentShader: mode === 'structure' || mode === 'faroverlay' ? SPAN_FRAG + FRAG.replace('void main(){', 'void main(){\n#ifdef ERA\n  if(noSpan(vW.xz)) discard;\n#endif') : FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
   else if (mode === 'structure') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1600; }

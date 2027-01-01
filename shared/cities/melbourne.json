@@ -62,7 +62,7 @@
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation, ",
     ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (surveyed buildings, CC BY 4.0), State of Victoria (", ["Vicmap", "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue"],
-    " ground, river banks and suburbs, CC BY 4.0), Geoscience Australia (sea floor, CC BY 4.0). Trees: the councils' tree inventories of ",
+    " ground, river banks and suburbs, CC BY 4.0), Geoscience Australia (sea floor, CC BY 4.0). Buildings’ years: City of Melbourne (building information, CC BY 4.0) and, where no date is recorded, ", ["World Settlement Footprint Evolution", "https://geoservice.dlr.de/web/datasets/wsf_evo"], " (© DLR, CC BY 4.0), changed: read at each building. Trees: the councils' tree inventories of ",
     ["the City of Melbourne", "https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/"], " and ",
     ["Yarra", "https://data.gov.au/data/dataset/yarra-street-park-trees"], " (CC BY 4.0), ", ["Manningham", "https://data.gov.au/data/dataset/manningham-streettrees"],
     " (CC BY 3.0 AU), ", ["Casey", "https://data.casey.vic.gov.au/explore/dataset/council_trees_pt_t1eam/information/"], " and ",

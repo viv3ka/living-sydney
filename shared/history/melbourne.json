@@ -1,0 +1,144 @@
+{
+ "from": 1835,
+ "tall": { "over": 45, "year": 1958 },
+ "known": { "Docklands Stadium": [-37.81653, 144.94649, 2000], "Southern Cross Station": [-37.81850, 144.95247, 2006], "Great Southern Stand, MCG": [-37.82034, 144.98465, 1992],
+  "Northern stands, MCG": [-37.81922, 144.98289, 2006], "Melbourne Exhibition Centre": [-37.82577, 144.95393, 1996], "Melbourne Convention Centre": [-37.82535, 144.95245, 2009],
+  "South Wharf DFO": [-37.82513, 144.94915, 2009], "Melbourne Central": [-37.81042, 144.96264, 1991], "Emporium": [-37.81241, 144.96392, 2014] },
+ "bridges": ["Princes Bridge", "Queens Bridge", "Sandridge Bridge", "Evan Walker Bridge", "Seafarers Bridge", "Webb Bridge", "Morell Bridge", "West Gate Bridge", "Bolte Bridge"],
+  "landmarks": {
+  "Federation Square": 2002,
+  "Federation Wharf": 1890,
+  "St Paul's Cathedral": 1891,
+  "St Patrick's Cathedral": 1897,
+  "Arts Centre Melbourne": 1984,
+  "Hamer Hall": 1982,
+  "Shrine of Remembrance": 1934,
+  "Melbourne Museum": 2000,
+  "Royal Exhibition Building": 1880,
+  "State Library Victoria": 1913,
+  "Parliament House": 1892,
+  "Old Treasury Building": 1862,
+  "Hotel Windsor": 1884,
+  "Princess Theatre": 1886,
+  "Forum Melbourne": 1929,
+  "Government House": 1876,
+  "Princes Bridge": 1888,
+  "Queens Bridge": 1889,
+  "Sandridge Bridge": 1888,
+  "Evan Walker Bridge": 1990,
+  "Seafarers Bridge": 2009,
+  "Webb Bridge": 2003,
+  "Morell Bridge": 1899,
+  "West Gate Bridge": 1978,
+  "Bolte Bridge": 1999,
+  "Bolte Bridge towers": 1999,
+  "Luna Park": 1912
+ },
+ "sites": [
+  {
+   "name": "Flinders Street Station",
+   "model": "melbourne_station",
+   "from": 1853,
+   "to": 2027,
+   "view": {
+    "lat": -37.81795,
+    "lon": 144.96665,
+    "dist": 400,
+    "az": 236,
+    "tilt": 27
+   },
+   "stages": [
+    [
+     1854,
+     "Melbourne Terminus opens on 12 September: weatherboard sheds and one platform, 30 m long.",
+     "Shed drawn from a description"
+    ],
+    [
+     1865,
+     "The Fish Market goes up on the corner of Swanston Street.",
+     "From a photograph; its depth estimated"
+    ],
+    [
+     1877,
+     "A second platform, and two footbridges to reach it.",
+     "Drawn from a description"
+    ],
+    [
+     1879,
+     "More station buildings, of timber and corrugated iron.",
+     "Drawn from a description"
+    ],
+    [
+     1892,
+     "Three more platforms, on land the fishmongers have left.",
+     "From a photograph of 1895"
+    ],
+    [
+     1894,
+     "Essendon, Coburg and Williamstown trains arrive over the viaduct. The booking hall on Swanston Street has a clock for each line.",
+     "From a photograph"
+    ],
+    [
+     1900,
+     "The Fish Market is cleared. Fawcett and Ashworth, two railway men, win the competition for a new station.",
+     ""
+    ],
+    [
+     1904,
+     "The old buildings go. A timber shed on the corner serves as the entrance.",
+     "From a panorama of 1908"
+    ],
+    [
+     1906,
+     "The new building rises from the Elizabeth Street end. Each platform has a roof to itself.",
+     "From a panorama of 1908"
+    ],
+    [
+     1907,
+     "The clock tower is finished, and the walls move east.",
+     "Order from a panorama of 1908; years estimated"
+    ],
+    [
+     1909,
+     "The building reaches Swanston Street.",
+     ""
+    ],
+    [
+     1910,
+     "The dome is finished and the station opens.",
+     ""
+    ],
+    [
+     1911,
+     "The verandah on Flinders Street and the concourse on Swanston Street follow.",
+     "Year estimated"
+    ],
+    [
+     1919,
+     "Electric trains, and wires over the tracks.",
+     ""
+    ],
+    [
+     1985,
+     "The concourse is carried west over the tracks.",
+     ""
+    ],
+    [
+     1993,
+     "Repainted, in mustard.",
+     "Colour from photographs; its first year estimated"
+    ],
+    [
+     2007,
+     "New escalators from the platforms.",
+     ""
+    ],
+    [
+     2017,
+     "Repainted in the colours of 1910.",
+     ""
+    ]
+   ]
+  }
+ ]
+}
