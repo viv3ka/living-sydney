@@ -451,7 +451,7 @@ def new_wing(k, creeper):
     if not creeper: return
     leaf = lambda u, w: .26 + .09 * np.sin(2.3 * np.asarray(u) + 1.7 * np.asarray(w)) + .06 * np.cos(4.1 * np.asarray(w) - 1.3 * np.asarray(u))           # the creeper over its south end
     ES.relief(k.ivy, Polygon([(67.5, 45.1), (68.1, 45.95), (69.3, 46.0), (70.2, 45.0), (70.3, 48.5), (69.2, 48.8), (68.0, 48.7), (66.95, 48.9), (66.9, 46.0)]), leaf, -.05, .8)
-    thin = lambda u, w: .5 * leaf(u, w) + .03
+    thin = lambda u, w: .12 + .2 * (leaf(u, w) - .26)                       # nearly flat: deeper, and the sun made crumpled paper of it
     grow = Polygon([(70.5, 44.4), (71.3, 43.9), (72.6, 44.5), (73.8, 44.0), (75.2, 44.7), (76.6, 44.3), (77.9, 44.9), (79.2, 44.4), (80.5, 45.0), (81.6, 44.6), (82.36, 45.0), (82.36, 48.9), (81.2, 49.2), (79.8, 48.95), (78.3, 49.2), (76.8, 49.0), (75.1, 49.25), (73.6, 48.95), (72.0, 49.2), (70.45, 49.1)])
     bare = Polygon([(71.3, 45.75), (72.2, 45.65), (73.3, 45.8), (73.35, 46.7), (73.2, 47.5), (72.4, 47.62), (71.35, 47.5), (71.25, 46.6)]); [E.relief(k.ivy, grow.difference(bare).intersection(rect(a, 40, b, 50)), thin, -.05, .8) for a, b in ((70, 72.3), (72.3, 75.6), (75.6, 79), (79, 83))]          # all along the east wall: the survey's points there are green
     E.box(k.ivy, 73.6, 82.3, 45.1, 48.68, -.05, .05); NW.box(k.ivy, -67.2, -65.1, 46.3, 48.68, -.05, .05)                     # plain sheets inside it, which hold it together at the map's middle distance
