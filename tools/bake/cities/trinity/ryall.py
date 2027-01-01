@@ -56,8 +56,9 @@ from cities.painted import GLASS, CLEAR, DARK
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 59.95, (69.8, 116.4, 63.6, 121.4), 40000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 59.95, (69.8, 116.4, 63.6, 121.4), 55000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 Z0, Z1, Z2, Z3, Z4 = 46.8, 49.68, 52.55, 55.42, 59.0               # the underside of the brick, the three floors above it, the parapet
+ZP = Z4 - .03                                                      # the top of the brick, under the capping
 GROUND = 42.2                                                      # the foot of everything, under the lowest paving
 
 # The plan, in the college's frame (b east, a north), each outline drawn anticlockwise so that every face reads left to right from outside
@@ -77,50 +78,60 @@ def north(s, d=0.0): return (C3[0] + _f[0] * s + _m[0] * d, C3[1] + _f[1] * s + 
 
 def ryall():
     k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.c('#86695f', .2), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
-    CAP = k.c('#b4b8b8'); CLAD = k.c('#625b5b'); GL, SILL, STONE, WOOD, CEIL, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#bd9f7c'), k.c('#d09a55'), k.c('#dd8f4c', .1), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
+    SOFF = k.c('#35302d'); CAP = k.c('#b4b8b8'); CLAD = k.c('#625b5b'); GL, SILL, STONE, WOOD, CEIL, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#bd9f7c'), k.c('#d09a55'), k.c('#dd8f4c', .1), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
 
     # ---- the parts of a face, on a wall W between u0 and u1; every storey line in `at` carries a transom
     def face(p, q): L = math.dist(p, q); return F.wall(*p, math.degrees(math.atan2((q[1] - p[1]) / L, -(q[0] - p[0]) / L))), L
-    SHARP = {W1: .21, TIP: .96, NE: .32, GC[1]: .07, PROW: .1}                                                # corners under a right angle: how much a part is cut back for its depth
-    def slab(W, m, u0, u1, z0, z1, d0, d1, c=(0, 0)):
-        """A box on a wall whose ends are cut to the corners c beside it, so that it does not stand out past the next face."""
-        if c == (0, 0): W.box(m, u0, u1, z0, z1, d0, d1); return
-        f = lambda d: (u0 + max(0, -d) * c[0], u1 - max(0, -d) * c[1]); W.prism(m, [(f(d1)[0], d1), (f(d1)[1], d1), (f(d0)[1], d0), (f(d0)[0], d0)], z0, z1)
-    def brick(W, u0, u1, z0, z1, m=None, c=(0, 0)): slab(W, m or BR, u0, u1, z0, z1, -.34, 0, c)
-    def glass(W, u0, u1, z0, z1, at, mull=(), sill=True, c=(0, 0)):
-        j = (.06 if c[0] < .3 else 0, .06 if c[1] < .3 else 0); D = -.16
-        if j[0]: slab(W, MET, u0, u0 + .06, z0, z1, D, .03, (c[0], 0))
-        if j[1]: slab(W, MET, u1 - .06, u1, z0, z1, D, .03, (0, c[1]))
-        for z in mull: W.box(MET, z - .03, z + .03, z0, z1, D, -.03)
-        lv = [z0] + [z for z in at if z0 < z < z1] + [z1]
-        for z in lv: slab(W, MET, u0, u1, max(z0, z - .05), min(z1, z + .05), D, .05, c)
-        for a, b in zip(lv, lv[1:]):
-            v = a + .55 if sill else a
-            if sill: slab(W, SILL, u0 + j[0], u1 - j[1], a + .05, v, -.34, -.08, c)
-            slab(W, GL, u0 + j[0], u1 - j[1], v, b - .05, -.34, -.08, c)
+    # On the building glass, louvres, trim and brick lie in one plane, and every line between them is a thin dark trim. So parts here stand side by side, never
+    # one over another, their fronts on the face (glass 3 cm behind it), and meet at a fold on the same edge.
+    MITRE = {}                                                                                                # for each outside corner, how far a part is cut back for each metre of its depth
+    T = 3 / 64                                                                                                # the trim's width, three steps of the bake's grid
+    def slab(W, m, u0, u1, z0, z1, d0, d1, c=None):
+        """A box on a face. c: (the cut at the face's start, at its end, the face's length): the part keeps behind the line that halves each corner, so two faces meet
+        in a mitre and neither shows its end on the other."""
+        f = lambda d: (max(u0, -d * c[0]), min(u1, c[2] + d * c[1])) if c else (u0, u1)
+        if f(d0) == (u0, u1): W.box(m, u0, u1, z0, z1, d0, d1); return
+        a, b = f(d1), f(d0)
+        if b[1] - b[0] > .004: W.prism(m, [(a[0], d1), (a[1], d1), (b[1], d0), (b[0], d0)], z0, z1); return
+        t = (c[0] and u1 / c[0]) if u0 < c[2] / 2 else (c[2] - u0) / c[1]; W.prism(m, [(u0, d1), (u1, d1), (u1 if u0 < c[2] / 2 else u0, -t)], z0, z1)           # a trim at a sharp corner comes to an edge
+    def brick(W, u0, u1, z0, z1, m=None, c=None): slab(W, m or BR, u0, u1, z0, z1, -.3, 0, c)
+    def levels(z0, z1, at): lv = [z0] + [z for z in at if z0 < z < z1] + [z1]; return [(a + (T / 2 if i else T), b - (T / 2 if i < len(lv) - 2 else T)) for i, (a, b) in enumerate(zip(lv, lv[1:]))]
+    def glass(W, u0, u1, z0, z1, at, mull=(), sill=True, c=None):
+        D = -.1
+        for x0, x1 in ((u0, u0 + T), (u1 - T, u1)): slab(W, MET, x0, x1, z0, z1, D, 0, c)
+        a, b = u0 + T, u1 - T; cells = levels(z0, z1, at); ends = [a] + [x for m in sorted(mull) for x in (m - T / 2, m + T / 2)] + [b]
+        for lo, hi in zip([z0] + [h for _, h in cells], [l for l, _ in cells] + [z1]): slab(W, MET, a, b, lo, hi, D, 0, c)
+        for lo, hi in cells:
+            for m in mull: W.box(MET, m - T / 2, m + T / 2, lo, hi, D, 0)
+            for x0, x1 in zip(ends[::2], ends[1::2]):
+                v = lo + .5 if sill else lo
+                if sill: slab(W, SILL, x0, x1, lo, v, D, -.03, c)
+                slab(W, GL, x0, x1, v, hi, D, -.03, c)
     def louvre(W, u0, u1, z0, z1, at, n=5):
-        W.box(DK, u0, u1, z0, z1, -.34, -.2); w = (u1 - u0) / n; lv = [z0] + [z for z in at if z0 < z < z1] + [z1]
-        k.row(W, [u0 + w * (i + .5) for i in range(n)], lambda X: X.box(FIN, -.03, .03, z0, z1, -.21, 0))
-        for z in lv: W.box(MET, u0, u1, max(z0, z - .05), min(z1, z + .05), -.34, .05)
-        for a, b in zip(lv, lv[1:]):
-            for t in (.25, .75): z = a + (b - a) * t; W.box(FIN, u0, u1, z - .03, z + .03, -.21, -.06)
+        """Upright fins in a tray, their edges on the face, tied by thin rails behind."""
+        W.box(DK, u0, u1, z0, z1, -.3, -.17); cells = levels(z0, z1, at); a, b = u0 + T, u1 - T; w = (b - a) / n
+        for u in (u0, u1 - T): W.box(MET, u, u + T, z0, z1, -.17, 0)
+        for lo, hi in zip([z0] + [h for _, h in cells], [l for l, _ in cells] + [z1]): W.box(MET, a, b, lo, hi, -.17, 0)
+        for lo, hi in cells:
+            k.row(W, [a + w * (i + .5) for i in range(n)], lambda X: X.box(FIN, -T / 2, T / 2, lo, hi, -.15, 0))
+            for t in (.12, .4, .8): z = lo + (hi - lo) * t; W.box(FIN, a, b, z - .015, z + .015, -.16, -.06)
     def run(p, q, z0, z1, at, parts, flip=False):
         """A face from p to q made of parts in turn: ('b' brick, 'g' glass, 'l' louvres, 'm' metal sheet, 's' a dark slot; width), the last taking what is left. flip: read from q."""
-        W, L = face(p, q); u = 0; done = []; cp, cq = SHARP.get(p, 0), SHARP.get(q, 0)
+        W, L = face(p, q); u = 0; done = []; cut = (MITRE.get(p, 0), MITRE.get(q, 0), L)
         for i, (t, w, *o) in enumerate(parts):
             e = L if i == len(parts) - 1 else min(L, u + w); done.append((t, u, e, o)); u = e
         for t, u0, u1, o in done:
             mu = [u0 + x for x in (o[0] if o else ())]
             if flip: u0, u1, mu = L - u1, L - u0, [L - x for x in mu]
-            c = (cp if u0 < .01 else 0, cq if u1 > L - .01 else 0)
+            mu = [x for x in mu if u0 + .2 < x < u1 - .2]; c = cut
             if t == 'b': brick(W, u0, u1, z0, z1, c=c)
-            elif t == 'm': brick(W, u0 + .02, u1 - .02, z0, z1, CLAD, c)
-            elif t == 's': W.box(DK, u0, u1, z0, z1, -.34, -.2)
+            elif t == 'm': brick(W, u0, u1, z0, z1, CLAD, c)
+            elif t == 's': W.box(DK, u0, u1, z0, z1, -.3, -.15)
             elif t == 'l': louvre(W, u0, u1, z0, z1, at)
             else: glass(W, u0, u1, z0, z1, at, mu, c=c)
     def wedge(ring, z0, rise, m):
-        """A flashing on a three-cornered ledge: level along its first two corners, climbing to the third."""
-        v = [k.P(b, a, z0) for b, a in ring] + [k.P(b, a, z0 + h) for (b, a), h in zip(ring, (.04, .04, rise))]; f = np.array([(0, 2, 1), (3, 4, 5), (0, 1, 4), (0, 4, 3), (1, 2, 5), (1, 5, 4), (2, 0, 3), (2, 3, 5)]); m.add(np.array(v), wind_outward(np.array(v), f))
+        """The flashing on a three-cornered ledge: one plane, from nothing along its first two corners up to the third."""
+        v = np.array([k.P(b, a, z0) for b, a in ring] + [k.P(*ring[2], z0 + rise)]); m.add(v, wind_outward(v, np.array([(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)])))
 
     # ---- the three outlines
     east = [x for i in range(10) for x in (ER[i], EV[i])] + [NE]
@@ -129,59 +140,64 @@ def ryall():
     upper = Polygon([A, J] + top_w + [(105.1, 74.0), (105.1, 75.0), (105.8, 75.0), (105.8, 73.35), (107.35, 73.8), TIP, S1] + east + [C2, (108.8, 107.0), (107.2, 107.0), C3, NW, W1, W2, W3])
     lower = Polygon([PROW] + low_n + top_w + [SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.6, 112.85)])
     first = Polygon([PROW] + low_n + list(GC) + WR + [WV[6], SW, SE] + east + [C2, (108.8, 107.0), (107.2, 107.0)] + [C3, NW, W1, W2b, (73.6, 112.85)])
+    for ring in (upper, lower, first):
+        q = list(ring.exterior.coords)[:-1]; q = q if ring.exterior.is_ccw else q[::-1]
+        for x, y, z in zip(q[-1:] + q[:-1], q, q[1:] + q[:1]):
+            h = math.atan2(z[1] - y[1], z[0] - y[0]) - math.atan2(y[1] - x[1], y[0] - x[0]); h = (h + math.pi) % (2 * math.pi) - math.pi             # how far the outline turns left there
+            if h > .02: MITRE[y] = max(MITRE.get(y, 0), math.tan(h / 2))
     inside = lambda P, d: P.buffer(-d, join_style='mitre')
-    for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .27), z0 + .02, z1 + (.02 if P is not upper else 0))
-    F.extrude(MET, first.buffer(.02, join_style='mitre'), Z0 - .12, Z0)
-    F.extrude(MET, upper.difference(lower.buffer(.01)), Z2 - .1, Z2)                                          # soffits under the folds and the glazed prow
+    for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .25), z0 + .02, z1 + (.02 if P is not upper else 0))
+    F.extrude(SOFF, first, Z0 - .03, Z0)
+    [F.extrude(SOFF, g.simplify(.004), Z2 - .03, Z2) for g in upper.difference(lower.buffer(.002)).buffer(-.004).buffer(.004, join_style='mitre').geoms if g.area > .05]                                          # soffits under the folds and the glazed prow
 
     # ---- the north wing to the court: two floors flat, over two that fold in beneath them
     up, dn = [Z3], [Z1]; G, LV = ('g', 1.37, (1.06,)), ('l', .62)
-    run(A, J, Z2, Z4, up, [('b', .41), ('l', .6), ('b', 1.3)] + [G, LV, ('b', 1.2)] * 9)
+    run(A, J, Z2, ZP, up, [('b', .41), ('l', .6), ('b', 1.3)] + [G, LV, ('b', 1.2)] * 9)
     run(PROW, court(RIDGE[0]), Z0, Z2, dn, [('g', 1.9), ('g', 2)])
     for i in range(9):
         r, v = court(RIDGE[i]), court(RIDGE[i] + 1.56, -.47); e = court(RIDGE[i + 1]) if i < 8 else J
         run(r, v, Z0, Z2, dn, [('b', 9)]); run(v, e, Z0, Z2, dn, [LV, ('g', 9, (.28,)) if i < 8 else ('b', 9)])
     # the slot between the wings, the brick return, and the glazed corner
-    W, L = face(J, GC[0]); glass(W, 0, L, Z0, Z4, (Z1, Z2, Z3), sill=False)
-    for z in np.arange(Z0 + .4, Z4 - .3, .36): W.box(FIN, .08, L - .08, z, z + .05, -.1, -.02)
-    run(GC[0], GC[1], Z0, Z4, (), [('b', 9)]); run(GC[1], WV[0], Z1, Z4, (Z2, Z3), [('g', 2.05), ('g', 1.17), ('l', 9)])
+    W, L = face(J, GC[0]); glass(W, 0, L, Z0, ZP, (Z1, Z2, Z3), sill=False)
+    for lo, hi in levels(Z0, ZP, (Z1, Z2, Z3)): [W.box(FIN, T, L - T, z, z + .03, -.05, 0) for z in np.linspace(lo, hi, 9)[1:-1]]
+    run(GC[0], GC[1], Z0, ZP, (), [('b', 9)]); run(GC[1], WV[0], Z1, ZP, (Z2, Z3), [('g', 2.05), ('g', 1.17), ('l', 9)])
     # ---- the east wing to the court: one floor flat, under three that fold in above it
     run(GC[1], GC[2], Z0, Z1, (), [('g', 9)]); q = [GC[2]] + WR
     for i in range(6): run(q[i], q[i + 1], Z0, Z1, (), [('b', 1.2), ('l', .6), ('g', 9, (.28,))])
     for i in range(6):
-        run(WR[i], WV[i + 1], Z1, Z4, (Z2, Z3), [('g', .97 if i == 5 else 1.24), ('l', 9)])
-        if i < 5: run(WV[i + 1], WR[i + 1], Z1, Z4, (), [('b', 9)])
+        run(WR[i], WV[i + 1], Z1, ZP, (Z2, Z3), [('g', .97 if i == 5 else 1.24), ('l', 9)])
+        if i < 5: run(WV[i + 1], WR[i + 1], Z1, ZP, (), [('b', 9)])
         if i < 5: wedge([WR[i], WR[i + 1], WV[i + 1]], Z1, .32, PALE)
-    run(WV[0], WR[0], Z1, Z4, (), [('b', 9)]); wedge([GC[2], WR[0], WV[0]], Z1, .32, PALE)
-    run(WR[5], WV[6], Z0, Z1, (), [('b', .97), ('l', 9)]); run(WV[6], SW, Z0, Z4, (), [('b', 9)])
+    run(WV[0], WR[0], Z1, ZP, (), [('b', 9)]); wedge([GC[2], WR[0], WV[0]], Z1, .32, PALE)
+    run(WR[5], WV[6], Z0, Z1, (), [('b', .97), ('l', 9)]); run(WV[6], SW, Z0, ZP, (), [('b', 9)])
     # ---- the south end, and the glazed prow over the common room
-    run(SW, SE, Z0, Z2, (), [('b', 20)]); run(SW, (105.1, 74.0), Z2, Z4, (), [('b', 9)]); run((105.1, 75.0), (105.8, 75.0), Z2, Z4, up, [('g', 9)])
-    run((105.1, 74.0), (105.1, 75.0), Z2, Z4, (), [('b', 9)]); run((105.8, 75.0), (105.8, 73.35), Z2, Z4, up, [('g', 9)]); run((105.8, 73.35), (107.35, 73.8), Z2, Z4, up, [('g', 9)])
-    run((107.35, 73.8), TIP, Z2, Z4, up, [('g', 1.6), ('g', 1.6), ('g', 9)]); run(TIP, S1, Z2, Z4, up, [('g', 9)]); F.extrude(MET, Polygon([TIP, (112.02, 73.1), (111.94, 73.0)]).buffer(.03, join_style='mitre'), Z2, Z4); run(S1, ER[0], Z2, Z4, up, [('g', 9)])
+    run(SW, SE, Z0, Z2, (), [('b', 20)]); run(SW, (105.1, 74.0), Z2, ZP, (), [('b', 9)]); run((105.1, 75.0), (105.8, 75.0), Z2, ZP, up, [('g', 9)])
+    run((105.1, 74.0), (105.1, 75.0), Z2, ZP, (), [('b', 9)]); run((105.8, 75.0), (105.8, 73.35), Z2, ZP, up, [('g', 9)]); run((105.8, 73.35), (107.35, 73.8), Z2, ZP, up, [('g', 9)])
+    run((107.35, 73.8), TIP, Z2, ZP, up, [('g', 1.6), ('g', 1.6), ('g', 9)]); run(TIP, S1, Z2, ZP, up, [('g', 9)]); run(S1, ER[0], Z2, ZP, up, [('g', 9)])
     run(SE, ER[0], Z0, Z2, dn, [('b', .37), ('l', .58), ('b', 9)])
     # ---- the east front: eleven folds alike on every floor, windows on one leg low down and on the other higher up
     allz = (Z1, Z2, Z3)
     for i in range(10):
-        a, v = ER[i], EV[i]; n = (0, 2, 2, 2, 2, 2, 2, 3, 3, 3)[i]; cut = {0: Z4, 2: Z2, 3: Z3}[n]              # how far up the windows on the south leg go
+        a, v = ER[i], EV[i]; n = (0, 2, 2, 2, 2, 2, 2, 3, 3, 3)[i]; cut = {0: ZP, 2: Z2, 3: Z3}[n]              # how far up the windows on the south leg go
         run(a, v, Z0, cut, allz, [('g', 9, (1.27,))])
-        if cut < Z4: run(a, v, cut, Z4, (), [('b', 9)])
-        e = ER[i + 1] if i < 9 else NE; lo = Z4 if i == 9 else Z3 if i >= 6 else Z2
-        W, L = face(v, e); louvre(W, 0, .62, Z0, Z4, allz); brick(W, .62, L, Z0, lo)
-        if lo < Z4: glass(W, .62, L, lo, Z4, allz)
+        if cut < ZP: run(a, v, cut, ZP, (), [('b', 9)])
+        e = ER[i + 1] if i < 9 else NE; lo = ZP if i == 9 else Z3 if i >= 6 else Z2
+        run(v, e, Z0, lo, allz, [('l', .62), ('b', 9)]); run(v, e, lo, ZP, allz, [('l', .62), ('g', 9)]) if lo < ZP else None
     # ---- the north side: five tall panes on every floor at the corner, a slot, ten bays one above another, and a blank end at the stair
-    run(NE, C2, Z0, Z4, allz, [('b', 1.65), ('g', 9, (1.0, 2.0, 3.0, 4.0))])
-    run(C2, (108.8, 107.0), Z0, Z4, (), [('b', 9)]); run((107.2, 107.0), C3, Z0, Z4, (), [('b', 9)]); W, L = face((108.8, 107.0), (107.2, 107.0)); glass(W, 0, L, Z0, Z4, allz, sill=False)
-    run(C3, NW, Z2, Z4, up, [('l', .45)] + [('g', 1.65, (.3,)), ('b', 1.02), ('l', .63)] * 10 + [('b', 9)])
+    run(NE, C2, Z0, ZP, allz, [('b', 1.65), ('g', 9, (1.0, 2.0, 3.0, 4.0))])
+    run(C2, (108.8, 107.0), Z0, ZP, (), [('b', 9)]); run((107.2, 107.0), C3, Z0, ZP, (), [('b', 9)]); W, L = face((108.8, 107.0), (107.2, 107.0)); glass(W, 0, L, Z0, ZP, allz, sill=False)
+    run(C3, NW, Z2, ZP, up, [('l', .45)] + [('g', 1.65, (.3,)), ('b', 1.02), ('l', .63)] * 10 + [('b', 9)])
     run(C3, NW, Z0, Z2, dn, [('b', .35), ('l', .62), ('g', 1.13, (.28,))] + [('b', 1.55), ('l', .62), ('g', 1.13, (.28,))] * 9 + [('b', 9)])
     # ---- the west end: dark metal, a slot, and the glazed corner standing out over the podium
     run(NW, W1, Z0, Z2, dn, [('m', .57), ('s', .08), ('m', 3.47), ('s', .08), ('m', 9)])
-    run(NW, W1, Z2, Z3, (), [('m', 1.18), ('s', .08), ('m', 1.16), ('s', .08), ('m', 2.72), ('s', .1), ('b', 9)]); run(NW, W1, Z3, Z4, (), [('m', 1.22), ('s', .08), ('m', 3.36), ('s', .08), ('m', .48), ('s', .1), ('b', 9)])
-    run(W1, W2, Z2, Z4, (), [('b', 9)]); run(W1, W2b, Z0, Z2, (), [('b', 9)]); run(W2, W3, Z2, Z4, up, [('l', 9)]); run(W3, A, Z2, Z4, (), [('b', 9)])
+    run(NW, W1, Z2, Z3, (), [('m', 1.18), ('s', .08), ('m', 1.16), ('s', .08), ('m', 2.72), ('s', .1), ('b', 9)]); run(NW, W1, Z3, ZP, (), [('m', 1.22), ('s', .08), ('m', 3.36), ('s', .08), ('m', .48), ('s', .1), ('b', 9)])
+    run(W1, W2, Z2, ZP, (), [('b', 9)]); run(W1, W2b, Z0, Z2, (), [('b', 9)]); run(W2, W3, Z2, ZP, up, [('l', 9)]); run(W3, A, Z2, ZP, (), [('b', 9)])
     run(W2b, (73.6, 112.85), Z0, Z2, dn, [('l', 9)]); run((73.6, 112.85), PROW, Z0, Z2, dn, [('g', 2.15), ('g', 9)])
-    F.extrude(PALE, lower.difference(upper.buffer(.01)).intersection(Polygon([(71, 107.5), (75.3, 107.5), (75.3, 112.9), (71, 112.9)])), Z2, Z2 + .12)
+    h_ = court(0, -.03); v = np.array([k.P(b, a, Z2) for b, a in (W3, (73.6, 112.85), PROW, court(RIDGE[0], -.03), h_)] + [k.P(*h_, Z2 + .28)])
+    PALE.add(v, wind_outward(v, np.array([(0, 1, 5), (1, 2, 5), (2, 3, 5), (4, 1, 0), (4, 2, 1), (4, 3, 2), (3, 4, 5), (4, 0, 5)])))
 
     # ---- the roofs: a white deck and a grey one, a pale capping, panels in rows, and a louvred screen round the plant
-    cap = upper.buffer(.03, join_style='mitre').difference(inside(upper, .38)); F.extrude(MET, cap, Z4 - .1, Z4); F.extrude(CAP, inside(upper, .02).difference(inside(upper, .33)), Z4, Z4 + .04)
+    F.extrude(MET, upper.difference(inside(upper, T)), Z4 - .03, Z4); F.extrude(CAP, inside(upper, T).difference(inside(upper, .36)), Z4 - .03, Z4); F.extrude(CAP, inside(upper, .33).difference(inside(upper, .36)), Z4 - .3, Z4 - .03)
     deck = inside(upper, .36); nw = Polygon([(60, 130), (60, 100), (104.5, 97.2), (110.1, 98.2), (110.1, 130)]); F.extrude(GREY, deck.intersection(nw), Z4 - .32, Z4 - .22); F.extrude(WHITE, deck.difference(nw), Z4 - .32, Z4 - .22)
     R = Z4 - .22; loop = [(74.7, 109.35), (109.2, 98.55), (109.1, 104.9), (105.3, 108.15), (77.2, 117.15)]
     def screen(p, q, solid=True):
@@ -203,11 +219,11 @@ def ryall():
     for b, a, r in ((105.9, 88.2, .5), (104.0, 95.0, .32)): k.turned(WHITE, b, a, [(r * .6, R), (r * .6, R + .35), (r, R + .4), (r, R + .62), (r * .5, R + .85)], 8)
 
     # ---- the ground floor, set back beneath: study commons, offices, and the brick podium of the gymnasium
-    def gf(p, q, parts): run(p, q, GROUND, Z0 - .1, (), parts)
+    def gf(p, q, parts, top=46.45): run(p, q, GROUND, top, (), parts)
     g_e = Polygon([(102.0, 98.6), (102.0, 82.9), (101.1, 82.9), (101.1, 77.35), (110.5, 77.35), (110.9, 92), (112.2, 100.5), (114.3, 101.0), (115.0, 107.6), (105, 108.0), (104, 98.6)])
     g_n = Polygon([court(9, -.85), court(31.3, -.85), (104.5, 100.5), north(-.2, .9), north(14.2, .9), north(14.4, -.6), north(18.2, -.6), north(18.4, .95), north(35.1, .95), (72.2, 116.6), (71.2, 113.2), (74, 109)])
     pod = Polygon([(71.1, 105.05), (82.0, 105.55), court(9.2, -.6), (74, 109.5), (71.2, 113.3)]); G0 = unary_union([g_e, g_n]).buffer(.01)
-    F.extrude(DK, inside(G0, .3), GROUND, Z0 - .1); F.extrude(DK, inside(pod, .3), GROUND, 46.55); roof = unary_union([pod, g_n.intersection(Polygon([(70, 100), (84, 100), (84, 116.5), (70, 116.5)]))]).buffer(.01); F.extrude(GREY, inside(roof, .2).difference(inside(first, .1)), 46.5, 46.75); F.extrude(MET, LineString([north(35.15, .9), (72.15, 116.6), (71.2, 113.3), (71.1, 105.05), (82.0, 105.55)]).buffer(.17, cap_style='flat', join_style='mitre').difference(inside(first, .1)), 46.4, 46.84)
+    F.extrude(DK, inside(G0, .25), GROUND, Z0 - .1); F.extrude(DK, inside(pod, .25), GROUND, 46.4); roof = unary_union([pod, g_n.difference(Polygon([north(-5, 5), north(18.3, 5), north(18.3, -3), north(-5, -3)])).intersection(Polygon([(69, 100), (89.5, 100), (89.5, 122), (69, 122)]))]); F.extrude(GREY, inside(roof, .3).difference(inside(first, .1)), 46.5, 46.76); F.extrude(MET, roof.difference(inside(roof, .3)).difference(inside(first, .1)), 46.45, Z0 - .03)
     gf((102.0, 97.5), (102.0, 82.9), [('m', .3), ('g', 1.3), ('g', 5.6, (2.8,)), ('g', 6.0, (2.0, 4.0)), ('g', 9)])
     F.extrude(BR, Polygon([(101.9, 95.9), (102.3, 95.9), (102.3, 90.4), (101.9, 90.4)]), GROUND, 43.05)
     for a in (96.0, 90.25, 84.1, 82.75): F.block(STEEL, (100.95, 102.1, a - .07, a + .07), GROUND, Z0 - .1)          # the steel blades between the bays
@@ -225,44 +241,49 @@ def ryall():
     F.block(WOOD, (100.7, 101.25, 97.95, 98.1), GROUND, 46.45); F.block(STEEL, (101.25, 102.4, 97.9, 98.15), GROUND, Z0 - .1); F.block(STEEL, (100.45, 100.7, 97.55, 98.1), GROUND, Z0 - .1)
     # the podium: a window in a deep steel frame to the west, a timber door and glass to the court
     W, L = face((71.2, 113.3), (71.1, 105.05)); brick(W, 0, L, GROUND, 46.45)
-    for a, b, c, d in ((1.4, 7.4, 45.8, 45.98), (1.4, 7.4, 43.45, 43.62), (1.4, 1.56, 43.45, 45.98), (7.24, 7.4, 43.45, 45.98)): W.box(MET, a, b, c, d, -.1, .28)
-    W.box(GL, 1.56, 7.24, 43.62, 45.8, -.1, .09); [W.box(MET, x - .03, x + .03, 43.62, 45.8, 0, .14) for x in (3.45, 5.35)]
+    for a, b, c, d in ((1.4, 7.4, 45.8, 45.98), (1.4, 7.4, 43.45, 43.62), (1.4, 1.56, 43.62, 45.8), (7.24, 7.4, 43.62, 45.8)): W.box(MET, a, b, c, d, -.1, .28)
+    W.box(GL, 1.56, 7.24, 43.62, 45.8, -.1, .09); [W.box(MET, x - .03, x + .03, 43.62, 45.8, 0, .11) for x in (3.45, 5.35)]
     W, L = face((71.1, 105.05), (82.0, 105.55)); brick(W, 0, 4.05, GROUND, 46.45); brick(W, 4.05, 5.05, GROUND, 46.2, WOOD); brick(W, 4.05, 5.05, 46.2, 46.45, MET); glass(W, 5.05, 10.35, GROUND, 46.45, (), (1.77 + 5.05, 3.54 + 5.05), sill=False); brick(W, 10.35, L, GROUND, 46.45)
     W, L = face((82.0, 105.55), court(9.2, -.6)); brick(W, 0, L, GROUND, 46.45)
-    gf(north(18.4, .95), north(35.1, .95), [('b', 1), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2, (1.,)), ('b', 9)]); F.extrude(MET, Polygon([north(18.3, 0), north(18.3, 1.0), north(35.2, 1.0), north(35.2, 0)]), Z0 - .1, Z0 + .02)
-    gf(north(-.2, .9), north(14.2, .9), [('b', .8), ('g', 2.4, (1.2,)), ('b', .9)] + [('g', 2.4, (1.2,)), ('b', .9)] * 3 + [('b', 9)]); gf(north(14.2, .9), north(14.4, -.6), [('b', 9)]); gf(north(14.4, -.6), north(18.2, -.6), [('b', .9), ('m', 1.9), ('b', 9)]); F.extrude(MET, Polygon([north(-.2, 0), north(-.2, .95), north(14.3, .95), north(14.3, 0)]), Z0 - .1, Z0 + .02); gf(north(18.2, -.6), north(18.4, .95), [('b', 9)])
+    gf(north(18.4, .95), north(35.1, .95), [('b', 1), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2.6, (1.3,)), ('b', 1.3), ('g', 2, (1.,)), ('b', 9)])
+    gf(north(-.2, .9), north(14.2, .9), [('b', .8), ('g', 2.4, (1.2,)), ('b', .9)] + [('g', 2.4, (1.2,)), ('b', .9)] * 3 + [('b', 9)]); gf(north(14.2, .9), north(14.4, -.6), [('b', 9)]); gf(north(14.4, -.6), north(18.2, -.6), [('b', .9), ('m', 1.9), ('b', 9)]); F.extrude(MET, Polygon([north(-.2, -.2), north(-.2, .9), north(14.2, .9), north(14.2, -.2)]), 46.45, Z0 - .03); gf(north(18.2, -.6), north(18.4, .95), [('b', 9)])
     gf(north(35.1, .95), (72.2, 116.6), [('b', 3.1), ('s', 9)]); gf((72.2, 116.6), (71.2, 113.2), [('s', .3), ('m', 1.0), ('s', .3), ('m', 1.0), ('s', .2), ('b', 9)])
     # ---- the sunken court's parapets, in the same brick
-    for p, q, z in (((102.9, 100.2), (88.9, 100.0), 44.6), ((88.9, 100.0), (88.85, 95.2), 44.6), ((88.85, 95.2), (94.3, 94.8), 44.4), ((94.3, 94.8), (97.4, 95.4), 44.1), ((97.4, 95.4), (97.9, 97.2), 44.1)): F.extrude(BR, LineString([p, q]).buffer(.18, cap_style='square'), GROUND, z)
+    F.extrude(BR, LineString([(102.9, 100.2), (88.9, 100.0), (88.85, 95.03)]).buffer(.17, cap_style='flat', join_style='mitre'), GROUND, 44.6)
+    F.extrude(BR, LineString([(94.3, 94.8), (97.4, 95.4), (97.9, 97.2)]).buffer(.17, cap_style='flat', join_style='mitre'), GROUND, 44.1)
+    W, L = face((89.02, 95.02), (94.27, 94.63)); W.relief(BR, Polygon([(0, GROUND), (L, GROUND), (L, 44.1), (0, 44.6)]), 0, -.34)
     F.extrude(DK, Polygon([(88.9, 100), (88.85, 95.2), (94.3, 94.8), (97.4, 95.4), (97.9, 97.2), (102, 100.1)]), GROUND, 43.95)
 
     # ---- the junior common room: a steel and glass pavilion of two floors, its blades standing in pairs, half its upper floor open to the trees
-    Q = [(91.5, 73.0), (91.5, 66.9), (96.7, 68.3), (103.8, 68.2), (109.1, 64.1), (112.1, 67.6), (111.3, 73.1), (105.8, 73.3), (100.9, 73.75)]; P = Polygon(Q); skin = inside(P, .38); S1f, S2, ROOF = 47.45, 50.88, 51.6
-    F.extrude(DK, inside(P, .8), GROUND, S1f - .1); F.extrude(STEEL, P, S1f - .18, S1f); F.extrude(STEEL, inside(P, .1), S2 - .25, S2); F.extrude(STEEL, inside(P, .42), S2, ROOF); F.extrude(STEEL, inside(P, .36).difference(inside(P, .6)), ROOF - .12, ROOF + .02)
-    DKR = k.c('#6a7076'); F.extrude(DKR, inside(P, .6), ROOF, ROOF + .02); W, L = face((91.9, 73.0), (111.0, 73.0))
-    for i in range(34): u = .3 + i * .55; ln = LineString([(91.9 + u, 75), (91.9 + u, 60)]).intersection(inside(P, .75)); (F.extrude(DKR, ln.buffer(.03, cap_style='flat'), ROOF, ROOF + .07) if ln.length > .3 else None)
-    for b, a in ((95.0, 70.6), (98.9, 70.2), (106.3, 71.4), (108.3, 71.0), (109.5, 68.3), (101.6, 71.9)): F.block(STEEL, (b - .28, b + .28, a - .28, a + .28), ROOF, ROOF + .42)
-    room = skin.intersection(Polygon([(80, 60), (104.2, 60), (105.0, 80), (80, 80)])); F.extrude(DK, inside(room, .4), S1f, S2 - .2); F.extrude(CEIL, skin.difference(room).buffer(-.25, join_style='mitre'), S2 - .32, S2 - .24)
-    ring = [x for x in inside(P, .38).exterior.coords][:-1]; ring = ring if Polygon(ring).exterior.is_ccw else ring[::-1]
-    def skinwall(p, q, z0, z1, up, out, doors=False):
-        W, L = face(p, q); n = max(1, round(L / 1.9)); w = L / n
-        for i in range(n):
-            u = i * w; o = .0 if up else -.42
-            W.box(GL if not up or _in(W, u + w / 2) else CL, u, u + w, z0, z1 if not up or _in(W, u + w / 2) else z0 + 1.45, -.06, 0)
-        def blade(X): X.box(STEEL, -.035, .035, z0, z1, -.1, out)
-        k.row(W, [i * w + d for i in range(n) for d in ((.83, 1.31) if up else (.37, .81))] if up or not doors else [L * t for t in (.305, .61, .92)], blade); W.box(STEEL, 0, L, z0, z0 + .07, -.1, .1); W.box(STEEL, L - .12, L, z0, z1, -.1, out)
-    CL = k.p('#9fb4b4', CLEAR)
-    def _in(W, u):
-        x = np.ravel(W.P(u, 0, -.3)) - F.O; return room.buffer(.05).contains(Polygon([(float(x @ F.B) + d, float(x @ F.A) + e) for d, e in ((-.02, -.02), (.02, -.02), (0, .02))]))
-    for p, q in zip(ring, ring[1:] + ring[:1]):
-        if math.dist(p, q) < .3: continue
-        o = .25 if (min(p[1], q[1]) > 72 or max(p[0], q[0]) < 92.5) else .36; skinwall(p, q, GROUND, S1f - .18, False, o, max(p[1], q[1]) < 69.2 and max(p[0], q[0]) < 109.5 and min(p[0], q[0]) > 96); skinwall(p, q, S1f, S2 - .25, True, o)
-    run((104.9, 72.95), (104.25, 68.6), S1f, S2 - .3, (), [('g', 1.5), ('g', 1.5), ('g', 9)]) if 0 else None
-    for b, a in ((108.9, 65.6), (110.9, 68.1), (110.5, 72.2), (106.3, 67.6)): k.turned(STEEL, b, a, [(.11, GROUND), (.11, S2 - .2)], 8)
+    # Glass, slab edges, balustrades and the tips of the blades share one plane; only the roof's fascia is set back behind it.
+    Q = [(91.5, 73.0), (91.5, 66.9), (96.7, 68.3), (103.8, 68.2), (109.1, 64.1), (112.1, 67.6), (111.3, 73.1)]; P = Polygon(Q); S1f, S2, ROOF = 47.45, 50.9, 51.6; DKR, CL = k.c('#6a7076'), k.p('#9fb4b4', CLEAR)
+    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); F.extrude(DK, inside(P, .3), GROUND, S1f - .1); F.extrude(DK, inside(room, .3), S1f, S2 - .06)
+    F.extrude(STEEL, P, S1f - .1, S1f); F.extrude(STEEL, P, S2 - .06, S2); F.extrude(STEEL, inside(P, .36), S2, ROOF - .05); F.extrude(STEEL, inside(P, .36).difference(inside(P, .46)), ROOF - .05, ROOF); F.extrude(DKR, inside(P, .46), ROOF - .05, ROOF - .03)
+    for i in range(34): ln = LineString([(92.2 + i * .55, 75), (92.2 + i * .55, 60)]).intersection(inside(P, .5)); (F.extrude(DKR, ln.buffer(.025, cap_style='flat'), ROOF - .03, ROOF + .02) if ln.length > .3 else None)
+    for b, a in ((95.0, 70.6), (98.9, 70.2), (106.3, 71.4), (108.3, 71.0), (109.5, 68.3), (101.6, 71.9)): F.block(STEEL, (b - .28, b + .28, a - .28, a + .28), ROOF - .03, ROOF + .42)
+    F.extrude(CEIL, inside(P, .75).difference(room.buffer(.1)), S2 - .32, S2 - .06)
+    def glazed(p, q, z0, z1, bars):
+        """Full-height glass between thin uprights at `bars`; the slip between a pair of them stands back a hand's depth, as the opening lights do."""
+        W, L = face(p, q); t = .03; e = [0] + [x for x in bars if .15 < x < L - .15] + [L]
+        for x in e[1:-1]: W.box(STEEL, x - t, x + t, z0, z1, -.2, 0)
+        for x0, x1 in ((0, 2 * t), (L - 2 * t, L)): W.box(STEEL, x0, x1, z0, z1, -.2, 0)
+        for n, (x0, x1) in enumerate(zip(e, e[1:])): W.box(GL, x0 + (t if n else 2 * t), x1 - (t if n < len(e) - 2 else 2 * t), z0, z1, -.2, -.14 if x1 - x0 < .6 else -.03)
+    pairs = lambda L, a, b: [x for i in range(int(L / 1.9) + 1) for x in (a + 1.9 * i, b + 1.9 * i)]
+    for n, (p, q) in enumerate(zip(Q, Q[1:] + Q[:1])):
+        L = math.dist(p, q); glazed(p, q, GROUND, S1f - .1, [L * x for x in (.305, .61, .92)] if n in (2, 3) else pairs(L, .37, .81))
+        if n in (0, 1, 2): glazed(p, q, S1f, S2 - .06, pairs(L, .83, 1.31))
+        elif n == 6: glazed((104.8, 73.066), q, S1f, S2 - .06, pairs(L - 6.5, .83, 1.31))
+        if n in (3, 4, 5):                                                                                    # the open half: blades the full depth of the eave, glass balustrades between their edges
+            W, L = face(p, q); us = [u for u in pairs(L, .83, 1.31) if .2 < u < L - .2]; k.row(W, us, lambda X: X.box(STEEL, -.03, .03, S1f, S2 - .06, -.36, 0)); e = [0] + us + [L]
+            for x0, x1 in zip(e, e[1:]): W.box(CL, x0 + .03, x1 - .03, S1f, S1f + 1.45, -.03, -.01)
+    for b, a, turn in ((109.1, 64.1, 0), (112.1, 67.6, 0), (111.3, 73.1, 0)):                                  # plates that close the corners
+        c = np.array([b, a]); m = np.array([107.6, 69.6]) - c; m /= np.hypot(*m); w = np.array([-m[1], m[0]]) * .03; F.extrude(STEEL, Polygon([c + w * 0, c + m * .42 + w, c + m * .42 - w]).buffer(.012, join_style='mitre').intersection(P), S1f, S2 - .06)
+    W, L = face((111.3, 73.1), (104.8, 73.066)); glazed((111.3, 73.1), (104.8, 73.066), S1f, S2 - .06, pairs(L, .83, 1.31)); glazed((103.8, 68.2), (104.8, 73.066), S1f, S2 - .06, (1.6, 3.2))
+    for b, a in ((108.9, 65.9), (110.9, 68.1), (110.3, 72.1), (106.3, 67.6)): k.turned(STEEL, b, a, [(.11, S1f), (.11, S2 - .06)], 10)
     for b in (99.1, 97.2, 95.7, 93.8, 92.3):                                                                    # arms and cables for vines on the court side
-        a = 73.0 + (b - 91.5) * .09; F.block(STEEL, (b - .05, b + .05, a - .4, a + .95), ROOF - .5, ROOF - .38); [STEEL.beam(k.P(b + d * .08, a + .88, ROOF - .45), k.P(b + d * .45, a + .7, 43.9), F.B, .035, .035) for d in (-1, 1)]
+        a = 73.0; F.block(STEEL, (b - .05, b + .05, a - .36, a + .95), ROOF - .5, ROOF - .4); [STEEL.beam(k.P(b + d * .08, a + .88, ROOF - .45), k.P(b + d * .45, a + .7, 43.9), F.B, .035, .035) for d in (-1, 1)]
     # ---- garden walls of the sandstone of the old Vatican building, the fence and gate toward the oval
-    for p, q, z in (((112.75, 67.3), (111.95, 73.9), 45.9), ((112.75, 67.35), (115.2, 67.4), 46.3), ((115.2, 67.4), (114.95, 64.0), 46.3), ((110.9, 77.75), (112.9, 77.9), 46.4), ((112.9, 77.9), (113.4, 83.9), 46.4)): F.extrude(STONE, LineString([p, q]).buffer(.25, cap_style='square'), GROUND, z)
+    for line, z in (([(115.2, 64.0), (115.2, 67.4), (112.62, 67.4)], 46.3), ([(112.62, 67.66), (111.9, 73.9)], 45.9), ([(110.7, 77.75), (112.95, 77.9), (113.45, 83.9)], 46.4)): F.extrude(STONE, LineString(line).buffer(.25, cap_style='flat', join_style='mitre'), GROUND, z)
     def fence(p, q, z0, z1, pitch=.145):
         W, L = face(p, q); n = round(L / pitch); k.row(W, [L * (i + .5) / n for i in range(n)], lambda X: X.box(MET, -.025, .025, z0, z1, -.03, .03)); [W.box(MET, 0, L, z, z + .05, -.07, -.03) for z in (z0 + .15, z1 - .3)]
     fence((112.0, 74.2), (111.6, 77.6), 44.2, 46.35); fence((113.5, 83.9), (114.2, 101.0), 44.2, 46.1)
