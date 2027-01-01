@@ -7,7 +7,8 @@ and east, a hipped wing with two stone-capped chimneys, and a long plain back to
 
 Most of its windows have straight-sided heads, like a tent: two legs of red brick at 45 degrees, a cream stone set on its corner where they meet, a smaller
 one over it, a course of headers outside and a stone at each foot. The rest are pointed arches of red brick about a stone key. cities/trinity/
-bishops_parts.py draws both, in walls with real reveals.
+bishops_parts.py draws both, in walls with real reveals. The pale bands are cream brick, as their joints show in the college's photograph; the heads' stones,
+sills, strings, copings, porch and chimney caps are stone, and the base is bluestone.
 
 Sources
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0): every wall's plane, to about 0.1 m; the roofs, whose ridges, hips and valleys are drawn through its
@@ -42,7 +43,7 @@ The creeper is as the college's photograph has it, its leaves one rough face; on
 The north end is plain because nothing shows an opening in it: Clarke's cloister roof stands against it up to 47.6 and the bridge of 1969-70 meets it, and
 what is left above is one even colour in the point cloud.
 Left out: the brickwork's courses, the curved corners of the sashes, the leaves on the porch column's capital, the tablet's words, which no
-photograph shows clearly enough to read, the bell, the floodlight, aerial and signs.
+photograph shows clearly enough to read, the joints of the stone dressings, the bell, the floodlight, aerial and signs.
 """
 import math
 import numpy as np
@@ -113,10 +114,10 @@ def bishops(year=2027):
     slab(W, brick, rect(c - hw - .01, 43.8, c + hw + .01, 45.7).difference(low.union(great)), -.1, -BACK)                                       # the piers, set back under the arch
     head = great.difference(unary_union([foil(c, 46.13, .2, 4), foil(c - .5, 46.05, .12, 3), foil(c + .5, 46.05, .12, 3), low])); slab(W, cream, head, -.1, -BACK)
     for e in (-1, 1): W.moved(u=c + e * .88, turn=0).relief(cream, Polygon([(0, 45.78), (0, 45.5), (-e * .07, 45.53), (-e * .2, 45.72), (-e * .2, 45.78)]), -.1, -BACK)
-    W.box(cream, c - .17, c + .17, 45.68, 45.78, -.36, -.03); shaft(W, c, -.2, 43.82, 45.7, .085, 44.72, .17, k.c('#a9a29a')); W.box(cream, c - 1.36, c + 1.36, 43.58, 43.82, .03 - BACK, .1)
+    W.box(cream, c - .17, c + .17, 45.68, 45.78, -.36, -.03); shaft(W, c, -.2, 43.82, 45.7, .085, 44.72, .17, s.stone('#a9a29a')); W.box(cream, c - 1.36, c + 1.36, 43.58, 43.82, .03 - BACK, .1)
     f.lay(red, rect(c - 1.3, 43.07, c + 1.3, 43.58), 2); porch = f; f.cut(rect(-36.68, 47.62, -34.72, 51.0)); f = Face(W.moved(d=-.07), rect(-36.69, 47.61, -34.71, 51.0), BACK - .07)   # from here the panel sunk in the front over it W.box(buff, c - .15, c + .15, 43.13, 43.43, 0, .05)
     # the tablet, and the pair over it
-    now and W.box(blue, -36.5, -34.84, 47.62, 48.06, 0, .03); W.box(lead if now else cream, -36.69, -34.7, 48.05, 48.2, 0, .14); [W.box(cream, u - .08, u + .08, 47.62, 48.05, 0, .07) for u in (-36.59, -34.8)]; W.relief(worn, shield(-35.7, 47.62, .46, .44), .11, 0)
+    now and W.box(s.cement, -36.5, -34.84, 47.62, 48.06, 0, .03); W.box(lead if now else cream, -36.69, -34.7, 48.05, 48.2, 0, .14); [W.box(cream, u - .08, u + .08, 47.62, 48.05, 0, .07) for u in (-36.59, -34.8)]; W.relief(worn, shield(-35.7, 47.62, .46, .44), .11, 0)
     [s.peak(f, u, .33, 48.2, 50.15, stone=True, sill=False) for u in (-36.14, -35.26)]; f.lay(red, rect(-36.68, 50.9, -34.72, 51.0), 2); f.done(brick); f = porch; [f.lay(cream, rect(u - .14, 50.68, u + .14, 50.95), 4) for u in (-36.82, -34.58)]
     def cinch(f, u0=-999, u1=999): f.band(buff, 49.0, 49.34, 3, u0, u1); f.band(black, 48.92, 49.0, 1, u0, u1); f.band(red, 48.76, 48.92, 2, u0, u1)
     cinch(f, -99, -36.7); cinch(f, -34.72, 99); f.band(red, 51.0, 51.17, 2); f.cut(rect(-S0 - .12, 48.42, -S0 + 1, 50.2)); f.done(brick); s.cant(T0, S0, 1, 1, 48.42, 50.2, .12, ((49.0, 49.34),))
@@ -209,7 +210,7 @@ def bishops(year=2027):
     for z0, sp in ((48.1, 50.05), (43.83, 46.07)): [s.peak(f, u, hw, z0, sp) for u, hw in ((-42.55, .33), (-41.55, .42), (-40.45, .42), (-39.45, .33))]
     [W.relief(cream, shield(u, 47.64, .48, .46), .12, 0) for u in (-A1 + .25, bc, -A0 - .25)]                          # three plain shields along the band, at its ends and its middle
     # the sunk panel under the small gable: a lozenge with its sides cut off, edged in red, a cream point above and below, and a stone quatrefoil within
-    z = 51.56; eight = lambda r, x: diamond(bc, z, r).intersection(rect(bc - x, 0, bc + x, 99)); f.lay(red, eight(.78, .62), 2); [f.lay(cream, diamond(bc, z, .9).intersection(rect(-99, *q)), 4) for q in ((z + .46, 99, 99), (0, 99, z - .46))]; [f.lay(cream, rect(bc + e * .6 - .08, z + y - .06, bc + e * .6 + .08, z + y + .06), 4) for e in (-1, 1) for y in (-.3, .3)]; hole = eight(.66, .48); f.cut(hole, eight(.78, .62)); eye = foil(bc, z, .46, 4, 45); slab(W, cream if now else k.gl, hole, -.19, -BACK - .02); slab(W, worn, hole.difference(eye), -.1, -.2)
+    z = 51.56; eight = lambda r, x: diamond(bc, z, r).intersection(rect(bc - x, 0, bc + x, 99)); f.lay(red, eight(.78, .62), 2); [f.lay(cream, diamond(bc, z, .9).intersection(rect(-99, *q)), 4) for q in ((z + .46, 99, 99), (0, 99, z - .46))]; [f.lay(cream, rect(bc + e * .6 - .08, z + y - .06, bc + e * .6 + .08, z + y + .06), 4) for e in (-1, 1) for y in (-.3, .3)]; hole = eight(.66, .48); f.cut(hole, eight(.78, .62)); eye = foil(bc, z, .46, 4, 45); slab(W, s.blank if now else k.gl, hole, -.19, -BACK - .02); slab(W, worn, hole.difference(eye), -.1, -.2)
     for e in (-1, 1) if not now else ():                                                      # it was glazed in small diamonds
         for i in range(-4, 5): v = Polygon([(bc + .13 * i - .7 * e - .012, z - .7), (bc + .13 * i - .7 * e + .012, z - .7), (bc + .13 * i + .7 * e + .012, z + .7), (bc + .13 * i + .7 * e - .012, z + .7)]).intersection(eye.buffer(.01)); slab(W, s.door, v, -.175, -.2)
     [slab(W, k.dark, foil(bc, z + e * .63, .09, 3, 90 * e), .09, .03) for e in (-1, 1)]; f.done(brick)
@@ -225,7 +226,7 @@ def bishops(year=2027):
     s.hull(s.tin, [(B0 + .4, 41.0 + e * 1.28, 51.42) for e in (-1, 1)] + [(45.24, 41.0 + e * 1.28, 51.42) for e in (-1, 1)] + [(B0 + .4, 41.0, 52.86), (45.24, 41.0, 52.86)])
     for t in (.36, .68):                                                                      # its sheets lap in three courses
         b, z = B0 - .2 + 1.42 * t, 51.575 + 1.3 * t
-        for e in (-1, 1): s.roll(worn, (b, 41.0 + e * (1.2 * (1 - t) + .02), z), (b, 41.0 + e * (2.75 - t), z), .03); s.roll(worn, (b, 41.0 + e * (2.75 - t), z), (45.2, 41.0 + e * (2.75 - t), z), .03)
+        for e in (-1, 1): s.roll(s.lap, (b, 41.0 + e * (1.2 * (1 - t) + .02), z), (b, 41.0 + e * (2.75 - t), z), .03); s.roll(s.lap, (b, 41.0 + e * (2.75 - t), z), (45.2, 41.0 + e * (2.75 - t), z), .03)
     for e in (-1, 1): s.roll(lead, (B0 - .2, 41.0 + e * 2.75, 51.58), (45.2, 41.0 + e * 1.75, 52.86), .05)
     s.roll(lead, (45.17, 39.25, 52.88), (45.17, 42.75, 52.88), .05); s.roll(lead, (B0 + .2, 41.0, 52.87), (45.2, 41.0, 52.87), .045)
     for e in (-1, 1): s.roll(lead, (B0 + .45, 41.0 + e * .93, 51.98), (45.18, 41.0 + e * .02, 52.9), .04)
