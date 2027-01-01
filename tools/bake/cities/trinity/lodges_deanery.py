@@ -10,7 +10,7 @@ there to about 0.4 m. The rest is the 2018 point cloud, read in slices 1.5 m thi
   west      a broad cross gable, ridge a -109.05 at 48.05, its south eave at 46.1, its north slope flattening in a sweep to 46.0 at a -105
   east      a smaller slate-hung gable set back to b 23.25, ridge a -108.45 at 47.95, eaves 46.7 at a -110.2 and -106.7, its dark pediment standing out over three white lights (a -109.45 to -107.42, 45.4 to 46.65);
             a flat-roofed bay, b 24.5 to 26.2, a -106.1 to -101.95, its south-east corner canted, with a parapet and pale coping at 44.65 and a mullioned window
-  south     two hipped wings to the street (b 13.35 to 17.5 and 20.5 to 24.5; eaves 44.15, ridges 45.2) with a lower lean-to between (44.35 falling to 42.9)
+  south     two hipped wings to the street (b 13.35 to 17.5 and 20.5 to 24.5; eaves 44.15, ridges 45.2, their outer slopes the main roof's carried on) with a lower lean-to between (44.35 falling to 42.9)
   chimneys  b 15.8 to 16.6, a -105.2 to -104.25; b 16.35 to 17.3, a -111.2 to -110.3; on the north gable b 21.5 to 22.45; tops about 48.95, as in 1937 (the cloud has few points
             on the last and none of them above 48.1, so its top may have been lowered since)
   garage    structure 815046, b 29 to 36, a -117.6 to -111.5, stone, its roof falling from 44.4 at the street to 43.5; its door to the north at b 33.1 to 35.5 (1937)
@@ -48,8 +48,8 @@ def deanery(k, first=False):
     pane(R, k.gl, white, -109.45, -107.42, 45.42, 46.66, d=.04, posts=(-108.77, -108.10), f=.1)
     # ---- the flat-roofed bay, and the wings and lean-to on Tin Alley
     bay = Polygon([(23.9, -106.1), (25.4, -106.1), (26.2, -105.0), (26.2, -101.85), (23.9, -101.85)]); F.extrude(stone, bay, G, 44.5); F.extrude(cap, bay.buffer(.07, join_style='mitre'), 44.5, 44.66); F.extrude(lead, bay.buffer(-.3, join_style='mitre'), 44.6, 44.69); F.extrude(black, bay.buffer(.06, join_style='mitre').intersection(rect(24.52, -107, 27, -101)), 43.9, 44.0)
-    for b0, b1, r, m in ((13.35, 17.5, 15.25, 0), (20.5, 24.5, 22.6, 1)):
-        F.block(stone if m else street, (b0, b1, -116.9, -114.22), G, 44.1); F.block(street, (b0 - .02, b1 + .02, -117.02, -116.75), G, 44.08); F.frustum(slate, (b0 - .28, b1 + (.3 if m else .18), -117.2, -114.2), (r - .05, r + .05, -115.1, -114.2), 44.0, 45.2)
+    for b0, b1, r, m in ((13.35, 17.5, 14.61, 0), (20.5, 24.5, 23.19, 1)):
+        F.block(stone if m else street, (b0, b1, -116.9, -114.22), G, 44.02); F.block(street, (b0 - .02, b1 + .02, -117.02, -116.75), G, 44.02); F.frustum(slate, (20.3 if m else 13.05, 24.8 if m else 17.68, -117.2, -114.2), (r - .05, r + .05, -115.1, -114.2), 44.0, 45.2)
     F.block(street, (17.3, 20.7, -116.95, -114.0), G, 42.85); F.wall(20.6, 0, 'E').relief(slate, Polygon([(-117.15, 42.88), (-117.15, 42.74), (-114.2, 44.2), (-114.2, 44.35)]), 0, -3.2)
     # ---- chimneys
     for q, z0, z1 in (((15.8, 16.6, -105.2, -104.25), 45.0, 48.92), ((16.35, 17.3, -111.2, -110.3), 45.0, 48.96), ((21.5, 22.45, -102.25, -101.78), 44.95, 48.92)):

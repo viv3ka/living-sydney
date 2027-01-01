@@ -23,7 +23,7 @@ SILL, RAIL = 40.15, 41.42
 
 def warden(k, L, first=False):
     """first: as it stood before 2010, for lodges_past.py."""
-    brick, slate, fascia, white, timber = k.c('#caa56c'), k.c('#70605e'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#e9e9e6'), k.c('#c9c5bf'); gl = k.gl
+    brick, slate, fascia, white, timber = k.c('#caa56c'), k.c('#70605e'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#d3d3ce'), k.c('#a9a6a0'); gl = k.gl
     N, So, Ea, We = L.wall(0, Y, 'N'), L.wall(0, -Y, 'S'), L.wall(X, 0, 'E'), L.wall(-X, 0, 'W'); win = lambda a, b: (min(a, b), max(a, b), SILL, S)
     # ---- walls: u runs west on the north side, east on the south, north on the east, south on the west
     def dress(W, holes, **q):

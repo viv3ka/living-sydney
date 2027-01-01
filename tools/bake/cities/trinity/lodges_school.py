@@ -18,7 +18,7 @@ TOP, FLOOR, HEAD, JOINT, WALL, G = 43.96, 40.03, 43.25, 42.15, 42.06, 38.3
 
 
 def school(k, L):
-    panel, seam, zinc, rib = k.c('#bcb9af'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); greybrick, timber, deck, white = k.c('#6c6869'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#e3e3df'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
+    panel, seam, zinc, rib = k.c('#bcb9af'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); greybrick, timber, deck, white = k.c('#6c6869'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#d3d3ce'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
     x0, x1, y0, y1 = -24.54, -15.41, -5.07, 15.66; a0, a1, s0 = -23.83, -16.15, -21.05
     # ---- the box: a body, a frame round each opening, and the joints of its panels
     L.block(panel, (x0, x1, -4.42, 13.65), 40.08, TOP); L.block(k.c('#8d8c88'), (x0 + .15, x1 - .15, y0 + .2, y1 - .2), G, 40.1)
