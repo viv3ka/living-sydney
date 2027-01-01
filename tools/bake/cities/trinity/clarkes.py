@@ -72,7 +72,7 @@ BAY, FA = (25.9, 31.05), 67.0                                     # the entrance
 STAIR, TA = (25.85, 31.15), 82.35                                 # the stair bay opposite, and its front
 PAV, PE, PS, PN = 58.6, 62.2, 70.35, 82.35                        # the east pavilion: its ridge, east, south and north walls
 CA, CW = 66.85, -3.7                                              # the cloister's front, and its west end
-WEST, LINK, JOIN, COURT, IRON = 1888, 1912, 1934, 1957, 1976      # when the west end was finished, the link given its upper floor, the cloister joined to Behan's, the court side rebuilt, and the gables last had their iron (clarkes_past.py says how each is known)
+WEST, LINK, JOIN, COURT, IRON = 1888, 1912, 1935, 1957, 1976      # when the west end was finished, the link given its upper floor, the cloister joined to Behan's, the court side rebuilt, and the gables last had their iron (clarkes_past.py says how each is known)
 STAGE = 15.05                                                      # where the first stage stopped
 # ---- the bays, counted and placed (the table is in the docstring)
 PAIRS = (6.92, 12.47, 18.05, 23.6, 33.6, 39.05, 44.5, 49.95)      # middles of the paired windows, the same on both fronts and both floors

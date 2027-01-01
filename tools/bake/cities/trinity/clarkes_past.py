@@ -17,8 +17,9 @@ From the history session's dossier on Clarke's, and the same photographs and pla
 1912-1920  The west end given its upper floor. The year is a GUESS between two photographs, about 1903 without it and about 1920 with it. If it was built for
            baths, as its wide low windows suggest, it is later than 1908, when The Fleur-de-Lys (vol. 1, no. 3, known to us second hand) joked that
            Clarke's men went to Bishops' for hot water.
-1920-1934  The Wooden Wing on the ground behind: 24 rooms for students back from the war, built by Clements Langford over the summer of 1919-20.
-1934-1957  The cloister's blank west end opened in an arch and joined to Behan's, which was then building (The Fleur-de-Lys, October 1935).
+1920-1935  The Wooden Wing on the ground behind: 24 rooms for students back from the war, built by Clements Langford over the summer of 1919-20.
+1935-1957  The cloister's blank west end opened in an arch and joined to Behan's, which opened that year: its north end was still under scaffolding in
+           1934 (MM 000175), and The Fleur-de-Lys of October 1935 shows the join complete.
 1957-1963  The court side rebuilt when the Common Room was enlarged in the late 1950s (Trinity Today, November 2017): the year within that is a guess, and so is
            taking the two stacks down then; they are gone in photographs of 1962-63 and 1970. The wing was pulled down in the summer of 1962-63.
 After that the one change outside is that two gables lost their iron finials, after 1976.
