@@ -7,13 +7,19 @@ Janet Clarke Hall, buttresses between pairs of windows, tall pointed ones below 
 a roof cut off flat and crested in iron; and at the east end a cross wing with a gable and a battlemented bow of two floors.
 Beyond it a low wing, its south end battlemented and hung with creeper; at the west end a flat-roofed link toward Behan and Gourlay.
 
+How it is built (clarkes_masonry.py says more of the battlements). The dressings are in the walls, not on them: each window's jambs are stones long and short,
+toothed into the brick and flush with it, its head three stones under a ring of red brick, a second order sunk behind with a colonnette in the angle. The
+cloister's arches are voussoirs springing from one stone over each column. Kneelers are two stones bonded at the corner, buttresses weathered in two stones
+flush at the sides, with a drip only in front. Strings, cornice, gutters and plinth turn every corner on a mitre. What stands out of the wall is what does on
+the building: strings, sills, abacuses, copings, drips. Stones are parted by joints of 2 cm, wider than they are, to be seen at all.
+
 The bays, in the college's frame (b east, a north, metres; z m AHD). The two stages are alike: the spacing is 5.55 m west of the entrance, 5.45 east.
   Windows  in pairs 1.6 apart, their middles at b 6.92, 12.47, 18.05, 23.6, 33.6, 39.05, 44.5 and 49.95, and one alone at 2.8; the same on both fronts
            and both floors; on the north one more at 54.05. Stone from 48.45 to 51.1 above; on the north 43.75 to 47.8 below.
-  South    wall a 70.42, eaves 51.66. Cloister front a 66.85: columns at b 2.9, 5.4, 8.45, 10.95, 14.0, 16.5, 19.6, 22.08 | 35.27, 37.7, 40.77, 43.22,
+  South    wall a 70.42, eaves 51.66. Cloister front a 67.0: columns at b 2.9, 5.4, 8.45, 10.95, 14.0, 16.5, 19.6, 22.08 | 35.27, 37.7, 40.77, 43.22,
            46.27: nine arches west, five east before Bishops' stands against it. Floor 43.5, dwarf wall 44.3, capitals 46.2, crown 46.9, string
-           47.5-47.65 with a boss every 1.6 m, merlons 1.0 m apart to 48.5.
-  Entrance b 25.9-31.05, front a 67.0; two windows .8 either side; buttresses weathered at 46.75-47.4 and 49.8-50.35; apex 54.95; an inscribed panel
+           47.46-47.66 with leaves in its hollow every 1.6 m, merlons 1.0 m apart from 47.95 to 48.55.
+  Entrance b 25.9-31.05, front a 67.0, in line with the cloister; two windows .8 either side; buttresses weathered at 46.75-47.4 and 49.8-50.35; apex 54.95; an inscribed panel
            at 52.4-53.6; one window in each flank.
   North    wall a 81.05: buttresses at b 4.25, 9.55, 15.05, 20.55 | 36.3, 41.6, 47.2, 53.0, weathered at 46.75-47.35 and 49.85-50.4; strings at 46.7 and
            48.35. Stair bay b 25.85-31.15, front a 82.35, its roof cut off at 55.9. Diagonal buttresses on its corners, the west corner and
@@ -52,8 +58,8 @@ and parapet. Estimated: which of the cloister's ground windows are as drawn (the
 mouldings; the gable window on the cross wing's south side; the north and east walls of the low wing, rebuilt since 1897 and seen in no photograph but for
 its south end and one window; the arch at the cloister's west end, whose right half the picture cuts off. No night photograph was found: nothing is floodlit. Left out: creeper but
 for the low wing's, the panel's lettering, carving finer than a leaf, roof vents, aerials, furniture. Behind Bishops' the cloister has no arches: a
-later building fills the cloister's last two metres there. It takes more triangles than its neighbours because it is 70 m long and dressed on both sides,
-with eighty stone windows.
+later building fills the cloister's last two metres there. It takes more than twice its neighbours' triangles because it is 70 m long and dressed on both sides, with eighty windows
+whose stones are each drawn.
 """
 import math
 import numpy as np
@@ -64,7 +70,7 @@ from cities.melbourne_forum import loft, jewel
 from cities.trinity.clarkes_masonry import sweep, battlement, parted, at as lift, STRING, BAND, PLINTH, GUTTER
 from cities.trinity.kit import Kit, RED, DRESS, LEAD, BARRABOOL
 
-TOP, PLOT, MOST = 57.2, (-6.6, 68.0, 65.0, 85.3), 75000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 57.2, (-6.6, 68.0, 65.0, 85.3), 112000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 G = 41.6                                                          # foot of everything, under the lowest ground (42.3 at the north-west corner)
 WEND, E0, S0, N0 = 1.5, 55.0, 70.42, 81.05                          # the long block: its west end, where the pavilion begins, its south and north walls
@@ -120,9 +126,10 @@ class Clarkes(Kit):
         order's point. tymp: what fills a pointed head, 'carved' or 'glazed'."""
         f = lancet if head == 'lancet' else stilted; g = lancet if head == 'lancet' else bowed; up = 0 if head == 'lancet' else .2; ix = hw - .19; gx = ix - .17; sill = base + .36
         h = (cap - base) / (2 * teeth + 1)
-        if brick: X.relief(s.red, g(0, cap + up - .06, cap + up - .05, top + .12, hw + .07).difference(g(0, base, cap + up, top, hw)), 0, -.3)
+        if brick: X.relief(s.red, g(0, cap + up - .06, cap + up - .05, top + .12, hw + .07).difference(g(0, base, cap + up, top, hw)).difference(rect(-9, base - 1, 9, cap + .01)), 0, -.3)
         n = 2 * teeth + 1; j = .01; [X.box(s.wall_, *sorted((e * (hw - .08), e * (hw + .03))), base + i * h, base + (i + 1) * h, -.3, 0) for i in range(1, n, 2) for e in (-1, 1)]                                                                          # the jambs, a stone at a time: long ones bonded into the brick, short ones between
         for i in range(n): x = hw + (.02 if i % 2 == 0 else -.09); [X.box(s.stone, *sorted((e * ix, e * x)), base + i * h + j, base + (i + 1) * h - j, -.34, 0) for e in (-1, 1)]
+        X.box(s.stone, -ix, ix, base + j, base + .12, -.34, 0)
         head_ = g(0, base, cap + up, top, hw).difference(rect(-9, base - 1, 9, cap + .01)).difference(f(0, base - 1, cap + up * .7, mid, ix)); X.relief(s.stone, parted(head_, [((e * ix * .3, cap), (e * hw * .62, top + .2)) for e in (-1, 1)]), 0, -.34)
         gtop = glaze or mid - .2; light = stilted(0, sill, gtop - .14, gtop, gx); inner = f(0, base + .12, cap + up * .7, mid + .05, ix + .05)
         if tymp == 'glazed':
@@ -160,15 +167,15 @@ class Clarkes(Kit):
     def rib(s, p, q, w=.08):
         """A lead roll along a hip or a valley, from one (b, a, z) to another."""
         loft(s.lead, [[s.P(x + e * w, y + f * w, z + g) for e, f, g in ((-1, -1, -.1), (1, -1, -.1), (1, 1, -.1), (-1, 1, -.1), (0, 0, .1))][:4] for x, y, z in (p, q)])
-    def prop(s, W, u, w, lo, hi, z=(46.75, 47.35, 49.85, 50.4), foot=43.5, cap=None, back=-.05):
+    def prop(s, W, u, w, lo, hi, z=(46.75, 47.35, 49.85, 50.4), foot=43.5, cap=None, back=-.05, die=.02):
         """A buttress of two stages, lo and then hi out from the wall, each with a stone weathering, on a battered foot."""
         X = s.at(W, u); c = cap or s.cope; s.side(s.wall_, X, [(back, G), (lo, G), (lo, z[0]), (back, z[0])], w); s.side(s.wall_, X, [(back, z[1]), (hi, z[1]), (hi, z[2]), (back, z[2])], w)
-        for a, b, p, q in ((z[0], z[1], lo, hi), (z[2], z[3], hi, .02)):
+        for a, b, p, q in ((z[0], z[1], lo, hi), (z[2], z[3], hi, die)):
             m, y = (p + q) / 2, (a + b) / 2; s.side(c, X, [(back, a), (p, a), (p + .05, a + .045), (p + .05, a + .08), (m, y), (back, y)], w); s.side(c, X, [(back, y + .01), (m, y + .01), (m + .04, y + .045), (m + .04, y + .07), (q, b), (back, b)], w)
         at2 = lambda x, d: tuple(float((X.P(x, 0, d) - s.F.O) @ e) for e in (s.F.B, s.F.A)); sweep(s, s.wall_, [at2(-w, back + .06), at2(-w, lo), at2(w, lo), at2(w, back + .06)], PLINTH(G, foot))
     def corner(s, b, a, side):
         """A buttress set diagonally on a corner of the north front (the plan of 1897 shows five)."""
-        s.prop(s.F.wall(b, a, side), 0, .27, .68, .4, cap=s.shade, back=-.5)
+        s.prop(s.F.wall(b, a, side), 0, .27, .68, .4, (46.75, 47.35, 49.8, 50.7), cap=s.shade, back=-.5, die=-.24)
     def finish(s, b, a, z, iron=True):
         """An iron finial on its stone saddle: a knop, a cross with a ring of scrolls, a spike."""
         s.turned(s.stone, b, a, [(.2, z - .35), (.16, z), (.07, z + .18)], 4)
@@ -194,9 +201,9 @@ class Clarkes(Kit):
     # ---- the cloister
     def column(s, b):
         q = lambda r, c: [(b + x * r, CA + .25 + y * r) for x, y in ((-1, -c), (-c, -1), (c, -1), (1, -c), (1, c), (c, 1), (-c, 1), (-1, c))]; a = CA + .25
-        s.F.block(s.stone, (b - .3, b + .3, a - .29, a + .29), 43.5, 44.36); s.turned(s.stone, b, a, [(.26, 44.34), (.26, 44.43), (.2, 44.49), (.22, 44.55), (.155, 44.66), (.145, 45.72), (.18, 45.76), (.15, 45.81), (.2, 45.9), (.32, 45.97), (.33, 46.05), (.28, 46.11)], 8)
-        for i in range(8): t = (i + .5) * math.pi / 4; jewel(s.stone, s.P(b + .3 * math.cos(t), a + .3 * math.sin(t), 46.02), .105)
-        s.F.plan(s.stone, q(.3, .72), 45.97, 46.1); s.F.block(s.stone, (b - .31, b + .31, a - .31, a + .31), 46.09, 46.14); s.F.block(s.cope, (b - .34, b + .34, a - .34, a + .34), 46.14, 46.2)
+        s.F.block(s.stone, (b - .3, b + .3, a - .29, a + .29), 43.5, 44.36); s.turned(s.stone, b, a, [(.26, 44.34), (.26, 44.43), (.2, 44.49), (.22, 44.55), (.155, 44.66), (.145, 45.72), (.18, 45.76), (.15, 45.81), (.19, 45.9)], 8)
+        leaf = lambda r0, r1, z: [s.P(b + r * math.cos(t), a + r * math.sin(t), z) for i in range(16) for r, t in ((r1 if i % 2 else r0, i * math.pi / 8 + .2),)]
+        loft(s.stone, [leaf(.19, .19, 45.88), leaf(.27, .23, 45.94), leaf(.34, .27, 46.02), leaf(.33, .28, 46.06), leaf(.26, .24, 46.1)]); s.F.block(s.stone, (b - .31, b + .31, a - .31, a + .31), 46.09, 46.14); s.F.block(s.cope, (b - .34, b + .34, a - .34, a + .34), 46.14, 46.2)
     def arcade(s, W, u0, u1, bays):
         """The cloister's front from u0 to u1. bays: each arch's opening and whether a dwarf wall closes its foot."""
         def outer(a, b): c, h = (a + b) / 2, (b - a) / 2; x = h + .33; return Polygon([(c - x, 46.2), (c + x, 46.2), (c + x, 46.74)] + [(c + e * u * x, z) for e, q in ((1, 1), (-1, -1)) for u, z in ((.77, 46.97), (.55, 47.12), (.34, 47.22), (.14, 47.27))[::q]] + [(c - x, 46.74)])
@@ -216,7 +223,7 @@ class Clarkes(Kit):
         for a, b in ((u0, lo), (hi, u1)):                                                                   # the piers at the ends, brick with a stone jamb
             if b - a > .05:
                 left = b != u1; e = b if left else a; w = lambda l: (e - l, e) if left else (e, e + l); stones = [(w(l), y, y + .46) for l, y in ((.3, 44.36), (.42, 44.82), (.3, 45.28))] + [(w(.42), 45.74, 46.1)]; stones = [(q, y, t) for q, y, t in stones if q[0] >= a - .01 and q[1] <= b + .01] or [((a, b), 44.36, 46.1)]
-                wall = wall.union(rect(a, 44.36, b, 46.4)).difference(unary_union([rect(q[0], y, q[1], t) for q, y, t in stones] + [rect(*w(.33)[:1], 46.1, w(.33)[1], 46.5)])); [W.box(s.stone, *q, y + .006, t - .006, -.5, 0) for q, y, t in stones]; W.box(s.stone, *w(.33), 46.19, 46.5, -.5, 0)          # the respond, bonded long and short
+                wall = wall.union(rect(a, 44.36, b, 46.4)).difference(unary_union([rect(q[0], y, q[1], t) for q, y, t in stones] + [rect(*w(.33)[:1], 46.1, w(.33)[1], 46.5)])); [W.box(s.stone, *q, y + .006, t - .006, -.5, 0) for q, y, t in stones]         # the respond, bonded long and short
                 W.box(s.stone, a, b, 43.5, 44.35, -.42, 0); q = w(.42); W.box(s.cope, q[0] - .06, q[1] + .06, 46.1, 46.2, -.55, .08); W.box(s.stone, q[0] - .02, q[1] + .02, 45.94, 46.1, -.52, .05); s.spin(s.stone, W, e, -.25, [(.03, 45.4), (.08, 45.5), (.11, 45.75), (.25, 45.98), (.27, 46.1)])
         wall = wall.difference(unary_union([rect(a - .02, 40, b + .02, 46.5) for a, b, _ in bays])).simplify(.001); [W.relief(s.wall_, wall.intersection(rect(a, 40, b, 50)), 0, -.42) for a, b in zip(cut, cut[1:])]; W.box(s.blue, u0, u1, G, 43.52, -.5, .18); W.box(s.blue, u0, u1, G, 42.92, -.5, .28)
     def flight(s, W, u0, u1, d=-.1, n=8, rise=.17, go=.22):
@@ -228,7 +235,7 @@ class Clarkes(Kit):
         """The cloister's: a string with leaves in its hollow, three courses of brick, the battlements."""
         sweep(s, s.stone, path, lift(STRING, 47.46))
         for (b0, a0), (b1, a1) in zip(path, path[1:]):
-            L = math.hypot(b1 - b0, a1 - a0); W = s.F.wall(b0, a0, math.degrees(math.atan2(a1 - a0, b0 - b1))); n = max(1, round(L / 1.6)); s.row(W, [(i + .5) * L / n for i in range(n)], lambda X: jewel(s.stone, X.P(0, 47.56, .07), .1))
+            L = math.hypot(b1 - b0, a1 - a0); W = s.F.wall(b0, a0, math.degrees(math.atan2(a1 - a0, b0 - b1))); n = max(1, round(L / 1.6)); s.row(W, [(i + .5) * L / n for i in range(n)], lambda X: s.spin(s.stone, X, 0, .07, [(.03, 47.47), (.075, 47.51), (.09, 47.57), (.06, 47.63), (.02, 47.66)]))
         battlement(s, path, 47.95)
 
 
@@ -241,17 +248,17 @@ def clarkes(year=None):
     # ---- the long block: a core, and its two fronts as walls a third of a metre thick, cut for every window
     F.block(wall, (W0, PE, S0 + .34, N0 - .34), G, 51.5)
     low = [u for p in pairs[:-1] for u in at(p)]
-    for u0, u1 in ((W0, BAY[0] + .1), (BAY[1] - .1, 54.9)): k.front(S, u0, u1, 47.4, 51.5, 'upper', [u for u in south if u0 < u < u1]); k.front(S, u0, u1, G, 47.4, 'cloister', [u for u in low if u0 < u < u1])
+    for u0, u1 in ((W0 + .02, BAY[0] + .1), (BAY[1] - .1, 54.9)): k.front(S, u0, u1, 47.4, 51.5, 'upper', [u for u in south if u0 < u < u1]); k.front(S, u0, u1, G, 47.4, 'cloister', [u for u in low if u0 < u < u1])
     S.box(wall, *BAY, G, 51.5, -.36, 0)
-    for u0, u1 in ((-54.9, -STAIR[1] + .1), (-STAIR[0] - .1, -W0)): w = [u for u in north if u0 < u < u1]; k.front(N, u0, u1, 48.34, 51.5, 'upper', w); k.front(N, u0, u1, G, 48.34, 'ground', w)
+    for u0, u1 in ((-54.9, -STAIR[1] + .1), (-STAIR[0] - .1, -W0 - .02)): w = [u for u in north if u0 < u < u1]; k.front(N, u0, u1, 48.34, 51.5, 'upper', w); k.front(N, u0, u1, G, 48.34, 'ground', w)
     k.row(S, south, k.upper); k.row(N, north, k.upper); k.row(N, north, k.ground)
     def cloistered(X): k.opening(X, 'stilted', 43.9, 46.3, 46.88, 46.64, .68, rail=45.8, teeth=1, shafts=False, brick=False)
     k.row(S, low, cloistered)
-    k.eaves([(W0, S0), (BAY[0], S0), (BAY[0], FA + .36)]); k.eaves([(BAY[1], FA + .36), (BAY[1], S0), (54.9, S0)])
+    k.eaves([(W0 + .34, S0), (BAY[0], S0), (BAY[0], FA + .36)]); k.eaves([(BAY[1], FA + .36), (BAY[1], S0), (54.9, S0)])
     for u0, u1 in ((-54.9, -STAIR[1]), (-STAIR[0], -W0)):
         x = [u0] + [v for w in sorted(w for w in north if u0 < w < u1) for v in (w - .66, w + .66)] + [u1]; [N.box(stone, p, q, 46.63, 46.76, -.05, .11) for p, q in zip(x[::2], x[1::2])]
-    st = (STAIR[1], N0), (STAIR[1], TA), (STAIR[0], TA), (STAIR[0], N0); k.eaves([(54.9, N0), *st, (W0, N0)])                  # one cornice round the stair bay, its strings and its plinth turning with the wall
-    for p in ([(54.9, N0), st[0], (STAIR[1], TA - .3)], [(STAIR[0], TA - .3), st[3], (W0, N0)]): sweep(k, stone, p, lift(BAND, 48.27))
+    st = (STAIR[1], N0), (STAIR[1], TA), (STAIR[0], TA), (STAIR[0], N0); k.eaves([(54.9, N0), *st, (W0 + .34, N0)])                  # one cornice round the stair bay, its strings and its plinth turning with the wall
+    for p in ([(54.9, N0), st[0], (STAIR[1], TA - .3)], [(STAIR[0], TA - .3), st[3], (W0 + .03, N0)]): sweep(k, stone, p, lift(BAND, 48.27))
     for b, e in ((STAIR[1], 1), (STAIR[0], -1)): F.wall(b, 0, 'E' if e > 0 else 'W').box(stone, *sorted((e * (N0 + .1), e * (TA - .3))), 46.63, 46.76, -.05, .11)
     bow = [(61.0, PN), (61.0, 83.15), (59.68, 84.5), (57.68, 84.5), (56.3, 83.12), (56.3, PN)]
     sweep(k, wall, [(PE, PN), *bow, (E0, PN), (E0, N0), *st[:2], (cn + .82, TA)], PLINTH(G, 43.45)); sweep(k, wall, [(cn - .82, TA), *st[2:], (W0, N0)], PLINTH(G, 43.45))
@@ -265,7 +272,7 @@ def clarkes(year=None):
     if first: [W.relief(wall, Polygon([(a - h, 51.2), (a + h, 51.2), (a + h, EZ + .1), (a, RZ + .25), (a - h, EZ + .1)]), .05, -.5) for a, h in ((-SA, SA - S0), (-NA, N0 - NA))]           # a plain brick end, meant to be built on
     else:
         slot = lambda a, g=0.0: stilted(a, 52.7 - g, 53.75, 54.0 + g, .3 + g); [k.end(W, -a, h, EZ, RZ, cut=[slot(-a, .008)]) for a, h in ((SA, SA - S0), (NA, N0 - NA))]; k.finish(W0 + .25, NA, RZ + .42, iron)
-        for a in (-SA, -NA): X = k.at(W, a); X.relief(stone, slot(0).difference(stilted(0, 52.85, 53.68, 53.86, .13)), 0, -.3); X.relief(k.gl, stilted(0, 52.8, 53.68, 53.86, .14), -.18, -.3)
+        for a in (-SA, -NA): X = k.at(W, a); X.relief(stone, slot(0).difference(stilted(0, 52.85, 53.68, 53.86, .13)), 0, -.3); X.relief(k.gl, stilted(0, 52.8, 53.68, 53.86, .14), -.05, -.096)
     zs = lambda a: EZ - .13 + (RZ - EZ + .13) * (a - S0 + .1) / (SA - S0 + .1); va = SA - (RZ - 54.9) * (SA - S0 + .1) / (RZ - EZ + .13)
     for b in BAY: k.rib((b, S0 + .1, zs(S0 + .1)), (c, va, 54.9), .11)                                         # lead in the valleys where roofs meet
     for b in STAIR: k.rib((b, N0 - .1, EZ), (28.5 + math.copysign(1.0, b - 28.5), 79.3, 54.2), .09)
@@ -283,14 +290,14 @@ def clarkes(year=None):
     west = [b for b in COLS_W if b > W0 + (2 if first else 0)]; x = [16.85 if first else .62] + [v for q in west for v in (q - g, q + g)] + [25.02]; x = list(zip(x[::2], x[1::2])); k.arcade(C, W0 + .05 if first else .1, BAY[0] + .05, bays(x, 1 - len(x) % 2))
     x = [32.33] + [v for q in COLS_E for v in (q - g, q + g)] + [46.8]; x = list(zip(x[::2], x[1::2]))[:-1]; k.arcade(C, BAY[1] - .05, 50.0 if old else 46.82, bays(x + [(46.57, 48.5)] * old, 0))
     for b in tuple(west) + COLS_E: k.column(b)
-    k.parapet(([(W0, 80.72), (CW, 80.72)] if low_link and not first else []) + [(W0 + .05 if first else CW, CA), (BAY[0], CA)]); k.parapet([(BAY[1], CA), (50.0 if old else 46.82, CA)])
+    k.parapet(([(W0, 80.72), (CW, 80.72)] if low_link and not first else []) + [(W0 + .05 if first else CW, CA), (BAY[0], CA)]); k.parapet([(BAY[1], CA), (50.0 if old else 46.8, CA)])
     for b0, b1 in ((W0 + .1 if first else CW + .1, BAY[0]), (BAY[1], 52.4)):
         a0 = CA + .1; F.wall(b0, 0, 'E').relief(k.lead, Polygon([(a0 + .3, 47.02), (S0 + .05, 47.02), (S0 + .05, 47.92), (a0 + .3, 47.25)]), b1 - b0 if b1 < 50 else 46.8 - b0, 0)
         F.block(k.pave, (b0, min(b1, 46.8), CA + .2, S0), G, 43.5)
     # the length beyond the arches: blank, with a door, until Behan's cloister met it
     F.wall(46.8, 0, 'E').relief(k.lead, Polygon([(67.45, 47.0), (S0 + .05, 47.0), (S0 + .05, 47.9), (67.45, 47.3)]), 5.6, 0); F.block(k.pave, (46.8, 52.4, 67.45, S0), G, 43.5)
     if apart and not first:
-        F.block(wall, (CW, .12, CA, CA + .42), G, 47.95); X = k.at(C, -.9); X.relief(stone, stilted(0, 43.5, 45.7, 46.1, .62).difference(stilted(0, 43, 45.5, 45.8, .42)), .09, -.1); X.relief(k.sash, stilted(0, 43.5, 45.5, 45.8, .43), .02, -.1)
+        C.relief(wall, rect(CW, G, .12, 47.95).difference(stilted(-.9, 43.5, 45.7, 46.1, .62)), 0, -.42); X = k.at(C, -.9); X.relief(stone, stilted(0, 43.5, 45.7, 46.1, .62).difference(stilted(0, 43, 45.5, 45.8, .42)), 0, -.42); X.relief(k.sash, stilted(0, 43.5, 45.5, 45.8, .43), -.25, -.42)
     elif not first:                                                                                          # then a plain low arch over a dwarf wall, and a wall of Behan's stone across the corner
         C.relief(wall, rect(CW, G, .12, 47.95).difference(stilted(-1.65, 44.2, 45.75, 46.45, 1.1, True)), 0, -.42); C.box(stone, -2.8, -.5, 44.14, 44.27, -.46, .08); q = (-6.4, CW, 65.07, 69.5)
         F.block(k.c(BARRABOOL), q, G, 47.5); F.block(k.lead, (q[0] + .1, CW - .2, q[2] + .1, q[3]), 47.45, 47.62); F.block(k.c(BARRABOOL), (CW - .4, CW, 65.07, CA + .4), 47.4, 48.05); F.block(stone, (CW - .46, CW + .08, 65.07, CA - .1), 48.03, 48.18)
@@ -361,10 +368,10 @@ def clarkes(year=None):
         F.block(wall, (CW, W0 + .1, CA + .4, 80.72), G, 47.95); F.block(k.lead, (CW + .3, W0, CA + .42, 80.4), 47.93, 48.04)
         # its strings and battlements are the cloister's, carried round
     else:
-        F.block(wall, (CW, W0 + .1, S0 + .05, 80.42), G, 51.72); F.block(k.lead, (CW, W0 - .1, S0 + .05, 80.72), 51.95, 52.1, .06); F.wall(0, 80.72, 'N').box(stone, -W0 + .1, -CW, 51.5, 51.62, -.05, .1); F.block(wall, (CW, W0, S0 + .05, 80.42), 51.7, 51.96); Q = F.wall(0, 80.72, 'N'); Q.relief(wall, rect(-W0, G, -CW, 51.96).difference(unary_union([rect(.2, z, 2.7, t) for z, t in ((50.2, 51.1), (46.5, 47.6))])), 0, -.31)
+        F.block(wall, (CW, W0 + .1, S0 + .05, 80.42), G, 51.72); F.block(k.lead, (CW, W0 - .1, S0 + .05, 80.72), 51.95, 52.1, .06); F.wall(0, 80.72, 'N').box(stone, -W0 + .1, -CW - .03, 51.5, 51.62, -.05, .1); F.block(wall, (CW, W0, S0 + .05, 80.42), 51.7, 51.96); Q = F.wall(0, 80.72, 'N'); Q.relief(wall, rect(-W0, G, -CW, 51.96).difference(unary_union([rect(.2, z, 2.7, t) for z, t in ((50.2, 51.1), (46.5, 47.6))])), 0, -.31)
         for z, t in ((50.2, 51.1), (46.5, 47.6)):                                                                # one wide low window a floor, already there about 1920
-            X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, z - .15, z, -.1, .14); X.relief(k.sash, rect(-1.25, z, 1.25, t).difference(unary_union([rect(-1.17 + .8 * i, z + .08, -.43 + .8 * i, t - .08) for i in range(3)])), -.1, -.25); X.box(k.gl, -1.2, 1.2, z + .05, t - .05, -.25, -.18)
-        W = F.wall(0, S0 - .29, 'S'); k.front(W, CW, W0, 47.4, 52.0, 'upper', (-1.85, .32)); k.row(W, (-1.85, .32), k.upper); sweep(k, stone, [(CW, S0 - .29), (W0 - .1, S0 - .29)], lift(BAND, 51.5)); battlement(k, [(CW, S0 - .29), (W0 - .05, S0 - .29)], 52.0, .56, .3)
+            X = k.at(F.wall(0, 80.72, 'N'), 1.45); X.box(stone, -1.35, 1.35, z - .15, z + .02, -.1, .14); X.relief(k.sash, rect(-1.25, z, 1.25, t).difference(unary_union([rect(-1.17 + .8 * i, z + .08, -.43 + .8 * i, t - .08) for i in range(3)])), -.1, -.25); X.box(k.gl, -1.2, 1.2, z + .05, t - .05, -.25, -.18)
+        W = F.wall(0, S0 - .29, 'S'); k.front(W, CW, W0, 47.4, 52.0, 'upper', (-1.85, .32)); k.row(W, (-1.85, .32), k.upper); sweep(k, stone, [(CW + .03, S0 - .29), (W0 - .1, S0 - .29)], lift(BAND, 51.5)); battlement(k, [(CW, S0 - .29), (W0 - .05, S0 - .29)], 52.0, .56, .3)
     return k.out("Clarke's")
 
 
@@ -372,7 +379,7 @@ def new_wing(k):
     """The low wing as it is, its north and east walls rebuilt since 1897."""
     F, wall, stone = k.F, k.wall_, k.stone
     F.block(wall, (PE - .1, 66.9, S0, 82.3), G, 48.1); F.wall(67.2, 0, 'E').relief(wall, rect(S0, G, 82.3, 48.1).difference(rect(71.5, 45.9, 73.1, 47.3)).difference(rect(71.15, 47.3, 73.45, 47.62)), 0, -.31); F.wall(0, S0, 'N').relief(k.lead, Polygon([(-PE, 48.0), (-PE, 48.68), (-66.9, 48.2), (-66.9, 48.0)]), 82.0 - S0, 0)
-    F.block(wall, (58.95, 66.3, CA, S0), G, 47.05); seg = lambda hw, lo, sp, top, u=0.0: Polygon([(u - hw, lo), (u + hw, lo)] + [(u + hw * math.cos(t), sp + (top - sp) * math.sin(t)) for t in (math.pi * q / 8 for q in range(9))]); F.wall(66.6, 0, 'E').relief(wall, rect(CA, G, S0, 47.05).difference(seg(.46, 40.0, 45.1, 45.38, 68.75)).difference(seg(.72, 45.1, 45.2, 45.66, 68.75).difference(rect(60, 40, 70, 45.18))), 0, -.31); F.wall(58.95, 0, 'E').relief(k.lead, Polygon([(CA + .36, 47.0), (S0, 47.0), (S0, 47.9), (CA + .36, 47.32)]), 7.65, 0)
+    F.block(wall, (58.95, 66.3, CA, S0), G, 47.05); seg = lambda hw, lo, sp, top, u=0.0: Polygon([(u - hw, lo), (u + hw, lo)] + [(u + hw * math.cos(t), sp + (top - sp) * math.sin(t)) for t in (math.pi * q / 8 for q in range(9))]); F.wall(66.6, 0, 'E').relief(wall, rect(CA, G, S0, 47.05).difference(seg(.46, 40.0, 45.1, 45.38, 68.75)).difference(seg(.72, 45.1, 45.2, 45.66, 68.75).difference(rect(60, 40, 70, 45.18))), 0, -.31); F.wall(58.95, 0, 'E').relief(k.lead, Polygon([(CA + .36, 47.0), (S0, 47.0), (S0, 47.9), (CA + .36, 47.32)]), 7.3, 0)
     E, NW, SW, ES = F.wall(67.2, 0, 'E'), F.wall(0, 82.3, 'N'), F.wall(0, CA, 'S'), F.wall(66.6, 0, 'E')
     for W, u0, u1 in ((E, S0, 82.3), (NW, -67.2, -PE - .05)): W.box(wall, u0, u1, 48.0, 48.72, -.3, 0)
     E.box(wall, S0, S0 + .55, G, 48.72, -.3, .16); sweep(k, stone, [(66.9, S0), (67.36, S0), (67.36, S0 + .55), (67.2, S0 + .55), (67.2, 82.3), (PE, 82.3)], [(-.36, 48.72), (.08, 48.72), (.08, 48.96), (-.36, 48.99)])        # one coping, breaking forward round the pier
@@ -391,11 +398,11 @@ def old_wing(k):
     """The low wing as the Australasian Sketcher drew it in 1885 and the Board of Works measured it in 1897: shorter than now, battlemented all round,
     with a door in its north end; over it, against the cross wing's east wall, a great stack."""
     F, wall, stone = k.F, k.wall_, k.stone; E1, N1 = 66.8, 81.4
-    F.block(wall, (PE - .1, E1, CA, N1), G, 47.95); F.block(wall, (58.95, PE, CA, S0), G, 47.95); F.block(k.lead, (58.95 + .3, E1 - .3, CA + .3, S0), 47.93, 48.04); F.block(k.lead, (PE, E1 - .3, CA + .3, N1 - .3), 47.93, 48.04)
+    dr = toothed(stilted(0, 42.5, 45.55, 46.0, .66), 0, .74, [(43.5, 43.9), (44.4, 44.8)]); dred = bowed(0, 45.5, 45.55, 46.13, .77).difference(bowed(0, 42, 45.55, 46.0, .66)).difference(dr)
+    F.block(wall, (PE - .1, E1, CA, N1 - .31), G, 47.95); F.wall(0, N1, 'N').relief(wall, rect(-E1, G, -PE, 47.95).difference(unary_union([Polygon([(x - 63.0, z) for x, z in q.exterior.coords]) for q in [dr] + list(getattr(dred, 'geoms', [dred]))]).buffer(.006, join_style='mitre')), 0, -.33); F.block(wall, (58.95, PE, CA, S0), G, 47.95); F.block(k.lead, (58.95 + .3, E1 - .3, CA + .3, S0), 47.93, 48.04); F.block(k.lead, (PE, E1 - .3, CA + .3, N1 - .3), 47.93, 48.04)
     for W, u0, u1 in ((F.wall(E1, 0, 'E'), CA, N1), (F.wall(0, N1, 'N'), -E1, -PE), (F.wall(0, CA, 'S'), 58.95, E1)):
         W.box(wall, u0, u1, G, 43.5, -.05, .1)
     path = [(58.95, CA), (E1, CA), (E1, N1), (PE, N1)]; sweep(k, stone, path, lift(BAND, 47.5)); battlement(k, path, 47.95, .6, .33, wall)
-    X = k.at(F.wall(0, N1, 'N'), -63.0); X.relief(stone, toothed(stilted(0, 42.5, 45.55, 46.0, .66), 0, .74, [(43.5, 43.9), (44.4, 44.8)]).difference(stilted(0, 42, 45.3, 45.65, .44)), .08, -.1)
-    X.relief(k.c('#6b4f3a'), stilted(0, 42.5, 45.3, 45.65, .45), .02, -.1); X.relief(k.red, stilted(0, 45.5, 45.55, 46.13, .77).difference(stilted(0, 42, 45.55, 45.99, .65)), .09, -.1)
+    X = k.at(F.wall(0, N1, 'N'), -63.0); X.relief(stone, dr.difference(stilted(0, 42, 45.3, 45.65, .44)), 0, -.3); X.relief(k.c('#6b4f3a'), stilted(0, 42.5, 45.3, 45.65, .45), -.18, -.3); X.relief(k.red, dred, 0, -.3)
     W = F.wall(PE, 76.4, 'E'); k.side(wall, W, [(-.6, 47.0), (.62, 47.0), (.62, 52.3), (.3, 53.0), (.3, 56.9), (-.6, 56.9)], .95)
     q = (PE - .6, PE + .3, 75.45, 77.35); F.block(wall, q, 56.7, 57.0, .08); [k.dentils(w, -h, h, 57.0, wall, .28, .16, .1) for _, w, h in F.faces(q)]; F.block(wall, q, 56.98, 57.16, .02); F.block(wall, q, 57.14, 57.26, .17); F.block(k.cope, q, 57.25, 57.4, .27)
