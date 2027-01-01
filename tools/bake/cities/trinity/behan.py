@@ -146,7 +146,10 @@ def wing(south=A0, name='Behan'):
     eh = [hole(a, *ROWS[2], HW[n]) for a, n in etop] + [hole(a, *ROWS[1], HW[n]) for a, n in emid] + [(a - .5, a + .42, 46.7, 49.24) for a in EDOOR]
     low = [(a, n) for a, n in etop if a not in (35.12, 54.88)]; eh += [hole(a, *ROWS[0], HW[n]) for a, n in low]
     ndoor = [(33.98, 35.15), (53.97, 55.14)]; eh += [hole(x, 44.0, 45.15, .18) for x, _ in ndoor] + [(y - .55, y + .55, FLOOR, 45.35) for _, y in ndoor]
-    for a, b in parts: skin(wall, E, a, b, GROUND, 53.84, [h for h in eh if a < h[0] < b])
+    for a, b in parts:                                                                              # the cloister's own back wall is smooth
+        hs = [h for h in eh if a < h[0] < b]
+        if a < FIRST: skin(wall, E, a, b, GROUND, 53.84, hs)
+        else: skin(inner, E, a, b, GROUND, 46.4, hs); skin(wall, E, a, b, 46.4, 53.84, hs)
     for a, b in zip(eb, eb[1:]): ashlar(E, a + .36, b - .36, TERRACE + .2, 52.85, eh + [(x - .15, x + .15, 49.5, 49.7) for x, _ in etop])
     if new: ashlar(E, A0 + .7, 24.4, 43.1, TERRACE, eh)
     for a, n in etop: window(E, a, *ROWS[2], HW[n], n)
@@ -171,7 +174,7 @@ def wing(south=A0, name='Behan'):
     def four(u, hw, sp, cr, lo):
         q = [(1, 0), (.9, .21), (.74, .44), (.55, .66), (.35, .84), (.17, .95), (0, 1)]; h = cr - sp
         return Polygon([(u - hw, lo), (u + hw, lo)] + [(u + x * hw, sp + y * h) for x, y in q] + [(u - x * hw, sp + y * h) for x, y in q[-2::-1]])
-    F.block(blue, (BE - .2, -2.98, N0 + .03, A1 - .03), GROUND, FLOOR); cb = [24.88] + list(EB[2:]); hi = ((32.5, 37.45, 34.98), (53.0, 57.7, 55.37))
+    F.block(blue, (BE - .2, -2.98, N0 + .12, A1 - .03), GROUND, FLOOR); cb = [24.88] + list(EB[2:]); hi = ((32.5, 37.45, 34.98), (53.0, 57.7, 55.37))
     for i, m in enumerate(EARCH):
         u0, u1 = cb[i], cb[i + 1]; X = k.at(C, m); o = four(0, 1.55, 45.62, 46.27, 0)
         C.relief(wall, rect(u0 + .5, FLOOR, u1 - .5, 46.4).difference(four(m, 1.5, 45.62, 46.22, 0)), -.1, -.45)
@@ -184,7 +187,7 @@ def wing(south=A0, name='Behan'):
         cope(lo, a, 47.52); lo = b; C.box(wall, a, b, 47.5, 47.75, -.4, .0); cope(a - .08, m - .46, 47.75); cope(m + .46, b + .08, 47.75)
         for s in (a + .32, b - .32): C.box(wall, s - .32, s + .32, 46.95, 47.75, -.1, .07)
         C.box(dress, a + .64, b - .64, 46.95, 47.04, -.1, .06); ashlar(C, a + .7, m - .5, 47.06, 47.74, share=.35); ashlar(C, m + .5, b - .7, 47.06, 47.74, share=.35)
-        X = k.at(C, m); X.relief(pink, rect(-.45, 46.95, .45, 47.95).difference(rect(-.27, 47.2, .27, 47.77)), .14, -.42); X.box(pink, -.27, .27, 47.2, 47.77, -.1, .04); X.box(dress, -.56, .56, 47.95, 48.07, -.48, .24)
+        X = k.at(C, m); X.relief(dress, rect(-.45, 46.95, .45, 47.95).difference(rect(-.27, 47.2, .27, 47.77)), .14, -.42); X.box(pink, -.27, .27, 47.2, 47.77, -.1, .04); X.box(dress, -.56, .56, 47.95, 48.07, -.48, .24)
         X.relief(dress, Polygon([(0, 47.25), (.12, 47.34), (.19, 47.48), (.19, 47.72), (-.19, 47.72), (-.19, 47.48), (-.12, 47.34)]), .1, .02)
         for x, z in ((-.1, 47.62), (.1, 47.62), (0, 47.42)): X.box(pink, x - .035, x + .035, z - .05, z + .05, .05, .125)
     cope(lo, A1, 47.52)
@@ -234,7 +237,7 @@ def wing(south=A0, name='Behan'):
             V = F.wall((R + BW) / 2, a - e * .28, side); l = (BW - R) / 2; hs = [hole(0, *z, .46, .16) for z in ROWS]; skin(wall, V, -l, l, GROUND, 53.84, hs)
             for z in ROWS: window(V, 0, *z, .46, 2, .16)
             cornice(V, -l, l); gutter(green, V, -l, l); V.box(dress, -l, l, 42.5, 42.95, -.1, .07); V.box(dress, -l, l, 50.38, 50.53, -.1, .09)
-            s = F.wall((R - 13.2) / 2, a - e * .28, side); z0 = 53.9; along(slate, V, -l - .1, l + .2, [(.36, z0), (.36, z0 + .07), (-.5, z0 + .87), (-.5, z0)])
+            s = F.wall((R - 13.2) / 2, a - e * .28, side); z0 = 53.9; along(slate, V, -l - .1, l + .2, [(.36, z0), (.36, z0 + .07), (-.5, z0 + .77), (-.5, z0)])
             # the copper valley up to the main ridge's slope
             p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
             r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
@@ -285,10 +288,11 @@ def wing(south=A0, name='Behan'):
             X = F.wall(0, y, side); g = 1 if side == 'S' else -1; i = b0 if face > 0 else b1; zi = RIDGE - abs(i - BR) * slope; X.relief(green, Polygon([(g * f, zf - .2), (g * i, zi - .2), (g * i, zi + .12), (g * f, zf + .12)]), .05, -.05)
         fw = F.wall(f, (lq[2] + lq[3]) / 2, 'E' if face > 0 else 'W'); hw = (lq[3] - lq[2]) / 2; ashlar(fw, -hw + .04, hw - .04, zf + .1, 58.75, share=.6); s = F.wall(b1 if face > 0 else b0, (a0 + a1) / 2, 'E' if face > 0 else 'W'); hw = (a1 - a0) / 2
         if not sooty: ashlar(s, -hw + .03, hw - .03, 59.5, 61.2, share=.6)
+        for y, side in ((a0, 'S'), (a1, 'N')): ashlar(F.wall((b0 + b1) / 2, y, side), -(b1 - b0) / 2 + .03, (b1 - b0) / 2 - .03, 59.5, 61.2, share=.6, tones=(soot, k.c('#5a5145')) if sooty else None)
     first = ('S', 'N') if new else ('N',); chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28, sides=first); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=True, sides=('S',))
     chimney(-14.68, -13.5, 24.37, 25.34, -1, (.2, .2), .25, sides=first); chimney(-14.68, -13.45, 44.2, 45.42, -1, (.13, .13), .25); chimney(-14.68, -13.5, 63.9, 64.82, -1, (.05, .2), .25, sides=('S',))
     Y = F.wall(-8.95, 65.0, 'E'); Y.relief(ends, Polygon([(-.05, GROUND), (.28, GROUND), (.28, 56.4), (-.05, 56.4)]), .7, -.6); Y.relief(wall, Polygon([(-.05, 56.4), (.28, 56.4), (.28, 58.3), (-.05, 59.0)]), .7, -.6)        # the flue's breast up the north end, behind the dark stack
     if not new:
-        X = F.wall(BR, 24.2, 'S'); rise = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56                          # the two flues' breasts up the first south end, to the slates' edge
-        for x0, x1 in ((-9.72 - BR, -8.32 - BR), (-14.93 - BR, -13.5 - BR)): X.relief(ends, Polygon([(x0, GROUND), (x1, GROUND), (x1, rise(x1)), (x0, rise(x0))]), 0, -.42)
+        X = F.wall(BR, 24.12, 'S'); rise = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56                          # the two flues' breasts up the first south end, to the slates' edge
+        for x0, x1 in ((-9.72 - BR, -8.32 - BR), (-14.93 - BR, -13.5 - BR)): X.relief(ends, Polygon([(x0, GROUND), (x1, GROUND), (x1, rise(x1)), (x0, rise(x0))]), 0, -.5)
     return k.out(name)

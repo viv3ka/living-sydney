@@ -10,7 +10,7 @@ It rests on the college's photographs: "Newly completed Behan building from Roya
 about 1957. The place of the end is today's: the line where the slates, the gutter and the windows change, where the cloister stops, and where a buttress
 stands on both fronts. The symmetry agrees with it to 0.1 m.
 
-Estimated: how far the breasts stood out (the chimneys' own southern faces, 0.36 m), and the colours, which are today's: the copper was
+Estimated: how far the breasts stood out (the chimneys' own southern faces, 0.4 m), and the colours, which are today's: the copper was
 brown when new, and the soot on the north-eastern chimney is later than 1935 by an unknown number of years.
 """
 from cities.trinity.behan import wing, FIRST
