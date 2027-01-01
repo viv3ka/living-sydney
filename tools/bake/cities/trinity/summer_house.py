@@ -40,12 +40,13 @@ nearly all the triangles, more than a room this size would otherwise be given: V
 """
 import random
 import numpy as np
-from shapely.geometry import MultiPoint, Polygon, box as rect
+from shapely.geometry import MultiPoint, Point, Polygon, box as rect
 from shapely.affinity import scale, translate
 from shapely.ops import nearest_points, unary_union
 from shapely import voronoi_polygons
 from cities.painted import CLEAR
 from cities.melbourne_forum import snap, loft
+from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 from cities.trinity.summer_house_stones import COLOURS, ORIGIN, STONES
 
@@ -64,13 +65,15 @@ PIERS = [(112.5, 17.34, 0, .2, .31, _P('P2', -97.19)), (109.83, 17.34, 0, .2, .3
 def summer_house(): return room()
 
 
-def room(old=False):
-    """The room and its garden wall, as they are or, `old`, as the two photographs of 1928-29 show them (trinity/summer_house_past.py)."""
+def room(year=2025, flat=False):
+    """The room and its garden wall in one of the years photographs show them: 1928, 1970, 2009 or 2025 (trinity/summer_house_past.py has what each rests on).
+    The walls, their stones, the openings and the roof's shape are the same in all. flat: 1928 with its roof in flat courses."""
+    old, s70 = year == 1928, year == 1970
     k = Kit(); F = k.F; rnd = random.Random(1925)
     wall, mortar = k.c('#aaa08b'), k.c('#b3ab9d'); stones = [k.c(h, .05) for h in COLOURS]          # wall is the mortar that shows between the stones
     brown, russet, orange, moss = k.c('#66504b'), k.c('#84574a'), k.c('#a66046'), k.c('#787760'); black, soffit, white = k.iron, k.c('#a9aca3'), k.c('#c9c8c2')
 
-    joinery = k.c('#6f6353') if old else black; cream = k.c('#d8cfb6') if old else k.c('#9a8970'); gut = k.c('#5f5a50') if old else black
+    joinery = k.c('#6f6353') if old else k.c('#d5d2c8') if s70 else black; cream = k.c('#d8cfb6') if old or s70 else k.c('#9a8970'); gut = k.c('#5f5a50') if old else k.c('#b9b6ac') if s70 else black
 
     def hewn(W, c, m=None, out=1.0):
         """One rough stone in the convex outline c, swelling from its edge in the mortar to a broken face 3 to 11 cm out of the wall, a large one furthest."""
@@ -79,7 +82,7 @@ def room(old=False):
         if len(q) < 3 or Polygon(q).buffer(-.022, join_style='mitre').is_empty: return
         mid = q.mean(0); big = min(1, c.area / .09); j = rnd.uniform; d = (.032 + .032 * big) * out; face = []
         for p in q: v = mid - p; l = float(np.hypot(*v)) + 1e-6; face.append(p + v / l * min(j(.014, .042), j(.12, .24) * l))
-        loft(stones[m] if m is not None else stones[rnd.choice(USED)], [[W.P(x, y, -.004) for x, y in q], [W.P(x, y, d + j(-.02, .025) * out * (1 - .45 * big)) for x, y in face]])
+        loft(stones[rnd.choice(USED)] if m is None else stones[m] if isinstance(m, int) else m, [[W.P(x, y, -.004) for x, y in q], [W.P(x, y, d + j(-.02, .025) * out * (1 - .45 * big)) for x, y in face]])
 
     def natural(r, fine=1.0):
         """Outlines filling r, for stones no photograph gave, in the way of those it did: a few large ones thrown in first, smaller and smaller ones in what room is left,
@@ -207,10 +210,11 @@ def room(old=False):
 
     # ---- the doors: two glazed leaves, each two panes by four, black, between white-edged jambs
     X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2
-    if old:                                                                                    # open to the court: a dark doorway in a timber frame
+    if old or s70:                                                                             # a doorway to the court in a timber frame, open and dark in 1928
         X.box(k.dark, -hw, hw, SILL, top, -.26, -.2); X.box(joinery, -hw, hw, 45.86, top, -.15, .05); [X.box(joinery, *sorted((e * hw, e * (hw - .09))), SILL - .02, top, -.15, .05) for e in (-1, 1)]
-        for e in (-1, 1):                                                                      # its two boarded leaves, folded back against the wall
-            u0, u1 = sorted((e * (hw + .03), e * (hw + .8))); X.box(joinery, u0, u1, SILL + .02, 45.84, .2, .235); [X.box(joinery, u0, u1, w, w + .11, .22, .26) for w in (SILL + .14, 44.75, 45.62)]
+        for e in (-1, 1):                                                                      # its two boarded leaves, folded back against the wall, or shut
+            u0, u1 = sorted((e * (hw + .03), e * (hw + .8))) if old else sorted((e * .006, e * (hw - .09))); d = .2 if old else -.06
+            X.box(joinery, u0, u1, SILL + .02, 45.84, d, d + .035); [X.box(joinery, u0, u1, w, w + .11, d + .02, d + .06) for w in (SILL + .14, 44.75, 45.62)]
     else:
         X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
         for e in (-1, 1): X.box(black, *sorted((e * hw, e * (hw - .145))), SILL - .02, LINTEL, -.15, .07); X.box(mortar, *sorted((e * hw, e * (hw + .03))), SILL, 45.85, .0, .115)
@@ -218,7 +222,7 @@ def room(old=False):
         for e in (-1, 1):
             u = e * (.1 + hw - .145) / 2; X.box(black, u - .012, u + .012, 44.0, 45.84, -.05, .045)
             for z in (44.47, 44.92, 45.37): X.box(black, u - .29, u + .29, z - .014, z + .014, -.05, .04)
-        N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .14)                         # the sign beside them
+        if not (old or s70): N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .14)                         # the sign beside them
     brick = k.c('#a08672')                                                                     # the brick path's end at the doors: a landing, with a step down where the map's ground is lower
     F.block(brick, (101.2, 103.4, A1 + .04, 18.75), FOOT, SILL - .03); F.block(brick, (100.9, 103.7, A1 + .04, 19.1), FOOT, 43.5)
 
@@ -235,7 +239,8 @@ def room(old=False):
     E = F.wall(V1, RA, 'E'); L = V1 - V0; n, c, lift = 8, REACH / 8, .045; z = lambda x: RIDGE - (RIDGE - EAVE) / REACH * x
     E.relief(brown, Polygon([(0, RIDGE), (-REACH + .01, EAVE + .006), (-REACH + .01, EAVE - .03), (0, RIDGE - .05), (REACH - .01, EAVE - .03), (REACH - .01, EAVE + .006)]), -.01, -L + .01)
     E.relief(soffit, Polygon([(0, RIDGE - .05), (-REACH + .06, EAVE - .03 + .02), (-REACH + .06, EAVE - .07), (0, RIDGE - .11), (REACH - .06, EAVE - .07), (REACH - .06, EAVE - .03 + .02)]), -.03, -L + .03)
-    if old:                                                                                    # in 1928: tiles of two rolls, each course half a tile along from the one below
+    if flat: shingles(k, E, L, z)
+    elif old:                                                                                  # in 1928: tiles of two rolls, each course half a tile along from the one below
         m, pitch = 26, L / 26
         def tile(paint, e, i, d, parts):
             """One tile, its foot standing on the course below: a roll along each side of a pan, `parts` of them (two to a tile, one to the half tile at a verge)."""
@@ -253,19 +258,22 @@ def room(old=False):
             for i in range(n):
                 x0, x1 = REACH - i * c, REACH - (i + 1) * c; q = Polygon([(e * x, w) for x, w in ((x0, z(x0) + lift + .022), (x1 + .03, z(x1) + .025), (x1 + .03, z(x1) - .03), (x0, z(x0) + lift - .03))])
                 for j in range(m):
-                    mossy = .42 if e < 0 and j < 13 else .09; r = rnd.random(); paint = moss if r < mossy else orange if r < mossy + .24 else russet if r < mossy + .46 else None          # the east of the south side is the greenest
+                    mossy = 0 if s70 else .42 if e < 0 and j < 13 else .09; r = rnd.random(); paint = moss if r < mossy else orange if r < mossy + (.45 if s70 else .24) else russet if r < mossy + (.85 if s70 else .46) else None          # the east of the south side is the greenest
                     if paint: V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * pitch)), 0.]); V.relief(paint, q, -.008, -pitch + .008)
-    cap = Polygon([(-.15, RIDGE - .05), (.15, RIDGE - .05), (.13, RIDGE + .02), (.06, RIDGE + .07), (-.06, RIDGE + .07), (-.13, RIDGE + .02)]); ridge = russet if old else brown; E.relief(ridge, cap, .01, -L - .01)
-    for j in range(14): V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * (L - .05) / 13)), 0.]); V.relief(ridge, Polygon([(x * 1.08, w + .012) for x, w in cap.exterior.coords[:-1]]), .0, -.05)
+    if not flat:
+        cap = Polygon([(-.15, RIDGE - .05), (.15, RIDGE - .05), (.13, RIDGE + .02), (.06, RIDGE + .07), (-.06, RIDGE + .07), (-.13, RIDGE + .02)]); ridge = russet if old else brown; E.relief(ridge, cap, .01, -L - .01)
+        for j in range(14): V = E.moved(); V.O = E.O - np.array([*snap(E.N[:2] * (j * (L - .05) / 13)), 0.]); V.relief(ridge, Polygon([(x * 1.08, w + .012) for x, w in cap.exterior.coords[:-1]]), .0, -.05)
     rnd.seed(1926)                                                                             # so that the garden wall's stones are the same under either roof
     for s, b in (('E', V1), ('W', V0)):                                                        # the bargeboards
         W = F.wall(b, RA, s)
         for e in (-1, 1): W.relief(cream, Polygon([(0, RIDGE - .035), (e * REACH, EAVE - .035), (e * REACH, EAVE - .17), (0, RIDGE - .17)]), .02, -.02)
     for s, a in (('N', RA + REACH), ('S', RA - REACH)):                                        # the fascias, and the gutters standing out past the verges
         W = F.wall((V0 + V1) / 2, a, s); W.box(gut, -L / 2, L / 2, EAVE - .18, EAVE - .03, -.07, -.03); W.moved(u=-L / 2 - .07, turn=90).relief(gut, Polygon([(-.04, EAVE - .1), (.02, EAVE - .1), (.06, EAVE - .06), (.07, EAVE + .01), (-.04, EAVE + .01)]), 0, -L - .14)
+    if old or s70:                                                                             # the rafters' ends, showing under the gutters about every half metre
+        for a in (RA - REACH + .1, RA + REACH - .1): [F.block(cream, (b - .03, b + .03, a - .06, a + .06), EAVE - .235, EAVE - .17) for b in np.linspace(V0 + .3, V1 - .3, 11)]
     for b0, b1 in ((B1, V1 - .03), (V0 + .03, B0)):                                            # the wall plates run on out to carry the verges
         for a in (A0 + .08, A1 - .08): F.block(soffit, (b0, b1, a - .07, a + .07), under(a) - .2, under(a) - .03)
-    if not old: pipe(k, F, black, white)
+    if not (old or s70): pipe(k, F, black, white)
 
     # ---- the garden wall the room stands in: a pier against each end of it, others along a low wall, and a steel rail over them
     def pier(b, a, turn, t, h, faces):
@@ -285,10 +293,23 @@ def room(old=False):
         l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
         W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.25, .25)
         for V, flip in ((W.moved(d=.2), False), (W.moved(d=.2 - .4, turn=180), True)): masonry(V, (-h, 43.2, h, LOW - .05), [('LW', (-1 if flip else 1) * (99.33 - l / 2), flip)], quilt=1.0)
-    for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
-        l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old else .07), -.05, .05)
+    if year != 2009:                                                                           # the rail on the piers: timber once, steel now, and none in 2009
+        for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
+            l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old or s70 else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old or s70 else .07), -.05, .05)
     if old: boxes(k, F)
+    if s70:                                                                                    # creeper over the whole south side, its windows kept clear
+        for W, ps in ((S, [p.buffer(-.01, join_style='mitre') for p in sides.geoms]), (front, [rect(P0 - .05, 43.2, P1 + .05, 45.86)]), (left_, [rect(0, 43.2, out + .05, 45.86)]), (right_, [rect(-out - .05, 43.2, 0, 45.86)])):
+            for p in ps: creeper(k, W, p)
     return k.out('Summer House')
+
+
+def shingles(k, E, L, z):
+    """The first roof: eleven flat, thick-edged courses a side, one stepped solid, with a plain roll along the ridge and up each verge."""
+    grey, edge = k.c('#8f8672'), k.c('#7d745f'); n = 11; c = REACH / n; side = [p for i in range(n) for p in ((REACH - i * c, z(REACH - i * c) + .045), (REACH - (i + 1) * c + .002, z(REACH - (i + 1) * c) + .008))]
+    E.relief(grey, Polygon([(0, RIDGE - .04), (REACH, EAVE - .02)] + side + [(-x, w) for x, w in side[::-1]] + [(-REACH, EAVE - .02)]), -.01, -L + .01)
+    roll = lambda r, x, w: Polygon([(x + r * np.cos(t), w + r * np.sin(t)) for t in np.arange(8) * np.pi / 4]); E.relief(edge, roll(.065, 0, RIDGE + .015), .01, -L - .01)
+    for e in (1, -1):
+        for d in (-.005, -L + .065): p = [(e * REACH, EAVE), (0, RIDGE), (0, RIDGE + .075), (e * REACH, EAVE + .075)]; E.relief(edge, Polygon(p), d, d - .06)
 
 
 def open_east(k, F, X, w, leaf, cream, z0, z1):
@@ -296,6 +317,20 @@ def open_east(k, F, X, w, leaf, cream, z0, z1):
     X.box(k.dark, -w, w, z0, z1, -.24, -.2); X.box(cream, -.05, .05, z0, z1, -.05, .1)
     for e, turn in ((-1, OPEN[0]), (1, OPEN[1])): Y = X.moved(u=e * w, d=.17, turn=-e * turn); leaf(Y.moved(u=-e * w), e)
     C = X.moved(d=.19); C.moved(u=1.35, turn=-90).relief(k.c('#b3aa95'), Polygon([(.055 * np.cos(t), 45.84 + .055 * np.sin(t)) for t in np.arange(8) * np.pi / 4]), 0, -3.3)
+
+
+def creeper(k, W, p):
+    """Creeper over p on W: a dark mat, and on it pointed leaves hanging one over another, each a low four-sided point."""
+    rnd = random.Random(round(p.area * 1e4)); greens = [k.c(h) for h in ('#4f6338', '#61753f', '#425433', '#6d7d48')]; W.relief(k.c('#36432a'), p, .09, -.02); x0, y0, x1, y1 = p.bounds; y, odd = y0 + .05, 0
+    while y < y1:
+        x = x0 + (.03 if odd else .09)
+        while x < x1:
+            u, w, r, t = x + rnd.uniform(-.03, .03), y + rnd.uniform(-.025, .025), rnd.uniform(.075, .115), rnd.uniform(-.5, .5); c, n = np.cos(t), np.sin(t)
+            if p.contains(Point(u, w)):
+                q = [(0, -1.15), (.8, .1), (0, .75), (-.8, .1)]; d = rnd.uniform(.085, .1); v = np.array([W.P(u + r * (a * c - b * n), w + r * (a * n + b * c), d - (.02 if b > .5 else 0)) for a, b in q] + [W.P(u, w + .15 * r, d + rnd.uniform(.035, .07))])
+                rnd.choice(greens).add(v, wind_outward(v, np.array([(0, 1, 2), (0, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)])))
+            x += .125
+        y += .095; odd = 1 - odd
 
 
 def boxes(k, F):
