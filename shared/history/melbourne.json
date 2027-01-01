@@ -148,7 +148,7 @@
    "before": "Before the first building.",
    "from": 1868,
    "to": 2027,
-   "view": {"lat": -37.79585, "lon": 144.95955, "dist": 430, "az": 345, "tilt": 44},
+   "view": {"lat": -37.79544, "lon": 144.95947, "dist": 580, "az": 350, "tilt": 50},
    "stages": [
     [1872, "Trinity College opens in a stone lodge for its head, with rooms for the first students.", "Drawn from the building today and early photographs"],
     [1878, "Bishops' goes up in red and cream brick, with a tower over its door. The lodge gains a second front door.", "From a photograph of about 1880"],
