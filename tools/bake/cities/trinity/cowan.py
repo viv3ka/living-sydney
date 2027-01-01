@@ -215,7 +215,7 @@ def stair(k, r, slab, front, c):
 def stonework(k, r, W, up):
     """A west block in whole stones of Barrabool sandstone, Behan's stone: even beds, eight to a storey, so that they run level with every sill and with the eaves; joints broken from bed to bed; and at
     each corner one stone that shows on both faces, its long side to the front and to the side by turns. A stone is drawn as the faces that are seen, tapering to a point inside the wall, as Behan's are."""
-    F = k.F; bed, g = .3325, .007; tones = [k.c(h) for h in ('#a98f60', '#a98f60', '#b0976a', '#a0875a')]; mortar = k.c('#917c56'); rnd = random.Random(round(r * 10)); z0 = SILL[0] - 7 * bed; eave = SILL[0] + 29 * bed
+    F = k.F; bed, g = .3325, .007; tones = [k.c(h) for h in ('#9f8c6a', '#9f8c6a', '#a79471', '#968361')]; mortar = k.c('#8a7a5c'); rnd = random.Random(round(r * 10)); z0 = SILL[0] - 7 * bed; eave = SILL[0] + 29 * bed
     F.block(mortar, (BACK + .015, W0 + .2, r - EDGE + .015, r + EDGE - .015), GROUND, eave); gable = Polygon([(-EDGE, eave), (EDGE, eave), (EDGE, up(EDGE, .25)), (0, up(0, .25)), (-EDGE, up(EDGE, .25))]); W.relief(mortar, gable, -.015, -.24)
     def face(X, v, w, a, b, deep=.22):
         d = rnd.choice((0, .006, .012)); rnd.choice(tones).add(X.P([v, w, w, v, (v + w) / 2], [a, a, b, b, (a + b) / 2], [d, d, d, d, d - deep]), [0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4])
