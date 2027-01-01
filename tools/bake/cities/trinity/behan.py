@@ -1,6 +1,6 @@
 """Behan (1933-35), Trinity College: a long residential wing of rock-faced Barrabool sandstone, three storeys under one steep slate roof, built as the
 first part of a plan of 1920 by Blackett and Forster for the whole college. It first ended at its southern pair of chimneys (a 24.56), the same both ways from
-its middle, in a blank gable. The 5.5 m beyond, with two-light windows and no cloister before it, was added later, at a date not found.
+its middle, in a blank gable. The 5.5 m beyond, with two-light windows and no cloister before it, was added in 1964. cities/trinity/behan_past.py draws it as it was before.
 
 To the lawn, bays of leaded casements between stepped buttresses, and before all but the added part a cloister of ten four-centred
 arches with a terrace on top. Two bays are entrances: steps, a door with a narrow light beside it, a lantern, and above them a parapet raised round a carved
@@ -29,6 +29,8 @@ Sources, and what each gave:
     and buttresses, to about 0.15 m (the south end it shows is the first one, at a 24.56);
   the college's "MM 003058" (the same site, the-chapel), looking north before Cowan was built: that first south end, blank, with the gable's small window and
     two flues' breasts;
+  the college's view of cars before the wing, c. 1957, and its timeline (timeline-150-years-of-trinity): the stone's courses, the copings, window mouldings,
+    shields and rainwater heads from close by; "extended slightly in 1964";
   Wikimedia Commons, "Trinity college behan.jpg": the south-west corner in colour, with the added part and its two-light windows;
   the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys;
   the same page's "Behan building under construction 1934": the northern bays behind today's trees. Trinity Today 84 (2018) for Blackett and Forster's plan; that they
