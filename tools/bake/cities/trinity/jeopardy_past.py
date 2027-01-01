@@ -17,7 +17,7 @@ a flight back west beside the wall, 1.05 m wide, to a half landing 2.2 m broad w
 tree; a newel, and two rails round each landing, the eastern pair starting at the wall; a post under the outer corner. Its upper two storeys are behind the tree: glimpses of a beam and of rails at the same slope
 say that it went on, and it is drawn repeating. Estimated: that repeat, its landings' eastern edge, the doors on to it, and the post at that end. The dossier's reading, with the pale edge at the first
 floor and the stair reaching 10 m south, came from a looser fit and is not followed.
-Estimated too: that the east wall's windows were like the west's, that the south block's own windows had pale frames until 2012, and the colour of the iron.
+Estimated too: that the south wall's downpipe is as old as the block, that the south block's own windows had pale frames until 2012, and the colour of the iron.
 """
 from shapely.geometry import Polygon
 from cities.trinity.jeopardy import END, FLOORS, jeopardy

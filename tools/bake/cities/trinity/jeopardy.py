@@ -3,7 +3,7 @@
 Three floors of load-bearing cream brick under a thin dark edge, for 48 students: sheer walls crossed by three strips of windows, which are
 sunk 10 cm and run from one end wall to the other. Each strip repeats a window of four lights, a panel of green mosaic, a window of two and
 another panel, 9.21 m in all, four and a half times over. To the north is an open stair behind glass, with a brick wall to its north and a flat roof on a white
-edge. To the south a block of three tutors' flats, a little lower, was added in the first half of 1987. The precast, prestressed floors were the first
+edge. To the south a block of three tutors' flats, a little lower, was added in the first half of 1987; its end wall has four narrow windows to a floor. The precast, prestressed floors were the first
 used throughout a building in Melbourne. New windows, and the plant on the roof, came with the heating of 2012-13. `year` gives it as it stood before (jeopardy_past.py).
 
 Sources
@@ -12,9 +12,12 @@ Sources
   The dossier of the research session history-south (.geo/trinity/history/jeopardy): the dates of the south block and the windows, from the college's newsletters
     of January and June 1987 and its annual reports of 2012 and 2013.
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.25 m: every wall's plane; the roofs, among them the long block's, which falls
-    0.9 m from both eaves and both ends to a gutter down the middle; the projection's sloping top; the plant's screens and the solar collector; and, as
-    bands of colour, that the east wall has strips at the west's three levels, that the south wall is plain, that the south block's north face
+    0.9 m from both eaves and both ends to a gutter down the middle; the plant's screens and the solar collector; and, as
+    bands of colour, that the east wall has strips at the west's three levels, that the south block's north face
     is windows between pale panels from 43 m up, and where the stair's brick north wall stops and its landings begin.
+    The order of the east wall's strips is the west's by the same colours: glass is browner than tile, and of the 92 places the order could
+    start from along the wall the best fit is the one drawn (t = 4.8; on the west, where the order is known, the same sum gives 6.4). The last window
+    is left out of that, for it mirrors the sky. The middle of the wall is poorly covered: likely, not certain.
   City of Melbourne, 2023 building footprints (CC BY 4.0), structure 815049: the plan, which the cloud agrees with (its east wall is 0.35 m out).
   The college's photograph of the west front, 1440 pixels wide and nearly square on: 28.5 pixels to a metre, scaled between the surveyed north end
     and the end wall of 1958. Every window, mullion, panel, sill and ventilator of the front and the stair's six mullions and four rails are read from it,
@@ -22,8 +25,13 @@ Sources
   The college's photograph of the completed building, 1958: the whole front to its south end, which the modern one cuts off.
   The college's view of the campus from the air, from the north-west, 2021: the roofs and what stands on them, the stair's north wall and landings, the
     projection's two windows.
-  The college's photograph of the Gateway Building, whose ground-floor glass reflects Jeopardy's south end: the projection's windows, sills, door and
-    ventilator, the strips of the south block behind it, and the low cupboards beside it. Levels from it agree with the view from the air to 0.1 m.
+  The college's film "January 2015 Gateway building" (YouTube uAi8T0ge1uo), from a drone to the west: the south block's west side, its corner pier and dark joint,
+    its ribbed roof and what stands on it, and the projection's windows, door and parapet. A camera fitted to eleven surveyed
+    points, most within 0.2 m, puts the corner's edge lower down, which was not fitted, within 0.05 m, and the three floors' windows within 0.1 m of one another.
+  Its film "The Gateway building, Trinity College" (Skrs5osh2gU), at 71 to 73 s, August 2016 or just before: the south end wall, seen along its length from the
+    south-east: two pairs of narrow windows to a floor, the downpipe, the air conditioner and the hoods; and round the corner the east side's pier, panel and
+    window. Its camera was fitted to this building's corners and the Gateway's; the three floors agree to 0.1 m, and the cloud's few dark points on that wall fall in the openings.
+  The college's photograph of the Gateway Building, whose ground-floor glass reflects Jeopardy's south end: the projection's ventilator and the low cupboards beside it.
   A photograph of 5 December 2014 on the college's Flickr page (16000040271), taken from a window above as a piece of the old squash court was set down against the wall: the south
     block's east side, scaled by its brick courses: a window, a panel of sand render, a pier with a downpipe, and a window behind a perforated metal apron.
   The college's photograph of the Bulpadock: the stair, seen through.
@@ -33,19 +41,19 @@ archive at Deakin University, Geelong, and were not seen.
 The brick chimney with a dish on it that stands over the roof in the photograph of the west front is not Jeopardy's: the survey and the view from
 the air have nothing there. It is the top of some larger building behind.
 
-Estimated: the order of windows and panels along the long block's east wall, drawn as the west's, and its ventilators; that the south block's two upper floors have the
-east windows its ground floor has, and the aprons and lights of its north face (to about 0.3 m); the mullions of the stair's east side, its door and the steps to
-it; the flights' exact run behind the glass, the doors to the corridors and the lamps; the units inside the plant's screens, and the ladder, box and pipe on the south block's roof;
+Estimated: the east wall's ventilators; that the south wall's top floor has all four windows (the film's edge cuts off two) and the south block's two upper floors the
+east windows its ground floor has; the aprons and lights of its north face (to about 0.3 m); the mullions of the stair's east side, its door and the steps to
+it; the flights' exact run behind the glass, the doors to the corridors and the lamps; the units inside the plant's screens, and the ladder and box at the north of the south block's roof;
 which blinds are down. No night photograph was found: the stair's lamps and the lit windows are a guess, and nothing is floodlit.
-Left out: the brick's courses, the white and red chips in the green mosaic, the slots in the aprons, weep holes, the aerials, the bicycle hoops and the hedge.
+Left out: the brick's courses, the white and red chips in the green mosaic, the slots in the aprons, weep holes, the aerials, loose cables and a notice on the south wall, the bicycle hoops and the hedge.
 """
 import numpy as np
 from shapely.geometry import LineString, Polygon, box as rect
 from cities.painted import CLEAR, GLASS, LIT
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 54.7, (72.4, 86.5, -79.8, -25.8), 17000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have: 2,000 over
-# the first figure, because window frames drawn as four bars each keep their shape in the middle distance, where a frame cut from one sheet went to shards
+TOP, PLOT, MOST = 54.7, (72.4, 86.5, -79.8, -25.8), 18500          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have: 3,500 over
+# the first figure, because window frames drawn as four bars each keep their shape in the middle distance, where a frame cut from one sheet went to shards, and the south end has its twelve windows
 
 FOOT, WEST, EAST = 41.3, 74.05, 83.33                              # below the lowest ground beside it; the long walls' planes
 NORTH, END, SOUTH = -31.0, -72.8, -79.22                           # the long block's north wall, its south wall of 1958, and the later south block's
@@ -55,6 +63,7 @@ PIER = .39                                                         # the end wal
 FOUR, TWO, TILE = 4.21, 2.38, 1.31                                 # the widths that repeat: a window of four lights, one of two, and the tile between
 BAY = FOUR + TWO + 2 * TILE                                        # 9.21 m, four and a half times over
 VENTS = (-32.51, -34.64, -37.00, -39.15, -41.43, -43.60, -46.16, -48.32, -50.63, -53.06, -55.38, -57.52, -59.92, -62.08, -64.71, -66.83, -69.24, -71.35)
+SLITS = ((76.68, 77.22), (77.95, 78.49), (80.81, 81.35), (82.33, 82.87))         # the south wall's narrow windows
 LANES = (52.38, 51.2, 48.42, 45.6, 42.7)                           # the rows of brick ventilators
 
 
@@ -159,34 +168,45 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
 
     # ---- the south block of 1987: brick, a window with a metal apron to the east and pale panels round the corner to the north, a sloping-topped projection to the west
     if south:
-        s0, e1, top = SOUTH, 85.88, 51.55; sand, lilac = k.c('#d2bb92', .15), k.c('#a49ca3')
-        F.block(brick, (WEST + .3, EAST, s0 + .3, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + .3, -73.0), FOOT, top)
-        F.block(brick, (WEST, e1, s0, s0 + .35), FOOT, 51.85)
-        V = F.wall(WEST, 0, 'W'); G = F.wall(e1, 0, 'E'); H = F.wall(0, -72.7, 'N'); tops = [FOOT] + [z + HIGH for z in STRIPS]
-        for X, c0, c1 in ((V, 72.8, 79.2), (G, -79.2, -72.7)):
+        s0, e1, top, t = SOUTH, 85.88, 51.55, .4; sand, lilac = k.c('#d2bb92', .15), k.c('#a49ca3'); coping, tray = k.c('#cfa98c'), k.c('#b8917d')
+        F.block(brick, (WEST + .3, EAST, s0 + t + .05, END + .02), FOOT, top); F.block(brick, (EAST - .1, e1 - .3, s0 + t + .05, -73.0), FOOT, top)
+        V = F.wall(WEST, 0, 'W'); G = F.wall(e1, 0, 'E'); H = F.wall(0, -72.7, 'N'); S = F.wall(0, s0, 'S'); tops = [FOOT] + [z + HIGH for z in STRIPS]; lo, hi = -s0 - t - .05, s0 + t + .05
+        for z0, z1 in zip(tops, [*STRIPS, 51.85]): S.box(brick, WEST, e1, z0, z1 - (.1 if z1 < 51 else 0), -t, 0)             # the end wall, whose thickness is the pier at each corner, with a dark joint behind it
+        for z in STRIPS:                                                                                               # its four narrow windows to a floor
+            ends = [WEST] + [v for q in SLITS for v in q] + [e1]; S.box(dull, SLITS[0][0], SLITS[-1][1], z + .02, z + HIGH - .02, -t + .04, -t + .1)
+            for c0, c1 in zip(ends[::2], ends[1::2]): S.box(brick, c0, c1, z - .1, z + HIGH, -t, 0)
+            for c0, c1 in SLITS: S.box(sill, c0, c1, z - .1, z, -t, .035); lights(S.moved(u=c0), c1 - c0, z, [], (), d=-.16, back=-t + .04)
+        for X, u in ((V, -s0 - t - .025), (G, s0 + t + .025)): X.box(joint, u - .025, u + .025, FOOT, 51.8, -.2, -.04)
+        for X, c0, c1 in ((V, 72.8, lo), (G, hi, -72.7)):
             for z0, z1 in zip(tops, [*STRIPS, 51.8]): X.box(brick, c0, c1, z0, z1 - (.06 if z1 < 51 else 0), -.35, 0)
+        S.box(k.c('#b9b3a8'), 83.2, 83.3, 46.0, 51.7, -.02, .09); S.box(joint, 83.22, 83.28, 42.15, 46.02, -.02, .05)      # a downpipe, and the cable under it
+        if now:                                                                                                       # an air conditioner and two hoods
+            S.box(k.c('#d6d5d0'), 82.42, 83.16, 45.3, 45.9, .05, .4); S.box(joint, 82.42, 83.16, 45.24, 45.3, 0, .42)
+            for z in (44.65, 47.6): S.box(k.c('#6f6058'), 79.86, 80.16, z, z + .34, -.02, .22)
         for j, z in enumerate(STRIPS):
-            V.box(brick, 78.3, 79.2, z - .07, z + HIGH + .01, -.35, 0); V.box(brick, 72.8, 75.6, z - .07, z + HIGH + .01, -.35, -.02)
-            V.box(sill, 75.6, 78.3, z - .1, z, -.2, .035); V.box(cap, 75.6, 78.3, z + HIGH - .05, z + HIGH + .01, -.2, .02)
-            V.box(sand, 75.6, 76.36, z, z + HIGH, -.3, -.07); V.box(sand, 77.48, 78.3, z, z + HIGH, -.3, -.07); lights(V.moved(u=76.35), 1.14, z, [], (0,) if j == 2 else ())
-            for c0, c1 in ((-79.2, -78.3), (-75.08, -74.6), (-73.05, -72.7)): G.box(brick, c0, c1, z - .07, z + HIGH + .01, -.35, 0)
-            G.box(sill, -78.3, -75.08, z - .1, z, -.2, .035); G.box(cap, -78.3, -75.08, z + HIGH - .05, z + HIGH + .01, -.2, .02); G.box(sand, -76.1, -75.08, z, z + HIGH, -.3, -.07)
-            lights(G.moved(u=-78.3), 2.2, z, [(1.1, .04)], (1,) if j else ())
+            V.box(brick, 72.8, 75.6, z - .07, z + HIGH + .01, -.35, -.02)
+            V.box(sill, 75.6, lo, z - .1, z, -.2, .035); V.box(cap, 75.6, lo, z + HIGH - .05, z + HIGH + .01, -.2, .02)
+            V.box(sand, 75.6, 76.49, z, z + HIGH, -.3, -.07); V.box(sand, 77.59, lo, z, z + HIGH, -.3, -.07); lights(V.moved(u=76.47), 1.14, z, [], (0,) if j == 2 else ())
+            for c0, c1 in ((-75.08, -74.6), (-73.05, -72.7)): G.box(brick, c0, c1, z - .07, z + HIGH + .01, -.35, 0)
+            G.box(sill, hi, -75.08, z - .1, z, -.2, .035); G.box(cap, hi, -75.08, z + HIGH - .05, z + HIGH + .01, -.2, .02); G.box(sand, hi, -77.88, z, z + HIGH, -.3, -.07); G.box(sand, -76.09, -75.08, z, z + HIGH, -.3, -.07)
+            lights(G.moved(u=-77.9), 1.83, z, [(.83, .04)], (1,) if j else ())
             lights(G.moved(u=-74.6), 1.55, z, [(.36, .04)], (1,) if j != 1 else ()); G.box(lilac, -74.6, -73.05, z - .46, z, -.05, .12); G.box(sill, -74.66, -72.99, z - .54, z - .46, -.05, .14)
             for c in (-74.58, -73.07): G.box(lilac, c - .03, c + .03, z - .46, z + HIGH, -.05, .12)
         G.box(k.c('#a8957c'), -74.88, -74.81, FOOT, 51.75, -.02, .06)                                                    # a downpipe on the pier between the two windows
         H.box(brick, -e1, -85.68, FOOT, 51.8, -.3, 0); H.box(brick, -85.7, -EAST, FOOT, 42.9, -.3, 0); w = 85.7 - EAST          # round the corner to the north
         for z0, z1 in zip([42.9] + tops[1:], [*STRIPS, 51.75]): H.box(pale, -85.7, -EAST, z0, z1, -.3, -.03)
         for j, z in enumerate(STRIPS): lights(H.moved(u=-85.7), w, z, [(w / 2, .04)], (j % 2,), d=-.02); H.box(lilac, -85.7, -EAST - .06, z - .46, z, -.05, .1)
-        coping = k.c('#cfa98c'); F.block(coping, (WEST + .2, e1 - .2, s0 + .2, END - .02), top - .1, 51.68)
-        for q in ((WEST - .05, WEST + .4, s0 - .05, END - .05), (e1 - .4, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .4), (EAST + .07, e1 + .05, -73.05, -72.65)): F.block(coping, q, 51.6, 51.9 if q[3] < -78 else 51.84)
-        pb, p0, p1 = 72.87, -75.55, -72.5; C = F.wall(0, p1, 'N')
-        C.relief(brick, Polygon([(-WEST - .1, FOOT), (-pb, FOOT), (-pb, 50.62), (-WEST, 51.3), (-WEST - .1, 51.3)]), 0, p0 - p1)
-        C.relief(k.c('#a8967a'), Polygon([(-WEST, 51.28), (-pb + .07, 50.58), (-pb + .07, 50.68), (-WEST, 51.4)]), .05, p0 - p1 - .05)
-        X = F.wall(pb, -74.4, 'W')
-        for z in (45.3, 48.13):
-            X.box(sill, -.52, .52, z - .1, z + .01, -.1, .05); X.box(frame, -.48, .48, z, z + 1.07, -.1, .03); X.box(blind, -.41, .41, z + .07, z + 1.0, -.05, .05)
-        X.box(joint, -.2, .2, 44.42, 44.5, -.1, .02); X.box(frame, -.55, .55, 41.9, 44.1, -.1, .02); X.box(joint, -.015, .015, 42.0, 44.1, 0, .04)
+        F.block(tray, (WEST + .2, e1 - .2, s0 + .2, END - .02), top - .1, 51.66)                                              # ribbed sheet, its ribs running east
+        k.row(G, [s0 + .55 + .25 * i for i in range(24)], lambda X: X.box(coping, -.045, .045, 51.6, 51.71, WEST + .45 - e1, -.45))
+        for q in ((WEST - .05, WEST + .4, s0 - .05, END - .05), (e1 - .4, e1 + .05, s0 - .05, -72.65), (WEST - .05, e1 + .05, s0 - .05, s0 + .46), (EAST + .07, e1 + .05, -73.05, -72.65)): F.block(coping, q, 51.6, 51.9 if q[3] < -78 else 51.84)
+        pb, p0, p1, ledge = 72.87, -75.55, -72.5, 50.74                                        # the projection: brick up to a parapet on three sides, round a little roof
+        F.block(brick, (pb, WEST + .1, p0, p1), FOOT, 50.4); F.block(tray, (pb + .2, WEST + .05, p0 + .2, p1 - .2), 50.35, 50.45)
+        for q in ((pb, pb + .24, p0, p1), (pb, WEST + .05, p0, p0 + .24), (pb, WEST + .05, p1 - .24, p1)): F.block(brick, q, 50.3, ledge); F.block(coping, (q[0] - .04, q[1] + (.04 if q[1] < 73.5 else 0), q[2] - .04, q[3] + .04), ledge - .02, ledge + .09 + (.015 if q[1] < 73.5 else 0))
+        F.block(white, (73.9, 73.99, -72.95, -72.86), 50.4, 51.45)                                                            # a pipe from the long block's gutter down to it
+        X = F.wall(pb, -73.91, 'W')
+        for z in (45.53, 48.43):
+            X.box(sill, -.55, .55, z - .1, z + .01, -.1, .05); X.box(frame, -.51, .51, z, z + 1.03, -.1, .03); X.box(blind, -.44, .44, z + .07, z + .96, -.05, .05)
+        X.box(joint, -.2, .2, 44.45, 44.53, -.1, .02); X.box(frame, -.5, .6, 41.9, 44.18, -.1, .02); X.box(joint, .035, .065, 42.0, 44.18, 0, .04)
         W = F.wall(WEST, 0, 'W')
         if now: W.box(k.c('#766558'), 70.23, 70.94, 41.8, 43.58, -.1, .05); W.box(frame, 70.94, 72.36, 41.8, 43.58, -.1, .05); W.box(sill, 70.15, 72.36, 43.58, 43.7, -.1, .03); W.box(joint, 71.665, 71.695, 41.8, 43.56, 0, .07)     # the low cupboards by the door
         if now:                                                                                              # seen from the air in 2021, and not dated
@@ -194,7 +214,7 @@ def jeopardy(year=2027, name='Jeopardy', more=None):
                 T = F.wall(b, 0, 'E'); T.relief(white, LineString([(-73.25, 51.6), (-73.25, 53.35), (-73.15, 53.55), (-72.95, 53.62), (-72.4, 53.62), (-72.2, 53.5), (-72.15, 53.3), (-72.15, 52.3)]).buffer(.03, join_style='mitre', cap_style='flat'), .03, -.03)
             for i in range(6): F.block(white, (79.78, 80.22, -73.28, -73.22), 51.8 + .2 * i, 51.84 + .2 * i)
             F.block(k.c('#dedbd0'), (81.3, 82.3, -74.0, -73.45), 51.65, 52.45)
-            k.turned(white, 76.4, -77.9, [(.07, 51.6), (.07, 52.3), (.11, 52.3), (.11, 52.4)], 8)
+            k.turned(white, 79.8, -78.6, [(.07, 51.6), (.07, 52.3), (.11, 52.3), (.11, 52.4)], 8); F.block(k.c('#dedbd0'), (83.3, 84.1, -78.3, -77.55), 51.7, 52.25)
 
     # ---- on the roof: the plant behind its screens, a solar collector, a floodlight: all since the heating of 2012-13
     if now:
