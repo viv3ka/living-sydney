@@ -128,7 +128,7 @@ def north_1926(k, b1, shown=True):
 
 def east_1926(k, b1):
     """Nobody is known to have photographed it: a plain stone gable with boards along its slopes."""
-    E = k.F.wall(b1, 0, 'E'); blocks(E, k.c(OLD), Polygon([(A0, G), (A1, G), (A1, under(A1)), (RIDGE, under(RIDGE)), (A0, under(A0))]), 0, -REVEAL); coping(E, RIDGE, 7.0, 7.0, roof(26.67) - .2, TOPZ - .2, roof(40.67) - .2, k.c('#c8bfa8'), .2, .32, .24, 0)
+    E = k.F.wall(b1, 0, 'E'); blocks(E, k.c(OLD), Polygon([(A0, G), (A1, G), (A1, under(A1)), (RIDGE, under(RIDGE)), (A0, under(A0))]), 0, -REVEAL); coping(E, RIDGE, 7.0, 7.0, roof(26.67) - .2, TOPZ - .2, roof(40.67) - .2, k.c('#c8bfa8'), .2, .39, .24, 0)
 
 
 # ---- 1955: lengthened to b 86
