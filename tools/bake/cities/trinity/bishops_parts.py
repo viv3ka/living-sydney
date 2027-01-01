@@ -77,7 +77,7 @@ def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h
 class Dress:
     """The building's dressings: brick, stone and the windows, drawn into a Face."""
     def __init__(s, k):
-        c = k.c; s.k = k; s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#764b3d'), c('#b65c45'), c('#433733'), c('#d8c7a1'), c('#c9ad7c'), c('#5f4239'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
+        c = k.c; s.k = k; s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
         s.tin, s.timber, s.pipe = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46')
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
@@ -87,7 +87,7 @@ class Dress:
     def sill(s, f, u, hw, z, h=.13, ears=True):
         f.lay(s.cream, rect(u - hw - .12, z - h, u + hw + .12, z), 5)
         if ears: [f.lay(s.cream, rect(u + e * (hw + .06) - .06, z - .01, u + e * (hw + .06) + .06, z + .09), 5) for e in (-1, 1)]
-    def peak(s, f, u, hw, z0, spring, t=.2, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1)):
+    def peak(s, f, u, hw, z0, spring, t=.22, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1)):
         """A light under a straight-sided head: two legs of red brick at 45 degrees meeting in a stone set on its corner, a course of dark headers over them
         with a smaller stone at its point, and a stone at each foot. stone: its head is filled with stone, over a square sash."""
         A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); f.cut(hole); foot = spring - .06
