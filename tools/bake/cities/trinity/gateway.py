@@ -260,7 +260,7 @@ def gateway():
     K.extrude(pane, rect(16.5, -1.45, AP - .08, -.08).difference(rect(16.4, -1.5, AP - .14, -.14)), hi[0], 51.78); K.block(frame, (AP - i - .03, AP - i + .03, -i - .03, -i + .03), lo[0], lo[1]); K.block(frame, (17.5, 17.56, -i - .04, -i + .03), lo[0], lo[1]); [K.block(metal, (16.5, AP - .02, -1.44, -.02), z, z + .05) for z in (lo[1] - .05, hi[1] - .05, hi[0] - .02)]
     W, n = face(K, (0, -AQ), (AP, -AQ)); small = [(2.6, 3.36), (4.44, 5.2), (8.55, 9.31), (13.05, 13.85)]; wall(W, AP - 2.45, BR, HD, [rect(a, 50.35, b, 53.03) for a, b in small], brick)
     for a, b in small: plain(W, a, b, 50.35, 53.03, .28)
-    W, n = face(K, (0, 0), (0, -AQ)); wall(W, n, BR, HD, [], brick)
+    W, n = face(K, (0, 0), (0, -5.5)); W.box(brick, 0, n, BR, 55.97, -.8, .03); W, n = face(K, (0, -5.4), (0, -AQ)); wall(W, n, BR, HD, [], brick)          # where it is out of doors it is one piece to the coping
     K.extrude(pale, rect(AP - 2.45, -AQ, AP, -AQ + 1.15), 49.5, 55.98)
     for z in (T3, 53.27, 54.62): K.block(frame, (AP - 2.45, AP, -AQ, -AQ + 1.15), z - .025, z + .025, .02)
     for b, a in ((AP, -AQ), (AP - 2.45, -AQ), (AP - 1.2, -AQ), (AP, -AQ + 1.15)): K.block(frame, (b - .03, b + .03, a - .03, a + .03), 50.2, 55.98)
