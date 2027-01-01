@@ -39,7 +39,7 @@ Sources, and what each gave:
   the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys,
     and the two steel flues at the north end, which are not there about 1936;
   the same page's "Behan building under construction 1934": the northern bays behind today's trees. Trinity Today 84 (2018) for Blackett and Forster's plan; that they
-    also drew this wing is likely, and not confirmed. The Victorian Heritage Database refused to open.
+    also drew this wing is likely, and not confirmed. Its builders were Swanson Bros., by the name on their derrick in the photograph of 1934. The Victorian Heritage Database refused to open.
 
 Estimated: the ground-floor windows of the east front's southern bays, behind a tree, and the tenth arch's details; the added part's windows to the west,
 seen only at a slant (0.3 m); how the windows in the bays' returns divide, in shade in every photograph; the form of the small window in today's south gable; the arches across the cloister at every pier, glimpsed in shadow
@@ -87,9 +87,10 @@ BAYS = ((31.45, 38.25), (51.42, 58.25))                            # the stair b
 def behan(): return wing()
 
 
-def wing(south=A0, name='Behan'):
-    """The building from its `south` end: A0 is today's, FIRST the one it had until 1964 (behan_past.py). What both have is the same to the last triangle."""
-    k = Kit(); F = k.F; new = south < FIRST; parts = ((A0, FIRST), (FIRST, A1)) if new else ((FIRST, A1),); ours = lambda q: tuple(x for x in q if (x[0] if isinstance(x, tuple) else x) > south)
+def wing(south=A0, name='Behan', soot_=True, flues=None, site=False):
+    """The building from its `south` end: A0 is today's, FIRST the one it had until 1964 (behan_past.py). What both have is the same to the last triangle.
+    soot_: the north-eastern stack blackened; flues: the three added beside it; site: as it stood half built in 1934."""
+    k = Kit(); F = k.F; new = south < FIRST; parts = ((A0, FIRST), (FIRST, A1)) if new else ((FIRST, A1),); flues = new if flues is None else flues; ours = lambda q: tuple(x for x in q if (x[0] if isinstance(x, tuple) else x) > south)
     eb, etop, emid, wb, wwin = (ours(q) for q in (EB, ETOP, EMID, WB, WWIN)); seed = lambda X, u, z, d: random.Random(','.join('%.1f' % v for v in X.P(u, z, d)))
     wall, pale, deep = k.c('#a98f60'), k.c('#b39a6a'), k.c('#9d8456'); dress, pink, ends = k.c('#d3b88a'), k.c('#c4a07c'), k.c('#9c8768')
     slate, old, green, lead = k.c('#84705a'), k.c('#766b5e'), k.c('#8fb39c'), k.c(LEAD); pipe, blue, step = k.c('#4b524e'), k.c('#7c786d'), k.c('#806355')
@@ -256,8 +257,34 @@ def wing(south=A0, name='Behan'):
         for z in np.arange(z0 + 1.6, 52, 1.8): Y.box(m, -.07, .07, z, z + .09, .03, .17)
     def vent(X, u, z): k.at(X, u).box(k.dark, -.13, .13, z, z + .13, -.05, .06)
 
+    HIGH = 53.84
+    if site:
+        HIGH = 50.05; GAPS = (1.2, 46.2, 51.135, 52.14, 52.475)
+        def cap(X, u):
+            """How high the wall stood at u on X: bed by bed from the photograph on the east, guessed on the west."""
+            q = X.P(u, 0, 0) - F.O; b, a = float(q @ F.B), float(q @ F.A)
+            if b > -3.5 or b > -6.4 and a < 24.6: return 47.52 if 47.4 < a < 53.5 else 46.95
+            if b > -7: return 52.475 if 52.95 < a < 57.14 or min(abs(a - v) for v in (41.2, 45.13, 49.04)) < .2 else 52.14
+            return 52.14 if a < 24.7 or a > 64.9 else 50.8 if b < -21.4 else 51.135
+        def stop(f):
+            def g(X, u0, u1, z0, z1, *q, **o):
+                t = min(z1, cap(X, (u0 + u1) / 2))
+                if t > z0 + .1: f(X, u0, u1, z0, t, *q, **o)
+            return g
+        whole, full = skin, window; masonry, rustic, fitted = stop(masonry), stop(rustic), stop(fitted)
+        def skin(m, X, u0, u1, z0, z1, holes, t=.3):
+            t1 = min(z1, cap(X, (u0 + u1) / 2)); whole(m, X, u0, u1, z0, t1, holes, t)
+            if t1 > 51: whole(inner, X, u0, u1, 50, t1, holes, .58)                                       # the wall's full thickness, seen from within
+        def window(X, u, z0, z1, hw, lights, f=.19, hood=False, cill=.2):
+            a, t = float((X.P(u, 0, 0) - F.O) @ F.A), cap(X, u); Y = k.at(X, u)
+            if z1 < t: surround(Y, z0, z1, hw, f, cill); Y.box(k.dark, -hw, hw, z0, z1, -.28, -.16); [Y.prism(dress, [(-hw + 2 * hw * i / lights - .06, -.045), (-hw + 2 * hw * i / lights + .06, -.045), (-hw + 2 * hw * i / lights, -.7)], z0 - .02, z1 + .02) for i in range(1, lights)]
+            elif z0 > 50.9 and t > 52:                                                                  # the east front's top windows: sills, then jambs, then whole frames, from south to north
+                Y.box(dress, -hw - f, hw + f, z0 - cill, z0, -.3, .05)
+                if a > 38:
+                    for e in (-1, 1): a1, b1 = sorted((e * hw, e * (hw + f))); Y.box(dress, a1, b1, z0, z1 if a > 46 else 52.42, -.3, .05)
+                if a > 46: Y.box(dress, -hw - f, hw + f, z1, z1 + f, -.3, .05); [Y.box(dress, -hw + 2 * hw * i / lights - .06, -hw + 2 * hw * i / lights + .06, z0, z1, -.2, -.045) for i in range(1, lights)]
     # ---- the long block: a core, and its four skins of stone
-    F.block(wall, (BW + .3, BE - .3, FIRST + .3, A1 - .3), GROUND, 53.84)
+    F.block(wall, (BW + .3, BE - .3, FIRST + .3, A1 - .3), GROUND, HIGH)
     if new: F.block(wall, (BW + .3, BE - .3, A0 + .3, FIRST + .32), GROUND, 53.84)
     eh = [hole(a, *ROWS[2], HW[n]) for a, n in etop] + [hole(a, *ROWS[1], HW[n]) for a, n in emid] + [(a - .5, a + .42, 46.7, 49.24) for a in EDOOR]
     low = [(a, n) for a, n in etop if a not in (35.12, 54.88)]; eh += [hole(a, *ROWS[0], HW[n]) for a, n in low]
@@ -277,18 +304,21 @@ def wing(south=A0, name='Behan'):
         if a not in (35.12, 54.88): vent(E, a, 49.55)
     for a in EDOOR:                                                                                 # the terrace's doors, deep in a splayed reveal
         X = k.at(E, a); X.relief(dress, rect(-.5, 46.7, .42, 49.24).difference(rect(-.3, 46, .24, 49.05)), .05, -.29); X.box(k.dark, -.3, .24, 46.7, 49.05, -.29, -.24)
-    for a in (35.1, 54.85): X = k.at(E, a); X.box(pipe, -.04, .04, 48.7, 48.78, -.05, .32); X.prism(pipe, [(-.1, .2), (.1, .2), (.1, .4), (-.1, .4)], 48.45, 48.72, .6)
+    if not site:
+        for a in (35.1, 54.85): X = k.at(E, a); X.box(pipe, -.04, .04, 48.7, 48.78, -.05, .32); X.prism(pipe, [(-.1, .2), (.1, .2), (.1, .4), (-.1, .4)], 48.45, 48.72, .6)
     for a in eb:
         out = a < FIRST; h, z0 = .33, GROUND if out else 46.2; X = k.at(E, a); s0, s1 = (-h - (.05 if out else 0), h + (.02 if a == EB[-1] else 0))
-        X.box(mortar, -h, h, z0, 49.94, -.1, .36); X.box(mortar, -h, h, 49.94, 53.0, -.1, .2); setoff(X, 0, h, 49.9, .36, .2, .42)
+        X.box(mortar, -h, h, z0, 49.94, -.1, .36); X.box(mortar, -h, h, 49.94, cap(X, 0) if site else 53.0, -.1, .2); setoff(X, 0, h, 49.9, .36, .2, .42)
         turn = -1 if a == eb[0] else 1 if a == EB[-1] else 0; ret = BRICK if turn < 0 and new else SMOOTH; side = (.05 if turn < 0 and new else .07 if turn < 0 else .03, .01 if turn > 0 else .03)
         rustic(X, -h, h, 50.35, 52.95, .2, .05, side, turn, ret); rustic(X, -h, h, 40.95 if out else 46.85, 49.88, .36, .05, side, turn, ret)
         if turn: u = turn * (h + (.05 if out else .0)); X.box(pink, min(u, u - turn * .4), max(u, u - turn * .4), 49.9, 50.33, -.4, .1)
     if new: X = k.at(E, EB[0]); X.box(dress, -.4, .4, 42.77, 43.0, -.1, .44); E.box(dress, A0 + .7, 24.5, 42.77, 43.0, -.1, .07)
-    for a, b in zip(eb, eb[1:]): along(dress, E, a + .33, b - .33, ROLL)
+    if not site:
+        for a, b in zip(eb, eb[1:]): along(dress, E, a + .33, b - .33, ROLL)
     short = lambda a, b: (a, b - .03 * (b == A1))                       # a smooth end's wall covers the cornice's end
-    for a, b in parts: cornice(E, *short(a, b)); gutter(pipe if a < FIRST else green, E, a, b)
-    for u in EPIPE: downpipe(green if u < 50 else pipe, E, u, TERRACE)
+    if not site:
+        for a, b in parts: cornice(E, *short(a, b)); gutter(pipe if a < FIRST else green, E, a, b)
+        for u in EPIPE: downpipe(green if u < 50 else pipe, E, u, TERRACE)
 
     # ---- the cloister: ten four-centred arches between buttresses, its parapet raised over each entrance round a shield
     C = F.wall(-2.95, 0, 'E'); N0, SP, CR = 24.5, 45.43, 45.93
@@ -313,34 +343,37 @@ def wing(south=A0, name='Behan'):
                 if x1 > x0 + .05: a, b = sorted((c + e * x0, c + e * x1)); C.box(mortar, a, b, 43.1, 46.4, -.45, d); C.box(dress, a, b, 42.85, 43.1, -.4, d + .05); rustic(C, a + .07 * (e > 0 and x0 < .4), b - .07 * (e < 0 and x0 < .4), 43.1, 46.3, d, .44, (.0, .0))
         for e in (-1, 1): X.box(dress, e * 1.23 - .055, e * 1.23 + .055, 46.03, 46.14, -.2, -.035)
         along(dress, C, u0 + .5, u1 - .5, [(-.12, 46.3), (-.04, 46.3), (.06, 46.38), (.06, 46.47), (-.12, 46.47)])
-    C.box(mortar, N0, A1, 46.4, 47.52, -.4, 0); STR = [(-.1, 46.67), (.04, 46.67), (.04, 46.79), (.06, 46.8), (.12, 46.85), (.12, 46.9), (.06, 46.95), (-.1, 46.95)]; COPE = [(-.46, 47.52), (.03, 47.52), (.1, 47.58), (.1, 47.63), (.04, 47.68), (-.46, 47.68)]
+    C.box(mortar, N0, A1, 46.4, 46.95 if site else 47.52, -.4, 0); STR = [(-.1, 46.67), (.04, 46.67), (.04, 46.79), (.06, 46.8), (.12, 46.85), (.12, 46.9), (.06, 46.95), (-.1, 46.95)]; COPE = [(-.46, 47.52), (.03, 47.52), (.1, 47.58), (.1, 47.63), (.04, 47.68), (-.46, 47.68)]
     lengths = lambda a, b, prof, n=1.6: [along(dress, C, a + (b - a) * i / m + .006, a + (b - a) * (i + 1) / m - .006, prof) for m in [max(1, round((b - a) / n))] for i in range(m)]
     def corner(prof, a): loft(dress, [[k.P(BE - .05, N0 - o, z) for o, z in prof], [k.P(-2.95 + o, N0 - o, z) for o, z in prof], [k.P(-2.95 + o, a, z) for o, z in prof]])
-    corner(STR, 25.6); corner(COPE, 25.6); lengths(25.612, A1, STR); masonry(C, N0, A1, 46.48, 46.67, back=.38, h=.19, size=.85, bond=False); masonry(C, N0, A1, 46.95, 47.52, [(a, b, 0, 99) for a, b, _ in hi], back=.43, wrap=(0, None))
-    lo = 25.612; cope = lambda a, b, z: [along(dress, C, a + (b - a) * i / n + .008, a + (b - a) * (i + 1) / n - .008, [(-.46, z), (.03, z), (.1, z + .06), (.1, z + .11), (.04, z + .16), (-.46, z + .16)]) for n in [max(1, round((b - a) / 1.3))] for i in range(n)]
-    for a, b, m in hi:
-        cope(lo, a, 47.52); lo = b; C.box(mortar, a, b, 47.5, 47.75, -.4, .0); cope(a - .08, m - .43, 47.75); cope(m + .43, b + .08, 47.75)
-        for s in (a + .32, b - .32): C.box(mortar, s - .32, s + .32, 46.95, 47.75, -.1, .07)
-        C.box(dress, a + .64, b - .64, 46.95, 47.04, -.1, .06); masonry(C, a + .64, m - .585, 47.04, 47.75, back=.43); masonry(C, m + .585, b - .64, 47.04, 47.75, back=.43); rustic(C, a, a + .64, 46.95, 47.75, .07, .43, (.0, .0)); rustic(C, b - .64, b, 46.95, 47.75, .07, .43, (.0, .0))
-        X = k.at(C, m); X.box(dress, -.45, .45, 46.95, 47.09, -.42, .19); X.relief(dress, rect(-.43, 47.09, .43, 47.9).difference(rect(-.31, 47.2, .31, 47.72)), .15, -.42); X.box(sunk, -.31, .31, 47.2, 47.72, -.1, .02); arms(X, 47.225, .47, .09)
-        for e in (-1, 1): a1, b1 = sorted((e * .43, e * .585)); X.box(dress, a1, b1, 46.95, 47.75, -.2, .07); X.box(dress, a1, b1 + .01 * e if e > 0 else b1, 46.95, 47.09, -.2, .1)
-        along(dress, C, m - .5, m + .5, [(-.48, 47.84), (.18, 47.84), (.2, 47.9), (.26, 47.94), (.26, 47.99), (.3, 48.0), (.3, 48.06), (.2, 48.09), (-.48, 48.09)])
-    cope(lo, A1, 47.52)
+    corner(STR, 25.6); site or corner(COPE, 25.6); lengths(25.612, A1, STR); masonry(C, N0, A1, 46.48, 46.67, back=.38, h=.19, size=.85, bond=False); (C.box(mortar, 47.4, 52.9, 46.9, 47.5, -.4, 0), masonry(C, 47.4, 52.95, 46.95, 47.52, back=.43)) if site else masonry(C, N0, A1, 46.95, 47.52, [(a, b, 0, 99) for a, b, _ in hi], back=.43, wrap=(0, None))
+    if not site:
+        lo = 25.612; cope = lambda a, b, z: [along(dress, C, a + (b - a) * i / n + .008, a + (b - a) * (i + 1) / n - .008, [(-.46, z), (.03, z), (.1, z + .06), (.1, z + .11), (.04, z + .16), (-.46, z + .16)]) for n in [max(1, round((b - a) / 1.3))] for i in range(n)]
+        for a, b, m in hi:
+            cope(lo, a, 47.52); lo = b; C.box(mortar, a, b, 47.5, 47.75, -.4, .0); cope(a - .08, m - .43, 47.75); cope(m + .43, b + .08, 47.75)
+            for s in (a + .32, b - .32): C.box(mortar, s - .32, s + .32, 46.95, 47.75, -.1, .07)
+            C.box(dress, a + .64, b - .64, 46.95, 47.04, -.1, .06); masonry(C, a + .64, m - .585, 47.04, 47.75, back=.43); masonry(C, m + .585, b - .64, 47.04, 47.75, back=.43); rustic(C, a, a + .64, 46.95, 47.75, .07, .43, (.0, .0)); rustic(C, b - .64, b, 46.95, 47.75, .07, .43, (.0, .0))
+            X = k.at(C, m); X.box(dress, -.45, .45, 46.95, 47.09, -.42, .19); X.relief(dress, rect(-.43, 47.09, .43, 47.9).difference(rect(-.31, 47.2, .31, 47.72)), .15, -.42); X.box(sunk, -.31, .31, 47.2, 47.72, -.1, .02); arms(X, 47.225, .47, .09)
+            for e in (-1, 1): a1, b1 = sorted((e * .43, e * .585)); X.box(dress, a1, b1, 46.95, 47.75, -.2, .07); X.box(dress, a1, b1 + .01 * e if e > 0 else b1, 46.95, 47.09, -.2, .1)
+            along(dress, C, m - .5, m + .5, [(-.48, 47.84), (.18, 47.84), (.2, 47.9), (.26, 47.94), (.26, 47.99), (.3, 48.0), (.3, 48.06), (.2, 48.09), (-.48, 48.09)])
+        cope(lo, A1, 47.52)
     blues = (blue, k.c('#726f65'), k.c('#858176'))
     for a, b in zip(cb, cb[1:]): masonry(C, a + .43, b - .43, GROUND, 42.84, d=-.03, back=.4, tones=blues, h=.45, size=.95, bond=False)
     for i, a in enumerate(cb):
         X = k.at(C, a); h, e = .37, (.04 if i == len(cb) - 1 else 0); X.box(mortar, -h, h - e, 43.1, 46.24, -.44, .58); X.box(inner, -h - (.18 if i else -.03), h + .18 - 2.4 * e, FLOOR, 46.36, -.53, -.44); X.box(k.c('#625f57'), -h - .06, h + .06 - 2 * e, GROUND, 42.84, -.4, .68); X.box(dress, -h - .06, h + .06 - 2 * e, 42.84, 43.02, -.4, .67)
         Y = X.moved(turn=90); Y.relief(pink, Polygon([(-.05, 46.2), (.63, 46.2), (.63, 46.28), (.09, 46.79), (-.05, 46.79)]), h + .03 - e, -h - .03); rustic(X, -h, h - e, 43.02, 46.2, .58, .05, (.03, .0 if e else .03), -1 if i == 0 else 0, (.06, .46)); rustic(X, -h - .06, h + .06 - 2 * e, GROUND, 42.84, .68, .05, (.02, .01), -1 if i == 0 else 0, (.1, .55), blues, .45)
-    F.block(lead, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.55, TERRACE); F.block(cream, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.35, 46.56)
-    S = F.wall(-4.7, N0, 'S'); q = four(0, 1.05, 45.2, 45.75, 0); S.relief(mortar, rect(-1.77, FLOOR - .1, 1.35, 47.52).difference(q), 0, -.4); S.box(mortar, 1.3, 1.72, GROUND, 47.5, -.3, -.01); fitted(S, -1.77, 1.72, FLOOR - .1, 46.69, q, back=.38, size=.6, returns=(.03, .43)); masonry(S, -1.77, 1.72, GROUND, 42.84, d=.02, back=.38, tones=blues, h=.45, size=.9, bond=False, returns=(None, (.05, .5))); S.relief(dress, four(0, 1.05, 45.2, 45.75, FLOOR).difference(four(0, .85, 45.1, 45.55, 0)), .05, -.45); S.box(mortar, -1.77, 1.35, GROUND, FLOOR - .1, -.4, 0)   # the south end, behind its iron grille
+    site or F.block(lead, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.55, TERRACE); F.block(cream, (BE - .1, -3.3, N0 + .3, A1 - .02), 46.35, 46.56)
+    S = F.wall(-4.7, N0, 'S'); q = four(0, 1.05, 45.2, 45.75, 0); S.relief(mortar, rect(-1.77, FLOOR - .1, 1.35, 46.95 if site else 47.52).difference(q), 0, -.4); S.box(mortar, 1.3, 1.72, GROUND, 46.95 if site else 47.5, -.3, -.01); fitted(S, -1.77, 1.72, FLOOR - .1, 46.69, q, back=.38, size=.6, returns=(.03, .43)); masonry(S, -1.77, 1.72, GROUND, 42.84, d=.02, back=.38, tones=blues, h=.45, size=.9, bond=False, returns=(None, (.05, .5))); S.relief(dress, four(0, 1.05, 45.2, 45.75, FLOOR).difference(four(0, .85, 45.1, 45.55, 0)), .05, -.45); S.box(mortar, -1.77, 1.35, GROUND, FLOOR - .1, -.4, 0)   # the south end, behind its iron grille
     masonry(S, -1.77, 1.75, 46.95, 47.52, back=.38, wrap=(None, 1))
-    for i in range(8): x = -.74 + i * .211; k.at(S, x).box(k.iron, -.015, .015, FLOOR, 45.12 + .4 * (1 - abs(x) / .85), -.24, -.2)
-    for z in (43.1, 43.8, 44.5, 45.1): S.box(k.iron, -.85, .85, z, z + .035, -.25, -.19)
+    if not site:
+        for i in range(8): x = -.74 + i * .211; k.at(S, x).box(k.iron, -.015, .015, FLOOR, 45.12 + .4 * (1 - abs(x) / .85), -.24, -.2)
+        for z in (43.1, 43.8, 44.5, 45.1): S.box(k.iron, -.85, .85, z, z + .035, -.25, -.19)
     for a in cb[1:-1]:                                                                                    # an arch across the walk from every pier to the building's wall
         X = F.wall(-4.9, a, 'S'); X.relief(inner, rect(-1.6, FLOOR, 1.58, 46.4).difference(four(0, 1.12, 45.2, 45.75, 0)), .22, -.22)
         for e in (-1, 1): a1, b1 = sorted((e * 1.14, e * 1.57)); X.box(dress, a1, b1, FLOOR, 43.1, -.26, .26); X.box(dress, a1, b1, 45.1, 45.2, -.25, .25)
     for (x, y), m in zip(ndoor, (35.07, 55.11)):
         window(E, x, 44.0, 45.15, .18, 1); X = k.at(E, y); X.relief(inner, rect(-.55, FLOOR - .05, .55, 45.35).difference(rect(-.43, 42, .43, 45.2)), .05, -.29); X.box(oak, -.43, .43, FLOOR, 45.2, -.29, -.2)
+        if site: continue
         X.box(k.gl, -.33, .33, 44.3, 45.05, -.22, -.17); X = k.at(C, m); X.box(pipe, -.015, .015, 45.75, 46.36, -1.5, -1.47); X.prism(k.p('#ffc870', LIT), [(-.08, -1.57), (.08, -1.57), (.08, -1.4), (-.08, -1.4)], 45.5, 45.75, 1.3)
         [X.box(blues[(i + j) % 3], a + G, b - G, z0 + G, z1 - G, -.3, 1.71) for j, z0, z1 in courses(GROUND, 42.14, .5) for i, (a, b) in enumerate(((-1.96, -.7 + .3 * (j % 2)), (-.7 + .3 * (j % 2), .6 + .3 * (j % 2)), (.6 + .3 * (j % 2), 1.96)))]                                             # the map's ground lies lower than the surveyed path
         for j in range(4): X.box(step, -2.0 + .24 * j, 2.0 - .24 * j, 42.12, 42.3 + .165 * j, -.3, 1.75 - .33 * j)
@@ -353,54 +386,57 @@ def wing(south=A0, name='Behan'):
         for j, z in enumerate(ROWS): window(W, w(a), *z, HW[n], n)
         for z in (45.95, 49.6): vent(W, w(a), z)
     for a in wb:
-        h = .28; X = k.at(W, w(a)); X.box(mortar, -h, h, GROUND, 46.86, -.1, .4); X.box(mortar, -h, h, 46.86, 50.2, -.1, .25); X.box(mortar, -h, h, 50.2, 53.0, -.1, .13); setoff(X, 0, h, 46.84, .4, .25, .5); setoff(X, 0, h, 50.18, .25, .13, .4); X.box(dress, -h - .05, h + .05 - (.06 if a < FIRST else 0), 42.5, 42.95, -.1, .47)
+        h = .28; X = k.at(W, w(a)); X.box(mortar, -h, h, GROUND, 46.86, -.1, .4); X.box(mortar, -h, h, 46.86, 50.2, -.1, .25); X.box(mortar, -h, h, 50.2, cap(X, 0) if site else 53.0, -.1, .13); setoff(X, 0, h, 46.84, .4, .25, .5); setoff(X, 0, h, 50.18, .25, .13, .4); X.box(dress, -h - .05, h + .05 - (.06 if a < FIRST else 0), 42.5, 42.95, -.1, .47)
         turn = 1 if a == wb[0] else -1 if a == WB[-1] else 0
         if turn: u = turn * (h + (.04 if a < FIRST else .0)); [X.box(pink, min(u, u - turn * .35), max(u, u - turn * .35), z0, z1, -.4, .1) for z0, z1 in ((46.84, 47.34), (50.18, 50.57))]
         for z0, z1, d in ((40.95, 46.83, .4), (47.35, 50.17, .25), (50.58, 52.95, .13)): rustic(X, -h, h, z0, z1, d, .05, (.01 if turn < 0 else .03, .05 if turn > 0 and new else .07 if turn > 0 else .03), turn, BRICK if turn > 0 and new else SMOOTH)
     runs = ((A0, FIRST),) * new + ((FIRST, BAYS[0][0]), (BAYS[0][1], BAYS[1][0]), (BAYS[1][1], A1))
     for a, b in runs:
-        W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); a2, b2 = short(a, b); cornice(W, -b2, -a2); stops = [a] + [x for x in wb if a < x < b] + [b]
+        W.box(dress, -b, -a, 42.5, 42.95, -.1, .07); a2, b2 = short(a, b); site or cornice(W, -b2, -a2); stops = [a] + [x for x in wb if a < x < b] + [b]
         for p, q in zip(stops, stops[1:]):
-            if q - p > .5: W.box(dress, -q + .2, -p - .2, 50.38, 50.53, -.1, .09); along(dress, W, -q + .2, -p - .2, ROLL)
-        gutter(pipe if a < FIRST else green, W, -b, -a)
+            if q - p > .5: W.box(dress, -q + .2, -p - .2, 50.38, 50.53, -.1, .09); site or along(dress, W, -q + .2, -p - .2, ROLL)
+        site or gutter(pipe if a < FIRST else green, W, -b, -a)
     if new: downpipe(k.c('#8b8d85'), W, -24.46, GROUND)
     for a0, a1 in BAYS:                                                                                  # each stair bay
         c, h, B, R = (a0 + a1) / 2, (a1 - a0) / 2, -21.1, -18.55; X = F.wall(B, c, 'W')
-        F.block(mortar, (B + .02, R, a0, a1), GROUND, 54.3); F.block(wall, (R - .1, BW - .1, a0 + .58, a1 - .58), GROUND, 53.84)
-        k.gabled(slate, (B + .3, -13.6, a0 + .3, a1 - .3), 54.25, 57.3, 'b', 0); F.block(green, (B + .4, -14.1, c - .09, c + .09), 57.22, 57.34)
-        GB = Polygon([(-h, 54.0), (h, 54.0), (2.6, 54.3), (0, 57.4), (-2.6, 54.3)]); slit = rect(-.11, 54.75, .11, 55.82); X.relief(mortar, GB.difference(slit), 0, -.42); X.box(k.dark, -.11, .11, 54.75, 55.82, -.4, -.2)
-        for j in range(6): X.box(dress, -.11, .11, 54.83 + .17 * j, 54.89 + .17 * j, -.22, -.03)
-        X.box(dress, -.13, .13, 54.5, 54.75, -.1, .05)
-        rake = [(-3.46, 54.08), (-3.46, 54.3), (-3.2, 54.36), (-3.2, 54.5), (-2.92, 54.52), (0, 57.85)]; X.relief(dress, Polygon(rake + [(-x, z) for x, z in rake[-2::-1]] + [(2.68, 54.08), (0, 57.28), (-2.68, 54.08)]), .1, -.5)
+        F.block(mortar, (B + .02, R, a0, a1), GROUND, 51.135 if site else 54.3); F.block(wall, (R - .1, BW - .1, a0 + .58, a1 - .58), GROUND, HIGH)
+        if not site:
+            k.gabled(slate, (B + .3, -13.6, a0 + .3, a1 - .3), 54.25, 57.3, 'b', 0); F.block(green, (B + .4, -14.1, c - .09, c + .09), 57.22, 57.34)
+            GB = Polygon([(-h, 54.0), (h, 54.0), (2.6, 54.3), (0, 57.4), (-2.6, 54.3)]); slit = rect(-.11, 54.75, .11, 55.82); X.relief(mortar, GB.difference(slit), 0, -.42); X.box(k.dark, -.11, .11, 54.75, 55.82, -.4, -.2)
+            for j in range(6): X.box(dress, -.11, .11, 54.83 + .17 * j, 54.89 + .17 * j, -.22, -.03)
+            X.box(dress, -.13, .13, 54.5, 54.75, -.1, .05)
+            rake = [(-3.46, 54.08), (-3.46, 54.3), (-3.2, 54.36), (-3.2, 54.5), (-2.92, 54.52), (0, 57.85)]; X.relief(dress, Polygon(rake + [(-x, z) for x, z in rake[-2::-1]] + [(2.68, 54.08), (0, 57.28), (-2.68, 54.08)]), .1, -.5)
         for side, a in (('S', a0), ('N', a1)):
-            e = -1 if side == 'S' else 1; Y = F.wall((B + R) / 2, a, side); l = (R - B) / 2; Y.box(wall, -l + .02, l, 54.2, 54.42, -.4, 0); Y.box(dress, -l + .1, l + .05, 54.38, 54.52, -.46, .08); masonry(Y, -l, l, 40.95, 54.36, back=.3, wrap=(0, 2) if side == 'S' else (2, 0)); Y.box(dress, -l - .05, l + .05, 42.5, 42.95, -.1, .06)
+            e = -1 if side == 'S' else 1; Y = F.wall((B + R) / 2, a, side); l = (R - B) / 2; site or (Y.box(wall, -l + .02, l, 54.2, 54.42, -.4, 0), Y.box(dress, -l + .1, l + .05, 54.38, 54.52, -.46, .08)); masonry(Y, -l, l, 40.95, 54.36, back=.3, wrap=(0, 2) if side == 'S' else (2, 0)); Y.box(dress, -l - .05, l + .05, 42.5, 42.95, -.1, .06)
             # behind it a set-back return, under the eaves, with the stair's windows
             V = F.wall((R + BW) / 2, a - e * .28, side); l = (BW - R) / 2; hs = [hole(0, *z, .6, .13) for z in ROWS]; skin(mortar, V, -l, l, GROUND, 53.84, hs); masonry(V, -l, l, 40.95, 52.95, hs)
-            for z in ROWS: window(V, 0, *z, .6, 2, .13); V.box(dress, -l, l, z[0] - .2, z[0] - .02, -.1, .075); V.box(dress, -l, l, z[1] + .02, z[1] + .15, -.1, .065)
-            cornice(V, -l, l); gutter(green, V, -l, l); V.box(dress, -l, l, 42.5, 42.95, -.1, .07)
-            s = F.wall((R - 13.2) / 2, a - e * .28, side); z0 = 53.9; along(slate, V, -l - .1, l + .2, [(.36, z0), (.36, z0 + .07), (-.5, z0 + .77), (-.5, z0)])
-            # the copper valley up to the main ridge's slope
-            p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
-            r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
+            for z in ROWS[:2] if site else ROWS: window(V, 0, *z, .6, 2, .13); V.box(dress, -l, l, z[0] - .2, z[0] - .02, -.1, .075); V.box(dress, -l, l, z[1] + .02, z[1] + .15, -.1, .065)
+            site or (cornice(V, -l, l), gutter(green, V, -l, l)); V.box(dress, -l, l, 42.5, 42.95, -.1, .07)
+            if not site:
+                s = F.wall((R - 13.2) / 2, a - e * .28, side); z0 = 53.9; along(slate, V, -l - .1, l + .2, [(.36, z0), (.36, z0 + .07), (-.5, z0 + .77), (-.5, z0)])
+                # the copper valley up to the main ridge's slope
+                p, q = np.array([-17.28, a + e * .05 - e * .0, 53.95]), np.array([-14.16, c, 57.34]); t = np.array([0, .13 * e, 0]); s0 = np.array([.13, 0, 0]); up = np.array([0, 0, .07])
+                r = [x - s0 * 1 for x in (p, q)] + [x + s0 * 1 for x in (q, p)]; loft(green, [[k.P(*(v - up)) for v in r], [k.P(*(v + up)) for v in r]])
         masonry(X, -h, h, 40.95, 54.08, [(-2.24, 2.24, 0, 53.1)], wrap=(1, 1)); X.box(dress, -h - .05, h + .05, 42.5, 42.95, -.1, .06)
         masonry(X, -2.6, 2.6, 54.08, 57.1, [(-.13, .13, 54.5, 55.82)], inside=lambda z: (57.4 - z) * 2.6 / 3.1)
         # its canted oriel, through all three storeys
         def ring(g, c=c): n = .75 / .96; s = math.hypot(.75, .96); y = g * (s - .75) / .96; return [(B + .1, c + 2.2 + g * s / .75 + .1 / n), (-21.85 - g, c + 1.24 + y), (-21.85 - g, c - 1.24 - y), (B + .1, c - 2.2 - g * s / .75 - .1 / n)]
-        F.plan(wall, ring(-.28), GROUND, 52.5); O = F.wall(-21.85, c, 'W')
+        F.plan(wall, ring(-.28), GROUND, 50.8 if site else 52.5); O = F.wall(-21.85, c, 'W')
         fac = [(O, 1.24, .71, 3, .2)] + [(F.wall(-21.475, c + e * 1.72, 270 + e * 38), .61, .23, 1, .2) for e in (-1, 1)]; oz = ((44.3, 45.3), (48.2, 49.1), (51.2, 52.1))
         LONG, SHORT = (.16, .32), (.165, .165)
         for e in (-1, 1):
             P0, dF, nF = np.array([-21.85, c + e * 1.24]), np.array([0., -e]), np.array([-1., 0.]); dC = np.array([.75, e * .96]); dC /= np.hypot(*dC); nC = np.array([-dC[1] * e, dC[0] * e]); m = (nF + nC) / (1 + nF @ nC)
-            for j, a, b in courses(40.95, 52.5):
+            for j, a, b in courses(40.95, 50.8 if site else 52.5):
                 t1, t2, g = LONG[j % 2] - G, SHORT[0] - G, random.Random('%d %.1f %d' % (j, c, e)); o = g.choice((.025, .035, .045)); F.plan(g.choice(stone), [tuple(v) for v in (P0 + t1 * dF + o * nF, P0 + o * m, P0 + t2 * dC + o * nC)], a + G, b - G)
         for V, l, hw, n, f in fac:
             hs = [hole(0, *z, hw, f) for z in oz]; skin(mortar, V, -l, l, GROUND, 52.52, hs, .27); masonry(V, -l, l, 40.95, 52.5, hs + [(-.43, .43, 46.5, 47.38)] * (n == 3), back=.5, returns=(LONG, LONG) if n == 3 else (None, SHORT) if V is fac[1][0] else (SHORT, None))
-            for z in oz: window(V, 0, *z, hw, n, f, hood=True)
+            for z in oz[:2] if site else oz: window(V, 0, *z, hw, n, f, hood=True)
             for z in (45.95, 49.6): vent(V, 0, z)
         O.relief(dress, rect(-.43, 46.5, .43, 47.38).difference(rect(-.305, 46.6, .305, 47.28)), .07, -.1); O.box(sunk, -.305, .305, 46.6, 47.28, -.1, -.04); arms(O, 46.66, .55, .03, False)
         for z0, z1, g in ((42.5, 42.95, .06), (50.27, 50.42, .1)): F.plan(dress, ring(g), z0, z1)
-        rim = lambda g, z: [k.P(b, a, z) for b, a in ring(g)][::-1]
-        loft(dress, [rim(.03, 52.5), rim(.17, 52.62), rim(.17, 52.84), rim(.09, 52.86), rim(.09, 53.06)]); F.extrude(dress, Polygon(ring(.12)).difference(Polygon(ring(-.22)).buffer(0)), 53.06, 53.18)
+        if not site:
+            rim = lambda g, z: [k.P(b, a, z) for b, a in ring(g)][::-1]
+            loft(dress, [rim(.03, 52.5), rim(.17, 52.62), rim(.17, 52.84), rim(.09, 52.86), rim(.09, 53.06)]); F.extrude(dress, Polygon(ring(.12)).difference(Polygon(ring(-.22)).buffer(0)), 53.06, 53.18)
 
     # ---- the ends: coursed stone without buttresses, the north one blank but for its gable's window
     for side, a in (('S', south - .03 * (not new)), ('N', A1)):
@@ -411,12 +447,21 @@ def wing(south=A0, name='Behan'):
         else:
             tones = (ends, ends, k.c('#a59273'), k.c('#968264')); east = (None, SMOOTH) if side == 'S' else (SMOOTH, None)                                       # below the terrace there is no pier at the east corner
             masonry(X, l, r, 40.95, 46.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=tuple(None if q else SMOOTH for q in east)); masonry(X, l, r, 46.84, 53.84, tones=tones, proud=(.016,), size=1.3, bond=False, returns=(SMOOTH, SMOOTH))                   # big smooth blocks
-            masonry(X, l, r, 53.84, 59.5, gh, tones=tones, proud=(.016,), h=.5, size=1.3, inside=under, bond=False)
-        sl = (RIDGE - EAVE) / 5.56; top = lambda x: RIDGE - .06 - abs(x) * sl; att = rect(-.24, 57.4, .24, 58.75)
-        X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.35, 57.28, .35, 58.86)), 0, -.3); X.relief(dress if rough else ends, rect(-.35, 57.28, .35, 58.86).difference(att), .05 if rough else .02, -.29); X.box(k.gl, -.24, .24, 57.4, 58.75, -.29, -.15)
-        for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(k.c('#b8a48c'), min(x, x - s * .55), max(x, x - s * .55), 52.98, 53.76, -.1, .07)
-        if rough: X.box(dress, l, r, 42.5, 42.95, -.1, .06)
-        v = [(x, top(x) + .1) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
+            site or masonry(X, l, r, 53.84, 59.5, gh, tones=tones, proud=(.016,), h=.5, size=1.3, inside=under, bond=False)
+        if not site:
+            sl = (RIDGE - EAVE) / 5.56; top = lambda x: RIDGE - .06 - abs(x) * sl; att = rect(-.24, 57.4, .24, 58.75)
+            X.relief(ends, Polygon([(l, 53.84), (r, 53.84), (r, top(r)), (0, top(0)), (l, top(l))]).difference(rect(-.35, 57.28, .35, 58.86)), 0, -.3); X.relief(dress if rough else ends, rect(-.35, 57.28, .35, 58.86).difference(att), .05 if rough else .02, -.29); X.box(k.gl, -.24, .24, 57.4, 58.75, -.29, -.15)
+            for x in (l, r) if rough else (): s = 1 if x > 0 else -1; X.box(k.c('#b8a48c'), min(x, x - s * .55), max(x, x - s * .55), 52.98, 53.76, -.1, .07)
+            if rough: X.box(dress, l, r, 42.5, 42.95, -.1, .06)
+            v = [(x, top(x) + .1) for x in (BW - BR - OUT - .02, 0, BE - BR + OUT + .02)]; v = v if side == 'S' else [(-x, z) for x, z in v[::-1]]; X.relief(edge, Polygon(v + [(x, z - .2) for x, z in v[::-1]]), .09, -.1)
+
+    if not new:
+        X = F.wall(BR, 24.12, 'S'); rise = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56                          # the two flues' breasts up the first south end, to the slates' edge
+        for x0, x1 in ((-9.72 - BR, -8.32 - BR), (-14.93 - BR, -13.5 - BR)): 
+            X.relief(k.c('#7c6c55'), Polygon([(x0 + .015, GROUND), (x1 - .015, GROUND), (x1 - .015, 52.1 if site else rise(x1)), (x0 + .015, 52.1 if site else rise(x0))]), -.015, -.5); top = min(rise(x0), rise(x1))
+            rustic(X, x0, x1, 40.95, top - .3, -.03, .5, (.01, .01), 0, (.5, .5), (ends, ends, k.c('#a59273'), k.c('#968264')))
+            fitted(X, x0, x1, top - .3, max(rise(x0), rise(x1)), Polygon([(x0 - .2, rise(x0) + (rise(x0) - rise(x1)) / (x1 - x0) * .2), (x1 + .2, rise(x1) - (rise(x0) - rise(x1)) / (x1 - x0) * .2), (x1 + .2, 70), (x0 - .2, 70)]), d=-.03, back=.45, tones=(ends, k.c('#a59273')))
+    if site: building_site(k, face); return k.out(name)
 
     # ---- the roof, its added end in darker slates, and six chimneys no two pairs alike
     R0 = F.wall(BR, 0, 'E'); he, hw = BE + OUT - BR, BR - BW + OUT; slates = [(-hw, EAVE), (0, RIDGE), (he, EAVE), (he - .2, EAVE), (0, RIDGE - .24), (-hw + .2, EAVE)]
@@ -436,15 +481,47 @@ def wing(south=A0, name='Behan'):
         for y, side in ((lq[2], 'S'), (lq[3], 'N')):
             if side not in sides: continue
             X = F.wall(0, y, side); g = 1 if side == 'S' else -1; i = b0 if face > 0 else b1; zi = RIDGE - abs(i - BR) * slope; X.relief(green, Polygon([(g * f, zf - .2), (g * i, zi - .2), (g * i, zi + .12), (g * f, zf + .12)]), .05, -.05)
-    first = ('S', 'N') if new else ('N',); chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28, sides=first); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=True, sides=('S',))
+    first = ('S', 'N') if new else ('N',); chimney(-9.72, -8.6, 24.43, 25.31, 1, (.2, .2), .28, sides=first); chimney(-9.72, -8.6, 44.42, 45.4, 1, (.17, .17), .28); chimney(-9.6, -8.55, 64.02, 64.82, 1, (.2, .2), .3, sooty=soot_, sides=('S',))
     chimney(-14.68, -13.5, 24.37, 25.34, -1, (.2, .2), .25, sides=first); chimney(-14.68, -13.45, 44.2, 45.42, -1, (.13, .13), .25); chimney(-14.68, -13.5, 63.9, 64.82, -1, (.05, .2), .25, sides=('S',))
-    if new: X = F.wall(BR, A1, 'N'); vz = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56; fitted(X, -3.32, -2.22, 55.8, 58.45, Polygon([(-3.6, 50), (-2, 50), (-2, vz(-2)), (-3.6, vz(-3.6))]), d=.23, back=.33)        # a flue added later behind the dark stack
-    for b, z in ((-8.02, 59.1), (-7.64, 59.7)) if new else ():                                          # and two steel ones up the north wall
+    if flues: X = F.wall(BR, A1, 'N'); vz = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56; fitted(X, -3.32, -2.22, 55.8, 58.45, Polygon([(-3.6, 50), (-2, 50), (-2, vz(-2)), (-3.6, vz(-3.6))]), d=.23, back=.33)        # a flue added later behind the dark stack
+    for b, z in ((-8.02, 59.1), (-7.64, 59.7)) if flues else ():                                          # and two steel ones up the north wall
         steel = k.c('#b4b8ba'); k.turned(steel, b, 65.33, [(.13, GROUND), (.13, z - .12), (.16, z - .1), (.16, z)], 8); F.block(k.iron, (b - .04, b + .04, 65.0, 65.3), 55.9, 55.96)
-    if not new:
-        X = F.wall(BR, 24.12, 'S'); rise = lambda x: RIDGE - .1 - abs(x) * (RIDGE - EAVE) / 5.56                          # the two flues' breasts up the first south end, to the slates' edge
-        for x0, x1 in ((-9.72 - BR, -8.32 - BR), (-14.93 - BR, -13.5 - BR)): 
-            X.relief(k.c('#7c6c55'), Polygon([(x0 + .015, GROUND), (x1 - .015, GROUND), (x1 - .015, rise(x1)), (x0 + .015, rise(x0))]), -.015, -.5); top = min(rise(x0), rise(x1))
-            rustic(X, x0, x1, 40.95, top - .3, -.03, .5, (.01, .01), 0, (.5, .5), (ends, ends, k.c('#a59273'), k.c('#968264')))
-            fitted(X, x0, x1, top - .3, max(rise(x0), rise(x1)), Polygon([(x0 - .2, rise(x0) + (rise(x0) - rise(x1)) / (x1 - x0) * .2), (x1 + .2, rise(x1) - (rise(x0) - rise(x1)) / (x1 - x0) * .2), (x1 + .2, 70), (x0 - .2, 70)]), d=-.03, back=.45, tones=(ends, k.c('#a59273')))
     return k.out(name)
+
+
+def building_site(k, face):
+    """What stood on and about the walls in 1934: the derrick with its cabin, and its builders' name along the jib, scaffold poles, a boarded hoist over the southern
+    entrance bay, and the timber gantry in front."""
+    F = k.F; wood, grey, board, iron = k.c('#a08c6c'), k.c('#7f725c'), k.c('#97866a'), k.iron
+    def beam(m, p, q, w, h=None):
+        """A squared timber from p to q, each (b, a, z)."""
+        p, q = np.array(p, float), np.array(q, float); h = h or w; t = (q - p) / np.linalg.norm(q - p); s = np.cross(t, [0, 0, 1.]); s = s / np.linalg.norm(s) if np.linalg.norm(s) > 1e-3 else np.array([1., 0, 0]); u = np.cross(s, t)
+        loft(m, [[k.P(*(c + s * x * w / 2 + u * y * h / 2)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for c in (p, q)])
+    M, TOPM = (-11.7, 42.98), 59.1
+    beam(wood, (*M, 50), (*M, TOPM), .26); beam(wood, (-8.3, 37.65, 52.2), (M[0] + .1, M[1] - .1, TOPM - .1), .26); beam(wood, (-15.2, 46.7, 51.3), (M[0] - .1, M[1] + .1, TOPM - .1), .22)
+    for a in (36.4, 38.9, 45.6, 47.8): beam(grey, (-15.6, a, 51.25), (-7.1, a, 52.2 if a < 46 else 51.25), .25)
+    J0, J1 = np.array([-11.5, 43.4, 52.75]), np.array([-11.5, 52.2, 59.8]); beam(wood, J0, J1, .22, .34)                     # the jib, lowered over the north bays
+    for f in (.53, .83): c = J0 + (J1 - J0) * f; F.block(iron, (c[0] - .2, c[0] + .2, c[1] - .14, c[1] + .14), c[2] - .28, c[2] + .28)
+    glyph = {'S': '01110 10000 01110 00001 01110', 'W': '10001 10001 10101 11011 10001', 'A': '01110 10001 11111 10001 10001', 'N': '10001 11001 10101 10011 10001', 'O': '01110 10001 10001 10001 01110', 'B': '11110 10001 11110 10001 11110',
+             'R': '11110 10001 11110 10010 10001', 'U': '10001 10001 10001 10001 01110', 'I': '00100 00100 00100 00100 00100', 'L': '10000 10000 10000 10000 11111', 'D': '11110 10001 10001 10001 11110', 'E': '11111 10000 11110 10000 11111', '.': '00000 00000 00000 00000 00100', ' ': '00000 ' * 5}
+    t = (J1 - J0) / np.linalg.norm(J1 - J0); up = np.array([0, -t[2], t[1]]); ink, c = k.c('#57492f'), .046; words = (('SWANSON', .33), ('BROS.', .585), ('BUILDERS', .76))
+    for word, at in words:                                                                          # as it reads in the photograph
+        o = J0 + (J1 - J0) * at + np.array([.115, 0, 0])
+        for i, ch in enumerate(word):
+            for row, bits in enumerate(glyph[ch].split()):
+                x = 0
+                while x < 5:
+                    if bits[x] == '0': x += 1; continue
+                    n = len(bits[x:]) - len(bits[x:].lstrip('1')); q = [o + t * ((i * 6 + u) * c) + up * ((2.5 - row - v) * c) for u, v in ((x, 1), (x + n, 1), (x + n, 0), (x, 0))]; e = [k.P(*v) for v in q] + [k.P(*(sum(q) / 4 - np.array([.1, 0, 0])))]
+                    ink.add(np.array(e), [0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4]); x += n
+    F.block(board, (-12.9, -11.1, 41.1, 42.35), 52.75, 54.6); F.block(grey, (-12.9, -11.1, 42.35, 43.5), 53.1, 54.7); F.plan(iron, [(-13.05, 41.0), (-10.95, 41.0), (-10.95, 43.6), (-13.05, 43.6)], 54.7, 54.78); F.block(grey, (-13.4, -10.4, 40.2, 45.6), 52.45, 52.62)
+    for a in (40.4, 45.4): beam(grey, (-13.2, a, 50), (-13.2, a, 52.5), .2); beam(grey, (-10.6, a, 50), (-10.6, a, 52.5), .2)
+    for a, z in ((26.8, 54.5), (31.9, 53.4), (33.7, 54.1), (37.3, 53.2), (39.2, 53.1), (41.9, 53.4), (45.9, 53.2), (48.3, 53.3)): beam(wood, (-16.3, a, 50), (-16.3, a, z), .09)
+    for z in (51.45, 51.75): beam(wood, (-16.3, 25.2, z), (-16.3, 50, z - .05), .09)
+    for a in (33.15, 37.0): beam(wood, (-7.2, a, 50), (-7.2, a, 53.36), .12); beam(wood, (-8.3, a, 50), (-8.3, a, 53.36), .12)
+    beam(wood, (-7.2, 33.1, 53.26), (-7.2, 37.05, 53.26), .1); F.block(board, (-7.3, -7.22, 33.7, 37.0), 51.7, 52.76)                                 # the hoist's boards
+    for a0, a1, z0, z1 in ((52.1, 53.2, 52.6, 53.25), (55.2, 56.5, 52.6, 53.2)): F.wall(-9.6, 0, 'E').relief(k.c('#a98f60'), Polygon([(a0, 50), (a1, 50), (a1, z1), (a0, z0)]), 0, -.35)     # cross walls with raking tops
+    for a0, a1, posts in ((24.3, 38.3, (24.5, 31.0, 36.6)), (54.4, 65.5, (54.6, 57.4, 65.2))):
+        beam(grey, (-1.5, a0, 48.1), (-1.5, a1, 48.1), .28)
+        for a in posts: beam(grey, (-1.5, a, 40.9), (-1.5, a, 48.0), .2)
+        for a in posts[:-1]: beam(wood, (-1.5, a + 2.6, 48.0), (-1.5, a + .2, 44.6), .16); beam(wood, (-1.5, a + 2.9, 48.0), (-1.5, a + 5.3 if a + 5.3 < a1 else a1, 44.6), .16)
