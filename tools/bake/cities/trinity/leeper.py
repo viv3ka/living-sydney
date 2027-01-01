@@ -443,7 +443,7 @@ def lodge(year, name):
 
     # the great stack: it climbs the whole front, draws in over sloped offsets, and ends in four flues under one cap, two with pots
     c = 1.22; X = W.moved(u=-c); shape = Polygon([(-1.39, G), (1.39, G), (1.39, 49.89), (1.18, 50.83), (1.18, 54.93), (-1.18, 54.93), (-1.18, 50.83), (-1.39, 49.89)])
-    g = shape.buffer(-.03, join_style='mitre'); X.relief(body, g, .32, -.53); mortar(X, g, .36); X.box(blue, -1.47, 1.47, G, 43.35, 0, .48)
+    g = shape.buffer(-.03, join_style='mitre'); [X.relief(body, Polygon([(-p, lo), (p, lo), (q, hi), (-q, hi)]), .32, -.53) for p, lo, q, hi in ((1.36, G + .03, 1.36, 49.89), (1.36, 49.89, 1.15, 50.83), (1.15, 50.83, 1.15, 54.9))]; mortar(X, g, .36); X.box(blue, -1.47, 1.47, G, 43.35, 0, .48)
     Y = X.moved(d=.4); n = 35; h = (54.93 - 43.43) / n; ends = []
     for i in range(n):                                                   # dressed stones at its corners, long and short, cut to its offsets
         for e in (-1, 1):
