@@ -54,14 +54,20 @@ L0, R0 = -3.2, 2.8                                                  # the folded
 SLOT, JAMB = .06, 2.30                                              # the open half of it
 SILL, HEAD, HALF = (42.08, 44.74, 47.40, 50.05), 1.61, .565         # the windows
 FLOORS = (41.25, 43.88, 46.55, 49.20)
+STAGE = -25.25                                                      # the end wall of the first stage of 1962
 GROUND = 39.6                                                       # the walls' feet: the map's ground is as low as 40.0 at the south-west corner
 
 
-def cowan():
-    k = Kit(); F = k.F
+def cowan(): return building().out('Cowan')
+
+
+def building(year=2027):
+    """The building as it stood in a year, in a Kit: its first stage alone before 1965 (which ends at STAGE, the north jamb of the south stair to come), and its first windows before
+    2015. cowan_past.py draws from this, so that whatever has survived is the same geometry."""
+    k = Kit(); F = k.F; whole, now = year >= 1965, year >= 2015; ridges, s0 = RIDGES if whole else RIDGES[:1], S0 + .35 if whole else STAGE - .4      # s0: where the roof stops
     brick, pale, frame, sill, slate = k.c('#886c55'), k.c('#c3b9a8'), k.c('#22272f'), k.c('#a39a8c'), k.c('#665d57')
     black, cream, metal, steel, pipe = k.c('#2b2f33'), k.c('#c4b591'), k.c('#94979a'), k.c('#dcdedd'), k.c('#50534f')
-    cope, blind = k.c('#8b7962'), k.c('#75889c')
+    cope, blind, white = k.c('#8b7962'), k.c('#75889c'), k.c('#c9cac5')
     door, hall, soffit, tread = k.p('#a9abad', PAINT), k.p('#7d6547', PAINT), k.p('#b9a67c', PAINT), k.c('#a9a69c')
     concrete, lamp = k.c('#8d8a84'), k.p('#ffe2a8', LIT)
 
@@ -76,9 +82,9 @@ def cowan():
         a1 = N0 if s > 0 else -S0; q = [(E0, a1 - 1.1), (TIP, a1 - .36), (TIP, a1), (W0 - .66, a1), (W0 - .66, a1 - .36), (W0, a1 - 1.1)]; return Polygon([(b, s * a) for b, a in q])
 
     # ---- the body: a core, with a skin of brick before it that the windows are cut through
-    core = rect(W0 + .14, S0 + .14, E0 - .14, N0 - .14)
-    for s in (1, -1): core = core.union(splay(s).intersection(rect(-40, S0 + .14, 0, N0 - .14)))
-    for r in RIDGES:
+    core = rect(W0 + .14, (S0 if whole else STAGE) + .14, E0 - .14, N0 - .14)
+    for s in (1, -1)[:1 + whole]: core = core.union(splay(s).intersection(rect(-40, S0 + .14, 0, N0 - .14)))
+    for r in ridges:
         core = core.union(Polygon([(E0 - .3, r + L0), (E0, r + L0), (FOLD, r + .03), (E0, r + R0), (E0 - .3, r + R0)])).union(rect(BACK, r - 3.1, W0 + .3, r + 3.1))
         t = .36; void = Polygon([(-22, r - 2.75), (front(-2.75) - t, r - 2.75), (front(0) - t, r + SLOT), (-17, r + SLOT), (-17, r + JAMB), (-22, r + JAMB)]); core = core.difference(void)
     F.extrude(brick, core.simplify(.001), GROUND, 51.72)
@@ -89,34 +95,44 @@ def cowan():
         for z in SILL:
             for a0, a1 in zip(piers[::2], piers[1::2]):
                 if a1 - a0 > .02: W.box(brick, a0, a1, z, z + HEAD, -.2, 0)
-        k.row(W, cols, column if rooms else lambda X: column(X, frame))
+        k.row(W, cols, (column if now else old) if rooms else lambda X: column(X, frame))
         for i, u in enumerate(cols if rooms else ()):                                                           # blinds: down in some rooms, half down in others, at no one's choosing
             for j, z in enumerate(SILL):
                 h = (i * 41 + j * 67 + round(abs(W.O[0])) * 13 + len(cols) * 29) % 100; lo = z + .15 if h < 40 else z + .8 if h < 58 else None
-                if lo: k.at(W, u).box(blind, -HALF + .09, HALF - .09, lo, z + HEAD - .09, -.15, -.06)
+                if lo and not now: k.at(W, u).box(white, -HALF + .08 if h < 40 else .04, HALF - .08, z + .1, z + HEAD - .1, -.17, -.07)     # before then, white curtains
+                elif lo: k.at(W, u).box(blind, -HALF + .09, HALF - .09, lo, z + HEAD - .09, -.15, -.06)
     def column(X, sill=sill):
         for z in SILL:
             o = rect(-HALF, z, HALF, z + HEAD); X.relief(frame, o.difference(rect(-HALF + .1, z + .17, HALF - .1, z + HEAD - .1)), -.03, -.2); X.box(k.gl, -HALF + .08, HALF - .08, z + .15, z + HEAD - .08, -.2, -.09); X.box(sill, -HALF, HALF, z - .05, z + .02, -.1, .05)
+    def old(X):
+        """The first windows: white frames, two sashes with an upright between them, set deeper in the brick."""
+        for z in SILL:
+            o = rect(-HALF, z, HALF, z + HEAD); X.relief(white, o.difference(rect(-HALF + .07, z + .08, HALF - .07, z + HEAD - .07)), -.03, -.2); X.box(white, -.04, .04, z + .07, z + HEAD - .06, -.2, -.04)
+            X.box(k.gl, -HALF + .06, HALF - .06, z + .07, z + HEAD - .06, -.2, -.105); X.box(cope, -HALF, HALF, z - .06, z + .02, -.1, .04)
     n, s_ = RIDGES
     north, south, middle = [n + 3.82 + 2.32 * i for i in range(4)], [s_ - 3.84 - 2.33 * i for i in range(4)], [-9.95 - 1.973 * i for i in range(8)]
     runs = ((n + R0, N0 - 1.1, north), (s_ + R0, n + L0, middle), (S0 + 1.1, s_ + L0, south)); pipes = [(north[1] + north[2]) / 2, middle[1] - .9865, middle[5] - .9865, (south[1] + south[2]) / 2]
     east, west = F.wall(E0, 0, 'E'), F.wall(W0, 0, 'W')
+    if not whole: runs, pipes = (runs[0], (STAGE, n + L0, middle)), pipes[:3]
     for a0, a1, cols in runs: skin(east, a0, a1, cols)
-    for a0, a1, cols in ((n + 3.1, N0 - 1.1, north), (s_ + 3.1, n - 3.1, middle), (S0 + 1.1, s_ - 3.1, south)): skin(west, -a1, -a0, [-a for a in cols])
-    skin(F.wall(0, N0, 'N'), -TIP, -W0 + .66, [21.15], False); skin(F.wall(0, S0, 'S'), W0 - .66, TIP, [-23.15], False)
-    for z0, z1 in zip([*(z + HEAD for z in SILL[:-1])], SILL[1:]): F.wall(-23.15, S0, 'S').box(frame, -HALF, HALF, z0 - .02, z1 + .02, -.1, .03)   # at the south end the corridor's windows and the panels between them make one dark strip
+    for a0, a1, cols in ((n + 3.1, N0 - 1.1, north), (s_ + 3.1 if whole else STAGE, n - 3.1, middle), (S0 + 1.1, s_ - 3.1, south))[:2 + whole]: skin(west, -a1, -a0, [-a for a in cols])
+    skin(F.wall(0, N0, 'N'), -TIP, -W0 + .66, [21.15], False)
+    if not whole: F.wall(0, STAGE, 'S').box(brick, W0, E0, GROUND, 51.74, -.2, 0)
+    else: skin(F.wall(0, S0, 'S'), W0 - .66, TIP, [-23.15], False)
+    for z0, z1 in () if not whole else zip([*(z + HEAD for z in SILL[:-1])], SILL[1:]): F.wall(-23.15, S0, 'S').box(frame, -HALF, HALF, z0 - .02, z1 + .02, -.1, .03)   # at the south end the corridor's windows and the panels between them make one dark strip
 
     # ---- the flat roof, its eaves and its gutters
-    for s, z in ((1, 52.15), (-1, 52.05)):                                                     # the ends stand over it as parapets
+    for s, z in ((1, 52.15), (-1, 52.05))[:1 + whole]:                                                     # the ends stand over it as parapets
         q = splay(s).intersection(rect(-40, N0 - .36, 0, 9) if s > 0 else rect(-40, -60, 0, S0 + .36)); F.extrude(brick, q, 51.7, z - .07); F.extrude(cope, q.buffer(.035, join_style='mitre'), z - .07, z)
     fall = lambda b, a: 52.02 - .037 * abs(b + 23.1)
-    inner = lambda b, d: [q for r in RIDGES[::-1] for q in ((b, r - 3.2), (b + d, r - 3.2), (b + d, r + 3.2), (b, r + 3.2))]   # the sheets stop short where a gable crosses them
-    slab(metal, [(-23.1, N0 - .35), (-23.1, S0 + .35), (-18.0, S0 + .35)] + inner(-18.0, -1.0) + [(-18.0, N0 - .35)], fall, .1); slab(metal, [(-23.1, N0 - .35), (-23.1, S0 + .35), (-28.2, S0 + .35)] + inner(-28.2, 1.0) + [(-28.2, N0 - .35)], fall, .1)
-    for b, a0 in ((-25.2, S0 + .35), (-24.1, n + 2.8)): slab(pipe, [(b - .04, a0), (b + .04, a0), (b + .04, N0 - .35), (b - .04, N0 - .35)], lambda b, a: fall(b, a) + .05, .1)   # its joints
-    for a0, a1 in ((n + 3.2, N0 - .35), (s_ + 3.2, n - 3.2), (S0 + .35, s_ - 3.2)):
+    inner = lambda b, d: [q for r in ridges[::-1] for q in ((b, r - 3.2), (b + d, r - 3.2), (b + d, r + 3.2), (b, r + 3.2))]   # the sheets stop short where a gable crosses them
+    slab(metal, [(-23.1, N0 - .35), (-23.1, s0), (-18.0, s0)] + inner(-18.0, -1.0) + [(-18.0, N0 - .35)], fall, .1); slab(metal, [(-23.1, N0 - .35), (-23.1, s0), (-28.2, s0)] + inner(-28.2, 1.0) + [(-28.2, N0 - .35)], fall, .1)
+    for b, a0 in ((-25.2, s0), (-24.1, n + 2.8)): slab(pipe, [(b - .04, a0), (b + .04, a0), (b + .04, N0 - .35), (b - .04, N0 - .35)], lambda b, a: fall(b, a) + .05, .1)   # its joints
+    for a0, a1 in ((n + 3.2, N0 - .35), (s_ + 3.2 if whole else s0, n - 3.2), (S0 + .35, s_ - 3.2))[:2 + whole]:
         F.block(black, (-18.08, -17.94, a0, a1), EAVE - .15, EAVE); F.block(cream, (E0 - .1, -18.02, a0, a1), 51.68, 51.78)
-    for a0, a1 in ((n + 3.6, N0 - .35), (s_ + 3.6, n - 3.6), (S0 + .35, s_ - 3.6)):
+    for a0, a1 in ((n + 3.6, N0 - .35), (s_ + 3.6 if whole else s0, n - 3.6), (S0 + .35, s_ - 3.6))[:2 + whole]:
         F.block(black, (-28.28, -28.14, a0, a1), EAVE - .15, EAVE); F.block(cream, (-28.2, W0 + .1, a0, a1), 51.68, 51.78)
+    if not whole: F.block(black, (-28.28, -17.94, s0 - .1, s0 + .02), EAVE - .15, EAVE); F.block(cream, (-28.2, -18.02, s0, STAGE + .1), 51.6, 51.78)   # the first stage's roof turned down over its end wall
     for W, e in ((east, 1), (west, -1)):                                                       # downpipes, each swinging back under the eaves to the wall
         def drop(X):
             X.box(pipe, -.065, .065, GROUND, 51.2, .03, .16)
@@ -124,9 +140,12 @@ def cowan():
         k.row(W, [e * a for a in pipes], drop)
 
     # ---- the two stairs
-    for r in RIDGES: stair(k, r, slab, front, dict(brick=brick, pale=pale, slate=slate, black=black, cream=cream, door=door, hall=hall, soffit=soffit, tread=tread, concrete=concrete, lamp=lamp, frame=frame))
+    for r in ridges: stair(k, r, slab, front, dict(brick=brick, pale=pale, slate=slate, black=black, cream=cream, door=door, hall=hall, soffit=soffit, tread=tread, concrete=concrete, lamp=lamp, frame=frame))
 
     # ---- what stands on the roof
+    for a in (N0 - 1.12, S0 + 1.12)[:1 + whole]: F.block(pale, (E0 - .05, E0 + .035, a - .02, a + .02), GROUND, 51.7)        # a conduit beside each splay
+    for q in ridges: k.turned(black, -26.0, q - .45, [(.05, 55.0), (.05, 55.95), (.08, 55.96), (.08, 56.05)], 6)   # a vent through each roof
+    if not now: k.turned(steel, -18.62, -16.94, [(.04, 51.8), (.04, 55), (.02, 57.8)], 6); return k             # a thin mast, before the flagpole's platform
     a0, a1, b0, b1, z0, z1 = -19.1, -13.26, -20.3, -18.4, 51.85, 53.0                          # the flagpole's platform, at the lawn front's edge
     for z in (z1, 52.45): F.block(steel, (b1 - .03, b1 + .03, a0, a1), z - .05, z); [F.block(steel, (b0, b1, a - .03, a + .03), z - .06, z - .01) for a in (a0, a1)]
     for i in range(8): a = a0 + .03 + (a1 - a0 - .06) * i / 7; F.block(steel, (b1 - .03, b1 + .03, a - .03, a + .03), z0, z1 - .02)
@@ -136,19 +155,17 @@ def cowan():
     b, a = -18.62, -16.94; k.turned(steel, b, a, [(.07, 51.8), (.06, 54.5), (.035, 56.5), (.07, 56.51), (.07, 56.6)], 6)
     for x, y in ((-.9, 0), (.1, .75), (.1, -.75)): steel.beam(k.P(b + x, a + y, 51.9), k.P(b, a, 52.85), UP, .05, .05)
     grey = k.c('#8f9596')
-    for q in RIDGES: k.turned(black, -26.0, q - .45, [(.05, 55.0), (.05, 55.95), (.08, 55.96), (.08, 56.05)], 6)   # a vent through each roof
     for i in range(4): F.block(grey, (-20.25, -19.9, -12.31 + .345 * i, -12.01 + .345 * i), 51.95, 52.8)     # by the north stair
     for i in range(4): F.block(steel, (-24.1, -23.4, 1.3 + 1.0 * i, 1.95 + 1.0 * i), 51.95, 52.5)            # and at the north end
     F.block(grey, (-23.85, -23.0, -3.75, -2.9), 51.9, 52.75); F.block(steel, (-24.15, -23.8, -4.25, -3.9), 53.0, 53.55); F.block(steel, (-26.0, -25.6, -4.5, -4.1), 53.1, 53.7)   # a hatch and two cowls on the slates
     steel.beam(k.P(-24.1, -3.8, 52.98), k.P(-25.6, -4.1, 53.34), UP, .07, .07)
     for a in (-23.6, -10.3): F.block(black, (-18.75, -18.45, a - .2, a + .2), 51.9, 52.3)                     # floodlights, for the lawn
 
-    for a in (N0 - 1.12, S0 + 1.12): F.block(pale, (E0 - .05, E0 + .035, a - .02, a + .02), GROUND, 51.7)        # a conduit beside each splay
     # ---- at the foot of the lawn front
     W = F.wall(front(-1.6), n - 1.6, 90 + math.degrees(math.atan((FOLD - E0) / (.03 - L0)))); W.box(k.c('#8b837b'), -1.45, -.2, 40.2, 42.5, -.1, .42); W.box(black, -.84, -.81, 41.0, 42.42, .3, .44)
     F.block(black, (-17.2, -17.12, -15.2, -14.1), 41.85, 42.03)
     for a in (-15.1, -14.2): F.block(black, (-17.19, -17.13, a - .03, a + .03), 40.2, 41.9)
-    return k.out('Cowan')
+    return k
 
 
 def stair(k, r, slab, front, c):
