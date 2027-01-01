@@ -19,7 +19,7 @@ Left out: interiors, the works of 1954-55, 2012 and 2023-25, fences, sheds and c
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 from cities.trinity.kit import Kit
-from cities.trinity.hall_parts import face, ashlar, blocks, solid, core, coping, cambered, pointed, rounded, REVEAL
+from cities.trinity.hall_parts import face, ashlar, blocks, solid, core, coping, cambered, pointed, rounded, hewn, worn, REVEAL
 from cities.trinity.hall_farran import south, west, link, clerestory, brown, OLDER, roof, under, OLD, DRESSED, B0, A0, A1, RIDGE, TOPZ, G
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens, pots
 from cities.trinity.hall_sharwood import sharwood
@@ -45,7 +45,7 @@ def spike(k, m, b, a, z, h): k.turned(m, b, a, [(.05, z - .3), (.05, z), (.1, z 
 
 def timber(k):
     """The hall of 1880: boarded and painted, shingled, a brick chimney up its north side and a porch with two crossing gables beside Bishops'."""
-    F = k.F; paint, edge, trim, shingle, brick, stone = k.c('#b3a383'), k.c('#9c8d70'), k.c('#857658'), k.c('#77726a'), k.c('#7f584b'), k.c('#c9b894'); up = EAVE - .15
+    F = k.F; paint, edge, trim, shingle, brick, stone = k.c('#b3a383'), k.c('#9c8d70'), k.c('#857658'), k.c('#77726a'), k.c('#7f584b'), worn(k, '#c9b894'); up = EAVE - .15
     core(k, paint, (W1, E1, S1, N1), G, up, (MID, TOP1 - .3), 'b', .2); pair = lambda u, s: [cambered(u, 44.2, 46.2, .68, .34)]
     for side, a, e, at in (('N', N1, -1, (77.14, 73.47)), ('S', S1, 1, (69.45, 73.25))):
         W = F.wall(0, a, side); wall = rect(min(e * W1, e * E1), G, max(e * W1, e * E1), up); ops = [cambered(e * b, 44.2, 46.25, .68, .36) for b in at]
@@ -90,15 +90,15 @@ def porch(k, paint, edge, trim, shingle):
 
 def back(k, boarded=True):
     """Behind the hall from about 1891 to 1954: the Warden's kitchen, gabled along a and tied into Leeper's north wall, and the verandah between it and the hall."""
-    F = k.F; stone, pale, slate, brick, band, paint, edge = k.c('#9a8a70'), k.c('#c2b79e'), k.c('#665c55'), k.c('#7f584b'), k.c('#c9b894'), k.c('#b3a383'), k.c('#9c8d70'); tin = k.c('#77706a')
+    F = k.F; stone, pale, slate, brick, band, paint, edge = k.c('#9a8a70'), k.c('#c2b79e'), k.c('#665c55'), k.c('#7f584b'), worn(k, '#c9b894'), k.c('#b3a383'), k.c('#9c8d70'); tin = k.c('#77706a')
     core(k, pale, (82.6, 87.6, 24.15, 33.3), G, 47.1, None, 'a', 0); core(k, slate, (82.6, 87.6, 24.15, 31.2), 47.05, 47.1, (84.9, 49.5), 'a', .06); F.block(stone, (81.3, 85.5, 33.3, 41.55), G, 46.3)
     for s, b in ((-1, 82.35), (1, 87.85)): solid(k, slate, [(84.9, 24.15, 49.75), (84.9, 31.3, 49.75), (b, 33.5, 47.1), (b, 24.15, 47.1)][::s], .16)
     solid(k, slate, [(84.9, 31.3, 49.75), (87.85, 33.5, 47.1), (82.35, 33.5, 47.1)], .16); F.block(slate, (83.3, 86.5, 24.2, 31.5), 47.0, 48.2); k.gabled(slate, (81.3, 85.5, 33.3, 41.55), 46.3, 47.9, 'a', .2)
     E = F.wall(87.6, 0, 'E')
     for a in (26.5, 30.8): E.box(k.gl, a - .5, a + .5, 44.3, 46.1, -.1, .05); E.box(band, a - .62, a + .62, 44.16, 44.3, -.05, .12); E.box(k.iron, a - .5, a + .5, 45.17, 45.23, 0, .1)
-    q = (84.45, 85.35, 29.55, 30.45); F.block(brick, q, 48.5, 51.9); F.block(band, q, 50.15, 50.35, .05); F.block(band, q, 51.85, 52.02, .1); F.block(k.c('#8f8877'), q, 52.02, 52.18, .17); F.frustum(band, (84.5, 85.3, 29.6, 30.4), (84.7, 85.1, 29.8, 30.2), 52.17, 52.45)
+    q = (84.45, 85.35, 29.55, 30.45); F.block(brick, q, 48.5, 51.9); F.block(band, q, 50.15, 50.35, .05); F.block(band, q, 51.85, 52.02, .1); F.block(worn(k, '#8f8877'), q, 52.02, 52.18, .17); F.frustum(band, (84.5, 85.3, 29.6, 30.4), (84.7, 85.1, 29.8, 30.2), 52.17, 52.45)
     for a in (29.72, 30.0, 30.28): pots(k, k.c('#a07a5e'), 84.9, a, 52.35, 1.4)
-    q = (82.55, 83.45, 37.2, 38.1); F.block(brick, q, 47.0, 52.3); F.block(band, q, 50.9, 51.0, .05); F.block(band, q, 52.15, 52.35, .1); F.block(k.c('#8f8877'), q, 52.35, 52.45, .17); F.frustum(band, (82.5, 83.5, 37.15, 38.15), (82.75, 83.25, 37.4, 37.9), 52.44, 52.7); pots(k, k.c('#a07a5e'), 83.0, 37.65, 52.65, 1.05)
+    q = (82.55, 83.45, 37.2, 38.1); F.block(brick, q, 47.0, 52.3); F.block(band, q, 50.9, 51.0, .05); F.block(band, q, 52.15, 52.35, .1); F.block(worn(k, '#8f8877'), q, 52.35, 52.45, .17); F.frustum(band, (82.5, 83.5, 37.15, 38.15), (82.75, 83.25, 37.4, 37.9), 52.44, 52.7); pots(k, k.c('#a07a5e'), 83.0, 37.65, 52.65, 1.05)
     # the verandah, under one slope; boarded where it shows between the hall and Leeper
     solid(k, tin, [(82.6, 24.15, 47.15), (82.6, 33.3, 47.15), (79.2, 33.3, 46.1), (79.2, 24.15, 46.1)], .1); solid(k, tin, [(81.35, 33.3, 46.75), (81.35, 41.5, 46.75), (79.2, 41.5, 46.1), (79.2, 33.3, 46.1)], .1)
     k.row(F.wall(81.25, 41.45, 'N'), [0.05, 1.95], lambda X: X.box(edge, -.06, .06, G, 46.2, -.06, .06))
@@ -118,7 +118,7 @@ def ridge(k, b0, b1): k.F.block(k.c('#a4a6a5'), (b0, b1, RIDGE - .12, RIDGE + .1
 def north_1926(k, b1, shown=True):
     """The north wall: windows that answer the south side's, with buttresses between them, and a door by the kitchens. The photograph shows three windows and two buttresses; those nearest Bishops' stand in
     its shadow and are supplied from the pattern."""
-    F = k.F; old, dress, rough = k.c(OLD), k.c(DRESSED), k.c('#93805f'); N = F.wall(0, A1, 'N'); at = (-73.0, -69.25, -65.5, -61.75) if shown else (); top = under(A1) - .02
+    F = k.F; old, dress, rough = k.c(OLD), worn(k, DRESSED), hewn(k, '#93805f'); N = F.wall(0, A1, 'N'); at = (-73.0, -69.25, -65.5, -61.75) if shown else (); top = under(A1) - .02
     face(N, rect(-b1, G, -B0, top), old, [rounded(u + x, 44.45, 46.38, .25) for u in at for x in (-.66, 0, .66)] + ([rect(-76.42, G, -75.58, 45.6)] if shown else []), [(dress, rect(u - 1.1, 44.2, u + 1.1, 46.9)) for u in at] + ([(dress, rect(-76.62, G, -75.38, 45.85))] if shown else []))
     if shown: ashlar(N, brown(k), rect(-b1, G, -B0, top).difference(unary_union([rect(u - 1.1, 44.2, u + 1.1, 46.9) for u in at] + [rect(-76.62, G, -75.38, 45.85)])), **OLDER, seed=22)
     for u in at: N.box(k.gl, u - .93, u + .93, 44.43, 46.4, -.26, -.2); N.box(dress, u - 1.0, u + 1.0, 44.32, 44.44, -.1, .1)
@@ -130,7 +130,7 @@ def north_1926(k, b1, shown=True):
 
 def east_1926(k, b1):
     """Nobody is known to have photographed it: a plain stone gable with boards along its slopes."""
-    E = k.F.wall(b1, 0, 'E'); blocks(E, k.c(OLD), Polygon([(A0, G), (A1, G), (A1, under(A1)), (RIDGE, under(RIDGE)), (A0, under(A0))]), 0, -REVEAL); coping(E, RIDGE, 7.0, 7.0, roof(26.67) - .2, TOPZ - .2, roof(40.67) - .2, k.c('#c8bfa8'), .2, .39, .24, 0)
+    E = k.F.wall(b1, 0, 'E'); blocks(E, hewn(k, OLD), Polygon([(A0, G), (A1, G), (A1, under(A1)), (RIDGE, under(RIDGE)), (A0, under(A0))]), 0, -REVEAL); coping(E, RIDGE, 7.0, 7.0, roof(26.67) - .2, TOPZ - .2, roof(40.67) - .2, k.c('#c8bfa8'), .2, .39, .24, 0)
 
 
 # ---- 1955: lengthened to b 86
@@ -186,7 +186,7 @@ def rooms_2012(k):
 # ---- the states
 def _north_end(k):
     """The lower kitchens' north end before the two-storey house was built against it. Not recorded: drawn as the south end is."""
-    N = k.F.wall(0, 56.28, 'N'); brick, pale = k.c('#6f4d42'), k.c('#c9b894'); blocks(N, brick, Polygon([(-86.0, G), (-75.95, G), (-75.95, 47.15), (-78.6, 50.45), (-81.0, 47.9), (-83.3, 50.45), (-86.0, 46.9)]), .05, -.3)
+    N = k.F.wall(0, 56.28, 'N'); brick, pale = k.c('#6f4d42'), worn(k, '#c9b894'); blocks(N, brick, Polygon([(-86.0, G), (-75.95, G), (-75.95, 47.15), (-78.6, 50.45), (-81.0, 47.9), (-83.3, 50.45), (-86.0, 46.9)]), .05, -.3)
     for c, x0, z0, x1, z1 in ((-78.6, -75.8, 47.15, -80.95, 47.95), (-83.3, -81.05, 47.95, -86.15, 46.95)):
         for x, z in ((x0, z0), (x1, z1)): N.relief(pale, Polygon([(x, z - .05), (c, 50.5), (c, 51.12), (x, z + .5)]), .12, -.3)
 

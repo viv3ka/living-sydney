@@ -2,7 +2,7 @@
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 from cities.trinity.kit import LEAD
-from cities.trinity.hall_parts import face, ashlar, solid, core, rounded, cambered
+from cities.trinity.hall_parts import face, ashlar, solid, core, rounded, cambered, hewn, worn
 
 OLD, DRESSED = '#a08c6c', '#c4af87'                                                                # the stone of 1926 and its dressings
 B0, B1, A0, A1, RIDGE, TOPZ, PITCH, NEW, G = 60.35, 94.2, 26.85, 40.4, 33.67, 51.45, .64, 86.1, 42.2      # the walls; the ridge, its level and the roof's slope; where 2025 begins
@@ -12,8 +12,8 @@ under = lambda a: roof(a) - .16
 
 NEWER = dict(z0=43.45, h=.1576, lengths=(.4, .6, .8))                                                # the courses of 2025, measured on the north-east corner and on the gable
 OLDER = dict(z0=42.42, h=.24, lengths=(.3, .45, .6))                                                 # and of 1926, off the photograph of the north side before 1954
-def pale(k): return [(k.c('#c8bda3'), .56), (k.c('#cec4aa'), .22), (k.c('#c1b69b'), .15), (k.c('#c9b68c'), .07)]
-def brown(k): return [(k.c(OLD), .5), (k.c('#ab9877'), .22), (k.c('#948061'), .2), (k.c('#a98f62'), .08)]
+def pale(k): return [(hewn(k, '#c8bda3'), .56), (hewn(k, '#cec4aa'), .22), (hewn(k, '#c1b69b'), .15), (hewn(k, '#c9b68c'), .07)]
+def brown(k): return [(hewn(k, OLD), .5), (hewn(k, '#ab9877'), .22), (hewn(k, '#948061'), .2), (hewn(k, '#a98f62'), .08)]
 
 
 SOUTH = (62.4, 66.15, 69.9, 73.65)                                                                   # its windows, evenly 3.75 m apart
@@ -26,12 +26,12 @@ def buttress(k, W, u, z=(44.4, 44.95, 45.8, 46.4), out=(.78, .46), half=.29):
         cuts = [lo] + [OLDER['z0'] + OLDER['h'] * i for i in range(20) if lo + .09 < OLDER['z0'] + OLDER['h'] * i < hi - .09] + [hi]
         for a, b in zip(cuts, cuts[1:]): n += 1; X.box(paints[(n * 5 + int(u)) % 3], -half, half, a, b, -.1, d)
     Y = X.moved(turn=90)
-    for d0, d1, lo, hi in ((out[1] - .02, out[0] + .05, z[0], z[1]), (-.02, out[1] + .05, z[2], z[3])): Y.relief(k.c(OLD), Polygon([(d0, lo - .004), (d1, lo - .004), (d1, lo + .06), (d0, hi)]), half + .03, -half - .03)
+    for d0, d1, lo, hi in ((out[1] - .02, out[0] + .05, z[0], z[1]), (-.02, out[1] + .05, z[2], z[3])): Y.relief(worn(k, OLD), Polygon([(d0, lo - .004), (d1, lo - .004), (d1, lo + .06), (d0, hi)]), half + .03, -half - .03)
 
 
 def south(k, b1):
     """The south wall of 1926 as far east as b1: four windows of three round-headed lights, the tracery sunk in a square frame whose jamb stones run long and short, and a buttress between each two."""
-    F = k.F; old, dress = k.c(OLD), k.c(DRESSED); S = F.wall(0, A0, 'S'); top = under(A0) - .02; inner = [rect(b - .95, 44.46, b + .95, 46.37) for b in SOUTH]
+    F = k.F; old, dress = k.c(OLD), worn(k, DRESSED); S = F.wall(0, A0, 'S'); top = under(A0) - .02; inner = [rect(b - .95, 44.46, b + .95, 46.37) for b in SOUTH]
     jambs = ((44.46, 44.62, 1.14), (44.62, 44.98, 1.38), (44.98, 45.28, 1.14), (45.28, 45.64, 1.38), (45.64, 45.98, 1.14), (45.98, 46.37, 1.38))
     frames = [[rect(b - 1.2, 46.37, b + 1.2, 46.63), rect(b - 1.14, 44.3, b + 1.14, 44.46)] + [rect(min(b + s * .95, b + s * x), lo, max(b + s * .95, b + s * x), hi) for s in (-1, 1) for lo, hi, x in jambs] for b in SOUTH]; piers = [(a + b) / 2 for a, b in zip(SOUTH, SOUTH[1:])]
     face(S, rect(B0, G, b1, top), old, inner, [(dress, q) for f in frames for q in f])
@@ -46,7 +46,7 @@ def south(k, b1):
 def link(k, b1=87.2, glazed=False):
     """The low flat-roofed way through to Leeper. Its west end is a wall of the hall's stone, flush with Leeper's front or nearly, with a glazed doorway under a low pointed arch of dressed stone. Its east
     end was glass to b 87.8 before 2023 (glazed); since then pale stone stands there, and how the link ends behind Leeper is not seen."""
-    F = k.F; old, dress, steel, zinc = k.c(OLD), k.c(DRESSED), k.c('#3f4348'), k.c('#5b5f64'); W = F.wall(76.12, 0, 'W'); u = -25.8; door, arch = cambered(u, G, 45.72, .54, .3), cambered(u, G, 46.0, .82, .42); wall = rect(-26.8, G, -24.1, 46.72)
+    F = k.F; old, dress, steel, zinc = k.c(OLD), worn(k, DRESSED), k.c('#3f4348'), k.c('#5b5f64'); W = F.wall(76.12, 0, 'W'); u = -25.8; door, arch = cambered(u, G, 45.72, .54, .3), cambered(u, G, 46.0, .82, .42); wall = rect(-26.8, G, -24.1, 46.72)
     face(W, wall, old, [door], [(dress, arch)]); ashlar(W, brown(k), wall.difference(arch), **OLDER, seed=24); W.box(k.gl, u - .56, u + .56, G, 45.74, -.3, -.24)
     W.box(steel, u - .54, u + .54, 45.2, 45.28, -.28, -.18); [W.box(steel, v - .03, v + .03, G, 45.2, -.28, -.18) for v in (u - .5, u - .24, u + .5)]; W.box(k.c('#55595d'), -24.66, -24.5, 45.42, 45.58, 0, .12)
     F.block(zinc, (76.47, b1, 24.3, 26.7), G, 46.51); F.block(zinc, (76.05, b1 + .25, 24.12, 26.84), 46.5, 46.74); F.block(k.c('#6d7175'), (76.6, b1 - .3, 24.4, 26.25), 46.73, 46.9)
@@ -55,7 +55,7 @@ def link(k, b1=87.2, glazed=False):
 
 def west(k):
     """The west wall of 1926, a strip of it beside Bishops', with a pointed door, in the south wall's courses."""
-    F = k.F; old, dress = k.c(OLD), k.c(DRESSED); w = F.wall(B0, 0, 'W'); wall = Polygon([(-A1, G), (-A0, G), (-A0, under(A0)), (-RIDGE, under(RIDGE)), (-A1, under(A1))]); arch = cambered(-28.6, G + .9, 45.86, .68, .46)
+    F = k.F; old, dress = k.c(OLD), worn(k, DRESSED); w = F.wall(B0, 0, 'W'); wall = Polygon([(-A1, G), (-A0, G), (-A0, under(A0)), (-RIDGE, under(RIDGE)), (-A1, under(A1))]); arch = cambered(-28.6, G + .9, 45.86, .68, .46)
     face(w, wall, old, [cambered(-28.6, G + .9, 45.6, .45, .4)], [(dress, arch)]); w.box(k.c('#8d8a7c'), -29.07, -28.13, G, 45.62, -.3, -.24)
     ashlar(w, brown(k), unary_union([wall, rect(-A0 - .1, G, -A0 + .04, under(A0) - .03)]).intersection(rect(-30.15, G, -A0 + .04, 60)).difference(unary_union([arch, rect(-29.28, G, -27.92, G + .95)])).buffer(0), **OLDER, seed=23, back=-.12)
 

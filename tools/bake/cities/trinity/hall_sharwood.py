@@ -2,13 +2,13 @@
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 from cities.trinity.kit import BLUESTONE
-from cities.trinity.hall_parts import face, solid, sash, core, coping, cambered, over, disc
+from cities.trinity.hall_parts import face, solid, sash, core, coping, cambered, over, disc, worn
 
 Q = (69.35, 76.55, 82.1, 92.87); MID, RIDGE, SLOPE, G = 72.95, 52.5, .98, 42.6
 
 
 def sharwood(k, cabinet=True):
-    F = k.F; brick, soft, pale, grey, slate, black = k.c('#7c5346'), k.c('#8a5345'), k.c('#c6b28a'), k.c('#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = k.c('#b8ad95')
+    F = k.F; brick, soft, pale, grey, slate, black = k.c('#7c5346'), k.c('#8a5345'), worn(k, '#c6b28a'), worn(k, '#8b8778'), k.c('#6c594f'), k.c('#26282c'); blue = k.c(BLUESTONE); door = k.p('#23283a', 17); grey2 = worn(k, '#b8ad95')
     b0, b1, a0, a1 = Q; h = (b1 - b0) / 2; eave = RIDGE - SLOPE * h; core(k, brick, Q, G, 48.6, (MID, RIDGE - .3)); F.block(blue, Q, G, 43.68, .09)
     def pent(x, top, lo=G): return Polygon([(-x, lo), (x, lo), (x, top - SLOPE * x), (0, top), (-x, top - SLOPE * x)])
     def quoined(u, w0, w1, x, out, rise, course=.36):
@@ -40,7 +40,7 @@ def sharwood(k, cabinet=True):
     S = F.wall(MID, a0, 'S'); slits = [Polygon([(s * 2.34, 50.35), (s * 2.0, 50.35), (s * 2.0, 50.72)]) for s in (-1, 1)] + [Polygon([(s * 1.12, 51.55), (s * .78, 51.55), (s * .78, 51.92)]) for s in (-1, 1)]; eye = unary_union([disc(0, 51.5, .36, 16), rect(-.5, 51.38, .5, 51.62), rect(-.12, 51.0, .12, 52.0)]).simplify(.003)
     face(S, pent(h, RIDGE + .12), brick, [disc(0, 51.5, .17, 12)], [(pale, eye), (pale, Polygon([(-.3, RIDGE + .12 - .3), (.3, RIDGE + .12 - .3), (0, RIDGE + .12)]))] + [(pale, q) for q in slits] + [(grey2, rect(min(s * 3.02, s * h), 48.45, max(s * 3.02, s * h), 48.85)) for s in (-1, 1)])
     S.box(k.iron, -.19, .19, 51.31, 51.69, -.3, -.2); coping(S, 0, h - .1, h - .1, eave + .18, RIDGE + .1, eave + .18, k.c('#57594f'), .2, .1, -.5)
-    for s in (-1, 1): K = S.moved(u=s * h); g = lambda pts: Polygon([(s * x, z) for x, z in pts]); K.relief(grey2, g([(-.2, 48.4), (.02, 48.34), (.12, 48.44), (.17, 48.66), (.17, 49.6), (-.2, 49.6)]), .04, -.46); K.relief(k.c('#77765c'), g([(-.34, 49.58), (.21, 49.58), (.21, 49.72), (-.1, 49.86), (-.34, 49.86)]), .1, -.5)
+    for s in (-1, 1): K = S.moved(u=s * h); g = lambda pts: Polygon([(s * x, z) for x, z in pts]); K.relief(grey2, g([(-.2, 48.4), (.02, 48.34), (.12, 48.44), (.17, 48.66), (.17, 49.6), (-.2, 49.6)]), .04, -.46); K.relief(worn(k, '#77765c'), g([(-.34, 49.58), (.21, 49.58), (.21, 49.72), (-.1, 49.86), (-.34, 49.86)]), .1, -.5)
     k.row(S, [-3.34, 3.34], lambda X: leg(k, X, brick, grey, .18))
     P = S.moved(u=.06, d=.34); wall = Polygon([(-1.55, G), (1.55, G), (1.55, 46.45), (0, 47.95), (-1.55, 46.45)]); opening = cambered(.1, G, 46.47, .72, .48); ring = [cambered(.1, 45.9, 46.82, 1.03, .74)] + [rect(.1 - 1.03 - d, 43.5 + .48 * i - .002, .1 + 1.03 + d, 43.98 + .48 * i + .002) for i, d in enumerate((.3, 0, .28, 0, .26))]
     jamb = unary_union(ring).intersection(wall).simplify(.004); corner = [rect(min(s * 1.14, s * 1.55), z0, max(s * 1.14, s * 1.55), z1) for s in (-1, 1) for z0, z1 in ((45.75, 46.4), (45.3, 45.6))]; lug = unary_union([disc(.1, 47.26, .41, 16), rect(-.38, 47.17, .58, 47.35)]).simplify(.003)

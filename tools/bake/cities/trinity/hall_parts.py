@@ -6,10 +6,18 @@ each in a hole of its own shape: nothing lies on anything else, so nothing flick
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
+from cities import painted
 from cities.melbourne_cathedral import pointed
 from cities.sydney_landmarks import wind_outward
 
 REVEAL = .34
+
+
+def _stone(k, h, paint, soft=.32):
+    """A colour softened as Kit.c softens it, in one of the app's stone paints, or in plain paint where the checkout has none."""
+    q = painted.rgb(h); g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * soft) for v in q), getattr(painted, paint, painted.DARK))
+def hewn(k, h): return _stone(k, h, 'ROUGH')                                                          # a face left as it was split
+def worn(k, h): return _stone(k, h, 'DRESSED')                                                        # a dressed face, weathered
 
 
 def cambered(u, w0, w1, x, rise=.24, bow=.08):
