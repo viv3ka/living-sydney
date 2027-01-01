@@ -163,6 +163,8 @@ def room(old=False):
     X = F.wall((D0 + D1) / 2, A1 - .1, 'N'); hw = (D1 - D0) / 2
     if old:                                                                                    # open to the court: a dark doorway in a timber frame
         X.box(k.dark, -hw, hw, SILL, top, -.26, -.2); X.box(joinery, -hw, hw, 45.86, top, -.15, .05); [X.box(joinery, *sorted((e * hw, e * (hw - .09))), SILL - .02, top, -.15, .05) for e in (-1, 1)]
+        for e in (-1, 1):                                                                      # its two boarded leaves, folded back against the wall
+            u0, u1 = sorted((e * (hw + .03), e * (hw + .8))); X.box(joinery, u0, u1, SILL + .02, 45.84, .2, .235); [X.box(joinery, u0, u1, w, w + .11, .22, .26) for w in (SILL + .14, 44.75, 45.62)]
     else:
         X.box(k.gl, -hw + .06, hw - .06, SILL, LINTEL - .05, -.12, .0)
         for e in (-1, 1): X.box(black, *sorted((e * hw, e * (hw - .145))), SILL - .02, LINTEL, -.15, .07); X.box(mortar, *sorted((e * hw, e * (hw + .03))), SILL, 45.85, .0, .115)

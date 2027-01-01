@@ -7,7 +7,9 @@ It rests on two photographs of 1928-1929 in Trinity College Collections on Flick
 - The roof, which is the first of two: eleven flat, straight, thick-edged courses a side, with a plain roll along the ridge and up each verge. They are shingles or
   flat tiles; no photograph tells which.
 - The east opening's two leaves folded out, the room open behind a cream post, and a blind rolled up over it. The leaves' angles are read to about 10 degrees.
-- The north side, dark and open to the court in the picture of about 1936, is drawn as a plain doorway where the doors are now; roses hide its shape there.
+- The north side stood open to the court. In the picture of about 1936, its camera solved from Leeper's gables and this roof to about 0.2 m, the dark opening is today's
+  doorway, and a plain leaf 0.8 m wide, half of it, is folded back against the wall to the west. Its fellow to the east is hidden by roses and supposed; that both are
+  boarded is a guess from the leaf's even tone.
 - Cream bargeboards, window frames and gutters of a middle tone, a timber rail along the piers, and boxes of flowers under the windows and along the garden wall.
 
 Estimated: every colour, from sepia; the west end of the garden wall, hidden by shrubs and drawn as now. Left out: climbing plants, and the court's posts and netting.
