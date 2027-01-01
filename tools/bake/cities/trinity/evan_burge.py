@@ -3,11 +3,14 @@ Buzzard Lecture Theatre and teaching rooms below. Split-face concrete block unde
 college's cloisters, and one sheet of glass under the vault's arch to the north. Kosloff Architecture refitted the library in 2026 and closed the upper
 verandah. Its two earlier states are in evan_burge_past.py, cut from the same `building(year)`. The bridge of 2016 to the Gateway Building is in gateway.py.
 
-The blocks are split-faced, so they ask for the rough-stone paint: Bickle's review says so, and the photograph of 2008 shows the broken faces and the uneven
-edge of the verandah's corner. The sides of its piers are smooth.
+The blocks are split-faced: Bickle's review says so, and the photograph of 2008 shows the broken faces and the uneven edge of the verandah's corner. The walls are
+flat panels in the average of their blocks' colours, in the block paint, which draws the blocks; the sides of the openings are smooth, as the piers' are in 2008.
 
-The building is set out on its block, 400 x 200 mm with the joint, and the model on the same: every opening falls on half blocks and whole courses counted
-down from 49.9. The verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall.
+The building is set out on its block, 400 x 200 mm with the joint, and every opening falls on half blocks and whole courses counted down from 49.9. The
+verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall. The paint counts its courses from 0 m AHD, which puts
+them half a course, 0.1 m, from the real ones on every wall: a course is cut in half at each sill and head (43.3 and 49.1 in the verandah, 47.5 and 49.1 on the
+oval's front) and at the coping. Its upright joints hang on the map, not on the openings. The corner's bond, each wall's courses beginning by turns with a whole
+block and a half, is left to the paint.
 
 Each face, with what it rests on (b east, a north of the lawn's middle, metres; z m AHD)
   Vault: an arc of radius 8.86 about b 106.88, z 44.31, from a -38.6 to -75.4. Fitted to the point cloud, whose points lie within 0.05 m of it.
@@ -38,9 +41,9 @@ Sources
 
 Estimated: the glass now in the verandah's upper openings (no photograph found shows it from outside), and that the steel balustrades went with it; the sills of
 the east's lower windows, which a hedge hides; the low opening at that side's south end; how the south's openings are divided; the plant on the south roof, of which
-only the platform, rails and heights are seen; which blocks are greyer or browner.
+only the platform, rails and heights are seen.
 Left out: the open-treaded stair at the verandah's north end, of which 2008 shows only the edges of some treads; the round lamps beside that opening; the timber deck and ramp
-made south of the building in 2026, for want of any picture.
+made south of the building in 2026, for want of any picture; a course of half-length blocks over the opening in the north end, in the photograph of 2008, which the paint does not draw.
 """
 import math
 import numpy as np
@@ -49,13 +52,11 @@ from cities import painted
 from cities.painted import GLASS, DARK
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 64000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 53.95, (95.7, 114.7, -80.2, -38.0), 10000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B, Z, R, INNER = 106.88, 44.31, 8.86, 8.1                            # the vault: a true arc, its centre and radius as surveyed; and the north window's own, under it
 NORTH, SOUTH = -38.55, -79.55                                        # the ends of the blockwork, 102 and a half blocks apart
 WEST, BACK, EAST = 96.42, 99.95, 114.12                              # the verandah's front, the wall behind it, and the oval's front
-STEP = 1 / 64                                                        # the map's grid, metres
-LONG, HIGH = .4, .2                                                  # a block with its joint. Every opening falls on half blocks and whole courses, counted down from TOPS
 TOPS, EASTTOP, FLOOR, LOW = 49.9, 49.7, 46.5, 41.3
 BAY, FIRST, WIDE, BAYS = 5.0, 1.6, 3.4, 7                            # the verandah, measured from the north corner: seven openings, then six metres of wall
 
@@ -67,58 +68,22 @@ def arc(r, b0, b1, n=24):
 
 def building(year):
     k = Kit(); F = k.F; c = k.c
-    def stone(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * .2) for v in q), getattr(painted, 'ROUGH', DARK))
-    mortar = c('#aca087', .2); blocks = [stone(h) for h in ('#bcae8f', '#c0b294', '#b8aa8a', '#b5aa92', '#c2b494', '#b7a683')]; smooth = c('#b3a78e', .2)
+    skin = .04; smooth = c('#b3a78e', .2); split = k.p(tuple(round(v + (173.6 - v) * .2) for v in (187, 173, 142)), getattr(painted, 'SPLITBLOCK', DARK))          # the blocks' colour, softened as Kit.c does
     white, grey, metal, cheek, cap = c('#eeece6'), c('#a6a8a2'), c('#c3c6c3'), c('#9b9ea0'), c('#5d6165')
     steel, render, slate, paving, rail, red, gl, frost = c('#3f464d'), c('#d2cdc0'), c('#9d9a90'), c('#8d8a83'), c('#d5d7d6'), c('#8e2a1e'), k.gl, k.p('#4d5961', GLASS)
-    flip = lambda q: Polygon([(-b, z) for b, z in q]); chance = np.random.default_rng(1996)
+    flip = lambda q: Polygon([(-b, z) for b, z in q])
 
-    def backing(W, u0, u1, w0, w1, holes, back, front=-.045):
-        """The wall behind the blocks' faces: upright boxes from opening to opening, so that it holds together at middle distance."""
-        us = sorted({u0, u1, *(u for h in holes for u in h[:2])})
+    def wall(W, u0, u1, w0, top, holes, back, flipped=False, butt=(0, 0)):
+        """A wall of split-faced block: its skin, flat and flush, with smooth block behind, both in upright boxes from opening to opening, which hold together at
+        every distance. Holes (u0, u1, w0, w1) are in u from the wall's own first corner; flipped: that corner is on the right of someone facing it. butt: 1 at
+        an end that stops against the skin of the wall round the corner."""
+        edge = [0, u1 - u0, *(u for h in holes for u in h[:2])]; us = sorted({round(u, 4) for u in edge})
         for a, b in zip(us, us[1:]):
-            w = w0
-            for h in sorted((h for h in holes if h[0] <= a and h[1] >= b), key=lambda h: h[2]):
-                if h[2] > w: W.box(mortar, a, b, w, h[2], back, front)
-                w = h[3]
-            if w1 > w: W.box(mortar, a, b, w, w1, back, front)
-
-    def faces(W, quads, m=None, d=0.0):
-        """Blocks' faces (u0, u1, w0, w1), each tapering to a point inside the wall: six triangles. Each leans back to its top, so that the foot of the next
-        course covers it, and they stand end to end: an open bed is a ledge, an open upright joint shows the next block's end, and both catch the sun on a wall
-        in shade. The lean is one step of the map's grid along its own axis, so that the bake, which rounds every corner, leaves each face flat."""
-        if not len(quads): return
-        q = np.array(quads, 'f8'); n = len(q); pick = chance.integers(0, len(blocks), n) if m is None else np.zeros(n, int); u0, u1, w0, w1 = q.T; at = lambda u, w, e: W.P(u, w, np.full(n, e))
-        o, y = (np.ravel(W.P(*(np.array([float(v)]) for v in t))) for t in ((0, 0, 0), (0, 0, 1))); out = np.round(y - o) * STEP
-        P = np.stack([at(u0, w0, d), at(u1, w0, d), at(u1, w1, d) - out, at(u0, w1, d) - out, at((u0 + u1) / 2, (w0 + w1) / 2, d - .22)], 1)
-        for j, mesh in enumerate(blocks if m is None else [m]):
-            V = P[pick == j]
-            if len(V): mesh.add(V.reshape(-1, 3), (np.array([[0, 1, 2], [0, 2, 3], [1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]])[None] + 5 * np.arange(len(V))[:, None, None]).reshape(-1, 3))
-
-    def laid(W, u0, u1, w0, top, holes, turn=0, flipped=False):
-        """A wall's face in running bond, u counted from its first corner; turn: 1 where the other wall at that corner begins its courses with a whole block."""
-        out = []; length = u1 - u0; n = 0; w = top
-        while w > w0 + .01:
-            lo = w - HIGH; cuts = sorted((h[0], h[1]) for h in holes if h[2] < w - .05 and h[3] > lo + .05); at = 0.0; spans = []
-            for a, b in cuts: spans.append((at, a)); at = b
-            spans.append((at, length))
-            for a, b in spans:
-                e = a
-                while e < b - .01:
-                    s = min(b, (math.floor((e - .2 * ((n + turn) % 2)) / LONG + 1e-6) + 1) * LONG + .2 * ((n + turn) % 2))
-                    if b - s < .09: s = b
-                    out.append((u0 + e, u0 + s, lo, w)); e = s
-            w = lo; n += 1
-        faces(W, out if not flipped else [(-b, -a, z0, z1) for a, b, z0, z1 in out])
-
-    def wall(W, u0, u1, w0, top, holes, back, turn=0, flipped=False, cut=0.0):
-        """Backing and blocks. Holes are in u from the wall's own first corner; flipped: that corner is on the right of
-        someone facing it. cut: how far the backing keeps clear of the openings, where their sides are laid in blocks too."""
-        put = [(u0 + h[0] - cut, u0 + h[1] + cut, *h[2:]) for h in holes]
-        if flipped: backing(W, -u1 + .06, -u0 - .06, w0, top - .07, [(-b, -a, z0, z1) for a, b, z0, z1 in put], back)
-        else: backing(W, u0 + .06, u1 - .06, w0, top - .07, put, back)
-        W.box(mortar, *((-u1 + .06, -u0 - .06) if flipped else (u0 + .06, u1 - .06)), top - .09, top - .01, -.2, -.045)          # behind the top course's joints, under the coping
-        laid(W, u0, u1, 42.1, top, holes, turn, flipped)
+            over = sorted((h for h in holes if h[0] <= a + .001 and h[1] >= b - .001), key=lambda h: h[2]); rows = list(zip([w0, *(h[3] for h in over)], [*(h[2] for h in over), top]))
+            for m, d0, d1, e, cap in ((split, -skin, 0, 0, 0), (smooth, back, -skin, skin, .07)):          # the smooth block stops short of the corners' skins, and under the roof's edge
+                x, y = u0 + a + (max(e, skin * butt[0]) if a == 0 else 0), u0 + b - (max(e, skin * butt[1]) if b == us[-1] else 0)
+                for lo, hi in rows:
+                    if hi - lo > .01: W.box(m, *((-y, -x) if flipped else (x, y)), lo, hi - (cap if hi == top else 0), d0, d1)
 
     def sash(W, u0, u1, w0, w1, d, us=(), ws=(), f=.06, m=steel, g=gl):
         """Glass in an opening, its face at depth d, with a frame, uprights at us and rails at ws."""
@@ -130,23 +95,19 @@ def building(year):
     open_ = year < 2026                                                                                            # the upper verandah, until Kosloff's refit
 
     # ---- the body: all that stands under the vault, and the flat-roofed end south of it
-    X = F.wall(0, -39.4, 'N'); F.block(mortar, (BACK, 113.72, -75.1, -39.4), LOW, 49.72)
+    X = F.wall(0, -39.4, 'N'); F.block(split, (BACK, 113.72, -75.1, -39.4), LOW, 49.72)
     def staves(m, r, b0, b1, n, foot, front, back):
         """A curved solid as n staves of four sides, side by side to the same points, which the map's far levels keep as they are; a single one they melt."""
         o = arc(r, b0, b1, n); i = foot(o)
         for j in range(n): X.relief(m, flip([o[j], o[j + 1], i[j + 1], i[j]]), front, back)
-    staves(mortar, 8.64, 113.7, BACK + .02, 6, lambda o: [(b, 49.6) for b, z in o], 0, -35.7)
+    staves(smooth, 8.64, 113.7, BACK + .02, 6, lambda o: [(b, 49.6) for b, z in o], 0, -35.7)
     staves(white, R, 113.76, BACK - .02, 24, lambda o: arc(R - .17, 113.76, BACK - .02), .77, -36.0)
-    F.block(mortar, (BACK, 113.5, SOUTH + .95, -75.1), LOW, 49.75); F.block(grey, (BACK - .02, 113.7, SOUTH + .25, -75.3), 49.7, 49.86)
+    F.block(split, (BACK, 113.5, SOUTH + .95, -75.1), LOW, 49.75); F.block(grey, (BACK - .02, 113.7, SOUTH + .25, -75.3), 49.7, 49.86)
 
     # ---- the verandah: seven bays five metres apart, each one tall opening between piers four blocks wide, with the upper floor's edge set back in it
     bays = [FIRST + BAY * i for i in range(BAYS)]; n0 = -NORTH; length = NORTH - SOUTH; door = (98.02, 99.82); head, beam, sill = 49.1, 45.7, 43.3
-    wall(W, n0, n0 + length, LOW, TOPS, [(u, u + WIDE, sill, head) for u in bays], -.4, cut=.03)
-    wall(N, WEST, 100.42, LOW, TOPS, [(door[0] - WEST, door[1] - WEST, 42.9, head)], -.4, turn=1, flipped=True, cut=.03)
-    for b, side, s in ((-door[1], -90, (0, .4)), (-door[0], 90, (-.4, 0))): faces(N.moved(u=b, turn=side), [(*s, head - HIGH * (i + 1), head - HIGH * i) for i in range(31)], smooth)
-    for u in bays:                                                                                                 # the piers' smooth sides, one block deep
-        for side, at in ((-90, u), (90, u + WIDE)):
-            J = W.moved(u=n0 + at, turn=side); s = (-.4, 0) if side == 90 else (0, .4); faces(J, [(*s, head - HIGH * (i + 1), head - HIGH * i) for i in range(29)], smooth, d=.0)
+    wall(W, n0, n0 + length, LOW, TOPS, [(u, u + WIDE, sill, head) for u in bays], -.4)
+    wall(N, WEST, 100.42, LOW, TOPS, [(door[0] - WEST, door[1] - WEST, 42.9, head)], -.4, flipped=True, butt=(1, 0))
     F.block(paving, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), LOW, 42.88)
     F.block(render, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), 45.9, 46.4); F.block(slate, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), 46.38, FLOOR); F.block(render, (WEST + .4, BACK, SOUTH + .3, NORTH - .4), head + .02, 49.4)
     F.block(grey, (WEST + .25, BACK, SOUTH + .25, NORTH - .25), 49.3, 49.86)
@@ -160,9 +121,8 @@ def building(year):
         for i in range(1, round((u1 - u0) / .14)): v = u0 + .14 * i; X.box(steel, v - .01, v + .01, 46.7, 47.43, d - .1, d - .08)
     for i, u in enumerate(bays): edge(W, n0 + u, n0 + u + WIDE, -.16, through=i == BAYS - 1 and year >= 2016)
     edge(N, -door[1], -door[0], -.02)
-    V = F.wall(BACK, 0, 'W'); g0 = -NORTH; rows = [42.9 + HIGH * i for i in range(14)] + ([46.7 + HIGH * i for i in range(12)] if open_ else [])
-    glazed = [(39.9, 41.2), (55.3, 57.5), (61.8, 64.6), (70.4, 74.1)], [(43.2, 44.6), (48.5, 50.2), (53.5, 55.2)]                              # no blocks where the doors and windows stand
-    faces(V, [(u, u + LONG, z, z + HIGH) for j, z in enumerate(rows) for u in (g0 + .9 + LONG * i + .2 * (j % 2) for i in range(87)) if not any(a < u and u + LONG < b for a, b in glazed[z > 46])], d=.05)
+    V = F.wall(BACK, 0, 'W')
+    for z0, z1 in ((42.8, 45.95), *([(46.45, 49.15)] if open_ else [])): V.box(split, 39.45, 75.0, z0, z1, -.05, .05)          # the wall behind, split-faced too: the doors and windows stand in front
     for u0, u1, n in ((39.95, 41.1, 1), (55.35, 57.45, 2), (61.9, 64.5, 3)): sash(V, u0, u1, 42.88, 45.7, .1, [u0 + (u1 - u0) * i / n for i in range(1, n)], (45.1,))
     V.box(red, 70.5, 72.1, 42.88, 45.1, -.1, .1); V.box(steel, 71.28, 71.32, 42.88, 45.1, 0, .12); sash(V, 72.5, 74.0, 42.88, 45.1, .1)
     if open_:
@@ -181,24 +141,24 @@ def building(year):
     for b in (109.1, 112.5): q(steel, b - .04, b + .04, 42.9, 45.09, .1)
     q(steel, 106.15, 107.61, 42.9, 46.0, .08)
     for b0, b1, z in ((100.42, g0, 49.2), (g1, 113.42, 49.2)): q(steel, b0, b1, 42.9, z, .2)
-    F.block(mortar, (100.3, 113.5, -39.5, -39.0), LOW, 42.92)
-    wall(N, 113.42, EAST, LOW, EASTTOP, [], -.86, flipped=True); F.block(mortar, (100.0, 100.42, -39.5, NORTH - .4), LOW, 49.0)
+    F.block(smooth, (100.3, 113.5, -39.5, -39.0), LOW, 42.92)
+    wall(N, 113.42, EAST, LOW, EASTTOP, [], -.86, flipped=True, butt=(0, 1)); F.block(smooth, (100.0, 100.42, -39.5, NORTH - .4), LOW, 49.0)
 
     # ---- the oval's front: on the verandah's own five metres, a picture window in the middle of each bay and a slot on each pier's line, over a pair of narrow windows
     M = F.wall(EAST, 0, 'E'); views = [2.4 + 5 * i for i in range(7)]; slots = [1.2, *(5.6 + 5 * i for i in range(6)), 35.2]; up, tall, dn = (47.5, 49.1), (FLOOR, 49.1), (43.7, 46.1)
     lower = [v for u in slots[1:-1] for v in (u - .6, u + .4)] + [1.1, 35.1]; L0 = -NORTH; span = -75.15 - NORTH
-    wall(M, L0, L0 - span, LOW, EASTTOP, [(u, u + 1.6, *up) for u in views] + [(u, u + .4, *tall) for u in slots] + [(u, u + .6, *dn) for u in lower], -.4, flipped=True)
+    wall(M, L0, L0 - span, LOW, EASTTOP, [(u, u + 1.6, *up) for u in views] + [(u, u + .4, *tall) for u in slots] + [(u, u + .6, *dn) for u in lower], -.4, flipped=True, butt=(0, 1)); F.wall(0, -75.15, 'S').box(split, 113.8, EAST, LOW, EASTTOP, -skin, 0)
     at = lambda u, w, z, us=(): sash(M, -L0 - u - w, -L0 - u, *z, -.2, us, f=.05)
     for u in views: at(u, 1.6, up, (-L0 - u - .8,))
     for u in slots: at(u, .4, tall)
     for u in lower: at(u, .6, dn)
     F.block(cap, (113.62, EAST + .02, -75.15, NORTH + .02), EASTTOP - .005, EASTTOP + .06)
-    L = F.wall(113.82, 0, 'E'); wall(L, SOUTH, -75.15, LOW, TOPS, [(.8, 2.2, 43.9, 45.3)], -.32, turn=1); sash(L, SOUTH + .8, SOUTH + 2.2, 43.9, 45.3, -.2)
+    L = F.wall(113.82, 0, 'E'); wall(L, SOUTH, -75.15, LOW, TOPS, [(.8, 2.2, 43.9, 45.3)], -.32, butt=(1, 0)); sash(L, SOUTH + .8, SOUTH + 2.2, 43.9, 45.3, -.2)
     L.box(steel, SOUTH + .09, SOUTH + .21, LOW, 49.3, -.02, .13); L.box(steel, SOUTH + .02, SOUTH + .28, 49.3, 49.62, -.02, .22)
 
     # ---- the south front: a window at the verandah's end, and two deep glazed openings under one smooth lintel
-    doors = (3.8, 9.4), (12.2, 16.0); wall(S, WEST, 113.82, LOW, TOPS, [(.8, 2.4, 47.1, 49.1), *((*d, 42.5, 45.3) for d in doors), (3.4, 16.4, 45.3, 45.7)], -.9)
-    S.box(smooth, WEST + 3.4, WEST + 16.4, 45.31, 45.69, -.95, .0); sash(S, WEST + .8, WEST + 2.4, 47.1, 49.1, -.2)
+    doors = (3.8, 9.4), (12.2, 16.0); wall(S, WEST, 113.82, LOW, TOPS, [(.8, 2.4, 47.1, 49.1), *((*d, 42.5, 45.3) for d in doors), (3.4, 16.4, 45.3, 45.7)], -.9, butt=(1, 0))
+    S.box(smooth, WEST + 3.4, WEST + 16.4, 45.3, 45.7, -.95, .0); sash(S, WEST + .8, WEST + 2.4, 47.1, 49.1, -.2)
     for (u0, u1), n in zip(doors, (4, 3)): u0 += WEST; u1 += WEST; sash(S, u0, u1, 42.5, 45.3, -.8, [u0 + (u1 - u0) * i / n for i in range(1, n)], (44.6,))
     W.box(steel, 79.2, 79.3, LOW, 46.65, -.02, .12); W.box(steel, 79.13, 79.37, 46.65, 46.95, -.02, .2)
     X = F.wall(0, -75.1, 'S'); X.relief(metal, Polygon([*arc(8.69, 112.9, 100.86), *arc(INNER, 100.86, 112.9)]), .12, -.1); X.relief(gl, Polygon([(112.6, 49.9), *arc(INNER + .08, 112.6, 101.16), (101.16, 49.9)]), .04, -.1)
