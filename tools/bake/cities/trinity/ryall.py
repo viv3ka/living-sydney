@@ -50,8 +50,10 @@ Estimated. The north side's ground floor windows and how its floors 1-2 lie (dra
   photographs have them, or guessed beside those.
 The garden walls are whole sandstone blocks bonded at the corners (ryall_stone.py), from the cottage "Vatican" that stood here (ryall_past.py); which stone lies where is not traced.
 Left out: the bricks' courses and mixed colours, curtains, furniture, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
-  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 57,000 triangles, more than its
-  neighbours: 4,500 parts, a third of them louvres (9,000 from the middle distance).
+  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 53,000 triangles in 4,200 parts,
+  a third of them louvres (8,700 from the middle distance, 650 from far off).
+Seen from far off: the coarser forms (lod.py) keep only solids of a good size or of four sides, so plain blocks (CORE) stand behind the faces, panes run on inside
+  their bars, and the common room's glass to the court and the west is one sheet of two floors.
 """
 import math
 import numpy as np
@@ -82,6 +84,10 @@ _M = math.dist(C3, NW); _f = ((NW[0] - C3[0]) / _M, (NW[1] - C3[1]) / _M); _m = 
 def north(s, d=0.0): return (C3[0] + _f[0] * s + _m[0] * d, C3[1] + _f[1] * s + _m[1] * d)
 
 
+CORE = [(court(1.2, -.8), court(31.2, -.8), north(.5, -.35), north(_M - .5, -.35)), ((101.3, 74.4), (110.45, 76.1), (110.45, 89.9), (101.3, 89.9)),
+        ((101.3, 89.9), (110.45, 89.9), (113.95, 106.0), (102.75, 98.6)), ((102.75, 98.6), (113.95, 106.0), (114.3, 107.6), (105.3, 106.6))]
+
+
 def ryall():
     k = Kit(); F = k.F; BR, MET, STEEL, FIN, DK = k.c('#635758', 0), k.c('#4a4240'), k.c('#3b3a3e'), k.c('#5a5152'), k.p('#1d1c1e', DARK)
     SOFF = k.c('#35302d'); CAP = k.c('#b4b8b8'); CLAD = k.c('#443f41', 0); GL, SILL, STONE, WOOD, PALE, WHITE, GREY = k.p('#4f6a70', GLASS), k.p('#27343a', GLASS), k.c('#a4907a', 0), k.c('#d09a55'), k.c('#918b85'), k.c('#d6d8d5'), k.c('#8a9193')
@@ -105,20 +111,19 @@ def ryall():
     def glass(W, u0, u1, z0, z1, at, mull=(), sill=True, c=None):
         D = -.1
         for x0, x1 in ((u0, u0 + T), (u1 - T, u1)): slab(W, MET, x0, x1, z0, z1, D, 0, c)
-        a, b = u0 + T, u1 - T; cells = levels(z0, z1, at); ends = [a] + [x for m in sorted(mull) for x in (m - T / 2, m + T / 2)] + [b]
+        a, b = u0 + T, u1 - T; cells = levels(z0, z1, at)
         for lo, hi in zip([z0] + [h for _, h in cells], [l for l, _ in cells] + [z1]): slab(W, MET, a, b, lo, hi, D, 0, c)
         for lo, hi in cells:
             for m in mull: W.box(MET, m - T / 2, m + T / 2, lo, hi, D, 0)
-            for x0, x1 in zip(ends[::2], ends[1::2]):
-                v = lo + .5 if sill else lo
-                if sill: slab(W, SILL, x0, x1, lo, v, D, -.03, c)
-                slab(W, GL, x0, x1, v, hi, D, -.03, c)
+            v = lo + .5 if sill else lo                                                                             # one pane runs on inside its bars: cut at each, the slips would be lost from the middle distance
+            if sill: slab(W, SILL, a, b, lo, v, D, -.03, c)
+            slab(W, GL, a, b, v, hi, D, -.03, c)
     def clear(W, u0, u1, z0, z1, mull=()):
         """Glass one sees through, between thin uprights and a head."""
         e = [u0, *sorted(mull), u1]
         for x in e[1:-1]: W.box(MET, x - T / 2, x + T / 2, z0, z1, -.1, 0)
         for x in (u0, u1 - T): W.box(MET, x, x + T, z0, z1, -.1, 0)
-        for n, (a, b) in enumerate(zip(e, e[1:])): W.box(PANE, a + (T if n == 0 else T / 2), b - (T if n == len(e) - 2 else T / 2), z0, z1, -.06, -.03)
+        W.box(PANE, u0 + T / 2, u1 - T / 2, z0, z1, -.06, -.03)                                                 # one sheet, running on inside the uprights
     def louvre(W, u0, u1, z0, z1, at, n=5):
         """Upright fins in a tray, their edges on the face, tied by thin rails behind."""
         W.box(DK, u0, u1, z0, z1, -.3, -.17); cells = levels(z0, z1, at); a, b = u0 + T, u1 - T; w = (b - a) / n
@@ -160,8 +165,8 @@ def ryall():
             if h > .02: MITRE[y] = max(MITRE.get(y, 0), math.tan(h / 2))
     TIMB, PLASTER, FLOOR, CONC, LAMP, PANE = k.p((120, 56, 20), LIT), k.p((150, 126, 92), LIT), k.p((58, 48, 38), LIT), k.p((92, 80, 64), LIT), k.p('#ffe2b0', LIT), k.p('#9fb4b4', CLEAR)
     inside = lambda P, d: P.buffer(-d, join_style='mitre')
-    # one solid stands behind all the faces, in their average colour: from far off, where lod.py drops every pier and pane, it is the building
-    BODY, BASE = k.c('#59575a', 0), k.c('#323235', 0); F.extrude(BODY, inside(first.intersection(lower).intersection(upper), .25), Z0 + .02, Z4 - .3)
+    # plain solids of four sides stand behind all the faces, in their average colour: from far off, where lod.py drops every pier and pane, they are the building
+    BODY, BASE = k.c('#59575a', 0), k.c('#323235', 0); [F.extrude(BODY, Polygon(q), Z0 + .02, Z4 - .33) for q in CORE]
     F.extrude(SOFF, first, Z0 - .03, Z0)
     [F.extrude(SOFF, g.simplify(.004), Z2 - .03, Z2) for g in upper.difference(lower.buffer(.002)).buffer(-.004).buffer(.004, join_style='mitre').geoms if g.area > .05]                                          # soffits under the folds and the glazed prow
 
@@ -298,26 +303,27 @@ def ryall():
     for i in range(34): ln = LineString([(92.2 + i * .55, 75), (92.2 + i * .55, 60)]).intersection(inside(P, .5)); (F.extrude(DKR, ln.buffer(.025, cap_style='flat'), ROOF - .03, ROOF + .02) if ln.length > .3 else None)
     for b, a in ((95.0, 70.6), (98.9, 70.2), (106.3, 71.4), (108.3, 71.0), (109.5, 68.3), (101.6, 71.9)): F.block(STEEL, (b - .28, b + .28, a - .28, a + .28), ROOF - .03, ROOF + .42)
     panels(inside(P, .9).difference(room.buffer(.1)), S2 - .32, S2 - .06)
-    def glazed(p, q, z0, z1, bars):
+    def glazed(p, q, z0, z1, bars, panes=True):
         """Full-height glass between thin uprights at `bars`; the slip between a pair of them stands back a hand's depth, as the opening lights do."""
         W, L = face(p, q); t = .03; e = [0] + [x for x in bars if .15 < x < L - .15] + [L]
         for x in e[1:-1]: W.box(STEEL, x - t, x + t, z0, z1, -.2, 0)
         for x0, x1 in ((0, 2 * t), (L - 2 * t, L)): W.box(STEEL, x0, x1, z0, z1, -.2, 0)
-        for n, (x0, x1) in enumerate(zip(e, e[1:])): W.box(PANE, x0 + (t if n else 2 * t), x1 - (t if n < len(e) - 2 else 2 * t), z0, z1, *((-.17, -.14) if x1 - x0 < .6 else (-.06, -.03)))
+        for n, (x0, x1) in enumerate(zip(e, e[1:]) if panes else ()): W.box(PANE, x0 + (t if n else 2 * t), x1 - (t if n < len(e) - 2 else 2 * t), z0, z1, *((-.17, -.14) if x1 - x0 < .6 else (-.06, -.03)))
     pairs = lambda L, a, b: [x for i in range(int(L / 1.9) + 1) for x in (a + 1.9 * i, b + 1.9 * i)]
     for n, (p, q) in enumerate(zip(Q, Q[1:] + Q[:1])):
-        L = math.dist(p, q); glazed(p, q, LOW, S1f - .1, [L * x for x in (.305, .61, .92)] if n in (2, 3) else pairs(L, .37, .81))
-        if n in (0, 1, 2): glazed(p, q, S1f, S2 - .06, pairs(L, .83, 1.31))
-        elif n == 6: glazed((104.8, 73.066), q, S1f, S2 - .06, pairs(L - 6.5, .83, 1.31))
+        L = math.dist(p, q); glazed(p, q, LOW, S1f - .1, [L * x for x in (.305, .61, .92)] if n in (2, 3) else pairs(L, .37, .81), n not in (0, 6))
+        if n in (0, 6): F.wall(*p, math.degrees(math.atan2((q[1] - p[1]) / L, -(q[0] - p[0]) / L))).box(PANE, .03, L - .03, LOW - .03, S2 - .03, -.06, -.03)   # to the court and the west the glass is flush from end to end: one sheet of two floors, which also holds the room together from far off
+        if n in (0, 1, 2): glazed(p, q, S1f, S2 - .06, pairs(L, .83, 1.31), n > 0)
+        elif n == 6: glazed((104.8, 73.066), q, S1f, S2 - .06, pairs(L - 6.5, .83, 1.31), False)
         if n in (3, 4, 5):                                                                                    # the open half: blades the full depth of the eave, glass balustrades between their edges
             W, L = face(p, q); us = [u for u in pairs(L, .83, 1.31) if .2 < u < L - .2]; k.row(W, us, lambda X: X.box(STEEL, -.03, .03, S1f, S2 - .06, -.36, 0)); e = [0] + us + [L]
             for x0, x1 in zip(e, e[1:]): W.box(CL, x0 + .03, x1 - .03, S1f, S1f + 1.45, -.08, -.01)
     for b, a, turn in ((109.1, 64.1, 0), (112.1, 67.6, 0), (111.3, 73.1, 0)):                                  # plates that close the corners
         c = np.array([b, a]); m = np.array([107.6, 69.6]) - c; m /= np.hypot(*m); w = np.array([-m[1], m[0]]) * .03; F.extrude(STEEL, Polygon([c + w * 0, c + m * .42 + w, c + m * .42 - w]).buffer(.012, join_style='mitre').intersection(P), S1f, S2 - .06)
-    W, L = face((111.3, 73.1), (104.8, 73.066)); glazed((111.3, 73.1), (104.8, 73.066), S1f, S2 - .06, pairs(L, .83, 1.31)); glazed((103.8, 68.2), (104.8, 73.066), S1f, S2 - .06, (1.6, 3.2))
+    W, L = face((111.3, 73.1), (104.8, 73.066)); glazed((111.3, 73.1), (104.8, 73.066), S1f, S2 - .06, pairs(L, .83, 1.31), False); glazed((103.8, 68.2), (104.8, 73.066), S1f, S2 - .06, (1.6, 3.2))
     for b, a in ((108.9, 65.9), (110.9, 68.1), (110.3, 72.1), (106.3, 67.6)): k.turned(STEEL, b, a, [(.11, S1f), (.11, S2 - .06)], 10)
     for b in (99.1, 97.2, 95.7, 93.8, 92.3):                                                                    # arms and cables for vines on the court side
-        a = 73.0; F.block(STEEL, (b - .05, b + .05, a - .36, a + .95), ROOF - .5, ROOF - .4); [STEEL.beam(k.P(b + d * .08, a + .88, ROOF - .45), k.P(b + d * .45, a + .7, 43.9), F.B, .035, .035) for d in (-1, 1)]
+        a = 73.0; F.block(STEEL, (b - .05, b + .05, a - .36, a + .95), ROOF - .5, ROOF - .4); [STEEL.beam(k.P(b + d * .025, a + .88, ROOF - .45), k.P(b + d * .45, a + .7, 43.9), F.B, .035, .035) for d in (-1, 1)]
     # ---- garden walls of the sandstone of the old Vatican building, the fence and gate toward the oval
     SS = stones(k)
     for n, (line, z) in enumerate((([(115.2, 64.0), (115.2, 67.4), (112.66, 67.4)], 46.3), ([(112.61, 67.68), (111.9, 73.9)], 45.9), ([(110.7, 77.75), (112.95, 77.9), (113.45, 83.9)], 46.4))): laid(k, SS, line, .5, 43.5, z, seed=n + 3)
