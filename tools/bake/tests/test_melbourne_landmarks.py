@@ -29,6 +29,7 @@ try:
     import cities.melbourne_federation_wharf as W
     import cities.melbourne_arts_centre as AC
     import cities.melbourne_forum as FM
+    import cities.melbourne_trinity as TC
 except ImportError:
     lod = None
 
@@ -92,7 +93,7 @@ class T(unittest.TestCase):
         d = np.hypot(v[:, None, 0] - q[None, ::3, 0], v[:, None, 1] - q[None, ::3, 1]); i = d.argmin(1); near = d.min(1) < 1; s.assertLess((v[near, 2] - q[::3][i[near], 2]).max(), .3)
 
     def test_replace_the_councils_own_blocks(s): s.assertEqual(HAND_BUILT, {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166',
-                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370'})
+                                                                                '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370'} | TC.COLLEGE)
 
 
 if __name__ == '__main__': unittest.main()
