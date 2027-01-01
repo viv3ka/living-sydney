@@ -146,7 +146,7 @@ def ryall():
             h = math.atan2(z[1] - y[1], z[0] - y[0]) - math.atan2(y[1] - x[1], y[0] - x[0]); h = (h + math.pi) % (2 * math.pi) - math.pi             # how far the outline turns left there
             if h > .02: MITRE[y] = max(MITRE.get(y, 0), math.tan(h / 2))
     inside = lambda P, d: P.buffer(-d, join_style='mitre')
-    for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .25), z0 + .02, z1 + (.02 if P is not upper else 0))
+    for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .25), z0 + .02, z1 - (.06 if P is not upper else 0))
     F.extrude(SOFF, first, Z0 - .03, Z0)
     [F.extrude(SOFF, g.simplify(.004), Z2 - .03, Z2) for g in upper.difference(lower.buffer(.002)).buffer(-.004).buffer(.004, join_style='mitre').geoms if g.area > .05]                                          # soffits under the folds and the glazed prow
 
