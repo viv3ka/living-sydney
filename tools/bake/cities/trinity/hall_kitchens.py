@@ -18,6 +18,7 @@ def lower_kitchens(k, year=2025):
     # ---- roofs: each is a whole solid, so the valleys come where they cut each other
     for e0, r, e1, z0, z1 in ((76.3, 78.7, 81.0, 47.2, 47.9), (81.0, 83.3, 86.32, 47.95, 46.95)):
         for x, z in ((e0, z0), (e1, z1)): s = 1 if x > r else -1; solid(k, slate, [(r, 41.8, 50.52), (r, 56.2, 50.52), (x, 56.2, z), (x, 41.8, z)][::s], .25)
+        F.frustum(slate, (e0 + .4 if r < 80 else 81.1, 80.9 if r < 80 else 85.8, 42.0, 56.0), (r - .03, r + .03, 42.0, 56.0), 47.1 if r < 80 else 46.92, 50.2)                       # for the far map, which drops the slopes
         F.block(ridge, (r - .12, r + .12, 41.9, 56.15), 50.42, 50.6)
     hipped = year >= 1962; w0, w1 = (75.85, 78.85) if hipped else (76.35, 76.35); F.frustum(slate, (w0, 86.2, 45.4, 53.25), (w1, 86.2, 49.3, 49.4), 47.1, 52.0); F.block(ridge, (w1 + .05, 86.2, 49.24, 49.46), 51.92, 52.1)
     F.block(k.iron, (76.18, 76.32, 41.9, 56.1), 47.08, 47.22); F.block(k.iron, (86.3, 86.44, 41.9, 45.4), 46.83, 46.97); F.block(k.iron, (86.3, 86.44, 53.25, 56.1), 46.83, 46.97)
@@ -127,7 +128,7 @@ def kitchens(k, ivy=True):
     F.block(k.c('#8d4a3e'), (85.0, 87.5, c - .09, c + .09), 54.42, 54.6)
     # ---- eaves: brick dentils, a black moulded gutter; the roof, its flat metal top with standing seams
     for s, X, h_ in F.faces(q):
-        k.dentils(X, -h_, h_, 51.15, brick, .257, .12, .14); X.box(shade, -h_, h_, 51.13, 51.29, -.05, .05); X.box(brick, -h_ - .1, h_ + .1, 51.28, 51.43, -.05, .17); X.box(brick, -h_ - .05, h_ + .05, 51.05, 51.14, -.05, .06)
+        k.dentils(X, -h_, h_, 51.15, brick, .257, .12, .14); X.box(shade, -h_, h_, 51.13, 51.29, -.05, .03); X.box(brick, -h_ - .1, h_ + .1, 51.28, 51.43, -.05, .17); X.box(brick, -h_ - .05, h_ + .05, 51.05, 51.14, -.05, .06)
     F.block(black, q, 51.42, 51.56, .2); F.frustum(black, (b0 - .22, b1 + .22, a0 - .22, a1 + .22), (b0 - .35, b1 + .35, a0 - .35, a1 + .35), 51.56, 51.74); F.block(black, q, 51.74, 51.8, .37)
     flat = (76.95, 84.75, 58.0, 71.95); F.frustum(slate, (b0 - .32, b1 + .32, a0 - .32, a1 + .32), flat, 51.79, 54.66); F.block(metal, flat, 54.6, 54.74, .05); F.frustum(metal, flat, (80.84, 80.86, 62.0, 68.0), 54.73, 54.93)
     R = F.wall(80.85, 65.0, 'E'); seam = k.c('#6a7077')

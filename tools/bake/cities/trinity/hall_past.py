@@ -91,7 +91,7 @@ def porch(k, paint, edge, trim, shingle):
 def back(k, boarded=True):
     """Behind the hall from about 1891 to 1954: the Warden's kitchen, gabled along a and tied into Leeper's north wall, and the verandah between it and the hall."""
     F = k.F; stone, pale, slate, brick, band, paint, edge = k.c('#9a8a70'), k.c('#c2b79e'), k.c('#665c55'), k.c('#7f584b'), k.c('#c9b894'), k.c('#b3a383'), k.c('#9c8d70'); tin = k.c('#77706a')
-    core(k, pale, (82.6, 87.6, 24.15, 33.3), G, 47.1, None, 'a', 0); core(k, pale, (82.6, 87.6, 24.15, 31.2), 46.5, 47.1, (84.9, 49.5), 'a', 0); F.block(stone, (81.3, 85.5, 33.3, 41.55), G, 46.3)
+    core(k, pale, (82.6, 87.6, 24.15, 33.3), G, 47.1, None, 'a', 0); core(k, slate, (82.6, 87.6, 24.15, 31.2), 47.05, 47.1, (84.9, 49.5), 'a', .06); F.block(stone, (81.3, 85.5, 33.3, 41.55), G, 46.3)
     for s, b in ((-1, 82.35), (1, 87.85)): solid(k, slate, [(84.9, 24.15, 49.75), (84.9, 31.3, 49.75), (b, 33.5, 47.1), (b, 24.15, 47.1)][::s], .16)
     solid(k, slate, [(84.9, 31.3, 49.75), (87.85, 33.5, 47.1), (82.35, 33.5, 47.1)], .16); F.block(slate, (83.3, 86.5, 24.2, 31.5), 47.0, 48.2); k.gabled(slate, (81.3, 85.5, 33.3, 41.55), 46.3, 47.9, 'a', .2)
     E = F.wall(87.6, 0, 'E')
@@ -110,7 +110,7 @@ def back(k, boarded=True):
 # ---- 1926: widened in stone, under one wider roof of slate
 def stone_hall(k, b1, over, slate='#67666b'):
     """The walls of 1926 that still stand, and the roof they were built for, as far east as b1."""
-    F = k.F; m, old = k.c(slate), k.c(OLD); south(k, min(b1, 86.1)); west(k); core(k, old, (B0 - .34, b1, A0, A1), G, under(A0) - .02, (RIDGE, under(RIDGE) - .25), 'b')
+    F = k.F; m, old = k.c(slate), k.c(OLD); south(k, min(b1 - .3, 86.1)); west(k); core(k, old, (B0 - .34, b1, A0, A1), G, under(A0) - .02, (RIDGE, under(RIDGE) - .25), 'b')
     for s, e in ((-1, 26.42), (1, 40.92)): solid(k, m, [(60.25, RIDGE, TOPZ), (b1 + over, RIDGE, TOPZ), (b1 + over, e, roof(e)), (60.25, e, roof(e))][::s], .16); F.block(k.iron, (60.3, b1 + over, *sorted((e, e + s * .13))), roof(e) - .16, roof(e) - .03)
 def ridge(k, b0, b1): k.F.block(k.c('#a4a6a5'), (b0, b1, RIDGE - .12, RIDGE + .12), TOPZ - .06, TOPZ + .05)
 
@@ -158,7 +158,7 @@ def common_room(k):
     core(k, render, (b0 - .4, b1, a0, a1), G, drop(b1) - .15); solid(k, tile, [(b0, a0, 47.05), (b0, a1 + .25, 47.05), (b1 + .35, a1 + .25, drop(b1 + .35)), (b1 + .35, a0, drop(b1 + .35))][::-1], .1); F.block(white, (b1 + .3, b1 + .42, a0, a1 + .25), drop(b1) - .28, drop(b1) - .06)
     solid(k, white, [(b0, a1 + .2, 46.94), (b1 + .35, a1 + .2, drop(b1 + .35) - .11), (b1 + .35, a1 + .28, drop(b1 + .35) - .11), (b0, a1 + .28, 46.94)], .2)
     E = F.wall(b1, 0, 'E'); wins = ((24.2, 26.15), (30.95, 32.95)); up = drop(b1) - .12; face(E, rect(a0, 43.25, a1, up), render, [rect(x, 43.95, y, 45.3) for x, y in wins])
-    for x, y in wins: E.box(k.gl, x, y, 43.93, 45.32, -.28, -.2); [E.box(k.iron, v - .025, v + .025, 43.95, 45.3, -.22, -.12) for v in (x + .03, x + (y - x) * .33, y - .03)]; E.box(k.iron, x, y, 44.92, 44.97, -.22, -.12); E.box(white, x - .05, y + .05, 43.85, 43.95, -.1, .09)
+    for x, y in wins: E.box(k.gl, x, y, 43.93, 45.32, -.28, -.2); [E.box(k.iron, v - .025, v + .025, 43.95, 45.3, -.22, -.12) for v in (x + .03, x + (y - x) * .33, y - .03)]; E.box(k.iron, x, y, 44.92, 44.97, -.22, -.12); E.box(white, x - .05, y + .05, 43.85, 43.985, -.1, .09)
     N = F.wall(0, a1, 'N'); face(N, Polygon([(-b1, 43.25), (-b0, 43.25), (-b0, 46.85), (-b1, up)]), render, [rect(-89.1, 43.25, -88.0, 45.35)]); N.box(k.gl, -89.12, -87.98, 43.25, 45.37, -.28, -.2); N.box(line, -89.35, -87.75, 45.37, 45.72, -.05, .03); [N.box(k.iron, u - .03, u + .03, 43.25, 45.35, -.22, -.1) for u in (-89.07, -88.55, -88.03)]; [N.box(k.iron, -89.1, -88.0, 43.3 + .41 * i, 43.34 + .41 * i, -.22, -.14) for i in range(1, 5)]
     S = F.wall(0, a0 + .02, 'S'); S.box(render, 88.2, b1, G, up, -.3, 0)
     for W, u0, u1 in ((E, a0, a1), (N, -b1, -b0), (S, 88.2, b1)): W.box(dark, u0, u1, G, 43.25, -.3, .05)

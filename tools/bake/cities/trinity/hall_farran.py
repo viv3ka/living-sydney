@@ -29,7 +29,7 @@ def south(k, b1):
 
 def link(k):
     """The low way through to Leeper, flat-roofed, along Leeper's north wall: glass and a piece of stone wall at its west end. Surveyed in 2018."""
-    F = k.F; steel, zinc = k.c('#3f4348'), k.c('#5b5f64'); F.block(k.c(OLD), (75.9, 87.8, 24.3, 26.7), G, 46.5); F.block(zinc, (75.6, 88.05, 24.12, 26.84), 46.5, 46.72)
+    F = k.F; steel, zinc = k.c('#3f4348'), k.c('#5b5f64'); F.block(zinc, (75.9, 87.8, 24.3, 26.7), G, 46.51); F.block(zinc, (75.6, 88.05, 24.12, 26.84), 46.5, 46.72)
     for side, b, e in (('W', 75.9, -1), ('E', 87.8, 1)):
         W = F.wall(b, 0, side); g = sorted((e * 25.5, e * 26.8)); W.box(k.gl, *g, G, 46.3, -.05, .08); [W.box(steel, u - .05, u + .05, G, 46.4, .05, .17) for u in (*g, sum(g) / 2)]; W.box(steel, *g, 45.4, 45.5, .05, .17)
 

@@ -20,12 +20,13 @@ def sharwood(k, cabinet=True):
     at = (83.75, 86.25, 88.75, 91.25); legs = (82.42, 85.0, 87.5, 90.0, 92.55)
     for side, b, e in (('E', b1, 1), ('W', b0, -1)):
         W = F.wall(b, 0, side); us = [e * a for a in at]; u0, u1 = sorted((e * a0, e * a1))
-        face(W, rect(u0, G, u1, eave - .05), brick, [cambered(u, 45.12, 47.94, .43, .45) for u in us], [(pale, quoined(u, 45.12, 47.94, .43, .26, .45)) for u in us] + [(pale, rect(u - .78, 44.86, u + .78, 45.12)) for u in us])
+        face(W, rect(max(u0, -a1 + .34), G, min(u1, a1 - .34), eave - .05), brick, [cambered(u, 45.12, 47.94, .43, .45) for u in us], [(pale, quoined(u, 45.12, 47.94, .43, .26, .45)) for u in us] + [(pale, rect(u - .78, 44.86, u + .78, 45.12)) for u in us])
         for u in us: sash(k, W, u, 45.12, 47.35, .43, 46.25); W.box(k.c('#a5805a'), u - .45, u + .45, 47.35, 47.96, -.32, -.24); W.box(k.iron, u - .43, u + .43, 47.3, 47.4, -.3, -.17)
         k.row(W, [e * a for a in legs], lambda X: leg(k, X, brick, grey))
-        W.box(k.c('#5f4438'), u0, u1, 48.6, 48.76, -.05, .05); k.dentils(W, u0 + .1, u1 - .1, 48.62, brick, .25, .12, .13); W.box(brick, u0, u1, 48.74, 48.9, -.05, .16); W.box(k.iron, u0, u1 if e < 0 else u1 + .2, 48.8, 48.91, .12, .3)
+        W.box(k.c('#5f4438'), u0, u1, 48.6, 48.76, -.05, .05); k.dentils(W, u0 + .1, u1 - .1, 48.62, brick, .25, .12, .13); W.box(brick, u0, u1, 48.74, 48.9, -.05, .16); W.box(k.iron, u0, u1 if e < 0 else u1 + .2, 48.8, 48.95, .12, .3)
     if cabinet: F.wall(b0, 0, 'W').box(k.c('#c9c9c4'), -89.1, -88.4, 43.8, 44.8, .02, .2)                                                     # a white cabinet under the third window
     # ---- the roof
+    F.frustum(slate, (b0 + .3, b1 - .3, a0 + .6, a1 - .6), (MID - .03, MID + .03, a0 + .6, a1 - .6), 48.72, RIDGE - .22)                       # what the far map shows once the slates are too thin for it
     for s in (-1, 1): solid(k, slate, [(MID, 82.45, RIDGE), (MID, 93.12, RIDGE), (MID + s * (h + .22), 93.12, RIDGE - SLOPE * (h + .22)), (MID + s * (h + .22), 82.45, RIDGE - SLOPE * (h + .22))][::s], .18)
     F.block(k.c('#a7a49e'), (MID - .1, MID + .1, 82.5, 93.1), RIDGE - .07, RIDGE + .05)
     # ---- north: two windows and a loft door under brick arches, black bargeboards

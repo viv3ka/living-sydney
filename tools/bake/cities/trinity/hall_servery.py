@@ -33,7 +33,7 @@ def servery(k):
         R = F.wall(0, a, 'N'); u0, u1 = -b1, -b0; top = z0 + n * pitch; w = (u1 - u0) / bays
         for i in range(n):
             rod(R, greens[(i * 5 + n) % 3], u0 + .02, u1 - .02, z0 + (i + .5) * pitch)
-        R.box(steel, u0, u1, z0 - .07, z0 - .01, -.05, .05); R.box(steel, u0, u1, top + .005, top + .05, -.04, .04)
+        R.box(steel, u0 - .045, u1 + .045, z0 - .07, z0 - .01, -.05, .05); R.box(steel, u0 - .045, u1 + .045, top + .005, top + .05, -.04, .04)
         k.row(R, [u0 + w * i for i in range(bays + 1)], lambda X: [X.box(steel, u - .018, u + .018, z0 - .09, top + .06, -.08, .08) for u in (-.035, .035)])
         for b in (73.0, 69.25, 65.35, 61.4): [F.block(steel, (b - .04, b + .04, 58.4, a), z, z + .08) for z in (z0 - .05, top - .12)]
     tier(59.08, 61.12, 73.2, 46.39, 25); tier(58.78, 61.35, 73.19, 45.51, 8, .1)
