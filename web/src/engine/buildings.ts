@@ -3,16 +3,30 @@ import { COMMON_FRAG, COMMON_VERT, FAR_MASK, U } from './env.ts';
 import { SEL_FRAG, maskMaterial } from './select.ts';
 import { GLASS_FRAG } from './glass.ts';
 import { TALL_VERT } from './tall.ts';
+import { ERA_HEAD, ERA_U, ERA_VERT, SPAN_FRAG } from './era.ts';
+import { KEPT_FRAG, SINK, SINK_VERT, SUNK } from './focus.ts';
 
-const VERT = COMMON_VERT + /* glsl */ `
+const VERT = COMMON_VERT + ERA_HEAD + SINK_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
   if(uFine>.5&&vA.w>14.5&&vA.w<31.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
-  vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
+  ${ERA_VERT}
+  vec4 w=modelMatrix*vec4(p,1.); vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} ${SINK} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
+#ifdef ERA
+  if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);
+#endif
+  ${SUNK}
+}`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + GLASS_FRAG + /* glsl */ `
+#ifdef ERA
+varying float vPale;
+#define PLAIN max(uPlain,vPale)
+#else
+#define PLAIN uPlain
+#endif
 #define FACES 20.371832715762604
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala;
 // A bump map: the wall's light tilted by a surface's slopes, g along the wall (t) and up it, so that it looks raised without a triangle. A wall turned from the sun
@@ -73,8 +87,8 @@ void main(){
   // 23 stands under its building's own lamps, which burn all day: whatever its colour, they add warm light to it, which by day warms the shade and at
   // night is what it is seen by. The light falls off above the lamps; pure white is a lamp itself.
   if(abs(vA.w-23.)<.5){ vec3 own=floor(vA.xyz+.5)/255.; bool lamp=min(own.r,min(own.g,own.b))>.995;
-    vec3 glow=own*(lamp?vec3(1.15,1.,.74):vec3(.52,.34,.155)*mix(1.,.3,smoothstep(4.5,12.,vH)))*(1.-uPlain);
-    if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
+    vec3 glow=own*(lamp?vec3(1.15,1.,.74):vec3(.52,.34,.155)*mix(1.,.3,smoothstep(4.5,12.,vH)))*(1.-PLAIN);
+    if(PLAIN>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),PLAIN);
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,N,vW,1.)*mix(1.,.8,uLamps)+glow; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
@@ -87,21 +101,21 @@ void main(){
     // along the wall it is measured on the map's own axis, drawn out for the slant in three steps, so that pieces of one wall a hair out of true keep one pattern: a brick is within 8% of its length
     else if(abs(vA.w-27.)>.5&&abs(N.y)<.5){ bool ew=abs(N.z)>abs(N.x); vec2 h=normalize(abs(N.xz)); float c=max(h.x,h.y); vec3 t=normalize(vec3(-N.z,0.,N.x)); t*=(ew?t.x:t.z)<0.?-1.:1.;
       vec2 q=vec2((ew?vP.x:vP.z)*(c>.927?1.035:c>.819?1.145:1.31),vP.y), w=max(fwidth(q),1e-4), g; own=brickwork(own,q,w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
-    if(uPlain>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain); n=normalize(mix(n,N,uPlain)); }
+    if(PLAIN>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),PLAIN); n=normalize(mix(n,N,PLAIN)); }
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,n,vW,1.)*mix(1.,.8,uLamps)+glow; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
   if(vA.w>14.5&&vA.w<22.5){
     bool rough=vA.w>21.5, beam=vA.w>19.5&&!rough, stone=vA.w>20.5&&!rough, pane=vA.w>17.5&&!beam&&!rough; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
-    if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
+    if(PLAIN>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),PLAIN);
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     if(rough){ vec3 ra=abs(N), rT=ra.y>.7||ra.z>ra.x?vec3(1.,0.,0.):vec3(0.,0.,1.), rU=ra.y>.7?vec3(0.,0.,1.):vec3(0.,1.,0.), px3=dFdx(vP), py3=dFdy(vP); vec2 rq=vec2(dot(vP,rT),dot(vP,rU)), rx=vec2(dot(px3,rT),dot(px3,rU)), ry=vec2(dot(py3,rT),dot(py3,rU)); float rp=max(length(rx),length(ry)); if(rp<.09&&uRefl<.5){   // the face of a hewn stone: light tilted by a surface of breaks 10 to 30 cm across, until they are a pixel or two
       float e=.01, h0=hewn(rq,rx,ry), near=1.-smoothstep(.04,.09,rp), sun=max(dot(N,uSunDir),0.); vec2 g=vec2(hewn(rq+vec2(e,0.),rx,ry)-h0,hewn(rq+vec2(0.,e),rx,ry)-h0)/e*mix(.045,.11,smoothstep(.15,.7,sun))*near; g*=min(1.,1.1/max(length(g),1e-4));   // softer where the sun rakes the wall, or its breaks go black
       vec3 B=normalize(N-rT*g.x-rU*g.y); N=normalize(B-uSunDir*max(dot(B,uSunDir)-sun*1.6,0.)); own*=1.+(.4*h0-.2)*near; } }   // and a wall turned from the sun catches none of it
     vec3 pc=lit(own,N,vW,1.)*(pane?1.:mix(1.,beam?.15:.8,uLamps))+pe*1.15;
     // 18 is a window: the sky in its glass by day; at night a lamp behind most panes, each pane its own
-    if(pane){ vec3 R=reflect(-V,N); float fr=.08+.8*pow(1.-max(dot(N,V),0.),4.); pc=mix(pc,sky(vec3(R.x,max(R.y,.02),R.z)),fr*.6*(1.-uPlain));
+    if(pane){ vec3 R=reflect(-V,N); float fr=.08+.8*pow(1.-max(dot(N,V),0.),4.); pc=mix(pc,sky(vec3(R.x,max(R.y,.02),R.z)),fr*.6*(1.-PLAIN));
       float face=floor(atan(N.x,-N.z)*FACES+.5), th=face/FACES, u=dot(vP.xz,vec2(cos(th),sin(th))); vec3 s=storeys(vA.xyz);
       if(s.x>0.&&N.y>.7) pc+=lit(vec3(.4),N,vW,1.)*uLamps;   // the top of a window's ledge, not a window
       else if(s.x>0.){ float work=smoothstep(6.,8.5,uHour)*(1.-smoothstep(17.5,21.5,uHour));
@@ -184,15 +198,15 @@ void main(){
     ${'' /* amber by night, from lamps at the foot and more at the deck; for the fireworks those behind the harbour side go red */}
     float lamp=max(1.-smoothstep(6.,52.,vH)*.82,smoothstep(51.,57.,vH)*(1.-smoothstep(58.,92.,vH)*.72))*(.5+.5*abs(dot(N.xz,uGala.xy)))*(.75+.5*noise(vP.xz*.021+vP.y*.013)), red=uGala.w*step(dot(vW.xz,uGala.xy),uGala.z)*smoothstep(34.,58.,vH);
     emit=alb*mix(vec3(1.,.40,.035),vec3(1.,.07,.025),red)*lamp*(up>.93?.06:.46)*uLamps; }
-  if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
+  if(PLAIN>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,PLAIN); spec*=1.-PLAIN; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   ${'' /* no wall in a lit city is black: dark glass and dark brick give back the glow of the streets and the sky */}
-  if(up<=.32&&st!=8&&(tint<10||tint>14)) alb+=vec3(.92,1.,1.14)*max(0.,mix(.66,.38,wash)-dot(alb,vec3(.333)))*uLamps*(1.-uPlain);
+  if(up<=.32&&st!=8&&(tint<10||tint>14)) alb+=vec3(.92,1.,1.14)*max(0.,mix(.66,.38,wash)-dot(alb,vec3(.333)))*uLamps*(1.-PLAIN);
   vec3 c=lit(alb,N,vW,ao);
   if(spec>.01){ vec3 R=reflect(-V,N); float fr=.06+.82*pow(1.-max(dot(N,V),0.),4.); vec3 s=sky(vec3(R.x,max(R.y,.02),R.z)); float skyK=mix(.55,1.,smoothstep(-.1,.4,R.y)); s=mix(uGndCol*1.2,s,skyK);
     c=mix(c,s*(.75+.25*r3),spec*fr*(st==5?.95:.6)); c+=uSunCol*pow(max(dot(R,uSunDir),0.),90.)*spec*.55*(1.-uCloud); }
   ${'' /* the street's lamps reach the foot of every wall, and the city's glow a little of the rest */}
-  if(st!=8&&(tint<10||tint>14)) c+=alb*vec3(1.,.86,.66)*uLamps*(1.-uPlain)*(up>.6?.012:mix(.075,.014,smoothstep(3.,30.,vH)));
+  if(st!=8&&(tint<10||tint>14)) c+=alb*vec3(1.,.86,.66)*uLamps*(1.-PLAIN)*(up>.6?.012:mix(.075,.014,smoothstep(3.,30.,vH)));
   c+=emit*1.15;
   ${'' /* aviation beacons on the tallest roofs: a lamp every 18 m round the highest edge, never smaller than a pixel or so */}
   if(H>120.&&vH>H-6.&&up<.5){ float th=floor(atan(N.x,-N.z)*FACES+.5)/FACES, rad=max(.45,px*.8); vec2 d=vec2((fract(dot(vP.xz,vec2(cos(th),sin(th)))/18.)-.5)*18.,vH-H+1.);
@@ -201,33 +215,46 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 export function buildingMaterial(far: boolean) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  return new THREE.ShaderMaterial({ uniforms: { ...U, ...ERA_U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
 /** Clear glass (tint 19): blended, but in the opaque pass, in renderOrder with the rest of the city, as cars.ts does it. Only the faces
  *  toward the camera, so a pane, which is a closed box, is one layer. */
 export function clearMaterial() {
-  return new THREE.ShaderMaterial({ defines: { CLEAR: 1 }, uniforms: { ...U, uMode: { value: 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.FrontSide, transparent: false, depthWrite: false,
+  return new THREE.ShaderMaterial({ defines: { CLEAR: 1 }, uniforms: { ...U, ...ERA_U, uMode: { value: 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.FrontSide, transparent: false, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
 }
 
+/** A building's shadow as tall as it stands in the year shown (era.ts). */
+const DEPTH_ERA = `\n#ifdef ERA\n vec4 vA=floor(attr*255.+.5); float vH=pos4.w*4095.875; if(vA.w>14.5&&vA.w<31.5) vH=floor(floor(pos4.w*32767.+.5)/64.);\n#endif\n${ERA_VERT}\n`, DEPTH_GONE = '\n#ifdef ERA\n if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);\n#endif\n';
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
-  vertexShader: 'attribute vec4 pos4; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+  uniforms: { ...ERA_U }, vertexShader: ERA_HEAD + '\n#ifdef ERA\nattribute vec4 attr; varying vec3 vDeck;\n#endif\nattribute vec4 pos4; void main(){ vec3 p=pos4.xyz;' + DEPTH_ERA + 'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);' + DEPTH_GONE + '\n#ifdef ERA\n vDeck=vec3((modelMatrix*vec4(p,1.)).xz,step(254.5,er.w));\n#endif\n}', fragmentShader: 'precision highp float;' + SPAN_FRAG + '\n#ifdef ERA\nvarying vec3 vDeck;\n#endif\nvoid main(){\n#ifdef ERA\n if(vDeck.z>.5&&noSpan(vDeck.xy)) discard;\n#endif\n}', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
 
 /** The same for a far tile's buildings: where a near tile is drawn, its own buildings cast the shadows, not their simpler far shapes. */
 export const farDepthMaterial = new THREE.ShaderMaterial({
-  uniforms: { uMaskLo: { value: 0 } }, vertexShader: 'attribute vec4 pos4; varying vec2 vL; void main(){ vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }',
+  uniforms: { ...ERA_U, uMaskLo: { value: 0 } }, vertexShader: ERA_HEAD + '\n#ifdef ERA\nattribute vec4 attr;\n#endif\nattribute vec4 pos4; varying vec2 vL; void main(){ vL=pos4.xz*2047.9375; vec3 p=pos4.xyz;' + DEPTH_ERA + 'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);' + DEPTH_GONE + '}',
   fragmentShader: 'varying vec2 vL; uniform float uMaskLo;\n' + FAR_MASK + 'void main(){ if(farMasked(vL,uMaskLo)) discard; }', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+
+/** The same two while a building is looked at by itself (focus.ts): what has sunk casts no shadow. */
+export const sinkDepth = (far: boolean) => new THREE.ShaderMaterial({
+  uniforms: { ...U, ...ERA_U, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: far ? farDepthMaterial.fragmentShader : 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+  polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+/** A bridge's, while only the land is kept: the one looked at still casts its own. */
+export const keptDepth = new THREE.ShaderMaterial({
+  uniforms: { ...U, ...ERA_U }, vertexShader: 'attribute vec4 pos4; varying vec2 vK; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vK=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader: 'precision highp float; varying vec2 vK;\n' + SPAN_FRAG + KEPT_FRAG + 'void main(){ if(!kept(vK)) discard;\n#ifdef ERA\n if(noSpan(vK)) discard;\n#endif\n}', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
 
 /** The selected building alone, for the selection mask (select.ts): what of the tile lies in its box and, where they are
  *  known, carries its chance and height bytes. A hand-painted piece carries its colour there instead, and is kept by the box. */
 export function buildingSel(far: boolean) {
-  return maskMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, side: THREE.DoubleSide, fragmentShader: COMMON_FRAG + SEL_FRAG + /* glsl */ `
+  return maskMaterial({ uniforms: { ...U, ...ERA_U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, side: THREE.DoubleSide, fragmentShader: COMMON_FRAG + SEL_FRAG + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uSelBox; uniform vec3 uSelAttr;
 void main(){
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
@@ -240,4 +267,4 @@ void main(){
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */
-export const buildingProbe = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: VERT, fragmentShader: 'varying vec4 vA; void main(){ gl_FragColor=vec4(vA.yzw,255.)/255.; }', side: THREE.DoubleSide });
+export const buildingProbe = new THREE.ShaderMaterial({ uniforms: { ...U, ...ERA_U }, vertexShader: VERT, fragmentShader: 'varying vec4 vA; void main(){ gl_FragColor=vec4(vA.yzw,255.)/255.; }', side: THREE.DoubleSide });

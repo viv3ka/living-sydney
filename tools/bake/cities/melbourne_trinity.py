@@ -49,7 +49,7 @@ from cities.trinity.ryall import ryall
 from cities.trinity.lodges import lodges
 from cities.trinity.kit import LON, LAT, AXIS
 
-COLLEGE = {'815064', '815060', '815054', '815049', '815048', '815053', '815055', '819215', '815059', '815058', '815047', '815056', '815065', '901430', '903261'}
+COLLEGE = {'815064', '815060', '815054', '815049', '815048', '815053', '815055', '819215', '815059', '815058', '815047', '815056', '815065', '901430', '903261', '815046'}
 BUILDINGS = (chapel, behan, clarkes, bishops, leeper, hall, summer_house, cowan, jeopardy, evan_burge, gourlay, gateway, ryall, lodges)
 
 

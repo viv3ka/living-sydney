@@ -1,0 +1,20 @@
+{
+  "from": 1788,
+  "tall": { "over": 50, "year": 1962 },
+  "known": { "Grace Building": [-33.86899, 151.20568, 1930], "5 Martin Place": [-33.86809, 151.20881, 1916],
+    "International Convention Centre": [-33.87517, 151.19975, 2016], "The Star": [-33.86792, 151.19505, 1997], "Sydney Fish Market": [-33.87438, 151.19067, 2026],
+    "Sydney Aquarium": [-33.86961, 151.20191, 1988], "ABC Ultimo Centre": [-33.88220, 151.20166, 1991] },
+  "bridges": ["Sydney Harbour Bridge", "Anzac Bridge"],
+  "landmarks": {
+    "25 Martin Place": 1977, "Anzac Bridge": 1995, "Aurora Place": 2000, "Australia Square": 1967, "Plaza Building": 1964,
+    "Bennelong Apartments": 1998, "Brickpit Ring": 2005, "Chifley Tower": 1992, "Crown Sydney": 2021, "Customs House": 1887,
+    "Deutsche Bank Place": 2005, "General Post Office": 1891, "Government House": 1845, "Governor Phillip Tower": 1993,
+    "Lands Department Building": 1893, "Luna Park": 1935, "Milsons Point station viaduct": 1932, "Old Government House": 1818,
+    "One Central Park": 2013, "Parliament House": 1816, "The Mint": 1816, "Quay Quarter Tower": 2022, "Queen Victoria Building": 1898,
+    "St Andrew's Cathedral": 1868, "St Mary's Cathedral": 1928, "State Theatre": 1929, "Sydney Conservatorium of Music": 1821,
+    "Sydney Harbour Bridge": 1932, "Sydney Opera House": 1973, "Sydney Tower": 1981, "Westfield Sydney": 2010, "Sydney Town Hall": 1889,
+    "Pier One": 1912, "Pier 2/3": 1920, "Wharf 4/5": 1920, "Pier 8/9": 1912, "Walsh Bay wharves": 1920, "Walsh Bay shore shed": 1920, "Walsh Bay shore shed, by 4/5": 1920,
+    "Walsh Bay shore shed, middle": 1920, "Walsh Bay shore shed, west": 1920,
+    "Chifley South": 2026, "Patyegarang Cycleway": 2026, "St Patrick's Cathedral": 2003, "St Patrick's Cathedral, the old church": 1880
+  }
+}

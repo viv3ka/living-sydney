@@ -208,6 +208,9 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   Nearby buses keep out of each other's way: a stopped bus stands in the kerb lane, a later one behind it, and a moving
   bus passes in an inner lane, or a lane's width out where there is none; it changes lane, and queues, along its line. A train's cars each hang between their two ends
   on the track, and a timetable shape's out-and-back spikes are dropped as it loads (`live/despike.ts`), ferries' excepted.
+- A selected building can have what is about it hidden (`web/src/engine/focus.ts`; `I`, or Hide in its panel): what stands between
+  it and the eye, every other building, or all but the landscape, trees included. A tile's buildings are told apart by their runs of vertices
+  (`lots.ts`), so a bake must go on writing each building's vertices together.
 - **world**: glyphs with zoom thresholds and screen-space de-collision; venue light when an event is on.
 - **Exaggeration:** models grow as you zoom out so they stay legible. Aircraft altitude is compressed above 250 m.
 

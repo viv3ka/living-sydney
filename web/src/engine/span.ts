@@ -26,15 +26,15 @@ export function lights(en: Engine, n: number, vertexShader: string, uniforms: Re
   const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = n;
   for (const [k, [a, size]] of Object.entries(attrs)) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, size));
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms, vertexShader, fragmentShader: FRAG }));
-  m.frustumCulled = false; m.renderOrder = 65; m.visible = false; en.scene.add(m); en.glows.push(m); return m;
+  m.frustumCulled = false; m.renderOrder = 65; m.visible = false; m.userData.span = true; en.scene.add(m); en.glows.push(m); return m;
 }
 
 /** Where the deck's lamps stand: at each of the arch's 28 panels, along both edges. */
 export function lamps(b: Bridge): [number, number, number][] { return Array.from({ length: 29 }, (_, i) => [-0.5, 0.5].map((side) => along(b, (i / 28 - 0.5) * b.span, side * (b.width + 1), b.deck + 1))).flat(); }
 
 /** Hang the lamps; what comes back is called each frame. */
-export function lightSpan(en: Engine, b: Bridge): () => void {
+export function lightSpan(en: Engine, b: Bridge, up: () => boolean = () => true): () => void {
   const a = (b.bearing * Math.PI) / 180, G = U.uGala.value; G.set(Math.cos(a), Math.sin(a), Math.cos(a) * toX(b.lon) + Math.sin(a) * toZ(b.lat), G.w);
   const L = lamps(b), lit = { value: 0 }, m = lights(en, L.length, SIGN_VERT, { uT: { value: 0 }, uLit: lit, uPx: U.uPx, uLevel: U.uLevel }, { spot: [new Float32Array(L.flat()), 3], n: [Float32Array.from(L, (_, i) => i), 1] });
-  return () => { lit.value = U.uLamps.value * 1.5; m.visible = lit.value > 0.02; };
+  return () => { lit.value = U.uLamps.value * 1.5; m.visible = lit.value > 0.02 && up(); };
 }

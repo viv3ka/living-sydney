@@ -7,9 +7,8 @@ The blocks are split-faced: Bickle's review says so, and the photograph of 2008 
 flat panels in the average of their blocks' colours, in the block paint, which draws the blocks; the sides of the openings are smooth, as the piers' are in 2008.
 
 The building is set out on its block, 400 x 200 mm with the joint, and every opening falls on half blocks and whole courses counted down from 49.9. The
-verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall. The paint counts its courses from 0 m AHD, which puts
-them half a course, 0.1 m, from the real ones on every wall: a course is cut in half at each sill and head (43.3 and 49.1 in the verandah, 47.5 and 49.1 on the
-oval's front) and at the coping. Its upright joints hang on the map, not on the openings. The corner's bond, each wall's courses beginning by turns with a whole
+verandah's piers, four blocks wide, stand 5.0 m apart, on the lines of the slots in the opposite wall. The paint's courses fall at odd tenths of a
+metre, where the real ones do, so they end whole at every sill and head and at the coping. Its upright joints hang on the map, not on the openings. The corner's bond, each wall's courses beginning by turns with a whole
 block and a half, is left to the paint.
 
 Each face, with what it rests on (b east, a north of the lawn's middle, metres; z m AHD)
