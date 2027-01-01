@@ -31,7 +31,8 @@ The bays, in the college's frame (b east, a north, metres; z m AHD). The two sta
 
 Sources
   The Fleur-de-Lys, October 1935 (Behan's east front, in the Behan session's dossier): at its edge, the cloister's last arch and the plain wall that joins it to
-    Behan's; the survey has that wall from a 65.0 to 66.9 at b -3.7, to 48.2, and a flat roof behind it at 47.6.
+    Behan's; the survey has that wall from a 65.0 to 66.9 at b -3.7, to 48.2, and behind it the roof of Gourlay's porch,
+    which is Gourlay's to draw.
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), good to about 0.25 m: walls, eaves, ridges, valley, stacks, gables, the flat link (52.1), the low
     wing's roof, the ground; the north buttresses show as eight swellings of the wall. 2023 building footprints (CC BY 4.0), structures 815064
     and 815065: the plan, the bow.
@@ -309,7 +310,8 @@ def clarkes(year=None):
         if not low_link: F.block(wall, (CW, CW + .34, CA + .42, S0 - .29), G, 47.6); F.block(k.cope, (CW - .05, CW + .39, CA + .42, S0 - .29), 47.58, 48.1)            # the wall that closed the cloister's west end
     elif not first:                                                                                          # then a plain low arch over a dwarf wall, and a wall of Behan's stone across the corner
         C.relief(wall, rect(CW, G, .12, 47.55).difference(stilted(-1.65, 43.8, 45.35, 46.05, 1.1, True)), 0, -.42); C.box(stone, -2.8, -.5, 43.74, 43.87, -.46, .08); q = (-6.4, CW, 65.07, 69.5)
-        F.block(k.c(BARRABOOL), q, G, 47.1); F.block(k.lead, (q[0] + .1, CW - .2, q[2] + .1, q[3]), 47.45, 47.62); F.block(k.c(BARRABOOL), (CW - .4, CW, 65.07, CA + .4), 47, 48.05); F.block(stone, (CW - .46, CW + .08, 65.07, CA - .1), 48.03, 48.18)
+        if not now: F.block(k.c(BARRABOOL), q, G, 47.3); F.block(k.lead, (q[0] + .1, CW - .2, q[2] + .1, q[3]), 47.25, 47.45)                 # the covered way behind, before Gourlay's open porch took its place in 2006-07: its form is a guess
+        F.block(k.c(BARRABOOL), (CW - .4, CW, 65.07, CA), G, 48.05); F.block(stone, (CW - .46, CW + .08, 65.07, CA - .03), 48.03, 48.18)
     F.block(wall, (52.4, 58.95, 67.45, S0 + .1), G, 47.45); F.block(k.lead, (52.4, 58.95, 67.45, S0), 47.43, 47.6)
     if not plain: F.block(wall, (52.4, 56.6, 67.45, S0 + .1), 47.5, 50.3); F.block(k.lead, (52.4, 56.6, 67.45, S0 + .1), 50.3, 50.48, .05)      # the bridge to Upper Bishops', 1969-70
     # ---- the entrance bay
