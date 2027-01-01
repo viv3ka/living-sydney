@@ -39,7 +39,7 @@ def warden(k, L, first=False):
     So.relief(white, Point(11.45, 42.13).buffer(.19, quad_segs=3), .05, -.05)
     he = [win(-8.40, -7.20), win(-4.74, -3.50), win(-1.34, -.11), (.99, 2.92, 41.94, S), (2.99, 4.69, 41.94, S)]; front(Ea, brick, -Y + .25, Y - .25, G, S, .25, he); dress(Ea, he)
     hw = [(-7.40, -7.00, SILL, S), (-5.08, -3.67, 40.0, S), (-2.99, -1.89, SILL, S), win(3.29, 4.06)]
-    if first: hw = [hw[0], win(-5.08, -3.67), hw[2], win(.11, 1.36), hw[3], win(6.60, 8.70)]
+    if first: hw = [hw[0], hw[2], win(.11, 1.36), hw[3], win(6.60, 8.70)]
     front(We, brick, -Y + .25, Y - .25, G, S, .25, hw); dress(We, hw if first else hw[:1] + hw[2:])
     if first: slatted(N, timber, -1.60, 1.83)
     else: We.box(black, -5.08, -3.67, 40.0, S, -.2, -.1)

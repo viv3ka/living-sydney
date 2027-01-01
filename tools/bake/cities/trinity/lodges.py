@@ -4,8 +4,8 @@ The Old Warden's Lodge (structure 815058): McGlashan and Everist, 1960, "designe
 with a deep dark fascia, tall slots of glass from the soffit to the ground, and every room off a glazed corridor round a court.
 The Theological School's pavilion (815059): Peter Elliott Architecture + Urban Design, 2010, with the lodge's refurbishment. A metal box framing one great window to the lawn and the chapel, two
 roof lanterns, a ribbed store, a grey brick wall to Royal Parade, and a glazed link under a timber canopy.
-The Deanery (815047): absent from the university's plan of 1919; the Warden's family is photographed in its drive in an entry for 1946; renovated 2008. Its architect and year were not found.
-Rough-faced sandstone with mullioned windows, slate, steep gables, an upper floor in the roof.
+The Deanery (815047) and its garage (815046): built in 1935 or the first weeks of 1936, renovated 2008; its architect was not found. Rough-faced sandstone with mullioned windows, slate, steep gables,
+an upper floor in the roof. What stood here before today is in lodges_past.py.
 
 Drawn in lodges_warden.py, lodges_school.py and lodges_deanery.py, each with its table of every face and the evidence for it; what they share is in lodges_parts.py.
 
@@ -16,10 +16,11 @@ Sources
   photographs  John Gollings' ten of the pavilion and the court, 2010 (same page); the college's OWL.jpg, taken from the north-east, about 28 m from the lodge's front; Peter Clarke's two and Kane
                Constructions' one of the Gateway Building, with the Deanery and its street wall at their edges. Four were solved for their cameras and the model drawn through them: its edges fall
                within 1 or 2 pixels in 1200 of the photographs' at the median. Where building and drawing differ (the pavilion's south window) the photograph is followed
-  words        the college's pages on its buildings and its timeline of 150 years; "Historical Jeopardy" (2013) and the architects' text for the lodge's authorship
+               Trinity College Archives MM 002838 (1937) has the Deanery's north front.
+  words        the history session's dossier (.geo/trinity/history/lodges); the college's pages on its buildings and its timeline of 150 years; "Historical Jeopardy" (2013) and the architects' text for the lodge's authorship
 
-Estimated: the height of the lodge's two bathroom strips on the east; the planting and the pool's exact place in the court; most of the Deanery's windows (its table says which), its chimneys' heads
-and pots, its west side under a tree; the floor of the enclosure by Royal Parade, known from the cloud alone; that only glass is lit at night.
+Estimated: the height of the lodge's two bathroom strips on the east; the planting and the pool's exact place in the court; most of the Deanery's windows (its table says which), its
+west side under a tree; the floor of the enclosure by Royal Parade, known from the cloud alone; that only glass is lit at night.
 Left out: brick and stone courses, slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
 """
 from cities.trinity.kit import Kit
