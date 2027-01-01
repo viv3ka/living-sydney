@@ -143,10 +143,10 @@ def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, 
             for z in ((transom,) if transom else ()) + (foot - .12,): W.box(stone, *sorted((e * (teeth[1] - .02), e * bands)), z - .12, z + .11, -.1, .025)
 
 
-def gablet_buttress(W, m, shade, slope, z0, w, low, up, top, fin=None):
+def gablet_buttress(W, m, raked, shade, slope, z0, w, low, up, top, fin=None):
     """A brick buttress about u = 0: `low` (out, eaves, point) ends in a gablet, `up` (out, foot of its slope) over it is weathered back to the wall
-    at `top`, its brick (`slope`) weathered dark. fin: (half width, out, foot, shoulder, point) of the pointed fillet that stands on the slope."""
-    d0, e, p = low; d1, s = up; W.box(m, -w, w, z0, e, -.15, d0); W.relief(m, Polygon([(-w, e), (w, e), (0, p)]), d0, -.1); W.box(m, -w + .01, w - .01, e - .3, s, -.15, d1)
+    at `top`, its brick (`slope`) weathered dark. m: its flat faces; raked: the gablet, whose bricks slope. fin: (half width, out, foot, shoulder, point) of the pointed fillet that stands on the slope."""
+    d0, e, p = low; d1, s = up; W.box(m, -w, w, z0, e, -.15, d0); W.relief(raked, Polygon([(-w, e), (w, e), (0, p)]), d0, -.1); W.box(m, -w + .01, w - .01, e - .3, s, -.15, d1)
     for i in range(3): h = .26 * i; W.relief(shade, Polygon([(-w * (.86 - h), e + .05 + h * (p - e) * .9), (0, e + .32 + h * (p - e) * .9), (w * (.86 - h), e + .05 + h * (p - e) * .9), (0, e + .24 + h * (p - e) * .9)]), d0 + .025, d0 - .05)     # its bricks run to a point
     W.moved(turn=90).relief(slope, Polygon([(-.1, s - .02), (d1 + .03, s - .02), (d1 + .03, s + .05), (.02, top), (-.1, top)]), w, -w)
     if fin: h, d, a, b, c = fin; W.relief(m, Polygon([(-h, a), (h, a), (h, b), (0, c), (-h, b)]), d, -.1)
