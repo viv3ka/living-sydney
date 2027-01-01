@@ -19,7 +19,7 @@ from cities.painted import DARK
 from cities.sydney_landmarks import wind_outward
 
 BACK, GLASS = .34, .26                                   # how thick a wall's skin is, and how far back its glass
-PROUD = {1: .031, 2: .047, 3: .047, 4: .063, 5: .094}    # how far a dressing stands out of the brick, by rank: a course, red brick, cream brick, stone, a sill
+PROUD = {1: .031, 2: .031, 3: .031, 4: .047, 5: .078}    # how far a dressing stands out of the brick, by rank: a course, red brick, cream brick, stone, a sill
 
 
 def parts(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 4e-4]
@@ -106,11 +106,11 @@ def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h
 class Dress:
     """The building's dressings: brick, stone and the windows, drawn into a Face."""
     def __init__(s, k):
-        c = k.c; s.k = k; s.rose = c('#9d5b48'); s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
+        c = k.c; s.k = k; s.rose, s.flashing = c('#9d5b48'), c('#c3c9cc'); s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
         s.tin, s.timber, s.pipe = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46')
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
-        k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
+        k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075 if hw > .28 else -.05, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
         if rail: z = z0 + .5 * (top - z0); W.box(s.timber, u - hw, u + hw, z - .04, z + .05, -GLASS - .02, -GLASS + .05)
         if two: W.box(s.timber, u - .07, u + .07, z0, top + .1, -GLASS - .02, -GLASS + .12); W.box(s.timber, u - .11, u + .11, top - .38, top - .2, -GLASS - .02, -GLASS + .16)
     def splay(s, f, u, hw, z0, z1, c=.06):
@@ -154,7 +154,7 @@ class Dress:
     def tail(s, W, u, z, m, w=.1, d=.22, h=.19):
         """An eaves bracket, its foot cut back in two curves."""
         s.k.at(W, u).moved(turn=90).relief(m, Polygon([(-.05, z), (d, z), (d, z - .09), (.62 * d, z - .12), (.55 * d, z - .19), (.2 * d, z - h), (-.05, z - h)]), w / 2, -w / 2)
-    def cope(s, W, c, h, foot, top, m, t=.12, d=.08, back=BACK + .1):
+    def cope(s, W, c, h, foot, top, m, t=.11, d=.07, back=BACK + .1):
         """A gable's coping: one stone slab up each side to its point, standing proud of the wall and over the slates behind."""
         k = (top - foot) / h; q = t * math.hypot(1, k); W.relief(m, Polygon([(c - h, foot - q), (c - .001, top - q), (c + h, foot - q), (c + h, foot), (c + .07, top), (c - .07, top), (c - h, foot)]), d, -back)
     def toes(s, f, u, e, z, k=1.0):
@@ -167,6 +167,11 @@ class Dress:
         F.plan(s.brick, ring(0, 0), z0, z1); [F.plan(s.cream, ring(.047, 0), p, q) for p, q in stone]
         for h, lo in zip(stops, (True, False)):
             if h: p, q = (z0 - h, z0) if lo else (z1, z1 + h); g = .047; w, u = (q, p) if lo else (p, q); s.hull(s.cream, [(*v, z) for v in ring(g, 0) for z in (p, q)] + [(b - x * g, a - y * g, u)])
+    def flash(s, W, u0, z0, u1, z1, n):
+        """Lead let into the courses of a wall where a roof climbs it from (u0, z0) to (u1, z1), in n steps."""
+        du, dz = (u1 - u0) / n, (z1 - z0) / n; q = [(u0, z0 - .05)]
+        for i in range(n): q += [(u0 + i * du, z0 + (i + 1) * dz + .07), (u0 + (i + .92) * du, z0 + (i + 1) * dz + .07)]
+        slab(W, s.flashing, Polygon(q + [(u1, z1 - .05)]).buffer(0), .02, -.04)
     def kneel(s, W, u, e, z, m, k=1.0, back=BACK + .1):
         """The stone a coping stands on, corbelled out past the wall's corner in three rolls, under a small pointed cap."""
         P = lambda x, y: (u + e * x * k, z + y * k); slab(W, m, Polygon([P(-.06, .1), P(-.06, -.78), P(.0, -.78), P(.03, -.66), P(.1, -.62), P(.11, -.5), P(.08, -.46), P(.17, -.42), P(.18, -.28), P(.14, -.24), P(.25, -.2), P(.26, .06), P(.1, .2)]), .05, -back)
