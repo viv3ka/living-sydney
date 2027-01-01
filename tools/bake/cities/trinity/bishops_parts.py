@@ -171,7 +171,7 @@ class Dress:
         F.plan(s.brick, ring(0, 0), z0, z1); [F.plan(s.cream, ring(.047, 0), p, q) for p, q in stone]
         for h, lo in zip(stops, (True, False)):
             if h: p, q = (z0 - h, z0) if lo else (z1, z1 + h); g = .047; w, u = (q, p) if lo else (p, q); s.hull(s.cream, [(*v, z) for v in ring(g, 0) for z in (p, q)] + [(b - x * g, a - y * g, u)])
-    def creeper(s, f, pts, seed=0, d=.2):
+    def creeper(s, f, pts, seed=0, d=.27):
         """Creeper over a front, kept clear of its openings: one leafy face that swells and sinks, with a ragged edge."""
         rng = np.random.default_rng(seed); q = []
         for p, n in zip(pts, pts[1:] + pts[:1]):
