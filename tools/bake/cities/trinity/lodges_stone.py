@@ -13,9 +13,9 @@ _r = random.Random('Deanery'); BEDS = [39.9]
 while BEDS[-1] < 49: BEDS.append(round(BEDS[-1] + _r.choice((.15, .18, .2, .22, .25, .28)), 3))
 
 
-def paints(k, colours, soft=.32):
-    """Rough stone's own paint where the checkout has it (painted.ROUGH), plain paint where not."""
-    def one(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * soft) for v in q), getattr(painted, 'ROUGH', DARK))
+def paints(k, colours, soft=.32, paint='ROUGH'):
+    """Rough stone's own paint, or the one named, where the checkout has it (painted.ROUGH, painted.BRICK), plain paint where not."""
+    def one(h): q = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; g = .3 * q[0] + .59 * q[1] + .11 * q[2]; return k.p(tuple(round(v + (g - v) * soft) for v in q), getattr(painted, paint, DARK))
     return [one(h) for h in colours]
 
 

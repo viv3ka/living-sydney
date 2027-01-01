@@ -13,12 +13,13 @@ From the architects' plan, four elevations and section (1:200, good to about 0.0
 """
 from shapely.geometry import Point
 from cities.trinity.lodges_parts import pane, evenly
+from cities.trinity.lodges_stone import paints
 
 TOP, FLOOR, HEAD, JOINT, WALL, G = 43.96, 40.03, 43.25, 42.15, 42.06, 38.3
 
 
 def school(k, L):
-    panel, seam, zinc, rib = k.c('#bcb9af'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); greybrick, timber, deck, white = k.c('#6c6869'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#d3d3ce'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
+    panel, seam, zinc, rib = k.c('#bcb9af'), k.c('#85837c'), k.c('#666b6d'), k.c('#4c5153'); (greybrick,), timber, deck, white = paints(k, ('#6c6869',), paint='BRICK'), k.c('#7c4636'), k.c('#6d4a3f'), k.c('#d3d3ce'); pale = k.c('#abaeab'); silver, black, gl = k.c('#b9bcbd'), k.c('#2c2e31'), k.gl
     x0, x1, y0, y1 = -24.54, -15.41, -5.07, 15.66; a0, a1, s0 = -23.83, -16.15, -21.05
     # ---- the box: a body, a frame round each opening, and the joints of its panels
     L.block(panel, (x0, x1, -4.42, 13.65), 40.08, TOP); [L.block(k.c('#8d8c88'), q, G, 40.1) for q in ((x0 + .15, x1 - .15, -4.35, 13.58), (x0 + .15, a0 - .05, 13.58, y1 - .2), (a1 + .05, x1 - .15, 13.58, y1 - .2), (x0 + .15, s0 - .05, y0 + .2, -4.35), (a1 + .05, x1 - .15, y0 + .2, -4.35))]

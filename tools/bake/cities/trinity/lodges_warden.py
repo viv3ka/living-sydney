@@ -16,6 +16,7 @@ The roof is the 2018 point cloud's: eaves 43.0, ridges 44.42 along y 6.92, y -6.
 from shapely.geometry import box as rect, Point
 from cities.sydney_landmarks import UP
 from cities.trinity.lodges_parts import front, pane, beam, ringroof
+from cities.trinity.lodges_stone import paints
 
 X, Y, S, E, G = 12.47, 9.85, 42.62, 42.92, 38.6          # half the walls' length and depth; soffit, eaves, and the walls' foot underground
 SILL, RAIL = 40.15, 41.42
@@ -23,13 +24,13 @@ SILL, RAIL = 40.15, 41.42
 
 def warden(k, L, first=False):
     """first: as it stood before 2010, for lodges_past.py."""
-    brick, slate, fascia, white, timber = k.c('#caa56c'), k.c('#70605e'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#d3d3ce'), k.c('#a9a6a0'); gl = k.gl
+    (brick,), sill, slate, fascia, white, timber = paints(k, ('#caa56c',), paint='BRICK'), k.c('#caa56c'), k.c('#70605e'), k.c('#606269'), k.c('#d5d6d1'), k.c('#743f31'); black, pale, stone = k.c('#232326'), k.c('#d3d3ce'), k.c('#a9a6a0'); gl = k.gl
     N, So, Ea, We = L.wall(0, Y, 'N'), L.wall(0, -Y, 'S'), L.wall(X, 0, 'E'), L.wall(-X, 0, 'W'); win = lambda a, b: (min(a, b), max(a, b), SILL, S)
     # ---- walls: u runs west on the north side, east on the south, north on the east, south on the west
     def dress(W, holes, **q):
         for a, b, lo, hi in holes:
             pane(W, gl, white, a, b, lo, hi - .1, bars=(RAIL,) if hi - lo > 2 else (), **q); W.box(black, a, b, hi - .1, hi, -.2, -.1)
-            if hi - lo > 2: W.box(brick, a, b, lo - .1, lo, -.25, .03)
+            if hi - lo > 2: W.box(sill, a, b, lo - .1, lo, -.25, .03)
     hn = [win(-10.20, -9.04), win(-5.06, -3.88), (-1.60, 1.83, G, S), win(4.10, 5.24), win(8.91, 10.07)]; front(N, brick, -X, X, G, S, .25, hn); dress(N, [h for h in hn if h[2] > G])
     strip = (3.86, 6.68, 41.94, S); hs = [win(-10.60, -7.74), (-7.20, -6.30, 40.0, S), win(-1.70, -.51), win(1.53, 2.68), strip]
     if first: hs[0] = win(-11.67, -7.74)

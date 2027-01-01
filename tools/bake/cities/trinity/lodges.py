@@ -22,13 +22,16 @@ Sources
 Estimated: the height of the lodge's two bathroom strips on the east; the planting and the pool's exact place in the court; most of the Deanery's windows (its table says which), its
 west side under a tree; the floor of the enclosure by Royal Parade, known from the cloud alone; that only glass is lit at night.
 The Deanery's stones are of the size and in the thin, irregular courses of the 1937 photograph, not traced one by one.
-Left out: bricks, slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
+The brick, cream and grey, is smooth and of ordinary size: 82 to 86 mm a course in OWL.jpg, against the surveyed window. Its courses are the app's (painted.BRICK), where the checkout has that paint.
+The Deanery's frames and chimney caps are in plain paint: the photographs show them evenly pale and nearly neutral, with no grain or stain, and do not settle whether they are stone or cement.
+Left out: slates, the sign, lamps and loose furniture, the clipped growth along the top of the Deanery's street wall, the gate beside the Gateway Building.
 """
 from cities.trinity.kit import Kit
 from cities.trinity.lodges_parts import turned_frame, along
 from cities.trinity.lodges_warden import warden
 from cities.trinity.lodges_school import school
 from cities.trinity.lodges_deanery import deanery
+from cities.trinity.lodges_stone import paints
 
 TOP, PLOT, MOST = 49.0, (-41.3, 39.2, -117.8, -82.2), 32000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
@@ -43,6 +46,6 @@ def lodges():
 
 def street_wall(k, L, west=-21.05):
     """The cream brick wall along Tin Alley, with its piers."""
-    tan = k.c('#d8c49a'); N = L.wall(0, -13.66, 'N'); y = -.0082 * (west + 21.05)
+    tan, = paints(k, ('#d8c49a',), paint='BRICK'); N = L.wall(0, -13.66, 'N'); y = -.0082 * (west + 21.05)
     L.plan(tan, [(west, -13.72 + y), (13.0, -14.0), (13.0, -13.77), (west, -13.49 + y)], 38.3, 41.88); L.plan(tan, [(13.0, -14.0), (25.6, -14.1), (25.6, -13.87), (13.0, -13.77)], 38.3, 42.55)
     for x in (-15.2, -6.4, -2.8, .8, 4.4, 8.0, 11.6): along(N, -x).box(tan, -.24, .24, 38.3, 41.95, -.4, .1)
