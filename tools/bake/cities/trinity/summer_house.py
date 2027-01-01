@@ -183,7 +183,8 @@ def room(year=2025, flat=False):
                 a, b = (np.array(p.coords[0]) for p in nearest_points(q, o))                    # the line half way between two stones parts them
                 if np.hypot(*(b - a)) < 1e-3: a, b = np.array(q.centroid.coords[0]), np.array(o.centroid.coords[0]); c = np.array(nearest_points(q, o)[0].coords[0]); n = b - a
                 else: c, n = (b if k < len(fixed) else (a + b) / 2), b - a
-                n = n / (np.hypot(*n) + 1e-9); t = np.array([-n[1], n[0]]); c = c - n * .005; big = big.intersection(Polygon([c + t * 2, c - t * 2, c - t * 2 - n * 3, c + t * 2 - n * 3]))
+                n = n / (np.hypot(*n) + 1e-9); n = n * np.where(np.abs(n) < np.abs(n).max(), .3, 1); n = n / (np.hypot(*n) + 1e-9)          # joints lie near level or upright, as stones are laid
+                t = np.array([-n[1], n[0]]); c = c - n * .005; big = big.intersection(Polygon([c + t * 2, c - t * 2, c - t * 2 - n * 3, c + t * 2 - n * 3]))
             if big.geom_type == 'Polygon' and big.area > .002: hewn(W, big, m, out)
 
     # ---- the room: four walls carried up into two gables, with the door's opening cut out of the north one
