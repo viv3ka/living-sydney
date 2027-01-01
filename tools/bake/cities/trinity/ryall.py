@@ -3,6 +3,8 @@ Award, 2021): a hundred student rooms at Trinity College, Parkville, in two wing
 
 Four floors of long dark bricks (Krause's Emperor, Grampians Blue) stand over a ground floor of glass and black steel set back in their shade. The fronts are
 folded, a room to a fold: one leg of brick, the other a window beside a strip of upright louvres, which always stand in the valley.
+Everything in a face is in one plane, as the close photographs show it: glass, louvres and brick meet at trims 30 to 50 mm wide, nothing stands proud, corners are
+mitred to an edge, the ledges come to nothing at the folds, and the brick ends above in a thin capping and below in a thin plate.
 
 The faces, each read left to right from outside (floors 1 to 4 are those of brick; "fold" is 0.47 m deep)
   North wing, court (31.1 m)   9 bays of 3.19 m. Floors 3-4 flat: glass 1.37 (a main pane and a slip), louvres 0.62, brick 1.2; before the first bay
@@ -30,8 +32,8 @@ Sources
     and 59.9 m AHD. City of Melbourne 3D Point Cloud 2018 (CC BY 4.0), made before this building: the ground, and the gabled building in the court (815065).
   Photographs, measured and not copied. Tom Roe's: the east front square on and the common room at dusk (the college's "Meet Dorothy" page), the court square on
     (the college's campus page), the court from the south, and looking up into the folds (Krause Bricks), from the garden gate, the lawn and under
-    the oak (Hayball, Openwork), from the air and from the oval (Indesignlive). The college's aerials from the
-    north-west, "about-campus" and "campus aerial 2021": the north side, the mesh, and the roof as it has been since the solar arrays went on. Kit Haselden's of the court (Australian Design Review). Harris HMC's, of the court and from
+    the oak (Hayball, Openwork), from the air and from the oval (Indesignlive). The college's aerials from
+    the north-west, "about-campus" and "campus aerial 2021": the north side, the mesh, and the roof since the solar arrays went on. Kit Haselden's of the court (Australian Design Review). Harris HMC's, of the court and from
     inside the corner flat. The college's two films: a drone's view of the roofs and the west end, the west end from the builder's camera, the
     opening day, and the ground floor plan.
   Words from Hayball, Krause, Harris HMC, Australian Design Review, Architecture & Design and the college. No elevation or section was found.
@@ -45,8 +47,8 @@ Estimated. The north side's ground floor windows and how its floors 1-2 lie (dra
   the doors under the passage; the back of the common room's upper floor; the plant's sizes; the far side of the garden walls. The mesh is drawn solid, where
   the stair shows through it. No photograph shows the whole at night: rooms light as the app lights windows, which the one dusk photograph bears out.
 Left out: the bricks' courses and mixed colours, curtains, steps, paving, seats, planting and trees. The court is dug about a metre below the map's ground at its
-  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 36,000 triangles, more than its
-  neighbours: about 3,000 parts, nearly half of them louvres.
+  south-east corner, so the foot of the study commons and the inside of the sunken garden are buried there. 50,000 triangles, more than its
+  neighbours: 3,900 parts, half of them louvres (9,000 from the middle distance).
 """
 import math
 import numpy as np
