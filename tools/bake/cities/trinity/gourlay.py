@@ -47,7 +47,8 @@ photograph from the ground agrees to 0.2 m at its far end.
 Each window has four lights, one of them narrow, second or third from the left: which, window by window, is as the photographs show.
 
 Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the last two
-metres of the south front, hidden behind Behan, which the cloud gives as the same plane; the west side of the low way in, hidden behind Behan; the
+metres of the south front, hidden behind Behan, which the cloud gives as the same plane; the west side of the low way in, hidden behind Behan: a solid wall, as the
+interior photograph shows it from within, and rendered by guess, without the small low window seen there; the
 east end of the south balcony, taken to be glass like its west; the depth of the slot; the plant behind the screens. The workshop is the college's, not
 Gourlay's; it is drawn here because its footprint (815056) was given to this file. Only its plan, its nearly flat roof and its pale colour are known, so it has no doors. The lamps' strength and
 warmth are judged by eye, against photographs taken at dusk. That they burn by day is Viveka's word; that the basement's lights, the slits and the porch's
@@ -216,8 +217,8 @@ def gourlay():
 
     # ---- the way in from Behan's cloister: a low flat roof over a paved porch, glass doors, and glass along the stair
     F.block(c('#9a9892'), (-6.5, -3.74, 65.1, 69.7), 41, 43.0); F.extrude(conc, rect(-6.45, 65.1, -4.33, 70.4).union(rect(-4.4, 67.5, -3.74, 70.4)), 47.2, 47.55); F.block(ceiling, (-6.4, -4.37, 65.14, 69.7), 47.12, 47.24); [F.block(lamp, (-5.25, -4.95, a, a + .12), 47.09, 47.15) for a in (66.3, 68.4)]
-    X = F.wall(0, 65.1, 'S'); X.relief(k.gl, Polygon([(-8.4, 47.3), (-6.9, 47.3), (-6.9, 48.12), (-8.4, 48.58)]), -.06, 65.1 - S); X.relief(conc, Polygon([(-6.92, 47.25), (-6.4, 47.25), (-6.4, 47.98), (-6.92, 48.15)]), 0, 65.1 - S)   # over the stair, glass sloping up to the west, and its kerb
-    F.block(brick, (-8.4, -6.8, 65.1, S), 41, BRICK); F.block(k.gl, (-8.34, -6.56, 65.16, S), BRICK - .02, 47.28); X = F.wall(-6.5, 0, 'E'); X.box(conc, 65.1, S, 43.0, 43.25, -.35, 0)
+    X = F.wall(0, 65.1, 'S'); X.relief(k.gl, Polygon([(-8.12, 47.3), (-6.9, 47.3), (-6.9, 48.12), (-8.12, 48.49)]), -.06, 65.1 - S); X.relief(conc, Polygon([(-6.92, 47.25), (-6.4, 47.25), (-6.4, 47.98), (-6.92, 48.15)]), 0, 65.1 - S)   # over the stair, glass sloping up to the west, and its kerb
+    F.block(brick, (-8.4, -6.8, 65.1, S), 41, BRICK); F.block(render, (-8.4, -8.1, 65.1, S), BRICK, 48.64); F.block(k.gl, (-8.12, -6.56, 65.16, S), BRICK - .02, 47.28); X = F.wall(-6.5, 0, 'E'); X.box(conc, 65.1, S, 43.0, 43.25, -.35, 0)
     for a in (65.14, 66.2, 67.25, 69.5): X.box(silver, a - .04, a + .04, 43.25, 47.15, -.1, 0); X.box(conc, 68.15, 68.45, 43.0, 47.25, -.35, .05) if a == 65.14 else None
     X = F.wall(0, 69.85, 'S'); X.box(glass, E + .04, -3.78, 43.03, 47.15, -.11, -.08); X.box(room, E + .02, -3.76, 43.0, 47.18, -.5, -.42); X.box(conc, E, -3.74, 45.5, 45.8, -.2, .06); [X.box(silver, u - .04, u + .04, 43.0, 47.15, -.2, 0) for u in (E + .06, -5.12, -3.8)]
 
