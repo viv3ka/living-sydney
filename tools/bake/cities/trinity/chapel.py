@@ -150,7 +150,7 @@ class Chapel(Kit):
         """The low wall before the window's foot, between the turrets' buttresses: a stone head with small merlons, a lantern each side, and a sloping ledge behind."""
         W = s.F.wall(-19.73, C, 'W')
         for e in (-1, 1):
-            u = sorted((e * 1.5, e * 3.44)); W.box(s.brick, *u, G, 44.34, -.6, 0); W.box(s.stone, *u, G, PLINTH, -.5, .08); W.box(s.stone, *u, 44.32, 44.58, -.6, .05); s.row(W, [e * (2.3 + .28 * i) for i in range(5)], lambda X: X.box(s.stone, -.115, .115, 44.56, 44.68, -.2, .05))
+            u = sorted((e * 1.5, e * 3.44)); W.box(s.brick, *u, G, 44.34, -.6, 0); W.box(s.stone, *sorted((e * 1.5, e * 3.52)), G, PLINTH, -.68, .08); W.box(s.stone, *u, 44.32, 44.58, -.6, .05); s.row(W, [e * (2.3 + .28 * i) for i in range(5)], lambda X: X.box(s.stone, -.115, .115, 44.56, 44.68, -.2, .05))
             W.moved(turn=90).relief(s.stone, Polygon([(-1.95, 44.3), (-.2, 44.3), (-.2, 44.56), (-1.95, 45.0)]), *sorted((-e * .1, -e * 3.44), reverse=True))
             X = s.at(W, e * 2.92)
             if s.year > 1975: X.box(s.iron, -.03, .03, 44.22, 44.28, 0, .3); X.box(s.iron, -.11, .11, 44.16, 44.24, .1, .34); X.box(s.p('#e6d3a0', GLASS), -.08, .08, 43.9, 44.17, .13, .31)
