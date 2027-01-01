@@ -55,7 +55,7 @@ Left out: the bricks' courses and mixed colours, curtains, furniture, steps, pav
 """
 import math
 import numpy as np
-from shapely.geometry import Polygon, LineString
+from shapely.geometry import Polygon, LineString, box as rect
 from shapely.ops import unary_union
 from cities.painted import GLASS, CLEAR, DARK, LIT
 from cities.sydney_landmarks import wind_outward
@@ -160,7 +160,8 @@ def ryall():
             if h > .02: MITRE[y] = max(MITRE.get(y, 0), math.tan(h / 2))
     TIMB, PLASTER, FLOOR, CONC, LAMP, PANE = k.p((120, 56, 20), LIT), k.p((150, 126, 92), LIT), k.p((58, 48, 38), LIT), k.p((92, 80, 64), LIT), k.p('#ffe2b0', LIT), k.p('#9fb4b4', CLEAR)
     inside = lambda P, d: P.buffer(-d, join_style='mitre')
-    for P, z0, z1 in ((first, Z0, Z1), (lower, Z1, Z2), (upper, Z2, Z4 - .3)): F.extrude(DK, inside(P, .25), z0 + .02, z1 - (.06 if P is not upper else 0))
+    # one solid stands behind all the faces, in their average colour: from far off, where lod.py drops every pier and pane, it is the building
+    BODY, BASE = k.c('#59575a', 0), k.c('#323235', 0); F.extrude(BODY, inside(first.intersection(lower).intersection(upper), .25), Z0 + .02, Z4 - .3)
     F.extrude(SOFF, first, Z0 - .03, Z0)
     [F.extrude(SOFF, g.simplify(.004), Z2 - .03, Z2) for g in upper.difference(lower.buffer(.002)).buffer(-.004).buffer(.004, join_style='mitre').geoms if g.area > .05]                                          # soffits under the folds and the glazed prow
 
@@ -238,10 +239,10 @@ def ryall():
     g_e = Polygon([(102.0, 98.6), (102.0, 82.9), (101.1, 82.9), (101.1, 77.35), (110.5, 77.35), (110.9, 92), (112.2, 100.5), (114.3, 101.0), (115.0, 107.6), (105, 108.0), (104, 98.6)])
     g_n = Polygon([court(9, -.85), court(31.3, -.85), (104.5, 100.5), north(-.2, .9), north(14.2, .9), north(14.4, -.6), north(18.2, -.6), north(18.4, .95), north(35.1, .95), (72.2, 116.6), (71.2, 113.2), (74, 109)])
     pod = Polygon([(71.1, 105.05), (82.0, 105.55), court(9.2, -.6), (74, 109.5), (71.2, 113.3)]); G0 = unary_union([g_e, g_n]).buffer(.01)
-    F.extrude(DK, inside(G0, .25).difference(Polygon([(101.7, 97.2), (101.7, 83.1), (112.5, 83.1), (112.5, 97.2)])), GROUND, Z0 - .1); F.extrude(DK, inside(pod, .25), GROUND, 46.4); roof = unary_union([pod, g_n.difference(Polygon([north(-5, 5), north(18.3, 5), north(18.3, -3), north(-5, -3)])).intersection(Polygon([(69, 100), (89.5, 100), (89.5, 122), (69, 122)]))]); F.extrude(GREY, inside(roof, .3).difference(inside(first, .1)), 46.5, 46.76); F.extrude(MET, roof.difference(inside(roof, .3)).difference(inside(first, .1)), 46.45, Z0 - .03)
+    F.extrude(BASE, inside(G0, .25).difference(Polygon([(101.7, 97.25), (101.7, 82.95), (112.5, 82.95), (112.5, 97.25)])), GROUND, Z0 - .1); F.extrude(BR, inside(pod, .25), GROUND, 46.4); roof = unary_union([pod, g_n.difference(Polygon([north(-5, 5), north(18.3, 5), north(18.3, -3), north(-5, -3)])).intersection(Polygon([(69, 100), (89.5, 100), (89.5, 122), (69, 122)]))]); F.extrude(GREY, inside(roof, .3).difference(inside(first, .1)), 46.5, 46.76); F.extrude(MET, roof.difference(inside(roof, .3)).difference(inside(first, .1)), 46.45, Z0 - .03)
     # the study commons, glass on both sides: a timber ceiling in dark margins, round columns, timber seats rising at the south end
     run((102.0, 97.5), (102.0, 82.9), GROUND, ZG, (), [('m', .3), ('c', 1.3), ('c', 5.6, (2.8,)), ('c', 6.0, (2.0, 4.0)), ('c', 9)])
-    CM = Polygon([(102.1, 97.3), (102.1, 83), (110.4, 83), (110.8, 92), (111.7, 97.3)]); F.extrude(FLOOR, inside(CM, .2), 43.9, 44.1); F.extrude(STEEL, CM.difference(inside(CM, .2)), GROUND, 44.1); F.extrude(STEEL, Polygon([(102.0, 97.4), (102.0, 82.9), (110.65, 82.9), (110.9, 92), (111.75, 97.4)]), 46.6, Z0 - .04); F.extrude(TIMB, Polygon([(103.3, 96.4), (103.3, 84.0), (109.3, 84.0), (109.3, 96.4)]), 46.5, 46.6)
+    CM = Polygon([(102.1, 97.3), (102.1, 83), (110.4, 83), (110.8, 92), (111.7, 97.3)]); F.extrude(FLOOR, inside(CM, .25), 43.9, 44.1); F.extrude(STEEL, CM.difference(inside(CM, .25)), GROUND, 44.1); F.extrude(STEEL, Polygon([(102.0, 97.4), (102.0, 82.9), (110.65, 82.9), (110.9, 92), (111.75, 97.4)]), 46.6, Z0 - .04); [F.block(TIMB, (103.3 + 2 * i + .015, 105.3 + 2 * i - .015, 84.0, 96.4), 46.5, 46.6) for i in range(3)]
     F.block(PLASTER, (102.2, 110.9, 97.1, 97.25), 44.1, 46.6); F.block(PLASTER, (102.2, 110.5, 82.95, 83.1), 44.1, 46.6)
     for i in range(3): F.block(TIMB, (103.6, 109.4, 83.1, 83.1 + 2.1 - .7 * i), 44.1 + .28 * i, 44.1 + .28 * (i + 1))
     for b, a in ((102.75, 93.6), (102.75, 88.0), (109.6, 93.6), (109.6, 88.0)): k.turned(CONC, b, a, [(.28, 44.1), (.28, 46.6)], 12)
@@ -278,13 +279,16 @@ def ryall():
         v += [k.P(*(x + m), GROUND), k.P(*(x - m), GROUND), k.P(*(x - m), z), k.P(*(x + m), z)]
     n = len(way); f = [t for i in range(n - 1) for e in range(4) for t in ((4 * i + e, 4 * i + (e + 1) % 4, 4 * i + 4 + (e + 1) % 4), (4 * i + e, 4 * i + 4 + (e + 1) % 4, 4 * i + 4 + e))] + [(0, 2, 1), (0, 3, 2), (4 * n - 4, 4 * n - 3, 4 * n - 2), (4 * n - 4, 4 * n - 2, 4 * n - 1)]
     BR.add(np.array(v), wind_outward(np.array(v), np.array(f)))
-    F.extrude(DK, Polygon([(88.9, 100), (88.85, 95.1), (94.3, 94.75), (97.5, 95.4), (97.9, 97.2), (102, 100.1)]), GROUND, 43.95)
+    F.extrude(DK, inside(Polygon([(88.9, 100), (88.85, 95.1), (94.3, 94.75), (97.5, 95.4), (97.9, 97.2), (102, 100.1)]), .1), 43.2, 43.95)
 
     # ---- the junior common room: a steel and glass pavilion of two floors, its blades standing in pairs, half its upper floor open to the trees
     # Glass, slab edges, balustrades and the tips of the blades share one plane; only the roof's fascia is set back behind it.
     Q = [(91.5, 73.0), (91.5, 66.9), (96.7, 68.3), (103.8, 68.2), (109.1, 64.1), (112.1, 67.6), (111.3, 73.1)]; P = Polygon(Q); S1f, S2, ROOF = 47.45, 50.9, 51.6; DKR, CL = k.c('#6a7076'), PANE
-    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), LOW - .2, LOW); F.extrude(k.p((84, 42, 18), LIT), inside(room, .2), S1f, S1f + .04)
-    F.extrude(TIMB, inside(P, .9), S1f - .32, S1f - .1); F.extrude(TIMB, inside(room, .9), S2 - .32, S2 - .06)                              # timber ceilings, held back from the glass by a dark margin
+    room = P.intersection(Polygon([(80, 60), (103.8, 60), (103.8, 68.2), (104.8, 73.066), (104.8, 80), (80, 80)])); LOW = 43.95; F.extrude(STEEL, P.difference(inside(P, .2)), GROUND, LOW); F.extrude(FLOOR, inside(P, .2), LOW - .2, LOW)
+    def panels(poly, z0, z1, w=2.4, m=TIMB):
+        b0, _, b1, _ = poly.bounds; n = math.ceil((b1 - b0) / w); w = (b1 - b0) / n
+        for i in range(n): F.extrude(m, poly.intersection(rect(b0 + i * w + (.015 if i else 0), 0, b0 + (i + 1) * w - (.015 if i < n - 1 else 0), 200)), z0, z1)
+    panels(inside(room, .2), S1f, S1f + .04, m=k.p((84, 42, 18), LIT)); panels(inside(P, .9), S1f - .32, S1f - .1); panels(inside(room, .9), S2 - .32, S2 - .06)                              # timber ceilings, held back from the glass by a dark margin
     F.block(PLASTER, (96.6, 105.6, 71.15, 71.35), LOW, S1f - .1); F.block(PLASTER, (92.5, 92.75, 68.6, 71.5), S1f + .04, S2 - .06); F.block(TIMB, (92.6, 94.6, 69.3, 71.4), LOW, S1f - .1); F.block(TIMB, (105.6, 106.8, 71.1, 71.4), LOW, S1f - .1)
     X = F.wall(99.6, 71.1, 'S'); X.relief(STEEL, Polygon([(0, LOW), (.5, LOW), (4.9, S1f - .1), (4.4, S1f - .1)]), .1, 0); F.block(TIMB, (99.0, 104.4, 69.9, 71.1), LOW, LOW + .3)      # the stair along the back wall, on a timber step
     for b, a in ((94.6, 70.0), (97.6, 70.0), (100.6, 69.8), (103.4, 69.8), (106.0, 69.4), (108.4, 68.2), (109.4, 70.6)):
@@ -293,7 +297,7 @@ def ryall():
     F.extrude(STEEL, P, S1f - .1, S1f); F.extrude(STEEL, P, S2 - .06, S2); F.extrude(STEEL, inside(P, .36), S2, ROOF - .05); F.extrude(STEEL, inside(P, .36).difference(inside(P, .46)), ROOF - .05, ROOF); F.extrude(DKR, inside(P, .46), ROOF - .05, ROOF - .03)
     for i in range(34): ln = LineString([(92.2 + i * .55, 75), (92.2 + i * .55, 60)]).intersection(inside(P, .5)); (F.extrude(DKR, ln.buffer(.025, cap_style='flat'), ROOF - .03, ROOF + .02) if ln.length > .3 else None)
     for b, a in ((95.0, 70.6), (98.9, 70.2), (106.3, 71.4), (108.3, 71.0), (109.5, 68.3), (101.6, 71.9)): F.block(STEEL, (b - .28, b + .28, a - .28, a + .28), ROOF - .03, ROOF + .42)
-    F.extrude(TIMB, inside(P, .9).difference(room.buffer(.1)), S2 - .32, S2 - .06)
+    panels(inside(P, .9).difference(room.buffer(.1)), S2 - .32, S2 - .06)
     def glazed(p, q, z0, z1, bars):
         """Full-height glass between thin uprights at `bars`; the slip between a pair of them stands back a hand's depth, as the opening lights do."""
         W, L = face(p, q); t = .03; e = [0] + [x for x in bars if .15 < x < L - .15] + [L]
