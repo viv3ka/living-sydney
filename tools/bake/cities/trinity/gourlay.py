@@ -104,7 +104,7 @@ def gourlay():
     # what the building's own lamps light after dark: each is pale by day and this colour at night, so a lit face and an unlit one meet only on an arris
     glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
     ceiling, inner, beam, slotted, soffit, room, cellar = glow(.42), glow(.42, (1, .62, .25)), glow(.30), glow(.22, (1, .55, .20)), glow(.20), glow(.80, (1, .72, .40)), glow(.62, (1, .50, .18))
-    warmbrick, lamp = k.p((47, 35, 33), LIT), k.p('#ffe9c4', LIT)
+    warmbrick, lamp = k.p((46, 33, 28), LIT), k.p('#ffe9c4', LIT)
     IN, BACK, SET = .3, -.36, -.14                                # the core's distance behind the wall planes; how deep the skins go into it; where the brick and the window frames stand
 
     # ---- the core: it shows nowhere, for every skin in front of it is whole
@@ -196,9 +196,9 @@ def gourlay():
     def paving(m, ring, rise):
         """A slab on the ground, which falls south and west here."""
         t = Mesh(); F.extrude(t, Polygon(ring), 0, 1); v, f = t.arrays(); d = v - F.O; top = v[:, 2] > .5; v[:, 2] = np.where(top, 41.20 + .02 * (d @ F.B + 30) + .0085 * (d @ F.A - 70) + rise, 40.9); m.add(v, f)
-    paving(k.p((60, 54, 46), LIT), [(-30.0, 68.5), (-27.2, 68.5), (-27.2, 82.3), (-30.0, 80.9)], .05)                         # the drive, between the concrete lines across its ends; the path beside it; the columns' island
-    paving(k.p((112, 102, 84), LIT), [(U0 - .02, S), (U0 - .02, 82.9), (-26.6, 82.7), (-27.2, 82.3), (-27.2, 69.2), (-27.0, 68.5), (-26.5, S - 1.6), (U0 - .02, S - 1.7)], .16); paving(conc, [(U0, S - 1.7), (-20.0, S - 1.7), (-20.0, S), (U0, S)], .16)
-    paving(k.p((74, 67, 55), LIT), [(-30.0, 69.0), (-30.0, 78.6), (-30.3, 79.2), (-31.2, 79.3), (-31.2, 69.0)], .16)
+    paving(k.p((40, 35, 28), LIT), [(-30.0, 68.5), (-27.2, 68.5), (-27.2, 82.3), (-30.0, 80.9)], .05)                         # the drive, between the concrete lines across its ends; the path beside it; the columns' island
+    paving(k.p((74, 64, 48), LIT), [(U0 - .02, S), (U0 - .02, 82.9), (-26.6, 82.7), (-27.2, 82.3), (-27.2, 69.2), (-27.0, 68.5), (-26.5, S - 1.6), (U0 - .02, S - 1.7)], .16); paving(conc, [(U0, S - 1.7), (-20.0, S - 1.7), (-20.0, S), (U0, S)], .16)
+    paving(k.p((56, 49, 38), LIT), [(-30.0, 69.0), (-30.0, 78.6), (-30.3, 79.2), (-31.2, 79.3), (-31.2, 69.0)], .16)
     # ---- the stair hall, seen through its glass and lit: a white wall with two lights on it, and the dark flight climbing south beside the window
     F.block(k.dark, (U0 + .3, -22.95, S + .2, 76.8), 42.9, 43.08); F.block(room, (-23.1, -22.93, S + .3, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, 76.6, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, S + .36, 76.65), 45.9, 46.0)
     Y = F.wall(-24.55, 0, 'W'); Y.relief(k.dark, Polygon([(-75.6, 43.06), (-75.2, 43.06), (-70.9, 45.55), (-70.9, 45.9), (-71.0, 45.9)]), 1.15, 0); Y.relief(silver, Polygon([(-75.5, 44.0), (-75.5, 43.95), (-72.3, 45.85), (-72.4, 45.85)]), 1.16, 1.11)
