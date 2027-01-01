@@ -45,7 +45,7 @@ from cities.melbourne_forum import loft
 from cities.trinity.kit import Kit, LEAD, COPPER
 from cities.trinity.chapel_parts import arched, ashlar, boss, coursed, eased, gablet_buttress, light, orders, panels, parapet, pier, post, scroll, spurs, strokes, trefoil
 
-TOP, PLOT, MOST = 71.5, (-22.4, 10.8, -60.9, -41.9), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 71.5, (-22.4, 10.8, -60.9, -41.9), 64000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 C, G = -53.74, 40.0                                                 # the middle line, and a level under all the ground about it
 BAY, FRONT, MIDDLE, EAST = 3.353, -17.98, 2.14, 8.84                # the nave's bays are eleven feet; the three pairs of turrets
@@ -204,7 +204,7 @@ class Chapel(Kit):
         W = s.F.wall(9.68, C, 'E'); lights = ((0, 53.3, .53), (-2.07, 52.1, .47), (2.07, 52.1, .47)); wall = Polygon([(-3.3, G), (3.3, G), (3.3, 54.1), (0, 58.05), (-3.3, 54.1)])
         rake = lambda z: (58.15 - z) * 2.9 / 3.5; course = lambda z0, z1: Polygon([(-rake(z0), z0), (rake(z0), z0), (rake(z1), z1), (-rake(z1), z1)])
         for u, t, h in lights: wall = wall.difference(pointed(u, 45.85, t, h, 6))
-        panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-2.7, -1.44, -.66, .66, 1.44, 2.7), (45.85, 51.28, 52.25, 53.5, 54.9), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
+        panels(W, s.brick, wall.difference(pointed(0, 55.0, 56.4, .24, 5)), (-2.7, -1.44, -.66, 0, .66, 1.44, 2.7), (45.85, 51.28, 52.25, 53.5, 54.9, 56.6), 0, -.5); W.relief(s.stone, rect(-.3, 54.9, .3, 56.5).difference(trefoil(0, 55.08, 56.3, .18, .4)), -.12, -.5); W.box(s.pane, -.2, .2, 54.95, 56.4, -.45, -.3)
         for u, t, h in lights: X = s.at(W, u); light(X, s.stone, s.pane, 45.85, t, h, 48.17, net=False, rim=.17, ogee=False); X.relief(s.deep, pointed(0, t - 1.5, t + .3, h + .2, 6).difference(pointed(0, 40, t, h, 6)), .08, -.1)
         W.relief(s.deep, pointed(0, 55.85, 56.75, .44, 5).difference(pointed(0, 50, 56.4, .24, 5)), .1, -.1); [boss(W, s.buff, e * .46, 55.78, .08, .09, .16) for e in (-1, 1)]
         for z0, z1, c in ((54.62, 55.0, 0), (55.55, 55.95, .24), (56.25, 56.58, .5)): W.relief(s.stone, (course(z0, z1).difference(rect(-c, 50, c, 60)) if c else course(z0, z1)), .035, -.1)
