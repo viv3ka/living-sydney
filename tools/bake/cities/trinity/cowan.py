@@ -1,10 +1,9 @@
-"""Cowan (1962-65), Trinity College, named after Ronald Cowan, its third warden: four floors of rough brown brick between the lawn and Royal Parade, under a
+"""Cowan (Mockridge, Stahle and Mitchell, planned from 1960, built 1962-65), Trinity College, named after Ronald Cowan, its third warden: four floors of rough brown brick between the lawn and Royal Parade, under a
 flat metal roof, crossed by two stairs under steep slate gables. The brick is folded rather than flat. Each stair's front comes forward to a sharp edge
 under its gable's apex: south of the edge a blank wall, north of it an opening the height of the building, with the landings and flights behind it and
 slits through the brick above. Each end wall is splayed out past the last window to a thin edge that stands over the roof. Towards Royal Parade the
-stairs are two blank slabs of brick under gabled parapets. It was built in two stages, the north one (to just south of the lawn front's eighth window)
-first. New windows in 2015-16. No architect is named in any source found: the university's archives hold a registrar's file, "Trinity College: Extensions",
-1960-64 (UMA-IT-000104999), and the college's its drawings (TA 001/S12), which should.
+stairs end in two blank blocks of Barrabool sandstone, Behan's stone, under gabled parapets. It was built in two stages, the north one (to just south of the lawn front's eighth window)
+first. New windows in 2015-16.
 
 Sources, and what each gave
   City of Melbourne 3D Point Cloud 2018 (CC BY 4.0): the walls' planes, the ridges, slopes, eaves and parapets, the folds in the stairs' fronts, the ground; and,
@@ -16,7 +15,10 @@ Sources, and what each gave
   The college's Flickr album "2016 Cowan Refurbishment": close views of the brick, eaves, downpipes, balustrades and the stairs' treads on their steel strings; the lawn
     front before 2016, from the north-east and south-east; two views of the first stage, and one of it building.
   "1965_cowan_mm-003072" on the college's timeline (the archive dates it 1962): the north end's splay. "about-campus.png" on the college's site: the north end and the roof from the air.
-  A street photograph by eneerhut on Mapillary, 9 December 2018 (CC BY-SA 4.0), from Royal Parade: through the elms, a blank brick slab with slates above it. Too hidden
+  James Grant, "Perspective of a Century" (1972), p. 67, by way of the history session's dossier: the architects, "rock-faced brick and flat modern roof", and "Barrabool stone and gabled
+    slate roof on the projecting bathroom blocks". The lawn side is all brick, so those are the blocks to Royal Parade. The survey bears it out for the south one, whose colour (173, 162, 126) is
+    Behan's stone's (179, 166, 128) and not the brick's beside it; it does not decide the north one, which trees shade. The walls' pale tops show behind both gables from the lawn.
+  A street photograph by eneerhut on Mapillary, 9 December 2018 (CC BY-SA 4.0), from Royal Parade: through the elms, a blank buff wall with slates above it. Too hidden
     to measure, but it bears out the survey.
   Looked at and measured from, nothing copied. Also looked at: cowan.jpg (the lawn front at dusk, the lower landings lit).
 
@@ -26,26 +28,27 @@ Each face, from the survey and photographs (a = metres along the frame; every wi
     between the 2nd and 3rd of each four, and the 2nd and 3rd from each end of the eight. Stairs: ridges at a -27.59 and -6.20, the fold beneath them 0.9 m forward, its
     north flank exactly as wide as the opening, 2.3 m (the survey puts its end at 2.2 to 2.3 m from the fold, rms 0.05 m); landings at 43.88, 46.55, 49.20; 21 slits, 6 to 1 in a column; two steps before the south stair only.
   Blinds are drawn in many rooms in the photographs; which ones here is made up, and it is what keeps some windows dark at night.
-  Royal Parade (b -27.74): the same columns. Slabs 6.5 m wide and 3.3 m forward, blank, their gutters at the same level as all the rest. North end: one column at b -21.15. South end: one dark strip from floor to floor at -23.15, where the
+  Royal Parade (b -27.74): the same columns. The stone blocks 6.5 m wide and 3.3 m forward, blank, their gutters at the same level as all the rest. North end: one column at b -21.15. South end: one dark strip from floor to floor at -23.15, where the
   corridor ends: 28 dark points of the survey in 1.3 m and none in the rest of the wall, between the floors as well as at them. A view of 1976 (MM 004995) has the wall in
   shade and shows nothing on it, so nothing pale.
 
 Accuracy. The lawn front is within 0.1 m of its photograph, one pixel (0.05 m) of a colour view of 1976 from the south-east (MM 004995), and 2 pixels (0.05 m) of a view of 1962 from the south that nothing was measured from, but for the north gable's
 apex, 0.15 m. West front: planes to 0.1 m, windows to about 0.2 m. No clear photograph of it was found: the elms hide it.
-Estimated: that the west windows match the lawn front's in size and level; the west downpipes; the glazing down the slabs' sides, where the survey has dark points from
+Estimated: the stones' sizes and bond, which no photograph shows (beds of a third of a metre are Behan's, and go eight to a storey here); that the west windows match the lawn front's in size and level; the west downpipes; the glazing down the slabs' sides, where the survey has dark points from
 floor to floor but no pattern; the west corners' splays (the survey has the end walls standing 0.6 m out, not their shape); whether the north end has a window in
 the 2 m behind its cypress; the grey units' distance from the edge; how the flights turn behind the blank wall; and which lamps are lit at night.
 Left out: the brick's roughness, the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
-lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. Over the 15,000 triangles first allowed, by the stairs.
+lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 24,500 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
+stones.
 """
-import math
+import math, random
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from cities.painted import GLASS, LIT, PAINT
 from cities.sydney_landmarks import Mesh, UP
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 20000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 27000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 E0, W0, N0, S0 = -18.46, -27.74, 6.34, -40.12                       # the four walls' planes
 EAVE, TAN_ = 51.87, 1.207                                           # the gutters' tops, and the gables' slope
@@ -87,7 +90,7 @@ def building(year=2027):
     core = rect(W0 + .14, (S0 if whole else STAGE) + .14, E0 - .14, N0 - .14)
     for s in (1, -1)[:1 + whole]: core = core.union(splay(s).intersection(rect(-40, S0 + .14, 0, N0 - .14)))
     for r in ridges:
-        core = core.union(Polygon([(E0 - .3, r - EDGE), (E0, r - EDGE), (FOLD, r), (E0, r + JAMB), (E0 - .3, r + JAMB)])).union(rect(BACK, r - EDGE, W0 + .3, r + EDGE))
+        core = core.union(Polygon([(E0 - .3, r - EDGE), (E0, r - EDGE), (FOLD, r), (E0, r + JAMB), (E0 - .3, r + JAMB)]))
         t = .36; void = Polygon([(-22, r - 2.75), (front(-2.75) - t, r - 2.75), (front(0) - t, r + SLOT), (-17, r + SLOT), (-17, r + JAMB), (-22, r + JAMB)]); core = core.difference(void)
     F.extrude(brick, core.simplify(.001), GROUND, 51.72)
     def skin(W, u0, u1, cols, rooms=True):
@@ -181,7 +184,7 @@ def stair(k, r, slab, front, c):
         for j in range(i, 6): Y = k.at(X, (u - u0) * h); Y.box(c['frame'], -.016, .016, 54.48 - .515 * j, 54.75 - .515 * j, -.1, .016)
     # the west block: a blank front to Royal Parade, its gable a parapet over the slates, and windows down both its sides
     W = F.wall(BACK, r, 'W'); up = lambda u, d: RIDGE + d - TAN_ * abs(u); gab = lambda d0, d1: Polygon([(-EDGE, up(EDGE, d0)), (0, up(0, d0)), (EDGE, up(EDGE, d0)), (EDGE, up(EDGE, d1)), (0, up(0, d1)), (-EDGE, up(EDGE, d1))])
-    W.relief(brick, Polygon([(-EDGE, 51.5), (EDGE, 51.5), (EDGE, up(EDGE, .25)), (0, up(0, .25)), (-EDGE, up(EDGE, .25))]), 0, -.24); W.relief(c['pale'], gab(-.06, .25), -.23, -.36); W.relief(c['pale'], gab(.24, .31), .02, -.38)
+    stonework(k, r, W, up); W.relief(c['pale'], gab(-.06, .25), -.23, -.36); W.relief(c['pale'], gab(.24, .31), .02, -.38)
     for s, side in ((-1, 'S'), (1, 'N')):
         X = F.wall(-29.3, r + s * EDGE, side); X.box(c['frame'], -.95, .95, SILL[0], SILL[3] + HEAD, -.1, .04)
         for z in SILL:
@@ -207,3 +210,38 @@ def stair(k, r, slab, front, c):
             for i in range(1, n): u = x0 + s * run * i / n; S.box(black, u - .0125, u + .0125, za + rise * i - .02, za + rise * i + .97, e - .0125, e + .0125)
     X = F.wall(E0, r + (SLOT + JAMB) / 2, 'E').moved(turn=90); half = (JAMB - SLOT) / 2; n = 5    # steps square to the building, as wide as the opening, down to the map's ground
     X.relief(c['concrete'], Polygon([(-.4, GROUND), (-.4, FLOORS[0])] + [q for i in range(n) for q in ((1.1 + .32 * i, FLOORS[0] - .16 * i), (1.1 + .32 * i, FLOORS[0] - .16 * (i + 1)))][:-1] + [(1.1 + .32 * (n - 1), GROUND)]), half, -half)
+
+
+def stonework(k, r, W, up):
+    """A west block in whole stones of Barrabool sandstone, Behan's stone: even beds, eight to a storey, so that they run level with every sill and with the eaves; joints broken from bed to bed; and at
+    each corner one stone that shows on both faces, its long side to the front and to the side by turns. A stone is drawn as the faces that are seen, tapering to a point inside the wall, as Behan's are."""
+    F = k.F; bed, g = .3325, .007; tones = [k.c(h) for h in ('#a98f60', '#a98f60', '#b0976a', '#a0875a')]; mortar = k.c('#917c56'); rnd = random.Random(round(r * 10)); z0 = SILL[0] - 7 * bed; eave = SILL[0] + 29 * bed
+    F.block(mortar, (BACK + .015, W0 + .2, r - EDGE + .015, r + EDGE - .015), GROUND, eave); gable = Polygon([(-EDGE, eave), (EDGE, eave), (EDGE, up(EDGE, .25)), (0, up(0, .25)), (-EDGE, up(EDGE, .25))]); W.relief(mortar, gable, -.015, -.24)
+    def face(X, v, w, a, b, deep=.22):
+        d = rnd.choice((0, .006, .012)); rnd.choice(tones).add(X.P([v, w, w, v, (v + w) / 2], [a, a, b, b, (a + b) / 2], [d, d, d, d, d - deep]), [0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4])
+    def run(X, v, w, a, b, below):
+        """Stones from v to w, no joint within a hand of one below; returns their joints."""
+        n = max(1, round((w - v) / .82))
+        for _ in range(40):
+            j = [v + (w - v) * (i + (rnd.uniform(-.24, .24) if 0 < i < n else 0)) / n for i in range(n + 1)]
+            if all(abs(x - y) > .13 for x in j[1:-1] for y in below): break
+        for x, y in zip(j, j[1:]): face(X, x + g, y - g, a + g, b - g)
+        return j[1:-1]
+    sides = [(F.wall(BACK, r + EDGE, 'N'), -1), (F.wall(BACK, r - EDGE, 'S'), 1)]; below, low = [], [[], []]; deep = W0 - BACK
+    for i in range(36):
+        a = z0 + bed * i; b = a + bed; front, back = ((.75, .42), (.42, .75))[i % 2]; d = .006
+        for e in (-1, 1): W.prism(rnd.choice(tones), [(e * (EDGE + d), d), (e * (EDGE - front + g), d), (e * (EDGE + d), d - back + g)], a + g, b - g)
+        below = run(W, -EDGE + front, EDGE - front, a, b, below)
+        for q, (X, t) in enumerate(sides):
+            put = lambda v, w, j=(): [t * x for x in run(X, *sorted((t * v, t * w)), a, b, [t * x for x in j])]
+            if a < SILL[0] - .01: low[q] = put(back, deep, low[q])
+            else:
+                if .75 - back > .1: put(back, .75)
+                put(2.65, deep)
+    for i in range(36, 60):                                                                    # the gable, its end stones cut to the slope
+        a = z0 + bed * i; row = gable.intersection(rect(-9, a + g, 9, a + bed - g))
+        if row.is_empty or row.area < .01: break
+        v, _, w, _ = row.bounds; n = max(1, round((w - v) / .82)); js = [-9] + [v + (w - v) * (x + rnd.uniform(-.2, .2)) / n for x in range(1, n)] + [9]
+        for x, y in zip(js, js[1:]):
+            q = row.intersection(rect(x + g, 0, y - g, 99)).simplify(.002)
+            if q.area > .004: W.relief(rnd.choice(tones), q, rnd.choice((0, .006, .012)), -.2)

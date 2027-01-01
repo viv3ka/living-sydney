@@ -1,5 +1,5 @@
 """Cowan's past: the first stage of 1962, and the whole building with its first windows. Not on the map. Both are today's building (cowan.building) in another year, so the
-walls, levels, roofs and north stair are the same geometry; only what follows differs.
+walls, stones, levels, roofs and north stair are the same geometry; only what follows differs.
 
 1962 to 1965, the first stage ("the new wing"; almost complete on 19 November 1962, the second stage nearly done in November 1964 and its paving laid in February 1965).
   Today's building from its north end to the south stair's north jamb, where a plain brick wall closed it, a door on each floor and a steel fire escape before them.
