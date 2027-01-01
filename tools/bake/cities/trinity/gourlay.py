@@ -55,8 +55,8 @@ lamps do so with the undercroft's is supposed. Colours are read from photographs
 where photograph 2864 has them. Left out: the stone's joints (hairlines between flush slabs a metre long, in courses of 0.6 m, five to a storey: tried as changes of
 tone, they streaked a front the photographs show as one even plane), brick courses, stains, the terraces' furniture and plants, signs and the gate.
 
-Gourlay has had one outside state. Before it the corner was open ground (the Board of Works' plan of 1897, no. 1168, and an aerial of 1923), and then the
-Woodheap, which gourlay_past.py sketches from the one photograph there is.
+Gourlay has had one outside state. Before it the corner was open ground (the Board of Works' plan of 1897, no. 1168, and an aerial of 1923), and then, by
+the college's word, a stockpile of firewood, of which no picture on this plot is known: gourlay_past.py says why it is not drawn.
 """
 from shapely.geometry import Polygon, box as rect
 from cities.painted import CLEAR, LAMPLIT, WASH
