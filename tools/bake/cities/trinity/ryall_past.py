@@ -4,8 +4,9 @@ is shared with today's building (ryall.py) but the frame, the levels and the san
 Each building is one function, called by every state it stood in, so what lasted is the same geometry from state to state.
   1897-1920   the yard: a narrow rendered shed, and the fernery
   1920-1925   the brick laundry, the fowl house and a hut on the east boundary, two brick garages
-  1925-1937   and "Vatican", the chaplain's sandstone cottage, where the shed had been. The college's plan of the mid 1920s still has the fowl house, but the one photograph of these
-              years looks clean over its place to the laundry, so it is taken as gone
+  1925-1937   and "Vatican", the chaplain's sandstone cottage, where the shed had been. The fowl house keeps its longer northern part only: the one photograph
+              of these years shows the southern end's place empty as far as a 87, where its frame ends, and the plan of the mid 1920s has the fowl house and
+              Vatican together. So the north part is likely, and when it went, before Dorothy took its place, is not known
   1937-1964   and the first "Dorothy", staff quarters of two floors, in the fowl house's place
   1964-1981   the laundry longer by a flat-roofed part; Dorothy painted cream; the garage north of the laboratory gone
   1981-2018   and "Moorhouse", four flats against Dorothy's south end
@@ -175,10 +176,11 @@ def garage_by_laboratory(k, late=False):
         F.block(k.red, (b0 + .2, b0 + .45, a1, a1 + 2.6), FOOT, 44.7); F.block(k.red, (b0 + 3.0, b0 + 3.25, a1, a1 + 3.0), FOOT, 45.4); F.block(k.red, (b0 + .45, b0 + 1.6, a1 + 2.35, a1 + 2.6), FOOT, 44.7); k.turned(k.dark, b0 + 2.4, a1 + .25, [(.13, FOOT), (.13, 49.4)], 8); F.block(k.red, (b1 - .05, b1 + .35, a1 + .1, a1 + .5), FOOT, 45.2)
 
 
-def fowl_house(k):
-    """A long open-fronted shed of timber under one iron slope, falling west, in two parts on the east boundary; and a small white hut north of it. Before Dorothy."""
+def fowl_house(k, south=True):
+    """A long open-fronted shed of timber under one iron slope, falling west, in two parts on the east boundary; and a small white hut north of it. Before Dorothy. south: with the
+    shorter southern part, which was gone by the photograph of 1925-37."""
     F = k.F; roof = k.c('#b3aa9b')
-    for a0, a1 in ((83.0, 89.9), (90.3, 101.6)):
+    for a0, a1 in ((83.0, 89.9), (90.3, 101.6))[0 if south else 1:]:
         F.block(k.wood, (116.15, 116.3, a0, a1), FOOT, 47.2); F.block(k.pale, (113.3, 113.4, a0, a1), FOOT, 45.4); F.block(k.dark, (115.9, 116.15, a0 + .1, a1 - .1), 44.3, 47.0)
         for a in (a0, a1 - .1): F.wall(0, a + .1, 'N').relief(k.wood, Polygon([(-116.15, FOOT), (-113.4, FOOT), (-113.4, 46.55), (-116.15, 47.2)]), 0, -.1)
         n = round((a1 - a0) / 2.2); k.row(F.wall(113.4, a0, 'E'), [.1 + (a1 - a0 - .2) * i / n for i in range(n + 1)], lambda X: X.box(k.wood, -.05, .05, FOOT, 46.55, -.1, 0))
@@ -211,11 +213,11 @@ def _state(name, *parts):
     return k.out(name)
 def yard_1897(): return _state('The Laundry Yard', (yard_shed,), (fernery,))
 def yard_1920(): return _state('The Laundry Yard', (laundry,), (fowl_house,), (garage_north_west,), (garage_by_laboratory,))
-def yard_1925(): return _state('The Laundry Yard', (laundry,), (garage_north_west,), (garage_by_laboratory,), (vatican,))
+def yard_1925(): return _state('The Laundry Yard', (laundry,), (fowl_house, False), (garage_north_west,), (garage_by_laboratory,), (vatican,))
 def yard_1937(): return _state('The Laundry Yard', (laundry,), (garage_north_west,), (garage_by_laboratory, True), (vatican,), (dorothy,))
 def yard_1964(): return _state('The Laundry Yard', (laundry, True), (garage_north_west,), (vatican,), (dorothy, True))
 def yard_1981(): return _state('Wynne Cottage, Vatican, Dorothy and Moorhouse', (laundry, True), (garage_north_west,), (vatican, True), (dorothy, True), (moorhouse,))
 
 
-PAST = [(1897, 1920, yard_1897, 'the yard with one shed, and the fernery'), (1920, 1925, yard_1920, 'the laundry, the fowl house and two garages'), (1925, 1937, yard_1925, 'and Vatican, the fowl house gone'),
+PAST = [(1897, 1920, yard_1897, 'the yard with one shed, and the fernery'), (1920, 1925, yard_1920, 'the laundry, the fowl house and two garages'), (1925, 1937, yard_1925, 'and Vatican, the fowl house without its southern part'),
         (1937, 1964, yard_1937, 'and the first Dorothy, where the fowl house had been'), (1964, 1981, yard_1964, 'the laundry made longer, Dorothy cream, one garage gone'), (1981, 2018, yard_1981, 'and Moorhouse')]
