@@ -47,7 +47,8 @@ def warden(k, L, first=False):
         for u in us: W.box(fascia, u - .06, u + .06, G, S, 0, .12)
     # ---- what stands behind the glass, with the entrance and the court cut out of it
     court = (-6.47, 7.29, -4.67, 3.56); cut = lambda q: rect(q[0], q[2], q[1], q[3]); g = .2
-    L.extrude(k.dark, cut((-X + .25, X - .25, -Y + .25, Y - .25)).difference(cut((court[0] - g, court[1] + g, court[2] - g, court[3] + g))).difference(cut((-2.0, 1.77, 6.95, 11))), 39.6, S)
+    x0, x1, y0, y1 = -X + .25, X - .25, -Y + .25, Y - .25; c0, c1, d0, d1 = court[0] - g, court[1] + g, court[2] - g, court[3] + g; body = k.c('#a88a5d')          # hidden, in the walls' average colour: plain
+    for q in ((x0, c0, y0, y1), (c1, x1, y0, y1), (c0, c1, y0, d0), (c0, c1, d1, 6.95), (c0, -2.0, 6.95, y1), (1.77, c1, 6.95, y1)): L.block(body, q, G + .1, S)          # blocks, which are the walls beyond 6.4 km
     for W, a, b in ((L.wall(-1.83, 0, 'E'), 7.0, Y - .25), (L.wall(1.60, 0, 'W'), -Y + .25, -7.0)): W.box(brick, a, b, G, S, -.15, 0)
     D = L.wall(0, 7.23, 'N'); D.box(black, -1.77, 2.0, 40.0, S, -.3, -.2); pane(D, gl, black, -1.60, -.76, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, -.76, .34, 40.05, S, -.2, .04); pane(D, gl, black, .34, 1.50, 40.05, S, d=-.02, bars=(40.85,)); D.box(black, 1.50, 1.83, 40.05, S, -.2, .04); L.block(stone, (-1.83, 1.60, 7.15, 9.84), 39.2, 40.0)
     # ---- the court: posts every 1.83 m, a rail at 40.98, timber doors in three corners

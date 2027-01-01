@@ -31,13 +31,16 @@ def deanery(k, first=False):
     """first: with its porch open and its garage slated, as in the photograph of 1937, for lodges_past.py."""
     F = k.F; stone, dress, street, slate, cap = k.c('#a18f6c'), k.c('#ddd3bb'), k.c('#dad7ca'), k.c('#7b746f'), k.c('#99928a'); hung, white, black, lead = k.c('#55545a'), k.c('#e6e6e2'), k.c('#333338'), k.c('#c9ccca'); pale = k.c('#d6d5cf'); G = 38.6; S, E = F.wall(0, -114.25, 'S'), F.wall(24.5, 0, 'E')
     tones = paints(k, ('#b5a079', '#ab966d', '#bba681', '#a6916a', '#b19a6f')); holes = {}
-    def roof(W, line, d0, d1, t=.16): W.relief(slate, skin(line, t), d1, d0)
+    def roof(W, line, d0, d1, t=.16):                                                        # a slope at a time, each of four sides, which the coarser levels keep as it is (lod.py)
+        for p, q in zip(line, line[1:]): W.relief(slate, skin((p, q), t), d1, d0)
     # ---- the house: a gabled body and its roof, black gutters at the eaves
-    S.relief(stone, Polygon([(13.35, G), (24.5, G), (24.5, 44.1), (18.9, 48.3), (13.35, 44.1)]), 0, -12.4); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.8, 44.0)], -8.2, .12); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.1, 44.53)], -12.52, -8.2); beam(cap, k.P(18.9, -114.37, 48.43), k.P(18.9, -101.73, 48.43), .14, .08)
+    S.box(stone, 13.35, 24.5, G, 44.1, -12.4, 0); S.relief(stone, Polygon([(13.35, 44.1), (24.5, 44.1), (18.9, 48.3)]), 0, -12.4); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.8, 44.0)], -8.2, .12); roof(S, [(13.05, 44.0), (18.9, 48.45), (24.1, 44.53)], -12.52, -8.2); beam(cap, k.P(18.9, -114.37, 48.43), k.P(18.9, -101.73, 48.43), .14, .08)
     F.block(black, (24.72, 24.86, -117.15, -106.05), 43.86, 43.98); F.block(black, (12.98, 13.12, -117.15, -111.75), 43.86, 43.98); F.block(black, (12.98, 13.12, -104.75, -101.8), 43.86, 43.98); E.box(black, -112.56, -112.45, G, 43.9, 0, .12)
     # ---- the cross gables
     W = F.wall(13.35, 0, 'W'); w = lambda q: [(-a, z) for a, z in q]
-    W.relief(stone, Polygon(w([(-111.4, G), (-111.4, 46.0), (-109.05, 47.9), (-107.5, 46.9), (-106.3, 46.2), (-105.0, 45.8), (-105.0, G)])), 0, -5.6)
+    W.box(stone, 105.0, 111.4, G, 45.8, -5.6, 0); top = [(-111.4, 46.0), (-109.05, 47.9), (-107.5, 46.9), (-106.3, 46.2), (-105.0, 45.8)]
+    for (p, y), (q, z) in zip(top, top[1:]): W.relief(stone, Polygon(w([(p, 45.8), (q, 45.8), (q, z), (p, y)][:4 if z > 45.8 else 2] + [(p, y)] * (z == 45.8))), 0, -5.6)
+    W.relief(slate, Polygon(w([(-111.3, 45.75), (-106.1, 45.75), (-109.05, 47.8)])), -.1, -5.5)            # inside the gable: its roof from beyond 6.4 km, where slopes this narrow drop out
     roof(W, w([(-111.7, 45.92), (-109.05, 48.05), (-107.5, 47.05), (-106.3, 46.36), (-104.8, 45.98)]), -5.6, .15); beam(cap, k.P(13.1, -109.05, 48.03), k.P(18.6, -109.05, 48.03), .12, .07)
     R = F.wall(23.1, 0, 'E'); R.relief(hung, Polygon([(-109.95, 44.4), (-106.95, 44.4), (-106.95, 46.72), (-108.45, 47.72), (-109.95, 46.72)]), 0, -4.2); roof(R, [(-110.22, 46.70), (-108.45, 47.95), (-106.68, 46.70)], -4.2, .36, .13); beam(cap, k.P(23.4, -108.45, 47.93), k.P(19.3, -108.45, 47.93), .12, .07)
     at = lambda z, e=1: 18.9 + e * (48.45 - z) / .757                                       # the valleys, in lead: pale lines in 1937
@@ -87,5 +90,6 @@ def deanery(k, first=False):
     g = Polygon([(28.8, -117.45), (36.05, -117.72), (36.2, -111.48), (32.4, -111.38), (32.4, -113.08), (29.0, -113.0)]); F.extrude(stone, g, G, 43.5); F.extrude(street, Polygon([(28.78, -117.47), (36.07, -117.74), (36.07, -117.4), (28.78, -117.13)]), G, 44.2)
     for b0, b1, a1 in ((28.75, 32.45, -112.9), (32.38, 36.3, -111.2)):
         V = F.wall(b1, 0, 'E'); z = lambda a: 44.40 - .145 * (a + 117.55); V.relief(stone, Polygon([(-117.3, 43.4), (a1 - .2, 43.4), (a1 - .2, z(a1 - .2) - .08), (-117.3, z(-117.3) - .08)]), -.12, -(b1 - b0) + .12)
-        V.relief(slate if first else pale, Polygon([(-117.6, z(-117.6) - .1), (a1, z(a1) - .1), (a1, z(a1)), (-117.6, z(-117.6))]), 0, -(b1 - b0))
+    V = F.wall(36.3, 0, 'E'); z = lambda a: 44.40 - .145 * (a + 117.55)                                                           # the garage's roof, one plane
+    for p, q, n in ((-117.6, -112.9, 7.55), (-112.9, -111.2, 3.92)): V.relief(slate if first else pale, Polygon([(p, z(p) - .1), (q, z(q) - .1), (q, z(q)), (p, z(p))]), 0, -n)
     D = F.wall(0, -111.42, 'N'); D.box(k.c('#4b4742'), -35.5, -33.1, 40.3, 43.0, -.05, .1); D.box(dress, -35.7, -32.9, 43.0, 43.2, -.05, .14)

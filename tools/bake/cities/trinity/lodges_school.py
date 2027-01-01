@@ -49,7 +49,7 @@ def school(k, L):
         for u in us: t = 41.75 if u == 12.97 else 43.52; V.box(silver, u - .19, u + .19, t - .33, t, 0, .36 + d); V.box(silver, u - .05, u + .05, 39.0, t - .33, .1 + d, .2 + d)
     # ---- the lanterns
     for m in (9.49, .39):
-        h, l, r = 2.195, -22.40, -17.94; L.block(white, (l + .06, r - .06, m - h + .42, m + h - .42), TOP, 45.2); L.block(pale, (l, r, m - h, m + h), 45.13, 45.66); L.block(white, (l + .2, r - .2, m - h + .2, m + h - .2), 45.6, 45.69)
+        h, l, r = 2.195, -22.40, -17.94; L.block(white, (l + .06, r - .06, m - h + .42, m + h - .42), TOP, 45.2); L.block(pale, (l, r, m - h, m + h), 45.13, 45.66); L.block(white, (l + .2, r - .2, m - h + .2, m + h - .2), 45.6, 45.71)
         for a, b in ((l, l + .1), (r - .1, r)): L.block(pale, (a, b, m - h, m + h), TOP, 45.14)
         ribs(L.wall(r, 0, 'E'), m - h + .2, m + h - .2, TOP + .05, 45.66, seam); ribs(L.wall(l, 0, 'W'), -m - h + .2, -m + h - .2, TOP + .05, 45.66, seam)
         for V, e in ((L.wall(0, m + h - .42, 'N'), -1), (L.wall(0, m - h + .42, 'S'), 1)):
