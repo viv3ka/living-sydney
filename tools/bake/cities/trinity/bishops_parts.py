@@ -103,11 +103,15 @@ def shield(u, z, w, h):
 def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h, z)])
 
 
+def s_box(o): u0, z0, u1, z1 = o.bounds; return rect(u0 - .15, z0, u1 + .15, z1)
+
+
 class Dress:
     """The building's dressings: brick, stone and the windows, drawn into a Face."""
-    def __init__(s, k):
+    def __init__(s, k, white=False, dark=True):
+        """white: its sashes pale, as they were until the 1950s at least. dark: its louvres dark already."""
         c = k.c; s.k = k; s.rose, s.flashing = c('#9d5b48'), c('#c3c9cc'); s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#755646'), c('#ae6a54'), c('#433733'), c('#d8c7a1'), c('#ccb388'), c('#624b40'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
-        s.tin, s.timber, s.pipe = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46')
+        s.tin, s.door, s.pipe, s.leaf = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46'), c('#56663a'); s.timber = c('#d2cdbd') if white else s.door; s.slat = s.door if dark else s.timber
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
         k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075 if hw > .28 else -.05, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
@@ -150,7 +154,7 @@ class Dress:
     def louvres(s, W, u, hw, z0, z1, d0, d1, pitch=.13):
         """Slats, each one sloping down and out, a whole number of grid steps apart."""
         pitch = round(pitch * 64) / 64; X = W.moved(u=u, turn=90)
-        for i in range(int((z1 - z0) / pitch)): X.relief(s.timber, Polygon([(d0, z0 + i * pitch + .09), (d1, z0 + i * pitch), (d1, z0 + i * pitch + .035), (d0, z0 + i * pitch + .125)]), hw, -hw)
+        for i in range(int((z1 - z0) / pitch)): X.relief(s.slat, Polygon([(d0, z0 + i * pitch + .09), (d1, z0 + i * pitch), (d1, z0 + i * pitch + .035), (d0, z0 + i * pitch + .125)]), hw, -hw)
     def tail(s, W, u, z, m, w=.1, d=.22, h=.19):
         """An eaves bracket, its foot cut back in two curves."""
         s.k.at(W, u).moved(turn=90).relief(m, Polygon([(-.05, z), (d, z), (d, z - .09), (.62 * d, z - .12), (.55 * d, z - .19), (.2 * d, z - h), (-.05, z - h)]), w / 2, -w / 2)
@@ -167,6 +171,14 @@ class Dress:
         F.plan(s.brick, ring(0, 0), z0, z1); [F.plan(s.cream, ring(.047, 0), p, q) for p, q in stone]
         for h, lo in zip(stops, (True, False)):
             if h: p, q = (z0 - h, z0) if lo else (z1, z1 + h); g = .047; w, u = (q, p) if lo else (p, q); s.hull(s.cream, [(*v, z) for v in ring(g, 0) for z in (p, q)] + [(b - x * g, a - y * g, u)])
+    def creeper(s, f, pts, seed=0, d=.2):
+        """Creeper over a front, kept clear of its openings: one leafy face that swells and sinks, with a ragged edge."""
+        rng = np.random.default_rng(seed); q = []
+        for p, n in zip(pts, pts[1:] + pts[:1]):
+            m = max(1, int(math.dist(p, n) / .45)); q += [(p[0] + (n[0] - p[0]) * i / m + (rng.uniform(-.1, .1) if i else 0), p[1] + (n[1] - p[1]) * i / m + (rng.uniform(-.13, .13) if i else 0)) for i in range(m)]
+        g = Polygon(q).buffer(0).intersection(s_box(f.o)); g = g.difference(unary_union(f.holes).buffer(.09, join_style='mitre')) if f.holes else g
+        face = lambda u, w: d + .07 * np.sin(3.1 * np.asarray(u) + 1.9 * np.asarray(w)) + .06 * np.sin(6.3 * np.asarray(w) - 4.7 * np.asarray(u)) + .04 * np.cos(11 * np.asarray(u) + 3 * np.asarray(w))
+        for t in parts(g.buffer(-.01).simplify(.02)): f.W.relief(s.leaf, t, face, -.02, .47)
     def flash(s, W, u0, z0, u1, z1, n):
         """Lead let into the courses of a wall where a roof climbs it from (u0, z0) to (u1, z1), in n steps."""
         du, dz = (u1 - u0) / n, (z1 - z0) / n; q = [(u0, z0 - .05)]
