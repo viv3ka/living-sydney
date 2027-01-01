@@ -16,7 +16,7 @@ there to about 0.4 m. The rest is the 2018 point cloud, read in slices 1.5 m thi
   garage    structure 815046, b 29 to 36, a -117.6 to -111.5, stone, its roof falling from 44.4 at the street to 43.5; its door to the north at b 33.1 to 35.5 (1937)
   wall      pale blockwork along Tin Alley from the house to the garage at 44.05, and on to b 39 at 42.55 (its east end is in Kane Constructions' night picture of the Gateway)
 Openings: (1937) and (2016) from the photographs; (cloud) where the cloud has a gap with grey or white points in the buff; (guess) neither, and its size a guess.
-  north     four lights in the gable, b 17.55 to 19.9, 45.4 to 46.55; the porch b 17.8 to 19.8 under a flat lintel at 43.4; two lights b 15.05 to 16.25 and one 22.95 to 23.5, 41.9 to 43.4; a slit under the apex, a downpipe at b 22.7, a kneeler at the west gable's foot (1937)
+  north     four lights in the gable, b 17.55 to 19.9, 45.4 to 46.55; the porch b 17.8 to 19.8 under a flat lintel at 43.4; two lights b 15.05 to 16.25 and one 22.95 to 23.5, 41.9 to 43.4; its slopes end in plain slate, not copings; a slit under the apex, a downpipe at b 22.7, a kneeler at the west gable's foot (1937)
   east      a -116.2, two lights, head 43.25 (2016); -113.8 and -109.2 (cloud; a wattle hides them in the photographs); the bay's (2016); downpipe -112.5 (2016)
   west      ground a -103.4 (cloud); under the gable, above and below (guess: a tree hides it)
   south     a door to the street at b 19.95 (cloud); the street walls otherwise unbroken; gable 18.9 (guess)
@@ -40,6 +40,9 @@ def deanery(k, first=False):
     W.relief(stone, Polygon(w([(-111.4, G), (-111.4, 46.0), (-109.05, 47.9), (-107.5, 46.9), (-106.3, 46.2), (-105.0, 45.8), (-105.0, G)])), 0, -5.6)
     roof(W, w([(-111.7, 45.92), (-109.05, 48.05), (-107.5, 47.05), (-106.3, 46.36), (-104.8, 45.98)]), -5.6, .15); beam(cap, k.P(13.1, -109.05, 48.03), k.P(18.6, -109.05, 48.03), .12, .07)
     R = F.wall(23.1, 0, 'E'); R.relief(hung, Polygon([(-109.95, 44.4), (-106.95, 44.4), (-106.95, 46.72), (-108.45, 47.72), (-109.95, 46.72)]), 0, -4.2); roof(R, [(-110.22, 46.70), (-108.45, 47.95), (-106.68, 46.70)], -4.2, .36, .13); beam(cap, k.P(23.4, -108.45, 47.93), k.P(19.3, -108.45, 47.93), .12, .07)
+    at = lambda z, e=1: 18.9 + e * (48.45 - z) / .757                                       # the valleys, in lead: pale lines in 1937
+    for g in (-110.22, -106.68): beam(lead, k.P(at(47.95), -108.45, 47.96), k.P(at(46.7), g, 46.71), .1, .05)
+    for g, z in ((-111.7, 45.92), (-107.5, 47.05)): beam(lead, k.P(at(48.05, -1), -109.05, 48.06), k.P(at(z, -1), g, z + .01), .1, .05)
     R.relief(hung, Polygon([(-109.95, 46.72), (-106.95, 46.72), (-108.45, 47.76)]), .24, -.05); R.box(black, -110.0, -106.9, 46.66, 46.74, -.05, .26)
     for e in (-1, 1): R.relief(white, Polygon([(-108.45 + e * 1.79, 46.55), (-108.45, 47.79), (-108.45, 47.92), (-108.45 + e * 1.79, 46.68)][::e]), .38, .3)            # the bargeboards
     pane(R, k.gl, white, -109.45, -107.42, 45.42, 46.66, d=.04, posts=(-108.77, -108.10), f=.1)
