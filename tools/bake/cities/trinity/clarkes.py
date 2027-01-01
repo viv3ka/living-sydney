@@ -135,7 +135,7 @@ class Clarkes(Kit):
     @staticmethod
     def hole(kind, u):
         """What is cut from the wall for a window there."""
-        z = {'upper': (48.5, 50.55, 50.96, .62), 'ground': (43.8, 46.8, 47.55, .58), 'cloister': (43.95, 46.35, 46.75, .58)}[kind]; return Polygon([(u - z[3], z[0]), (u + z[3], z[0]), (u + z[3], z[1]), (u, z[2]), (u - z[3], z[1])])
+        z = {'upper': (48.5, 50.55, 50.96, .62), 'ground': (43.8, 46.8, 47.55, .58), 'cloister': (43.95, 46.5, 46.82, .58)}[kind]; return Polygon([(u - z[3], z[0]), (u + z[3], z[0]), (u + z[3], z[1]), (u, z[2]), (u - z[3], z[1])])
     def front(s, W, u0, u1, z0, z1, kind, us):
         """A length of wall a third of a metre thick, a panel for each window: in one piece its triangles are so long and thin that the bake's rounding
         tilts them, and the brick shows streaks."""
@@ -182,12 +182,12 @@ class Clarkes(Kit):
     def column(s, b):
         q = lambda r, c: [(b + x * r, CA + .22 + y * r) for x, y in ((-1, -c), (-c, -1), (c, -1), (1, -c), (1, c), (c, 1), (-c, 1), (-1, c))]; a = CA + .22
         s.F.block(s.stone, (b - .34, b + .34, a - .34, a + .34), 43.5, 44.36); s.turned(s.stone, b, a, [(.26, 44.34), (.26, 44.43), (.2, 44.49), (.22, 44.55), (.155, 44.66), (.145, 45.72), (.18, 45.76), (.15, 45.81), (.2, 45.9), (.32, 45.97), (.33, 46.05), (.28, 46.11)], 8)
-        for i in range(8): t = (i + .5) * math.pi / 4; jewel(s.stone, s.P(b + .3 * math.cos(t), a + .3 * math.sin(t), 46.01), .085)
+        for i in range(8): t = (i + .5) * math.pi / 4; jewel(s.stone, s.P(b + .255 * math.cos(t), a + .255 * math.sin(t), 46.0), .12)
         s.F.plan(s.cope, q(.36, .8), 46.1, 46.2)
     def arcade(s, W, u0, u1, bays):
         """The cloister's front from u0 to u1. bays: each arch's opening and whether a dwarf wall closes its foot."""
-        def outer(a, b): c, h = (a + b) / 2, (b - a) / 2; x = h + .33; return Polygon([(c - x, 46.2), (c + x, 46.2), (c + x, 46.74), (c + .55 * x, 47.12), (c + .18 * x, 47.27), (c - .18 * x, 47.27), (c - .55 * x, 47.12), (c - x, 46.74)])
-        def inner(a, b, g=0.0): c, h = (a + b) / 2, (b - a) / 2 + g; return Polygon([(c - h, 46.0), (c + h, 46.0), (c + h, 46.44 + .4 * g), (c + .52 * h, 46.76 + g), (c, 46.88 + g), (c - .52 * h, 46.76 + g), (c - h, 46.44 + .4 * g)])
+        def outer(a, b): c, h = (a + b) / 2, (b - a) / 2; x = h + .33; return Polygon([(c - x, 46.2), (c + x, 46.2), (c + x, 46.74)] + [(c + e * u * x, z) for e, q in ((1, 1), (-1, -1)) for u, z in ((.77, 46.97), (.55, 47.12), (.34, 47.22), (.14, 47.27))[::q]] + [(c - x, 46.74)])
+        def inner(a, b, g=0.0): c, h = (a + b) / 2, (b - a) / 2 + g; return Polygon([(c - h, 46.0), (c + h, 46.0), (c + h, 46.44 + .4 * g), (c + .76 * h, 46.62 + .8 * g), (c + .5 * h, 46.76 + g), (c + .25 * h, 46.84 + g), (c, 46.88 + g), (c - .25 * h, 46.84 + g), (c - .5 * h, 46.76 + g), (c - .76 * h, 46.62 + .8 * g), (c - h, 46.44 + .4 * g)])
         out = unary_union([outer(a, b) for a, b, _ in bays]).simplify(.01); hol = unary_union([inner(a, b, .07) for a, b, _ in bays]); W.relief(s.stone, out.difference(hol), .08, -.5)
         for a, b, low in bays:
             W.relief(s.shade, inner(a, b, .1).difference(inner(a, b)), -.05, -.46)
@@ -243,9 +243,9 @@ def clarkes(year=None):
         if b < W0: continue
         q = (b - .37, b + .37, 71.97, 73.47); F.block(wall, q, 52.5, 55.3, .07); F.block(wall, q, 55.25, 56.12); F.block(wall, q, 55.95, 56.05, .08)
         for s_, w, h in F.faces(q): k.dentils(w, -h, h, 56.1, wall, .28, .16, .1)
-        F.block(wall, q, 56.1, 56.26, .02); F.block(k.cope, q, 56.24, 56.34, .2); F.block(k.cope, q, 56.33, 56.5, .1)
+        F.block(wall, q, 56.08, 56.26, .02); F.block(wall, q, 56.24, 56.36, .17); F.block(k.cope, q, 56.35, 56.5, .27)
     for b, a, r, t, z in ((26.2, 73.1, .36, .45, 56.42), (25.72, 78.45, .4, .5, 56.3), (1.62, 73.13, .46, .62, 55.95))[:2 if old else 3]:                 # the last is the stump of the west gable's own stack
-        q = (b - r, b + r, a - t, a + t); F.block(wall, q, 52.5, z - .22); F.block(k.cope, q, z - .24, z - .12, .14); F.block(k.cope, q, z - .13, z, .05)
+        q = (b - r, b + r, a - t, a + t); F.block(wall, q, 52.5, z - .22); F.block(wall, q, z - .24, z - .12, .1); F.block(k.cope, q, z - .13, z, .2)
     # ---- the cloister, nine arches west of the entrance and five and a piece east of it, by turns narrow and wide
     C = F.wall(0, CA, 'S'); g = .3
     def bays(xs, first): return [(a, b, (i + first) % 2 == 0) for i, (a, b) in enumerate(xs)]
@@ -350,4 +350,4 @@ def old_wing(k):
     X = k.at(F.wall(0, N1, 'N'), -63.0); X.relief(stone, toothed(stilted(0, 42.5, 45.55, 46.0, .66), 0, .74, [(43.5, 43.9), (44.4, 44.8)]).difference(stilted(0, 42, 45.3, 45.65, .44)), .08, -.1)
     X.relief(k.c('#6b4f3a'), stilted(0, 42.5, 45.3, 45.65, .45), .02, -.1); X.relief(k.red, stilted(0, 45.5, 45.55, 46.13, .77).difference(stilted(0, 42, 45.55, 45.99, .65)), .09, -.1)
     W = F.wall(PE, 76.4, 'E'); k.side(wall, W, [(-.6, 47.0), (.62, 47.0), (.62, 52.3), (.3, 53.0), (.3, 56.9), (-.6, 56.9)], .95)
-    q = (PE - .6, PE + .3, 75.45, 77.35); F.block(wall, q, 56.7, 57.0, .08); [k.dentils(w, -h, h, 57.0, wall, .28, .16, .1) for _, w, h in F.faces(q)]; F.block(wall, q, 57.0, 57.16, .02); F.block(k.cope, q, 57.14, 57.3, .2)
+    q = (PE - .6, PE + .3, 75.45, 77.35); F.block(wall, q, 56.7, 57.0, .08); [k.dentils(w, -h, h, 57.0, wall, .28, .16, .1) for _, w, h in F.faces(q)]; F.block(wall, q, 56.98, 57.16, .02); F.block(wall, q, 57.14, 57.26, .17); F.block(k.cope, q, 57.25, 57.4, .27)
