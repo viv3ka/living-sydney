@@ -8,13 +8,33 @@ const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
-  if(uFine>.5&&vA.w>14.5&&vA.w<21.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  if(uFine>.5&&vA.w>14.5&&vA.w<26.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + GLASS_FRAG + /* glsl */ `
 #define FACES 20.371832715762604
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala;
+// A bump map: the wall's light tilted by a surface's slopes, g along the wall (t) and up it, so that it looks raised without a triangle. A wall turned from the sun
+// catches none of it, and one the sun rakes no more than three times what it has.
+vec3 bump(vec3 n,vec3 t,vec2 g){ g*=min(1.,1.2/max(length(g),1e-4)); vec3 b=normalize(n-t*g.x-vec3(0.,1.,0.)*g.y); float s=max(dot(n,uSunDir),0.); return normalize(b-uSunDir*max(dot(b,uSunDir)-s*3.,0.)); }
+float mortar(float d,float j,float w){ return clamp((min(d+w*.5,j*.5)-max(d-w*.5,-j*.5))/w,0.,1.); }   // how much of a pixel w wide, d from a joint's middle, is joint
+// Brickwork in the wall's plane: q along it and up it in metres, w a pixel's size there. k 0 is smooth brick, 1 rock-faced, 2 long thin brick in mixed colours. Gives the
+// colour and the slopes g. Past the size where a course is a pixel it is the paint's own colour, which the bricks and joints average to.
+vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
+  float c=k==2?.0533:.0858, L=k==2?.42:.24, j=k==1?.013:.010, r=floor(q.y/c), y=q.y-(r+.5)*c, id, dx, hl=L*.5;
+  if(k==2){ float S=.14, P=2.*L+S, x=q.x+P*fract(r*.37+h21(vec2(r,7.))*.12), n=floor(x/P), a=x-n*P; id=3.*n; if(a<S){ hl=S*.5; dx=a-hl; } else if(a<S+L){ id+=1.; dx=a-S-L*.5; } else { id+=2.; dx=a-S-L*1.5; } }
+  else { float x=q.x/L+.5*mod(r,2.); id=floor(x); dx=(x-id-.5)*L; }
+  float near=1.-smoothstep(.35,.95,max(w.y/c,w.x/(L*.6))), ey=c*.5-abs(y), ex=hl-abs(dx), gap=1.-(1.-mortar(ey,j,w.y))*(1.-mortar(ex,j,w.x)), part=1.-(1.-j/c)*(1.-j/L);
+  float h=h21(vec2(id,r)), h2=h21(vec2(r+31.,id+17.)), grey=dot(own,vec3(.3,.59,.11)); vec3 b=own, m;
+  if(k==0){ b*=mix(vec3(.93,.91,.87),vec3(1.07,1.09,1.13),h); if(h2>.93) b*=.86; m=mix(own,vec3(grey),.45)*1.04; }
+  else if(k==1){ b*=.84+.32*h; m=own*.42; }
+  else { b*=.72+.5*h; b=h2<.11?b*vec3(1.34,1.08,.82):h2>.62?mix(b,vec3(dot(b,vec3(.3,.59,.11))),.75)*vec3(.98,1.,1.1):b; m=mix(own,vec3(grey),.5)*.62; }
+  float e=k==1?.022:.007, a=k==1?.75:.55, fine=1.-smoothstep(e*.6,e*2.2,max(w.x,w.y));   // the brick's edges fall away into the joint
+  g=-a*fine*vec2(sign(dx)*smoothstep(j*.5+e,j*.5,ex),sign(y)*smoothstep(j*.5+e,j*.5,ey));
+  if(k==1){ vec2 u=q*1.9+vec2(h,h2), ux=vec2(w.x*1.9,0.), uy=vec2(0.,w.y*1.9); float n0=textureGrad(uNoise,u,ux,uy).r; g+=(vec2(textureGrad(uNoise,u+vec2(.02,0.),ux,uy).r,textureGrad(uNoise,u+vec2(0.,.02),ux,uy).r)-n0)*1.9+vec2(h2-.5,h-.5)*.55; b*=.82+.36*n0; }
+  else g+=vec2(h2-.5,h-.5)*(k==2?.10:.05);
+  g*=(1.-gap)*near; float mean=(1.-part)+part*dot(m,vec3(.3,.59,.11))/max(grey,1e-3); return mix(own,mix(b,m,gap)/mean,near); }
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -29,9 +49,17 @@ void main(){
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
   // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
-  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only. It is drawn here and leaves: nothing below is touched,
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 24 to 26 are brick (below). It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
+  // 24 to 26 are brick, laid in the shader: courses, joints and the brick's own relief, all in one plane. Tops and undersides are left plain; it stands in the dark as 17 does.
+  if(vA.w>23.5&&vA.w<26.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
+    if(abs(N.y)<.5){ float th=floor(atan(N.x,-N.z)*FACES+.5)/FACES; vec3 t=vec3(cos(th),0.,sin(th)), dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dx.y,dy.y))),1e-4), g; own=brickwork(own,vec2(dot(vP,t),vP.y),w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
+    if(uPlain>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain); n=normalize(mix(n,N,uPlain)); }
+    float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
+    vec3 pc=lit(own,n,vW,1.)*mix(1.,.8,uLamps)+glow; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
+    gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
+  }
   if(vA.w>14.5&&vA.w<21.5){
     bool beam=vA.w>19.5, stone=vA.w>20.5, pane=vA.w>17.5&&!beam; vec3 hue=floor(vA.xyz+.5)/255., own=stone?vec3(.51,.427,.322):beam?vec3(1.):hue, pe=hue*uLamps*(pane?0.:stone?1.-smoothstep(.3,.6,N.y):beam?mix(1.,.6,smoothstep(40.,170.,vH)):vA.w>16.5?.04:vA.w>15.5?1.:mix(.16,.05,smoothstep(.3,.6,N.y))*mix(1.,.06,smoothstep(6.,38.,vH)));   // floodlights stand at the foot and are aimed at walls: a roof gets their spill, a tower's top next to nothing
     if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
@@ -173,7 +201,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<21.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<26.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */

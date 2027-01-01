@@ -1,13 +1,15 @@
 """Painted pieces for hand-built landmarks: shapes drawn on a wall, raised off it, and gathered by colour.
 
-A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 21 are paint: the piece
+A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 26 are paint: the piece
 gives its own colour as a seventh item, (red, green, blue) from 0 to 255, which tools/bake/bake.py packs where a building's
 style, chance and height go, and web/src/engine/buildings.ts draws flat: 15 is floodlit at night, 16 is lit itself, as bulbs
 and neon are, and 17 stands in the dark. 18 is window glass: its own colour by day with the sky in it, and lamplight
 behind most panes at night. 19 is clear glass, which is seen through: put something behind it to see, and make a pane a thin
 closed box, since a room's glass drawn as one solid block has no far side of its own.
 20 is white steel that coloured light washes at night: white by day, its own colour after dark; 21 is pale concrete under such a
-light. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
+light. 24 to 26 are brick, whose courses, joints and relief the app draws on walls in one flat plane, with no triangles: 24 is smooth brick of the ordinary size (240 by
+86 mm with its joint), 25 the same size rock-faced, and 26 long thin brick (420 by 53 mm) in mixed colours. Give the colour the whole wall has from far off. All three stand
+in the dark at night. 22 and 23 are rough stone and lamps that burn by day, which are on other branches. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
 an outline off the wall as a closed solid whose front follows a surface d = front(u, w), cut along a grid so that every piece
@@ -21,6 +23,7 @@ from geo import fwd
 from cities.sydney_landmarks import Mesh, UP
 
 PAINT, LIT, DARK, GLASS, CLEAR, BEAM, WASH = 15, 16, 17, 18, 19, 20, 21
+BRICK, ROCKBRICK, LONGBRICK = 24, 25, 26
 
 
 def rgb(h):
@@ -44,7 +47,7 @@ class Paint:
         s.m, s.seen = {}, seen
     def __call__(s, colour, light=PAINT):
         c, light = rgb(colour) if isinstance(colour, str) else tuple(colour), LIT if light is True else light or PAINT
-        return s.m.setdefault((linear(c, s.seen) if s.seen and light in (PAINT, DARK) else c, light), Mesh())
+        return s.m.setdefault((linear(c, s.seen) if s.seen and light in (PAINT, DARK, BRICK, ROCKBRICK, LONGBRICK) else c, light), Mesh())
     def models(s, name, kind='Landmark'):
         """The gathered pieces as MODELS entries. Any kind but 'Building' keeps a piece's form at every level of detail and
         leaves its lowest corners where they are (bake.py sinks a building's base into the ground)."""
