@@ -31,6 +31,12 @@ def between(A, B, t): return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * 
 def polys(q): return [g for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > .0015]
 
 
+def halves(W, m, q, front, back):
+    """A ring or a pierced surround in two solids that meet on its middle line: in one, the middle distance melts it shut over its glass."""
+    for x in (-9, 0):
+        for g in polys(q.intersection(rect(x, -99, x + 9, 99))): W.relief(m, g.simplify(.001), front, back)
+
+
 def panels(W, m, wall, us, zs, front, back):
     """A pierced wall in panels cut along us and zs. In one piece its front is long slivers, which the bake's rounding tips a little out of plane, each
     its own way, and the sun picks them out as a fan of lines; cut at every pier, sill and springing they are short, and the cuts do not show."""
@@ -49,7 +55,7 @@ def coursed(k, m, b, a, prof, h=.35, lap=.014):
 
 def pier(W, stones, mortar, hw, z0, z1, depth, n, first=0):
     """A pier of n courses of solid stones, each as deep as the pier: by turns one across its face and two, their joint off the middle and crossing over."""
-    W.box(mortar, -hw + .02, hw - .02, z0, z1, -depth, -.02); h = (z1 - z0) / n; g = .008
+    W.box(mortar, -hw + .04, hw - .04, z0, z1, -depth + .04, -.04); h = (z1 - z0) / n; g = .008
     for i in range(n):
         lo, hi = z0 + i * h + g, z0 + (i + 1) * h - g; j = (None, .1, None, -.1)[(i + first) % 4]
         for t, (a, b) in enumerate(((-hw, hw),) if j is None else ((-hw, j - g), (j + g, hw))): W.box(stones[(i * 5 + t * 2 + first) % 7 % len(stones)], a, b, lo, hi, -depth, 0)
@@ -57,7 +63,7 @@ def pier(W, stones, mortar, hw, z0, z1, depth, n, first=0):
 
 def ashlar(W, stones, mortar, wall, z0, h, joints, front, back):
     """A wall's outline cut into courses h high from z0 and into stones along them, the joints of one course over the stones of the next."""
-    W.relief(mortar, wall.simplify(.001), front - .025, back); _, lo, _, hi = wall.bounds; i = 0
+    W.relief(mortar, wall.simplify(.001), front - .04, back + .04); _, lo, _, hi = wall.bounds; i = 0
     while z0 + i * h < hi:
         row = wall.intersection(rect(-9, z0 + i * h + .008, 9, z0 + (i + 1) * h - .008)); us = [-9] + list(joints[i % len(joints)]) + [9]; i += 1
         for t, (a, b) in enumerate(zip(us, us[1:])):
@@ -110,7 +116,7 @@ def orders(W, lit, shade, A, B, foot, n, d, back, hollow=.34):
     """n rings of moulded brick from the outline A at the face to B at depth d: each a flat roll and, outside it, a hollow in shadow."""
     for i in range(n):
         ring = lambda p, q: arched(between(A, B, p / n), foot).difference(arched(between(A, B, q / n), foot - 1)); f = -d * (i + .6) / n
-        W.relief(shade, ring(i, i + hollow), f - .07, back); W.relief(lit, ring(i + hollow, i + 1), f, back)
+        halves(W, shade, ring(i, i + hollow), f - .07, back); halves(W, lit, ring(i + hollow, i + 1), f, back)
 
 
 def quoins(z0, spring, top, wide, narrow, hw, step=.36):
@@ -123,8 +129,8 @@ def light(W, stone, glass, foot, top, hw, transom=None, bands=None, teeth=None, 
     """One tall light in an opening already cut through the wall: a moulded frame, its tracery, the glass, a transom with a small cusped light
     under it, and (teeth) quoins. rim: how much of the opening the frame takes; ogee: False for a head with cusps alone. bands: how far stone courses run each way at the transom and the sill."""
     o = pointed(0, foot, top, hw, 6); spring = top - 1.732 * hw; f = rim * hw; inner = o.buffer(-f, join_style='mitre').simplify(.002); g = hw - f
-    W.relief(stone, o.difference(inner), -.1, -deep - .1); W.box(glass, -max(hw, .42), max(hw, .42), foot, top - .02, -deep - .1, -deep)
-    if teeth: W.relief(stone, quoins(foot - .25, spring, top, *teeth, hw).difference(o.buffer(-.025, join_style='mitre').simplify(.002)), .03, -.13)                 # a little inside the brick's edge, so the two never share a plane
+    halves(W, stone, o.difference(inner), -.1, -deep - .1); W.box(glass, -max(hw, .42), max(hw, .42), foot, top - .02, -deep - .06, -deep)
+    if teeth: halves(W, stone, quoins(foot - .25, spring, top, *teeth, hw).difference(o.buffer(-.025, join_style='mitre').simplify(.002)), .03, -.13)                 # a little inside the brick's edge, so the two never share a plane
     W.relief(stone, rect(-hw, foot - .02, hw, foot + .12), -.05, -deep - .1)
     a = top - 1.27 * hw - (.72 if net else .5); t = a + (.48 if net else .32)                                           # the head: an ogee over its cusps (net: on a stem that runs up to the arch's point, an eye to each side)
     if ogee: strokes(W, stone, [[(g, a), (.9 * g, a + .36 * (t - a)), (.55 * g, a + .6 * (t - a)), (.2 * g, a + .8 * (t - a)), (0, t)]], .06, -.14, -deep, inner)
