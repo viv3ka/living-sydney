@@ -38,7 +38,7 @@ Estimated: the stones' sizes and bond, which no photograph shows (beds of a thir
 floor to floor but no pattern; the west corners' splays (the survey has the end walls standing 0.6 m out, not their shape); whether the north end has a window in
 the 2 m behind its cypress; the grey units' distance from the edge; how the flights turn behind the blank wall; and which lamps are lit at night.
 Left out: the brick's roughness, the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
-lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 24,500 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
+lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 22,000 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
 stones.
 """
 import math, random
@@ -48,7 +48,7 @@ from cities.painted import GLASS, LIT, PAINT
 from cities.sydney_landmarks import Mesh, UP
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 27000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 56.6, (-31.8, -15.6, -40.6, 6.8), 24000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 E0, W0, N0, S0 = -18.46, -27.74, 6.34, -40.12                       # the four walls' planes
 EAVE, TAN_ = 51.87, 1.207                                           # the gutters' tops, and the gables' slope
@@ -60,6 +60,7 @@ SLOT, JAMB, OVER = .06, 2.33, .54                                   # the open f
 SILL, HEAD, HALF = (42.08, 44.74, 47.40, 50.05), 1.61, .565         # the windows
 FLOORS = (41.25, 43.88, 46.55, 49.20)
 STAGE = RIDGES[1] + JAMB                                                      # the end wall of the first stage of 1962
+MORTAR = '#8a7a5c'
 GROUND = 39.6                                                       # the walls' feet: the map's ground is as low as 40.0 at the south-west corner
 
 
@@ -86,13 +87,15 @@ def building(year=2027):
         """An end wall with its two splayed edges, for s = 1 north, -1 south."""
         a1 = N0 if s > 0 else -S0; q = [(E0, a1 - 1.2), (TIP, a1 - .36), (TIP, a1), (W0 - .66, a1), (W0 - .66, a1 - .36), (W0, a1 - 1.2)]; return Polygon([(b, s * a) for b, a in q])
 
-    # ---- the body: a core, with a skin of brick before it that the windows are cut through
-    core = rect(W0 + .14, (S0 if whole else STAGE) + .14, E0 - .14, N0 - .14)
-    for s in (1, -1)[:1 + whole]: core = core.union(splay(s).intersection(rect(-40, S0 + .14, 0, N0 - .14)))
-    for r in ridges:
-        core = core.union(Polygon([(E0 - .3, r - EDGE), (E0, r - EDGE), (FOLD, r), (E0, r + JAMB), (E0 - .3, r + JAMB)]))
-        t = .36; void = Polygon([(-22, r - 2.75), (front(-2.75) - t, r - 2.75), (front(0) - t, r + SLOT), (-17, r + SLOT), (-17, r + JAMB), (-22, r + JAMB)]); core = core.difference(void)
-    F.extrude(brick, core.simplify(.001), GROUND, 51.72)
+    # ---- the body: a core of plain blocks, with a skin of brick before it that leaves the windows open. Every solid here that matters from afar has four sides in plan: the map's coarser levels keep
+    # a solid of 12 triangles as it is and melt a larger one on to a coarse grid, where one many-sided core swelled over its own windows
+    lo, hi = (S0 if whole else STAGE) + .14, N0 - .14; F.block(brick, (W0 + .14, -22, lo, hi), GROUND, 51.72); q = [lo, *(x for r in ridges[::-1] for x in (r - 2.75, r + JAMB)), hi]
+    for a0, a1 in zip(q[::2], q[1::2]): F.block(brick, (-22, E0 - .14, a0, a1), GROUND, 51.72)
+    for r in ridges:                                                                           # the blind flank, in two lengths: solid, and the wall before the stair
+        for ring in ([(E0 - .3, r - EDGE), (E0, r - EDGE), (front(-2.75), r - 2.75), (E0 - .3, r - 2.75)], [(front(-2.75) - .36, r - 2.75), (front(-2.75), r - 2.75), (FOLD, r), (FOLD - .36, r + SLOT)]): F.plan(brick, ring, GROUND, 51.72)
+    for s, a1 in ((1, N0), (-1, -S0))[:1 + whole]:                                             # the splays, and the thin edges they end in
+        for w, t in ((E0, TIP), (W0, W0 - .66)):
+            i = w - math.copysign(.3, t - w); F.plan(brick, [(i, s * (a1 - 1.2)), (w, s * (a1 - 1.2)), (t, s * (a1 - .36)), (i, s * (a1 - .36))], GROUND, 51.72); F.block(brick, (min(i, t), max(i, t), min(s * (a1 - .36), s * a1), max(s * (a1 - .36), s * a1)), GROUND, 51.72)
     def skin(W, u0, u1, cols, rooms=True):
         # whole bands between the floors and a pier between each two windows: one outline with holes in it is cut into long slivers, which the bake's rounding tilts and the sun finds
         levels = [GROUND, *(x for z in SILL for x in (z, z + HEAD)), 51.74]; piers = [u0, *(x for u in sorted(cols) for x in (u - HALF, u + HALF)), u1]
@@ -104,16 +107,16 @@ def building(year=2027):
         for i, u in enumerate(cols if rooms else ()):                                          # a blind down here and there, at no one's choosing; before 2015 a white curtain, drawn or half drawn
             for j, z in enumerate(SILL):
                 h = (i * 41 + j * 67 + round(abs(W.O[0])) * 13 + len(cols) * 29) % 100
-                if now and h < 36: k.at(W, u).box(blind, -HALF + .09, HALF - .09, z + .15, z + HEAD - .09, -.15, -.06)
-                elif not now and h < 58: k.at(W, u).box(curtain, -HALF + .08 if h < 40 else .04, HALF - .08, z + .1, z + HEAD - .1, -.17, -.07)
-    def column(X, sill=sill):
-        for z in SILL:
-            o = rect(-HALF, z, HALF, z + HEAD); X.relief(frame, o.difference(rect(-HALF + .1, z + .17, HALF - .1, z + HEAD - .1)), -.03, -.2); X.box(k.gl, -HALF + .08, HALF - .08, z + .15, z + HEAD - .08, -.2, -.09); X.box(sill, -HALF, HALF, z - .05, z + .02, -.1, .05)
+                if now and h < 36: k.at(W, u).box(blind, -HALF + .09, HALF - .09, z + .15, z + HEAD - .09, -.1, -.05)
+                elif not now and h < 58: k.at(W, u).box(curtain, -HALF + .08 if h < 40 else .04, HALF - .08, z + .1, z + HEAD - .1, -.1, -.055)
+    def column(X, sill=sill, frame=frame, glass=(.1, .17, .1)):
+        """Four windows, one above another: a plate the size of the opening and a pane standing just proud of it, two plain boxes, so that a window is a window at every distance."""
+        e, lo, up = glass
+        for z in SILL: X.box(frame, -HALF, HALF, z, z + HEAD, -.2, -.11); X.box(k.gl, -HALF + e, HALF - e, z + lo, z + HEAD - up, -.15, -.08); X.box(sill, -HALF, HALF, z - .05, z + .02, -.1, .05)
     def old(X):
-        """The first windows: white frames, two sashes with an upright between them, set deeper in the brick."""
-        for z in SILL:
-            o = rect(-HALF, z, HALF, z + HEAD); X.relief(white, o.difference(rect(-HALF + .07, z + .08, HALF - .07, z + HEAD - .07)), -.03, -.2); X.box(white, -.04, .04, z + .07, z + HEAD - .06, -.2, -.04)
-            X.box(k.gl, -HALF + .06, HALF - .06, z + .07, z + HEAD - .06, -.2, -.105); X.box(cope, -HALF, HALF, z - .06, z + .02, -.1, .04)
+        """The first windows: white frames, two sashes with an upright between them, and a brick sill."""
+        column(X, cope, white, (.07, .08, .07))
+        for z in SILL: X.box(white, -.04, .04, z + .07, z + HEAD - .06, -.1, -.045)
     n, s_ = RIDGES
     north, south = [n + EDGE + HALF + 2.325 * i for i in range(4)], [s_ - EDGE - HALF - 2.325 * i for i in range(4)]; d = (n - s_ - 2 * EDGE - 2 * HALF) / 7; middle = [n - EDGE - HALF - d * i for i in range(8)]
     runs = ((n + JAMB, N0 - 1.2, north), (s_ + JAMB, n - EDGE, middle), (S0 + 1.2, s_ - EDGE, south)); pipes = [(c[1] + c[2]) / 2 for c in (north, middle, middle[:3:-1], south)]
@@ -130,14 +133,14 @@ def building(year=2027):
     for s, z in ((1, 52.15), (-1, 52.05))[:1 + whole]:                                                     # the ends stand over it as parapets
         q = splay(s).intersection(rect(-40, N0 - .36, 0, 9) if s > 0 else rect(-40, -60, 0, S0 + .36)); F.extrude(brick, q, 51.7, z - .07); F.extrude(cope, q.buffer(.035, join_style='mitre'), z - .07, z)
     fall = lambda b, a: 52.02 - .037 * abs(b + 23.1)
-    inner = lambda b, d: [q for r in ridges[::-1] for q in ((b, r - EDGE + .05), (b + d, r - EDGE + .05), (b + d, r + EDGE - .05), (b, r + EDGE - .05))]   # the sheets stop short where a gable crosses them
-    slab(metal, [(-23.1, N0 - .35), (-23.1, s0), (-18.0, s0)] + inner(-18.0, -1.0) + [(-18.0, N0 - .35)], fall, .1); slab(metal, [(-23.1, N0 - .35), (-23.1, s0), (-28.2, s0)] + inner(-28.2, 1.0) + [(-28.2, N0 - .35)], fall, .1)
+    for a0, a1, i, j in ((n, N0 - .35, 1, 0), (s_ if whole else s0, n, whole, 1), (S0 + .35, s_, 0, 1))[:2 + whole]:     # its sheets, each running up under the slates of the gable beside it
+        for b in (-18.0, -28.2): slab(metal, [(b, a0 + i * (EDGE - .03)), (b, a1 - j * (EDGE - .03)), (-23.1, a1 - j * (EDGE - .25)), (-23.1, a0 + i * (EDGE - .25))], fall, .1)
     for b, a0 in ((-25.2, s0), (-24.1, n + 2.8)): slab(pipe, [(b - .04, a0), (b + .04, a0), (b + .04, N0 - .35), (b - .04, N0 - .35)], lambda b, a: fall(b, a) + .05, .1)   # its joints
     for a0, a1 in ((n + EDGE, N0 - .35), (s_ + EDGE if whole else s0, n - EDGE), (S0 + .35, s_ - EDGE))[:2 + whole]:
-        F.block(black, (E0 + OVER - .14, E0 + OVER, a0, a1), EAVE - .15, EAVE); F.block(cream, (E0 - .1, E0 + OVER - .06, a0, a1), 51.66, 51.78)
+        F.block(black, (E0 + OVER - .14, E0 + OVER, a0, a1), EAVE - .15, EAVE); F.block(cream, (E0 - .1, E0 + OVER - .06, a0, a1), 51.64, 51.78)
     for a0, a1 in ((n + EDGE, N0 - .35), (s_ + EDGE if whole else s0, n - EDGE), (S0 + .35, s_ - EDGE))[:2 + whole]:
-        F.block(black, (W0 - OVER, W0 - OVER + .14, a0, a1), EAVE - .15, EAVE); F.block(cream, (W0 - OVER + .06, W0 + .1, a0, a1), 51.66, 51.78)
-    if not whole: F.block(black, (W0 - OVER, E0 + OVER, s0 - .1, s0 + .02), EAVE - .15, EAVE); F.block(cream, (W0 - OVER + .06, E0 + OVER - .06, s0, STAGE + .1), 51.66, 51.78)   # the first stage's roof turned down over its end wall
+        F.block(black, (W0 - OVER, W0 - OVER + .14, a0, a1), EAVE - .15, EAVE); F.block(cream, (W0 - OVER + .06, W0 + .1, a0, a1), 51.64, 51.78)
+    if not whole: F.block(black, (W0 - OVER, E0 + OVER, s0 - .1, s0 + .02), EAVE - .15, EAVE); F.block(cream, (W0 - OVER + .06, E0 + OVER - .06, s0, STAGE + .1), 51.64, 51.78)   # the first stage's roof turned down over its end wall
     for W, e in ((east, 1), (west, -1)):                                                       # downpipes, each swinging back under the eaves to the wall
         def drop(X):
             X.box(pipe, -.065, .065, GROUND, 51.2, .03, .16)
@@ -174,6 +177,7 @@ def stair(k, r, slab, front, c):
         slab(black, [at(0), at(s * EDGE), at(s * EDGE, -.14), at(0, -.14)], lambda b, a: top(b, a) + .03, .15)
         slab(cream, [at(0, -.06), at(s * EDGE, -.06), (E0 - .1, r + s * EDGE)] + [(E0 - .1, r + JAMB)] * (s > 0) + [(FOLD - .1, r)], lambda b, a: top(b, a) - .09, .2)
         F.block(black, (-30.64, W0 - OVER + .14, min(r + s * EDGE, r + s * (EDGE + .14)), max(r + s * EDGE, r + s * (EDGE + .14))), EAVE - .15, EAVE)
+    X = F.wall(0, r, 'E'); e = EDGE - .1; q = Polygon([(-e, 51.69), (e, 51.69), (0, 51.69 + TAN_ * e - .09)]); X.relief(brick, q, E0 - .32, -23.0); X.relief(k.c(MORTAR), q, -23.0, BACK + .3)      # solid under the slates, brick before and stone behind, so that from far off the gables are not holes
     # the gable over the folded front: the blind flank, the open one, which hangs over the stair, and the wall's own plane beyond the jamb; slits through the brick above the opening
     W = F.wall(E0, r, 'E'); z = lambda u: RIDGE - .12 - TAN_ * abs(u); flank = []
     for u0, u1 in ((-EDGE, 0), (0, JAMB), (JAMB, EDGE)):
@@ -183,19 +187,20 @@ def stair(k, r, slab, front, c):
         u = .235 + .46 * i; X, h, u0 = flank[1 if u < JAMB else 2]
         for j in range(i, 6): Y = k.at(X, (u - u0) * h); Y.box(c['frame'], -.016, .016, 54.48 - .515 * j, 54.75 - .515 * j, -.1, .016)
     # the west block: a blank front to Royal Parade, its gable a parapet over the slates, and windows down both its sides
-    W = F.wall(BACK, r, 'W'); up = lambda u, d: RIDGE + d - TAN_ * abs(u); gab = lambda d0, d1: Polygon([(-EDGE, up(EDGE, d0)), (0, up(0, d0)), (EDGE, up(EDGE, d0)), (EDGE, up(EDGE, d1)), (0, up(0, d1)), (-EDGE, up(EDGE, d1))])
-    stonework(k, r, W, up); W.relief(c['pale'], gab(-.06, .25), -.23, -.36); W.relief(c['pale'], gab(.24, .31), .02, -.38)
+    W = F.wall(BACK, r, 'W'); up = lambda u, d: RIDGE + d - TAN_ * abs(u); gab = lambda d0, d1: [Polygon([(0, up(0, d0)), (e, up(e, d0)), (e, up(e, d1)), (0, up(0, d1))]) for e in (-EDGE, EDGE)]
+    stonework(k, r, W, up); [W.relief(c['pale'], q, -.23, -.36) for q in gab(-.06, .25)]; [W.relief(c['pale'], q, .02, -.39) for q in gab(.24, .31)]
     for s, side in ((-1, 'S'), (1, 'N')):
         X = F.wall(-29.3, r + s * EDGE, side); X.box(c['frame'], -.95, .95, SILL[0], SILL[3] + HEAD, -.1, .04)
         for z in SILL:
             for u in (-.47, .47): X.box(k.gl, u - .41, u + .41, z + .17, z + HEAD - .1, 0, .07)
     # inside: landings edged in dark brick, two flights between each and the next, and the doors
-    jw = r + JAMB; a0 = r - 2.75; lid = Polygon([(-22, a0), (front(-2.75) - .3, a0), (front(0) - .3, r + SLOT), (front(SLOT) - .05, r + SLOT), (front(JAMB) - .05, jw), (-22, jw)]); F.extrude(c['concrete'], lid, GROUND, FLOORS[0]); F.block(c['hall'], (-22.05, -21.94, a0, jw), FLOORS[0], 51.7)
-    F.extrude(c['soffit'], lid, 51.62, 51.74)
+    jw = r + JAMB; a0 = r - 2.75; x = -18.63; plans = ([(-22, a0), (x, a0), (x, jw), (-22, jw)], [(x, a0), (FOLD - .3, r + SLOT), (x, r + SLOT)], [(x, r + SLOT), (front(SLOT) - .05, r + SLOT), (front(JAMB) - .05, jw), (x, jw)])
+    for q in plans: F.plan(c['concrete'], q, GROUND, FLOORS[0]); F.plan(c['soffit'], q, 51.62, 51.74)
+    F.block(c['hall'], (-22.05, -21.94, a0, jw), FLOORS[0], 51.66)
     g = (E0 - FOLD) / JAMB; h = math.hypot(1, g); W = F.wall(front(SLOT), r + SLOT, 90 + math.degrees(math.atan(g))); w = (JAMB - SLOT) * h
     for z in FLOORS[1:]:
-        floor = Polygon([(-19.0, r - .3), (front(-.3) - .3, r - .3), (front(0) - .3, r + SLOT), (front(SLOT) - .02, r + SLOT), (front(JAMB) - .02, jw), (-22, jw), (-22, r + .95), (-19.0, r + .95)]); F.extrude(c['soffit'], floor, z - .2, z - .07); F.extrude(c['concrete'], floor, z - .08, z - .01)
-        F.block(c['soffit'], (-19.25, -19.0, r + .95, jw), z - .42, z - .1); W.box(black, 0, w, z - .18, z, -.2, .06)
+        for q in ([(-19.0, r + SLOT), (front(SLOT) - .03, r + SLOT), (front(JAMB) - .03, jw), (-19.0, jw)], [(-22, r + .95), (-19.0, r + .95), (-19.0, jw), (-22, jw)]): F.plan(c['soffit'], q, z - .2, z - .07); F.plan(c['concrete'], [(b, max(a, r + SLOT + .02) if a < r + .5 else max(a, r + .98)) for b, a in q], z - .1, z - .04)
+        F.block(c['soffit'], (-19.25, -19.0, r + .97, jw), z - .42, z - .15); W.box(black, 0, w, z - .18, z, -.2, .06)
         W.box(black, 0, w, z + 1.03, z + 1.08, 0, .05); n = 20; k.row(W, [.03 + (w - .06) * i / (n - 1) for i in range(n)], lambda X: X.box(black, -.0125, .0125, z - .12, z + 1.04, .01, .04))
     D = F.wall(-21.94, r, 'E')
     for i, z in enumerate(FLOORS): D.box(c['door'], 1.08, 2.12, z, z + 2.1, -.05, .1); D.box(c['frame'], 1.03, 2.17, z + 2.1, z + 2.16, -.05, .14)
@@ -215,8 +220,8 @@ def stair(k, r, slab, front, c):
 def stonework(k, r, W, up):
     """A west block in whole stones of Barrabool sandstone, Behan's stone: even beds, eight to a storey, so that they run level with every sill and with the eaves; joints broken from bed to bed; and at
     each corner one stone that shows on both faces, its long side to the front and to the side by turns. A stone is drawn as the faces that are seen, tapering to a point inside the wall, as Behan's are."""
-    F = k.F; bed, g = .3325, .007; tones = [k.c(h) for h in ('#9f8c6a', '#9f8c6a', '#a79471', '#968361')]; mortar = k.c('#8a7a5c'); rnd = random.Random(round(r * 10)); z0 = SILL[0] - 7 * bed; eave = SILL[0] + 29 * bed
-    F.block(mortar, (BACK + .015, W0 + .2, r - EDGE + .015, r + EDGE - .015), GROUND, eave); gable = Polygon([(-EDGE, eave), (EDGE, eave), (EDGE, up(EDGE, .25)), (0, up(0, .25)), (-EDGE, up(EDGE, .25))]); W.relief(mortar, gable, -.015, -.24)
+    F = k.F; bed, g = .3325, .007; tones = [k.c(h) for h in ('#9f8c6a', '#9f8c6a', '#a79471', '#968361')]; mortar = k.c(MORTAR); rnd = random.Random(round(r * 10)); z0 = SILL[0] - 7 * bed; eave = SILL[0] + 29 * bed
+    F.block(mortar, (BACK + .045, W0 + .16, r - EDGE + .045, r + EDGE - .045), GROUND, eave - .04); gable = Polygon([(-EDGE, eave), (EDGE, eave), (EDGE, up(EDGE, .25)), (0, up(0, .25)), (-EDGE, up(EDGE, .25))]); [W.relief(mortar, Polygon([(0, eave - .1), (e, eave - .1), (e, up(EDGE, .23)), (0, up(0, .23))]), -.045, -.24) for e in (-EDGE + .045, EDGE - .045)]
     def face(X, v, w, a, b, deep=.22):
         d = rnd.choice((0, .006, .012)); rnd.choice(tones).add(X.P([v, w, w, v, (v + w) / 2], [a, a, b, b, (a + b) / 2], [d, d, d, d, d - deep]), [0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4])
     def run(X, v, w, a, b, below):
