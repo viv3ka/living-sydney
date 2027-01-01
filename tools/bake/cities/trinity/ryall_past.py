@@ -4,7 +4,8 @@ is shared with today's building (ryall.py) but the frame, the levels and the san
 Each building is one function, called by every state it stood in, so what lasted is the same geometry from state to state.
   1897-1920   the yard: a narrow rendered shed, and the fernery
   1920-1925   the brick laundry, the fowl house and a hut on the east boundary, two brick garages
-  1925-1937   and "Vatican", the chaplain's sandstone cottage, where the shed had been
+  1925-1937   and "Vatican", the chaplain's sandstone cottage, where the shed had been. The college's plan of the mid 1920s still has the fowl house, but the one photograph of these
+              years looks clean over its place to the laundry, so it is taken as gone
   1937-1964   and the first "Dorothy", staff quarters of two floors, in the fowl house's place
   1964-1981   the laundry longer by a flat-roofed part; Dorothy painted cream; the garage north of the laboratory gone
   1981-2018   and "Moorhouse", four flats against Dorothy's south end
@@ -13,7 +14,7 @@ From the middle of 2018 to February 2020 the plot was a building site.
 Rests on the dossiers of the history-south session, 2 January 2027 (.geo/trinity/history/ryall and lost), which name every photograph and plan.
 Measured, in the City of Melbourne's point cloud of 2018 (CC BY 4.0), to about 0.25 m: the plans, eaves and ridges of the laundry, Vatican, Dorothy, Moorhouse and the north-west garage.
 Read through solved cameras, to 0.1 to 0.3 m: Dorothy's east side and the south half of her west; the laundry's east windows. Read off photographs, to 0.5 m: the laundry's west side (from a film
-  still of the 2010s, set out between its two ends), its lantern and chimneys; the garage north of the laboratory, 1962-63; the shed's north side, about 1903.
+  still of the 2010s, set out between its two ends); Dorothy's west side; the small-paned window and the chimney of Vatican in 1981; the garage north of the laboratory, 1962-63; the shed's north side, about 1903.
 Guessed: Vatican's openings (pale paired windows and a door are glimpsed on the north side; here in likely places) and its west gable; Moorhouse's west openings, six upstairs in an even row and four
   below; the fowl house's heights (2 m in front, 2.7 behind) and its hut; the doors of the north-west garage; the shed's south side and its roof's fall; the fernery, a box with a gable, 3 m high by the
   only view of it, drawn in lath for its name. Dates are good to a year or two: the laundry "about 1920", the garage north of the laboratory gone by 2009 and last seen in 1962-63.
@@ -76,28 +77,29 @@ def laundry(k, longer=False):
         else: k.light(W['W'], w(r), w(p), z0, z1, 2 if r - p > 1.5 else 1, 2); W['W'].box(k.stone, w(r) - .1, w(p) + .1, z0 - .12, z0, -.3, .05)
     E = (89.3, 98.0, 77.8, 99.5); F.block(k.white, E, 47.42, 47.52); F.frustum(k.slate, E, (93.62, 93.68, 82.0, 95.5), 47.52, 49.85); k.caps(k.pale, [(F, (x, y, 47.52), (93.65, 82.0 if y < 90 else 95.5, 49.85)) for x in E[:2] for y in E[2:]] + [(F, (93.65, 82.0, 49.85), (93.65, 86.0, 49.85)), (F, (93.65, 91.3, 49.85), (93.65, 95.5, 49.85))])
     # the lantern: eight louvred panels a side under a little roof of its own
-    L = (92.8, 94.5, 86.0, 91.3); F.block(k.red, L, 48.9, 49.42); F.block(k.dark, tuple(x + y for x, y in zip(L, (.08, -.08, .08, -.08))), 49.42, 50.3)
+    L = (92.8, 94.5, 85.75, 91.1); F.block(k.red, L, 48.9, 49.42); F.block(k.dark, tuple(x + y for x, y in zip(L, (.08, -.08, .08, -.08))), 49.42, 50.3)
     for side, X, h in F.faces(L):
         n = 8 if side in 'EW' else 2; X.box(k.red, -h, h, 50.2, 50.36, -.1, 0); g = 2 * h / n; k.row(X, [-h + g * i for i in range(n + 1)], lambda Y: Y.box(k.red, -.05, .05, 49.42, 50.2, -.1, 0))
         k.row(X, [-h + g * (i + .5) for i in range(n)], lambda Y: [Y.box(k.wood, -g / 2 + .05, g / 2 - .05, z, z + .04, -.09, -.02) for z in (49.52, 49.66, 49.8, 49.94, 50.08)])
-    X = F.wall(93.65, 91.55, 'N'); X.relief(k.slate, Polygon([(-1.1, 50.3), (0, 50.85), (1.1, 50.3), (1.1, 50.42), (0, 50.97), (-1.1, 50.42)]), 0, -5.8); X.moved(d=-.3).relief(k.red, Polygon([(-.85, 50.3), (.85, 50.3), (0, 50.75)]), 0, -5.2)
-    k.stack(k.brick, k.stone, 93.65, 85.55, .33, 48.8, 51.35); k.stack(k.red if longer else k.pale, k.stone, 95.5, 93.8, .33, 47.9, 51.2)
+    X = F.wall(93.65, 91.33, 'N'); X.relief(k.slate, Polygon([(-1.1, 50.3), (0, 50.85), (1.1, 50.3), (1.1, 50.42), (0, 50.97), (-1.1, 50.42)]), 0, -5.7); X.moved(d=-.15).relief(k.red, Polygon([(-.85, 50.3), (.85, 50.3), (0, 50.75)]), 0, -5.4)
+    k.stack(k.brick, k.stone, 93.65, 85.28, .32, 48.8, 50.95); k.stack(k.red if longer else k.pale, k.stone, 95.5, 93.5, .33, 47.9, 51.2)
     F.block(k.white, (97.5, 97.58, 89.56, 89.64), 43.9, 47.45)
     if longer:
-        q = (89.6, 98.0, 99.55, 104.0); W = k.walls(k.brick, q, FOOT, 47.05, {'N': [(2.6, 3.5, 44.0, 46.3), (.9, 1.9, 45.0, 46.3)], 'S': [(-4, 4, FOOT - 1, 46.8)]}); F.block(k.pale, (89.95, 97.65, 99.9, 103.65), 46.7, 46.85); F.block(k.stone, (89.6, 98.0, 103.7, 104.0), 47.05, 47.12)
-        k.door(W['N'], 2.6, 3.5, 44.0, 46.3); W['N'].box(k.brick, 2.6, 3.5, FOOT, 44.0, -.35, 0); k.light(W['N'], .9, 1.9, 45.0, 46.3, 2, 1)
+        q = (89.6, 98.0, 99.55, 104.0); W = k.walls(k.brick, q, FOOT, 47.05, {'N': [(2.6, 3.5, 44.0, 46.3), (.9, 1.9, 45.0, 46.3)], 'S': [(-4, 4, FOOT - 1, 46.8)], 'E': [(-1.5, -.7, 44.9, 46.5), (.5, 1.4, 44.1, 46.5)]}); F.block(k.pale, (89.95, 97.65, 99.9, 103.65), 46.7, 46.85); F.block(k.stone, (89.6, 98.0, 103.7, 104.0), 47.05, 47.12)
+        k.door(W['N'], 2.6, 3.5, 44.0, 46.3); W['N'].box(k.brick, 2.6, 3.5, FOOT, 44.0, -.35, 0); k.light(W['N'], .9, 1.9, 45.0, 46.3, 2, 1); k.light(W['E'], -1.5, -.7, 44.9, 46.5, 1, 2); k.door(W['E'], .5, 1.4, 44.1, 46.5); W['E'].box(k.brick, .5, 1.4, FOOT, 44.1, -.35, 0)
 
 
 def vatican(k, late=False):
     """"Vatican", 1925: the chaplain's cottage of squared sandstone under one plain gabled roof, hard on the east boundary. late: with the chimney of 1981."""
     F = k.F; t = .45; b0, b1, a0, a1 = 89.1, 114.3, 67.7, 73.5; h = t / 2; n = lambda b: b1 - h - b                                                     # along the north wall, from its east end
     line = [(b0 + h, a0 + h), (b1 - h, a0 + h), (b1 - h, a1 - h), (b0 + h, a1 - h), (b0 + h, a0 + h)]; mid = (a1 - a0) / 2 - h
-    north = [(110.4, 2), (106.6, 2), (99.4, 2), (95.4, 2)]; cut = [(n(b) - .85, n(b) + .85, 44.95, 46.35) for b, _ in north] + [(n(103.2) - .5, n(103.2) + .5, 44.3, 46.45)]
-    laid(k, stones(k), line, t, 43.6, 47.4, seed=25, holes={2: cut, 1: [(mid - .55, mid - .35, 47.9, 48.6)]}, gables={1: (mid, 1.74), 3: (mid, 1.74)})
+    north = [(110.4, 2), (106.9, 2), (98.6, 2), (95.0, 2)]; cut = [(n(b) - .85, n(b) + .85, 44.95, 46.35) for b, _ in north] + [(n(104.6) - .5, n(104.6) + .5, 44.3, 46.45), (n(102.65) - .57, n(102.65) + .57, 45.15, 46.6)]
+    laid(k, stones(k), line, t, 43.6, 47.4, seed=25, holes={2: cut, 1: [(2.43, 2.78, 47.8, 48.5)]}, gables={1: (mid, 1.74), 3: (mid, 1.74)})
     W = F.wall(b1 - h, a1, 'N')
     for b, m in north: k.light(W, n(b) - .85, n(b) + .85, 44.95, 46.35, 2, 2, k.pale, d=-.16); W.box(k.stones_lintel, n(b) - 1.05, n(b) + 1.05, 46.35, 46.6, -t + .04, .045); W.box(k.stones_lintel, n(b) - .95, n(b) + .95, 44.82, 44.95, -t + .04, .07)
-    k.door(W, n(103.2) - .5, n(103.2) + .5, 44.3, 46.45, d=-.2); W.box(k.stones_lintel, n(103.2) - .7, n(103.2) + .7, 46.45, 46.7, -t + .04, .045); W.box(k.stones_lintel, n(103.2) - .6, n(103.2) + .6, 44.1, 44.3, -t, .3)
-    F.wall(b1, a0 + h, 'E').box(k.dark, mid - .55, mid - .35, 47.9, 48.6, -.3, -.15)
+    k.light(W, n(102.65) - .57, n(102.65) + .57, 45.15, 46.6, 4, 3, k.white, d=-.14, f=.045); W.box(k.stones_lintel, n(102.65) - .75, n(102.65) + .75, 46.6, 46.82, -t + .04, .045); W.box(k.stones_lintel, n(102.65) - .67, n(102.65) + .67, 45.02, 45.15, -t + .04, .07)
+    k.door(W, n(104.6) - .5, n(104.6) + .5, 44.3, 46.45, d=-.2); W.box(k.stones_lintel, n(104.6) - .7, n(104.6) + .7, 46.45, 46.7, -t + .04, .045); W.box(k.stones_lintel, n(104.6) - .6, n(104.6) + .6, 44.1, 44.3, -t, .3)
+    F.wall(b1, a0 + h, 'E').box(k.dark, 2.43, 2.78, 47.8, 48.5, -.3, -.15)
     X = F.wall(b1 + .6, 70.6, 'E'); k_ = (49.3 - 47.0) / 3.7; up = lambda o, c: [(-o, 49.3 - o * k_ + c), (0, 49.3 + c), (o, 49.3 - o * k_ + c)]
     X.moved(d=-.04).relief(k.slate, Polygon(up(3.7, 0) + up(3.7, -.13)[::-1]), 0, -26.02); X.relief(k.white, Polygon(up(3.72, .03) + up(3.72, -.24)[::-1]), 0, -.04); k.caps(k.pale, [(F, (88.9, 70.6, 49.3), (114.9, 70.6, 49.3))], .07)
     for a, s_ in ((66.9, -1), (74.3, 1)): F.block(k.white, (88.85, 114.85, min(a, a + .11 * s_), max(a, a + .11 * s_)), 46.86, 46.98)
@@ -113,7 +115,7 @@ def dorothy(k, painted=False):
     upE = [(.87, 2.10), (4.00, 5.26), (6.66, 7.80), (9.09, 10.35), (11.83, 13.04), (14.66, 15.91)]; loE = [(.85, 2.07, 45.65, 47.27, 2), (4.01, 5.27, 45.65, 47.27, 2), (6.60, 7.86, 45.9, 47.35, 2), (9.12, 10.35, 45.95, 47.25, 2), (12.95, 14.87, 45.6, 47.3, 3)]
     upW = [(.4, 1.6, 2), (3.0, 4.2, 2), (5.8, 7.4, 3)]; loW = [(.5, 1.8, 2), (3.1, 4.3, 2)]
     hE = [(a - h, b - h, 49.3, 50.9) for a, b in upE] + [(a - h, b - h, c, d) for a, b, c, d, _ in loE]; L = Aa - 2 * h; w = lambda u: L + h - u                # the west wall reads from its north end
-    hW = [(w(b), w(a), 49.3, 50.9) for a, b, _ in upW] + [(w(b), w(a), 45.65, 47.3) for a, b, _ in loW] + [(w(8.1), w(5.0), 44.0, 46.9)]; hS = [(1.35, 1.75, 48.6, 50.9), (1.35, 1.75, 45.3, 47.3)]
+    hW = [(w(b), w(a), 49.3, 50.9) for a, b, _ in upW] + [(w(b), w(a), 45.65, 47.3) for a, b, _ in loW] + [(w(8.1), w(5.0), 44.0, 46.9)]; hS = [(3.97 - h, 4.43 - h, 49.3, 50.9), (3.97 - h, 4.43 - h, 45.65, 47.25)]
     c = [(o + h, o + h), (B - o - h, o + h), (B - o - h, A - o - h), (o + h, A - o - h), (o + h, o + h)]; laid(k, tint, c, t, z0 - .9, top, seed=37, courses=(.28, .42), lengths=(.45, .95), rough=0, rake=1 / 64, holes={0: hS, 1: hE, 3: hW}, F=D)
     E, S, W = D.wall(B - o, o + h, 'E'), D.wall(o + h, o, 'S'), D.wall(o, A - o - h, 'W')
     def pane(X, a, b, c, d, n): k.light(X, a, b, c, d, n, 1, fr, d=-.1); X.relief(fr, rect(a - .12, c - .12, b + .12, d + .12).difference(rect(a, c, b, d)), .025, -.05)
@@ -122,21 +124,20 @@ def dorothy(k, painted=False):
     for x in hS: pane(S, *x, 1)
     if not painted:
         for a, b, c_, d in (hE[6], hE[7], hE[9], hE[10]):                                                                                         # iron cages over four of the lower windows
-            for z in (c_ - .1, d + .1): E.box(k.iron, a - .15, b + .15, z - .02, z + .02, .02, .22)
-            k.row(E, [a - .13 + (b - a + .26) * i / 8 for i in range(9)], lambda X: X.box(k.iron, -.012, .012, c_ - .08, d + .08, .19, .215))
+            E.relief(k.iron, rect(a - .2, c_ - .4, b + .2, d + .05).difference(rect(a - .17, c_ - .37, b + .17, d + .02)), .2, .17); E.box(k.iron, a - .17, b + .17, (c_ + d) / 2 - .012, (c_ + d) / 2 + .012, .175, .195); [E.box(k.iron, x - .012, x + .012, z - .012, z + .012, 0, .17) for x in (a - .185, b + .185) for z in (c_ - .1, (c_ + d) / 2, d - .15)]
     for u in (-h + .2, L + h - .2): E.box(k.white, u - .05, u + .05, z0, 51.1, .01, .12)
     for u, z in ((6.4, z0), (8.3, z0), (10.8, 45.8)): E.box(k.white, u - h - .05, u - h + .05, z, 51.2, .01, .11)
-    for u in (2.7, 5.9, 8.6, 11.3, 13.9): E.box(k.dark, u - h - .11, u - h + .11, 48.1, 48.32, -.02, .012); E.box(k.dark, u - h - .11, u - h + .11, 44.75, 44.95, -.02, .012)
-    for u in (2.6, 4.4, 6.4): S.box(k.dark, u - .11, u + .11, 48.05, 48.27, -.02, .012)
+    for u, z in [(x, 47.87) for x in (1.33, 4.59, 7.25, 12.21, 15.81)] + [(7.2, 48.69)] + [(x, 44.92) for x in (1.38, 4.6, 10.56, 11.67, 14.07, 16.11)]: E.box(k.dark, u - h - .11, u - h + .11, z - .1, z + .1, -.02, .012)
+    for u in (1.57, 4.15, 6.8): S.box(k.dark, u - h - .11, u - h + .11, 47.8, 48.0, -.02, .012)
     # the porch on the west: open in front under a flat hood, low walls at its ends, a door and a narrow light at the back
-    u0, u1 = w(8.1), w(5.0); W.box(k.pale, u0, u1, 43.2, 44.05, -1.25, 0); W.box(tint[0][0], u0, u1, 44.05, 46.9, -1.5, -1.25); W.box(tint[0][0], u0, u0 + .02, 44.05, 46.9, -1.25, 0); W.box(k.white, u0 - .35, u1 + .35, 46.9, 47.15, -1.25, .55)
+    u0, u1 = w(8.1), w(5.0); W.box(k.pale, u0, u1, 43.2, 44.05, -1.25, -.01); W.box(tint[0][0], u0, u1, 44.05, 46.9, -1.5, -1.25); W.box(tint[0][0], u0 - .15, u0, 43.2, 46.9, -1.5, -.34); W.box(tint[0][0], u1, u1 + .15, 43.2, 46.9, -1.5, -.34); W.box(k.white, u0 - .35, u1 + .35, 46.9, 47.15, -1.25, .55)
     k.door(W.moved(d=-1.05), w(7.9), w(7.1), 44.05, 46.15); k.light(W.moved(d=-1.05), w(6.9), w(6.4), 44.75, 46.15); [W.box(k.red, u0 + .2, u1 - .5, 43.2, 43.85 - .16 * i, 0, .35 * (i + 1)) for i in range(2)]; W.box(tint[0][0], u1 - .45, u1, 44.05, 44.75, -.15, 0); W.box(tint[0][0], u0, u0 + .45, 44.05, 44.75, -.15, 0)
     # the roof
     m, r, e = B / 2, 55.35, 51.28; kk = (r - e) / m; g0, g1 = 4.3, 13.5; gz = e + 4.3 * kk; gw = (r - gz) / kk; P = lambda b, a, z: D.O + D.B * b + D.A * a + np.array([0, 0, z])
     v = np.array([P(0, 0, e), P(B, 0, e), P(B, A, e), P(0, A, e), P(m - gw, g0, gz), P(m + gw, g0, gz), P(m, g0, r), P(m + gw, A - g0, gz), P(m - gw, A - g0, gz), P(m, A - g0, r)])
     k.tile.add(v, wind_outward(v, np.array([(0, 2, 1), (0, 3, 2), (0, 1, 5), (0, 5, 4), (4, 5, 6), (1, 2, 7), (1, 7, 5), (5, 7, 9), (5, 9, 6), (2, 3, 8), (2, 8, 7), (7, 8, 9), (3, 0, 4), (3, 4, 8), (8, 4, 6), (8, 6, 9)])))
-    D.block(k.white if painted else k.pale, (0, B, 0, A), e - .12, e - .005); k.caps(k.pale, [(D, (0, 0, e), (m - gw, g0, gz)), (D, (B, 0, e), (m + gw, g0, gz)), (D, (B, A, e), (m + gw, A - g0, gz)), (D, (0, A, e), (m - gw, A - g0, gz)), (D, (m, g0 - .2, r), (m, A - g0 + .2, r)), (D, (m - gw - .1, g0 - .12, gz - .05), (m, g0 - .12, r)), (D, (m + gw + .1, g0 - .12, gz - .05), (m, g0 - .12, r)), (D, (m - gw - .1, A - g0 + .12, gz - .05), (m, A - g0 + .12, r)), (D, (m + gw + .1, A - g0 + .12, gz - .05), (m, A - g0 + .12, r))], .07)
-    for b, a, z in ((8.6, 6.9, 53.6), (8.5, 8.9, 53.5), (7.9, 11.0, 53.9)): D.plan(k.pale, [(b + .06 * x, a + .06 * y) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], z - 1.4, z)
+    D.block(k.white if painted else k.pale, (0, B, 0, A), e - .12, e - .005); k.caps(k.pale, [(D, (0, 0, e), (m - gw, g0, gz)), (D, (B, 0, e), (m + gw, g0, gz)), (D, (B, A, e), (m + gw, A - g0, gz)), (D, (0, A, e), (m - gw, A - g0, gz)), (D, (m, g0 - .2, r), (m, A - g0 + .2, r)), (D, (m - gw - .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m + gw + .1, g0 - .04, gz - .05), (m, g0 - .04, r)), (D, (m - gw - .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r)), (D, (m + gw + .1, A - g0 + .04, gz - .05), (m, A - g0 + .04, r))], .07)
+    for b, a, z, l, w_ in ((10.2, 6.65, 51.5, 1.35, .05), (10.2, 8.7, 51.5, 1.2, .07), (10.15, 11.2, 51.5, .7, .04), (8.03, 6.7, 53.2, .35, .03), (6.82, 8.84, 54.1, .35, .03)): D.plan(k.pale, [(b + w_ * x, a + w_ * y) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], z - .1, z + l)
 
 
 def moorhouse(k):
@@ -210,11 +211,11 @@ def _state(name, *parts):
     return k.out(name)
 def yard_1897(): return _state('The Laundry Yard', (yard_shed,), (fernery,))
 def yard_1920(): return _state('The Laundry Yard', (laundry,), (fowl_house,), (garage_north_west,), (garage_by_laboratory,))
-def yard_1925(): return _state('The Laundry Yard', (laundry,), (fowl_house,), (garage_north_west,), (garage_by_laboratory,), (vatican,))
+def yard_1925(): return _state('The Laundry Yard', (laundry,), (garage_north_west,), (garage_by_laboratory,), (vatican,))
 def yard_1937(): return _state('The Laundry Yard', (laundry,), (garage_north_west,), (garage_by_laboratory, True), (vatican,), (dorothy,))
 def yard_1964(): return _state('The Laundry Yard', (laundry, True), (garage_north_west,), (vatican,), (dorothy, True))
 def yard_1981(): return _state('Wynne Cottage, Vatican, Dorothy and Moorhouse', (laundry, True), (garage_north_west,), (vatican, True), (dorothy, True), (moorhouse,))
 
 
-PAST = [(1897, 1920, yard_1897, 'the yard with one shed, and the fernery'), (1920, 1925, yard_1920, 'the laundry, the fowl house and two garages'), (1925, 1937, yard_1925, 'and Vatican'),
-        (1937, 1964, yard_1937, 'and the first Dorothy, in the fowl house\'s place'), (1964, 1981, yard_1964, 'the laundry made longer, Dorothy cream, one garage gone'), (1981, 2018, yard_1981, 'and Moorhouse')]
+PAST = [(1897, 1920, yard_1897, 'the yard with one shed, and the fernery'), (1920, 1925, yard_1920, 'the laundry, the fowl house and two garages'), (1925, 1937, yard_1925, 'and Vatican, the fowl house gone'),
+        (1937, 1964, yard_1937, 'and the first Dorothy, where the fowl house had been'), (1964, 1981, yard_1964, 'the laundry made longer, Dorothy cream, one garage gone'), (1981, 2018, yard_1981, 'and Moorhouse')]
