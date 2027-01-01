@@ -32,10 +32,11 @@ Sources
 Estimated: the glass now in the verandah's upper openings (the balcony was enclosed in 2026 and no photograph found shows it from outside); the sills of
 the east's lower windows, which a hedge hides; the low opening at that side's south end; how the south's openings are divided; the plant on the south roof, of which
 only the platform, rails and heights are seen; the screen at the bridge's north end, down to the ground; the colours, which are read from two photographs.
-Left out: the timber deck and ramp made south of the building in 2026, for want of any picture; the joints and split faces of the blocks; gutters' outlets.
+Left out: the timber deck and ramp made south of the building in 2026, for want of any picture; the joints and split faces of the blocks; the other downpipes.
 """
 import math
 from shapely.geometry import Polygon, box as rect
+from shapely.ops import unary_union
 from cities.painted import GLASS, CLEAR, DARK
 from cities.trinity.kit import Kit
 
@@ -60,14 +61,8 @@ def evan_burge():
     low = 41.2
 
     def pierced(W, m, u0, u1, w0, w1, holes, back, front=0.0):
-        """A wall with square openings (u0, u1, w0, w1) right through it, in upright strips from edge to edge."""
-        us = sorted({u0, u1, *(u for h in holes for u in h[:2])})
-        for a, b in zip(us, us[1:]):
-            w = w0
-            for h in sorted((h for h in holes if h[0] <= a and h[1] >= b), key=lambda h: h[2]):
-                if h[2] > w: W.box(m, a, b, w, h[2], back, front)
-                w = h[3]
-            if w1 > w: W.box(m, a, b, w, w1, back, front)
+        """A wall with square openings (u0, u1, w0, w1) right through it, cut as one solid so that no seam shows."""
+        W.relief(m, rect(u0, w0, u1, w1).difference(unary_union([rect(h[0], h[2], h[1], h[3]) for h in holes])), front, back)
 
     def sash(W, u0, u1, w0, w1, d, us=(), ws=(), f=.06, m=steel, g=gl):
         """Glass in an opening, its face at depth d, with a frame, uprights at us and rails at ws."""
@@ -80,13 +75,14 @@ def evan_burge():
     # ---- the body: all that stands under the vault, and the flat-roofed end south of it
     X = F.wall(0, -39.4, 'N'); flip = lambda q: Polygon([(-b, z) for b, z in q])
     X.relief(block, flip([(113.72, low), *arc(8.64, 113.72, BACK), (BACK, low)]), 0, -35.7)
-    X.relief(white, flip([*arc(R, 113.9, BACK - .02), *arc(R - .17, BACK - .02, 113.9)]), .78, -36.0)
-    F.block(block, (BACK, 113.5, SOUTH + 1.0, -75.1), low, EAVE); F.block(grey, (BACK, 113.82, SOUTH + .28, -75.3), EAVE - .2, EAVE + .04)
+    X.relief(white, flip([*arc(R, 113.76, BACK - .02), *arc(R - .17, BACK - .02, 113.76)]), .86, -36.0)
+    F.block(block, (BACK, 113.5, SOUTH + 1.0, -75.1), low, EAVE); F.block(grey, (BACK, 113.7, SOUTH + .28, -75.3), EAVE - .2, EAVE + .04)
 
     # ---- the verandah: eight bays of square openings on two floors, the lower ones standing on a sill, the last two behind the bridge
     bays = [FIRST + BAY * i for i in range(8)]; level = ((43.25, 45.85), (FLOOR, 48.95))
     pierced(W, block, -NORTH, -SOUTH, low, EAVE, [(u, u + WIDE, *z) for u in bays for z in level], -.48)
     door = (97.92, 99.62); pierced(N, block, -BACK, -WEST - .48, low, EAVE, [(-door[1], -door[0], *z) for z in ((42.75, 45.85), (FLOOR, 48.95))], -.48)
+    F.block(block, (99.62, BACK + .02, -39.5, NORTH - .4), low, 49.4)                            # the jamb between it and the north window
     F.block(paving, (WEST + .48, BACK, SOUTH + .3, NORTH - .48), low, 42.85); F.block(soffit, (WEST + .48, BACK, SOUTH + .3, NORTH - .48), 45.9, 46.45); F.block(soffit, (WEST + .48, BACK, SOUTH + .3, NORTH - .48), 48.97, 49.3)
     F.block(grey, (WEST + .3, BACK, SOUTH + .28, NORTH - .3), 49.3, EAVE + .04); F.block(metal, (BACK - .3, BACK, -75.4, -45.4), EAVE, EAVE + .12)
     k.row(W, bays, lambda X: sash(X, 0, WIDE, FLOOR, 48.95, -.36, (WIDE / 3, 2 * WIDE / 3), (47.55,)))
@@ -111,14 +107,14 @@ def evan_burge():
     lower = [u + e for u in slots[1:-1] for e in (-.57, .57)] + [slots[0], slots[-1]]
     hole = lambda us, h, z0, z1: [(u - h, u + h, z0, z1) for u in us]; up, dn = (47.45, 49.05), (43.7, 46.15)
     pierced(E, block, -75.1, -39.43, low, 49.72, hole(views, .8, *up) + hole(slots, .22, FLOOR, 49.05) + hole(lower, .32, *dn), -.4)
-    k.row(E, views, lambda X: (sash(X, -.8, .8, *up, -.2, (0,)), X.box(cap, -.86, .86, up[0] - .07, up[0], -.2, .05)))
+    k.row(E, views, lambda X: (sash(X, -.8, .8, *up, -.2, (0,)), X.box(cap, -.86, .86, up[0] - .08, up[0] + .03, -.2, .08)))
     k.row(E, slots, lambda X: sash(X, -.22, .22, FLOOR, 49.05, -.2, f=.05)); k.row(E, lower, lambda X: sash(X, -.32, .32, *dn, -.2, f=.05))
-    E.box(metal, -75.1, NORTH, 49.72, 49.8, -.42, .03)
-    L = F.wall(113.82, 0, 'E'); pierced(L, block, SOUTH + .32, -75.1, low, EAVE, [(-78.7, -77.3, 43.9, 45.4)], -.32); sash(L, -78.7, -77.3, 43.9, 45.4, -.2, (-78.0,))
+    E.box(metal, -75.1, NORTH, 49.72, 49.8, -.42, .03); E.box(metal, -75.5, -75.1, 49.72, 49.8, -.42, -.27)
+    L = F.wall(113.82, 0, 'E'); pierced(L, block, SOUTH + .32, -75.1, low, EAVE, [(-78.7, -77.3, 43.9, 45.4)], -.32); sash(L, -78.7, -77.3, 43.9, 45.4, -.2, (-78.0,)); L.box(steel, SOUTH + .09, SOUTH + .21, low, 49.3, -.02, .13); L.box(steel, SOUTH + .02, SOUTH + .28, 49.3, 49.62, -.02, .22)
 
     # ---- the south front: a window at the verandah's end, and the ground floor's glazed doors either side of a pier
     doors = (100.3, 105.7), (108.6, 112.3); pierced(S, block, WEST, 113.82, low, EAVE, [(97.35, 98.95, 46.9, 48.95), *((*d, 42.3, 45.22) for d in doors)], -1.0)
-    S.box(block, 100.0, 112.6, 45.22, 45.85, -.1, .05); S.box(steel, 113.62, 113.74, low, EAVE - .1, -.02, .12); sash(S, 97.35, 98.95, 46.9, 48.95, -.2, (98.15,))
+    S.box(block, 100.0, 112.6, 45.22, 45.85, -.1, .05); sash(S, 97.35, 98.95, 46.9, 48.95, -.2, (98.15,))
     for (u0, u1), n in zip(doors, (5, 3)): sash(S, u0, u1, 42.3, 45.22, -.85, [u0 + (u1 - u0) * i / n for i in range(1, n)], (44.5,), f=.08)
     X = F.wall(0, -75.1, 'S'); X.relief(steel, Polygon([*arc(8.69, 112.9, 100.86), *arc(8.17, 100.86, 112.9)]), .12, -.1); X.relief(gl, Polygon([(112.6, EAVE), *arc(8.25, 112.6, 101.16), (101.16, EAVE)]), .05, -.1)
     for b in (106.03, 107.73): X.box(steel, b - .07, b + .07, EAVE, 52.5, 0, .11)
@@ -130,9 +126,9 @@ def evan_burge():
         X = F.wall(b, 0, side); e = 1 if side == 'E' else -1; k.row(X, [e * (-41.1 - 2.5 * i) for i in range(14)], lambda Y: Y.box(gl, -1.13, 1.13, z, z + .26, -.1, .03))
     for a, side in ((-39.2, 'N'), (-75.1, 'S')): X = F.wall(B, a, side); X.box(steel, -.98, .98, 53.16, 53.7, -.1, .03); X.box(gl, -.88, .88, 53.26, 53.62, -.1, .06)
     for a0, a1 in ((-45.45, -39.35), (-75.52, -69.35)):
-        for side, b0, b1 in (('W', 99.97, 103.2), ('E', 110.56, 113.95)):
-            F.block(cheek, (b0, b1, a0, a1), 49.4, 52.1); F.block(grey, (b0, b1, a0, a1), 52.1, 52.2, .03); X = F.wall(b0 if side == 'W' else b1, (a0 + a1) / 2, side); h = (a1 - a0) / 2; z0 = EAVE + .1 if side == 'W' else 49.9
-            for u0, u1, w0, w1 in ((-h, h, 51.72, 52.1), (-h, h, z0 - .5, 50.42), (-h, -h + .42, 50.42, 51.72), (h - .42, h, 50.42, 51.72)): X.box(metal, u0, u1, w0, w1, -.05, .08)
+        for side, b0, b1 in (('W', 99.97, 103.2), ('E', 110.56, 113.95 if a0 > -70 else 113.8)):
+            F.block(cheek, (b0, b1, a0, a1), 49.84, 52.1); F.block(grey, (b0, b1, a0, a1), 52.1, 52.2, .03); X = F.wall(b0 if side == 'W' else b1, (a0 + a1) / 2, side); h = (a1 - a0) / 2; z0 = EAVE + .1 if side == 'W' else 49.9
+            for u0, u1, w0, w1 in ((-h, h, 51.72, 52.1), (-h, h, z0, 50.42), (-h, -h + .42, 50.42, 51.72), (h - .42, h, 50.42, 51.72)): X.box(metal, u0, u1, w0, w1, 0, .09)
             if a0 < -70 and side == 'W': X.box(cheek, -h + .42, h - .42, 50.42, 51.72, -.05, .012); [X.box(metal, -h + .42, h - .42, 50.46 + .15625 * i, 50.54 + .15625 * i, -.05, .06) for i in range(8)]
             else: sash(X, -h + .42, h - .42, 50.42, 51.72, .02, (.25,), f=.07)
     def rails(ring, z, h=1.1, step=1.4):
