@@ -8,7 +8,7 @@ What each rests on. The research is history-east's dossier (2 January 2027); eve
   1891-26  with the servants' house, Arthur Blacket, 1891: today's Kitchens. Behind the hall, the Warden's kitchen and a verandah: plan 1897; west side and two chimneys where the two photographs cross.
            Estimated: the kitchen's east side, and the shape of its lower north part.
   1926-55  widened in stone for the 1926 year under one wide slate roof. The south and west walls are those standing. North wall from MM 003073 (early 1950s): windows opposite the south side's, two buttresses and
-           a door seen, the rest supplied from the pattern. (The dossier puts these windows 1.5 m further east; with the kitchens' corner and the ridge's end added as controls they fall opposite the south ones.)
+           a door seen, the rest supplied from the pattern. (The dossier first had these windows 1.5 m further east; its author's own camera, mended, now agrees to half a metre.)
            East end at b 79.2 from the album of 1954; what it looked like is not known, and it is drawn plain.
   1955-62  lengthened to b 86, with the triangular window and the Senior Common Room: MM 003031 and MM 000311, both of 1955, +-0.2 m. Sure.
   1962-12  the range across the court, from MM 000145 (1970): its height and bays are fair, its depth, about 2 m, to a metre or so. The year, and the hipping of the kitchens' west gable with it, are likely, not sure:
