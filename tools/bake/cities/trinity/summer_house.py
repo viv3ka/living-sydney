@@ -52,7 +52,7 @@ from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 from cities.trinity.summer_house_stones import COLOURS, ORIGIN, STONES
 
-TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 52000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 47.45, (94.6, 113.3, 13.0, 22.0), 44000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 B0, B1, A0, A1 = 99.95, 104.6, 13.95, 17.85                       # the walls' faces
 V0, V1, RA, EAVE, RIDGE, REACH = 99.42, 105.08, 15.93, 46.05, 47.36, 2.45          # the roof: its verges, ridge, eaves' level and how far they stand from the ridge
@@ -146,7 +146,7 @@ def room(year=2025, flat=False):
         takes = ([], [])
         for lo, hi, side, l, m in rows:
             ls = [0, 0]; ls[side] = l; ls[1 - side] = rnd.uniform(.17, .24) if l > .27 else rnd.uniform(.3, .42); ls = [min(x, y) for x, y in zip(ls, most)]; j = lambda v: rnd.uniform(-v, v); p = (.034 + j(.008), .034 + j(.008)); g = .005
-            def ring(w, inset): return [W.P(u + x, w + j(.01) * (inset > 0) * .5, y) for x, y in ((-ls[0] + g, -.1), (-ls[0] + g, p[1] - inset + j(.01)), (p[0] - inset + j(.012), p[1] - inset + j(.012)), (p[0] - inset + j(.01), -ls[1] + g), (-.1, -ls[1] + g), (-.1, -.1))]
+            def ring(w, inset): return [W.P(u + x, w + j(.01) * (inset > 0) * .5, y) for x, y in ((-ls[0] + g, -.1), (-ls[0] + g, p[1] - inset + j(.01)), (p[0] - inset + j(.012), p[1] - inset + j(.012)), (p[0] - inset + j(.01), -ls[1] + g), (-.1, -ls[1] + g), (-.1, -.1))][1:4]          # its two faces; the rest is cut off straight inside the wall, where nobody sees it
             loft(stones[m] if m is not None else stones[rnd.choice(USED)], [ring(lo + g, .02), ring(lo + g + .016, 0), ring(hi - g - .016, 0), ring(hi - g, .02)])
             for i in (0, 1): takes[i].append((ls[i], lo, hi))
         return takes
@@ -292,13 +292,14 @@ def room(year=2025, flat=False):
         else: e_ = F.wall(b0, 17.34, 'W'); c1 = bond(n_, -b0, 42.86, top, pn, ((), 0), (.5, .22)); c2 = bond(e_, .2, 42.86, top, (), (pt, b0), (.22, .5)); on, os_, oe = back(c1[0], -b0, True), back(c2[1], b0, False), back(c1[1], -.2, False) + back(c2[0], .2, True)
         masonry(n_, (-b1, 42.86, -b0, top), [(name, 0, False)], on); masonry(s_, (b0, 42.86, b1, top), [(name, 0, True)], os_); masonry(e_, (-.2, 42.86, .2, top), (), oe)
     for q in PIERS: pier(*q)
+    F.block(wall, (B0 + .03, B1 - .36, A0 + .2, A1 - .4), 41.95, 46.05)                          # a core inside the walls, just large enough for the farthest level to keep: without it the roof floats there
     runs = [[(105.2, 17.34), (107.14, 17.34)], [(107.76, 17.34), (109.52, 17.34)], [(110.14, 17.34), (112.19, 17.34)], [(99.33, 17.34), (97.51, 17.34)], [(97.2, 17.34), (95.65, 18.95)], [(95.65, 18.95), (95.25, 21.2)]]
     for i, ((b, a), (d, c)) in enumerate(runs):
         l = float(np.hypot(d - b, c - a)); W = F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))); h = l / 2 - (.27 if i > 3 else 0)
         W.box(wall, -h, h, FOOT, LOW - .05, -.2, .2); W.box(mortar, -h, h, LOW - .05, LOW, -.25, .25)
         for V, flip in ((W.moved(d=.2), False), (W.moved(d=.2 - .4, turn=180), True)): masonry(V, (-h, 42.86, h, LOW - .05), [('LW', (-1 if flip else 1) * (99.33 - l / 2), flip)], quilt=1.0)
     if year != 2009:                                                                           # the rail on the piers: timber once, steel now, and none in 2009
-        for (b, a), (d, c) in (((105.2, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
+        for (b, a), (d, c) in (((105.2, 17.34), (107.43, 17.34)), ((107.43, 17.34), (109.83, 17.34)), ((109.83, 17.34), (112.8, 17.34)), ((99.33, 17.34), (97.2, 17.34)), ((97.2, 17.34), (95.65, 18.95))):
             l = float(np.hypot(d - b, c - a)); F.wall((b + d) / 2, (a + c) / 2, float(np.degrees(np.arctan2(-(c - a), d - b)))).box(k.c('#8a7a60') if old or s70 else black, -l / 2, l / 2, HEAD + .005, HEAD + (.11 if old or s70 else .07), -.05, .05)
     if old: boxes(k, F)
     if s70:                                                                                    # creeper over the whole south side, its windows kept clear
