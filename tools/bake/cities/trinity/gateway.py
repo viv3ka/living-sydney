@@ -15,10 +15,15 @@ Each face, in metres in the west range's own frame (x from its west wall, y from
           leaning glass comes through the wall: the plan and the elevation agree on it to 0.1 m. Columns at x 7.7 and 14.9 (one storey), 22.0 and
           29.3 (two and a half). The gallery stands at x 31.25 to 43.4, y 21.5 to 33.5; the foyer's glass at y 28.7, posts at x 46.8, 50.4 and 54.0.
   Auditorium, north: windows at p 0.6 to 3.7 and 7.8 to 10.9 (canted), and at the corner glass below and a loggia above. East: the porch, a small
-          window, a great canted one, a carved stone with a shield. South: four small windows and a corner of glass over the atrium's roof.
+          window, a great canted one, a carved stone in a frame, its carving not legible in any
+          photograph and so left blank. South: four small windows and a corner of glass over the atrium's roof.
   Atrium  a post every 3.65 with two mullions between, glass leaning out 0.10 a metre; the porch's wall is upright. The north glass leans back 0.084.
   Roof    ribbed sheeting, a white gutter at y 15.4, three solar panels, and two enclosures of dark louvres: in the western one a bank of twelve fans, a
           black air handler, ducts and a white cabinet.
+
+Set out on two grids only, the range's and the auditorium's 22.5 degrees from it. The leaning glass, the auditorium and the atrium are parallel; the short court wall is square to them; and one line of
+the second grid, p = -5.88, carries the diagonal wall, the metal slip and the atrium's west end. A dark line, set back from its face, runs under all the brick at 45.66, and the floors' and openings'
+levels are the same on every side. One charcoal metal, one bronze for linings, slip and cladding, one bluestone.
 
 Sources
   The architects' site plan, two floor plans, cross section and north and south elevations (ArchDaily 869491, 2000 px): every position above. The plans,
@@ -81,10 +86,10 @@ def gateway():
         """k.c's colour, but lit after dark."""
         q = rgb(h); m = .3 * q[0] + .59 * q[1] + .11 * q[2]; q = tuple(v + (m - v) * soft for v in q); return p(linear(q, g), LIT) if light == LIT else p(tuple(round(v) for v in q), light)
     brick, rough, rough2, stone = k.c('#7e7470'), k.c('#8a7464'), k.c('#6f6058'), k.c('#70757b')
-    lining, panel = k.c('#6e5f55'), k.c('#84756b'); metal, frame, bronze, coping, screen, plant, roof = k.c('#4b4c50'), k.c('#35383d'), k.c('#857b73'), k.c('#54585e'), k.c('#332f2e'), k.c('#b4b8ba'), k.c('#6f7274')
-    white, timber, redwood, fin = night('#d8d4ca', PAINT), night('#a5683a', PAINT), night('#7d5340', PAINT), k.c('#57402f'); board, board2, board3, ceil = night('#8a5f45', LIT, .8), night('#9a6c4d', LIT, .8), night('#7a523c', LIT, .8), night('#d8d4ca', LIT, .8)
+    lining = k.c('#6e5f55'); metal, frame, bronze, screen, plant, roof = k.c('#4b4c50'), k.c('#35383d'), k.c('#857b73'), k.c('#332f2e'), k.c('#b4b8ba'), k.c('#6f7274')
+    white, redwood, fin = night('#d8d4ca', PAINT), night('#7d5340', PAINT), k.c('#5a3d33'); board, board2, board3, ceil = night('#8a5f45', LIT, .8), night('#9a6c4d', LIT, .8), night('#7a523c', LIT, .8), night('#d8d4ca', LIT, .8)
     wood, wood2, wood3, cream, coral, floor = night('#b97a45', LIT, .8), night('#c98a50', LIT, .8), night('#a5683a', LIT, .8), night('#d9cdb4', LIT, .75), night('#c05a3c', LIT, .7), night('#8f8d8a', LIT, .6)
-    pane, pale, clear, dark = p('#34414d', GLASS), k.c('#8b97a1'), p('#5c6a72', CLEAR), p('#1f2731', DARK); blank = k.c('#3a4550')          # blank: the dark glass over a floor or a parapet, never lit
+    pane, pale, clear, dark = p('#2a353f', GLASS), k.c('#8b97a1'), p('#5c6a72', CLEAR), p('#1f2731', DARK); blank = k.c('#3a4550')          # blank: the dark glass over a floor or a parapet, never lit
 
     at = lambda W, u: (lambda X: X)(shifted(W, u))
     def shifted(W, u):
@@ -98,9 +103,9 @@ def gateway():
     def doors(W, u0, u1, n, z1=DOOR - .06, z0=FL, m=None):
         """Glazed doors in pale frames, n leaves across."""
         m = m or k.c('#b9bdc0'); w = (u1 - u0) / n
-        for i in range(n): X = at(W, u0 + i * w); X.relief(m, rect(.02, z0, w - .02, z1).difference(rect(.13, z0 + .22, w - .13, z1 - .12)), .05, -.09); X.box(m, .13, w - .13, z0 + .98, z0 + 1.1, -.08, .03)
+        for i in range(n): X = at(W, u0 + i * w); X.relief(m, rect(.02, z0 + .02, w - .02, z1).difference(rect(.13, z0 + .22, w - .13, z1 - .12)), .03, -.08); X.box(m, .13, w - .13, z0 + .98, z0 + 1.1, -.04, .015)
     def louvres(W, u0, u1, z0, z1, n=3):
-        for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; W.box(metal, u0, u1, z - .05, z + .05, -.1, .03)
+        for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; W.box(metal, u0, u1, z - .05, z + .05, -.095, .03)
     def wedge(m, W, u0, u1, z0, z1, d0, d1):
         """A sill sloping up from the wall's face to canted glass that stands d0 back at u0 and d1 back at u1."""
         v = np.array([W.P(u, z, d) for u, d in ((u0, d0), (u1, d1)) for z, d in ((z0, 0.), (z0, d), (z1, d))], 'f8'); m.add(v, wind_outward(v, np.array([[0, 1, 2], [3, 5, 4], [0, 3, 4], [0, 4, 1], [1, 4, 5], [1, 5, 2], [2, 5, 3], [2, 3, 0]])))
@@ -128,15 +133,16 @@ def gateway():
 
     # ---- plans, metres in the west range's frame: x from its west wall, y from its south wall
     slot = rect(-1, 8.4, 1.5, 13.05); nw = rect(-1, 20.95, 1.22, 23); q = lambda b, a: tuple(float((K.O + K.B * b + K.A * a - L.O) @ v) for v in (L.B, L.A)); AP, AQ = 18.88, 21.85          # q: a point of the auditorium's frame in the range's
+    PW = -5.88; corner, foot = q(PW, -28.32), q(PW, -26.68)          # one line of that grid, p = -5.88, carries the diagonal wall, the metal slip and the atrium's west end; it meets the range's east wall at `corner`
     hall_ = Polygon([q(0, 0), q(AP, 0), q(AP, -AQ), q(0, -AQ)]); lean = lambda z: -LEAN_N * (z - FL)
-    N0 = (30.99, 15.71); nl = lambda u, z: (N0[0] - .9239 * u - .3827 * lean(z), N0[1] + .3827 * u - .9239 * lean(z))          # the north glass wall's line at a level
+    N0 = (30.99, 15.71); g0, g1 = ((N0[0] + .3827 * d, N0[1] + .9239 * d) for d in (4.72, 6.3)); nl = lambda u, z: (N0[0] - .9239 * u - .3827 * lean(z), N0[1] + .3827 * u - .9239 * lean(z))          # the north glass wall's line at a level
     uf = lambda z, y: (y - N0[1] + .9239 * lean(z)) / .3827                                                                     # and where it meets a wall that runs along y
-    top = Polygon([(0, 0), (40.39, 0), (40.39, 10.25), q(-6.2, -AQ), q(0, -AQ), q(0, -5.35), (42.7, 28.9), (42.7, 22.2), (0, 22.2)]); atr = Polygon([N0, nl(0, HD), (28.9, 10.6), (40.39, 10.1), (40.95, 11.5), q(-6.2, -AQ), q(0, -AQ), q(0, -5.4), (43.2, 28.6), (43.2, 21.6), (33.6, 21.6), (32.85, 20.05)])
+    top = Polygon([(0, 0), (40.39, 0), corner, q(PW, -AQ), q(0, -AQ), q(0, -5.35), (42.7, 28.9), (42.7, 22.2), (0, 22.2)]); atr = Polygon([N0, nl(0, HD), (28.9, 10.6), corner, foot, q(PW, -AQ), q(0, -AQ), q(0, -5.4), (43.2, 28.6), (43.2, 21.6), g1, g0])
     se = Polygon([q(AP - 2.45, -AQ - 1), q(AP + 1, -AQ - 1), q(AP + 1, -AQ + 1.15), q(AP - 2.45, -AQ + 1.15)]); crown = unary_union([top, hall_]).buffer(.01).buffer(-.01); cut = unary_union([slot, nw, se]); body = crown.difference(cut)
 
     # ---- the top storey's brick, parapet, coping and roof
-    L.extrude(brick, body, HD, 55.72); inner = crown.difference(unary_union([slot])).buffer(-.32, join_style='mitre'); L.extrude(brick, body.difference(inner), 55.71, 55.98); ring_ = crown.difference(slot); L.extrude(coping, ring_.buffer(.05, join_style='mitre').difference(ring_.buffer(-.34, join_style='mitre')), 55.97, 56.09); L.extrude(roof, inner.buffer(-.03), 55.7, 55.78)
-    room2 = Polygon([(0, 0), (40.39, 0), (40.39, 10.1), (28.9, 10.6), nl(0, HD), nl(uf(HD, 22.0), HD), (12, 22.2), (0, 22.2)]); L.extrude(dark, room2.buffer(-.8, join_style='mitre').difference(slot.buffer(.05)), BR, HD + .01); L.extrude(dark, hall_.buffer(-.8, join_style='mitre'), BR, HD + .01)
+    L.extrude(brick, body, HD, 55.72); inner = crown.difference(unary_union([slot])).buffer(-.32, join_style='mitre'); L.extrude(brick, body.difference(inner), 55.71, 55.98); ring_ = crown.difference(slot); L.extrude(metal, ring_.buffer(.05, join_style='mitre').difference(ring_.buffer(-.34, join_style='mitre')), 55.97, 56.09); L.extrude(roof, inner.buffer(-.03), 55.7, 55.78)
+    room2 = Polygon([(0, 0), (40.39, 0), corner, (28.9, 10.6), nl(0, HD), nl(uf(HD, 22.0), HD), (12, 22.2), (0, 22.2)]); L.extrude(dark, room2.buffer(-.8, join_style='mitre').difference(slot.buffer(.05)), BR, HD + .01); L.extrude(dark, hall_.buffer(-.8, join_style='mitre'), BR, HD + .01)
 
     # ---- the west range: north wall, cut on a slant where the glass comes through it
     edge = [(13.34, HD), (15.08, BR)]; W, n = face(L, (15.08, 22.2), (0, 22.2)); e = 15.08
@@ -146,11 +152,11 @@ def gateway():
     W, n = face(L, (0, 0), (40.39, 0)); six = [(.89, 3.28), (4.5, 6.91), (8.07, 10.5), (15.28, 17.7), (18.9, 21.3), (26.03, 28.48)]; st = (34.54, 36.43); wall(W, n, BR, HD, [rect(a, 46.92, b, HD) for a, b in six] + [rect(st[0], 46.63, st[1], HD)], brick)
     for a, b in six: canted(W, a, b, 46.92, HD, .12, .62, .64, (T3, 49.82, 49.56))
     plain(W, *st, 46.63, HD, .14, (T3, 49.82, 49.56))
-    W, n = face(L, (40.39, 0), (40.39, 10.1)); wall(W, n, BR, HD, [rect(3.71, 46.92, 5.26, HD)], brick); plain(W, 3.71, 5.26, 46.92, HD, .14, (T3, T2))                                    # east, over the lane of trees
+    W, n = face(L, (40.39, 0), corner); wall(W, n, BR, HD, [rect(3.71, 46.92, 5.26, HD)], brick); plain(W, 3.71, 5.26, 46.92, HD, .14, (T3, T2))                                    # east, over the lane of trees
     for y0, y1, s in ((20.95, 13.05, 1), (8.4, 0, 2)):                                                                                                                              # west: blank, and rough
         W, n = face(L, (0, y0), (0, y1)); W.box(brick, 0, n, BR, 55.72, -.8, 0); projecting(W, .02, n - .02, BR + .02, 55.9, .42, s)
     for y in (13.05, 8.4): L.block(metal, (.03, 1.5, y - .03, y + .03), FL, 55.97)
-    W, n = face(L, (1.45, 13.02), (1.45, 8.43)); W.box(pane, 0, n, FL - .1, 55.5, -.1, 0); W.box(metal, 0, n, 55.5, 55.98, -.2, .02); bars(W, (.05, 1.16, 2.3, 3.43, n - .05), FL, 55.5); rails(W, 0, n, (BR, T1, T2, T3, HD)); [W.box(blank, 0, n, a, b, -.02, .03) for a, b in ((BR, T1), (T2, T3))]
+    W, n = face(L, (1.45, 13.02), (1.45, 8.43)); W.box(pane, 0, n, FL - .1, 55.5, -.1, 0); W.box(metal, 0, n, 55.5, 55.98, -.2, .02); bars(W, (.1, 1.16, 2.3, 3.43, n - .1), FL, 55.5); rails(W, 0, n, (BR, T1, T2, T3, HD)); [W.box(blank, 0, n, a, b, -.02, .03) for a, b in ((BR, T1), (T2, T3))]
     for y in (12.65, 12.49, 12.28, 11.9, 11.49, 11.28, 10.9, 10.72, 10.32, 9.7, 8.92): L.block(fin, (.33, .6, y - .035, y + .035), 41.5, 55.4)
     for y in (19.2, 18.6, 18.4, 17.24, 16.82, 16.03, 15.45, 14.86, 14.65, 6.57, 5.36, 4.97, 4.57, 4.15, 3.2, 2.57): L.block(fin, (.02, .28, y - .04, y + .04), 41.45, BR - .02)
     def glasscorner(fr, x0, x1, y0, y1, z0, z1, zs, vs=(), rooms=()):
@@ -160,25 +166,27 @@ def gateway():
         for x, y in vs: fr.block(frame, (x - .025, x + .025, y - .025, y + .025), z0, z1)
     glasscorner(L, 0, 1.22, 20.95, 22.2, BR, 55.98, (BR + .03, T1, T2, T3, HD, 54.62), ((0, 22.2), (1.22, 22.2), (0, 20.95)), ((T1, T2), (T3, HD)))
 
-    joint = k.c('#968d86')                                                     # the brick's movement joints, pale upright lines
-    W, n = face(L, (42.7, 22.2), (0, 22.2)); [X.box(joint, -.02, .02, z0, 55.96, -.05, .012) for X, z0 in ((at(W, 42.7 - x), z) for x, z in ((36.5, HD), (29.25, HD), (22.0, HD), (16.4, HD), (11.25, BR + .07), (7.0, BR + .07)))]
-    W, n = face(K, (AP, -AQ), (AP, 0)); [X.box(joint, -.02, .02, z0, 55.96, -.05, .012) for X, z0 in ((at(W, AQ - q_), z) for q_, z in ((17.6, 50.25), (14.16, 50.25), (9.62, 53.32), (5.38, BR + .07)))]
+    joint = k.c('#968d86')                                                     # the brick's movement joints: upright lines on the columns and on the jambs of the windows
+    for X, n_, runs in ((face(L, (42.7, 22.2), (0, 22.2))[0], 42.7, ((36.5, HD, 0), (29.25, HD, 0), (22.02, HD, 0), (16.4, HD, 0), (11.31, HD, 46.92), (6.9, HD, 46.92))), (face(K, (AP, -AQ), (AP, 0))[0], AQ, ((17.6, 50.25, 0), (14.1, 53.27, 0), (9.55, 53.27, 0), (5.44, 53.27, 46.92)))):
+        for x, hi, lo in runs: [at(X, n_ - x).box(joint, -.02, .02, z0, z1, -.05, .012) for z0, z1 in [(hi + .03, 55.96)] + ([(BR + .02, lo - .03)] if lo else [])]
     L.extrude(stone, LineString([(-.15, 20.2), (-.15, 24.3), (8.6, 24.3)]).buffer(.15, cap_style='flat', join_style='mitre'), 40.2, 41.72); L.block(k.c('#6a5a48'), (0, 8.6, 22.3, 24.16), 41.0, 41.62)          # the planter at the corner
 
     # ---- the ground floor under it: glass set back beneath a pale soffit, on a bluestone plinth
-    under = Polygon([(0, 0), (40.39, 0), (40.39, 10.1), (28.9, 10.6), N0, nl(uf(BR, 22.1), BR), (0, 22.2)]); L.extrude(ceil, under.difference(slot).buffer(-.1, join_style='mitre'), BR - .14, BR + .01); L.extrude(metal, under.difference(slot).difference(under.difference(slot).buffer(-.09, join_style='mitre')), BR - .16, BR + .01); L.extrude(floor, Polygon([(1.5, 1.25), (29, 1.25), (29, 11), N0, nl(uf(FL, 19.47), FL), (.3, 19.47), (.3, 13.1), (1.5, 13.1)]), FL - .2, FL)
+    def shadow(fr, poly): fr.extrude(metal, poly.buffer(-.03, join_style='mitre').difference(poly.buffer(-.13, join_style='mitre')), BR - .17, BR + .01)          # a dark edge under the brick, set back from its face, the same all round
+    under = Polygon([(0, 0), (40.39, 0), corner, (28.9, 10.6), N0, nl(uf(BR, 22.1), BR), (0, 22.2)]).difference(slot); L.extrude(ceil, under.buffer(-.12, join_style='mitre'), BR - .14, BR - .015); shadow(L, under)
+    L.extrude(floor, Polygon([(1.5, 1.25), (29, 1.25), (29, 11), N0, nl(uf(FL, 19.47), FL), (.3, 19.47), (.3, 13.1), (1.5, 13.1)]), FL - .2, FL)
     for box4, m in (((7.35, 11.3, 13.05, 19.3), cream), ((1.6, 7.35, 13.05, 13.2), cream), ((1.6, 14.95, 8.25, 8.4), cream), ((7.5, 7.65, 1.5, 8.25), cream), ((14.8, 14.95, 1.5, 8.25), coral), ((22, 22.15, 1.5, 10.7), cream), ((22.15, 28.9, 10.6, 10.75), cream)): L.block(m, box4, FL, BR - .14)
     for x, y in ((14.65, 13.3), (22, 13.3), (22, 18.1), (7.4, 8.5), (14.65, 8.5)): L.block(white, (x - .14, x + .14, y - .14, y + .14), FL, BR - .14)
     L.block(stone, (.25, 29.05, .95, 1.5), 39.9, 41.57); L.block(stone, (.25, 1.6, 1.4, 20), 39.9, 41.57)
     for x0, x1, z in ((.25, 7.2, 40.62), (7.2, 14.4, 40.82), (14.4, 21.55, 41.02), (21.55, 29.0, 41.2)): L.block(stone, (x0 + .01, x1 - .01, .2, .97), 39.9, z)
-    W, n = face(L, (.3, 1.17), (28.0, 1.17)); W.box(clear, 0, n, 41.6, BR - .14, -.06, -.02); bars(W, [.05] + [1.35 + 1.19 * i for i in range(23)], 41.57, BR - .14); rails(W, 0, n, (41.63, 45.28)); W.box(frame, 0, n, 45.3, BR - .14, -.05, .03); W.box(white, 0, n, 42.72, 42.78, -.1, -.065)
+    W, n = face(L, (.3, 1.17), (28.0, 1.17)); W.box(clear, 0, n, 41.66, BR - .14, -.06, -.02); bars(W, [.05] + [1.35 + 1.19 * i for i in range(23)], 41.57, BR - .14); rails(W, 0, n, (41.63, 45.28)); W.box(frame, 0, n, 45.3, BR - .14, -.05, .03); W.box(white, 0, n, 42.72, 42.78, -.1, -.065)
     L.extrude(metal, Polygon([(28.0, 1.2), (28.95, .25), (29.1, .25), (29.1, 1.4), (28.0, 1.4)]), 41.0, BR - .1)
-    base = Polygon([(29.0, .23), (40.13, .23), (40.13, 10.05), (29.0, 10.8)]); gaps = [rect(st[0], -1, st[1], .6), rect(39.8, 3.8, 41, 5.3), rect(39.8, 7.7, 41, 8.95)]; L.extrude(stone, base.difference(unary_union(gaps)), 39.9, BR - .13); L.extrude(stone, base.intersection(unary_union(gaps)), 39.9, FL)
+    base = Polygon([(29.0, .23), (40.13, .23), (40.13, 9.3), (29.0, 10.8)]); gaps = [rect(st[0], -1, st[1], .6), rect(39.8, 3.8, 41, 5.3), rect(39.8, 7.7, 41, 8.95)]; L.extrude(stone, base.difference(unary_union(gaps)), 39.9, BR - .13); L.extrude(stone, base.intersection(unary_union(gaps)), 39.9, FL)
     for (p0, p1) in (((st[0], .23), (st[1], .23)), ((40.13, 3.8), (40.13, 5.3)), ((40.13, 7.7), (40.13, 8.95))): W, n = face(L, p0, p1); plain(W, 0, n, FL, BR - .14, .12, () if p0[1] < 1 else (44.42,))
-    W, n = face(L, (21.1, 19.47), (.35, 19.47)); W.box(clear, 0, n, FL, BR - .14, -.06, -.02); x = lambda r: 21.1 - (r - 3.9) / 24; us = [x(r) for r in (17, 38.5, 66.5, 94.5, 123.5, 152.5, 180.5, 190, 216.5, 241.5, 268.5, 277.5, 304.5, 331.5, 357, 414.5, 443, 471, 497)]; bars(W, us, FL, BR - .14)
+    W, n = face(L, (21.1, 19.47), (.35, 19.47)); W.box(clear, 0, n, FL + .04, BR - .14, -.06, -.02); x = lambda r: 21.1 - (r - 3.9) / 24; us = [x(r) for r in (17, 38.5, 66.5, 94.5, 123.5, 152.5, 180.5, 190, 216.5, 241.5, 268.5, 277.5, 304.5, 331.5, 357, 414.5, 443, 471, 497)]; bars(W, us, FL, BR - .14)
     rails(W, 0, n, (FL + .05, BR - .17)); W.box(white, 0, n, 42.72, 42.78, -.1, -.065); doors(W, x(414.5), x(357), 2); doors(W, x(443), x(414.5), 1); rails(W, x(443), x(357), (DOOR,), .05); W.box(metal, x(277.5), x(268.5), FL, BR - .14, -.1, .07); W.box(metal, x(190), x(180.5), FL, BR - .14, -.1, .07); rails(W, x(268.5), x(190), (DOOR, 44.55), .05)
-    W, n = face(L, (.3, 19.47), (.3, 13.1)); W.box(clear, 0, n, 41.6, BR - .14, -.06, -.02); bars(W, [.05 + 1.25 * i for i in range(6)], 41.57, BR - .14); L.block(metal, (.28, .55, 15.6, 15.95), 41.57, BR - .14); W, n = face(L, (.3, 8.35), (.3, 1.2)); W.box(clear, 0, n, 41.6, BR - .14, -.06, -.02); bars(W, [.05 + 1.17 * i for i in range(7)], 41.57, BR - .14)
-    L.extrude(k.c('#a8a59f'), Polygon([(.3, 19.5), (21.0, 19.5), (14.8, 22.25), (.3, 22.25)]), 41.4, 41.76)          # the paved terrace
+    W, n = face(L, (.3, 19.47), (.3, 13.1)); W.box(clear, 0, n, 41.66, BR - .14, -.06, -.02); bars(W, [.05 + 1.25 * i for i in range(6)], 41.57, BR - .14); L.block(metal, (.28, .55, 15.6, 15.95), 41.57, BR - .14); W, n = face(L, (.3, 8.35), (.3, 1.2)); W.box(clear, 0, n, 41.66, BR - .14, -.06, -.02); bars(W, [.05 + 1.17 * i for i in range(7)], 41.57, BR - .14)
+    L.extrude(k.c('#a8a59f'), Polygon([(.3, 19.5), (21.0, 19.5), (14.36, 22.25), (.3, 22.25)]), 41.4, 41.76)          # the paved terrace
     def column(x, z1, m=redwood):
         """A steel column between two plates, its sides cased in timber."""
         for y in (22.07, 21.53): L.block(bronze, (x - .17, x + .17, y - .07, y + .07), FL - .3, z1)
@@ -190,17 +198,17 @@ def gateway():
     W, n = face(L, N0, (N0[0] - .9239 * 20, N0[1] + .3827 * 20), LEAN_N); a0, a1, b0, b1 = uf(FL, 19.47), uf(BR, 19.47), uf(BR, 22.1), uf(HD, 22.1); mul = [1.85 + 1.3 * i for i in range(-1, 13)]
     W.relief(clear, Polygon([(0, FL), (a0, FL), (a1, BR), (0, BR)]), -.02, -.06); W.relief(pane, Polygon([(0, BR), (b0, BR), (b1, HD), (0, HD)]), -.02, -.08)
     for lo, hi in ((BR, T1), (T2, T3)): W.relief(blank, Polygon([(0, lo), (uf(lo, 22.1), lo), (uf(hi, 22.1), hi), (0, hi)]), .01, -.04)
-    for z in (FL + .05, BR, T1, T2, T3, HD - .05): W.box(frame, 0, (a0 if z < BR else uf(z, 22.1)), z - .045, z + .045, -.12, .05)
+    for z in (FL + .05, BR, T1, T2, T3, HD - .17): W.box(frame, 0, (a0 if z < BR else uf(z, 22.1)), z - .045, z + .045, -.12, .05)
     for i, u in enumerate(mul):
         h = (i - 1) % 3 == 0; z0 = FL if u < a0 else BR if u < b0 else BR + (u - b0) / (b1 - b0) * (HD - BR)
         if u < .1: continue
         X = at(W, u); X.box(metal if h else frame, *((-.1, .1) if h else (-.035, .035)), z0, HD, -.14, .13 if h else .06)
     W.relief(metal, Polygon([(a0 - .12, FL), (a0 + .04, FL), (a1 + .04, BR), (a1 - .12, BR)]), .08, -.12)
-    g0 = (32.85, 20.05); W, n = face(L, g0, N0); W.relief(clear, Polygon([(0, FL), (n, FL), (n + lean(HD), HD), (0, HD)]), -.02, -.06); W.relief(metal, Polygon([(n - .12, FL), (n + .1, FL), (n + .1 + lean(HD), HD), (n - .12 + lean(HD), HD)]), .1, -.12)
-    for z in (MID, T1, T2, T3, LV, HD - .05, DOOR): W.box(frame, 0, n + lean(z), z - .045, z + .045, -.12, .05)
+    W, n = face(L, g0, N0); W.relief(clear, Polygon([(0, FL), (n, FL), (n + lean(HD), HD), (0, HD)]), -.02, -.06); W.relief(metal, Polygon([(n - .12, FL), (n + .1, FL), (n + .1 + lean(HD), HD), (n - .12 + lean(HD), HD)]), .1, -.12)
+    for z in (MID, T1, T2, T3, LV, HD - .17, DOOR): W.box(frame, 0, n + lean(z), z - .045, z + .045, -.12, .05)
     bars(W, (.04, 1.15, 2.3, 3.45), FL, HD); louvres(W, 0, n + .95, LV, HD); doors(W, 1.15, 3.45, 2)
-    for (x0, y0, x1, y1) in ((33.62, 21.6, *g0),): L.extrude(lining, LineString([(x0, y0), (x1, y1)]).buffer(.13, cap_style='flat'), FL - .2, HD)
-    soffit = Polygon([(13.36, 22.15), (33.9, 22.15), (33.62, 21.5), g0, nl(0, HD), nl(uf(HD, 22.1), HD)]); r = random.Random(7); L.extrude(board, soffit, HD - .06, HD + .005)          # its boards run out to the court, in three shades
+    for (x0, y0, x1, y1) in ((*g1, *g0),): L.extrude(lining, LineString([(x0, y0), (x1, y1)]).buffer(.13, cap_style='flat'), FL - .2, HD)
+    soffit = Polygon([(13.36, 22.15), (33.7, 22.15), g1, g0, nl(0, HD), nl(uf(HD, 22.1), HD)]); r = random.Random(7); L.extrude(board, soffit, HD - .06, HD + .005)          # its boards run out to the court, in three shades
     for i in range(46): x0 = 13.4 + .45 * i; L.extrude(r.choice((board, board2, board3)), soffit.buffer(-.03).intersection(rect(x0 + .01, 10, x0 + .44, 23)), HD - .11, HD - .05)
     # the college's arms across the glass over the doors: a shield in two rules, a chevron set with three stars between three trefoils
     X = at(W, 2.3); half = [(1.85, 49.4), (1.85, 46.9), (1.74, 46.25), (1.45, 45.6), (.95, 45.0), (.45, 44.65), (0, 44.47)]; sh = Polygon(half + [(-u, z) for u, z in half[-2::-1]]); inn = sh.buffer(-.3, join_style='mitre')
@@ -211,42 +219,42 @@ def gateway():
     for u, z in ((-1.0, 48.55), (1.0, 48.55), (0, 46.05)): X.relief(white, unary_union([Polygon([(u + a + .18 * math.cos(t * math.pi / 4 + .39), z + c + .18 * math.sin(t * math.pi / 4 + .39)) for t in range(8)]) for a, c in ((0, .2), (-.18, -.04), (.18, -.04))] + [Polygon([(u - .03, z), (u - .11, z - .4), (u + .11, z - .4), (u + .03, z)])]).buffer(0).simplify(.002), .016, -.018)
 
     # ---- the gallery: a box of projecting brick over a glass room set in from it
-    gx0, gx1, gy0, gy1, GT = 31.25, 43.4, 21.53, 33.5, 52.06; G = Polygon([(gx0, gy0), (43.0, gy0), (43.0, 28.7), (gx1, 28.7), (gx1, gy1), (gx0, gy1)]); gc = rect(gx0 - 1, 32.3, 32.46, 34); L.extrude(brick, G.difference(gc), BR, GT - .05); L.extrude(ceil, G.buffer(-.1), BR - .12, BR + .01); L.extrude(metal, G.buffer(.04, join_style='mitre').difference(G.buffer(-.12)), BR - .14, BR + .06)
-    L.extrude(coping, G.buffer(.06, join_style='mitre').difference(G.buffer(-.3)), GT - .06, GT + .07); L.extrude(roof, G.buffer(-.28), GT - .1, GT)
+    gx0, gx1, gy0, gy1, GT = 31.25, 43.4, 21.53, 33.5, 52.06; G = Polygon([(gx0, gy0), (43.0, gy0), (43.0, 28.7), (gx1, 28.7), (gx1, gy1), (gx0, gy1)]); gc = rect(gx0 - 1, 32.3, 32.46, 34); L.extrude(brick, G.difference(gc), BR, GT - .05); L.extrude(ceil, G.buffer(-.13, join_style='mitre').difference(rect(43.1, 28, 45, 34)), BR - .14, BR - .015); shadow(L, G)
+    L.extrude(metal, G.buffer(.06, join_style='mitre').intersection(rect(0, 0, 42.66, 40).union(rect(43.1, 28.95, 50, 40))).difference(G.buffer(-.3)), GT - .06, GT + .07); L.extrude(roof, G.buffer(-.28), GT - .1, GT)
     W, n = face(L, (gx1, gy1), (32.46, gy1)); projecting(W, .02, n - .02, BR + .08, GT - .1, .6, 3); W, n = face(L, (gx0, 32.3), (gx0, gy0)); projecting(W, .02, n - .02, BR + .08, GT - .1, .6, 4)
     glasscorner(L, gx0, 32.46, 32.3, gy1, BR, GT + .02, (BR + .04, T1, T3 + .04), ((gx0, gy1), (32.46, gy1), (gx0, 32.3)), ((T1, T3 + .04),))
     lx0, lx1, ly = 32.29, 43.23, 32.26; L.block(floor, (lx0, 43, 21.6, ly), FL - .25, FL); L.block(stone, (lx0 - .02, lx1 + .02, 21.55, ly + .02), 40.9, FL - .02)
     for p0, p1, xs in (((lx1, ly), (lx0, ly), [lx1 - v for v in (43.18, 42.55, 41.4, 40.2, 38.95, 37.7, 36.6, 35.4, 34.2, 33.0, 32.34)]), ((lx0, ly), (lx0, 21.55), [ly - v for v in (32.2, 31.55, 30.34, 29.12, 27.9, 26.7, 25.5, 24.3, 23.08, 21.7)]), ((lx1, 28.9), (lx1, ly), [v - 28.9 for v in (29.3, 30.5, 31.7)])):
-        W, n = face(L, p0, p1); W.box(clear, 0, n, FL, BR - .12, -.06, -.02); bars(W, xs, FL, BR - .12); rails(W, 0, n, (FL + .05, BR - .16)); W.box(white, 0, n, 42.72, 42.78, -.1, -.065)
+        W, n = face(L, p0, p1); W.box(clear, 0, n, FL + .04, BR - .12, -.06, -.02); bars(W, xs, FL, BR - .12); rails(W, 0, n, (FL + .05, BR - .16)); W.box(white, 0, n, 42.72, 42.78, -.1, -.065)
     L.block(cream, (37.63, 37.79, 21.7, 32.15), FL, BR - .12); L.block(cream, (32.3, 42.9, 21.55, 21.75), FL, BR - .12); L.block(cream, (42.6, 42.95, 21.75, 28.6), FL, BR - .12); L.block(coral, (35.0, 36.9, 21.75, 21.8), FL, 44.4)
     for x, y in ((32.95, 31.85), (42.85, 31.85), (32.95, 26.3)): L.block(bronze, (x - .12, x + .12, y - .12, y + .12), FL, BR - .12)
-    W, n = face(L, (42.66, 22.05), (33.4, 22.05)); W.box(pane, 1.0, 6.2, GT + .05, HD, -.1, 0); W.box(panel, 6.2, n, GT, HD, -.1, .02); bars(W, (1.0, 2.55, 3.95, 5.1, 6.2), GT, HD, .05); W.box(metal, 0, 1.0, GT, HD, -.1, .04); rails(W, 1, 6.2, (HD - .08,), .07)                  # the strip between the gallery's roof and the range over it
+    W, n = face(L, (42.66, 22.05), (33.4, 22.05)); W.box(pane, 1.0, 6.2, GT + .05, HD, -.1, 0); W.box(bronze, 6.2, n, GT, HD, -.1, .02); bars(W, (1.0, 2.55, 3.95, 5.1, 6.2), GT, HD, .05); W.box(metal, 0, 1.0, GT, HD, -.1, .04); rails(W, 1, 6.2, (HD - .08,), .07)                  # the strip between the gallery's roof and the range over it
 
     L.block(brick, (42.7, 43.05, 21.8, 28.85), GT - .05, HD + .01)
 
     # ---- the north foyer, glass from ground to soffit
-    fx0, fx1, fy = 43.4, 54.55, 28.7; W, n = face(L, (fx1, fy), (fx0, fy)); u = lambda x: fx1 - x; W.box(clear, 0, n, FL, HD, -.06, -.02); bars(W, [u(x) for x in (44.6, 45.65, 48.06, 49.2, 51.55, 52.75)], FL, HD); rails(W, 0, n, (DOOR, MID, T1, T2, T3, LV, HD - .05, FL + .06), .045); louvres(W, 0, n, LV, HD); louvres(W, 0, u(50.42), MID, T1 - .35)
-    for lo, hi in ((T1 - .33, T1), (T2 + .2, T3)): W.box(metal, 0, n, lo, hi, -.1, .03)
+    fx0, fx1, fy = 43.4, 54.55, 28.7; W, n = face(L, (fx1, fy), (fx0, fy)); u = lambda x: fx1 - x; W.box(clear, 0, n, FL + .04, HD, -.06, -.02); bars(W, [u(x) for x in (44.6, 45.65, 48.06, 49.2, 51.55, 52.75)], FL, HD); rails(W, 0, n, (DOOR, MID, T1, T2, T3, LV, HD - .05, FL + .06), .045); louvres(W, 0, n, LV, HD); louvres(W, 0, u(50.42), DOOR, MID)
+    for lo, hi in ((MID + .05, T1 - .05), (T2 + .05, T3 - .05)): W.box(blank, 0, n, lo, hi, -.095, .02)
     for x in (43.5, 46.83, 50.42, 54.0): X = at(W, u(x)); X.box(metal, -.15, .15, FL - .3, HD, -.25, .15)
     doors(W, u(49.35), u(47.65), 2); doors(W, u(53.05), u(51.25), 2); doors(W, u(53.05), u(51.25), 2, 48.95, T1 + .08); louvres(W, u(46.7), u(43.5), FL + .1, FL + .65)
     # what stands behind the glass: floors with their wells, white walls, and the stair against the gallery
-    wells = unary_union([Polygon([(30.6, 14.9), (32.9, 20.2), (38.2, 17.9), (36.2, 13.1)]), Polygon([(38.2, 12.3), (40.1, 17), (48.6, 13.5), (50, 5), (39, 5)]), Polygon([(43.0, 27), (50.3, 27), (50.3, 25), (47, 17), (43.0, 18.5)])]); L.extrude(floor, atr.buffer(-.1).difference(Polygon([q(-7, -AQ - 9), q(-7, -AQ), q(1, -AQ), q(1, -AQ - 9)])), FL - .2, FL)
+    wells = unary_union([Polygon([(30.6, 14.9), (32.9, 20.2), (38.2, 17.9), (36.2, 13.1)]), Polygon([(38.2, 12.3), (40.1, 17), (48.6, 13.5), (50, 5), (39, 5)]), Polygon([(43.0, 27), (50.3, 27), (50.3, 25), (47, 17), (43.0, 18.5)])]); 
     for z in (T1, T3):
         L.extrude(cream, atr.buffer(-.22).difference(wells), z - .42, z); L.extrude(frame, atr.buffer(-.22).intersection(wells.buffer(.07).difference(wells.buffer(.02))), z + 1.0, z + 1.06)
         for g_ in wells.geoms:
             e = g_.exterior; [L.block(frame, (b_ - .012, b_ + .012, a_ - .012, a_ + .012), z, z + 1.0) for b_, a_ in ((e.interpolate(i * .4).x, e.interpolate(i * .4).y) for i in range(int(e.length / .4))) if atr.buffer(-.3).contains(Point(b_, a_))]
     for line in ([(28.95, 10.75), (39.7, 10.3)], [(28.95, 10.75), (30.45, 14.5)], [(43.15, 18.6), (43.15, 28.5)], [(34.1, 21.5), (43, 21.5)], [q(-.12, -AQ + .1), q(-.12, -5.6)]): L.extrude(cream, LineString(line).buffer(.1, cap_style='flat'), FL, HD - .02)
     for z0 in (FL, T1):
-        W, n = face(L, (44.6, 19.6), (44.6, 26.4)); h = (T1 - FL if z0 == FL else T3 - T1); W.relief(timber, Polygon([(0, z0 + h), (0, z0 + h - .3), (2.9, z0 + h * .55 - .3), (3.8, z0 + h * .55 - .3), (6.7, z0 - .05), (6.8, z0 + .1), (3.8, z0 + h * .55), (2.9, z0 + h * .55)]), 0, -1.4); W.relief(frame, Polygon([(0, z0 + h + 1), (2.9, z0 + h * .55 + 1), (3.8, z0 + h * .55 + 1), (6.7, z0 + 1), (6.7, z0 + .94), (3.8, z0 + h * .55 + .94), (2.9, z0 + h * .55 + .94), (0, z0 + h + .94)]), .03, -.03)
+        W, n = face(L, (44.6, 19.6), (44.6, 26.4)); h = (T1 - FL if z0 == FL else T3 - T1); W.relief(wood2, Polygon([(0, z0 + h), (0, z0 + h - .3), (2.9, z0 + h * .55 - .3), (3.8, z0 + h * .55 - .3), (6.7, z0 - .05), (6.8, z0 + .1), (3.8, z0 + h * .55), (2.9, z0 + h * .55)]), 0, -1.4); W.relief(frame, Polygon([(0, z0 + h + 1), (2.9, z0 + h * .55 + 1), (3.8, z0 + h * .55 + 1), (6.7, z0 + 1), (6.7, z0 + .94), (3.8, z0 + h * .55 + .94), (2.9, z0 + h * .55 + .94), (0, z0 + h + .94)]), .03, -.03)
 
     # ---- the auditorium: brick on a bluestone base, turned 22.5 degrees
-    stonebase = rect(.23, -AQ + .23, AP - .23, -.23).difference(rect(-1, -3.3, .7, -1.9)); K.extrude(stone, stonebase, 40.9, BR + .01); K.block(pane, (.5, .9, -3.3, -1.9), FL, 44.75); K.block(metal, (.35, .9, -3.3, -1.9), 44.75, BR); K.extrude(metal, rect(0, -AQ, AP, 0).difference(rect(.3, -AQ + .3, AP - .3, -.3)), BR - .05, BR + .02)
+    stonebase = rect(.23, -AQ + .23, AP - .23, -.23).difference(rect(-1, -3.3, .7, -1.9)); K.extrude(stone, stonebase, 40.9, BR + .01); K.block(pane, (.5, .9, -3.3, -1.9), FL, 44.75); K.block(metal, (.35, .9, -3.3, -1.9), 44.75, BR); shadow(K, rect(0, -AQ, AP, 0))
     AH = 53.27; W, n = face(K, (AP, 0), (0, 0)); nh = [(AP - 10.87, AP - 7.82), (AP - 3.71, AP - .61)]; ce = AP - 16.54; lo, hi = (46.92, 49.27), (T3, AH)
     wall(W, n, BR, HD, [rect(a, 46.92, b, AH) for a, b in nh] + [rect(-1, s_[0], ce, s_[1]) for s_ in (lo, hi)], brick)
     for a, b in nh: canted(W, a, b, 46.92, AH, .14, .7, .42, (T3, 49.27))
     W, n = face(K, (AP, -AQ), (AP, 0)); wall(W, n, BR, HD, [rect(AQ - 9.55, 46.92, AQ - 5.44, AH), rect(AQ - 14.1, T3 - .3, AQ - 12.75, AH)] + [rect(AQ - 1.42, s_[0], AQ + 1, s_[1]) for s_ in (lo, hi)], brick, u0=1.15)
     canted(W, AQ - 9.55, AQ - 5.44, 46.92, AH, .14, .72, .45, (T3, T2)); plain(W, AQ - 14.1, AQ - 12.75, T3 - .3, AH, .3)
-    X = at(W, AQ - 2.1); X.box(k.c('#cfc8b8'), -.4, .4, 51.95, 53.12, -.02, .05); X.box(k.c('#a89f8d'), -.28, .28, 52.07, 53.0, .03, .065); X.relief(k.c('#cfc8b8'), Polygon([(-.18, 52.85), (.18, 52.85), (.18, 52.5), (.1, 52.28), (0, 52.18), (-.1, 52.28), (-.18, 52.5)]), .1, .05)
+    X = at(W, AQ - 2.1); X.relief(k.c('#cfc8b8'), rect(-.4, 51.95, .4, 53.12).difference(rect(-.28, 52.07, .28, 53.0)), .05, -.02); X.box(k.c('#a89f8d'), -.28, .28, 52.07, 53.0, -.02, .02)
     # the north-east corner: glass set in below, an open loggia above
     i = .3; K.extrude(pane, rect(16.5, -1.45, AP - i, -i), lo[0] + .3, lo[1]); K.extrude(metal, rect(16.5, -1.45, AP - .02, -.02), lo[0] - .02, lo[0] + .04); K.extrude(metal, rect(16.5, -1.45, AP - i + .02, -i + .02), lo[0], lo[0] + .32); K.extrude(pane, rect(16.5, -1.45, AP - .75, -.75), hi[0], hi[1])
     K.extrude(pane, rect(16.5, -1.45, AP - .08, -.08).difference(rect(16.4, -1.5, AP - .14, -.14)), hi[0], 51.78); K.block(frame, (AP - i - .03, AP - i + .03, -i - .03, -i + .03), lo[0], lo[1]); K.block(frame, (17.5, 17.56, -i - .04, -i + .03), lo[0], lo[1]); [K.block(metal, (16.5, AP - .02, -1.44, -.02), z, z + .05) for z in (lo[1] - .05, hi[1] - .05, hi[0] - .02)]
@@ -257,26 +265,26 @@ def gateway():
     for z in (T3, 53.27, 54.62): K.block(frame, (AP - 2.45, AP, -AQ, -AQ + 1.15), z - .025, z + .025, .02)
     for b, a in ((AP, -AQ), (AP - 2.45, -AQ), (AP - 1.2, -AQ), (AP, -AQ + 1.15)): K.block(frame, (b - .03, b + .03, a - .03, a + .03), 50.2, 55.98)
     # over the atrium's roof, between the two: glass under the brick, and the slip of metal where the range ends
-    W, n = face(L, q(-6.2, -AQ), q(0, -AQ)); W.box(pane, 0, n, 50.2, HD, -.1, -.02); bars(W, [.05 + 1.15 * i for i in range(6)], 50.2, HD, .04); rails(W, 0, n, (T3, LV), .04); louvres(W, 0, n, LV, HD); doors(W, n - .95, n - .05, 1, LV - .1, T3)
-    L.extrude(lining, Polygon([(39.9, 10.0), (40.2, 10.0), (40.98, 11.55), (40.7, 11.7)]), 41.0, HD); W, n = face(L, (40.98, 11.55), q(-6.2, -AQ)); W.box(pane, 0, n, 50.2, HD, -.1, -.02); bars(W, (.05, 1.3, 2.6, n - .05), 50.2, HD)
+    W, n = face(L, q(PW, -AQ), q(0, -AQ)); W.box(pane, 0, n, 50.18, HD - .02, -.06, -.02); bars(W, [.05 + 1.15 * i for i in range(6)], 50.2, HD, .04); rails(W, 0, n, (T3, LV), .04); louvres(W, 0, n, LV, HD); doors(W, n - .95, n - .05, 1, LV - .1, T3)
+    K.block(lining, (PW - .35, PW, -29.0, -26.68), 41.0, HD); W, n = face(L, foot, q(PW, -AQ)); W.box(pane, 0, n, 50.18, HD - .02, -.06, -.02); bars(W, (.05, 1.3, 2.6, n - .05), 50.2, HD)
 
     # ---- the atrium along Tin Alley: a glass wall that leans out over the garden, before a wall of folded timber
     p0, p1, af, ae = -5.88, 21.2, -26.68, -14.82; AT = 49.82; out = LEAN_S * (AT - FL); W, n = face(K, (p0, af), (p1, af), LEAN_S); heavy = [2.27 + 3.65 * i for i in range(7)]; zs = (42.33, 44.42, 47.08)
-    W.box(clear, 0, n, FL, 49.55, -.06, -.02); W.box(metal, 0, n, 49.5, AT, -.14, .05); rails(W, 0, n, (FL + .06,) + zs, .05, -.16, .05); W.box(frame, 0, n, 42.0, 42.05, -.1, .0)
+    W.box(clear, 0, n, FL + .04, 49.55, -.06, -.02); W.box(metal, 0, n, 49.5, AT, -.14, .05); rails(W, 0, n, (FL + .06,) + zs, .05, -.16, .05); W.box(frame, 0, n, 42.0, 42.05, -.1, .0)
     for u in [.08] + heavy: X = at(W, u); X.box(metal, -.09, .09, FL, AT, -.3, .1)
     bars(W, [u + d for u in [-1.38] + heavy for d in (1.25, 2.45) if .2 < u + d < n - .5 and not (u > 24 and d > 2)], FL, 49.6); W.box(metal, heavy[5], n, 45.3, 45.75, -.16, .07)                                                                     # the floor of the porch
-    for u in heavy[1:]: X = at(W, u + .22); X.box(metal, -.04, .04, FL + .4, AT, .08, .16)
+    for u in heavy[1:]: X = at(W, u + .22); X.box(metal, -.03, .03, FL + .4, AT, .09, .15)
     for w0, w1 in ((-.05, .16),): X = at(W, n); X.box(metal, -.22, .05, FL, AT, -.24, .1)
     K.block(stone, (p0 + .1, p1 + .1, af - .12, af + .35), 40.7, FL)
     W, n = face(K, (p1, af), (p1, ae)); W.relief(clear, Polygon([(0, FL), (n, FL), (n, 49.55), (-out, 49.55)]), -.02, -.06); es = (3.65 + 1.22, 8.45, n - .08)
     W.relief(metal, Polygon([(0, FL), (.2, FL), (.2 - out, AT), (-out, AT)]), .1, -.15); W.relief(metal, Polygon([(.1 - out, 49.4), (n, 49.4), (n, AT), (-out, AT)]), .05, -.14); [X.box(metal, -.1, .1, FL, AT, -.2, .1) for X in (at(W, u) for u in es)]
-    bars(W, (1.26, 2.45, 3.65, 6.06, 7.25, 9.6, 10.75), FL, 49.6); rails(W, es[0], n, (42.33, 42.05, 44.35), .05); [W.box(frame, -LEAN_S * (z - FL) + .1, n, z - .05, z + .05, -.14, .05) for z in (44.3, 45.45, 47.08)]; W.box(metal, 0, es[0], 44.05, 44.35, -.14, .06); doors(W, 1.26, 3.65, 2, 44.0); W.box(metal, -.3, n, 45.45, 45.78, -.14, .07)
-    W, n = face(K, (p1, ae), (AP, ae)); W.box(clear, 0, n, FL, 49.55, -.06, -.02); bars(W, (.08, 1.15, n - .05), FL, AT, .06); rails(W, 0, n, (FL + .05, 42.33, 44.35, 45.5, 47.08, 49.6), .05)
-    rf = Polygon([*[q(b, a) for b, a in ((p0 - .2, af - out - .3), (p1 + .4, af - out - .3), (p1 + .4, ae + .35), (AP, ae + .35), (AP, -AQ), (-6.2, -AQ))]]).difference(rect(0, 0, 40.42, 12)); L.extrude(coping, rf, AT, 50.1); L.extrude(roof, rf.buffer(-.25), 50.05, 50.16); L.extrude(coping, rf.buffer(.06, join_style='mitre').difference(rf.buffer(-.2)), 50.0, 50.2)
-    ins = Polygon([*[q(b, a) for b, a in ((p0 + .1, af + .1), (p1 - .1, af + .1), (p1 - .1, ae - .1), (AP, ae - .1), (AP, -AQ), (-6.2, -AQ))]]); L.extrude(floor, ins, FL - .15, FL); L.extrude(wood, Polygon([q(b, a) for b, a in ((-.4, af - out + .2), (p1 - .15, af - out + .2), (p1 - .15, ae - .15), (AP + .1, ae - .15), (AP + .1, -AQ), (-.4, -AQ))]), 49.6, 49.75); L.extrude(cream, Polygon([(41.1, 11.5), q(p0 + .3, af - out + .3), q(-.4, af - out + .3), q(-.4, -AQ), q(-6.2, -AQ)]), 49.6, 49.75)
-    def folded(W, n, seed, rows=(FL, 44.45, 47.05, 49.6)):
+    bars(W, (1.26, 2.45, 3.65, 6.06, 7.25, 9.6, 10.75), FL, 49.6); rails(W, es[0], n, (42.33, 42.05, 44.35), .05); [W.box(frame, -LEAN_S * (z - FL) + .1, n, z - .05, z + .05, -.14, .05) for z in (44.3, 45.45, 47.08)]; W.box(metal, 0, es[0], 44.06, 44.32, -.12, .07); doors(W, 1.26, 3.65, 2, 44.0); W.box(metal, -.3, n, 45.47, 45.78, -.12, .07)
+    W, n = face(K, (p1, ae), (AP, ae)); W.box(clear, 0, n, FL + .04, 49.55, -.06, -.02); bars(W, (.08, 1.15, n - .05), FL, AT, .06); rails(W, 0, n, (FL + .05, 42.33, 44.35, 45.5, 47.08, 49.6), .05)
+    rf = Polygon([*[q(b, a) for b, a in ((p0, af - out - .3), (p1 + .4, af - out - .3), (p1 + .4, ae + .35), (AP, ae + .35), (AP, -AQ), (PW, -AQ))]]); rim = rf.buffer(-.2, join_style='mitre'); L.extrude(metal, rf.difference(rim), AT, 50.2); L.extrude(metal, rf.buffer(-.18, join_style='mitre'), AT + .03, 50.06); L.extrude(roof, rim, 50.05, 50.12)          # one plain fascia all round
+    ins = Polygon([*[q(b, a) for b, a in ((p0 + .1, af + .1), (p1 - .1, af + .1), (p1 - .1, ae - .1), (AP, ae - .1), (AP, -AQ), (PW, -AQ))]]); L.extrude(floor, unary_union([atr.buffer(-.1), Polygon([q(*c) for c in ((p0 + .1, af + .38), (p1 - .1, af + .38), (p1 - .1, ae - .05), (AP, ae - .05), (AP, -AQ + .5), (p0 + .1, -AQ + .5))])]).buffer(-.01, join_style='mitre'), FL - .2, FL); L.extrude(wood, Polygon([q(b, a) for b, a in ((-.4, af - out + .2), (p1 - .15, af - out + .2), (p1 - .15, ae - .15), (AP + .1, ae - .15), (AP + .1, -AQ), (-.4, -AQ))]), 49.6, 49.75); L.extrude(cream, Polygon([q(p0 + .05, af + .1), q(p0 + .05, af - out + .3), q(-.4, af - out + .3), q(-.4, -AQ), q(PW + .05, -AQ)]), 49.6, 49.75)
+    def folded(W, n, seed, rows=(FL - .05, 44.45, 47.05, 49.6)):
         """The timber lining: three courses of tall triangles, folded in and out along their diagonals."""
-        m = round(n / .86); cu = n / m; v, f = [], []; g = lambda i, j: .34 + .16 * (1 if (i + 2 * j) % 4 == 0 else -1 if (i + 2 * j) % 4 == 2 else 0)
+        m = round(n / .86); cu = n / m; v, f = [], []; g = lambda i, j: .34 + (i not in (0, m)) * .16 * (1 if (i + 2 * j) % 4 == 0 else -1 if (i + 2 * j) % 4 == 2 else 0)
         for j, z in enumerate(rows): v += [W.P(i * cu, z, g(i, j)) for i in range(m + 1)]
         v += [W.P(u, z, .0) for z in (rows[0], rows[-1]) for u in (0, n)]; B = (m + 1) * len(rows); ix = lambda i, j: j * (m + 1) + i
         for j in range(len(rows) - 1):
@@ -286,9 +294,9 @@ def gateway():
         v = np.array(v, 'f8').reshape(-1, 3); dark.add(v, np.array(f)); r = random.Random(seed)
         for tri in f[:2 * m * (len(rows) - 1)]:                                    # a board on each fold, a dark joint between it and the next
             q_ = v[tri]; c = q_.mean(0); e = np.cross(q_[1] - q_[0], q_[2] - q_[0]); e /= np.linalg.norm(e); q_ = c + (q_ - c) * .955; r.choice((wood, wood, wood2, wood3)).add(np.vstack([q_ + e * .035, q_ - e * .015]), np.array([[0, 1, 2], [3, 5, 4], [0, 3, 4], [0, 4, 1], [1, 4, 5], [1, 5, 2], [2, 5, 3], [2, 3, 0]]))
-    W, n = face(K, (-.45, -AQ), (AP + .4, -AQ)); cu = folded(W, n, 1); [W.box(dark, c - .36, c + .36, FL + .02, 44.1, .3, .56) for c in (2.6, 5.15, 9.45, 12.0)]; [W.relief(cream, Polygon([(c, 47.3), (c + .75, 47.3), (c + .1, 49.3), (c, 49.3)]), .55, .3) for c in (2.2, 8.2, 13.6)]
-    W, n = face(K, (AP, -AQ - .3), (AP, ae - .2)); folded(W, n, 2); W, n = face(K, (-.1, -16.5), (-.1, -AQ - .3)); folded(W, n, 3)
-    K.extrude(coping, rect(p1 - .05, af - .3, 23.75, -15.1), 45.62, 45.74); K.extrude(coping, rect(p1, af - .3, 23.75, -15.1).difference(rect(p1 - .1, af - .1, 23.55, -15.3)), 45.44, 45.63); K.extrude(board, rect(p1 + .06, af - .11, 23.56, -15.29), 45.52, 45.62); [K.block(frame, (p1 + .08, 23.54, y - .015, y + .015), 45.49, 45.53) for y in (-26.5 + .45 * j for j in range(25))]                                                     # the porch's canopy, boarded beneath
+    W, n = face(K, (-.44, -AQ), (AP + .34, -AQ)); cu = folded(W, n, 1); [W.box(dark, c - .36, c + .36, FL + .02, 44.1, .3, .56) for c in (2.6, 5.15, 9.45, 12.0)]; [W.relief(cream, Polygon([(c, 47.3), (c + .75, 47.3), (c + .1, 49.3), (c, 49.3)]), .55, .3) for c in (2.2, 8.2, 13.6)]
+    W, n = face(K, (AP, -AQ - .34), (AP, ae - .2)); folded(W, n, 2); W, n = face(K, (-.1, -16.5), (-.1, -AQ - .34)); folded(W, n, 3)
+    K.extrude(metal, rect(p1 - .05, af - .3, 23.75, -15.1), 45.62, 45.74); K.extrude(metal, rect(p1, af - .3, 23.75, -15.1).difference(rect(p1 - .1, af - .1, 23.55, -15.3)), 45.44, 45.63); K.extrude(board, rect(p1 + .06, af - .11, 23.56, -15.29), 45.52, 45.62); [K.block(frame, (p1 + .08, 23.54, y - .015, y + .015), 45.49, 45.53) for y in (-26.5 + .45 * j for j in range(25))]                                                     # the porch's canopy, boarded beneath
     L.extrude(stone, LineString([(66.2, .8), (68.0, .1), (71.67, .1)]).buffer(.17, cap_style='flat', join_style='mitre'), 40.6, 42.08); L.extrude(stone, rect(72.9, 20.5, 74.2, 20.85).union(rect(73.9, 17.5, 74.2, 20.85)), 41.5, 42.5)
 
     # the atrium's ceiling in folded boards, its benches, and the reception desk past its west end
@@ -301,12 +309,12 @@ def gateway():
 
     # ---- lamps: downlights under every overhang, and one on each column
     lamp = p('#ffe9c4', LIT)
-    for x, y, z in [(x, 20.85, BR - .16) for x in (2.2, 5.0, 9.3, 12.2, 17.0)] + [(x, .62, BR - .16) for x in (1.6, 4.9, 8.2, 11.5, 14.8, 18.1, 21.4, 24.7, 27.4)] + [(x, 32.9, BR - .14) for x in (33.5, 36.4, 39.3, 42.2)] + [(31.75, y, BR - .14) for y in (31.0, 28.3, 25.6, 22.9)] + [(x, y, HD - .125) for x, y in ((31.5, 21), (31.0, 18.6), (28.2, 21), (27.6, 18.6), (24.6, 21), (24, 19.4), (20.8, 21.2), (17.6, 21.5))] + [(52.25, 31 + 3.2 * i, 46.07) for i in range(6)]: L.extrude(lamp, Polygon([(x + .07 * math.cos(t * math.pi / 3), y + .07 * math.sin(t * math.pi / 3)) for t in range(6)]), z, z + .04)
+    for x, y, z in [(x, 20.85, BR - .16) for x in (2.2, 5.0, 9.3, 12.2, 17.0)] + [(x, .62, BR - .16) for x in (1.6, 4.9, 8.2, 11.5, 14.8, 18.1, 21.4, 24.7, 27.4)] + [(x, 32.9, BR - .16) for x in (33.5, 36.4, 39.3, 42.2)] + [(31.75, y, BR - .16) for y in (31.0, 28.3, 25.6, 22.9)] + [(x, y, HD - .125) for x, y in ((31.5, 21), (31.0, 18.6), (28.2, 21), (27.6, 18.6), (24.6, 21), (24, 19.4), (20.8, 21.2), (17.6, 21.5))] + [(52.25, 31 + 3.2 * i, 46.07) for i in range(6)]: L.extrude(lamp, Polygon([(x + .07 * math.cos(t * math.pi / 3), y + .07 * math.sin(t * math.pi / 3)) for t in range(6)]), z, z + .04)
     for x in (7.68, 14.9, 22.02, 29.25): L.block(frame, (x - .07, x + .07, 22.13, 22.25), 43.75, 44.05)
 
     # ---- the plant behind its screens on the roof
     for fr, ring, z1 in ((L, [(20.3, 1.1), (37.3, 1.1), (37.3, 14.4), (20.3, 14.4)], 58.2), (K, [(-.9, -18.7), (12.8, -18.7), (12.8, -6.2), (3.0, -6.2), (3.0, -9.8), (-.9, -9.8)], 58.15)):
-        r = Polygon(ring); fr.extrude(screen, r.difference(r.buffer(-.14, join_style='mitre')), 55.75, z1); fr.extrude(coping, r.buffer(.04, join_style='mitre').difference(r.buffer(-.18, join_style='mitre')), z1, z1 + .07); [fr.extrude(metal, r.buffer(.045, join_style='mitre').difference(r.buffer(-.02, join_style='mitre')), z, z + .1) for z in (56.2 + .25 * i for i in range(8))]; fr.extrude(roof, r.buffer(-.1), 55.75, 56.35)
+        r = Polygon(ring); fr.extrude(screen, r.difference(r.buffer(-.14, join_style='mitre')), 55.75, z1); fr.extrude(metal, r.buffer(.04, join_style='mitre').difference(r.buffer(-.18, join_style='mitre')), z1, z1 + .07); [fr.extrude(metal, r.buffer(.045, join_style='mitre').difference(r.buffer(-.02, join_style='mitre')), z, z + .1) for z in (56.2 + .25 * i for i in range(8))]; fr.extrude(roof, r.buffer(-.1), 55.75, 56.35)
     # the west one: a bank of twelve fans over its coils, the black air handler, ducts, a white cabinet, pipes
     white2, black, duct = k.c('#dfe2e2'), k.c('#26282b'), k.c('#9da2a5')
     L.block(k.c('#77706a'), (25.0, 27.0, 2.6, 11.8), 57.55, 58.75); L.block(frame, (25.1, 26.9, 2.7, 11.7), 56.35, 56.6)
@@ -314,7 +322,7 @@ def gateway():
         y = 3.37 + 1.53 * i
         for x in (25.5, 26.5): L.plan(black, [(x + .4 * math.cos(t * math.pi / 4), y + .4 * math.sin(t * math.pi / 4)) for t in range(8)], 58.7, 58.9)
         for x, sg in ((25.0, -1), (27.0, 1)): W = L.wall(x, y, 90 * sg); W.relief(k.c('#8d867f'), Polygon([(-.7, 57.56), (.7, 57.56), (.1, 56.45), (-.1, 56.45)]), .02, -.9)
-    L.block(black, (30.7, 34.3, 7.6, 11.6), 56.35, 59.6); L.block(metal, (30.6, 34.4, 7.5, 11.7), 59.58, 59.7); [L.block(frame, (30.95 + .55 * i, 31.0 + .55 * i, 7.55, 11.65), 56.5, 59.5) for i in range(7)]
+    L.block(black, (30.7, 34.3, 7.6, 11.6), 56.35, 59.6); L.block(metal, (30.6, 34.4, 7.5, 11.7), 59.58, 59.7); [L.block(frame, (30.82 + .55 * i, 30.87 + .55 * i, 7.55, 11.65), 56.5, 59.5) for i in range(7)]
     L.block(duct, (30.6, 36.7, 2.9, 6.9), 56.5, 58.4); L.block(duct, (28.2, 31.0, 8.6, 10.2), 56.9, 58.0); L.block(duct, (32.6, 36.4, 12.2, 13.7), 56.4, 57.6); L.block(duct, (27.9, 32.4, 12.4, 13.6), 56.4, 57.3)
     L.block(white2, (21.3, 24.0, 1.6, 2.5), 56.35, 57.95); L.block(k.c('#c8643a'), (24.1, 24.7, 1.6, 2.3), 56.6, 57.8)
     for x in (22.4, 29.4, 31.2): L.block(white2, (x, x + .22, 12.9, 13.1), 56.3, 57.35); L.block(white2, (x + 1.1, x + 1.32, 12.9, 13.1), 56.3, 57.35); L.block(white2, (x, x + 1.32, 12.9, 13.1), 57.2, 57.42)
@@ -332,7 +340,7 @@ def gateway():
     for i in range(3): W = L.wall(18.3 + 1.1 * i, 17.1, 90); W.relief(k.c('#3d4a60'), Polygon([(-.95, 56.55), (.95, 55.95), (.95, 56.02), (-.95, 56.62)]), 1.04, 0); W.relief(white2, Polygon([(-.9, 55.77), (-.85, 55.77), (-.85, 56.5), (-.9, 56.52)]), .9, .1)
 
     # ---- the steel bridge to the Evan Burge Building
-    x0, x1, y0, y1 = 50.66, 53.85, 28.75, 50.1; L.block(metal, (x0, x1, y0, y1), 46.2, T1 - .02); L.block(white, (x0 + .15, x1 - .15, y0 + .1, y1 - .15), 46.08, 46.22); L.block(coping, (x0 - .15, x1 + .15, y0 + .15, y1 + .15), 49.95, 50.2); L.block(white, (x0 + .1, x1 - .1, y0 + .3, y1 - .1), 49.86, 49.96); L.block(floor, (x0 + .1, x1 - .1, y0, y1 - .1), T1 - .03, T1)
+    x0, x1, y0, y1 = 50.66, 53.85, 28.75, 50.1; L.block(metal, (x0, x1, y0, y1), 46.2, T1 - .02); L.block(white, (x0 + .15, x1 - .15, y0 + .1, y1 - .15), 46.08, 46.22); L.block(metal, (x0 - .15, x1 + .15, y0 + .15, y1 + .15), 49.95, 50.2); L.block(white, (x0 + .1, x1 - .1, y0 + .3, y1 - .1), 49.86, 49.96); L.block(floor, (x0 + .1, x1 - .1, y0, y1 - .1), T1 - .03, T1)
     for y in [29.65 + 5.1 * i for i in range(5)]: [L.block(metal, (x - .09, x + .09, y - .09, y + .09), 41.0, 50.0) for x in (x0 - .05, x1 + .05)]
     for x, e in ((x0 + .03, y1), (x1 - .03, 39.9)): L.block(clear, (x - .02, x + .02, y0 + .2, e), T1 + .08, 47.62); L.block(frame, (x - .03, x + .03, y0 + .2, e), 47.62, 47.68); [L.block(frame, (x - .03, x + .03, y - .03, y + .03), T1, 47.65) for y in [29.65 + 1.275 * i for i in range(17)] if y < e]
     L.block(clear, (x0 + .05, x1, y1 - .06, y1 - .02), T1 + .08, 47.62); L.block(frame, (x0, x1, y1 - .07, y1 - .01), 47.62, 47.68)
