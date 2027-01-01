@@ -1,6 +1,7 @@
-"""Behan (1933-35), Trinity College: a long residential wing of rock-faced Barrabool sandstone, three storeys under one steep slate roof, built as the
-first part of a plan of 1920 by Blackett and Forster for the whole college. It first ended at its southern pair of chimneys (a 24.56), the same both ways from
-its middle, in a blank gable. The 5.5 m beyond, with two-light windows and no cloister before it, was added in 1964. cities/trinity/behan_past.py draws it as it was before.
+"""Behan (1933-35), Trinity College: a long residential wing of rock-faced Barrabool sandstone, three storeys under one steep slate roof, by Kingsley
+Henderson in association with W. A. M. Blackett, built by Swanson Bros. and opened in March 1935. It was the first two "house blocks" of a scheme of three quadrangles that Blackett and Forster
+drew for the college in 1920, the rest of which was never built, which is likely why its ends were left blank. It first ended at its southern pair of chimneys (a 24.56), the same both ways from
+its middle, in a blank gable. The 5.5 m beyond, with two-light windows and no cloister before it, was added over the vacation of 1963-64 by Mockridge, Stahle and Mitchell, Cowan's architects. cities/trinity/behan_past.py draws it as it was before.
 
 To the lawn, bays of leaded casements between stepped buttresses, and before all but the added part a cloister of ten four-centred
 arches with a terrace on top. Two bays are entrances: steps, a door with a narrow light beside it, a lantern, and above them a parapet raised round a carved
@@ -38,8 +39,10 @@ Sources, and what each gave:
   Wikimedia Commons, "Trinity college behan.jpg": the south-west corner in colour, with the added part and its two-light windows;
   the same page's "Campus aerial 2021", from the north-west: the chimneys' flues, the returns and their windows, the north gable's window, the copper valleys,
     and the two steel flues at the north end, which are not there about 1936;
-  the same page's "Behan building under construction 1934": the northern bays behind today's trees. Trinity Today 84 (2018) for Blackett and Forster's plan; that they
-    also drew this wing is likely, and not confirmed. Its builders were Swanson Bros., by the name on their derrick in the photograph of 1934. The Victorian Heritage Database refused to open.
+  the same page's "Behan building under construction 1934": the northern bays behind today's trees. The builders' name is on their derrick in it;
+  James Grant, Perspective of a Century (1972), pages 63 to 68, by way of the history session's dossier and not seen here: the architects of both parts, the builder, the dates and the scheme.
+    He calls the part of 1963-64 faced with stone, in the same style. Its two long sides are; its south end, in both colour photographs, is in thin courses the size of brick, and is drawn
+    so. The Victorian Heritage Database refused to open.
 
 Estimated: the ground-floor windows of the east front's southern bays, behind a tree, and the tenth arch's details; the added part's windows to the west,
 seen only at a slant (0.3 m); how the windows in the bays' returns divide, in shade in every photograph; the form of the small window in today's south gable; the arches across the cloister at every pier, glimpsed in shadow
@@ -48,7 +51,9 @@ Arms: the two shields over the entrances are the college's, as the council adopt
 grant of 1964 put three stars on the chevron. The college's page on its arms names "the badges in the stonework of the Behan Building", and gives the early form: a
 "Swiss" shield "with a double-scooped upper border". Outline, chevron and trefoils are traced from a shield square on in 1947 (MM 002626), and agree with
 the northern one in the view of c. 1957 and the southern in Commons 4598955422: stalked trefoils, two over one, no stars. They are carved, not
-coloured; their slightly darker tone here stands for the shadows. The panels on the oriels hold a shield too, plain as far as the photograph of 1935 shows.
+coloured; their slightly darker tone here stands for the shadows. The panel on the southern oriel
+holds a shield left plain, as the photograph of 1935 shows it; the northern oriel's is hidden there by a shed, and is drawn the same by guess. There is no other carving: no capitals, finials or
+foliage, and the cornice is plain dentils.
 The map's ground lies some 0.7 m below the surveyed lawn here, so the bluestone base shows deeper than it is, and the four steps stand on a plain footing.
 Left out: the wire guards on the terrace, soil pipes on the bays, the slates' pattern, and bicycles. The walls are laid
 in whole stones as the photographs of 1935, 1947 and c. 1957 show the bond: tall stones beside pairs of long thin ones, on beds a third of a metre apart that run level through
