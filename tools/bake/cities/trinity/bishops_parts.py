@@ -1,0 +1,167 @@
+"""What Bishops' is drawn with (cities/trinity/bishops.py): a wall laid up in its own brick and stone, with its openings cut through it; the building's
+two kinds of window head; its chimneys, copings, ridges and roofs.
+
+A `Face` is one front of the building, drawn flat. Its openings are holes, its bands and dressings are cut out of the brick and laid in their own
+colour a hair proud of it, so no two colours lie in one plane, and the whole is a skin BACK thick in front of the building's core, in which the
+glass is set. So every reveal is a real one.
+"""
+import math
+import numpy as np
+import mapbox_earcut as earcut
+from scipy.spatial import ConvexHull
+from shapely.geometry import Polygon, Point, box as rect
+from shapely.ops import unary_union
+from cities.melbourne_forum import loft
+from cities.painted import DARK
+from cities.sydney_landmarks import wind_outward
+
+BACK, GLASS = .34, .26                                   # how thick a wall's skin is, and how far back its glass
+PROUD = {1: .016, 2: .031, 3: .047, 4: .063, 5: .094}    # how far a dressing stands out of the brick, by rank: a course, red brick, cream brick, stone, a sill
+
+
+def parts(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 4e-4]
+
+
+def slab(W, m, poly, front, back):
+    """`Wall.relief` for outlines with holes, notches and corners in line: every corner is kept (nudged a millimetre, the same way wherever it is used, so
+    that no three lie in a line), and a corner that two parts of an outline share stays two."""
+    nudge = lambda p: (p[0] + .0012 * math.sin(p[0] * 7919 + p[1] * 104729), p[1] + .0012 * math.sin(p[0] * 15485 + p[1] * 3571 + 1))
+    for q in parts(poly):
+        rings = []
+        for r in [q.exterior, *q.interiors]:
+            c = [tuple(round(v, 3) for v in p) for p in r.coords[:-1]]; c = [p for i, p in enumerate(c) if math.dist(p, c[i - 1]) > .004]
+            keep = [p for i, p in enumerate(c) if abs((p[0] - c[i - 1][0]) * (c[(i + 1) % len(c)][1] - p[1]) - (p[1] - c[i - 1][1]) * (c[(i + 1) % len(c)][0] - p[0])) > 2e-5]
+            if len(keep) > 2: rings.append(np.array([nudge(p) for p in keep]))
+            elif r is q.exterior: break
+        if not rings: continue
+        v = np.concatenate(rings); n = len(v); t = earcut.triangulate_float64(v, np.cumsum([len(r) for r in rings]).astype('u4')).reshape(-1, 3).astype(int); e = v[t]
+        ar = (e[:, 1, 0] - e[:, 0, 0]) * (e[:, 2, 1] - e[:, 0, 1]) - (e[:, 1, 1] - e[:, 0, 1]) * (e[:, 2, 0] - e[:, 0, 0]); t = np.where((ar < 0)[:, None], t[:, ::-1], t)
+        own = {(int(a), int(b)) for x in t for a, b in zip(x, np.roll(x, -1))}; rim = np.array([x for x in own if x[::-1] not in own])
+        f = np.column_stack([rim[:, 0], rim[:, 0] + n, rim[:, 1] + n, rim[:, 0], rim[:, 1] + n, rim[:, 1]]).reshape(-1, 3)
+        m.add(np.vstack([W.P(v[:, 0], v[:, 1], np.full(n, front)), W.P(v[:, 0], v[:, 1], np.full(n, back))]), np.concatenate([t, t[:, ::-1] + n, f]))
+
+
+class Face:
+    def __init__(s, W, outline, back=BACK): s.W, s.o, s.back, s.holes, s.laid = W, outline, back, [], []
+    def cut(s, poly): s.holes.append(poly)
+    def lay(s, m, poly, rank):
+        """poly in m's colour, over whatever is laid at a lower rank."""
+        s.laid.append((rank, m, poly))
+    def band(s, m, z0, z1, rank=3, u0=-999, u1=999): s.lay(m, rect(u0, z0, u1, z1), rank)
+    def done(s, brick):
+        over = unary_union(s.holes) if s.holes else Polygon(); holes = over
+        for rank in sorted({r for r, _, _ in s.laid}, reverse=True):
+            by = {}
+            for r, m, p in s.laid:
+                if r == rank: by.setdefault(id(m), (m, []))[1].append(p)
+            for m, ps in by.values():
+                g = unary_union(ps).intersection(s.o); slab(s.W, m, g.difference(over).buffer(.008, join_style='mitre', mitre_limit=1.4).intersection(s.o).difference(holes).buffer(-.001, join_style='mitre').simplify(.002), PROUD[rank], -s.back); over = over.union(g)
+        slab(s.W, brick, s.o.difference(over).buffer(-.001, join_style='mitre'), 0, -s.back)
+
+
+# ---- outlines
+def bow(x0, y0, x1, y1, b, n):
+    """Points from (x0, y0) to (x1, y1) along an arc that stands b of its chord out to the left of the way it goes (to the right if b is negative)."""
+    if n < 2 or abs(b) < 1e-4: return [(x0, y0), (x1, y1)]
+    t = np.linspace(0, 1, n + 1); k = 4 * b * t * (1 - t); dx, dy = x1 - x0, y1 - y0; return list(zip(x0 + dx * t - dy * k, y0 + dy * t + dx * k))
+def arch(u, z0, s, hw, rise, b=.14, n=4):
+    """An opening from z0 up to its springing s, and a pointed head `rise` high of two arcs (straight sides if b is 0)."""
+    r = bow(hw, s, 0, s + rise, -b, n); return Polygon([(u - hw, z0), (u + hw, z0)] + [(u + x, y) for x, y in r] + [(u - x, y) for x, y in r[-2::-1]]).buffer(0)
+def foil(u, z, r, n, turn=90.0):
+    """n round lobes about a point."""
+    k = .52 * r; return unary_union([Point(u + k * math.cos(t), z + k * math.sin(t)).buffer(r - k, 2) for t in np.radians(turn + np.arange(n) * 360 / n)] + [Point(u, z).buffer(.45 * r, 2)]).simplify(.004)
+def span(u0, u1, z0, z1): return rect(min(u0, u1), z0, max(u0, u1), z1)
+def diamond(u, z, h): return Polygon([(u, z - h), (u + h, z), (u, z + h), (u - h, z)])
+
+
+class Dress:
+    """The building's dressings: brick, stone and the windows, drawn into a Face."""
+    def __init__(s, k):
+        c = k.c; s.k = k; s.brick, s.red, s.black, s.cream, s.buff, s.header = c('#764b3d'), c('#b65c45'), c('#433733'), c('#d8c7a1'), c('#c9ad7c'), c('#5f4239'); s.worn, s.lead, s.blue, s.slate, s.old = c('#9a8e76'), c('#a9aeb0'), c('#5b5c60'), c('#61626e'), c('#77706a')
+        s.tin, s.timber, s.pipe = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46')
+    def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
+        """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
+        k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
+        if rail: z = z0 + .5 * (top - z0); W.box(s.timber, u - hw, u + hw, z - .04, z + .05, -GLASS - .02, -GLASS + .05)
+        if two: W.box(s.timber, u - .07, u + .07, z0, top + .1, -GLASS - .02, -GLASS + .12); W.box(s.timber, u - .11, u + .11, top - .38, top - .2, -GLASS - .02, -GLASS + .16)
+    def sill(s, f, u, hw, z, h=.13, ears=True):
+        f.lay(s.cream, rect(u - hw - .12, z - h, u + hw + .12, z), 5)
+        if ears: [f.lay(s.cream, rect(u + e * (hw + .06) - .06, z - .01, u + e * (hw + .06) + .06, z + .09), 5) for e in (-1, 1)]
+    def peak(s, f, u, hw, z0, spring, t=.2, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1)):
+        """A light under a straight-sided head: two legs of red brick at 45 degrees meeting in a stone set on its corner, a course of dark headers over them
+        with a smaller stone at its point, and a stone at each foot. stone: its head is filled with stone, over a square sash."""
+        A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); f.cut(hole); foot = spring - .06
+        def chevron(a0, a1): h0, h1 = a0 - foot, a1 - foot; return Polygon([(u - h1, foot), (u - h0, foot), (u, a0), (u + h0, foot), (u + h1, foot), (u, a1)])
+        f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
+        if small: f.lay(s.cream, diamond(u, A + t * r + ring / r, ring / r + .01), 4)
+        o = (t + ring) / r
+        for e in feet: f.lay(s.cream, Polygon([(u + e * hw, foot), (u + e * (hw + .31), foot), (u + e * (hw + .31), spring + 2 * o - .31), (u + e * (hw + o), spring + o), (u + e * hw, spring)]), 4)
+        if sill: s.sill(f, u, hw, z0)
+        if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .08, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .16 * hw / .36, .1, 3), -.11, -.16)
+        if glass: s.glaze(f, hole, u, hw, z0, spring - .08 if stone else 99)
+        return hole
+    def point(s, f, u, hw, z0, spring, rise, b=.14, t=.27, ring=.09, stone=True, foot=.37, wide=.42, two=False, sill=True, glass=True, key=.1, n=4):
+        """A light under a pointed arch: red brick about a stone key, a dark course over it, a block of stone at each springing (as deep as the cream band it
+        stands in), and its head filled with stone carved with a trefoil."""
+        hole = arch(u, z0, spring, hw, rise, b, n); f.cut(hole); up = rect(u - 9, spring, u + 9, 99); a = lambda q: arch(u, spring - .5, spring, hw + q, rise + 1.12 * q, b, n).intersection(up)
+        f.lay(s.header, a(t + ring).difference(a(t)), 1); R = a(t).difference(a(0)); f.lay(s.red, R, 2); f.lay(s.cream, R.intersection(Polygon([(u - .7 * key, spring + rise - .2), (u + .7 * key, spring + rise - .2), (u + 1.5 * key, spring + rise + 1.3 * t), (u - 1.5 * key, spring + rise + 1.3 * t)])), 4)
+        if foot: [f.lay(s.cream, span(u + e * hw, u + e * (hw + wide), spring - foot, spring), 4) for e in (-1, 1)]
+        if sill: s.sill(f, u, hw, z0)
+        if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .1, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .36 * rise, .34 * hw + .02, 3), -.11, -.16)
+        if glass: s.glaze(f, hole, u, hw, z0, spring - .1 if stone else 99, two=two)
+        return hole
+    def louvres(s, W, u, hw, z0, z1, d0, d1, pitch=.13):
+        """Slats, each one sloping down and out, a whole number of grid steps apart."""
+        pitch = round(pitch * 64) / 64; X = W.moved(u=u, turn=90)
+        for i in range(int((z1 - z0) / pitch)): X.relief(s.timber, Polygon([(d0, z0 + i * pitch + .09), (d1, z0 + i * pitch), (d1, z0 + i * pitch + .035), (d0, z0 + i * pitch + .125)]), hw, -hw)
+    def tail(s, W, u, z, m, w=.1, d=.22, h=.19):
+        """An eaves bracket, its foot cut back in two curves."""
+        s.k.at(W, u).moved(turn=90).relief(m, Polygon([(-.05, z), (d, z), (d, z - .09), (.62 * d, z - .12), (.55 * d, z - .19), (.2 * d, z - h), (-.05, z - h)]), w / 2, -w / 2)
+    def cope(s, W, c, h, foot, top, m, t=.12, d=.08, back=BACK + .1):
+        """A gable's coping: one stone slab up each side to its point, standing proud of the wall and over the slates behind."""
+        k = (top - foot) / h; q = t * math.hypot(1, k); W.relief(m, Polygon([(c - h, foot - q), (c - .001, top - q), (c + h, foot - q), (c + h, foot), (c + .07, top), (c - .07, top), (c - h, foot)]), d, -back)
+    def toes(s, f, u, e, z, k=1.0):
+        """The stones in the wall under a gable's foot (e: which way is outward): a wide one, a narrow one and a wide one."""
+        for w, z0, z1 in ((.5, -.34, .04), (.3, -.56, -.34), (.56, -.9, -.56)): f.lay(s.cream, span(u, u - e * w * k, z + z0 * k, z + z1 * k), 4)
+    def kneel(s, W, u, e, z, m, k=1.0, back=BACK + .1):
+        """The stone a coping stands on, corbelled out past the wall's corner in three rolls, under a small pointed cap."""
+        P = lambda x, y: (u + e * x * k, z + y * k); slab(W, m, Polygon([P(-.06, .1), P(-.06, -.78), P(.0, -.78), P(.03, -.66), P(.1, -.62), P(.11, -.5), P(.08, -.46), P(.17, -.42), P(.18, -.28), P(.14, -.24), P(.25, -.2), P(.26, .06), P(.1, .2)]), .05, -back)
+        W.relief(m, Polygon([P(-.04, -.12), P(.28, -.12), P(.12, .34)]), .09, -.1)
+    # ---- roofs
+    def hull(s, m, pts):
+        """A roof of flat slopes through (b, a, z) points."""
+        v = np.array([s.k.P(*p) for p in pts]); h = ConvexHull(v, qhull_options='Qt'); i = np.unique(h.simplices); at = {j: n for n, j in enumerate(i)}; m.add(v[i], wind_outward(v[i], np.array([[at[j] for j in t] for t in h.simplices])))
+    def roll(s, m, p, q, r=.09):
+        """A lead roll along a ridge or a hip."""
+        p, q = np.array(s.k.P(*p)), np.array(s.k.P(*q)); d = (q - p) / np.linalg.norm(q - p); x = np.cross(d, [0, 0, 1.]); x /= np.linalg.norm(x); y = np.cross(x, d); loft(m, [[c + x * r * u + y * r * w for u, w in ((-1.1, -.9), (1.1, -.9), (.6, .7), (-.6, .7))] for c in (p, q)])
+    # ---- chimneys
+    def stack(s, b, a, hb, ha, z0, string, head, top, slots='SWNE', pair=()):
+        """A chimney of the first building: a stone string, a shaft whose corners are cut off above stone stops, a sunk slot in each face under a stone head,
+        and a moulded stone cap. pair: two slots on these faces."""
+        F, k = s.k.F, s.k; q = lambda g: (b - hb - g, b + hb + g, a - ha - g, a + ha + g); c = .1
+        cut = lambda g, c=c: [(b - hb - g + c, a - ha - g), (b + hb + g - c, a - ha - g), (b + hb + g, a - ha - g + c), (b + hb + g, a + ha + g - c), (b + hb + g - c, a + ha + g), (b - hb - g + c, a + ha + g), (b - hb - g, a + ha + g - c), (b - hb - g, a - ha - g + c)]
+        ring = lambda g, z, c=c: [k.P(x, y, z) for x, y in cut(g, c)]
+        loft(s.worn, [ring(.05, string - .1), ring(.14, string - .04), ring(.14, string + .02), ring(0, string + .14)]); F.plan(s.brick, cut(-.1), string - .1, head + .05)
+        stop = s.worn if b < 52 else s.cream
+        for sd, W, half in F.faces(q(0)):
+            us = [0] if sd not in pair else [-.45 * half, .45 * half]; f = Face(W, rect(-half + c, string, half - c, head + .02), .12); w = .09
+            for u in us:
+                if sd in slots: f.cut(Polygon([(u - w, string + .32), (u + w, string + .32), (u + w, head - .22), (u + .04, head - .16), (u - .04, head - .16), (u - w, head - .22)])); f.lay(s.cream, rect(u - .18, head - .36, u + .18, head), 2); f.lay(stop, rect(u - .2, string, u + .2, string + .34), 2)
+            [f.lay(stop, span(e * (half - c), e * (half - c - .13), string, string + .34), 2) for e in (-1, 1)]; f.done(s.brick)
+        for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                                       # the cut corners, and their stops
+            cb, ca = b + x * hb, a + y * ha; F.plan(s.brick, [(cb - x * c, ca), (cb, ca - y * c), (cb - x * (c + .1), ca - y * (c + .1))], string + .2, head + .02)
+            loft(stop, [[k.P(cb - x * c * e, ca, z), k.P(cb, ca - y * c * e, z), k.P(cb - x * .18, ca - y * .18, z)] for e, z in ((.1, string + .05), (.1, string + .2), (.96, string + .42))])
+        loft(s.worn, [ring(0, head), ring(.1, head + .09), ring(.1, head + .15), ring(.14, head + .19), ring(.14, top - .1), ring(.02, top)]); F.plan(k.dark, cut(-.16), top - .05, top + .02)
+    def stump(s, lo, hi, z0, z1, z2, z3):
+        """A breast of plan lo from z0, drawn in between z1 and z2 to plan hi, and up to z3: brick, with a weathered slab on the slope of its two sides."""
+        F = s.k.F; F.block(s.brick, lo, z0, z1); F.frustum(s.brick, lo, hi, z1 - .001, z2); F.block(s.brick, hi, z2 - .05, z3); W = F.wall(0, lo[2] + .08, 'S')
+        for a, b, e in ((lo[0], hi[0], -1), (lo[1], hi[1], 1)):
+            if abs(a - b) > .08: W.relief(s.worn, Polygon([(a + e * .03, z1 - .03), (b + e * .03, z2 + .02), (b - e * .05, z2 + .02), (a - e * .05, z1 - .03)]), 0, -(lo[3] - lo[2] - .25))
+    def flue(s, b, a, hb, ha, z0, string, top, n=(2, 0)):
+        """A chimney whose head was rebuilt: brick corbels like teeth under a thin slab. n: how many sunk panels on its long and its short faces."""
+        F, k = s.k.F, s.k; q = (b - hb, b + hb, a - ha, a + ha); F.block(s.brick, q, z0, top - .1); F.block(s.worn, q, string, string + .09, .09); F.frustum(s.worn, tuple(x + e * .07 for x, e in zip(q, (-1, 1, -1, 1))), q, string + .08, string + .34)
+        F.block(s.brick, q, top - .52, top - .42, .08); F.block(s.brick, q, top - .17, top - .07, .14); F.block(s.blue, q, top - .07, top, .2)
+        for sd, W, half in F.faces(q):
+            m = max(2, round(2 * half / .27)); p = 2 * half / m; k.row(W, [-half + (i + .5) * p for i in range(m)], lambda X: X.box(s.brick, -.07, .07, top - .43, top - .16, -.02, .13))
+            j = n[0] if (half > min(hb, ha) + .01) else n[1]
+            for i in range(j): u = (i - (j - 1) / 2) * 2 * half / (j + .25); X = k.at(W, u); X.relief(s.cream, rect(-.16, top - .95, .16, top - .6).difference(rect(-.08, top - 2, .08, top - .78)), .025, -.02); X.box(k.dark, -.08, .08, string + .5, top - .78, -.02, .012)
