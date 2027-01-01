@@ -5,12 +5,15 @@ A `Face` is one front of the building, drawn flat: a skin of brick BACK thick in
 reveal is a real one. Its openings are holes, each in a plain socket that holds its head too; the head's bricks and stones, and the bands, are laid in
 their own colours right through the skin and a little proud of it, each kept clear of the next, so no two colours lie in one plane. The brick itself is
 cut by nothing but the sockets: the bake rounds every corner to a 64th of a metre, and a wall cut round each small stone comes out creased.
+
+A wall is plain blocks where it runs clear of its openings and low lifts round them, because lod.py melts a large pierced solid over its own windows: it
+keeps the blocks, drops the lifts, and leaves the glass standing between plain blocks hidden in the brick (`Face.stand`).
 """
 import math
 import numpy as np
 import mapbox_earcut as earcut
 from scipy.spatial import ConvexHull
-from shapely import constrained_delaunay_triangles
+from shapely import constrained_delaunay_triangles, GEOSException
 from shapely.affinity import translate
 from shapely.geometry import Polygon, Point, box as rect
 from shapely.ops import unary_union
@@ -30,7 +33,8 @@ def plump(rings, v):
     corners coincide."""
     at = {tuple(p): i for i, p in enumerate(v.tolist())}
     if len(at) == len(v):
-        t = np.array([[at.get(tuple(p), -1) for p in q.exterior.coords[:3]] for q in constrained_delaunay_triangles(Polygon(rings[0], rings[1:])).geoms])
+        try: t = np.array([[at.get(tuple(p), -1) for p in q.exterior.coords[:3]] for q in constrained_delaunay_triangles(Polygon(rings[0], rings[1:])).geoms])
+        except GEOSException: t = np.array([[-1]])
         if t.min() >= 0 and len(t) == len(v) + 2 * len(rings) - 4: return t
     return earcut.triangulate_float64(v, np.cumsum([len(r) for r in rings]).astype('u4')).reshape(-1, 3).astype(int)
 
@@ -78,11 +82,68 @@ class Face:
                     if x1 - x0 > .8: s.W.box(m, x0, x1, z0 + .02, z1 - .02, -1.0, .02)                                                                     # enough for lod.py to keep far off
         wall = s.o
         if s.sockets: wall = wall.difference(unary_union(s.sockets + [over.difference(holes).intersection(holes.buffer(.04, join_style='mitre'))]))      # where a stone or a band ends at an opening the brick stops
+        whole = []
         if s.peak: c, z = s.peak; cuts = (rect(-99, 0, 99, z), rect(-99, z, c, 99), rect(c, z, 99, 99))                                                # short of it, or both would lie in one plane there
-        for g in [wall.intersection(q) for q in cuts] if s.peak else [wall]: slab(s.W, brick, g, 0, -s.back)                                      # a gable is cut at its foot and its point: lod.py would box it whole
+        for g in [wall.intersection(q) for q in cuts] if s.peak else [wall]:                                                                          # a gable is cut at its foot and its point: lod.py would box it whole
+            for c in (x for y in blocks(g) for p in parts(y) for x in lifts(p)): slab(s.W, brick, c, 0, -s.back); whole.append(c)
+        if s.back > .2: s.stand(brick, [c for c in whole if len(c.exterior.coords) < 6 and min(c.bounds[2] - c.bounds[0], c.bounds[3] - c.bounds[1]) > .82])
+    def stand(s, brick, had):
+        """What is left of the wall from two kilometres, where lod.py would melt a pierced skin over its own windows: the skin's lifts are too slight for it to
+        keep, and plain blocks hidden inside them, between the openings, stand for the brick, with the glass behind them."""
+        u0, z0, u1, z1 = s.o.bounds; o = s.o.buffer(-.05, join_style='mitre'); shut = [(a - .09, b - .05, c + .09, d + .05) for a, b, c, d in (h.bounds for h in s.holes)]
+        us = sorted({u0, u1, *(x for a, _, c, _ in shut for x in (a, c) if u0 < x < u1)}); col = []
+        for a, c in zip(us, us[1:]):
+            z, free = z0, []
+            for b, d in sorted((b, d) for e, b, g, d in shut if e < c - 1e-6 and g > a + 1e-6):
+                if b > z: free.append((z, b))
+                z = max(z, d)
+            if z < z1: free.append((z, z1))
+            col.append((a, c, free))
+        todo = []                                                                # the widest blocks first: each free stretch of a column runs on over its neighbours as far as it is free there
+        for i, (a, _, free) in enumerate(col):
+            for b, d in free:
+                lo = i; hi = i; has = lambda j: any(p <= b + 1e-6 and r >= d - 1e-6 for p, r in col[j][2])
+                while lo and has(lo - 1): lo -= 1
+                while hi + 1 < len(col) and has(hi + 1): hi += 1
+                todo.append((round(col[lo][0], 4), b, round(col[hi][1], 4), d))
+        levels = [s.peak[1]] if s.peak else []
+        for a, b, c, d in sorted(set(todo)):
+            for p, r in zip([b, *(z for z in levels if b < z < d)], [*(z for z in levels if b < z < d), d]):
+                for g in parts(o.intersection(rect(a, p, c, r))):
+                    w, h = sorted((g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]))
+                    if (w > .82 or h > 6.6) and len(g.exterior.coords) < 6 and not any(x.buffer(.06).contains(g) for x in had): slab(s.W, brick, g, -.045, .03 - s.back)
 
 
 # ---- outlines
+def blocks(g):
+    """A wall as plain blocks wherever it runs clear of its openings, right across it first and then up and down between them; and what is left round these."""
+    u0, z0, u1, z1 = g.bounds; shut = [c.bounds for c in parts(rect(u0, z0, u1, z1).difference(g))]; out = []
+    if not shut: return [g]
+    def gaps(a, b, spans):
+        for p, r in sorted(spans):
+            if p > a: yield a, p, True
+            if r > a: yield a if p < a else p, r, False; a = r
+        if b > a: yield a, b, True
+    rows = []
+    for a, b, free in gaps(z0, z1, [(q[1], q[3]) for q in shut]):                    # rows too low to keep go with the openings next to them
+        free = free and b - a > .85
+        if rows and not free and not rows[-1][2]: rows[-1][1] = b
+        else: rows.append([a, b, free])
+    for a, b, free in rows:
+        if free: out.append(rect(u0, a, u1, b)); continue
+        cols = []
+        for c, d, f in gaps(u0, u1, [(q[0], q[2]) for q in shut if q[1] < b and q[3] > a]):
+            f = f and d - c > .85 and b - a > .85
+            if cols and not f and not cols[-1][2]: cols[-1][1] = d
+            else: cols.append([c, d, f])
+        out += [rect(c, a, d, b) if f else g.intersection(rect(c, a, d, b)) for c, d, f in cols]
+    return out
+def lifts(g, h=50 / 64, w=6.2):
+    """A wall cut into lifts under 0.8 m high and 6.4 m long."""
+    u0, z0, u1, z1 = g.bounds
+    if z1 - z0 < .8 or u1 - u0 < .8 or (g.geom_type == 'Polygon' and len(g.exterior.coords) < 6 and not g.interiors): return [g]      # one it keeps as it is, or drops already
+    whole = lambda c: [x.buffer(.003, join_style='mitre') for x in parts(c.buffer(-.003, join_style='mitre'))]         # two parts joined at a point are two
+    n = math.ceil((u1 - u0) / w); i0 = math.floor(z0 / h); return [c for i in range(i0, math.ceil(z1 / h)) for j in range(n) for c in whole(g.intersection(rect(u0 + (u1 - u0) * j / n, i * h, u0 + (u1 - u0) * (j + 1) / n, (i + 1) * h))) if not c.buffer(-.008).is_empty]
 def bow(x0, y0, x1, y1, b, n):
     """Points from (x0, y0) to (x1, y1) along an arc that stands b of its chord out to the left of the way it goes (to the right if b is negative)."""
     if n < 2 or abs(b) < 1e-4: return [(x0, y0), (x1, y1)]
@@ -117,7 +178,7 @@ class Dress:
         s.tin, s.door, s.pipe, s.leaf = c('#a59d8f'), k.p('#232a33', DARK), c('#3a3f46'), c('#56663a'); s.timber = c('#d2cdbd') if white else s.door; s.slat = s.door if dark else s.timber
     def glaze(s, f, hole, u, hw, z0, top, rail=True, two=False):
         """Sashes in an opening, as far up as `top`: the frame, the glass, the meeting rail, and a slim timber column between a pair."""
-        k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); slab(W, k.gl, g.buffer(.01, join_style='mitre'), -GLASS, -BACK - .04); slab(W, s.timber, g.difference(g.buffer(-.075 if hw > .28 else -.05, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
+        k, W = s.k, f.W; top = min(top, hole.bounds[3]); g = hole.intersection(rect(u - 9, z0, u + 9, top)); W.box(k.gl, u - hw - .02, u + hw + .02, z0 - .02, top + .02, -1.15, -GLASS); slab(W, s.timber, g.difference(g.buffer(-.075 if hw > .28 else -.05, join_style='mitre')).simplify(.004), -GLASS + .06, -BACK - .02)
         if rail: z = z0 + .5 * (top - z0); W.box(s.timber, u - hw, u + hw, z - .04, z + .05, -GLASS - .02, -GLASS + .05)
         if two: W.box(s.timber, u - .07, u + .07, z0, top + .1, -GLASS - .02, -GLASS + .12); W.box(s.timber, u - .11, u + .11, top - .38, top - .2, -GLASS - .02, -GLASS + .16)
     def splay(s, f, u, hw, z0, z1, c=.06):
@@ -133,12 +194,12 @@ class Dress:
         A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); foot = spring - .06
         def chevron(a0, a1): h0, h1 = a0 - foot, a1 - foot; return Polygon([(u - h1, foot), (u - h0, foot), (u, a0), (u + h0, foot), (u + h1, foot), (u, a1)])
         if splay and foot - z0 > 1: f.cut(s.splay(f, u, hw, z0 + .28, foot - .2))
-        f.cut(hole, Polygon([(u - hw - t * r - .06, foot), (u + hw + t * r + .06, foot), (u, A + t * r)])); f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); leg = lambda a, b: [Polygon([(u + e * a / r, A - a / r), (u + e * b / r, A - b / r), (u + e * (b + t) / r, A - (b - t) / r), (u + e * (a + t) / r, A - (a - t) / r)]) for e in (-1, 1)]
+        f.cut(hole, Polygon([(u - hw - t * r - .06, foot), (u + hw + t * r + .06, foot), (u, A + t * r)])); ring and f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); leg = lambda a, b: [Polygon([(u + e * a / r, A - a / r), (u + e * b / r, A - b / r), (u + e * (b + t) / r, A - (b - t) / r), (u + e * (a + t) / r, A - (a - t) / r)]) for e in (-1, 1)]
         for a in np.arange(t + .11, 2 * hw + .2, .22 if hw > .24 else .17): [f.lay(s.rose, q.intersection(chevron(A, A + t * r)), 2) for q in leg(a, a + (.11 if hw > .24 else .085))]
         f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
         if small: f.lay(s.cream, diamond(u, A + t * r + ring / r, ring / r + .01), 4)
-        o = (t + ring) / r
-        for e in feet: f.lay(s.cream, Polygon([(u + e * hw, foot), (u + e * (hw + .31), foot), (u + e * (hw + .31), spring + 2 * o - .31), (u + e * (hw + o), spring + o), (u + e * hw, spring)]), 4)
+        o = (t + ring) / r; w = min(.31, 2 * o)
+        for e in feet: f.lay(s.cream, Polygon([(u + e * hw, foot), (u + e * (hw + w), foot), (u + e * (hw + w), spring + 2 * o - w), (u + e * (hw + o), spring + o), (u + e * hw, spring)]), 4)
         if sill: s.sill(f, u, hw, z0)
         if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .08, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .16 * hw / .36, .1, 3), -.11, -.16)
         if glass: s.glaze(f, hole, u, hw, z0, spring - .08 if stone else 99)

@@ -19,6 +19,8 @@ Before 1878 the plot was paddock.
 How they line up. Nettleton's camera was solved from twelve surveyed corners, which fall within about 10 pixels of 1400, or 0.3 m; Lindt's and Murray's from
 about a dozen each, within 0.1 to 0.2 m. The old corner wall was placed in Nettleton's: b 49.9 from the council's footprint and the dossier, its lights'
 middle at a 65.9, its corner at a 67.4, where the survey has 67.36.
+That print hides the wall south of a 64.7 behind the eight-sided bay. MM 003014 of 1957 shows two more lights there, at a 62.5 on both floors and at
+64.06 on the ground floor, known by one foot stone; the one over it is supposed.
 
 Guesses: the north end, which no picture shows, is given the bands and no windows; the dates when the west chimneys' caps, the sashes' paint, the ties and the
 tablet changed are not known, so the first three keep their first form until 1957 and the tablet is left off. Left out: the bell, hung by 1883, and the tall

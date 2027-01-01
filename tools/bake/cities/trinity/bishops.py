@@ -21,21 +21,26 @@ Sources
     and "Where Bishops' lifts its ivy'd tower" (State Library Victoria). The second was measured the same way, and gives the ground floor of the two
     gablets, the eight-sided bay and the south front, now under ivy.
   Hayball's page on the A C C Farran Hall, "Trinity-College-Dining-Hall_Thurston-Empson_Screen_09" (Sharwood Court): the east front about the northern
-    chimney, measured the same way to about 0.15 m. The architects' picture of the court before building (in the college's "A new era for our Dining
-    Hall") shows two more windows to each floor north of it.
+    chimney, measured the same way to about 0.15 m. Openwork's "Openwork_057_Trinity-College_05" (the court's landscape architects), from the other side
+    of the court, shows two more windows to each floor north of it, and sets them at a 60.9 and 63.5, to about 0.2 m.
   The college's "about-campus.png", from the air to the north: the roofs, which slates are old and which new, the west chimneys, the north of the tower.
   The history session's dossier (Trinity College Archives MM 003012 to 003014, and J. W. Lindt's and Neil Murray's photographs in the State Library): the
-    north-west corner, a wing of bathrooms of 1957; the shields, all blank; the flowers carved on the tower's bosses; the finials.
+    north-west corner, a wing of bathrooms of 1957 (the finished wing, MM 003014, shows the recess beside it: an old light to each floor at a 62.5, and
+    the foot stone of another, at a 64.06, that the wing closed); the shields, all blank; the flowers carved on the tower's bosses; the finials.
   Lindt's plate (SLV H2008.59/29, about 1882) and Murray's (SLV H88.33/169, 1945-54), at full size, for how it is put together: corners cut off between
     stone stops on the tower and the gablets, jambs splayed between stops, the sunk panel round the tower's pair, the porch's piers set back under their
     arch, the bricks of each head and arch, the three weatherings under the belfry, the last in lengths between its openings.
   "Trinity college university of melbourne" on Wikimedia Commons: the west front, as a check. Nothing is copied from any of them.
 
-Estimated: the east front south of the lean-to, laid out as the north part's mirror, and the lean-to's own windows, which no photograph shows; the tower's
-east side above the roofs, drawn as its west; the recess beside the great gable, whose windows only the aerial shows; the north end, drawn blank; the porch
+Estimated: the east front south of the lean-to, laid out as the north part's mirror: no photograph shows it, and the point cloud's colours bear out its
+three upper lights (its strongest marks there are at a 40.1, 44.5 and 47.5, for 40.1, 44.45 and 47.1 drawn) and say nothing clear of the lower; the
+lean-to's own windows; the tower's
+east side above the roofs, drawn as its west; the recess beside the great gable, whose windows only the aerial shows; the north end's bands; the porch
 inside; the small south windows of the north-west wing. No night photograph was found: nothing is floodlit, and which
 windows are lit is a guess.
 The creeper is as the college's photograph has it, its leaves one rough face; on the octagon and along the south front its edge is partly behind bushes.
+The north end is plain because nothing shows an opening in it: Clarke's cloister roof stands against it up to 47.6 and the bridge of 1969-70 meets it, and
+what is left above is one even colour in the point cloud.
 Left out: the brickwork's courses, the curved corners of the sashes, the leaves on the porch column's capital, the tablet's words, which no
 photograph shows clearly enough to read, the bell, the floodlight, aerial and signs.
 """
@@ -47,11 +52,11 @@ from cities.melbourne_forum import loft
 from cities.trinity.kit import Kit
 from cities.trinity.bishops_parts import Face, Dress, slab, arch, foil, diamond, span, shield, rays, BACK, GLASS
 
-TOP, PLOT, MOST = 63.35, (43.0, 61.7, 29.1, 68.1), 72000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 63.35, (43.0, 61.7, 29.1, 68.1), 79000         # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 G, EAVE = 41.8, 51.4                                             # below the ground; the walls' tops
 
 # the walls, from the survey: each corner (b, a), anticlockwise from the south wing's south-west corner
-PLAN = [(49.02, 30.18), (60.95, 30.18), (60.95, 36.1), (58.67, 36.1), (58.67, 67.7), (53.2, 67.7), (53.2, 67.36), (47.06, 67.36), (47.06, 63.8), (49.9, 63.8), (49.9, 62.45), (46.9, 62.45), (45.34, 61.2), (45.34, 59.1), (46.9, 57.8), (48.1, 57.8),
+PLAN = [(49.02, 30.18), (60.95, 30.18), (60.95, 36.1), (58.67, 36.1), (58.67, 67.7), (53.2, 67.7), (53.2, 67.36), (47.06, 67.36), (47.06, 63.8), (49.9, 63.8), (49.9, 61.75), (49.0, 62.45), (46.9, 62.45), (45.34, 61.2), (45.34, 59.1), (46.9, 57.8), (48.1, 57.8),
         (48.1, 55.27), (47.52, 55.27), (47.52, 51.87), (48.1, 51.87), (48.1, 50.82), (47.52, 50.82), (47.52, 47.36), (48.1, 47.36), (48.1, 44.56), (45.2, 44.56), (45.2, 43.55), (43.98, 43.55), (43.98, 38.45), (45.2, 38.45), (45.2, 37.52),
         (46.22, 37.52), (46.22, 33.46), (49.02, 33.46)]
 
@@ -64,8 +69,8 @@ def bishops(year=2027):
     k = Kit(); F = k.F; now = year >= WING; s = Dress(k, not now, year > JOINED); brick, red, black, cream, buff, worn, lead, blue, slate, old = s.brick, s.red, s.black, s.cream, s.buff, s.worn, s.lead, s.blue, s.slate, s.old
     west = lambda b: F.wall(b, 0, 'W'); south = lambda a: F.wall(0, a, 'S'); east = lambda b: F.wall(b, 0, 'E'); north = lambda a: F.wall(0, a, 'N')   # u is -a, b, a, -b
     # ---- the core the glass is set in, a wall's thickness inside every front: plain boxes, which lod.py leaves as they are far off; none over the porch
-    for q in ((49.35, 60.62, 30.51, 35.77), (53.3, 58.34, 35.0, 67.37), (49.35, 53.6, 33.5, 45.0), (48.43, 53.6, 44.0, 62.1), (50.23, 53.6, 61.8, 64.6), (47.39 if now else 50.23, 53.5, 64.13, 67.03), (45.53, 53.0, 37.85, 44.23), (47.85, 48.9, 47.69, 50.49),
-              (47.85, 48.9, 52.2, 54.94), (45.67, 48.8, 59.4, 60.9), (46.9, 48.8, 58.3, 62.0)): F.block(brick, q, G, EAVE - .22)
+    for q in ((49.35, 60.62, 30.51, 35.77), (53.3, 58.34, 35.0, 67.37), (49.35, 53.6, 33.5, 45.0), (48.43, 53.6, 44.0, 61.5), (50.23, 53.6, 61.4, 64.6), (47.39 if now else 50.23, 53.5, 64.13, 67.03), (45.53, 53.0, 37.85, 44.23), (47.85, 48.9, 47.69, 50.49),
+              (47.85, 48.9, 52.2, 54.94), (45.67, 48.8, 59.4, 60.9), (46.9, 48.8, 58.3, 62.11)): F.block(brick, q, G, EAVE - .22)
 
     def face(W, u0, u1, top=EAVE, ends=(0, 0), low=True):
         """A front from u0 to u1, its ends cut short by a wall's thickness where its neighbour's end closes the corner; on it the cream band at the upper
@@ -245,11 +250,13 @@ def bishops(year=2027):
     eaves(west(48.1), [-57.4, -56.6, -55.8], 51.25); eaves(west(48.1), [-46.9, -46.1, -45.3], 51.25)
 
     # ---- the eight-sided bay
-    for (p, q), what in zip(((PLAN[i], PLAN[i + 1]) for i in (11, 12, 13, 14)), (1, 2, 1, 0)):
+    for (p, q), what in zip(((PLAN[i], PLAN[i + 1]) for i in (12, 13, 14, 15)), (1, 2, 1, 0)):
         d = np.subtract(q, p); L = float(np.hypot(*d)); f = face(F.wall(*p, math.degrees(math.atan2(d[1], -d[0]))), 0, L); belts(f, sill=True); hw = .38 if what == 2 else .31
         if what: s.peak(f, L / 2, hw, 48.1, 50.12, .2, .08, stone=True); s.point(f, L / 2, hw, 43.67, 45.98, .42, wide=.25)
         f.done(brick); q = [[(0, 42.35), (L, 42.35), (L, 47.6), (L / 2, 47.45), (0, 47.5)]]; grow(f, q if L < 2.15 and what != 1 or p[1] < 60 else (), q, 25 + what); eaves(f.W, [.3, .5, L - .5, L - .3] if what else [.3, .9], 51.28)
     # ---- the north-west corner: a brick wing of bathrooms put up in 1957, plain, with steel windows, and the narrow recess it left beside the old wall
+    def old3(f, us):
+        for u in us: [s.peak(f, u, .33, z0, sp, .2, .08) for z0, sp in ((48.2, 50.14), (43.9, 45.98))]; [f.lay(cream, span(u + e * .33, u + e * .64, 45.61, 45.94), 4) for e in (-1, 1)]
     if now:
         new = k.c('#8c6250'); f = face(west(47.06), -67.36, -63.8, 51.1, low=False); f.laid = []
         for z0, z1, bar in ((48.0, 50.1, 48.95), (43.8, 46.2, 45.0)):
@@ -258,23 +265,25 @@ def bishops(year=2027):
         f = face(south(63.8), 47.06, 49.9, 51.1, ends=(1, 0), low=False); f.laid = []
         for z in (49.5, 45.6): o = rect(48.1, z, 48.6, z + .6); f.cut(o); s.glaze(f, o, 48.35, .25, z, z + .6, rail=False)
         f.done(new); k.turned(s.pipe, 47.35, 63.72, [(.05, G), (.05, 51.1)], 6)
-        f = face(west(49.9), -63.8, -62.45, 51.1); belts(f, sill=True); f.done(brick)
-        f = face(north(67.36), -53.2, -47.06, 51.1, ends=(0, 1)); f.done(brick)
+        f = face(west(49.9), -63.8, -61.75, 51.1); belts(f, lower=False, mid=True, sill=True); f.band(buff, 47.97, 48.25); old3(f, (-62.5,)); f.lay(cream, Polygon([(-63.7, 45.61), (-63.39, 45.61), (-63.39, 46.02), (-63.5, 46.18), (-63.7, 45.98)]), 4)   # and a stone left of the next
+        f.done(brick); eaves(f.W, [-63.1], 51.05)
+        f = face(north(67.36), -49.9, -47.06, 51.1, ends=(0, 1), low=False); f.laid = []; f.done(new); f = face(north(67.36), -53.2, -49.9, 51.1); f.done(brick)      # the new wing's side plain, the old wall's as it was
     else:                                                                                     # before it, a banded wall with a light to each floor, and the north end's corner there
-        f = face(west(49.9), -67.36, -62.45, 51.05); belts(f, mid=True, sill=True); f.band(buff, 47.97, 48.25); [s.peak(f, -65.92, .36, z0, sp, .2, .08) for z0, sp in ((48.2, 50.14), (43.9, 45.98))]; f.done(brick); eaves(f.W, [-67.0, -66.1, -65.2, -64.3], 51.03)
+        f = face(west(49.9), -67.36, -61.75, 51.05); belts(f, mid=True, sill=True); f.band(buff, 47.97, 48.25); [s.peak(f, -65.92, .36, z0, sp, .2, .08) for z0, sp in ((48.2, 50.14), (43.9, 45.98))]; old3(f, (-64.06, -62.5)); f.done(brick); eaves(f.W, [-67.0, -66.1, -65.2, -64.3], 51.03)
         f = face(north(67.36), -53.2, -49.9, 51.05, ends=(0, 1)); belts(f, mid=True, sill=True); f.band(buff, 47.97, 48.25); f.done(brick)
-    f = face(north(67.7), -58.67, -53.2, ends=(1, 0)); now or (belts(f, mid=True, sill=True), f.band(buff, 47.97, 48.25)); f.done(brick); f = face(north(62.45), -49.9, -46.9, 51.0, ends=(1, 0)); belts(f, sill=True); f.done(brick)
+    f = face(north(67.7), -58.67, -53.2, ends=(1, 0)); now or (belts(f, mid=True, sill=True), f.band(buff, 47.97, 48.25)); f.done(brick); f = face(north(62.45), -49.0, -46.9, 51.0); belts(f, sill=True); f.done(brick)
+    f = face(F.wall(49.9, 61.75, math.degrees(math.atan2(.7, .9))), 0, math.hypot(.9, .7), 51.0); belts(f, sill=True); f.done(brick)
 
     # ---- the east front, over the court: plain brick, a corbelled eaves course, peaked lights in two floors, two chimney breasts and a lean-to
     f = face(east(58.67), 36.1, 67.7, low=False); f.laid = []; W = f.W; rows = [a for a in (53.86, 56.51, 60.9, 63.55, 47.1, 44.45, 40.1)]
     for a in rows:
-        s.peak(f, a, .4, 48.2, 49.86, .21, .06, small=False, splay=False)
-        if a > 41: s.peak(f, a, .4, 43.72, 45.76, .21, .06, small=False, splay=False)
+        s.peak(f, a, .4, 48.2, 49.86, .19, 0, small=False, splay=False)
+        if a > 41: s.peak(f, a, .4, 43.72, 45.76, .19, 0, small=False, splay=False)
     f.done(brick); W.box(brick, 36.1, 67.7, 51.14, 51.28, -.1, .06); W.box(brick, 36.1, 67.7, 51.28, 51.42, -.1, .12)
     for a in (58.55, 42.4):
         F.block(brick, (58.6, 58.92, a - .66, a + .66), 46.84, 49.66); F.block(brick, (58.6, 58.92, a - .56, a + .56), 49.6, 52.0); W.box(cream, a - .72, a + .72, 46.76, 46.86, -.1, .32); W.box(buff, a - .66, a + .66, 46.62, 46.77, -.1, .25); W.box(buff, a - .6, a + .6, 46.52, 46.63, -.1, .16)
         for e in (-1, 1): W.relief(cream, Polygon([(a + e * .54, 49.64), (a + e * .7, 49.64), (a + e * .54, 49.9)]), .27, -.05)
-    f = face(east(60.61), 48.57, 53.08, 49.75, low=False); f.laid = []; [s.peak(f, a, .36, 47.1, 48.6, .2, .06, small=False, splay=False) for a in (49.9, 51.75)]; [s.peak(f, a, .36, 43.75, 45.5, .2, .06, small=False, splay=False) for a in (49.9, 51.75)]; f.done(brick); F.block(brick, (58.9, 60.3, 48.9, 52.75), G, 49.7)
+    f = face(east(60.61), 48.57, 53.08, 49.75, low=False); f.laid = []; [s.peak(f, a, .36, 47.1, 48.6, .19, 0, small=False, splay=False) for a in (49.9, 51.75)]; [s.peak(f, a, .36, 43.75, 45.5, .19, 0, small=False, splay=False) for a in (49.9, 51.75)]; f.done(brick); F.block(brick, (58.9, 60.3, 48.9, 52.75), G, 49.7)
     for W, e in ((south(48.57), 1), (north(53.08), -1)):                                       # its ends, under a raking coping
         us = sorted((e * 58.67, e * 60.61)); f = face(W, *us, 49.7, ends=((0, 1) if e > 0 else (1, 0)), low=False); f.laid = []; f.o = Polygon([(e * 58.67, G), (e * 60.27, G), (e * 60.27, 50.0), (e * 58.67, 51.1)]); f.done(brick); W.relief(worn, Polygon([(e * 58.6, 51.1), (e * 60.8, 49.62), (e * 60.8, 49.8), (e * 58.6, 51.28)]), .08, -BACK - .05)
     s.hull(slate, [(58.6, 48.7, 51.05), (58.6, 52.95, 51.05), (60.85, 48.7, 49.6), (60.85, 52.95, 49.6), (58.6, 48.7, 49.5), (58.6, 52.95, 49.5), (60.85, 48.7, 49.52), (60.85, 52.95, 49.52)])
@@ -285,17 +294,17 @@ def bishops(year=2027):
     s.hull(old, [(53.3, 33.2, 51.9), (56.02, 33.2, 51.9), (56.02, 33.2, R), (53.3, 68.0, 51.44), (56.02, 68.0, 51.44), (56.02, 64.9, R), (53.3, 66.8, 51.9)])                        # the long east range: old brown slates to the west,
     s.hull(slate, [(56.0, 33.2, e), (58.98, 33.2, e), (56.0, 33.2, R), (58.98, 68.0, e), (56.0, 68.0, e), (56.0, 64.9, R)])                                                            # new grey ones to the court
     s.hull(slate, [(47.84, 42.3, 51.3), (53.35, 42.3, 51.3), (53.35, 42.3, 51.85), (50.72, 42.3, 53.86), (47.84, 62.3, 51.3), (53.35, 62.3, 51.3), (53.35, 62.3, 51.85), (50.72, 60.7, 53.86)])   # the west range
-    w = 49.0 if now else 49.6; s.hull(slate, [(w, 60.0, 51.1), (53.3, 60.0, 51.1), (53.3, 60.0, 51.85), (51.5, 60.0, 52.95), (w, 67.64, 51.1), (53.3, 67.64, 51.1), (51.5, 65.25, 52.8)]); now and s.hull(slate, [(46.78, 62.3, 51.12), (51.5, 62.3, 51.12), (46.78, 67.64, 51.12), (51.5, 67.64, 51.12), (48.8, 65.2, 52.72), (51.5, 65.2, 52.8)])
+    w = 49.6; s.hull(slate, [(w, 60.0, 51.1), (53.3, 60.0, 51.1), (53.3, 60.0, 51.85), (51.5, 60.0, 52.95), (w, 67.64, 51.1), (53.3, 67.64, 51.1), (51.5, 65.25, 52.8)]); now and s.hull(slate, [(46.78, 63.52, 51.12), (51.5, 63.52, 51.12), (46.78, 67.64, 51.12), (51.5, 67.64, 51.12), (48.8, 65.5, 52.72), (51.5, 65.5, 52.8)])
     oct8 = [(48.3, 57.48), (46.8, 57.48), (45.05, 58.96), (45.05, 61.34), (46.8, 62.76), (48.3, 62.76)]; A = (47.42, 60.15, 53.56); s.hull(slate, [(b, a, 51.3) for b, a in oct8] + [A, (50.7, 60.15, 53.8), (50.7, 57.48, 51.3), (50.7, 62.76, 51.3)])
     for b, a in oct8[1:5]: s.roll(lead, (b, a, 51.34), A, .085)
     s.roll(lead, A, (50.7, 60.15, 53.82), .07); cross(A[0], A[1], 53.6, 1.05, .16)
     c, apex = 41.04, 56.5; s.hull(slate, [(45.62, 37.3, 51.25), (53.0, 37.3, 51.25), (45.62, 44.78, 51.25), (53.0, 44.78, 51.25), (45.62, c, apex), (53.0, c, apex)]); s.roll(lead, (45.5, c, apex + .03), (53.0, c, apex + .03), .08)
     f = Face(east(53.23), Polygon([(37.52, 51.3), (44.56, 51.3), (44.56, 51.5), (c, 56.72), (37.52, 51.5)])); f.lay(cream, Polygon([(c - .24, 56.24), (c + .24, 56.24), (c, 56.72)]), 4); f.done(brick); s.cope(f.W, c, 3.62, 51.52, 56.9, worn)   # its east gable, standing over the valley
-    for p, q in (((51.75, 33.14, R), (57.95, 33.14, R)), ((48.72, 29.88, e), (51.75, 33.14, R)), ((61.25, 29.88, e), (57.95, 33.14, R)), ((61.25, 36.4, e), (57.95, 33.14, R)), ((56.0, 33.2, R), (56.0, 64.9, R)), ((56.0, 64.9, R), (53.4, 66.85, 51.92)), ((56.0, 64.9, R), (58.98, 68.0, e)), ((50.72, 42.9, 53.87), (50.72, 60.7, 53.87)), ((51.5, 61.5, 52.95), (51.5, 65.25, 52.82)), ((51.5, 65.25, 52.82), (53.2, 67.5, 51.25)), *((((48.8, 65.2, 52.73), (51.5, 65.2, 52.82)), ((48.8, 65.2, 52.73), (46.78, 62.9, 51.14)), ((48.8, 65.2, 52.73), (46.78, 67.64, 51.14))) if now else (((51.5, 65.25, 52.82), (49.6, 67.64, 51.14)),))): s.roll(lead, p, q, .07)
+    for p, q in (((51.75, 33.14, R), (57.95, 33.14, R)), ((48.72, 29.88, e), (51.75, 33.14, R)), ((61.25, 29.88, e), (57.95, 33.14, R)), ((61.25, 36.4, e), (57.95, 33.14, R)), ((56.0, 33.2, R), (56.0, 64.9, R)), ((56.0, 64.9, R), (53.4, 66.85, 51.92)), ((56.0, 64.9, R), (58.98, 68.0, e)), ((50.72, 42.9, 53.87), (50.72, 60.7, 53.87)), ((51.5, 61.5, 52.95), (51.5, 65.25, 52.82)), ((51.5, 65.25, 52.82), (53.2, 67.5, 51.25)), *((((48.8, 65.5, 52.73), (51.5, 65.5, 52.82)), ((48.8, 65.5, 52.73), (46.78, 63.52, 51.14)), ((48.8, 65.5, 52.73), (46.78, 67.64, 51.14))) if now else (((51.5, 65.25, 52.82), (49.6, 67.64, 51.14)),))): s.roll(lead, p, q, .07)
     F.block(lead, (53.05, 53.6, 45.0, 66.5), 51.4, 52.0); F.block(lead, (53.05, 53.5, 66.4, 67.6), 51.2, 51.5); s.hull(old, [(53.3, 68.01, 51.46), (58.99, 68.01, 51.46), (56.0, 64.86, 53.86), (56.0, 66.0, 51.5)])
-    for q, z in (((48.66, 48.82, 29.86, 33.3), 51.38), ((48.7, 50.42, 29.82, 29.98), 51.38), ((52.05, 61.3, 29.82, 29.98), 51.38), ((61.15, 61.31, 29.82, 36.4), 51.38), *(((58.88, 59.06, a0, a1), 51.38) for a0, a1 in ((36.4, 41.84), (42.96, 57.99), (59.11, 68.0))), ((47.76, 47.92, 55.4, 57.5), 51.24), ((47.76, 47.92, 44.7, 47.25), 51.24), ((47.76, 47.92, 50.95, 51.75), 51.24), *((((46.72, 46.86, 62.8, 67.7), 51.04), ((46.72, 53.2, 67.58, 67.74), 51.04)) if now else (((49.54, 49.68, 62.8, 67.7), 51.04), ((49.54, 53.2, 67.58, 67.74), 51.04))), ((53.4, 59.06, 67.92, 68.06), 51.38)): F.block(s.pipe, q, z, z + .12)
+    for q, z in (((48.66, 48.82, 29.86, 33.3), 51.38), ((48.7, 50.42, 29.82, 29.98), 51.38), ((52.05, 61.3, 29.82, 29.98), 51.38), ((61.15, 61.31, 29.82, 36.4), 51.38), *(((58.88, 59.06, a0, a1), 51.38) for a0, a1 in ((36.4, 41.84), (42.96, 57.99), (59.11, 68.0))), ((47.76, 47.92, 55.4, 57.5), 51.24), ((47.76, 47.92, 44.7, 47.25), 51.24), ((47.76, 47.92, 50.95, 51.75), 51.24), *((((46.72, 46.86, 63.46, 67.7), 51.04), ((46.72, 49.6, 63.46, 63.6), 51.04), ((46.72, 53.2, 67.58, 67.74), 51.04)) if now else (((49.54, 49.68, 62.3, 67.7), 51.04), ((49.54, 53.2, 67.58, 67.74), 51.04))), ((53.4, 59.06, 67.92, 68.06), 51.38)): F.block(s.pipe, q, z, z + .12)
     for p, q in zip(oct8[1:4], oct8[2:5]): s.roll(s.pipe, (*p, 51.3), (*q, 51.3), .07)
-    for b, a, z in ((50.15 if now else 50.3, 30.06, 51.4), (50.32, 30.06, 51.4), (45.98, 37.4, 51.3), (48.0, 50.95, 51.25), (48.0, 57.7, 51.25), (60.85, 30.08, 51.4)): k.turned(s.pipe, b, a, [(.05, G), (.05, z)], 6)
+    for b, a, z in ((50.15 if now else 50.3, 30.06, 51.4), (50.32, 30.06, 51.4), (45.98, 37.4, 51.3), (48.0, 50.95, 51.25), (48.0, 57.7, 51.25), (60.85, 30.08, 51.4), *(((58.76, 57.78, 51.3),) if now else ())): k.turned(s.pipe, b, a, [(.05, G), (.05, z)], 6)
 
     # ---- lead flashings, in steps up the brick
     for e in (-1, 1): s.flash(west(45.2), -41.0 + e * 2.72, 51.66, -41.0 + e * 1.8, 52.9, 8)                                     # the bay's roof up the great gable
