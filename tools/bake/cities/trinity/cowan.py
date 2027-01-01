@@ -41,14 +41,16 @@ Whether the stone is rock-faced is not known either: Grant says it of the brick 
 faces (0.03 to 0.04), behind trees. So it has the plain paint, not the rough one.
 Tried and taken out, 2 January 2027: courses in two close shades on the lawn front, flat in the wall's plane. From 26 m in the app they read as weatherboards, from 150 m hardly at all, for 15,400 triangles. What shows on the brick
 in photographs is its rough face and the joints round each one, which a shade to a course does not give.
-Left out: the brick's roughness, the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
+In their place the walls ask for the app's rock-faced brick paint, which draws courses, joints and a broken face on the flat wall and costs no triangles. Its bricks are 240 by 86 mm, level from 0 m AHD and not from the sills.
+Left out: the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
 lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 22,000 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
 stones.
 """
 import math, random
 import numpy as np
 from shapely.geometry import Polygon, box as rect
-from cities.painted import GLASS, LIT, PAINT
+from cities import painted
+from cities.painted import DARK, GLASS, LIT, PAINT
 from cities.sydney_landmarks import Mesh, UP
 from cities.trinity.kit import Kit
 
@@ -75,9 +77,10 @@ def building(year=2027):
     """The building as it stood in a year, in a Kit: its first stage alone before 1965 (which ends at STAGE, the north jamb of the south stair to come), and its first windows before
     2015. cowan_past.py draws from this, so that whatever has survived is the same geometry."""
     k = Kit(); F = k.F; whole, now = year >= 1965, year >= 2015; ridges, s0 = RIDGES if whole else RIDGES[:1], S0 + .35 if whole else STAGE - .4      # s0: where the roof stops
+    # the walls' brick is #806754 softened as `Kit.c` does it, in the rock-faced brick paint (light 25) once cities/painted.py has it, and until then in the plain one; the copings and the first windows' sills stay plain
     # few materials: brick, one dark metal for frames, gutters, pipes, rails and strings, slate, pale metal on the roof, concrete underfoot, and off-white
-    brick, slate, metal, steel, black = k.c('#806754'), k.c('#665d57'), k.c('#94979a'), k.c('#dcdedd'), k.c('#262b31')
-    pale, cream, concrete = k.c('#c3b9a8'), k.c('#bdb3a0'), k.c('#99968e'); frame = pipe = black; sill = tread = concrete; cope = brick
+    brick, slate, metal, steel, black = k.p('#7a695c', getattr(painted, 'ROCKBRICK', DARK)), k.c('#665d57'), k.c('#94979a'), k.c('#dcdedd'), k.c('#262b31')
+    pale, cream, concrete = k.c('#c3b9a8'), k.c('#bdb3a0'), k.c('#99968e'); frame = pipe = black; sill = tread = concrete; cope = k.c('#806754')
     blind, white, curtain = k.c('#68717a'), k.c('#cfcfca'), k.c('#a5a295')
     door, hall, soffit, lamp = k.p('#a9abad', PAINT), k.p('#75604d', PAINT), k.p('#b3aa98', PAINT), k.p('#ffe2a8', LIT)
 
