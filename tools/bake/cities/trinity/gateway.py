@@ -52,12 +52,16 @@ Estimated: the levels of the west slot's transoms, and that its fins run its who
 into it); the height of the upper window over the lane beside the atrium;  the plant in the eastern screens, as plain blocks; the heights of the benches and low walls, to 0.2 m; which projecting bricks project, at random,
 three in five on the gallery and two in five on the west; the rooms behind the glass, which are plain walls, floors, a stair and the timber
 lining, its boards' folds after the photographs and not one by one; and which windows are lit.
-Left out: the brick's bond, the stone's courses, tables and chairs, downpipes but the atrium's, signs, planting, bicycles.
+The brick is stretcher bond, 240 by 85 mm with its joint: counted on the south wall (Peter Clarke's photograph, scaled by 15.5 m of windows on the plan) and, in the college's photograph, over the 2.4 m of
+brick above the court. Blue-grey to brown, with joints far paler. It is drawn as paint (painted.MIXEDBRICK), and runs behind the projecting bricks too.
+
+Left out: the stone's courses, tables and chairs, downpipes but the atrium's, signs, planting, bicycles.
 """
 import copy, math, random, shapely
 from collections import defaultdict
 from shapely.geometry import Polygon, LineString, Point, box as rect
 from shapely.ops import unary_union
+from cities import painted
 from cities.painted import GLASS, CLEAR, LIT, PAINT, DARK, linear, rgb
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit, LON, LAT, AXIS
@@ -114,7 +118,7 @@ def gateway():
     def night(h, light, g=1.5, soft=.32):
         """k.c's colour, but lit after dark."""
         q = rgb(h); m = .3 * q[0] + .59 * q[1] + .11 * q[2]; q = tuple(v + (m - v) * soft for v in q); return p(linear(q, g), LIT) if light == LIT else p(tuple(round(v) for v in q), light)
-    brick, rough, rough2, stone = k.c('#7e7470'), k.c('#8a7464'), k.c('#6f6058'), k.c('#70757b')
+    brick, rough, rough2, stone = night('#7e7470', getattr(painted, 'MIXEDBRICK', DARK)), k.c('#8a7464'), k.c('#6f6058'), k.c('#70757b')
     lining = k.c('#6e5f55'); metal, frame, bronze, screen, plant, roof = k.c('#4b4c50'), k.c('#35383d'), k.c('#857b73'), k.c('#332f2e'), k.c('#b4b8ba'), k.c('#6f7274')
     white, redwood, fin = night('#d8d4ca', PAINT), night('#7d5340', PAINT), k.c('#5a3d33'); board, board2, board3, ceil = night('#8a5f45', LIT, .8), night('#9a6c4d', LIT, .8), night('#7a523c', LIT, .8), night('#d8d4ca', LIT, .8)
     wood, wood2, wood3, cream, coral, floor = night('#b97a45', LIT, .8), night('#c98a50', LIT, .8), night('#a5683a', LIT, .8), night('#d9cdb4', LIT, .75), night('#c05a3c', LIT, .7), night('#8f8d8a', LIT, .6)
