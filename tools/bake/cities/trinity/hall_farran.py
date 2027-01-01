@@ -16,29 +16,46 @@ def pale(k): return [(k.c('#c8bda3'), .56), (k.c('#cec4aa'), .22), (k.c('#c1b69b
 def brown(k): return [(k.c(OLD), .5), (k.c('#ab9877'), .22), (k.c('#948061'), .2), (k.c('#a98f62'), .08)]
 
 
+SOUTH = (62.4, 66.15, 69.9, 73.65)                                                                   # its windows, evenly 3.75 m apart
+
+
+def buttress(k, W, u, z=(44.4, 44.95, 45.8, 46.4), out=(.78, .46), half=.29):
+    """One of 1926, in two stages, its weatherings sloped: whole stones right through, in the wall's own courses."""
+    X = k.at(W, u); paints = [p for p, _ in brown(k)]; n = 0
+    for d, lo, hi in ((out[0], G, z[0]), (out[1], z[0], z[2])):
+        cuts = [lo] + [OLDER['z0'] + OLDER['h'] * i for i in range(20) if lo + .09 < OLDER['z0'] + OLDER['h'] * i < hi - .09] + [hi]
+        for a, b in zip(cuts, cuts[1:]): n += 1; X.box(paints[(n * 5 + int(u)) % 3], -half, half, a + .004, b - .004, -.1, d + .012 * (n % 2))
+    Y = X.moved(turn=90)
+    for d0, d1, lo, hi in ((out[1] - .02, out[0] + .05, z[0], z[1]), (-.02, out[1] + .05, z[2], z[3])): Y.relief(k.c(OLD), Polygon([(d0, lo - .004), (d1, lo - .004), (d1, lo + .06), (d0, hi)]), half + .03, -half - .03)
+
+
 def south(k, b1):
-    """The south wall of 1926 as far east as b1: four windows of three round-headed lights, each in one square stone frame."""
-    F = k.F; old, dress = k.c(OLD), k.c(DRESSED)
-    S = F.wall(0, A0, 'S'); W3 = (61.75, 65.5, 69.25, 73.0); lights = [rounded(b + x, 44.45, 46.38, .25) for b in W3 for x in (-.66, 0, .66)]
-    face(S, rect(B0, G, b1, under(A0) - .02), old, lights, [(dress, rect(b - 1.1, 44.2, b + 1.1, 46.9)) for b in W3])
-    for b in W3:
-        S.box(k.gl, b - .93, b + .93, 44.43, 46.4, -.26, -.2); S.box(dress, b - 1.0, b + 1.0, 44.32, 44.44, -.1, .1)
-    ashlar(S, brown(k), rect(B0, G, 76.0, under(A0) - .02).difference(unary_union([rect(b - 1.1, 44.2, b + 1.1, 46.9) for b in W3])), **OLDER, seed=21)                # the link covers the rest
-    k.row(S, [63.6, 74.9], lambda X: X.box(k.iron, -.06, .06, G, 46.6, .06, .18))
+    """The south wall of 1926 as far east as b1: four windows of three round-headed lights, the tracery sunk in a square frame whose jamb stones run long and short, and a buttress between each two."""
+    F = k.F; old, dress = k.c(OLD), k.c(DRESSED); S = F.wall(0, A0, 'S'); top = under(A0) - .02; inner = [rect(b - .95, 44.46, b + .95, 46.37) for b in SOUTH]
+    frames = [unary_union([rect(b - 1.2, 46.33, b + 1.2, 46.63), rect(b - 1.14, 44.3, b + 1.14, 46.4)] + [rect(b - 1.38, lo, b + 1.38, hi) for lo, hi in ((45.98, 46.33), (45.28, 45.64), (44.62, 44.98))]) for b in SOUTH]; piers = [(a + b) / 2 for a, b in zip(SOUTH, SOUTH[1:])]
+    face(S, rect(B0, G, b1, top), old, inner, [(dress, q) for q in frames])
+    for b, q in zip(SOUTH, inner):
+        face(S.moved(d=-.1), q, dress, [rounded(b + x, 44.5, 46.25, .25) for x in (-.66, 0, .66)]); S.box(k.gl, b - .94, b + .94, 44.47, 46.32, -.28, -.2); S.box(dress, b - 1.05, b + 1.05, 44.3, 44.44, -.1, .1)
+    for b in piers: buttress(k, S, b)
+    ashlar(S, brown(k), rect(B0 + .13, G, 76.1, top).difference(unary_union(frames + [rect(b - .25, G, b + .25, 46.25) for b in piers])), **OLDER, seed=21)                # the link covers the rest
+    S.box(k.iron, 63.8, 63.91, G, 46.6, .05, .16)
 
 
-def link(k):
-    """The low way through to Leeper, flat-roofed, along Leeper's north wall: glass and a piece of stone wall at its west end. Surveyed in 2018."""
-    F = k.F; steel, zinc = k.c('#3f4348'), k.c('#5b5f64'); F.block(zinc, (75.9, 87.8, 24.3, 26.7), G, 46.51); F.block(zinc, (75.6, 88.05, 24.12, 26.84), 46.5, 46.72)
-    for side, b, e in (('W', 75.9, -1), ('E', 87.8, 1)):
-        W = F.wall(b, 0, side); g = sorted((e * 25.5, e * 26.8)); W.box(k.gl, *g, G, 46.3, -.05, .08); [W.box(steel, u - .05, u + .05, G, 46.4, .05, .17) for u in (*g, sum(g) / 2)]; W.box(steel, *g, 45.4, 45.5, .05, .17)
+def link(k, b1=87.2, glazed=False):
+    """The low flat-roofed way through to Leeper. Its west end is a wall of the hall's stone, flush with Leeper's front or nearly, with a glazed doorway under a low pointed arch of dressed stone. Its east
+    end was glass to b 87.8 before 2023 (glazed); since then pale stone stands there, and how the link ends behind Leeper is not seen."""
+    F = k.F; old, dress, steel, zinc = k.c(OLD), k.c(DRESSED), k.c('#3f4348'), k.c('#5b5f64'); W = F.wall(76.12, 0, 'W'); u = -25.8; door, arch = cambered(u, G, 45.72, .54, .3), cambered(u, G, 46.0, .82, .42); wall = rect(-26.8, G, -24.1, 46.72)
+    face(W, wall, old, [door], [(dress, arch)]); ashlar(W, brown(k), wall.difference(arch), **OLDER, seed=24); W.box(k.gl, u - .56, u + .56, G, 45.74, -.3, -.24)
+    W.box(steel, u - .54, u + .54, 45.2, 45.28, -.28, -.18); [W.box(steel, v - .03, v + .03, G, 45.2, -.28, -.18) for v in (u - .5, u - .24, u + .5)]; W.box(k.c('#55595d'), -24.66, -24.5, 45.42, 45.58, 0, .12)
+    F.block(zinc, (76.47, b1, 24.3, 26.7), G, 46.51); F.block(zinc, (76.05, b1 + .25, 24.12, 26.84), 46.5, 46.74); F.block(k.c('#6d7175'), (76.6, b1 - .3, 24.4, 26.25), 46.73, 46.9)
+    if glazed: E = F.wall(b1, 0, 'E'); E.box(k.gl, 25.5, 26.8, G, 46.3, -.05, .08); [E.box(steel, v - .05, v + .05, G, 46.4, .05, .17) for v in (25.5, 26.8, 26.15)]; E.box(steel, 25.5, 26.8, 45.4, 45.5, .05, .17)
 
 
 def west(k):
-    """The west wall of 1926, a strip of it beside Bishops', with a pointed door."""
-    F = k.F; old, dress = k.c(OLD), k.c(DRESSED)
-    w = F.wall(B0, 0, 'W'); face(w, Polygon([(-A1, G), (-A0, G), (-A0, under(A0)), (-RIDGE, under(RIDGE)), (-A1, under(A1))]), old, [cambered(-28.6, G + .9, 45.6, .45, .4)], [(dress, cambered(-28.6, G + .9, 45.86, .68, .46))])
-    w.box(k.c('#8d8a7c'), -29.07, -28.13, G, 45.62, -.3, -.24)
+    """The west wall of 1926, a strip of it beside Bishops', with a pointed door, in the south wall's courses."""
+    F = k.F; old, dress = k.c(OLD), k.c(DRESSED); w = F.wall(B0, 0, 'W'); wall = Polygon([(-A1, G), (-A0, G), (-A0, under(A0)), (-RIDGE, under(RIDGE)), (-A1, under(A1))]); arch = cambered(-28.6, G + .9, 45.86, .68, .46)
+    face(w, wall, old, [cambered(-28.6, G + .9, 45.6, .45, .4)], [(dress, arch)]); w.box(k.c('#8d8a7c'), -29.07, -28.13, G, 45.62, -.3, -.24)
+    ashlar(w, brown(k), unary_union([wall, rect(-A0 - .1, G, -A0 + .04, under(A0) - .03)]).intersection(rect(-30.15, G, -A0 + .04, 60)).difference(unary_union([arch, rect(-29.28, G, -27.92, G + .95)])).buffer(0), **OLDER, seed=23, back=-.12)
 
 
 def clerestory(k, b1=87.5, pane=((84.2, 86.7), (80.5, 83.85), (77.2, 80.2), (73.4, 76.85), (69.9, 73.1)), hood=True):
@@ -72,7 +89,7 @@ def farran(k):
         W = F.wall(0, a, side); up = under(a) - .02
         hole = [rect(e * b - h, G + .9, e * b + h, up) for b, h in SL] + [rect(e * 93.96 - .12, G - 1, e * 93.96 + .12, up + 1)]
         face(W, rect(min(e * NEW, e * B1), G, max(e * NEW, e * B1), up), new, hole)
-        ashlar(W, pale(k), rect(*((87.7, G, 94.07, up) if e > 0 else (-94.07, G, -NEW, up))).difference(unary_union(hole)), **NEWER, seed=5 + (e > 0))
+        ashlar(W, pale(k), rect(*((87.1, G, 94.07, up) if e > 0 else (-94.07, G, -NEW, up))).difference(unary_union(hole)), **NEWER, seed=5 + (e > 0))
         W.box(steel, e * 93.96 - .11, e * 93.96 + .11, G, up, -.3, .09)
         for b, h in SL: W.box(k.gl, e * b - h - .02, e * b + h + .02, G + .88, 46.05, -.28, -.2); W.box(steel, e * b - h - .02, e * b + h + .02, 46.05, up, -.3, -.12); [W.box(steel, e * b + s * (h - .02) - .035, e * b + s * (h - .02) + .035, G + .9, up, -.33, .07) for s in (-1, 1)]
     south(k, NEW); link(k)

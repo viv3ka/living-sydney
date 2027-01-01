@@ -210,7 +210,7 @@ def hall_1926(): return _draw('The Dining Hall, the Kitchens and the Laboratory'
 def hall_1955(): return _draw('The Dining Hall, the Kitchens and the Laboratory', lambda k: (stone_hall(k, 86.05, .36), ridge(k, 60.25, 86.4), north_1926(k, 80.0), east_1955(k)), common_room, old_kitchens(1955), plain_house, laboratory)
 def hall_1962(): return _draw('The Dining Hall, the Kitchens and the Laboratory', lambda k: (stone_hall(k, 86.05, .36), ridge(k, 60.25, 86.4), north_1926(k, 80.0, False), east_1955(k)), common_room, court_range, old_kitchens(1962), plain_house, laboratory)
 def hall_2012():
-    return _draw('The Dining Hall, the Kitchens and the Sharwood Room', lambda k: (stone_hall(k, 86.05, .36, '#625f69'), ridge(k, 60.25, 66.7), ridge(k, 80.0, 86.4), north_1926(k, 80.0, False), east_1955(k, False)), link,
+    return _draw('The Dining Hall, the Kitchens and the Sharwood Room', lambda k: (stone_hall(k, 86.05, .36, '#625f69'), ridge(k, 60.25, 66.7), ridge(k, 80.0, 86.4), north_1926(k, 80.0, False), east_1955(k, False)), lambda k: link(k, 87.8, True),
                  lambda k: clerestory(k, 79.9, ((75.9, 79.6), (72.2, 75.5), (68.1, 71.8)), False), rooms_2012, old_kitchens(2012), kitchens, sharwood)
 
 

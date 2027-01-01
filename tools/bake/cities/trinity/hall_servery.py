@@ -1,7 +1,8 @@
 """The servery of 2025 in Sharwood Court: a timber and glass box under a flat roof, behind a two-tier screen of green glazed terracotta rods hung from round steel posts."""
 import numpy as np
 from cities.sydney_landmarks import wind_outward
-from cities.trinity.hall_parts import solid
+from shapely.geometry import Polygon, box as rect
+from cities.trinity.hall_parts import solid, chip
 
 FRONT, E0, W0, G = 57.0, 73.35, 61.05, 42.2                                                       # the glass front, and the box's east and west sides
 
@@ -38,7 +39,23 @@ def servery(k):
         for b in (73.0, 69.25, 65.35, 61.4): [F.block(steel, (b - .04, b + .04, 58.4, a), z, z + .08) for z in (z0 - .05, top - .12)]
     tier(59.08, 61.12, 73.2, 46.39, 25); tier(58.78, 61.35, 73.19, 45.51, 8, .1)
     for b in (73.0, 69.25, 65.35, 61.4): solid(k, steel, [(b - .03, 58.45, 48.0), (b + .03, 58.45, 48.0), (b + .03, 59.0, 46.45), (b - .03, 59.0, 46.45)], .1)
-    # ---- what stands on the roof: plant behind brown rods, and a riser clad in slate against Bishops' east wall
+    # ---- what stands on the roof: plant behind brown rods, and a shaft hung with slates against Bishops' east wall
     F.block(k.c('#4b4d4f'), (62.7, 72.1, 46.9, 50.15), 48.9, 51.4); q = (62.45, 72.35, 46.65, 50.4)
     for s, W, h in F.faces(q): [rod(W, brown, -h, h, 49.15 + .19 * i) for i in range(15)]; k.row(W, [-h, 0, h], lambda X: X.box(steel, -.03, .03, 48.9, 51.9, -.09, -.03))
-    tile = k.c('#77737a'); F.frustum(tile, (59.3, 61.95, 44.0, 46.25), (59.55, 61.75, 44.2, 46.15), 46.4, 52.95); F.frustum(tile, (59.55, 61.75, 44.2, 46.15), (59.7, 61.0, 44.3, 46.1), 52.94, 53.85); F.block(steel, (59.65, 61.05, 44.25, 46.15), 53.8, 53.95)
+    riser(k)
+
+
+def riser(k, e=59.83, n=42.29, s=39.9, top=55.09, seen=50.9):
+    """The shaft hung with slates: plumb on the court side and the east, leaning in to the west over Bishops' eaves. Its top, its north face and the north part of its east face are in two photographs, and the
+    sightlines meet at (58.34, 42.29, 55.09). Its south end and its foot are not seen: it is carried straight down to the roofs, and its slates drawn down to where the plant screen hides them."""
+    F = k.F; edge, plain = k.c('#3a3d41'), k.c('#74777b'); N, E = F.wall(0, n, 'N'), F.wall(e, 0, 'E'); w = lambda z: 58.34 - (top - z) * .145; r = np.random.default_rng(9); slates = [k.c(c) for c in ('#a2a199', '#86898b', '#74777a')]
+    N.relief(plain, Polygon([(-e, 51.6), (-w(51.6), 51.6), (-w(top - .03), top - .03), (-e, top - .03)]), 0, s - n); F.block(plain, (58.72, e, s, n), 46.45, 51.62)
+    F.block(edge, (58.3, e + .05, s - .05, n + .05), top - .04, top + .03); wide, high = 7 / 64, 21 / 64
+    for W, u0, u1 in ((N, -e, -57.6), (E, s, n)):
+        front = Polygon([(-e + .05, seen), (-58.74, seen), (-58.74, 51.62), (-w(51.62) - .05, 51.62), (-w(top) - .05, top - .05), (-e + .05, top - .05)]) if W is N else rect(s, seen, n - .05, top - .05)
+        if W is N: W.relief(edge, Polygon([(-w(51.6) - .05, 51.6), (-w(51.6), 51.6), (-w(top), top - .03), (-w(top) - .05, top - .03)]), .04, -.1)
+        for i in range(int((u1 - u0) / wide) + 1):
+            for j in range(int((top - seen) / high) + 1):
+                q = front.intersection(rect(u0 + .05 + i * wide, top - .05 - (j + 1) * high + .014, u0 + .05 + (i + 1) * wide - .01, top - .05 - j * high))
+                if q.area > .004: chip(slates[r.choice(3, p=(.32, .38, .3))], W, q, lambda u, z: .024, -.1)
+    F.block(edge, (e - .05, e + .04, n - .05, n + .04), 46.45, top - .03)

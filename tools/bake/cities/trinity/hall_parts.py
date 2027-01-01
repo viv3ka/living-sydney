@@ -72,10 +72,19 @@ def _courses(W, m, q, d, h=.72):
                 for v in getattr(p, 'geoms', [p]): W.relief(m, v, d, -REVEAL)
 
 
+def chip(m, W, q, front, back=-.3):
+    """A stone or slate of which only the face is seen: an outline tapering to a point inside the wall, half the triangles of a closed block (6 for a square one). front(u, w): how far it stands out.
+    The idea is Behan's."""
+    import mapbox_earcut as earcut
+    v = np.asarray(q.exterior.coords)[:-1]; v = v if q.exterior.is_ccw else v[::-1]; n = len(v); t = earcut.triangulate_float64(v, np.array([n], 'u4')).reshape(-1, 3); e = v[t]; ab, ac = e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]
+    t = np.where((ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0] < 0)[:, None], t[:, ::-1], t); c = q.centroid; i = np.arange(n)
+    m.add(W.P(np.r_[v[:, 0], c.x], np.r_[v[:, 1], c.y], np.r_[[front(*p) for p in v], back]), np.concatenate([t, np.column_stack([(i + 1) % n, i, np.full(n, n)])]))
+
+
 def ashlar(W, paints, region, z0, h, lengths, seed, front=(.016, .038), back=-.06):
     """A wall's split-faced stones, every one a block of its own, over `region` of W (an outline with its openings cut out). They are laid as the photographs show: courses h high in pairs, from z0 up; in
     every pair, now and then, a stone two courses deep, and between two of those the courses run each to its own joints, which never meet. Each face swells toward its foot, so it throws a shadow on the
-    stone below it. paints: (paint, share)."""
+    stone below it. Only the stones at the ends of the wall, which show a side at the corner, are closed blocks; the rest are `chip`s. paints: (paint, share)."""
     r = np.random.default_rng(seed); ps = [p for p, _ in paints]; share = [s for _, s in paints]; u0, _, u1, top = region.bounds; unit = lengths[1] - lengths[0]; n = [round(l / unit) for l in lengths]; z = z0; g = .004
     def fill(run):                                                                                 # stones that make up a run exactly, as the places of their joints
         while True:
@@ -86,7 +95,9 @@ def ashlar(W, paints, region, z0, h, lengths, seed, front=(.016, .038), back=-.0
         q = region.intersection(rect(a + g, lo + g, b - g, hi - g)); lip = front[1] + r.uniform(-.01, .012)
         for v in getattr(q, 'geoms', [q]):
             if v.geom_type != 'Polygon' or v.area < .006 or min(v.bounds[2] - v.bounds[0], v.bounds[3] - v.bounds[1]) < .05: continue
-            W.relief(ps[r.choice(len(ps), p=share)], v.simplify(.003), (lambda u, w: front[0] + .012 + (hi - w) / (hi - lo) * .012) if deep else (lambda u, w: front[0] + (hi - w) / (hi - lo) * (lip - front[0])), back)
+            m, v = ps[r.choice(len(ps), p=share)], v.simplify(.003); out = (lambda u, w: front[0] + .012 + (hi - w) / (hi - lo) * .012) if deep else (lambda u, w: front[0] + (hi - w) / (hi - lo) * (lip - front[0]))
+            if v.bounds[0] < u0 + .03 or v.bounds[2] > u1 - .03 or v.convex_hull.area > v.area * 1.001: W.relief(m, v, out, back)
+            else: chip(m, W, v, out)
     while z < top:
         u = u0 - unit * r.integers(0, 6)
         while u < u1:

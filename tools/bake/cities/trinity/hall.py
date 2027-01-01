@@ -24,17 +24,28 @@ Sources, looked at and measured, never copied into the repository
   The college: "Kitchens-2" (west front), "2010-Sharwood-Exterior-1" (south front), "Bulpadock" (the hall's west and south walls before 2023), and aerials of 2021 (the Sharwood Room's west side,
     the Kitchens' flat metal roof). Its story "A sense of place" has the dates and architects, A. J. Campbell's photograph of about 1900 (the lower kitchens' gable, whole, then also on the
     west), one of 1954 (the triple windows) and one of March 2012 (the lower kitchens' roofs from the west).
+  Northrop, the engineers, on their page about the hall: ten photographs by Hayball and one of the site at work. Two gave what no other does: the hall from inside looking west (the spacing of its
+    south windows, the far wall's corner, a glazed door to the link at b 78.5) and the court again (the shaft's top). The college's square-on photograph of Leeper's west front ("leeper-building")
+    shows, at its left edge, the hall's south side with its buttresses, window frames and tracery, and the link's arched west end.
   No plan, elevation or planning drawing of the work of 2025 was found.
+
+Two things that were supposed, and are now seen
+  The link to Leeper. Its west end, flush with Leeper's front to 0.3 m, is a wall of the hall's brown stone with a glazed doorway under a low arch: the square-on photograph, and the view out through the
+    hall's leaded window in Hayball's photograph 33 of 2025, so it still stands. At its east end pale stone now carries on past where its glass was (the two photographs of the hall from the
+    south-east), so it is drawn to b 87.2, just out of their sight.
+  The shaft hung with slates by Bishops'. Sightlines from two photographs (Facade Industries' of the court, Hayball's 09 at dusk) meet within 0.02 m, at b 58.34, a 42.29, z 55.09: 2 m south of where it was first
+    drawn, and a metre taller. One corner moves about 0.15 m for a pixel.
+The south windows stand 0.65 m further east than first drawn, at b 62.4, 66.15, 69.9 and 73.65: the point cloud's bright stone frames, the square-on photograph and the far wall's corner inside agree, to about 0.2 m.
 
 Estimated
   The Kitchens' east wall either side of its gabled bay, one window to a floor (the survey has a gap where one of them would be; no photograph shows either); the lower kitchens' window north of
-  their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the slate-clad riser beside Bishops' (its top is seen in two photographs: where
-  it stands is good to a metre or two, how it comes down is a guess); the low link from the hall to Leeper, whose roof and west end are
-  surveyed or photographed from before 2023, and which is kept because nothing shows it gone; the hall's south side from b 75 to 86, which Leeper hides; the clerestory's south side, drawn
+  their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the south end and the foot of the shaft
+  by Bishops', and its slates below z 53; the link's middle and east end, behind Leeper; the clerestory's south side, drawn
   as its north. Chimney tops follow four photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
   Which windows are lit is the app's choice; nothing is floodlit.
 The hall's stones are laid by the rule of the real ones, not copied one by one. That rule for 2025 was measured on the north-east corner and the gable: courses 0.158 m high in pairs, stones 0.4, 0.6 or 0.8 m
-  long, now and then one two courses deep, every corner stone in both walls. For 1926 it is read by eye from the photograph of the north side before 1954. The west wall, close beside Bishops', is plain.
+  long, now and then one two courses deep, every corner stone in both walls. For 1926 it is read by eye from the photograph of the north side before 1954. The west wall beside Bishops' is laid the same way as far as the
+  photographs show it, to a 30.15; the rest, in the gap behind Bishops', is plain. The west door and its dressings are older readings.
 Left out: leading, brick and slate courses, the carving in the lancets' heads, string lights, furniture, planters and paving, creeper except on the Kitchens' north side, where it covers the wall.
 """
 from cities.trinity.kit import Kit
@@ -43,7 +54,7 @@ from cities.trinity.hall_servery import servery
 from cities.trinity.hall_kitchens import lower_kitchens, kitchens
 from cities.trinity.hall_sharwood import sharwood
 
-TOP, PLOT, MOST = 58.8, (58.85, 94.75, 24.05, 94.1), 62000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 58.8, (57.75, 94.75, 24.05, 94.1), 62000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
 
 def hall():
