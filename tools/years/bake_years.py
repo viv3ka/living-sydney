@@ -99,7 +99,7 @@ def load():
         o, y = council(db, taken); out, DATED = o + out, y + DATED             # the later in the list wins
     else: print('no wiki at', WIKI, ': dates from the landmark list alone', flush=True)
     TREE = shapely.STRtree(out); MARKS, SITES, CROWD = [], [], collections.Counter()
-    sites = [s['name'] for s in HIST.get('sites', [])]
+    sites = {n: k for k, s in enumerate(HIST.get('sites', [])) for n in s.get('names', [s['name']])}      # a site may be several landmarks, as a college is
     for f in glob.glob(f'{CITY}/b/*.bin.gz'):
         tx, ty = map(int, os.path.basename(f)[:-7].split('_')); h, s = decode(open(f, 'rb').read()); I = s['info'].reshape(-1, 7).astype('f8')
         cx, cn = tx * 1000 + 500 + (I[:, 0] + I[:, 2]) / 8, ty * 1000 + 500 + (I[:, 1] + I[:, 3]) / 8; floor.append(np.column_stack([cx, cn, I[:, 4] / 4]))
@@ -108,7 +108,7 @@ def load():
         made = set(np.unique(s['hit'].reshape(-1, 7)[:, 0]).tolist()) if s.get('hit') is not None else set()
         for i in made:
             nm = h['names'][int(I[i, 6])]; x0, n0, x1, n1 = I[i, :4] / 4 + np.array([tx, ty, tx, ty]) * 1000 + 500
-            if nm in sites: SITES.append((x0, n0, x1, n1, sites.index(nm)))
+            if nm in sites: SITES.append((x0, n0, x1, n1, sites[nm]))
             elif nm in HIST['landmarks']: 
                 MARKS.append((x0, n0, x1, n1, HIST['landmarks'][nm]))
                 if nm in HIST.get('bridges', []): a = spans.setdefault(nm, [x0, n0, x1, n1]); a[:] = min(a[0], x0), min(a[1], n0), max(a[2], x1), max(a[3], n1)

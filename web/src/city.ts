@@ -147,7 +147,7 @@ async function showSea(open: boolean) {
 }
 // the city by year, and a landmark's own years (engine/years.ts, ui/years-bar.ts), offered where the city has them and loaded when asked for
 let years: import('./engine/years.ts').Years | null = null, yearsBar: Promise<import('./ui/years-bar.ts').YearsBar> | null = null, barNow: import('./ui/years-bar.ts').YearsBar | null = null;
-const offered = BENCH ? Promise.resolve(false) : fetch('city/y/index.json', { priority: 'low', cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!d?.from) return false; app.offerYears({ tall: d.tall, sites: d.sites.map((s: { name: string }) => s.name), known: (id) => years?.known(id) ?? null }); return true; }).catch(() => false);
+const offered = BENCH ? Promise.resolve(false) : fetch('city/y/index.json', { priority: 'low', cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!d?.from) return false; app.offerYears({ tall: d.tall, sites: d.sites.flatMap((s: { name: string; names?: string[] }) => s.names ?? [s.name]), known: (id) => years?.known(id) ?? null }); return true; }).catch(() => false);
 function loadYears() {
   const b = document.getElementById('b-years'); b?.classList.add('busy');
   return Promise.all([import('./engine/years.ts').then((m) => m.Years.open(en)), import('./ui/years-bar.ts')]).then(([y, P]) => {
