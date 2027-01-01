@@ -31,7 +31,7 @@ boards' brown before 1962 is not known from a colour picture. Left out: the clot
 """
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
-from cities.trinity.clarkes import clarkes, WEST, LINK, JOIN, COURT, G
+from cities.trinity.clarkes import clarkes, WEST, LINK, JOIN, COURT, IRON, G
 from cities.trinity.kit import Kit
 
 WING, FLOOR, FOOT, EAVE, RIDGE = (38.6, 47.8, 86.0, 127.0), 42.75, 42.35, 45.8, 48.7       # FOOT: where the boards stop, just off the ground
@@ -61,6 +61,7 @@ def with_link(): return clarkes(1915)
 def with_wing(): return clarkes(1925) + wooden_wing()
 def joined(): return clarkes(1935) + wooden_wing()
 def court_rebuilt(): return clarkes(1960) + wooden_wing()
+def after_the_wing(): return clarkes(1970)
 
 
 PAST = [(1883, WEST, first_stage, 'the first stage'),
@@ -68,4 +69,5 @@ PAST = [(1883, WEST, first_stage, 'the first stage'),
         (LINK, 1920, with_link, 'the west end given its upper floor'),
         (1920, JOIN, with_wing, 'with the Wooden Wing behind'),
         (JOIN, COURT, joined, "the cloister joined to Behan's"),
-        (COURT, 1963, court_rebuilt, 'the court side rebuilt, the Wooden Wing in its last years')]
+        (COURT, 1963, court_rebuilt, 'the court side rebuilt, the Wooden Wing in its last years'),
+        (1963, IRON + 1, after_the_wing, 'the Wooden Wing gone; iron still on every gable, the court battlements bare of creeper')]
