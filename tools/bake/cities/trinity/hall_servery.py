@@ -1,6 +1,7 @@
 """The servery of 2025 in Sharwood Court: a timber and glass box under a flat roof, behind a two-tier screen of green glazed terracotta rods hung from round steel posts."""
 import numpy as np
 from cities.sydney_landmarks import wind_outward
+from shapely import affinity
 from shapely.geometry import Polygon, box as rect
 from cities.trinity.hall_parts import solid, chip
 
@@ -47,15 +48,18 @@ def servery(k):
 
 def riser(k, e=59.83, n=42.29, s=39.9, top=55.09, seen=50.9):
     """The shaft hung with slates: plumb on the court side and the east, leaning in to the west over Bishops' eaves. Its top, its north face and the north part of its east face are in two photographs, and the
-    sightlines meet at (58.34, 42.29, 55.09). Its south end and its foot are not seen: it is carried straight down to the roofs, and its slates drawn down to where the plant screen hides them."""
+    sightlines meet at (58.34, 42.29, 55.09). Its other two sides and its foot are not seen: the slates are carried round it, and it is
+    carried straight down to the roofs, its slates to where the plant screen hides them."""
     F = k.F; edge, plain = k.c('#3a3d41'), k.c('#74777b'); N, E = F.wall(0, n, 'N'), F.wall(e, 0, 'E'); w = lambda z: 58.34 - (top - z) * .145; r = np.random.default_rng(9); slates = [k.c(c) for c in ('#a2a199', '#86898b', '#74777a')]
     N.relief(plain, Polygon([(-e, 51.6), (-w(51.6), 51.6), (-w(top - .03), top - .03), (-e, top - .03)]), 0, s - n); F.block(plain, (58.72, e, s, n), 46.45, 51.62)
     F.block(edge, (58.3, e + .05, s - .05, n + .05), top - .04, top + .03); wide, high = 7 / 64, 21 / 64
-    for W, u0, u1 in ((N, -e, -57.6), (E, s, n)):
-        front = Polygon([(-e + .05, seen), (-58.74, seen), (-58.74, 51.62), (-w(51.62) - .05, 51.62), (-w(top) - .05, top - .05), (-e + .05, top - .05)]) if W is N else rect(s, seen, n - .05, top - .05)
-        if W is N: W.relief(edge, Polygon([(-w(51.6) - .05, 51.6), (-w(51.6), 51.6), (-w(top), top - .03), (-w(top) - .05, top - .03)]), .04, -.1)
+    lean = Polygon([(-e + .05, seen), (-58.74, seen), (-58.74, 51.62), (-w(51.62) - .05, 51.62), (-w(top) - .05, top - .05), (-e + .05, top - .05)]); flat = lambda u, z: .024
+    for W, u0, u1, front, out in ((N, -e, -57.6, lean, flat), (E, s, n, rect(s + .05, seen, n - .05, top - .05), flat), (F.wall(0, s, 'S'), 57.6, e, affinity.scale(lean, -1, origin=(0, 0)), flat),
+                                  (F.wall(58.34, 0, 'W'), -n, -s, rect(-n + .05, 51.7, -s - .05, top - .05), lambda u, z: .024 + (top - z) * .145)):
         for i in range(int((u1 - u0) / wide) + 1):
             for j in range(int((top - seen) / high) + 1):
                 q = front.intersection(rect(u0 + .05 + i * wide, top - .05 - (j + 1) * high + .014, u0 + .05 + (i + 1) * wide - .01, top - .05 - j * high))
-                if q.area > .004: chip(slates[r.choice(3, p=(.32, .38, .3))], W, q, lambda u, z: .024, -.1)
+                if q.area > .004: chip(slates[r.choice(3, p=(.32, .38, .3))], W, q, out, -.1)
+    for c in (n, s): F.wall(0, c, 'N').relief(edge, Polygon([(-w(51.6) - .05, 51.6), (-w(51.6) + .04, 51.6), (-w(top) + .04, top - .03), (-w(top) - .05, top - .03)]), .04, -.05)
+    F.block(edge, (e - .05, e + .04, s - .04, s + .05), 46.45, top - .03)
     F.block(edge, (e - .05, e + .04, n - .05, n + .04), 46.45, top - .03)

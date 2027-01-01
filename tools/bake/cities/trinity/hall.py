@@ -39,8 +39,8 @@ The south windows stand 0.65 m further east than first drawn, at b 62.4, 66.15, 
 
 Estimated
   The Kitchens' east wall either side of its gabled bay, one window to a floor (the survey has a gap where one of them would be; no photograph shows either); the lower kitchens' window north of
-  their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the south end and the foot of the shaft
-  by Bishops', and its slates below z 53; the link's middle and east end, behind Leeper; the clerestory's south side, drawn
+  their gable; the roofs between the servery, the hall and the lower kitchens, and the back of the plant screen; the south end, the south and west
+  sides and the foot of the shaft by Bishops', and its slates below z 53; the link's middle and east end, behind Leeper; the clerestory's south side, drawn
   as its north. Chimney tops follow four photographs, 0.5 m above the cloud, which rounds such things off. The ventilator is as it was rebuilt by 2025, half a metre lower than in 2012.
   Which windows are lit is the app's choice; nothing is floodlit.
 The hall's stones are laid by the rule of the real ones, not copied one by one. That rule for 2025 was measured on the north-east corner and the gable: courses 0.158 m high in pairs, stones 0.4, 0.6 or 0.8 m

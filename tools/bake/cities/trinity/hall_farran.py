@@ -24,7 +24,7 @@ def buttress(k, W, u, z=(44.4, 44.95, 45.8, 46.4), out=(.78, .46), half=.29):
     X = k.at(W, u); paints = [p for p, _ in brown(k)]; n = 0
     for d, lo, hi in ((out[0], G, z[0]), (out[1], z[0], z[2])):
         cuts = [lo] + [OLDER['z0'] + OLDER['h'] * i for i in range(20) if lo + .09 < OLDER['z0'] + OLDER['h'] * i < hi - .09] + [hi]
-        for a, b in zip(cuts, cuts[1:]): n += 1; X.box(paints[(n * 5 + int(u)) % 3], -half, half, a + .004, b - .004, -.1, d + .012 * (n % 2))
+        for a, b in zip(cuts, cuts[1:]): n += 1; X.box(paints[(n * 5 + int(u)) % 3], -half, half, a, b, -.1, d)
     Y = X.moved(turn=90)
     for d0, d1, lo, hi in ((out[1] - .02, out[0] + .05, z[0], z[1]), (-.02, out[1] + .05, z[2], z[3])): Y.relief(k.c(OLD), Polygon([(d0, lo - .004), (d1, lo - .004), (d1, lo + .06), (d0, hi)]), half + .03, -half - .03)
 
@@ -32,12 +32,14 @@ def buttress(k, W, u, z=(44.4, 44.95, 45.8, 46.4), out=(.78, .46), half=.29):
 def south(k, b1):
     """The south wall of 1926 as far east as b1: four windows of three round-headed lights, the tracery sunk in a square frame whose jamb stones run long and short, and a buttress between each two."""
     F = k.F; old, dress = k.c(OLD), k.c(DRESSED); S = F.wall(0, A0, 'S'); top = under(A0) - .02; inner = [rect(b - .95, 44.46, b + .95, 46.37) for b in SOUTH]
-    frames = [unary_union([rect(b - 1.2, 46.33, b + 1.2, 46.63), rect(b - 1.14, 44.3, b + 1.14, 46.4)] + [rect(b - 1.38, lo, b + 1.38, hi) for lo, hi in ((45.98, 46.33), (45.28, 45.64), (44.62, 44.98))]) for b in SOUTH]; piers = [(a + b) / 2 for a, b in zip(SOUTH, SOUTH[1:])]
-    face(S, rect(B0, G, b1, top), old, inner, [(dress, q) for q in frames])
+    jambs = ((44.46, 44.62, 1.14), (44.62, 44.98, 1.38), (44.98, 45.28, 1.14), (45.28, 45.64, 1.38), (45.64, 45.98, 1.14), (45.98, 46.37, 1.38))
+    frames = [[rect(b - 1.2, 46.37, b + 1.2, 46.63), rect(b - 1.14, 44.3, b + 1.14, 44.46)] + [rect(min(b + s * .95, b + s * x), lo, max(b + s * .95, b + s * x), hi) for s in (-1, 1) for lo, hi, x in jambs] for b in SOUTH]; piers = [(a + b) / 2 for a, b in zip(SOUTH, SOUTH[1:])]
+    face(S, rect(B0, G, b1, top), old, inner, [(dress, q) for f in frames for q in f])
     for b, q in zip(SOUTH, inner):
-        face(S.moved(d=-.1), q, dress, [rounded(b + x, 44.5, 46.25, .25) for x in (-.66, 0, .66)]); S.box(k.gl, b - .94, b + .94, 44.47, 46.32, -.28, -.2); S.box(dress, b - 1.05, b + 1.05, 44.3, 44.44, -.1, .1)
+        for x in (-.66, 0, .66): face(S.moved(d=-.1), rect(b + x - (.29 if x < 0 else .33), 44.46, b + x + (.29 if x > 0 else .33), 46.37), dress, [rounded(b + x, 44.5, 46.25, .25)])
+        S.box(k.gl, b - .94, b + .94, 44.47, 46.32, -.28, -.2); S.box(dress, b - 1.05, b + 1.05, 44.3, 44.44, -.1, .1)
     for b in piers: buttress(k, S, b)
-    ashlar(S, brown(k), rect(B0 + .13, G, 76.1, top).difference(unary_union(frames + [rect(b - .25, G, b + .25, 46.25) for b in piers])), **OLDER, seed=21)                # the link covers the rest
+    ashlar(S, brown(k), rect(B0 + .13, G, 76.1, top).difference(unary_union([q for f in frames for q in f] + inner + [rect(b - .25, G, b + .25, 46.25) for b in piers])), **OLDER, seed=21)                # the link covers the rest
     S.box(k.iron, 63.8, 63.91, G, 46.6, .05, .16)
 
 
