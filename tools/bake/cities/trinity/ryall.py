@@ -56,9 +56,9 @@ from cities.painted import GLASS, CLEAR, DARK
 from cities.sydney_landmarks import wind_outward
 from cities.trinity.kit import Kit
 
-TOP, PLOT, MOST = 59.95, (69.8, 116.4, 63.6, 121.4), 60000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
+TOP, PLOT, MOST = 59.95, (69.8, 116.4, 63.6, 121.4), 40000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 Z0, Z1, Z2, Z3, Z4 = 46.8, 49.68, 52.55, 55.42, 59.0               # the underside of the brick, the three floors above it, the parapet
-GROUND = 42.6                                                      # the foot of everything, under the lowest paving
+GROUND = 42.2                                                      # the foot of everything, under the lowest paving
 
 # The plan, in the college's frame (b east, a north), each outline drawn anticlockwise so that every face reads left to right from outside
 A, J = (72.8, 108.6), (102.4, 99.2)                                # the court front of the north wing
