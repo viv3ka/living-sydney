@@ -131,6 +131,20 @@ gh release upload city release/living-melbourne-city-<version>.tar   # publishes
 CITY=melbourne npx tsx tools/sea-normals.ts   # needs `ocean` in the definition; writes shared/sea-normals/melbourne.json
 ```
 
+### One landmark
+
+```sh
+tools/swap-landmark.sh "Sydney Opera House"           # puts the model as it is now into web/public/sydney/city/, in about two minutes
+CITY=melbourne tools/swap-landmark.sh forum --check   # compares only; Melbourne takes about five minutes, nearly all of it loading
+```
+
+A hand-built landmark that has changed, is new, or is gone from the code goes into a finished city without a whole bake. The command bakes the
+building tiles the landmark stands on and the far views over them, and compares them with the city's. It stops, changing nothing, where
+anything but the landmark and the footprints it covers or uncovers differs (`--anyway` overrides that). So the city must be the one to
+build on (`tools/get-city.sh` installs the pinned one), and the inputs in `.geo/<id>/` those it was baked from; `--city` and `--geo` name
+others. The ground, the roads and bridge decks, the walking network, the routes and the seats stay as they are: a model that changes those
+wants `npm run bake`. The city gets a new version, so `tools/pack-city.sh` and a deploy follow as after a bake.
+
 ## Deploy
 
 Each city is a compose service (`compose.yaml`) built for its city (`build.args.CITY`), with its own image, its own history
