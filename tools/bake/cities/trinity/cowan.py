@@ -67,7 +67,7 @@ def building(year=2027):
     k = Kit(); F = k.F; whole, now = year >= 1965, year >= 2015; ridges, s0 = RIDGES if whole else RIDGES[:1], S0 + .35 if whole else STAGE - .4      # s0: where the roof stops
     brick, pale, frame, sill, slate = k.c('#886c55'), k.c('#c3b9a8'), k.c('#22272f'), k.c('#a39a8c'), k.c('#665d57')
     black, cream, metal, steel, pipe = k.c('#2b2f33'), k.c('#c4b591'), k.c('#94979a'), k.c('#dcdedd'), k.c('#50534f')
-    cope, blind, white = k.c('#8b7962'), k.c('#75889c'), k.c('#c9cac5')
+    cope, blind, white, curtain = k.c('#8b7962'), k.c('#75889c'), k.c('#cfcfca'), k.c('#a5a295')
     door, hall, soffit, tread = k.p('#a9abad', PAINT), k.p('#7d6547', PAINT), k.p('#b9a67c', PAINT), k.c('#a9a69c')
     concrete, lamp = k.c('#8d8a84'), k.p('#ffe2a8', LIT)
 
@@ -99,7 +99,7 @@ def building(year=2027):
         for i, u in enumerate(cols if rooms else ()):                                                           # blinds: down in some rooms, half down in others, at no one's choosing
             for j, z in enumerate(SILL):
                 h = (i * 41 + j * 67 + round(abs(W.O[0])) * 13 + len(cols) * 29) % 100; lo = z + .15 if h < 40 else z + .8 if h < 58 else None
-                if lo and not now: k.at(W, u).box(white, -HALF + .08 if h < 40 else .04, HALF - .08, z + .1, z + HEAD - .1, -.17, -.07)     # before then, white curtains
+                if lo and not now: k.at(W, u).box(curtain, -HALF + .08 if h < 40 else .04, HALF - .08, z + .1, z + HEAD - .1, -.17, -.07)     # before then, white curtains
                 elif lo: k.at(W, u).box(blind, -HALF + .09, HALF - .09, lo, z + HEAD - .09, -.15, -.06)
     def column(X, sill=sill):
         for z in SILL:
