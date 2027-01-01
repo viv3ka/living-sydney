@@ -43,7 +43,7 @@ photograph from the ground agrees to 0.2 m at its far end.
                      three basement lights; balcony b -22.95 to -18.4, 1.33 m deep; downpipes at b -25.8, -18.3, -9.5 with their rain heads
   West               north slab a 76.35 to 81.8, its balcony a 78.2 to 79.8, 0.9 m deep (the photographs say 0.8 to 1.0); slot 1.25 m; south slab a 69.55 to 75.1,
                      two slits; the undercroft's long window in seven unequal lights, and its bench
-  East               the low glazed way in, between Behan's cloister and the hall: its roof (47.86) from the cloud, its doors, posts and glass from one interior photograph
+  East               the low glazed way in, between Behan's cloister and the hall: its flat roof (47.55), and the glass sloping up over the stair beside it (47.98 to 48.58), from the cloud, its doors, posts and glass from one interior photograph
 Each window has four lights, one of them narrow, second or third from the left: which, window by window, is as the photographs show.
 
 Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the last two
@@ -215,10 +215,11 @@ def gourlay():
     for a in (70.9, 74.2): F.block(lamp, (-23.2, -23.08, a, a + .55), 44.95, 45.05)
 
     # ---- the way in from Behan's cloister: a low flat roof over a paved porch, glass doors, and glass along the stair
-    F.block(c('#9a9892'), (-6.5, -3.74, 65.1, 69.7), 41, 43.0); F.block(conc, (-8.4, -3.74, 65.1, S), 47.5, 47.86); F.block(conc, (E, -3.74, S, 70.4), 47.5, 47.86); F.block(ceiling, (-6.45, -3.78, 65.14, 69.7), 47.42, 47.52); [F.block(lamp, (-5.25, -4.95, a, a + .12), 47.39, 47.45) for a in (66.3, 68.4)]
-    F.block(brick, (-8.4, -6.8, 65.1, S), 41, BRICK); F.block(k.gl, (-8.34, -6.56, 65.1, S), BRICK - .02, 47.52); X = F.wall(-6.5, 0, 'E'); X.box(conc, 65.1, S, 43.0, 43.25, -.35, 0)
-    for a in (65.14, 66.2, 67.25, 69.5): X.box(silver, a - .04, a + .04, 43.25, 47.45, -.1, 0); X.box(conc, 68.15, 68.45, 43.0, 47.45, -.35, .05) if a == 65.14 else None
-    X = F.wall(0, 69.85, 'S'); X.box(glass, E + .04, -3.78, 43.03, 47.45, -.11, -.08); X.box(room, E + .02, -3.76, 43.0, 47.48, -.5, -.42); X.box(conc, E, -3.74, 45.5, 45.8, -.2, .06); [X.box(silver, u - .04, u + .04, 43.0, 47.45, -.2, 0) for u in (E + .06, -5.12, -3.8)]
+    F.block(c('#9a9892'), (-6.5, -3.74, 65.1, 69.7), 41, 43.0); F.extrude(conc, rect(-6.45, 65.1, -4.33, 70.4).union(rect(-4.4, 67.5, -3.74, 70.4)), 47.2, 47.55); F.block(ceiling, (-6.4, -4.37, 65.14, 69.7), 47.12, 47.24); [F.block(lamp, (-5.25, -4.95, a, a + .12), 47.09, 47.15) for a in (66.3, 68.4)]
+    X = F.wall(0, 65.1, 'S'); X.relief(k.gl, Polygon([(-8.4, 47.3), (-6.9, 47.3), (-6.9, 48.12), (-8.4, 48.58)]), -.06, 65.1 - S); X.relief(conc, Polygon([(-6.92, 47.25), (-6.4, 47.25), (-6.4, 47.98), (-6.92, 48.15)]), 0, 65.1 - S)   # over the stair, glass sloping up to the west, and its kerb
+    F.block(brick, (-8.4, -6.8, 65.1, S), 41, BRICK); F.block(k.gl, (-8.34, -6.56, 65.16, S), BRICK - .02, 47.28); X = F.wall(-6.5, 0, 'E'); X.box(conc, 65.1, S, 43.0, 43.25, -.35, 0)
+    for a in (65.14, 66.2, 67.25, 69.5): X.box(silver, a - .04, a + .04, 43.25, 47.15, -.1, 0); X.box(conc, 68.15, 68.45, 43.0, 47.25, -.35, .05) if a == 65.14 else None
+    X = F.wall(0, 69.85, 'S'); X.box(glass, E + .04, -3.78, 43.03, 47.15, -.11, -.08); X.box(room, E + .02, -3.76, 43.0, 47.18, -.5, -.42); X.box(conc, E, -3.74, 45.5, 45.8, -.2, .06); [X.box(silver, u - .04, u + .04, 43.0, 47.15, -.2, 0) for u in (E + .06, -5.12, -3.8)]
 
     # ---- the roof storey's north front: metal panels and glazed doors, a white blade over them that turns the west corner, and lights above it
     X = F.wall(0, 79.8, 'N'); X.box(zinc, 7.85, 28.6, 52.15, 54.7, -.6, 0); X.box(k.dark, 7.36, 7.85, 52.15, 55.4, -.68, -.3); Y = X.moved(18.0, turn=90); Y.relief(zinc, Polygon([(-.9, 54.6), (.12, 54.6), (-.52, 55.4), (-.9, 55.4)]), 10.15, -10.6); Y.relief(k.gl, Polygon([(.08, 54.7), (.22, 54.7), (-.38, 55.42), (-.52, 55.42)]), 10.05, -10.5); X.box(white, 7.35, 29.5, 54.58, 54.72, -.1, .55); X.box(sheet, 7.35, 28.6, 55.38, 55.5, -.8, -.36)
