@@ -86,7 +86,7 @@ def bishops():
     T0, T1, S0, S1, Tc = 46.22, 49.43, 33.46, 37.9, 35.68
     f = face(west(T0), -37.52, -S0, 51.3); W = f.W
     # the porch's wide arch on a column, its stone head pierced by a quatrefoil between two trefoils
-    c = -35.62; hw, sp, rise = 1.34, 45.66, .86; great = arch(c, sp, sp, hw, rise, .1, 6); low = rect(c - .88, 43.8, c + .88, 45.78); f.cut(great); f.cut(low); bandy = arch(c, sp - .2, sp, hw + .4, rise + .46, .1, 6).difference(great).intersection(rect(-99, sp, 99, 99))
+    c = -35.62; hw, sp, rise = 1.34, 45.66, .86; great = arch(c, sp, sp, hw, rise, .1, 6); low = rect(c - .88, 43.8, c + .88, 45.78); f.cut(great, arch(c, sp, sp, hw + .4, rise + .46, .1, 6)); f.cut(low); bandy = arch(c, sp - .2, sp, hw + .4, rise + .46, .1, 6).difference(great).intersection(rect(-99, sp, 99, 99))
     f.lay(red, bandy, 2); f.lay(cream, bandy.intersection(Polygon([(c - .13, 46.3), (c + .13, 46.3), (c + .22, 47.05), (c - .22, 47.05)])), 4); [f.lay(cream, Polygon([(c + e * .9, 45.62), (c + e * 1.8, 45.62), (c + e * 1.8, 45.94), (c + e * 1.6, 46.0), (c + e * hw, sp), (c + e * .9, sp)]), 4) for e in (-1, 1)]
     head = great.difference(unary_union([foil(c, 46.13, .2, 4), foil(c - .5, 46.05, .12, 3), foil(c + .5, 46.05, .12, 3), low])); slab(W, cream, head, -.1, -BACK)
     for e in (-1, 1): W.moved(u=c + e * .88, turn=0).relief(cream, Polygon([(0, 45.78), (0, 45.5), (-e * .07, 45.53), (-e * .2, 45.72), (-e * .2, 45.78)]), -.1, -BACK)
@@ -98,7 +98,7 @@ def bishops():
     def cinch(f, u0=-999, u1=999): f.band(buff, 49.0, 49.34, 3, u0, u1); f.band(black, 48.92, 49.0, 1, u0, u1); f.band(red, 48.76, 48.92, 2, u0, u1)
     cinch(f, -99, -36.7); cinch(f, -34.72, 99); f.band(red, 51.0, 51.17, 2); f.done(brick)
     g = face(south(S0), T0, 49.02, 51.3, ends=(1, 0), low=False); X = g.W; [X.box(m, u0, u1, z0, z1, -.1, d) for u0, u1 in ((T0, 46.8), (48.76, 49.02)) for m, z0, z1, d in ((buff, 42.55, 43.0, .07), (worn, 43.0, 43.07, .06), (blue, G, 42.55, .1))]; c = 47.78; cinch(g); g.band(red, 51.0, 51.17, 2); [g.lay(buff, q, 3) for q in (rect(46, 44.83, 46.72, 45.16), rect(48.86, 44.83, 49.1, 45.16))]
-    door = arch(c, 42.0, 45.15, .97, 1.5, .15, 8); ring = arch(c, 45.0, 45.15, 1.2, 1.77, .15, 8).difference(door).intersection(rect(0, 45.15, 99, 99)); g.cut(door); g.lay(black, ring, 1)
+    door = arch(c, 42.0, 45.15, .97, 1.5, .15, 8); ring = arch(c, 45.0, 45.15, 1.2, 1.77, .15, 8).difference(door).intersection(rect(0, 45.15, 99, 99)); g.cut(door, ring); g.lay(black, ring, 1)
     for i in range(4):                                                                         # its arch: dark bricks with a red one here and there
         for e in (-1, 1): t = math.radians(10 + 21 * i + 5 * e); g.lay(red, ring.intersection(Polygon([(c, 45.1), (c + e * 3 * math.cos(t), 45.1 + 3 * math.sin(t) * 1.3), (c + e * 3 * math.cos(t + .05), 45.1 + 3 * math.sin(t + .05) * 1.3)])), 2)
     X.relief(cream, Polygon([(c - .15, 47.2), (c - .22, 46.95), (c - .1, 46.6), (c + .1, 46.6), (c + .22, 46.95), (c + .15, 47.2)]), .1, -.1); g.done(brick)
@@ -133,7 +133,7 @@ def bishops():
         else:
             [s.peak(f, mid + e * .69, .22, 52.32, 53.27, .17, .075) for e in (-1, 1)]; fours = [mid - .93, mid, mid + .93]
         f.band(red, 51.72, 52.19, 1, min(fours), max(fours))
-        for u in fours: q = foil(u, 51.95, .17, 4); f.lay(cream, rect(u - .25, 51.66, u + .25, 52.22).difference(q), 3); f.cut(q); slab(W, black, q, -.1, -BACK)
+        for u in fours: q = foil(u, 51.95, .17, 4); f.lay(cream, rect(u - .25, 51.66, u + .25, 52.22).difference(q), 3); f.cut(q, rect(u - .25, 51.66, u + .25, 52.22)); slab(W, black, q, -.1, -BACK)
         f.lay(cream, diamond(mid, 54.3, .27), 5); [f.lay(cream, rect(*((u0, z, u0 + .33, z + .22) if e < 0 else (u1 - .33, z, u1, z + .22))), 4) for e in (-1, 1) for z in (54.05, 52.8)]; f.done(brick)
         # the belfry's foot: a string on carved bosses under two weathered slopes, then its openings
         n = 5 if at else 4; k.row(W, [u0 + (u1 - u0) * i / (n - 1) * .985 + .03 for i in range(n)], lambda X: (X.box(worn, -.11, .11, 54.64, 54.9, -.02, .15), X.relief(k.dark, foil(0, 54.77, .085, 4), .165, .14)))
@@ -164,7 +164,7 @@ def bishops():
 
     # ---- the great gable, and the bay of two storeys on it
     c, h, foot, apex = -41.04, 3.52, 51.5, 56.72; tri = Polygon([(-44.56, G), (-37.52, G), (-37.52, foot), (c, apex), (-44.56, foot)]); f = face(west(45.2), -44.56, -37.52); f.o = tri; W = f.W
-    hole = arch(c + .03, 53.9, 53.95, .44, .84, .16, 5); f.cut(hole); o = arch(c + .03, 53.64, 54.1, .79, 1.0, .16, 5); f.lay(cream, o, 4); slab(W, cream, hole.difference(foil(c + .03, 54.32, .25, 3)), -.16, -.3); slab(W, k.dark, hole, -.28, -BACK - .02); s.louvres(W, c + .03, .24, 54.0, 54.66, -.27, -.12); W.relief(cream, Polygon([(c - .42, 53.86), (c + .48, 53.86), (c + .48, 53.9), (c - .42, 53.9)]), .02, -.2)
+    hole = arch(c + .03, 53.9, 53.95, .44, .84, .16, 5); o = arch(c + .03, 53.64, 54.1, .79, 1.0, .16, 5); f.cut(hole, o); f.lay(cream, o, 4); slab(W, cream, hole.difference(foil(c + .03, 54.32, .25, 3)), -.16, -.3); slab(W, k.dark, hole, -.28, -BACK - .02); s.louvres(W, c + .03, .24, 54.0, 54.66, -.27, -.12); W.relief(cream, Polygon([(c - .42, 53.86), (c + .48, 53.86), (c + .48, 53.9), (c - .42, 53.9)]), .02, -.2)
     for z, u0, u1 in ((55.3, .46, .93), (54.07, 1.3, 1.86), (52.77, 2.22, 2.75)): [f.lay(cream, span(c + e * u0, c + e * u1, z, z + .28), 4) for e in (-1, 1)]
     f.lay(cream, Polygon([(c - .24, apex - .48), (c + .24, apex - .48), (c, apex)]), 4); [s.toes(f, c + e * h, e, foot) for e in (-1, 1)]; f.done(brick); s.cope(W, c, h + .1, foot + .15, apex + .2, worn); [s.kneel(W, c + e * h, e, foot, cream) for e in (-1, 1)]; W.relief(worn, Polygon([(c - .16, apex - .05), (c + .16, apex - .05), (c + .2, apex + .12), (c + .1, apex + .2), (c + .1, apex + .27), (c - .1, apex + .27), (c - .1, apex + .2), (c - .2, apex + .12)]), .2, -.5)
     for e in (-1, 1): u = c + e * 1.84; W.relief(worn, Polygon([(u - .1, 54.1), (u + .1, 54.1), (u + .1, 54.3), (u, 54.5), (u - .1, 54.3)]), .1, -.45)
@@ -177,7 +177,7 @@ def bishops():
     B0, A0, A1, bc = 43.98, 38.45, 43.55, -41.0; f = face(west(B0), -A1, -A0, 51.3); W = f.W; f.o = f.o.union(Polygon([(bc - 1.2, 51.2), (bc + 1.2, 51.2), (bc + 1.2, 51.4), (bc, 52.85), (bc - 1.2, 51.4)]))
     for z0, sp in ((48.1, 50.05), (43.83, 46.07)): [s.peak(f, u, hw, z0, sp) for u, hw in ((-42.55, .33), (-41.55, .42), (-40.45, .42), (-39.45, .33))]
     # the sunk panel under the small gable: a lozenge with its sides cut off, edged in red, a cream point above and below, and a stone quatrefoil within
-    z = 51.56; eight = lambda r, x: diamond(bc, z, r).intersection(rect(bc - x, 0, bc + x, 99)); f.lay(red, eight(.78, .62), 2); [f.lay(cream, diamond(bc, z, .9).intersection(rect(-99, *q)), 4) for q in ((z + .46, 99, 99), (0, 99, z - .46))]; [f.lay(cream, rect(bc + e * .6 - .08, z + y - .06, bc + e * .6 + .08, z + y + .06), 4) for e in (-1, 1) for y in (-.3, .3)]; hole = eight(.66, .48); f.cut(hole); slab(W, cream, hole, -.19, -BACK - .02); slab(W, worn, hole.difference(foil(bc, z, .46, 4, 45)), -.1, -.2); [slab(W, k.dark, foil(bc, z + e * .63, .09, 3, 90 * e), .09, .03) for e in (-1, 1)]; f.done(brick)
+    z = 51.56; eight = lambda r, x: diamond(bc, z, r).intersection(rect(bc - x, 0, bc + x, 99)); f.lay(red, eight(.78, .62), 2); [f.lay(cream, diamond(bc, z, .9).intersection(rect(-99, *q)), 4) for q in ((z + .46, 99, 99), (0, 99, z - .46))]; [f.lay(cream, rect(bc + e * .6 - .08, z + y - .06, bc + e * .6 + .08, z + y + .06), 4) for e in (-1, 1) for y in (-.3, .3)]; hole = eight(.66, .48); f.cut(hole, eight(.78, .62)); slab(W, cream, hole, -.19, -BACK - .02); slab(W, worn, hole.difference(foil(bc, z, .46, 4, 45)), -.1, -.2); [slab(W, k.dark, foil(bc, z + e * .63, .09, 3, 90 * e), .09, .03) for e in (-1, 1)]; f.done(brick)
     s.cope(W, bc, 1.3, 51.42, 52.98, worn, .09, .07, .5); cross(B0 + .05, -bc, 53.0, .8, .13); W.relief(worn, rect(bc - .09, 52.9, bc + .09, 53.02), .1, -.5)
     for W2, u, lo2 in ((south(A0), 44.78, (B0, 45.2)), (north(A1), -44.78, (-45.2, -B0))):
         f = face(W2, *lo2, 51.3, ends=((1, 0) if u > 0 else (0, 1))); s.peak(f, u, .25, 48.2, 50.1); s.peak(f, u, .25, 43.75, 46.08); f.done(brick)

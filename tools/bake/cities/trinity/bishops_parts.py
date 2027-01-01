@@ -1,14 +1,16 @@
 """What Bishops' is drawn with (cities/trinity/bishops.py): a wall laid up in its own brick and stone, with its openings cut through it; the building's
 two kinds of window head; its chimneys, copings, ridges and roofs.
 
-A `Face` is one front of the building, drawn flat. Its openings are holes, its bands and dressings are cut out of the brick and laid in their own
-colour a hair proud of it, so no two colours lie in one plane, and the whole is a skin BACK thick in front of the building's core, in which the
-glass is set. So every reveal is a real one.
+A `Face` is one front of the building, drawn flat: a skin of brick BACK thick in front of the building's core, in which the glass is set, so every
+reveal is a real one. Its openings are holes, each in a plain socket that holds its head too; the head's bricks and stones, and the bands, are laid in
+their own colours right through the skin and a little proud of it, each kept clear of the next, so no two colours lie in one plane. The brick itself is
+cut by nothing but the sockets: the bake rounds every corner to a 64th of a metre, and a wall cut round each small stone comes out creased.
 """
 import math
 import numpy as np
 import mapbox_earcut as earcut
 from scipy.spatial import ConvexHull
+from shapely import constrained_delaunay_triangles
 from shapely.geometry import Polygon, Point, box as rect
 from shapely.ops import unary_union
 from cities.melbourne_forum import loft
@@ -16,10 +18,20 @@ from cities.painted import DARK
 from cities.sydney_landmarks import wind_outward
 
 BACK, GLASS = .34, .26                                   # how thick a wall's skin is, and how far back its glass
-PROUD = {1: .016, 2: .031, 3: .047, 4: .063, 5: .094}    # how far a dressing stands out of the brick, by rank: a course, red brick, cream brick, stone, a sill
+PROUD = {1: .031, 2: .047, 3: .047, 4: .063, 5: .094}    # how far a dressing stands out of the brick, by rank: a course, red brick, cream brick, stone, a sill
 
 
 def parts(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 4e-4]
+
+
+def plump(rings, v):
+    """An outline cut into triangles as little like needles as its corners allow, since rounding tilts a needle most. Ears are cut instead should two
+    corners coincide."""
+    at = {tuple(p): i for i, p in enumerate(v.tolist())}
+    if len(at) == len(v):
+        t = np.array([[at.get(tuple(p), -1) for p in q.exterior.coords[:3]] for q in constrained_delaunay_triangles(Polygon(rings[0], rings[1:])).geoms])
+        if t.min() >= 0 and len(t) == len(v) + 2 * len(rings) - 4: return t
+    return earcut.triangulate_float64(v, np.cumsum([len(r) for r in rings]).astype('u4')).reshape(-1, 3).astype(int)
 
 
 def slab(W, m, poly, front, back):
@@ -34,7 +46,7 @@ def slab(W, m, poly, front, back):
             if len(keep) > 2: rings.append(np.array([nudge(p) for p in keep]))
             elif r is q.exterior: break
         if not rings: continue
-        v = np.concatenate(rings); n = len(v); t = earcut.triangulate_float64(v, np.cumsum([len(r) for r in rings]).astype('u4')).reshape(-1, 3).astype(int); e = v[t]
+        v = np.concatenate(rings); n = len(v); t = plump(rings, v); e = v[t]
         ar = (e[:, 1, 0] - e[:, 0, 0]) * (e[:, 2, 1] - e[:, 0, 1]) - (e[:, 1, 1] - e[:, 0, 1]) * (e[:, 2, 0] - e[:, 0, 0]); t = np.where((ar < 0)[:, None], t[:, ::-1], t)
         own = {(int(a), int(b)) for x in t for a, b in zip(x, np.roll(x, -1))}; rim = np.array([x for x in own if x[::-1] not in own])
         f = np.column_stack([rim[:, 0], rim[:, 0] + n, rim[:, 1] + n, rim[:, 0], rim[:, 1] + n, rim[:, 1]]).reshape(-1, 3)
@@ -42,21 +54,24 @@ def slab(W, m, poly, front, back):
 
 
 class Face:
-    def __init__(s, W, outline, back=BACK): s.W, s.o, s.back, s.holes, s.laid = W, outline, back, [], []
-    def cut(s, poly): s.holes.append(poly)
+    def __init__(s, W, outline, back=BACK): s.W, s.o, s.back, s.holes, s.sockets, s.laid = W, outline, back, [], [], []
+    def cut(s, poly, *socket):
+        """An opening; and the plainer, larger outline of brick left out round it for its dressings to fill."""
+        s.holes.append(poly); s.sockets += [poly, *socket]
     def lay(s, m, poly, rank):
         """poly in m's colour, over whatever is laid at a lower rank."""
         s.laid.append((rank, m, poly))
     def band(s, m, z0, z1, rank=3, u0=-999, u1=999): s.lay(m, rect(u0, z0, u1, z1), rank)
     def done(s, brick):
-        over = unary_union(s.holes) if s.holes else Polygon(); holes = over
+        holes = unary_union(s.holes) if s.holes else Polygon(); over = holes; u0, _, u1, _ = s.o.bounds
         for rank in sorted({r for r, _, _ in s.laid}, reverse=True):
-            by = {}
+            by, d = {}, PROUD[rank]
             for r, m, p in s.laid:
                 if r == rank: by.setdefault(id(m), (m, []))[1].append(p)
             for m, ps in by.values():
-                g = unary_union(ps).intersection(s.o); slab(s.W, m, g.difference(over).buffer(.008, join_style='mitre', mitre_limit=1.4).intersection(s.o).difference(holes).buffer(-.001, join_style='mitre').simplify(.002), PROUD[rank], -s.back); over = over.union(g)
-        slab(s.W, brick, s.o.difference(over).buffer(-.001, join_style='mitre'), 0, -s.back)
+                g = unary_union(ps).intersection(s.o); w = g.buffer(d, join_style='mitre'); g = unary_union([g] + [w.intersection(rect(x0, g.bounds[1], x1, g.bounds[3])) for x0, x1 in ((u0 - d, u0), (u1, u1 + d))] if not g.is_empty else [g])   # round the corner, as proud there
+                slab(s.W, m, g.difference(over).buffer(-.001, join_style='mitre').simplify(.002), d, -s.back); over = over.union(g)
+        slab(s.W, brick, s.o.difference(unary_union(s.sockets)) if s.sockets else s.o, 0, -s.back)
 
 
 # ---- outlines
@@ -90,9 +105,9 @@ class Dress:
     def peak(s, f, u, hw, z0, spring, t=.22, ring=.1, stone=False, sill=True, glass=True, small=True, feet=(-1, 1)):
         """A light under a straight-sided head: two legs of red brick at 45 degrees meeting in a stone set on its corner, a course of dark headers over them
         with a smaller stone at its point, and a stone at each foot. stone: its head is filled with stone, over a square sash."""
-        A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); f.cut(hole); foot = spring - .06
+        A = spring + hw; r = math.sqrt(2); hole = Polygon([(u - hw, z0), (u + hw, z0), (u + hw, spring), (u, A), (u - hw, spring)]); foot = spring - .06
         def chevron(a0, a1): h0, h1 = a0 - foot, a1 - foot; return Polygon([(u - h1, foot), (u - h0, foot), (u, a0), (u + h0, foot), (u + h1, foot), (u, a1)])
-        f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
+        f.cut(hole, Polygon([(u - hw - t * r - .06, foot), (u + hw + t * r + .06, foot), (u, A + t * r)])); f.lay(s.header, chevron(A + t * r, A + (t + ring) * r), 1); f.lay(s.red, chevron(A, A + t * r), 2); f.lay(s.cream, diamond(u, A + t / r, t / r), 4)
         if small: f.lay(s.cream, diamond(u, A + t * r + ring / r, ring / r + .01), 4)
         o = (t + ring) / r
         for e in feet: f.lay(s.cream, Polygon([(u + e * hw, foot), (u + e * (hw + .31), foot), (u + e * (hw + .31), spring + 2 * o - .31), (u + e * (hw + o), spring + o), (u + e * hw, spring)]), 4)
@@ -103,8 +118,8 @@ class Dress:
     def point(s, f, u, hw, z0, spring, rise, b=.14, t=.27, ring=.09, stone=True, foot=.37, wide=.42, two=False, sill=True, glass=True, key=.1, n=4):
         """A light under a pointed arch: red brick about a stone key, a dark course over it, a block of stone at each springing (as deep as the cream band it
         stands in), and its head filled with stone carved with a trefoil."""
-        hole = arch(u, z0, spring, hw, rise, b, n); f.cut(hole); up = rect(u - 9, spring, u + 9, 99); a = lambda q: arch(u, spring - .5, spring, hw + q, rise + 1.12 * q, b, n).intersection(up)
-        f.lay(s.header, a(t + ring).difference(a(t)), 1); R = a(t).difference(a(0)); f.lay(s.red, R, 2); f.lay(s.cream, R.intersection(Polygon([(u - .7 * key, spring + rise - .2), (u + .7 * key, spring + rise - .2), (u + 1.5 * key, spring + rise + 1.3 * t), (u - 1.5 * key, spring + rise + 1.3 * t)])), 4)
+        hole = arch(u, z0, spring, hw, rise, b, n); up = rect(u - 9, spring, u + 9, 99); a = lambda q: arch(u, spring - .5, spring, hw + q, rise + 1.12 * q, b, n).intersection(up)
+        f.cut(hole, a(t)); f.lay(s.header, a(t + ring).difference(a(t)), 1); R = a(t).difference(a(0)); f.lay(s.red, R, 2); f.lay(s.cream, R.intersection(Polygon([(u - .7 * key, spring + rise - .2), (u + .7 * key, spring + rise - .2), (u + 1.5 * key, spring + rise + 1.3 * t), (u - 1.5 * key, spring + rise + 1.3 * t)])), 4)
         if foot: [f.lay(s.cream, span(u + e * hw, u + e * (hw + wide), spring - foot, spring), 4) for e in (-1, 1)]
         if sill: s.sill(f, u, hw, z0)
         if stone: slab(f.W, s.cream, hole.intersection(rect(u - 9, spring - .1, u + 9, 99)), -.14, -BACK - .02); slab(f.W, s.worn, foil(u, spring + .36 * rise, .34 * hw + .02, 3), -.11, -.16)
