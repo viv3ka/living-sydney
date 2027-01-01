@@ -47,10 +47,13 @@ photograph from the ground agrees to 0.2 m at its far end.
   East               the low glazed way in, between Behan's cloister and the hall: its roof (47.86) from the cloud, its doors, posts and glass from one interior photograph
 Each window has four lights, one of them narrow, second or third from the left: which, window by window, is as the photographs show.
 
-Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the west side of the low way in, hidden behind Behan; the
-east end of the south balcony, taken to be glass like its west; the depth of the slot; the plant behind the screens. Of the workshop only the walls' plan, the
-roof and their pale colour are measured: its roller door and door are a guess. The lamps' strength and warmth are judged by eye; the brick, bench and paving keep their daytime colours when lit, so they are less amber than in the photographs. Colours are read from photographs
-taken at dusk and checked against the aerial, in sun. Left out: brick courses, the stone's joints, stains, the terraces' furniture and plants, signs and the gate.
+Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the last two
+metres of the south front, hidden behind Behan, which the cloud gives as the same plane; the west side of the low way in, hidden behind Behan; the
+east end of the south balcony, taken to be glass like its west; the depth of the slot; the plant behind the screens. The workshop is the college's, not
+Gourlay's; it is drawn here because its footprint (815056) was given to this file. Only its plan, its nearly flat roof and its pale colour are known, so it has no doors. The lamps' strength and warmth are judged by eye; the brick, bench and paving keep their daytime colours when lit, so they are less amber than in the photographs. Colours are read from photographs
+taken at dusk and checked against the aerial, in sun. The render's panels and their tones are
+where photograph 2864 has them. Left out: the stone's joints (hairlines between flush slabs a metre long, in courses of 0.6 m, five to a storey: tried as changes of
+tone, they streaked a front the photographs show as one even plane), brick courses, stains, the terraces' furniture and plants, signs and the gate.
 
 Before it: one outside state only, so there are no past versions. The Board of Works' plan of 1897 (no. 1168) and an aerial of
 1923 show the corner as open ground; later aerials of it are too coarse, or hidden by trees. The woodheap
@@ -104,7 +107,7 @@ def gourlay():
     # what the building's own lamps light after dark: each is pale by day and this colour at night, so a lit face and an unlit one meet only on an arris
     glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
     ceiling, inner, beam, slotted, soffit, room, cellar = glow(.42), glow(.42, (1, .62, .25)), glow(.30), glow(.22, (1, .55, .20)), glow(.20), glow(.80, (1, .72, .40)), glow(.62, (1, .50, .18))
-    warmbrick, lamp = k.p((29, 21, 17), LIT), k.p('#ffe9c4', LIT)
+    warmbrick, lamp = k.p((37, 28, 25), LIT), k.p('#ffe9c4', LIT)
     IN, BACK, SET = .3, -.36, -.14                                # the core's distance behind the wall planes; how deep the skins go into it; where the brick and the window frames stand
 
     # ---- the core: it shows nowhere, for every skin in front of it is whole
@@ -130,6 +133,13 @@ def gourlay():
             Y.relief(frame, rect(0, w0, n, w1).difference(rect(.06, w0 + .06, n - .06, w1 - .06)), -.08, BACK)
         X.relief(brick, wall, 0, BACK)
     def lit_pane(X, u0, u1, w0, w1, d, colour): X.box(colour, u0 - .02, u1 + .02, w0 - .02, w1 + .02, d - .12, d - .08); X.box(glass, u0, u1, w0, w1, d - .03, d)          # clear glass with a lit room close behind
+    def laid(X, face, slabs, paints, back):
+        """A wall of large flush slabs: slabs are (outline, which paint), each cut to the face. They share one plane, so a joint is only a change of tone; the same wall stands just behind, for the hairlines."""
+        rest = face
+        for i, m in enumerate(paints[1:], 1):
+            for q, j in slabs:
+                if j == i: part = q.intersection(face); rest = rest.difference(part); X.relief(m, part, 0, -.05)
+        X.relief(paints[0], rest.buffer(-.002, join_style='mitre'), 0, -.05); X.relief(paints[0], face, -.03, back)
     def downpipe(X, z1, h, t, d): X.box(pipe, -.05, .05, 41.5, z1, .03, .13); X.box(pipe, -h, h, z1, z1 + t, .0, d)
 
     # ---- the north front: stone in one plane from the base to the parapet, three bands of brick and glass, and over each a hood that goes into the wall
@@ -154,9 +164,9 @@ def gourlay():
         for u, q in at: wall = wall.difference(rect(u, 0, u + sum(q) + .08 * (len(q) - 1) + .12, 99))
         X.relief(brick, wall.difference(at_door) if i == 3 else wall, SET, BACK)
         if i: X.box(conc, O[i], R, T[i], T[i] + .21, BACK, 0); face = face.difference(rect(O[i], T[i], R, T[i] + .21))
-    dark = rect(R, 41, E, 60)                                                                                              # the render was cast in panels, and some are darker
-    for u0, u1, z in ((-25.3, -24.05, 49.4), (-22.6, -21.4, 49.4), (-16.6, R, 49.4), (-23.2, -21.2, 46.5), (-14.7, R, 46.5)): dark = dark.union(rect(u0, z - .55, u1, z + .9))
-    X.relief(render, face.difference(dark), 0, BACK); darker = c('#aa8b59'); X.relief(darker, face.intersection(dark), 0, BACK); base(X, U0 + .3, E, [(-19.56, 2.4), (-15.56, 2.5), (-11.4, 1.9)], 42.25, 42.6)
+    tone = [(-31, -26.1, 51.9, 53.0, 1), (-24.75, -24.0, 51.9, 53.08, 1), (-26.1, -24.86, 54.9, 55.7, 1), (-24.86, -23.0, 54.9, 55.7, 3), (-31, -25.35, 48.8, 50.1, 1), (-25.35, -24.0, 48.8, 50.1, 2), (-22.7, -21.35, 48.8, 50.1, 2),
+            (-17.9, -16.6, 48.8, 50.1, 1), (-13.0, R, 48.8, 50.1, 2), (-25.8, -23.2, 45.8, 47.1, 3), (-23.2, -21.25, 45.8, 47.1, 2), (-21.25, -18.3, 45.8, 47.1, 3), (-14.75, R, 45.8, 47.1, 2), (R, E, 41, 60, 1)]                      # the render's panels and their tones, as photograph 2864 has them
+    darker = c('#ad8e5c'); laid(X, face, [(rect(u0, z0, u1, z1), i) for u0, u1, z0, z1, i in tone], (render, darker, c('#a68857'), c('#b79664')), BACK); base(X, U0 + .3, E, [(-19.56, 2.4), (-15.56, 2.5), (-11.4, 1.9)], 42.25, 42.6)
     Y = X.moved(-20.655, turn=90); Y.relief(conc, Polygon([(-.34, 52.02), (1.33, 52.02), (1.33, 53.34), (1.15, 53.34), (1.15, 52.18), (-.34, 52.18)]), 2.295, -2.295)        # the balcony: floor and front one fold of concrete, out of the wall
     for u in (-22.9, -18.44): X.box(glass, u, u + .03, 52.25, 53.24, .12, 1.15); X.box(silver, u - .01, u + .04, 53.24, 53.28, -.2, 1.15); X.box(silver, u - .01, u + .04, 52.18, 53.24, .1, .14)
     downpipe(X.moved(-25.8), 52.0, .41, .27, .32); downpipe(X.moved(-18.27), 55.05, .17, .24, .24); downpipe(X.moved(-9.5), 55.05, .17, .24, .24)
@@ -185,7 +195,7 @@ def gourlay():
     F.block(beam, (-29.1, U0 + .2, SS - .1, NS + .1), OFF + .016, LIP)
     for a in (S + .03, 73.0, 74.7, 76.5):                                                                                  # each column grey to the road and the court, and lit within: two halves, parted corner to corner
         b0, b1, z = W1 + .03, W1 + .33, OFF - .01; F.plan(conc, [(b0, a), (b1, a), (b0, a + .3)], 41, z); F.plan(inner, [(b1, a), (b1, a + .3), (b0, a + .3)], 41, z)
-    F.block(conc, (W1 + .01, W1 + .35, 72.98, 75.02), 41, 42.05)
+    F.block(conc, (W1 + .01, W1 + .35, 72.98, 75.02), 41, 41.68)
     for b, a in ((-28.3, 72.2), (-28.3, 79.2)): k.turned(lamp, b, a, [(.15, 45.58), (.17, 45.62), (.17, 45.7)], 12)         # the two round lamps
     X = F.wall(U0, 0, 'W'); X.relief(inner, rect(-N + .3, BRICK, -S + BACK, 45.95).difference(rect(-76.65, BRICK - 1, -69, 45.6)), 0, -.3); X.box(warmbrick, -N + .3, -S - .3, 41, BRICK, -.3, 0)
     for m, t, z0, z1 in ((inner, stone, BRICK, OFF), (warmbrick, brick, 41, BRICK)): F.plan(m, [(U0, N), (U0 + .3, N - .3), (U0, N - .3)], z0, z1); F.plan(t, [(U0, N), (U0 + .3, N), (U0 + .3, N - .3)], z0, z1)
@@ -245,6 +255,5 @@ def gourlay():
     F.extrude(sheet, up.difference(rect(-7.14, 77.06, -4.86, 79.34)), 56.42, 56.47); F.block(sheet, (-7.14, -4.86, 77.06, 79.34), 55.85, 56.15); F.block(sheet, (-6.6, -3.9, 74.7, 76.9), 55.84, 55.9)
 
     # ---- the Property & Facilities Services workshop, across Gate A's drive
-    shed, door = c('#b4b8b2'), c('#8d928f'); q = (-30.0, -18.15, 89.2, 95.05); F.block(shed, q, 41, 45.1); k.gabled(sheet, q, 45.17, 45.3, 'b', .08); X = F.wall(0, 89.2, 'S'); X.box(door, -28.6, -25.2, 41, 44.5, -.1, .05); X.box(door, -21.2, -20.2, 41, 44.2, -.1, .05)
-    [X.box(silver, -28.6, -25.2, 42.3 + .55 * i, 42.34 + .55 * i, 0, .09) for i in range(4)]; X.box(sheet, -30.05, -18.1, 45.0, 45.15, -.05, .15); F.wall(0, 95.05, 'N').box(sheet, 18.1, 30.05, 45.0, 45.15, -.05, .15)
+    shed, q = c('#b4b8b2'), (-30.0, -18.15, 89.2, 95.05); F.block(shed, q, 41, 45.17); k.gabled(sheet, q, 45.17, 45.3, 'b', .08)
     return k.out('Gourlay')
