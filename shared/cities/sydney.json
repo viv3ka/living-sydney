@@ -84,7 +84,7 @@
   "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
-    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Trees: ",
+    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Buildings’ years, where no date is recorded: ", ["World Settlement Footprint Evolution", "https://geoservice.dlr.de/web/datasets/wsf_evo"], " (© DLR, CC BY 4.0), changed: read at each building. Trees: ",
     ["the City of Sydney's tree inventory", "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees"], " (CC BY 4.0), changed: cleaned and named, with a few heights estimated. In the bush, each tree's likely species, estimated: ",
     ["the State Vegetation Type Map", "https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map"], " and the ",
     ["BioNet Vegetation Classification", "https://www.environment.nsw.gov.au/topics/animals-and-plants/biodiversity/nsw-bionet/about-bionet-vegetation-classification"],

@@ -4,6 +4,7 @@ import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
 import { Focus, type FocusTile } from './focus.ts';
 import { lotsOf } from './lots.ts';
+import { setEra } from './era.ts';
 import { markTall } from './tall.ts';
 import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
@@ -110,7 +111,7 @@ export class City {
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), clear: clearMaterial(), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') };
   /** a building looked at by itself (focus.ts): what casts shadows then, and a bridge kept where the rest go */
-  focus = new Focus(); private sinkD = sinkDepth(false); private sinkFar = sinkDepth(true); private kept: THREE.ShaderMaterial | null = null;
+  focus = new Focus(); /** a near building's shadow then */ readonly sinkD = sinkDepth(false); private sinkFar = sinkDepth(true); private kept: THREE.ShaderMaterial | null = null;
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
   quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
@@ -413,9 +414,17 @@ export class City {
       if (t.unread && !read) { t.lanes = laneLines(t.unread, CITY.drive === 'left'); t.unread = undefined; read = true; } if (t.lanes) see(t.lanes, t.cx, t.cz);
     }
   }
+  /** Whether a building, by its tile and its place there, is up in the year shown (years.ts). */
+  isUp: ((key: string, row: number) => boolean) | null = null;
+  /** Whether a building's box is a landmark's that its stages are drawn in place of (years.ts): its outline would go round its neighbours alone. */
+  staged: ((box: readonly number[]) => boolean) | null = null;
+  /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
+  *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
+  /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
+  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, ...(this.kept ? [this.kept] : [])]; }
   /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
   private spare() {
-    const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true);
+    const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true); if (this.kept) setEra([this.kept], !!this.mats.structure.defines?.ERA);
     const of = (o: THREE.Object3D) => (o as THREE.Mesh).material === this.mats.structure || (!!this.kept && (o as THREE.Mesh).material === this.kept);
     for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2) for (const o of t.objs) if (of(o)) { if (bare && !stays) o.visible = false; (o as THREE.Mesh).material = bare && stays ? this.kept! : this.mats.structure; o.userData.sink = bare && stays ? keptDepth : undefined; }
     if (bare && !stays) this.casters = this.casters.filter((o) => !of(o)); if (!bare) this.kept = null;
@@ -452,8 +461,8 @@ export class City {
       const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
       const take = (k: number, lo: number) => { const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
         bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; };
-      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7)) continue; const lo = this.focus.hides(t, k / 7) ? -1 : enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
-      if (H) for (let k = 0; k < H.length; k += 7) { const lo = this.focus.hides(t, H[k]) ? -1 : enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
+      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7) || this.isUp?.(t.key, k / 7) === false) continue; const lo = this.focus.hides(t, k / 7) ? -1 : enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
+      if (H) for (let k = 0; k < H.length; k += 7) { if (this.isUp?.(t.key, H[k]) === false) continue; const lo = this.focus.hides(t, H[k]) ? -1 : enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
     }
     return best;
   }
@@ -498,7 +507,7 @@ export class City {
   }
   private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
   /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
-  buildingMask(box: readonly number[]): MaskList { return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
+  buildingMask(box: readonly number[]): MaskList { if (this.staged?.(box)) return []; return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
   /** The near building meshes about a box, each to be drawn with what tells one building from another (Engine.probe). */
   buildingProbe(box: readonly number[]): MaskList { return this.buildingsIn(box, false).map((o) => [o, buildingProbe]); }
   /** Whether the ground tile under (x, z) has loaded, and with it the decks drawn there (deck). */
