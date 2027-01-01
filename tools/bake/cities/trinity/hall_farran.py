@@ -11,7 +11,7 @@ under = lambda a: roof(a) - .16
 
 
 NEWER = dict(z0=43.45, h=.1576, lengths=(.4, .6, .8))                                                # the courses of 2025, measured on the north-east corner and on the gable
-OLDER = dict(z0=42.9, h=.24, lengths=(.3, .45, .6))                                                 # and of 1926, off the photograph of the north side before 1954
+OLDER = dict(z0=42.42, h=.24, lengths=(.3, .45, .6))                                                 # and of 1926, off the photograph of the north side before 1954
 def pale(k): return [(k.c('#c8bda3'), .56), (k.c('#cec4aa'), .22), (k.c('#c1b69b'), .15), (k.c('#c9b68c'), .07)]
 def brown(k): return [(k.c(OLD), .5), (k.c('#ab9877'), .22), (k.c('#948061'), .2), (k.c('#a98f62'), .08)]
 
