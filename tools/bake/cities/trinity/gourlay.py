@@ -16,7 +16,9 @@ Its own light, which the photographs were taken at dusk to show, is drawn where 
   stone wall, the brick, the inner halves of the columns and up into the slot; the stair hall is hollow behind clear glass, a white wall with lights on it and
   the dark flight before it; the basement's low lights and the two slits glow; the windows' light lies on the undersides of the hoods and inside the west
   balcony; lamps stand in the porch's ceiling. A lit face and an unlit one meet only on an arris. The stone, render and brick outside carry no floodlight.
-  The pools of light on the ground are left out: the ground is not this model's. The rooms' windows come and go as the app lights any building's.
+  The pool of light on the drive is its own paving, a few
+  centimetres thick, lit between the concrete lines that cross the drive at either end of the overhang. The app's ground is 0.45 m lower here than the survey's, so
+  the paving follows the app's and the outside stair has two steps more than it was built with. The rooms' windows come and go as the app lights any building's.
 Nothing small stands between these planes that is not in a photograph: every step of under 0.16 m was listed by measuring the finished model, and accounted for or removed.
 
 Sources, and what each gave
@@ -47,8 +49,8 @@ Each window has four lights, one of them narrow, second or third from the left: 
 
 Estimated: the east wall and the stair tower's lower walls, which no photograph shows, drawn blank; the west side of the low way in, hidden behind Behan; the
 east end of the south balcony, taken to be glass like its west; the depth of the slot; the plant behind the screens. Of the workshop only the walls' plan, the
-roof and their pale colour are measured: its roller door and door are a guess. The lamps' strength and warmth are judged by eye. Colours are read from photographs
-taken at dusk and checked against the aerial, in sun. Left out: brick courses, the stone's joints, stains, the terraces' furniture and plants, signs, kerbs and the gate.
+roof and their pale colour are measured: its roller door and door are a guess. The lamps' strength and warmth are judged by eye; the brick, bench and paving keep their daytime colours when lit, so they are less amber than in the photographs. Colours are read from photographs
+taken at dusk and checked against the aerial, in sun. Left out: brick courses, the stone's joints, stains, the terraces' furniture and plants, signs and the gate.
 
 Before it: one outside state only, so there are no past versions. The Board of Works' plan of 1897 (no. 1168) and an aerial of
 1923 show the corner as open ground; later aerials of it are too coarse, or hidden by trees. The woodheap
@@ -58,6 +60,8 @@ shed runs out of the picture and which wall it is cannot be proved, so it is not
 from shapely.geometry import Polygon, box as rect
 from cities.painted import LIT, CLEAR, WASH
 from cities.trinity.kit import Kit
+from cities.sydney_landmarks import Mesh, wind_outward
+import numpy as np
 
 TOP, PLOT, MOST = 56.5, (-32.4, -3.7, 65.05, 95.5), 15000          # highest point, m AHD; the ground it keeps to, (b0, b1, a0, a1); and the most triangles it may have
 
@@ -69,6 +73,28 @@ SILL = (44.06, 47.06, 50.05, 53.08)                                # the windows
 WIDE, NARROW = (.72, .82, .45, .72), (.72, .45, .82, .72)         # a window's four lights from left to right, with the narrow one third, or second
 
 
+def lit_face(k, out, lit, q, z0, z1, side, t):
+    """A box whose one face is another paint, right up to its arrises: the two are mitred inside, so nothing stands out and no edge shows a line."""
+    b0, b1, a0, a1 = q; lo, hi = np.array([b0, a0, z0], 'f8'), np.array([b1, a1, z1], 'f8'); i, up = {'down': (2, 0), 'N': (1, 1), 'S': (1, 0), 'E': (0, 1), 'W': (0, 0)}[side]; u, v = [j for j in range(3) if j != i]
+    def ring(d, e): x = np.zeros((4, 3)); x[:, i] = d; x[:, u] = [lo[u] + e, hi[u] - e, hi[u] - e, lo[u] + e]; x[:, v] = [lo[v] + e, lo[v] + e, hi[v] - e, hi[v] - e]; return x
+    face, back = (hi[i], lo[i]) if up else (lo[i], hi[i]); deep = face - t if up else face + t; A, B, C = ring(face, 0), ring(deep, t), ring(back, 0)
+    quads = lambda m, n: [(m + j, m + (j + 1) % 4, n + (j + 1) % 4) for j in range(4)] + [(m + j, n + (j + 1) % 4, n + j) for j in range(4)]; cap = lambda m: [(m, m + 1, m + 2), (m, m + 2, m + 3)]
+    for m, rings, f in ((lit, (A, B), cap(0) + quads(0, 4) + cap(4)), (out, (A, B, C), quads(0, 4) + cap(4) + quads(0, 8) + cap(8))): p = np.vstack(rings); V = np.array([k.P(*x) for x in p]); m.add(V, wind_outward(V, np.array(f)))
+
+
+def under(k, lit, q, z0, t, edges, hole):
+    """The underside of a block of several materials: lit from arris to arris, each side's own material brought down to the corner over it, mitred. hole: where a ceiling is set up inside the frame so made."""
+    b0, b1, a0, a1 = q; c, d = [(b0, a0), (b1, a0), (b1, a1), (b0, a1)], [(b0 + t, a0 + t), (b1 - t, a0 + t), (b1 - t, a1 - t), (b0 + t, a1 - t)]; h0, h1, g0, g1 = hole; h = [(h0, g0), (h1, g0), (h1, g1), (h0, g1)]
+    V = np.array([k.P(*x, z) for ring, z in ((c, z0), (h, z0), (d, z0 + t), (h, z0 + t)) for x in ring]); f = []
+    for i in range(4):
+        j = (i + 1) % 4
+        for m, n in ((0, 4), (8, 0), (12, 8), (4, 12)): f += [(m + i, m + j, n + j), (m + i, n + j, n + i)]
+    lit.add(V, wind_outward(V, np.array(f)))
+    for side, m in edges.items():
+        i = 'SENW'.index(side); j = (i + 1) % 4; V = np.array([k.P(*x) for x in ((*c[i], z0), (*c[j], z0), (*c[j], z0 + t), (*c[i], z0 + t), (*d[j], z0 + t), (*d[i], z0 + t))])
+        m.add(V, wind_outward(V, np.array([(0, 1, 2), (0, 2, 3), (3, 2, 4), (3, 4, 5), (0, 5, 4), (0, 4, 1), (1, 4, 2), (0, 3, 5)])))
+
+
 def gourlay():
     k = Kit(); F = k.F; c = k.c
     stone, render, conc = c('#cbbfa3'), c('#b2925f'), c('#c3bba7')
@@ -76,9 +102,9 @@ def gourlay():
     pipe, screen, slot, silver, glass = c('#55575b'), c('#4d555e'), c('#8a949c'), c('#b9bbb6'), k.p('#b9cdd0', CLEAR)
     blue = c('#8ea0a6')
     # what the building's own lamps light after dark: each is pale by day and this colour at night, so a lit face and an unlit one meet only on an arris
-    glow = lambda v, hue=(1, .72, .38): k.p(tuple(round(255 * v * h) for h in hue), WASH)
-    ceiling, inner, beam, slotted, soffit, room, cellar = glow(.50), glow(.46, (1, .76, .42)), glow(.34, (1, .66, .32)), glow(.24, (1, .62, .28)), glow(.20, (1, .66, .32)), glow(.72, (1, .84, .58)), glow(.62, (1, .62, .30))
-    warmbrick, lamp = k.p((47, 35, 31), LIT), k.p('#ffe9c4', LIT)
+    glow = lambda v, hue=(1, .60, .24): k.p(tuple(round(255 * v * h) for h in hue), WASH)
+    ceiling, inner, beam, slotted, soffit, room, cellar = glow(.42), glow(.42, (1, .62, .25)), glow(.30), glow(.22, (1, .55, .20)), glow(.20), glow(.80, (1, .72, .40)), glow(.62, (1, .50, .18))
+    warmbrick, lamp = k.p((47, 35, 33), LIT), k.p('#ffe9c4', LIT)
     IN, BACK, SET = .3, -.36, -.14                                # the core's distance behind the wall planes; how deep the skins go into it; where the brick and the window frames stand
 
     # ---- the core: it shows nowhere, for every skin in front of it is whole
@@ -107,20 +133,20 @@ def gourlay():
     def downpipe(X, z1, h, t, d): X.box(pipe, -.05, .05, 41.5, z1, .03, .13); X.box(pipe, -h, h, z1, z1 + t, .0, d)
 
     # ---- the north front: stone in one plane from the base to the parapet, three bands of brick and glass, and over each a hood that goes into the wall
-    X = F.wall(0, N, 'N'); e, w = 7.3, -W0; T = (45.7, 48.66, 51.62)
-    face = Polygon([(e, BRICK), (-U0 - .3, BRICK), (-U0 - .3, OFF), (w - .3, OFF), (w - .3, 53.0), (e, 53.0)])
+    LIP = OFF + .12; X = F.wall(0, N, 'N'); e, w = 7.3, -W0; T = (45.7, 48.66, 51.62)
+    face = Polygon([(e, BRICK), (-U0 - .3, BRICK), (-U0 - .3, LIP), (w - .3, LIP), (w - .3, 53.0), (e, 53.0)])
     for i, row in enumerate(((WIDE, NARROW, NARROW, WIDE), (NARROW, WIDE, NARROW, WIDE, NARROW), (WIDE, NARROW, WIDE, WIDE, NARROW))):
         at = [(26.63 - 4.57 * (j + (i == 0)), q) for j, q in enumerate(row)]; u0, u1 = at[-1][0], at[0][0] + 3.07
-        face = face.difference(rect(u0, SILL[i], u1, T[i] + .14)); bays(X, u0, u1, SILL[i], T[i], at); X.box(conc, u0, u1, T[i], T[i] + .14, BACK, .45); X.box(soffit, u0 + .016, u1 - .016, T[i] - .016, T[i] + .02, SET, .434)
+        face = face.difference(rect(u0, SILL[i], u1, T[i] + .14)); bays(X, u0, u1, SILL[i], T[i], at); lit_face(k, conc, soffit, (-u1, -u0, N + SET, N + .45), T[i], T[i] + .14, 'down', .05); X.box(conc, u0, u1, T[i], T[i] + .14, BACK, SET)
     X.relief(stone, face, 0, BACK); base(X, e, -U0 - .3, [(21.73, 3.14), (17.07, 3.0), (13.0, 2.53), (9.47, 1.86)], 42.36, 42.72)
-    F.plan(stone, [(W0, N), (W0 + .3, N), (W0 + .3, N - .3)], OFF, 53.0)                                                    # the stone and the concrete of the west end meet on the corner itself
+    F.plan(stone, [(W0, N), (W0 + .3, N), (W0 + .3, N - .3)], LIP, 53.0)                                                    # the stone and the concrete of the west end meet on the corner itself
     for u in (16.72, 25.87): X.box(pipe, u - .05, u + .05, 41.5, T[2], .31, .41); X.box(silver, u - .45, u + .45, T[2] + .14, T[2] + .2, .33, .41)
     X = F.wall(-7.3, 0, 'E'); X.relief(stone, Polygon([(79.4, BRICK), (N + BACK, BRICK), (N + BACK, 53.0), (80.65, 53.0), (80.35, 53.5), (79.4, 53.5)]), 0, -.3); X.box(brick, 79.4, N + BACK, 41, BRICK, -.3, 0)
 
     # ---- the south front: brown render and smooth concrete in one plane, the concrete a frame: the west slab's edge, the band under the first floor, the coping
     X = F.wall(0, S, 'S'); R = -9.74; T = (45.69, 48.67, 51.68, 54.76); O = (-22.2, -29.66, -29.66, -24.86); P = (-29.66, -22.2, -17.53, -12.86)
     face = Polygon([(U0, BRICK), (E, BRICK), (E, 55.62), (-26.1, 55.62), (-26.1, 52.98), (W1 + .14, 52.98), (W1 + .14, OFF), (U0, OFF)]).difference(rect(U0 - 1, 41, -23.2, 45.9)).difference(rect(-31, OFF, R, 45.91))
-    X.box(conc, W1 + .14, R, OFF, 45.91, BACK, 0); X.box(conc, W1 + .14, -26.1, 52.98, 53.14, BACK, 0); X.box(sheet, -26.1, E, 55.62, 55.68, BACK, 0)
+    X.box(conc, U0, R, OFF, 45.91, BACK, 0); X.box(conc, W1 + .14, U0, LIP, 45.91, BACK, 0); X.box(conc, W1 + .14, -26.1, 52.98, 53.14, BACK, 0); X.box(sheet, -26.1, E, 55.62, 55.68, BACK, 0)
     for i, row in enumerate(((None, WIDE, WIDE, NARROW), (NARROW, WIDE, NARROW, WIDE), (WIDE, NARROW, WIDE, NARROW), (None, (1.45, 1.45), NARROW, WIDE))):
         at = [(u, q) for u, q in zip(P, row) if q and not (i == 3 and u == P[1])] + ([(-24.86, (.74,))] if i else []); wall = rect(O[i], SILL[i], R, T[i])
         if i == 3: face = face.difference(rect(P[1], 52.18, P[1] + 3.1, 53.3)); window(k.at(X, P[1]), 52.18, T[3], row[1]); at_door = rect(P[1], 52, P[1] + 3.1, 60)
@@ -138,36 +164,41 @@ def gourlay():
     X.relief(silver, rect(-25.78, BRICK, -23.2, OFF).difference(rect(-25.7, BRICK + .07, -23.28, OFF - .06)), 0, -.3)
     for u in (-24.84, -24.02): X.box(silver, u - .04, u + .04, BRICK + .03, OFF - .03, BACK, -.02)
     X.box(silver, -25.74, -23.24, 45.17, 45.25, BACK, -.02); X.relief(frame, rect(-23.98, BRICK + .07, -23.28, 45.17).difference(rect(-23.88, BRICK + .17, -23.38, 45.07)), -.06, BACK)
-    X.relief(conc, Polygon([(-25.28, 42.87), (-23.15, 42.87), (-21.62, 41.8), (-21.62, 41.3), (-20.9, 41.3), (-20.9, 42.8), (-23.0, 44.12), (-24.6, 44.07), (-24.6, 43.06), (-25.28, 43.06)]), 1.33, 1.16)   # the steps' wall, one plate with the landing's edge
-    X.relief(conc, Polygon([(-25.28, 42.87), (-25.28, 43.06), (-23.05, 43.06)] + [q for i in range(8) for q in ((-23.05 + .27 * i, 43.06 - .164 * (i + 1)), (-23.05 + .27 * (i + 1), 43.06 - .164 * (i + 1)))] + [(-20.89, 41.3), (-21.62, 41.3), (-21.62, 41.8), (-23.15, 42.87)]), 1.17, -.1)
+    X.relief(conc, Polygon([(-25.28, 42.87), (-23.15, 42.87), (-21.02, 41.38), (-21.02, 41.0), (-20.3, 41.0), (-20.3, 42.42), (-23.0, 44.12), (-24.6, 44.07), (-24.6, 43.06), (-25.28, 43.06)]), 1.33, 1.16)   # the steps' wall, one plate with the landing's edge
+    X.relief(conc, Polygon([(-25.28, 42.87), (-25.28, 43.06), (-23.05, 43.06)] + [q for i in range(10) for q in ((-23.05 + .27 * i, 43.06 - .164 * (i + 1)), (-23.05 + .27 * (i + 1), 43.06 - .164 * (i + 1)))] + [(-20.35, 41.0), (-21.02, 41.0), (-21.02, 41.38), (-23.15, 42.87)]), 1.17, -.1)
     X.box(silver, -25.26, -24.6, 43.95, 44.0, 1.22, 1.27); X.box(silver, -25.26, -25.21, 43.95, 44.0, -.05, 1.25); [X.box(silver, -25.25, -25.22, 43.0, 43.97, d, d + .03) for d in (.1, .65, 1.23)]
 
     # ---- the two west ends: slabs of smooth concrete with a slot between them, and the north one's balcony, a single folded plate through the wall
-    X = F.wall(W0, 0, 'W'); X.relief(conc, rect(-N + .3, OFF, -NS - .3, 53.0).difference(rect(-79.82, 49.03, -78.34, 51.61)), 0, -.3); F.plan(conc, [(W0, N), (W0 + .3, N - .3), (W0, N - .3)], OFF, 53.0); F.plan(conc, [(W0, NS), (W0, NS + .3), (W0 + .3, NS + .3)], OFF, 53.0)
-    X.relief(conc, Polygon([(-79.82, 48.87), (-78.18, 48.87), (-78.18, 51.77), (-79.82, 51.77), (-79.82, 51.61), (-78.34, 51.61), (-78.34, 49.03), (-79.82, 49.03)]), .9, -.28)
-    box = glow(.15, (1, .66, .32)); X.box(box, -79.8, -78.34, 51.594, 51.63, -.1, .884); X.box(box, -78.356, -78.3, 49.03, 51.6, -.1, .884)   # its room lights the inside of it
+    X = F.wall(W0, 0, 'W'); X.relief(conc, rect(-N + .3, LIP, -NS - .3, 53.0).difference(rect(-79.82, 48.87, -78.18, 51.77)), 0, -.3); F.plan(conc, [(W0, N), (W0 + .3, N - .3), (W0, N - .3)], LIP, 53.0); F.plan(conc, [(W0, NS), (W0, NS + .3), (W0 + .3, NS + .3)], LIP, 53.0)
+    q = (W0 - .9, W0 + .28); F.block(conc, (*q, 78.18, 79.82), 48.87, 49.03); lit_face(k, conc, glow(.16), (*q, 78.18, 79.82), 51.61, 51.77, 'down', .05); lit_face(k, conc, glow(.16), (*q, 78.18, 78.34), 49.03, 51.61, 'N', .05)     # one fold of concrete through the wall, its inside lit by the room
     X.box(k.gl, -79.79, -78.37, 49.06, 51.58, -.45, -.25); X.box(silver, -79.14, -79.06, 49.03, 51.61, -.4, -.18); X.relief(frame, rect(-79.06, 49.03, -78.34, 51.61).difference(rect(-78.95, 49.14, -78.45, 51.5)), -.18, -.4)
     X.box(glass, -79.74, -78.36, 49.1, 50.12, .82, .85); X.box(glass, -79.77, -79.74, 49.1, 50.1, .02, .8); X.box(silver, -79.79, -79.73, 50.1, 50.15, -.1, .84)
-    X = F.wall(W1, 0, 'W'); face = rect(-SS + .14, OFF, -S, 53.14)
+    X = F.wall(W1, 0, 'W'); face = rect(-SS + .14, LIP, -S, 53.14)
     for i in (1, 2): face = face.difference(rect(-73.15, SILL[i], -72.85, SILL[i] + 1.5)); lit_pane(X, -73.14, -72.86, SILL[i] + .01, SILL[i] + 1.49, -.1, room)
-    X.relief(conc, face, 0, -.14); F.plan(conc, [(W1, SS), (W1 + .14, SS - .14), (W1, SS - .14)], OFF, 53.14)
-    F.plan(slotted, [(W1, SS), (-28.85, SS), (-28.85, SS - .25), (W1 + .14, SS - .25), (W1 + .14, SS - .14)], OFF, 53.14)  # the slot's three faces take the light of the lamps below
-    F.plan(slotted, [(W0, NS), (W0 + .3, NS + .3), (-28.85, NS + .3), (-28.85, NS)], OFF, 53.0); F.block(slotted, (-29.1, -28.84, SS, NS), OFF, 52.28)
+    X.relief(conc, face, 0, -.14); F.plan(conc, [(W1, SS), (W1 + .14, SS - .14), (W1, SS - .14)], LIP, 53.14)
+    F.plan(slotted, [(W1, SS), (-28.85, SS), (-28.85, SS - .25), (W1 + .14, SS - .25), (W1 + .14, SS - .14)], LIP, 53.14)  # the slot's three faces take the light of the lamps below
+    F.plan(slotted, [(W0, NS), (W0 + .3, NS + .3), (-28.85, NS + .3), (-28.85, NS)], LIP, 53.0); F.block(slotted, (-29.1, -28.84, SS, NS), OFF + .01, 52.28)
     F.block(conc, (W1 + .14, W1 + .36, S - BACK, SS - .25), 52.1, 53.14); X = F.wall(-29.1, 0, 'W'); X.box(glass, -NS, -SS, 52.28, 53.3, -.1, -.07)
     # ---- under them: edge beams, a pale ceiling set up between them, four columns close to the corners, and the stair's long window
-    for q, h in (((W0, U0, NS, N), ((W0 + .6, U0, NS + .4, N - .45),)), ((W1, U0, S, SS), ((W1 + .45, U0, S + .36, SS - .4),)), ((-29.08, U0, SS + .02, NS - .02), ((-28.85, U0, SS - .1, NS + .1),))):
-        e = .016 if q[0] < -29.5 else 0; F.extrude(beam, rect(q[0] + e, q[2] + e, q[1] + .1, q[3] - e).difference(rect(h[0][0], h[0][2], h[0][1] + .2, h[0][3])), OFF - .016, 46.0)       # the edge beams' undersides
-        F.extrude(ceiling, rect(h[0][0] - .02, h[0][2] - .02, h[0][1] + .1, h[0][3] + .02), 45.74, 46.0)
+    for q, h, e in (((W0, U0 + .2, NS, N), (W0 + .6, U0 + .1, NS + .4, N - .45), dict(N=stone, W=conc, S=slotted)), ((W1, U0 + .2, S, SS), (W1 + .45, U0 + .1, S + .36, SS - .4), dict(S=conc, W=conc, N=slotted))):
+        under(k, beam, q, OFF, .12, e, h); F.block(ceiling, h, OFF + .07, LIP + .05, .02)
+    F.block(beam, (-29.1, U0 + .2, SS - .1, NS + .1), OFF + .016, LIP)
     for a in (S + .03, 73.0, 74.7, 76.5):                                                                                  # each column grey to the road and the court, and lit within: two halves, parted corner to corner
         b0, b1, z = W1 + .03, W1 + .33, OFF - .01; F.plan(conc, [(b0, a), (b1, a), (b0, a + .3)], 41, z); F.plan(inner, [(b1, a), (b1, a + .3), (b0, a + .3)], 41, z)
     F.block(conc, (W1 + .01, W1 + .35, 72.98, 75.02), 41, 42.05)
-    for b, a in ((-28.3, 72.2), (-28.3, 79.2)): k.turned(lamp, b, a, [(.15, 45.68), (.17, 45.72), (.17, 45.76)], 12)         # the two round lamps
+    for b, a in ((-28.3, 72.2), (-28.3, 79.2)): k.turned(lamp, b, a, [(.15, 45.58), (.17, 45.62), (.17, 45.7)], 12)         # the two round lamps
     X = F.wall(U0, 0, 'W'); X.relief(inner, rect(-N + .3, BRICK, -S + BACK, 45.95).difference(rect(-76.65, BRICK - 1, -69, 45.6)), 0, -.3); X.box(warmbrick, -N + .3, -S - .3, 41, BRICK, -.3, 0)
     for m, t, z0, z1 in ((inner, stone, BRICK, OFF), (warmbrick, brick, 41, BRICK)): F.plan(m, [(U0, N), (U0 + .3, N - .3), (U0, N - .3)], z0, z1); F.plan(t, [(U0, N), (U0 + .3, N), (U0 + .3, N - .3)], z0, z1)
     F.plan(warmbrick, [(U0, S), (U0, S + .3), (U0 + .3, S + .3)], 41, BRICK); F.plan(brick, [(U0, S), (U0 + .3, S + .3), (U0 + .3, S)], 41, BRICK)
     X.box(silver, -76.65, -70.04, BRICK, BRICK + .06, BACK, .05); X.box(glass, -76.62, -70.06, BRICK + .05, 45.58, -.13, -.1); X.box(blue, -70.04, -S + BACK, BRICK, 45.6, BACK, 0)
     k.row(X, [-76.61, -75.5, -74.25, -73.45, -72.6, -71.7, -70.9, -70.08], lambda Y: Y.box(silver, -.04, .04, BRICK + .05, 45.6, -.15, .04))
     X.box(k.p((104, 42, 19), LIT), -81.2, -70.15, 42.1, 42.22, -.05, .36)                                                   # the bench
+    def paving(m, ring, rise):
+        """A slab on the ground, which falls south and west here."""
+        t = Mesh(); F.extrude(t, Polygon(ring), 0, 1); v, f = t.arrays(); d = v - F.O; top = v[:, 2] > .5; v[:, 2] = np.where(top, 41.20 + .02 * (d @ F.B + 30) + .0085 * (d @ F.A - 70) + rise, 40.9); m.add(v, f)
+    paving(k.p((60, 54, 46), LIT), [(-30.0, 68.5), (-27.2, 68.5), (-27.2, 82.3), (-30.0, 80.9)], .05)                         # the drive, between the concrete lines across its ends; the path beside it; the columns' island
+    paving(k.p((112, 102, 84), LIT), [(U0 - .02, S), (U0 - .02, 82.9), (-26.6, 82.7), (-27.2, 82.3), (-27.2, 69.2), (-27.0, 68.5), (-26.5, S - 1.6), (U0 - .02, S - 1.7)], .16); paving(conc, [(U0, S - 1.7), (-20.0, S - 1.7), (-20.0, S), (U0, S)], .16)
+    paving(k.p((74, 67, 55), LIT), [(-30.0, 69.0), (-30.0, 78.6), (-30.3, 79.2), (-31.2, 79.3), (-31.2, 69.0)], .16)
     # ---- the stair hall, seen through its glass and lit: a white wall with two lights on it, and the dark flight climbing south beside the window
     F.block(k.dark, (U0 + .3, -22.95, S + .2, 76.8), 42.9, 43.08); F.block(room, (-23.1, -22.93, S + .3, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, 76.6, 76.8), 43.05, 45.95); F.block(room, (U0 + .3, -23.05, S + .36, 76.65), 45.9, 46.0)
     Y = F.wall(-24.55, 0, 'W'); Y.relief(k.dark, Polygon([(-75.6, 43.06), (-75.2, 43.06), (-70.9, 45.55), (-70.9, 45.9), (-71.0, 45.9)]), 1.15, 0); Y.relief(silver, Polygon([(-75.5, 44.0), (-75.5, 43.95), (-72.3, 45.85), (-72.4, 45.85)]), 1.16, 1.11)
