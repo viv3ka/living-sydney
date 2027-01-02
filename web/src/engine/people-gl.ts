@@ -17,15 +17,52 @@ function pal(name: string, args: string, cuts: number[], cols: string[], past?: 
 }
 /** What people wear and look like, by a hash: shared with those who sit (seats.ts). */
 export const CLOTHES = /* glsl */ `
+#ifdef DARK
+${'' /* a city that dresses dark and covers up (Melbourne: docs/melbourne/clothes.md): black, charcoal and navy on most, then grey and
+      white, denim, olive, wine, camel, forest and rust, and the same work shirts. Dark first, for the children pass over it. No
+      black is quite black, or a figure would lose its shape. */}
+${pal('cloth', 'float h', [.2, .34, .45, .55, .62, .7, .77, .81, .85, .88, .91, .94, .96, .98], ['vec3(.022,.022,.026)', 'vec3(.04,.04,.046)', 'vec3(.09,.092,.1)', 'vec3(.035,.05,.095)', 'vec3(.24,.24,.25)', 'vec3(.58,.57,.54)', 'vec3(.13,.2,.31)', 'vec3(.1,.11,.06)', 'vec3(.17,.03,.045)', 'vec3(.4,.27,.14)', 'vec3(.045,.11,.085)', 'vec3(.38,.13,.05)', 'vec3(.36,.5,.55)', 'vec3(.75,.24,.03)', 'vec3(.62,.7,.08)'])}
+${pal('legs', 'float h, vec3 sk', [.38, .56, .68, .8, .87, .92, .96], ['vec3(.024,.024,.028)', 'vec3(.045,.06,.1)', 'vec3(.085,.087,.095)', 'vec3(.12,.18,.3)', 'vec3(.1,.11,.06)', 'vec3(.34,.28,.19)', 'vec3(.5,.48,.43)', 'vec3(.16,.04,.05)'])}
+${'' /* half in skirts, as many long as short, and opaque tights under half of the short; of the other half, and of riders, four in
+      trousers to one in shorts (Viveka, 2 January 2027). Three skirts in ten are a dress, the top's colour. */}
+float wear(float h){ float w=fract(h*16.); return w<.4?0.:w<.5?1.:w<.625?3.:w<.75?2.:4.; }
+bool oneDress(float w, float h){ return w>1.5&&fract(h*57.)<.3; }
+const float RIDE_SHORTS=.2;
+${'' /* who wears a hat on foot */}
+bool hatted(float h, bool child){ return fract(h*29.3)<(child?.55:.12); }
+${'' /* a child is dressed from the list past its blacks */}
+float picked(float h, bool child){ return child?.45+.55*h:h; }
+${'' /* of a sleeve from 0 to 1: up to x short, up to y none at all, the rest long */}
+${'' /* caps, the dark ones first */}
+${pal('capCol', 'float h', [.4, .64, .8, .9, .95], ['vec3(.03,.03,.034)', 'vec3(.045,.06,.13)', 'vec3(.06,.075,.05)', 'vec3(.56,.55,.52)', 'vec3(.45,.38,.27)', 'vec3(.36,.46,.55)'])}
+${'' /* of brimmed hats, how many are straw; of shoes, how many white (Viveka, 2 January 2027, as the caps) */}
+const float STRAW=.2, WHITE_SHOES=.2;
+const vec2 SLEEVE=vec2(.44,.5), SLEEVE_R=vec2(.5,.54);
+#else
 ${'' /* clothes for a warm, bright city: whites, pale blues and sand before the dark, a few colours, and the orange and yellow
       of work shirts made to be seen */}
 ${pal('cloth', 'float h', [.2, .3, .39, .48, .55, .62, .68, .73, .78, .83, .87, .91, .94, .97], ['vec3(.62,.62,.6)', 'vec3(.38,.5,.64)', 'vec3(.4,.4,.41)', 'vec3(.05,.07,.14)', 'vec3(.025,.027,.033)', 'vec3(.5,.42,.3)', 'vec3(.1,.1,.11)', 'vec3(.58,.38,.4)', 'vec3(.36,.55,.46)', 'vec3(.62,.52,.2)', 'vec3(.5,.08,.06)', 'vec3(.12,.3,.36)', 'vec3(.75,.24,.03)', 'vec3(.62,.7,.08)', 'vec3(.22,.16,.32)'])}
 ${pal('legs', 'float h, vec3 sk', [.2, .38, .52, .66, .78, .87, .94], ['vec3(.05,.07,.13)', 'vec3(.42,.36,.26)', 'vec3(.03,.032,.038)', 'vec3(.12,.18,.3)', 'vec3(.2,.2,.21)', 'vec3(.13,.14,.08)', 'vec3(.55,.55,.53)', 'vec3(.3,.1,.1)'])}
-${'' /* what is worn below the waist: 1 shorts, 2 a dress, 0 trousers. Riders mostly ride in shorts. */}
-float wearLegs(float h, bool rider){ float w=fract(h*9.7); return w<(rider?.75:.6)?1.:(!rider&&w<.73)?2.:0.; }
-${'' /* who wears a brimmed hat on foot, and its colour: straw, white, navy, khaki */}
+${'' /* of 27 in trousers and 60 in shorts before there were skirts, a fifth of the first now in long skirts and half of the second in
+      short, a fifth of those over opaque tights (Viveka, 2 January 2027); 13 in a short dress. Riders mostly ride in shorts. */}
+float wear(float h){ float w=fract(h*16.); return w<.216?0.:w<.27?4.:w<.57?1.:w<.63?3.:w<.87?2.:5.; }
+bool oneDress(float w, float h){ return w>4.5; }
+const float RIDE_SHORTS=.75;
+${'' /* who wears a hat on foot */}
 bool hatted(float h, bool child){ return fract(h*29.3)<(child?.55:.2); }
-${pal('hatCol', 'float h', [.38, .62, .82], ['vec3(.55,.45,.27)', 'vec3(.6,.6,.58)', 'vec3(.05,.07,.15)', 'vec3(.33,.32,.2)'])}
+float picked(float h, bool child){ return h; }
+${'' /* caps, the dark ones first */}
+${pal('capCol', 'float h', [.28, .5, .6, .8, .92], ['vec3(.03,.03,.034)', 'vec3(.045,.06,.13)', 'vec3(.06,.075,.05)', 'vec3(.56,.55,.52)', 'vec3(.45,.38,.27)', 'vec3(.36,.46,.55)'])}
+const float STRAW=.8, WHITE_SHOES=.6;
+const vec2 SLEEVE=vec2(.62,.82), SLEEVE_R=vec2(.7,.8);
+#endif
+${'' /* what is worn below the waist: 0 trousers, 1 shorts, 2 a short skirt, 3 one over opaque tights, 4 a long skirt, 5 a short dress.
+      Runners and riders wear no skirts. */}
+float wearLegs(float h, bool rider, bool runner){ if(rider) return fract(h*16.)<RIDE_SHORTS?1.:0.; float w=wear(h); return runner&&w>1.5?(w>3.5&&w<4.5?0.:1.):w; }
+const vec3 TIGHTS=vec3(.024,.024,.028);
+${'' /* a hat's colour: half of them are caps, and the rest brimmed, of straw or black felt */}
+bool capped(float h2){ return fract(h2*43.)<.5; }
+vec3 hatCol(float h1, float h2){ float h=fract(h1*71.); return capped(h2)?capCol(h):h<STRAW?vec3(.55,.45,.27):vec3(.03,.03,.034); }
 ${'' /* FIG_F works the same skin out again from the same number: keep the two alike */}
 vec3 skin(float h){ return mix(vec3(.09,.05,.035),vec3(.52,.36,.28),h); }
 ${pal('hair', 'float h, vec3 sk', [.5, .75, .86, .94], ['vec3(.018,.014,.012)', 'vec3(.07,.045,.03)', 'vec3(.32,.24,.13)', 'vec3(.2,.2,.2)'], 'sk')}
@@ -113,10 +150,10 @@ void main(){
   vAl=clamp(m*fH*fH/(Hd*Hd),0.,1.)*clamp(w*Hd/fH/Wd,0.,1.)*smoothstep(uFar,uFar*.8,d)*fFade;
   float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u); vec3 sk=skin(h3);
   ${'' /* as the figure is dressed (FIG_BODY): bare legs below shorts or a dress, a hat or a helmet */}
-  bool rd=fKind>1.5, kid=fKind<.5&&fVar>.5; float lw=wearLegs(h2,rd); vC1=legs(h2,sk);
+  bool rd=fKind>1.5, kid=fKind<.5&&fVar>.5; float lw=wearLegs(h2,rd,fKind>.5); vC1=legs(h2,sk);
   if(rd){ vC0=cloth(fract(h1*3.7)); vC2=fVar>.5&&fract(h2*3.3)>=.7?hair(h2,sk):helmet(h2); }
-  else { vC0=cloth(h1); vC2=hatted(h3,kid)?mix(sk,hatCol(fract(h3*7.7)),.65):mix(sk,hair(fract(h2*5.3)*(kid?.86:1.),sk),.6); }
-  vC1=lw>1.5?mix(vC0,sk,.55):lw>.5?mix(vC1,sk,.5):vC1;
+  else { vC0=cloth(picked(h1,kid)); vC2=hatted(h3,kid)?mix(sk,hatCol(h1,h2),.65):mix(sk,hair(fract(h2*5.3)*(kid?.86:1.),sk),.6); }
+  if(oneDress(lw,h2)) vC1=vC0; if(lw>.5&&(lw<3.5||lw>4.5)) vC1=mix(vC1,lw>2.5&&lw<3.5?TIGHTS:sk,lw>1.5?.7:.5);
   vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc); vSide=dot(fD,vRt); vVar=fVar; vHalf=.5*Wd*fH/Hd;
   vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
   vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -199,11 +236,11 @@ void main(){
   if(fOff||distance(wp,uNearEye)>=uNear.x-uNear.y*hk(fKm,fS,5u)){ gl_Position=vec4(0.,0.,2.,1.); return; }
   int part=int(fig.x+.5); float t=fig.y; vec2 o=fig.zw; vec3 a=vec3(0.), b=vec3(0.,.01,0.), m=vec3(0.); vec2 hw=vec2(0.); float code=0., cut=2.; vO=vec2(t,0.);
   ${'' /* where in the stride a person is comes from the numbers that dress them, to spare a hash at every vertex */}
-  float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u), ph=fract(h1*61.7+h2*37.3); vec3 sk=skin(h3), top=cloth(rider?fract(h1*3.7):h1), bot=legs(h2,sk);
+  float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u), ph=fract(h1*61.7+h2*37.3); vec3 sk=skin(h3), top=cloth(rider?fract(h1*3.7):picked(h1,fKind<.5&&fVar>.5)), bot=legs(h2,sk);
   bool child=!rider&&fKind<.5&&fVar>.5, runner=fKind>.5&&!rider, scoot=rider&&fVar>.5, bend=false, across=false, disc=false; float s=rider?1.:fH/1.72;
   vec3 col=top, q; float lean=0., piv=0., tw=0., shoe=0., ball=0.;
   ${'' /* each person's build, from their own numbers: girth, and what they wear below the waist (wearLegs) */}
-  float gir=.86+.4*fract(h3*13.3), lw=wearLegs(h2,rider), sleeve=fract(h1*5.9);
+  float gir=.86+.4*fract(h3*13.3), lw=wearLegs(h2,rider,runner), sleeve=fract(h1*5.9);
   ${'' /* each program holds its own figure's code only: the walkers' has no bicycle in it */}
 #ifndef RIDER
   {
@@ -214,8 +251,8 @@ void main(){
     if(child){ shW=.15; hipW=.14; gir=1.12; }
     ${'' /* the stride's length a little each person's own, and shorter with the leg; a runner's long, 2.7 m from one foot's
           landing to its next, a little over a quarter of it on the ground and the rest in the air. A child's is as long as the legs allow, a
-          little longer than they can plant without stretching, or at an adult's side they would patter like a jogger. */}
-    float Lc=(runner?2.7:1.45)*(.92+.16*h1)*(child?.97:k), u0=fract(fX/(Lc*s)+ph), cw=cos(6.2832*u0), sw=sin(6.2832*u0), c2=2.*cw*cw-1.;
+          little longer than they can plant without stretching, or at an adult's side they would patter like a jogger. A long skirt shortens it. */}
+    float Lc=(runner?2.7:1.45)*(.92+.16*h1)*(child?.97:k)*(lw>3.5&&lw<4.5?.85:1.), u0=fract(fX/(Lc*s)+ph), cw=cos(6.2832*u0), sw=sin(6.2832*u0), c2=2.*cw*cw-1.;
     vec4 g=runner?vec4(.27,.135*Lc,.2*k,.22*k):vec4(.52,(child?.25:.26)*Lc,(child?.11:.1)*k,0.);
     ${'' /* c2 is the cosine of twice the stride's angle: the hips' rise and fall, twice a stride (a runner's 0.15 of a stride later) */}
     float bob=k*(runner?-.03*(-.309*c2+1.902*sw*cw):-.035*c2), hy=k*(runner?.87:.895)+bob, sway=(runner?.012:.025)*sw, sy=1.72+bob-2.*hr-.02;
@@ -227,14 +264,21 @@ void main(){
     if(part==0){ a=vec3(hx,hy-.03,sway); b=vec3(hx,sy,sway); hw=vec2(.1*gir,mix(hipW,shW,t)); tw=cw*mix(.02,-.03,t); }
     else if(part==1){
       ${'' /* a hat with a brim on one adult in five and every second child, as the sun asks */}
-      bool hat=hatted(h3,child); a=vec3(hx+.02,sy+.02+hr,sway*.6); ball=hr*(hat?1.7:1.); vO=o*(hat?1.7:1.); code=hat?7.:5.; col=hat?hatCol(fract(h3*7.7)):hair(fract(h2*5.3)*(child?.86:1.),sk); disc=true;
+      bool hat=hatted(h3,child); a=vec3(hx+.02,sy+.02+hr,sway*.6); ball=hr*(hat?1.7:1.); vO=o*(hat?1.7:1.); code=hat?(capped(h2)?10.:7.):5.; col=hat?hatCol(h1,h2):hair(fract(h2*5.3)*(child?.86:1.),sk); disc=true;
     }
     else if(part<4){
       float sd=part==2?1.:-1.; vec2 f=gait(fract(u0+(sd>0.?0.:.5)),g);
       a=vec3(hx+.02*cw*sd,hy,(thz+.004)*sd+sway); b=vec3(f.x,f.y+.03,.075*sd); m=knee(a,b,(runner?.49:.47)*k); bend=true; shoe=.035;
       hw=t<.25?vec2(.08*gir,thz):t<.75?vec2(.06*mix(1.,gir,.6)):vec2(.08,.055);
-      ${'' /* shorts to above the knee on most, with the leg bare below; a dress the top's colour; trousers down to the shoe */}
-      col=lw>1.5?top:bot; cut=lw>1.5?.32:lw>.5?.26+.14*fract(h2*31.):2.; code=fract(h2*77.)<.5?8.:9.;
+      ${'' /* shorts to above the knee, with the leg bare below; trousers down to the shoe; under a skirt the thigh is the skirt's colour,
+            so that it does not show where the stride carries it through, and the leg below is bare or in tights */}
+      col=oneDress(lw,h2)?top:bot; cut=lw>3.5&&lw<4.5?.7:lw>1.5?.22:lw>.5?.26+.14*fract(h2*31.):2.; if(lw>1.5){ hw*=.75; a.z*=.6; m.z*=.6; b.z*=.8; } if(lw>2.5&&lw<3.5){ col=TIGHTS; cut=2.; } code=fract(h2*77.)<WHITE_SHOES?8.:9.;
+    }
+    else if(part==6){
+      ${'' /* a skirt: from the waist to mid thigh, or to the shin and wide enough there for the stride. On anyone else it is
+            folded to nothing inside the body. */}
+      if(lw>1.5){ bool lng=lw>3.5&&lw<4.5; a=vec3(hx,hy+.07,sway); b=vec3(hx-.01,(lng?.25:.67)*k+bob,sway*.5); hw=mix(vec2(.105*gir,hipW),lng?vec2(.3,.23):vec2(.165,.185)*mix(1.,gir,.5),t); col=oneDress(lw,h2)?top:bot; }
+      else a=b=vec3(hx,hy,sway);
     }
     else {
       float sd=part==4?1.:-1.; a=vec3(hx-.03*cw*sd,sy-.04,(shW+ah+.004)*sd+sway);
@@ -242,8 +286,8 @@ void main(){
             walker's hangs clear of the hip. */}
       float th=runner?-.55*cw*sd-.3:-(child?.36:.3)*(.7+.6*h3)*cw*sd+.08, sn=sin(th), cs=cos(th), al=child?.5:.6;
       b=runner?a+.29*vec3(sn,-cs,0.)+.27*vec3(.0707*sn+.9975*cs,.9975*sn-.0707*cs,-.1*sd):a+vec3(al*sn,-al*cs,max(.036,hipW-shW+.045)*sd);
-      ${'' /* short sleeves on most, a singlet on some, long sleeves on few */}
-      hw=vec2(ah*mix(1.,.84,t)); cut=sleeve<.62?.3:sleeve<.82?.06:.9;
+      ${'' /* short sleeves, a singlet or long sleeves, in the city's shares */}
+      hw=vec2(ah*mix(1.,.84,t)); cut=sleeve<SLEEVE.x?.3:sleeve<SLEEVE.y?.06:.9;
     }
   }
 #else
@@ -269,9 +313,9 @@ void main(){
       vec3 ft=scoot?vec3(sd>0.?-.08:.14,.15,0.):Bb+vec3(0.,.02,0.)+.17*dir*sd;
       if(push){ vec2 f=gait(fract(u0+(sd>0.?0.:.5)),vec4(.52,.37,.1,0.)); ft=vec3(hip.x+f.x,f.y+.03,hip.z); shoe=.035; z*=.7; }
       a=hip+z*1.05; b=ft+z; m=knee(hip,ft,push?.4625:.47)+z; bend=true; hw=t<.25?vec2(.08*gir,.072):t<.75?vec2(.06):vec2(.07,.055);
-      col=bot; cut=lw>.5?.3+.12*fract(h2*31.):2.; code=fract(h2*77.)<.5?8.:9.;
+      col=bot; cut=lw>.5?.3+.12*fract(h2*31.):2.; code=fract(h2*77.)<WHITE_SHOES?8.:9.;
     }
-    else if(part<6){ float sd=part==4?1.:-1.; a=sh+vec3(0.,-.03,(shW+ah+.004)*sd); b=bar+vec3(0.,.025,.2*sd); hw=vec2(ah*mix(1.,.84,t)); cut=sleeve<.7?.3:sleeve<.8?.06:.9;
+    else if(part<6){ float sd=part==4?1.:-1.; a=sh+vec3(0.,-.03,(shW+ah+.004)*sd); b=bar+vec3(0.,.025,.2*sd); hw=vec2(ah*mix(1.,.84,t)); cut=sleeve<SLEEVE_R.x?.3:sleeve<SLEEVE_R.y?.06:.9;
       if(push){ b=sd>0.?a+.6*vec3(-.3*cw,-.95,.08):bar+vec3(-.04,.025,.2); } }
     else {
       ${'' /* the bicycle or scooter and what rides with it, which figures.ts has already stood in place for a rider leaning to
@@ -326,22 +370,38 @@ void main(){
 export const FIG_V = LATTICE + FIG_BODY;
 export const FIG_F = /* glsl */ `
 uniform float uA2C; varying vec3 vW, vC; varying vec2 vO; varying float vE, vP;
+${'' /* how far along Z from P the nearest point to the eye is on a cone about the upright, its radius r0 at height y0 and r1 at y1; -8 if none */}
+float cone(vec3 P, vec3 Z, float y0, float y1, float r0, float r1){
+  float k=(r1-r0)/(y1-y0), R=r0+k*(P.y-y0), A=1.-Z.y*Z.y*(1.+k*k), B=dot(P.xz,Z.xz)-k*Z.y*R, D=B*B-A*(dot(P.xz,P.xz)-R*R); if(D<0.) return -8.;
+  A=abs(A)<1e-4?1e-4:A; vec2 t=(-B+vec2(1.,-1.)*sqrt(D))/A, y=P.y+Z.y*t; if(t.x<t.y){ t=t.yx; y=y.yx; } return y.x>=y0&&y.x<=y1?t.x:y.y>=y0&&y.y<=y1?t.y:-8.; }
 void main(){
   ${'' /* unpacked as FIG_BODY packed them: the part's code and what rides in its fraction; the person's fade, light and skin */}
   float kd=floor(vE), pf=vE-kd-.02, pk=floor(vP), fade=(vP-pk-.005)*(1./.98), lamp=mod(pk,64.)*(1./63.), cut=pf*(1./.85);
   float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(fade<dz) discard;
   vec3 N, alb=vC, sk=mix(vec3(.09,.05,.035),vec3(.52,.36,.28),floor(pk*(1./64.))*(1./63.));
-  if(kd>4.5&&kd<7.5){
+  if((kd>4.5&&kd<7.5)||kd>9.5){
     ${'' /* a head: a ball cut from its square and lit as one. The face looks the way the person goes, with hair above and
-          behind it, or a helmet down to the brow, or a sun hat whose brim is a level disc about the crown. */}
+          behind it, or a helmet down to the brow, or a sun hat. */}
     float r2=dot(vO,vO), hx=(pf>.49?pf-.5:pf)*(2./.44)-1., hz=sqrt(max(1.-hx*hx,0.))*(pf>.49?-1.:1.); vec3 X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]), Z=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-    bool brim=false;
-    if(kd>6.5){ float by=.3*sqrt(max(1.-Z.y*Z.y,0.)); vec2 e=vec2(vO.x,(vO.y-by)/max(abs(Z.y),.12))*(1./1.6); brim=dot(e,e)<1.&&(r2>1.||vO.y<by); }
-    if(r2>1.&&!brim) discard;
-    if(brim){ N=vec3(0.,1.,0.); alb=vC*.9; }
+    bool hat=false;
+    if(kd>9.5){
+      ${'' /* a cap: a shell close over the head down to the brow, and a peak ahead of it, a flat ellipsoid */}
+      vec3 P=X*vO.x+Y*vO.y, F=vec3(hx,0.,hz), G=vec3(hz,0.,-hx), I=1./vec3(.74,.1,.7); float d=r2<1.?sqrt(1.-r2):-8., c=r2<1.19?sqrt(1.19-r2):-8.; if(P.y+Z.y*c<.24) c=-8.;
+      vec3 p=vec3(dot(P,F)-.95,P.y-.26,dot(P,G))*I, z=vec3(dot(Z,F),Z.y,dot(Z,G))*I; float A=dot(z,z), B=dot(p,z), D=B*B-A*(dot(p,p)-1.), b=D>0.?(sqrt(D)-B)/A:-8., e=max(b,c);
+      if(e>d){ hat=true; if(b>c){ vec3 n=(p+z*b)*I; N=normalize(F*n.x+vec3(0.,n.y,0.)+G*n.z); alb=vC*.8; } else { N=normalize(P+Z*c); alb=vC; } }
+    }
+    else if(kd>6.5){
+      ${'' /* a hat is a crown, a little narrower at its top, with a band about its foot, and a brim that slopes down from there:
+            each found where the line from the eye meets it, in the head's own radius, and the nearest of them and the head shown */}
+      vec3 P=X*vO.x+Y*vO.y; float d=r2<1.?sqrt(1.-r2):-8., c=cone(P,Z,.24,1.08,1.05,.82), b=cone(P,Z,.06,.27,1.52,1.02), u=Z.y>.02?(1.08-P.y)/Z.y:-8.; vec2 uv=P.xz+Z.xz*u; if(dot(uv,uv)>.6724) u=-8.;
+      float e=max(max(c,b),u); if(e>d){ hat=true; vec3 h=P+Z*e; vec2 rd=normalize(h.xz+1e-5); N=u>=e?vec3(0.,1.,0.):b>=e?normalize(vec3(rd.x*.42,1.,rd.y*.42)):normalize(vec3(rd.x,.27,rd.y));
+        alb=vC*(b>=e?(dot(N,Z)<0.?.4:.92):u<e&&h.y<.44?.35:1.); if(dot(N,Z)<0.) N=-N; }
+    }
+    if(r2>1.&&!hat) discard;
+    if(hat){}
     else {
       N=normalize(X*vO.x+Y*vO.y+Z*sqrt(1.-r2)); float f=N.x*hx+N.z*hz, sd=N.x*hz-N.z*hx; bool face=f>.12&&N.y<.38+.2*f;
-      alb=kd>5.5?(N.y>(kd>6.5?.3:.12)?vC:face?sk:sk*.22):(face?sk:vC);
+      alb=kd>6.5?(face?sk*.8:sk*.22):kd>5.5?(N.y>.12?vC:face?sk:sk*.22):(face?sk:vC);
       if(f>.3&&length(vec2(abs(sd)-.36,N.y-.02))<.085) alb=vec3(.015);
     }
   } else {
@@ -350,8 +410,8 @@ void main(){
     if(kd>.5&&kd<2.5&&dot(vO,vO)>1.) discard;
     if(kd>2.5&&kd<4.5){ float r=length(vO); vec2 e=abs(vO); if(r>1.||(kd<3.5&&r<.84&&r>.13&&(min(min(e.x,e.y),abs(e.x-e.y)*.707)>.03||dz>.55))) discard; }
     N=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(N,cameraPosition-vW)<0.) N=-N;
-    ${'' /* cloth as far along a limb as it reaches, then skin; a shoe at the end of a leg, pale or dark */}
-    if(vO.x>cut) alb=sk; if(kd>7.5&&vO.x>.9) alb=kd>8.5?vec3(.035):vec3(.5);
+    ${'' /* cloth as far along a limb as it reaches, then skin; a shoe at the end of a leg, white or black */}
+    if(vO.x>cut) alb=sk; if(kd>7.5&&vO.x>.9) alb=kd>8.5?vec3(.03):vec3(.6);
   }
   vec3 c=lit(alb,N,vW,1.)+alb*vec3(1.,.72,.45)*lamp*uLamps*1.1;
   if(kd>.5&&kd<2.5) c+=(kd<1.5?vec3(1.,.95,.85)*3.:vec3(1.,.05,.02)*2.)*uLamps;

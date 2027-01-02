@@ -247,7 +247,7 @@ export class Post {
   }
   /** Say that one attachment of the bound target holds nothing worth keeping. */
   drop(what: 'COLOR_ATTACHMENT0' | 'DEPTH_ATTACHMENT') { const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; /** how much stronger the selected thing's colour is drawn */ vivid?: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; /** how much of the miniature's focus there is, 0 in the street */ near?: number; time: number; expo: number; flash: number; /** how much stronger the selected thing's colour is drawn */ vivid?: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
     if (this.clouds && this.rt.texture.format === THREE.RGBFormat) this.size(this.w, this.h, this.ow, this.oh); /* clouds came on after the targets were made */
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); const wet = this.flood?.on ? this.flood.draw(r, scene, cam, this.rt) : null, pic = wet ?? this.rt; if (!wet) r.render(scene, cam); const D = pic.depthTexture;
     let clouded = false; if (this.clouds) { try { clouded = this.clouds.draw(cam, pic); } catch (e) { console.warn('clouds off:', e); this.clouds = null; } }
@@ -263,7 +263,7 @@ export class Post {
     let up = this.mips[this.mips.length - 1];
     for (let i = none ? -1 : this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
     const u = this.mGrade.uniforms; u.t.value = pic.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
-    u.bloom.value = bloomK; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded || wet ? 1 : 0;
+    u.bloom.value = bloomK; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax * (o.near ?? 1); u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.clouded.value = clouded || wet ? 1 : 0;
     u.sel.value = selOn ? this.sel : 0; u.vivid.value = o.vivid ?? 0; u.sm.value = selOn ? this.sm!.texture : null; u.px.value.set(1 / this.w, 1 / this.h); u.bandPx.value = 2.6 * this.css + 2; u.haloPx.value = 33 * this.css; u.sn.value = selOn ? this.sh[2].texture : null; u.sw.value = selOn ? this.sq[0].texture : null;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
