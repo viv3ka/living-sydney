@@ -8,7 +8,7 @@ import { U } from '../web/src/engine/env.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
 import * as THREE from 'three';
-import { treeGeometry, treeMaterial } from '../web/src/engine/trees.ts';
+import { UNNAMED, treeGeometry, treeMaterial } from '../web/src/engine/trees.ts';
 
 // The fixture tile was written by the bake's own codec (tools/bake/test_trees.py --write) from the fixture of the tree hook
 // (tools/bake/trees_fixture.py); expected.json is what the bake put in, trees.json the lists it wrote beside it.
@@ -286,4 +286,19 @@ describe('what the page carries', () => {
     const sp = new Species(true); sp.set(table, null); const d = sp.tex.image.data as Float32Array;
     for (let i = 2; i < sp.rows.length; i++) expect(FORM_KEYS[d[(i * 5 + 2) * 4 + 3]], sp.rows[i].key).not.toBe('ball');
   });
+});
+
+describe('trees mapped from the air whose species is not recorded', () => {
+  it('are parted from the rest, each tree kept once with all that is known of it, in the tile\'s order', () => {
+    const sp = new Species(true); sp.set(table, hfile); const s = { t: htile.s.t as Int16Array, k: htile.s.k as Uint16Array, q: htile.s.q as Uint16Array, c: htile.s.c as Uint8Array };
+    const key = (x: typeof s, i: number) => [...x.t.subarray(i * 4, i * 4 + 4), x.k[i], x.q[i], x.c[i]].join(), all = Array.from({ length: s.k.length }, (_, i) => i), air = (i: number) => hfile.sources[s.q[i] & 1023]?.kind === 'aerial' && !s.k[i];
+    const parts = sp.parted(s); expect(parts.map((p) => p.faint)).toEqual([false, true]);
+    for (const p of parts) expect(Array.from(p.s.k!, (_, i) => key(p.s as typeof s, i))).toEqual(all.filter((i) => air(i) === p.faint).map((i) => key(s, i)));
+  });
+  it('are only those: not a named tree from the air, a council\'s unnamed one, nor the bake\'s own', () => {
+    const sp = new Species(true); sp.set(table, hfile); expect(sp.unnamed(0, 2)).toBe(true);
+    for (const [k, q] of [[1, 2], [0, 1], [0, 0], [0, 3]]) expect(sp.unnamed(k, q), `${k} of ${q}`).toBe(false);
+    const t = Int16Array.from(expected.t); expect(sp.parted({ t })).toEqual([{ faint: false, s: { t } }]);   // a tile with no q
+  });
+  it('are a little see-through, more solid than a vehicle whose place is estimated', () => { expect(UNNAMED).toBeGreaterThan(0.5); expect(UNNAMED).toBeLessThan(1); });
 });

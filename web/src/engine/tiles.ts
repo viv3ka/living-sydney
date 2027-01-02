@@ -15,7 +15,7 @@ import { flag } from './flags.ts';
 import { REGION, Region, SQUARE } from './region.ts';
 import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
 import { SPAN } from './camera.ts';
-import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
+import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMeshes, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 import type { People } from './people.ts';
@@ -39,14 +39,14 @@ export interface CityMeta {
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number; lanes?: LaneLines };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees[];
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
   deck?: { p: Int16Array; i: Uint16Array | Uint32Array; at?: DeckIndex };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
   road?: RoadIndex;
   /** the lanes on them, for the cars near the camera (cars.ts) */ lanes?: LaneLines; /** the roads they have yet to be read from (nearLanes) */ unread?: Parameters<typeof laneLines>[0] }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
-interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh }
+interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
@@ -275,12 +275,12 @@ export class City {
     } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
-      if (s.t) {
-        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
-        const kind = SPECIES.instances(s.t, s.k, s.q, s.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
-        const o = new THREE.Mesh(g, treeMaterial); o.position.set(t.cx, 0, t.cz); o.renderOrder = 8; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = s.t.length / 4; o.userData.coarse = this.treeGeo[1]; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
-        t.trees = { t: s.t, k: s.k, q: s.q, c: s.c, kind, mesh: o };
-      }
+      if (s.t) { t.trees = []; for (const { faint, s: w } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
+        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(w.t, 4, true))); g.instanceCount = w.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
+        const kind = SPECIES.instances(w.t, w.k, w.q, w.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
+        const { mesh: o, under } = treeMeshes(g, faint); for (const m of under ? [o, under] : [o]) { m.position.set(t.cx, 0, t.cz); m.visible = false; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m); t.objs.push(m); m.updateMatrixWorld(true); } o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = w.t.length / 4; o.userData.coarse = this.treeGeo[1];
+        t.trees.push({ ...w, kind, mesh: o, faint });
+      } }
       if (s.l) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
         const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
@@ -340,10 +340,10 @@ export class City {
       if (b && b.state === 2) shown = b; else { if (!COARSE || !b) this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; if (!o.userData.clear) this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
+      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (o.userData.under) o.visible = vis; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
         if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
-        if (holds) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
+        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint }); } } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
@@ -430,8 +430,8 @@ export class City {
   /** The nearest drawn tree a ray passes through, its crown taken as a ball; dist is along the ray. */
   pickTree(ray: THREE.Ray, maxDist = Infinity): TreeHit | null {
     let best: TreeHit | null = null, bt = maxDist; const o = ray.origin, d = ray.direction, c = new THREE.Vector3(), sph = new THREE.Sphere();
-    for (const t of this.tiles.values()) {
-      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible) continue;
+    for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible) continue;
       sph.center.set(t.cx, 60, t.cz); sph.radius = 820; if (!ray.intersectsSphere(sph)) continue;
       const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
@@ -445,8 +445,8 @@ export class City {
   }
   /** How many trees drawn stand within r metres of x,z, and one of them, any as likely as another. */
   treesAbout(x: number, z: number, r: number): { n: number; tree: { x: number; y: number; z: number } | null } {
-    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) {
-      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
+    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
       const P = T.t, m = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount), ux = x - t.cx, uz = z - t.cz;
       for (let i = 0; i < m; i++) { const px = P[i * 4] / 16, pz = P[i * 4 + 2] / 16; if ((px - ux) ** 2 + (pz - uz) ** 2 < r * r && Math.random() * ++n < 1) tree = { x: t.cx + px, y: (P[i * 4 + 1] / 16) + P[i * 4 + 3] / 14, z: t.cz + pz }; }
     }
@@ -455,7 +455,7 @@ export class City {
   /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
   treeMask(x: number, z: number): MaskList {
     const out: MaskList = [], tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000);
-    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) { const m = this.tiles.get(`t${i}_${j}`)?.trees?.mesh; if (m?.visible) out.push([m, treeSel]); }
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) for (const T of this.tiles.get(`t${i}_${j}`)?.trees ?? []) if (T.mesh.visible) out.push([T.mesh, treeSel]);
     for (const m of this.near.holding(x, z)) out.push([m, arborSel]);
     return out;
   }
