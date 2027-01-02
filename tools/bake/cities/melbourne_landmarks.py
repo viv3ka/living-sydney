@@ -8,7 +8,8 @@ and the Arts Centre with its spire, and Hamer Hall, in melbourne_arts_centre.py;
 and the Regent Theatre and Her Majesty's, in melbourne_regent.py and melbourne_her_majestys.py, the Princess, in melbourne_princess.py, the Comedy, in melbourne_comedy.py,
 the Athenaeum, in melbourne_athenaeum.py, and the Capitol, in melbourne_capitol.py; and Chinatown's four gates, in melbourne_chinatown_gates.py, with the archway, lions and statue of Cohen Place, in melbourne_cohen_place.py, and four old buildings of Little Bourke Street, in melbourne_little_bourke.py, and the Chinese Museum and the Tianjin Gardens, in melbourne_chinese_museum.py;
 and the buildings of Trinity College, in melbourne_trinity.py; and the row across Flinders Street from the station, in melbourne_flinders.py; and the barque Polly Woodside, in melbourne_polly_woodside.py, with the cargo sheds round her
-dock, in melbourne_south_wharf.py, and the Convention Centre, its hotel and the Exhibition Centre, in melbourne_convention_centre.py and melbourne_exhibition_centre.py.
+dock, in melbourne_south_wharf.py, and the Convention Centre, its hotel and the Exhibition Centre, in melbourne_convention_centre.py and melbourne_exhibition_centre.py;
+and the classical and art deco buildings on the city's corners, gathered by melbourne_corners.py.
 
 OpenStreetMap gives the decks' lines and no heights, and Melbourne has no LiDAR in the bake, so cities/melbourne.py's DECKS
 come from here: a profile along each bridge's line, from published clearances, given to the bake as a chain of small circles
@@ -294,4 +295,5 @@ def landmarks():
     from cities.melbourne_south_wharf import south_wharf
     from cities.melbourne_convention_centre import convention_centre, pan_pacific
     from cities.melbourne_exhibition_centre import exhibition_centre
-    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall() + forum() + regent() + princess_theatre() + her_majestys() + comedy() + athenaeum() + capitol() + chinatown_gates() + cohen_place() + little_bourke() + chinese_museum() + trinity_college() + flinders_street_row() + polly_woodside() + south_wharf() + convention_centre() + pan_pacific() + exhibition_centre()
+    from cities.melbourne_corners import corners
+    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall() + forum() + regent() + princess_theatre() + her_majestys() + comedy() + athenaeum() + capitol() + chinatown_gates() + cohen_place() + little_bourke() + chinese_museum() + trinity_college() + flinders_street_row() + polly_woodside() + south_wharf() + convention_centre() + pan_pacific() + exhibition_centre() + corners()

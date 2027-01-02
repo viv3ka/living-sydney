@@ -10,7 +10,7 @@ const VERT = COMMON_VERT + ERA_HEAD + SINK_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
-  if(uFine>.5&&vA.w>14.5&&vA.w<31.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  if(uFine>.5&&vA.w>14.5&&vA.w<40.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   ${ERA_VERT}
   vec4 w=modelMatrix*vec4(p,1.); vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} ${SINK} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
 #ifdef ERA
@@ -35,10 +35,10 @@ vec3 bump(vec3 n,vec3 t,vec2 g){ g*=min(1.,1.2/max(length(g),1e-4)); vec3 b=norm
 float mortar(float d,float j,float w){ return clamp((min(d+w*.5,j*.5)-max(d-w*.5,-j*.5))/w,0.,1.); }   // how much of a pixel w wide, d from a joint's middle, is joint
 // Brickwork in the wall's plane: q along it and up it in metres, w a pixel's size there. k 0 is smooth brick, 1 rock-faced, 2 long thin brick in mixed colours, 4 old brick
 // in English bond (a course of stretchers, a course of headers), 5 the same in garden-wall bond (three courses to one), its headers often burnt blue, 6 split-faced block 400 by 200 mm,
-// 7 new brick in mixed greys and browns with pale joints. Old brick is 230 by 85 mm with its joint. Gives the
+// 7 new brick in mixed greys and browns with pale joints, 8 panels of terracotta faience 330 mm high with dark joints, drawn as courses alone, since a pier's face or a fin is one panel wide. Old brick is 230 by 85 mm with its joint. Gives the
 // colour and the slopes g. Past the size where a course is a pixel it is the paint's own colour, which the bricks and joints average to.
 vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
-  bool old=k==4||k==5; float c=k==2?.0533:k==6?.2:old?.085:.0858, L=k==2||k==6?.40:old?.23:.24, j=k==1?.013:.010, r, y, id, dx, hl=L*.5; if(k==6) q.y-=.1; r=floor(q.y/c); y=q.y-(r+.5)*c;   // the block's courses fall at odd tenths of a metre, as the Evan Burge Building's do
+  bool old=k==4||k==5; float c=k==2?.0533:k==6?.2:k==8?.33:old?.085:.0858, L=k==8?900.:k==2||k==6?.40:old?.23:.24, j=k==8?.016:k==1?.013:.010, r, y, id, dx, hl=L*.5; if(k==6) q.y-=.1; if(k==8) q+=vec2(300.,-.14); r=floor(q.y/c); y=q.y-(r+.5)*c;   // the block's courses fall at odd tenths of a metre, as the Evan Burge Building's do
   float m4=mod(r,4.);   // the long brick's bond, read from a photograph of Ryall: two courses of whole bricks half a brick apart, then two with headers and cut pieces worked in, every 2 m
   if(k==2&&m4<1.5){ bool d=m4<.5; float x=q.x-(d?.2:0.), n=floor(x*.5), a=x-n*2., i=0., lo=0., hi=.12; vec4 s=d?vec4(.68,1.08,1.2,1.6):vec4(.8,1.08,1.48,1.6);
     if(a>=.12){ i=1.; lo=.12; hi=.52; } if(a>=.52){ i=2.; lo=.52; hi=s.x; } if(a>=s.x){ i=3.; lo=s.x; hi=s.y; } if(a>=s.y){ i=4.; lo=s.y; hi=s.z; } if(a>=s.z){ i=5.; lo=s.z; hi=s.w; } if(a>=s.w){ i=6.; lo=s.w; hi=2.; }
@@ -52,12 +52,13 @@ vec3 brickwork(vec3 own,vec2 q,vec2 w,int k,out vec2 g){
   else if(k==4){ bool head=hl<L*.3; b*=(.74+.5*h)*(head?vec3(1.1,1.,.93):vec3(.95,1.,1.05)); if(h2>.88) b*=vec3(.62,.66,.74); else if(h2<(head?.2:.05)) b*=vec3(1.3,1.1,.9); m=vec3(grey)*vec3(2.7,2.5,2.1); }
   else if(k==5){ b*=.8+.38*h; if(h2>(hl<L*.3?.5:.93)) b=mix(b,vec3(dot(b,vec3(.3,.59,.11))),.3)*vec3(.8,.76,.86); m=mix(own,vec3(grey),.65)*2.2; }
   else if(k==6){ b*=.88+.22*h; m=own*.72; }
+  else if(k==8){ float n0=textureGrad(uNoise,vec2(q.x*.19,r*.137),vec2(w.x*.19,0.),vec2(0.)).r; b*=mix(vec3(.90,.84,.80),vec3(1.09,1.15,1.17),smoothstep(.25,.75,n0)); m=own*.30; }   // fired a shade apart, some pinker; the shade drifts along a course, as no upright joint parts it
   else if(k==7){ b*=(.66+.68*h)*mix(vec3(1.1,1.,.88),vec3(.9,1.,1.12),h2); m=vec3(grey)*vec3(3.3,3.2,2.9); }
   else { b*=.72+.5*h; b=h2<.11?b*vec3(1.34,1.08,.82):h2>.62?mix(b,vec3(dot(b,vec3(.3,.59,.11))),.75)*vec3(.98,1.,1.1):b; m=mix(own,vec3(grey),.5)*.62; }
   float e=k==1?.022:k==6?.03:.007, a=k==1?.75:k==6?.5:.55, fine=1.-smoothstep(e*.6,e*2.2,max(w.x,w.y));   // the brick's edges fall away into the joint
   g=-a*fine*vec2(sign(dx)*smoothstep(j*.5+e,j*.5,ex),sign(y)*smoothstep(j*.5+e,j*.5,ey));
   if(k==1||k==6){ float z=k==6?1.1:1.9; vec2 u=q*z+vec2(h,h2), ux=vec2(w.x*z,0.), uy=vec2(0.,w.y*z); float n0=textureGrad(uNoise,u,ux,uy).r; g+=(vec2(textureGrad(uNoise,u+vec2(.02,0.),ux,uy).r,textureGrad(uNoise,u+vec2(0.,.02),ux,uy).r)-n0)*1.9+vec2(h2-.5,h-.5)*.55; b*=.82+.36*n0; }
-  else g+=vec2(h2-.5,h-.5)*(k==2?.10:.05);
+  else g+=vec2(h2-.5,h-.5)*(k==2?.10:k==8?0.:.05);
   g*=(1.-gap)*near; float mean=(1.-part)+part*dot(m,vec3(.3,.59,.11))/max(grey,1e-3); return mix(own,mix(b,m,gap)/mean,near); }
 float hewn(vec2 p,vec2 x,vec2 y){return textureGrad(uNoise,p*.21,x*.21,y*.21).r*.5+textureGrad(uNoise,p*.63+.37,x*.63,y*.63).r*.32+textureGrad(uNoise,p*1.9+.71,x*1.9,y*1.9).r*.18;}
 // The face of a dressed stone, left to the weather: q along it and up it in metres, w a pixel's size there. A fine grain, faint level bedding, and grey where the wet
@@ -77,6 +78,27 @@ vec3 picture(int row,vec3 at,vec3 t,out vec2 g){
   float h=textureGrad(uPicture,lo,dx,dy).r, near=1.-smoothstep(1.5,5.,max(length(dx*whole),length(dy*whole)));
   if(near>0.) g=(vec2(textureGrad(uPicture,lo+vec2(px.x,0.),dx,dy).r,textureGrad(uPicture,lo-vec2(0.,px.y),dx,dy).r)-h)*b.z*c.zw*whole/vec2(a.w,b.x)*near*vec2(m,1.);
   return textureGrad(uPicture,o,dx,dy).rgb; }
+// Cut and laid surfaces, each of them triangles saved: q along the wall and up it in metres, w a pixel's size there. k 0 is fine-jointed ashlar, weathered, in courses 470 mm high;
+// 1 tiles 330 mm square, each cut in four facets like a stone; 2 a course of dentils, 180 mm apart; 3 sheet zinc with a standing seam every 600 mm; 4 a fluted shaft; 5 rock-faced
+// bluestone in courses 280 mm high, its stones of uneven length and shade, the joints pale in a lighter wall and dark in a darker one;
+// 6 smooth stone or render channelled in courses 344 mm high; 7 a dentil course of a tooth every 250 mm. Each fades to
+// the paint's own colour where its pattern is about a pixel, which the pattern averages to.
+vec3 carved(vec3 own,vec2 q,vec2 w,int k,out vec2 g){ g=vec2(0.);
+  if(k==0){ vec2 g0; vec3 b=weathered(own,q,w,g0); float c=.47, L=1.2, j=.008, r=floor(q.y/c), y=q.y-(r+.5)*c, x=q.x/L+.5*mod(r,2.), id=floor(x), dx=(x-id-.5)*L, ey=c*.5-abs(y), ex=L*.5-abs(dx);
+    float near=1.-smoothstep(.06,.22,max(w.y,w.x*.5)/c), gap=1.-(1.-mortar(ey,j,w.y))*(1.-mortar(ex,j,w.x)), h=h21(vec2(id,r)), fine=1.-smoothstep(.006,.02,max(w.x,w.y));
+    g=g0-.4*fine*near*vec2(sign(dx)*smoothstep(.012,.004,ex),sign(y)*smoothstep(.012,.004,ey)); return b*mix(1.,mix(mix(.95,1.06,h),.58,gap),near); }
+  if(k==1){ vec2 c=(q-vec2(0.,.14))/.33, id=floor(c), u=(c-id-.5)*2.; float near=1.-smoothstep(.12,.45,max(w.x,w.y)/.33), h=h21(id), up=h>.5?1.:-1.; bool side=abs(u.x)>abs(u.y);
+    g=(side?vec2(sign(u.x),0.):vec2(0.,sign(u.y)))*up*-.55*near; float e=1.-smoothstep(0.,.05+max(w.x,w.y)*6.,1.-max(abs(u.x),abs(u.y))); return own*mix(1.,(side?.93:1.07)*(1.-.35*e)*mix(.95,1.07,h)*1.04,near); }
+  if(k==6){ float c=.344, y=fract((q.y-.202)/c)-.5, a=w.y/c, near=1.-smoothstep(.2,.7,a), e=.5-abs(y), ch=1.-smoothstep(.035,.06+a,e); g=vec2(0.,sign(y)*.9*ch*smoothstep(.0,.03,e))*near; float n0=textureGrad(uNoise,q*.31,vec2(w.x*.31,0.),vec2(0.,w.y*.31)).r;
+    return own*mix(1.,(.96+.08*n0)*mix(1.04,.52,ch),near); }
+  if(k==2||k==7){ float c=k==2?.18:.25, x=fract(q.x/c), near=1.-smoothstep(.2,.6,w.x/c), a=w.x/c, t=smoothstep(.22-a*.5,.22+a*.5,x)*(1.-smoothstep(.78-a*.5,.78+a*.5,x)); g=vec2((x<.5?-1.:1.)*.8*smoothstep(.1,.02,abs(abs(x-.5)-.25)),0.)*near*t; return own*mix(1.,mix(.34,1.52,t),near)*mix(1.,1.,near); }
+  if(k==3){ float c=.6, x=(fract(q.x/c)-.5)*c, n=floor(q.x/c), near=1.-smoothstep(.1,.35,w.x/c), d=abs(x), s=1.-smoothstep(.016,.03+w.x,d); g=vec2(sign(x)*.9*s*smoothstep(.0,.008,d),0.)*near; float streak=textureGrad(uNoise,q*vec2(1.1,.07),vec2(w.x*1.1,0.),vec2(0.,w.y*.07)).r;
+    return own*mix(1.,mix(.9+.2*streak,1.28,s)*mix(.96,1.04,h21(vec2(n,3.))),near); }
+  if(k==5){ float c=.28, j=.016, r=floor(q.y/c), y=q.y-(r+.5)*c, P=mix(1.1,1.5,h21(vec2(r,5.))), x=q.x/P+h21(vec2(r,9.)), pair=floor(x), cut=mix(.34,.66,h21(vec2(pair,r+3.))), b2=step(cut,x-pair), L=P*mix(cut,1.-cut,b2), id=pair*2.+b2, dx=(x-pair-mix(cut*.5,.5+cut*.5,b2))*P, ey=c*.5-abs(y), ex=L*.5-abs(dx), h=h21(vec2(id,r)), h2=h21(vec2(r+31.,id+17.));
+    float near=1.-smoothstep(.3,.9,w.y/c), gap=1.-(1.-mortar(ey,j,w.y))*(1.-mortar(ex,j,w.x)), part=1.-(1.-j/c)*(1.-j/.62), fine=1.-smoothstep(.02,.07,max(w.x,w.y)), z=1.3; vec2 u=q*z+vec2(h,h2), ux=vec2(w.x*z,0.), uy=vec2(0.,w.y*z); float n0=textureGrad(uNoise,u,ux,uy).r;
+    g=(-.5*fine*vec2(sign(dx)*smoothstep(.04,.008,ex),sign(y)*smoothstep(.04,.008,ey))+(vec2(textureGrad(uNoise,u+vec2(.02,0.),ux,uy).r,textureGrad(uNoise,u+vec2(0.,.02),ux,uy).r)-n0)*1.5+vec2(h2-.5,h-.5)*.35)*(1.-gap)*near;
+    float lum=dot(own,vec3(.3,.59,.11)), pale=mix(.8,2.1,smoothstep(.15,.23,lum)); vec3 b=own*(.76+.44*h)*mix(vec3(1.03,1.,.96),vec3(.98,1.,1.02),h2)*(.84+.32*n0); return mix(own,mix(b,lum*pale*vec3(1.03,1.,.94),gap)/(1.+part*(pale-1.)),near); }
+  float c=.072, x=fract(q.x/c)-.5, near=1.-smoothstep(.16,.5,w.x/c); g=vec2(-x*2.4*step(abs(x),.42),0.)*near; return own*mix(1.,mix(1.2,.76,smoothstep(.5,.0,abs(x))),near); }
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -91,7 +113,7 @@ void main(){
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
   // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
-  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 31 are below. It is drawn here and leaves: nothing below is touched,
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 40 are below. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
   // but 23 with a red of 1 and a blue of 255, which no lamplit colour has, is a picture, its green the picture's row: floodlit as 15 is, and flat on its tops and undersides
@@ -112,13 +134,13 @@ void main(){
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
   // 24 to 26 are brick, laid in the shader: courses, joints and the brick's own relief, all in one plane, its tops and undersides left plain; 27 is dressed stone,
-  // weathered on every face; 28 to 31 are old brick in two bonds, split-faced block and a mixed new brick, laid as 24 to 26 are. They stand in the dark as 17 does.
-  if(vA.w>23.5&&vA.w<31.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
+  // weathered on every face; 28 to 31 are old brick in two bonds, split-faced block and a mixed new brick, and 32 terracotta faience in panels, laid as 24 to 26 are; 33 to 40 are ashlar, faceted tiles, dentils, seamed zinc, flutes, bluestone, channelled courses and wider dentils (carved, above). They stand in the dark as 17 does.
+  if(vA.w>23.5&&vA.w<40.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
     if(abs(vA.w-27.)<.5&&uRefl<.5){ vec3 t=abs(N.y)>.7?vec3(1.,0.,0.):normalize(vec3(-N.z,0.,N.x)), u=abs(N.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.); t=abs(N.y)>.7?t:abs(N.x)>abs(N.z)?vec3(0.,0.,sign(t.z)):vec3(sign(t.x),0.,0.);
       vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dot(dx,u),dot(dy,u)))),1e-4), g; own=weathered(own,vec2(dot(vP,t),dot(vP,u)),w,g); if(abs(N.y)<.7) n=bump(N,t,g); }
     // along the wall it is measured on the map's own axis, drawn out for the slant in three steps, so that pieces of one wall a hair out of true keep one pattern: a brick is within 8% of its length
-    else if(abs(vA.w-27.)>.5&&abs(N.y)<.5){ bool ew=abs(N.z)>abs(N.x); vec2 h=normalize(abs(N.xz)); float c=max(h.x,h.y); vec3 t=normalize(vec3(-N.z,0.,N.x)); t*=(ew?t.x:t.z)<0.?-1.:1.;
-      vec2 q=vec2((ew?vP.x:vP.z)*(c>.927?1.035:c>.819?1.145:1.31),vP.y), w=max(fwidth(q),1e-4), g; own=brickwork(own,q,w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
+    else if(abs(vA.w-27.)>.5&&abs(N.y)<(abs(vA.w-36.)<.5?.93:.5)){ bool ew=abs(N.z)>abs(N.x); vec2 h=normalize(abs(N.xz)); float c=max(h.x,h.y); vec3 t=normalize(vec3(-N.z,0.,N.x)); t*=(ew?t.x:t.z)<0.?-1.:1.;
+      vec2 q=vec2((ew?vP.x:vP.z)*(c>.927?1.035:c>.819?1.145:1.31),vP.y), w=max(fwidth(q),1e-4), g; own=vA.w>32.5?carved(own,q,w,int(vA.w-32.5),g):brickwork(own,q,w,int(vA.w-23.5),g); if(uRefl<.5) n=bump(N,t,g); }
     if(PLAIN>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),PLAIN); n=normalize(mix(n,N,PLAIN)); }
     float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
     vec3 pc=lit(own,n,vW,1.)*mix(1.,.8,uLamps)+glow; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
@@ -137,7 +159,8 @@ void main(){
       float face=floor(atan(N.x,-N.z)*FACES+.5), th=face/FACES, u=dot(vP.xz,vec2(cos(th),sin(th))); vec3 s=storeys(vA.xyz);
       if(s.x>0.&&N.y>.7) pc+=lit(vec3(.4),N,vW,1.)*uLamps;   // the top of a window's ledge, not a window
       else if(s.x>0.){ float work=smoothstep(6.,8.5,uHour)*(1.-smoothstep(17.5,21.5,uHour));
-        pc+=roomLight(s,dot(vP.xz,normalize(vec2(-N.z,N.x))),vP.y,-V,N,work,max(length(dFdx(vP)),length(dFdy(vP))))*uLamps*.6+own*uLamps*.03; }
+        float tw=floor(atan(N.x,-N.z)*45.+.5)/45.;   // rounded: the facing is a touch noisy, and hundreds of metres from the map's middle that would fray a room's edge
+        pc+=roomLight(s,dot(vP.xz,vec2(cos(tw),sin(tw))),vP.y,-V,N,work,max(length(dFdx(vP)),length(dFdy(vP))))*uLamps*.6+own*uLamps*.03; }
       else { // a shop's, a lobby's or an old building's: which rooms are lit drifts along the wall and up it, with no grid for a pane to straddle
         vec2 q=vec2(u*.0013+th*.37,vP.y*.0016); pc+=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5))*uLamps*(.07+.55*smoothstep(.34,.46,noise(q)))*mix(1.,.4,smoothstep(15.,60.,vH)); }
     }
@@ -244,7 +267,7 @@ export function clearMaterial() {
 }
 
 /** A building's shadow as tall as it stands in the year shown (era.ts). */
-const DEPTH_ERA = `\n#ifdef ERA\n vec4 vA=floor(attr*255.+.5); float vH=pos4.w*4095.875; if(vA.w>14.5&&vA.w<31.5) vH=floor(floor(pos4.w*32767.+.5)/64.);\n#endif\n${ERA_VERT}\n`, DEPTH_GONE = '\n#ifdef ERA\n if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);\n#endif\n';
+const DEPTH_ERA = `\n#ifdef ERA\n vec4 vA=floor(attr*255.+.5); float vH=pos4.w*4095.875; if(vA.w>14.5&&vA.w<40.5) vH=floor(floor(pos4.w*32767.+.5)/64.);\n#endif\n${ERA_VERT}\n`, DEPTH_GONE = '\n#ifdef ERA\n if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);\n#endif\n';
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
   uniforms: { ...ERA_U }, vertexShader: ERA_HEAD + '\n#ifdef ERA\nattribute vec4 attr; varying vec3 vDeck;\n#endif\nattribute vec4 pos4; void main(){ vec3 p=pos4.xyz;' + DEPTH_ERA + 'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);' + DEPTH_GONE + '\n#ifdef ERA\n vDeck=vec3((modelMatrix*vec4(p,1.)).xz,step(254.5,er.w));\n#endif\n}', fragmentShader: 'precision highp float;' + SPAN_FRAG + '\n#ifdef ERA\nvarying vec3 vDeck;\n#endif\nvoid main(){\n#ifdef ERA\n if(vDeck.z>.5&&noSpan(vDeck.xy)) discard;\n#endif\n}', side: THREE.DoubleSide, colorWrite: false,
@@ -281,7 +304,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<31.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<40.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */

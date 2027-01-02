@@ -41,6 +41,7 @@ try:
     import cities.melbourne_capitol as CA
     import cities.melbourne_trinity as TC
     import cities.melbourne_flinders as FS
+    from cities.melbourne_corners import CORNERS
 except ImportError:
     lod = None
 
@@ -105,7 +106,7 @@ class T(unittest.TestCase):
 
     def test_replace_the_councils_own_blocks(s): s.assertEqual(HAND_BUILT, {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166',
                                                                                 '801997', '809046', '811750', '818568', '804817', '805833', '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370',
-                                                                                '805462', '805463', '805464', '805465', '805466', '809643', '808421', '805197', '815363', '805367', '800083', '806524', '815227', '801905', '810762', '813140', '800611', '806385', '815638'} | TC.COLLEGE | FS.ROW)
+                                                                                '805462', '805463', '805464', '805465', '805466', '809643', '808421', '805197', '815363', '805367', '800083', '806524', '815227', '801905', '810762', '813140', '800611', '806385', '815638'} | TC.COLLEGE | FS.ROW | CORNERS)
 
 
 if __name__ == '__main__': unittest.main()
