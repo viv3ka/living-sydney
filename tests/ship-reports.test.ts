@@ -3,6 +3,7 @@ import { isTransitBoat, transitDraws } from '../server/src/adapters/sea/_ais.ts'
 import { Intelligence } from '../server/src/intel/engine.ts';
 import { Store } from '../server/src/core/store.ts';
 import type { Entity } from '../shared/model.ts';
+import { CITY } from '../shared/city.ts';
 
 const MIN = 60e3, t0 = Date.UTC(2026, 11, 31, 22, 16);
 const ais: Entity = { id: 'openwaters:1', kind: 'vessel', source: 'openwaters', basis: 'observed', label: 'Narrabeen', lat: -33.8553, lon: 151.1887, speed: 4, t: t0, props: { class: 'passenger', length: 70 } };
@@ -19,7 +20,7 @@ describe('a boat both AIS and a transit feed report', () => {
   });
 });
 
-describe('a report of a ship in the harbour', () => {
+describe.runIf(CITY.id === 'sydney')('a report of a ship in the harbour', () => {          // Sydney Harbour: another city has no such report
   const id = 'inner:openwaters:1';
   const start = () => { const s = new Store(), i = new Intelligence(s, null); s.entities.set(ais.id, ais); i.tick(t0); return { s, i }; };
   it('points at the ferry the ship becomes, and back', () => {
