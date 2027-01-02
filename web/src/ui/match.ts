@@ -14,3 +14,5 @@ export function matcher(typed: string): ((name: string) => number) | null {
   const [a, b] = folds(typed.trim()); if (!b) return null;
   return (name) => { const [s, t] = folds(name), w = score(s, a); return a === b && s === t ? w : Math.max(w, score(t, b)); };
 }
+/** The best match first and, of streets that match as well, the nearest the city's centre (`d`, metres): only two places of one name are shown. */
+export const byMatch = (a: { w: number; d?: number }, b: { w: number; d?: number }) => b.w - a.w || (a.d ?? 0) - (b.d ?? 0);
