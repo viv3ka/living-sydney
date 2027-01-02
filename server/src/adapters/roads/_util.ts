@@ -4,6 +4,23 @@ import { inBounds } from '../../../../shared/model.ts';
 export type P = [number, number];
 export const HOUR = 3600e3, DAY = 24 * HOUR;
 
+/** A road's line with the points it can do without left out: none of it is moved by more than `off` metres, so its bends stay. Every nth point used to be
+ *  kept instead, and the line cut corners through buildings. One that still has over `max` points is drawn a little more loosely until it has not. */
+export function bends(p: P[], off = 4, max = 200): P[] {
+  const kx = 111320 * Math.cos(((p[0]?.[0] ?? 0) * Math.PI) / 180), X = p.map((q) => q[1] * kx), Y = p.map((q) => q[0] * 110950);
+  const keep = (tol: number) => {
+    const on = new Uint8Array(p.length); on[0] = on[p.length - 1] = 1; const todo: [number, number][] = [[0, p.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop()!, dx = X[b] - X[a], dy = Y[b] - Y[a], m = dx * dx + dy * dy; let far = tol, at = -1;
+      for (let i = a + 1; i < b; i++) { const t = m ? Math.min(1, Math.max(0, ((X[i] - X[a]) * dx + (Y[i] - Y[a]) * dy) / m)) : 0, d = Math.hypot(X[i] - X[a] - t * dx, Y[i] - Y[a] - t * dy); if (d > far) { far = d; at = i; } }
+      if (at > 0) { on[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    return p.filter((_, i) => on[i]);
+  };
+  let out = p.length > 2 ? keep(off) : p; for (let t = off * 1.5; out.length > max && t < 5e4; t *= 1.5) out = keep(t);
+  return out.map(([a, b]): P => [+a.toFixed(5), +b.toFixed(5)]);
+}
+
 /** Neighborhood centers: used only to place things the city describes by neighborhood, and to sanity-check geocodes. */
 export const HOODS: Record<string, P> = {
   'Allston': [42.3539, -71.1337], 'Brighton': [42.3489, -71.1535], 'Allston/Brighton': [42.3521, -71.144], 'Back Bay': [42.3503, -71.081], 'Beacon Hill': [42.3588, -71.0707], 'Bay Village': [42.349, -71.0698],

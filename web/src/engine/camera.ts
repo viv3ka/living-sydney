@@ -131,10 +131,11 @@ export class CameraRig {
   /** where the camera is bound, as a link or a saved view keeps it */
   get view(): Pose { const s = this.stood; return s ? { x: s.x, z: s.z, dist: 0, az: ((s.toAz % 360) + 360) % 360, tilt: s.toTilt } : { ...this.goal }; }
   /** how far off the city is seen from, or was before the street */ get far() { return this.stood ? this.above.dist : this.goal.dist; }
-  /** Go down and stand in the street at or near (x, z), looking the way the camera does, or along the street if it had to look for one. Given a bearing, the place is as it was kept, and stood on exactly. */
-  enter(x: number, z: number, az?: number, tilt = 0, T = 2.6) {
+  /** Go down and stand in the street at or near (x, z), looking the way the camera does, or along the street if it had to look for one. Given a bearing, the place is as it was kept, and stood on exactly; given
+   *  only the way a lane runs (`along`, either way along it), it is stood on exactly, looking whichever way is nearer the camera's, or the other if that is a wall. */
+  enter(x: number, z: number, az?: number, tilt = 0, T = 2.6, along?: number) {
     x = clamp(x, LIMIT.x0, LIMIT.x1); z = clamp(z, LIMIT.z0, LIMIT.z1); let b = az ?? this.pose.az;
-    if (az === undefined && this.streets) { const s = this.streets.standAt(x, z); x = s.x; z = s.z; if (s.along !== undefined) { const off = (((s.along - b) % 180) + 270) % 180 - 90; b += off; } }
+    if (along !== undefined) b += (((along - b) % 180) + 270) % 180 - 90; else if (az === undefined && this.streets) { const s = this.streets.standAt(x, z); x = s.x; z = s.z; if (s.along !== undefined) { const off = (((s.along - b) % 180) + 270) % 180 - 90; b += off; } }
     if (!this.stood && !this.blend) { if (this.goal.dist > 0) this.above = { dist: this.goal.dist, tilt: Math.max(25, this.goal.tilt) }; this.shoot(); }
     this.user(); tilt = clamp(tilt, UP, DOWN); const y = Math.max(0, this.h(x, z)); this.stood = { x, z, y, az: b, tilt, fov: WIDE, toAz: b, toTilt: tilt, toFov: WIDE, vx: 0, vz: 0, to: null, fresh: az === undefined, air: false, vy: 0, leap: 0, pace: 0, steps: 0, dip: 0, dipV: 0 }; this.vel.x = this.vel.z = 0; this.turn(T, true); if (!T) this.stand(0);
   }

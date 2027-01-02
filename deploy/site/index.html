@@ -54,6 +54,12 @@ body { min-height: 100svh; display: flex; flex-direction: column; overflow-x: hi
 @keyframes pump { from { transform: rotate(4deg); } to { transform: rotate(-5deg); } }
 @keyframes shake { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 
+/* the way into the wiki */
+.ways { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem 1.3rem; max-width: 68rem; margin: 0 auto .2rem; font-size: .95em; font-weight: 600; }
+.ways a { padding: .45em 0; color: var(--ink); text-decoration: none; }
+.ways a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; }
+.ways a:focus-visible { outline: 3px solid var(--hot); outline-offset: 3px; border-radius: 4px; }
+
 h1 { position: relative; margin: 0; font: 500 clamp(2.5rem, 9.4vw, 5rem)/1.02 Newsreader, Georgia, serif; letter-spacing: -.015em; text-wrap: balance; }
 /* one word still shouts */
 h1 em {
@@ -96,6 +102,7 @@ main { flex: 1; width: min(100%, 46rem); margin: 0 auto; padding: .8rem 20px max
 
 <header class="sea">
   <div class="rays" aria-hidden="true"></div>
+  <nav class="ways" aria-label="The wiki"><a href="/buildings">Buildings</a><a href="/changes">Changes</a><a id="door" href="/account/?back=%2Fmy">Sign in</a></nav>
   <svg class="hero" viewBox="0 4 560 292" role="img" aria-labelledby="hero-title">
     <title id="hero-title">A doodled figure charges forward, mouth wide in a shout, one fist in the air and a giant pencil in the other hand, before a yellow burst and a city skyline</title>
     <!-- the burst goes off behind the city: it shows only above the skyline's roofs, whose outline this traces right to left -->
@@ -181,5 +188,10 @@ main { flex: 1; width: min(100%, 46rem); margin: 0 auto; padding: .8rem 20px max
 
   <p class="rest"><b aria-hidden="true"></b>2 things live. The others are on their way. All of them.</p>
 </main>
+<script type="module">
+// whoever is signed in has a dashboard in place of the way in
+const site = await import('/account/sign.js').catch(() => null), door = document.getElementById('door');
+if (await site?.me().catch(() => null)) { door.textContent = 'Dashboard'; door.href = '/my'; }
+</script>
 </body>
 </html>

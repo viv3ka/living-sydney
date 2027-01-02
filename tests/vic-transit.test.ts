@@ -217,7 +217,7 @@ describe('trams on the map', () => {
   it.runIf(CITY.id === 'sydney')('leave Sydney\'s layers as they were', () => expect(LAYERS.map((l) => l.id)).toEqual([
     // walking, riding and active-flow: offered at run time only where meta.json lists p tiles (live/people-layers.ts)
     'commuter', 'rail', 'bus', 'air', 'sea', 'traffic', 'walking', 'riding', 'stations', 'transitalerts', 'buoys', 'marine', 'sky', 'weatheralerts', 'radar', 'cameras', 'roads', 'speed', 'construction', 'bikes', 'ev', 'crashes', 'counters', 'active-flow',
-    'sports', 'stage', 'culture', 'community', 'venues', 'art', '311', 'dev', 'meetings', 'outages', 'safety', 'wildlife', 'air-sensors', 'infra',
+    'sports', 'stage', 'culture', 'community', 'venues', 'art', 'graffiti', '311', 'dev', 'meetings', 'outages', 'safety', 'wildlife', 'air-sensors', 'infra',
   ]));
 });
 

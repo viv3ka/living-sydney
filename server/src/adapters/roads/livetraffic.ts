@@ -1,6 +1,6 @@
 import { cityOffsetMs, defineAdapter, plain, redact } from '../../core/adapter.ts';
 import { inBounds, type CityEvent } from '../../../../shared/model.ts';
-import type { P } from './_util.ts';
+import { bends, type P } from './_util.ts';
 
 const SITE = 'https://www.livetraffic.com/traffic/hazards/', MIN = 60e3, HOUR = 60 * MIN;
 const LABEL: Record<string, string> = {
@@ -20,7 +20,6 @@ function decode(s: string): P[] {
   while (i < s.length) { lat += next(); lon += next(); out.push([lat / 1e5, lon / 1e5]); }
   return out;
 }
-const thin = (p: P[], max = 60): P[] => { const k = Math.ceil(p.length / max); return p.filter((_, i) => i % k === 0 || i === p.length - 1).map(([a, b]): P => [+a.toFixed(5), +b.toFixed(5)]); };
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const onDay = (from: string, d: number) => (/^Every/.test(from) ? true : /^Weekday/.test(from) ? d >= 1 && d <= 5 : /^Weekend/.test(from) ? d === 0 || d === 6 : DAYS[d] === from);
@@ -86,7 +85,7 @@ export function hazard(f: any, file: string, now: number): CityEvent | undefined
     detail: plain(hush([taken, when, advice, who && `${who} attending`, text].filter(Boolean).join('. ')), 300) || undefined,
     lat: +c[1].toFixed(5), lon: +c[0].toFixed(5), place: place || undefined, t: p.lastUpdated ?? p.created ?? now, start: hours ? hours[0] : start, end: hours ? hours[1] : p.hideEndDate ? undefined : end,
     severity: severity as 0 | 1 | 2 | 3, basis: planned ? 'scheduled' : 'observed', url: link ?? 'https://www.livetraffic.com/', expires: now + (file === 'roadwork' || file === 'majorevent' ? 45 : 12) * MIN,
-    props: { category: LABEL[main] ?? sentence(main), state: under ? 'live' : undefined, speedLimit: p.speedLimit > 0 ? `${p.speedLimit} km/h` : undefined, road: street || undefined, path: line && line.length > 1 ? thin(line) : undefined, attribution: '© Transport for NSW (Live Traffic NSW), CC BY 4.0' },
+    props: { category: LABEL[main] ?? sentence(main), state: under ? 'live' : undefined, speedLimit: p.speedLimit > 0 ? `${p.speedLimit} km/h` : undefined, road: street || undefined, path: line && line.length > 1 ? bends(line) : undefined, attribution: '© Transport for NSW (Live Traffic NSW), CC BY 4.0' },
   };
 }
 

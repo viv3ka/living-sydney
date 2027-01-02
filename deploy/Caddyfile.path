@@ -1,6 +1,7 @@
 # Used with the caddy profile when SITE_PATH is set in .env (for example SITE_PATH=/living/sydney, no trailing slash).
 # The path is stripped before the app sees a request: the page asks for everything relative to its own address.
-# Everything outside the path is the site's own front page, served from deploy/site.
+# Outside the cities' paths, what deploy/site holds is served from there, which is the site's front page, and all else is the
+# wiki's (the allthethings-wiki repository, deploy/wiki; a compose project of its own on this network).
 # Other cities have their own paths: each deploy/caddy/<id>.caddy holds one line, `import city <service> <path>`
 # (docs/CITIES.md). Caddy reads this file when its container starts; deploy/push.sh reloads it to pick up a new route.
 
@@ -28,8 +29,14 @@ import /etc/caddy/cities/*.site
 	handle {
 		root * /srv/site
 		encode zstd gzip
-		header X-Content-Type-Options nosniff
-		header Referrer-Policy strict-origin-when-cross-origin
-		file_server
+		@front file {path} {path}/index.html
+		handle @front {
+			header X-Content-Type-Options nosniff
+			header Referrer-Policy strict-origin-when-cross-origin
+			file_server
+		}
+		handle {
+			reverse_proxy wiki:8820
+		}
 	}
 }

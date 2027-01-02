@@ -3,7 +3,7 @@
  * building triangles, found by where they lie, each cut by the level plane at a walker's waist: what is left is the wall on the
  * ground plan, whatever the building's form, and an arch or an awning overhead leaves nothing.
  */
-import { Triangle, Vector3 } from 'three';
+import { Ray, Triangle, Vector3 } from 'three';
 
 const CELL = 128; // sixteenths of a metre, the tiles' unit: 8 m
 /** How near the eye comes to a wall, in metres: the picture's near plane, out to its corners, stays clear of it. */
@@ -38,6 +38,16 @@ export class WallIndex {
       tri.a.set(P[a], P[a + 1], P[a + 2]); tri.b.set(P[b], P[b + 1], P[b + 2]); tri.c.set(P[c], P[c + 1], P[c + 2]); if (tri.closestPointToPoint(at, near).distanceToSquared(at) < R * R) return true;
     }
     return false;
+  }
+  /** The first triangle a ray meets within `far` metres: how far along, and which way it faces. The direction is of unit length. */
+  ray(o: Vector3, d: Vector3, far: number): { d: number; n: Vector3 } | null {
+    const P = this.p, I = this.i, ox = (o.x - this.cx) * 16, oy = o.y * 16, oz = (o.z - this.cz) * 16, seen = new Set<number>(), R = new Ray(new Vector3(ox, oy, oz), d), a = new Vector3(), b = new Vector3(), c = new Vector3(), at = new Vector3(); let best = far * 16, hit = -1;
+    const flat = Math.hypot(d.x, d.z), step = CELL / 8 / Math.max(flat, 1e-3); let was = -1;
+    for (let t = 0; t <= best + step; t += step) {
+      const q = Math.floor((ox + d.x * t - this.x0) / CELL), r = Math.floor((oz + d.z * t - this.z0) / CELL), cell = r * this.w + q; if (q < 0 || r < 0 || q >= this.w || r >= this.h || cell === was) continue; was = cell;
+      for (let j = this.start[cell]; j < this.start[cell + 1]; j++) { const k = this.list[j]; if (seen.has(k)) continue; seen.add(k); const e = I[k] * 4, f = I[k + 1] * 4, g = I[k + 2] * 4; if (!R.intersectTriangle(a.set(P[e], P[e + 1], P[e + 2]), b.set(P[f], P[f + 1], P[f + 2]), c.set(P[g], P[g + 1], P[g + 2]), false, at)) continue; const l = at.distanceTo(R.origin); if (l < best) { best = l; hit = k; } }
+    }
+    if (hit < 0) return null; const e = I[hit] * 4, f = I[hit + 1] * 4, g = I[hit + 2] * 4; a.set(P[e], P[e + 1], P[e + 2]); b.set(P[f], P[f + 1], P[f + 2]).sub(a); c.set(P[g], P[g + 1], P[g + 2]).sub(a); return { d: best / 16, n: b.cross(c).normalize() };
   }
   /** Whether anything is overhead at (x, z), above the height y: a roof, if one is indoors. */
   covered(x: number, z: number, y: number): boolean {

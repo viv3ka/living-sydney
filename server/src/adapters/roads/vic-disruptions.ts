@@ -2,7 +2,7 @@ import { cityDate, cityOffsetMs, cityTime, defineAdapter, plain } from '../../co
 import { inBounds, type CityEvent } from '../../../../shared/model.ts';
 import { hush } from '../civic/vicemergency.ts';
 import { current, shift } from './livetraffic.ts';
-import { title as capitalise, type P } from './_util.ts';
+import { bends, title as capitalise, type P } from './_util.ts';
 
 const API = 'https://api.opendata.transport.vic.gov.au', SITE = 'https://traffic.transport.vic.gov.au/';
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, ATTR = '© State of Victoria (Department of Transport and Planning), CC BY 4.0';
@@ -17,7 +17,6 @@ const ms = (v: unknown): number | undefined => {
   if (/(?:Z|[+-]\d\d:?\d\d)$/i.test(s)) { const t = Date.parse(s); return Number.isFinite(t) ? t : undefined; }
   const m = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)/.exec(s); return m ? cityTime(`${m[1]} ${m[2]}`) : undefined;
 };
-const thin = (p: P[], max = 60): P[] => { const k = Math.ceil(p.length / max); return p.filter((_, i) => i % k === 0 || i === p.length - 1).map(([a, b]): P => [+a.toFixed(5), +b.toFixed(5)]); };
 
 /** A feature's place: its point, or the middle of its line; GeoJSON's [lon, lat] turned round. Collections are searched in order. */
 function geometry(g: any): { at?: P; line?: P[] } {
@@ -67,7 +66,7 @@ export function unplanned(f: any, now: number): CityEvent | undefined {
     title: plain([shut ? `Road closed: ${label[0].toLowerCase() + label.slice(1)}` : label, place].filter(Boolean).join(', '), 140),
     detail: plain(hush([taken, said].filter(Boolean).join('. ')), 300) || undefined,
     lat: +at[0].toFixed(round), lon: +at[1].toFixed(round), place: place || undefined, t, start, end, severity, basis: 'observed', url: link, expires: now + 12 * MIN,
-    props: { category: label, road: road || undefined, direction: dir || undefined, lanes: real(p.numberLanesImpacted) || undefined, path: line && !tow ? thin(line) : undefined, state: 'live', attribution: ATTR },
+    props: { category: label, road: road || undefined, direction: dir || undefined, lanes: real(p.numberLanesImpacted) || undefined, path: line && !tow ? bends(line) : undefined, state: 'live', attribution: ATTR },
   };
 }
 
@@ -155,7 +154,7 @@ export function planned(f: any, now: number): CityEvent | undefined {
     severity, basis: 'scheduled', url: SITE, expires: now + 45 * MIN,
     props: {
       category: label, project: real(p.eventDueTo) || undefined, road: road || undefined, direction: dir || undefined, speedLimit: /^\d+$/.test(speed) ? `${speed} km/h` : speed || undefined,
-      delay: delay || undefined, state: under ? 'live' : undefined, path: line ? thin(line) : undefined, attribution: ATTR,
+      delay: delay || undefined, state: under ? 'live' : undefined, path: line ? bends(line) : undefined, attribution: ATTR,
     },
   };
 }
