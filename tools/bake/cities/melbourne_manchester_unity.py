@@ -33,7 +33,9 @@ photographs and not surveyed: how far things stand out, the widths of ribs and l
 and west faces carry the letters as its south and east do; that the tower's two inner sides are dressed as its outer ones. A guess: the shops
 under the awning, and the walls to the lanes. Dutton's figures are blocked out from one photograph of one group; the same group is drawn on both
 streets, which the photographs bear out only as far as its outline. The shield on the left of its base could not be read and is left
-blank. Left out: the joints between the faience panels, air conditioners, the roof garden, flags, the pole's stays, and the shops' signs.
+blank. The faience is the app's own paint
+(painted.FAIENCE): its panels are 0.33 m high, nine to a storey with a joint at each sill, which the first two photographs agree on. Left out: the upright
+joints between panels, air conditioners, the roof garden, flags, the pole's stays, and the shops' signs.
 
 At night the crown, the arches round the lantern and the faces behind them are lit gold and the lantern's letters purple, as in the photograph
 of 2017; the fronts below stand in the dark, their windows lit room by room (web/src/engine/glass.ts). The lantern's slant faces glowed violet too
@@ -43,7 +45,7 @@ import math
 import numpy as np
 from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
-from cities.painted import Paint, linear, rgb, LIT, LAMPLIT, DARK, GLASS, BEAM
+from cities.painted import Paint, linear, rgb, LIT, LAMPLIT, FAIENCE, FACETED, DARK, GLASS, BEAM
 from cities.classical import Frame, gon
 from cities.sydney_landmarks import UP, wind_outward
 
@@ -86,8 +88,9 @@ def trefoil(u, w, r):
 
 def manchester_unity():
     F = Frame(*AT, AXIS); p = Paint(seen=1.3)
-    fa, fin_, span, pale, trim = p('#b59b88', DARK), p('#bca28e', DARK), p('#8b7264', DARK), p('#a88f7d', DARK), p('#a18877', DARK)      # greyer than the photographs have it: the app's sun is warm
+    fa, fin_, span, pale, trim = p('#b59b88', FAIENCE), p('#bca28e', FAIENCE), p('#8b7264', DARK), p('#a88f7d', DARK), p('#a18877', DARK)      # greyer than the photographs have it: the app's sun is warm
     lit, litd = p('#b59b88', LAMPLIT), p(linear(rgb('#a8743c'), .8), LIT)                                       # the faience the lamps reach, and the walls behind it that they stand against
+    tile = p('#9a8171', FACETED)
     dome, glass, navy, blind, bar, sillc = p('#7f9c86', DARK), p('#3a444e', GLASS), p('#1c2530', GLASS), p('#8e9a97', DARK), p('#6a5648', DARK), p('#cfbda4', DARK)
     letter, render, roof, hut, cream, stone, shop, inkc, rod = p('#8a3cff', BEAM), p('#b3a796', DARK), p('#85807a', DARK), p('#c9c3b6', DARK), p('#d3c4ae', DARK), p('#9c8c80', DARK), p('#2b3138', GLASS), p('#7d6a58', DARK), p('#d6d0c4', DARK)
     at = lambda b, a, z: F.O + F.B * b + F.A * a + UP * z
@@ -117,13 +120,6 @@ def manchester_unity():
         w = (c1 - c0 - 2 * half * (n - 1)) / n; s = w + 2 * half; return [(c0 + w / 2 + i * s, w) for i in range(n)], [c0 + w + half + i * s for i in range(n - 1)]
     def jambs(W, c0, c1, z0, z1):
         for a, b in ((c0 - JAMB - .05, c0 + .01), (c1 - .01, c1 + JAMB + .05)): W.box(fa, a, b, z0, z1, -.4, .05)
-    def tiles(W, u, w, z0, z1, seed):
-        """A spandrel's tiles, two by two to a light, each faceted across in four like a cut stone."""
-        h, k = (z1 - z0) / 2, w / 2
-        for i in range(2):
-            for j in range(2):
-                x0, y0, t = u - w / 2 + i * k, z0 + j * h, (seed + i + 2 * j) % 4; c = [(x0 + .02, y0 + .02), (x0 + k - .02, y0 + .02), (x0 + k - .02, y0 + h - .02), (x0 + .02, y0 + h - .02)]; mid = (x0 + k / 2, y0 + h / 2)
-                W.relief(pale, Polygon([c[t], c[(t + 1) % 4], mid]), .045, -.02)
     def frieze(W, u, w, z0, z1):
         """The band under the top floor's sills: pairs of hollow-sided gables with a stem in each."""
         h = z1 - z0
@@ -144,15 +140,14 @@ def manchester_unity():
             hood = segment(u, crown - .6, crown - .05, crown + .1, w / 2, 7).difference(segment(u, crown - .7, crown - .13, crown - .01, w / 2 - .02, 7)).intersection(rect(u - w / 2, crown - .13, u + w / 2, crown + .2)); W.relief(trim, hood, .13, .0)
             kind(W, u, w, crown + .36, top - .15)
         W.box(span, c0, c1, crown + .3, top - .1, -.85, 0); W.box(trim, c0, c1, crown + .29, crown + .36, -.1, .1); W.box(trim, c0 - .02, c1 + .02, top - .15, top, -.3, .14)
-    def floors(W, ls, c0, c1, sills, seed=0, friezes=(47.99,), vees=()):
-        """The storeys of one bay: below each sill a spandrel, and the steel windows' bars."""
-        for i, z in enumerate(sills):
+    def floors(W, ls, c0, c1, sills, friezes=(47.99,), vees=()):
+        """The storeys of one bay: below each sill a spandrel, of faceted tiles where it has no panel (painted.FACETED), and the steel windows' bars."""
+        for z in sills:
             lo = z - 2.97 + LIGHT + (.0 if z > 24.5 else .0)
-            W.box(span, c0, c1, lo, z - .1, -.85, 0); W.box(trim, c0 - .02, c1 + .02, z - .12, z, -.3, .08); W.box(trim, c0, c1, lo - .03, lo + .05, -.3, .04)
-            for j, (u, w) in enumerate(ls):
+            W.box(span if z in friezes or z in vees else tile, c0, c1, lo, z - .1, -.85, 0); W.box(trim, c0 - .02, c1 + .02, z - .12, z, -.3, .08); W.box(trim, c0, c1, lo - .03, lo + .05, -.3, .04)
+            for u, w in ls:
                 if z in friezes: frieze(W, u, w, lo + .12, z - .14)
                 elif z in vees: vee(W, u, w, lo + .1, z - .14)
-                else: tiles(W, u, w, lo + .05, z - .12, seed + i + j)
             for t in (.55, 1.08, 1.6): W.box(bar, c0, c1, z + t - .02, z + t + .02, -.18, -.1)
     def panes(W, ls, z0, z1):
         for u, w in ls: W.box(glass, u - max(w, .8) / 2, u + max(w, .8) / 2, z0, z1, -.62, -.15); W.box(bar, u - .02, u + .02, z0, z1, -.18, -.095)
@@ -197,10 +192,10 @@ def manchester_unity():
         return W, fs
 
     # ---- the ordinary bays, and the two streets' piers
-    def bay(W, u0, u1, n, seed):
+    def bay(W, u0, u1, n):
         c0, c1 = u0 + PIER + JAMB, u1 - PIER - JAMB; ls, fs = split(c0, c1, n); jambs(W, c0, c1, 20.3, PAR - .1); street(W, c0, c1, n)
         panes(W, ls, 21.2 if n == 2 else 24.1, 50.2); heads(W, ls, c0, c1, SILLS[-1] + LIGHT, PAR)
-        floors(W, ls, c0, c1, SILLS[2:] if n == 3 else SILLS, seed, vees=SILLS[:2])
+        floors(W, ls, c0, c1, SILLS[2:] if n == 3 else SILLS, vees=SILLS[:2])
         for u in fs: fin(W, u, 26.3 if n == 3 else 20.4, PAR + .42)
         if n == 2: W.box(fa, c0, c1, 20.35, 21.1, -.3, 0); return
         for u in fs:                                                                                                                                    # the third floor's mullions, with a tile's facets up them
@@ -209,8 +204,8 @@ def manchester_unity():
         for t in (.55, 1.08, 1.6): W.box(bar, c0, c1, 24.2 + t - .02, 24.2 + t + .02, -.18, -.1)
         W.box(span, c0, c1, 20.35, 24.25, -.3, -.02); oriel(W, (u0 + u1) / 2, (c1 - c0) / 2 - .02, [SILLS[0]], 24.55, .78)
     south = [(ORDINARY_S[2], ORDINARY_S[1], 2), (ORDINARY_S[1], ORDINARY_S[0], 3), (ORDINARY_S[0], TB - HALF, 3)]; east = list(zip([TA + HALF] + ORDINARY_E[:-1], ORDINARY_E, [3] * 7))
-    for i, (u0, u1, n) in enumerate(south): bay(WS, u0, u1, n, i)
-    for i, (u0, u1, n) in enumerate(east): bay(WE, u0, u1, n, i + 3)
+    for u0, u1, n in south: bay(WS, u0, u1, n)
+    for u0, u1, n in east: bay(WE, u0, u1, n)
     for b in ORDINARY_S: pier(b, SOUTH - .02, 9.0, 52.6, 44.4, (5, 6, 7))
     for a in ORDINARY_E: pier(EAST + .02, a, 9.0, 52.6, 44.4, (7, 0, 1))
     WE.box(fa, ORDINARY_E[-1] + .3, NORTH - .05, 15.1, PAR, -.5, 0); WS.box(fa, WEST, ORDINARY_S[-1] - .3, 15.1, PAR, -.5, 0)
@@ -223,13 +218,13 @@ def manchester_unity():
             c0, c1 = sorted((e * (OFF + PIER + JAMB), e * (HALF - PIER - JAMB))); ls, fs = split(c0, c1, 2); jambs(W, c0, c1, 20.3 if low else DECK, TOWER - .1); panes(W, ls, 21.2 if low else 51.3, 53.5); heads(W, ls, c0, c1, 53.4, TOWER)
             for t in (.55, 1.08, 1.6): W.box(bar, c0, c1, 51.35 + t - .02, 51.35 + t + .02, -.18, -.1)
             for u in fs: fin(W, u, 20.4 if low else DECK, TOWER + .4, foot=low)
-            if low: street(W, c0, c1, 2); W.box(fa, c0, c1, 20.35, 21.1, -.3, 0); heads(W, ls, c0, c1, SILLS[-1] + LIGHT, 51.35); floors(W, ls, c0, c1, SILLS, 1, (27.2, 47.99), SILLS[:2])
+            if low: street(W, c0, c1, 2); W.box(fa, c0, c1, 20.35, 21.1, -.3, 0); heads(W, ls, c0, c1, SILLS[-1] + LIGHT, 51.35); floors(W, ls, c0, c1, SILLS, (27.2, 47.99), SILLS[:2])
         c1 = OFF - PIER - JAMB; c0 = -c1; ls, fs = split(c0, c1, 3); jambs(W, c0, c1, 20.3 if low else DECK, OCT - .1); panes(W, ls, 32.5 if low else 51.3, 57.55); heads(W, ls, c0, c1, 57.5, OCT, kind=arcade)
         W.box(blind, c0, c1, 54.15, 54.5, -.3, -.11)
         for t in (.9, 1.85, 4.2, 5.2): W.box(bar, c0, c1, 51.35 + t - .02, 51.35 + t + .02, -.18, -.1)
         for u in fs: fin(W, u, 32.35 if low else DECK, OCT + .45, foot=low)
         if not low: return
-        street(W, c0, c1, 3); heads(W, ls, c0, c1, SILLS[-1] + LIGHT, 51.35); floors(W, ls, c0, c1, SILLS[5:], 2); W.box(span, c0, c1, 32.05, 33.14, -.3, 0); W.box(trim, c0, c1, 32.02, 32.16, -.3, .1); W.box(trim, c0 - .02, c1 + .02, 33.02, 33.14, -.3, .08)
+        street(W, c0, c1, 3); heads(W, ls, c0, c1, SILLS[-1] + LIGHT, 51.35); floors(W, ls, c0, c1, SILLS[5:]); W.box(span, c0, c1, 32.05, 33.14, -.3, 0); W.box(trim, c0, c1, 32.02, 32.16, -.3, .1); W.box(trim, c0 - .02, c1 + .02, 33.02, 33.14, -.3, .08)
         for t in (.55, 1.08, 1.6): W.box(bar, c0, c1, 33.14 + t - .02, 33.14 + t + .02, -.18, -.1)
         W.box(span, c0 - .02, c1 + .02, 20.35, 32.05, -.3, -.02); X, _ = oriel(W, 0, c1 - .02, SILLS[:3], 30.1, .98); group(X)
     def arcade(W, u, w, z0, z1, m=None, n=3, gl=None):

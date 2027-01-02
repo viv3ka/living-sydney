@@ -10,7 +10,7 @@ describe('towers over 255 m', () => {
     expect([...m.a]).toEqual([298, 298, 317, 317].flatMap((h, i) => [5 + TALL_STYLE, i < 2 ? 109 : 100, h - TALL_FROM, 2]));
   });
   it('leave every other building, a tower of 255 m and painted colours as they are', () => {
-    const m = mesh([[60, 5, 9, 60, 0], [255, 5, 8, 255, 2], [280, 200, 190, 255, 15], [280, 20, 30, 255, 18], [280, 20, 30, 255, 19], [280, 20, 30, 255, 24], [280, 20, 30, 255, 31]]), was = [...m.a]; markTall(m.p, m.a);
+    const m = mesh([[60, 5, 9, 60, 0], [255, 5, 8, 255, 2], [280, 200, 190, 255, 15], [280, 20, 30, 255, 18], [280, 20, 30, 255, 19], [280, 20, 30, 255, 24], [280, 20, 30, 255, 31], [280, 20, 30, 255, 32], [280, 20, 30, 255, 37]]), was = [...m.a]; markTall(m.p, m.a);
     expect([...m.a]).toEqual(was);
   });
   it('are marked once', () => { const m = mesh([[300, 5, 1, 255, 0]]); markTall(m.p, m.a); const one = [...m.a]; markTall(m.p, m.a); expect([...m.a]).toEqual(one); });
