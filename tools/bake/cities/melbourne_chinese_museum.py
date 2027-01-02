@@ -32,7 +32,7 @@ from cities.sydney_landmarks import UP, wind_outward
 
 M_AT, T_AT, AXIS = (144.969209, -37.810737), (144.972560, -37.809996), 340.2
 _M, _T = Frame(*M_AT, AXIS), Frame(*T_AT, AXIS); at = lambda F, b, a: tuple((F.O + F.B * b + F.A * a)[:2])
-GROUND, MID, WEST, TOP = 21.75, -.75, -11.0, 37.5        # the lane's level on the map; the middle of the front along the lane; its wall; the parapet
+GROUND, MID, WEST, TOP = 21.0, -.75, -11.0, 37.5        # the lane's level on the map; the middle of the front along the lane; its wall; the parapet
 LIONS = (-2.62, 2.55)                                    # the museum's lions, from the door's middle as one faces it
 ROW = 23
 PLACES = [Place('chinese museum', at(_M, WEST, MID), GROUND + 4.14, .012), *(Place('two dragons', at(_M, WEST - 1.35, MID - u), GROUND + .55, .03) for u in LIONS)]

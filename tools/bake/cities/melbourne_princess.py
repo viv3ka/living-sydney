@@ -27,7 +27,7 @@ from cities.painted import Paint, DARK, GLASS, LIT, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import sweep, stem, leaf, berry, curl, letters
-from cities.melbourne_little_bourke import skin, sash, ring, column, pediment, moulding, head
+from cities.melbourne_little_bourke import skin, sash, ring, column, pediment, moulding, head, rooted
 from cities.melbourne_cohen_place import limb, blob
 from cities.sydney_landmarks import UP, wind_outward
 
@@ -221,7 +221,7 @@ def princess_theatre():
             for u, z in (((-2.72, 50.05), (2.72, 50.05), (.15, 52.0)) if big else ((0, 50.0),)): _dormer(Y.moved(u=u, d=edge(z - .75) - .12), z, .52 if big else .46, lead, louvre, t == 0)
     _awning(F, X, p, copper, iron, lead, bulb, pair, so)
     _street(F, X, p, wall, trim, granite, wood, glass, dark, pair, so)
-    return p.models('Princess Theatre')
+    return rooted(p.models('Princess Theatre'), 32.02, 30.0)
 
 
 def baluster(m, X, u, d, z0, z1, r, n=4): h = z1 - z0; loft(m, [[X.P(u + r * k * math.cos(t), z0 + h * q, d + r * k * math.sin(t)) for t in (np.arange(n) + .5) * 2 * math.pi / n] for k, q in ((1.15, 0), (.8, .12), (1.45, .36), (.7, .8), (1.15, 1))])

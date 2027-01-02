@@ -134,6 +134,12 @@ def settle(models, drawn, stands):
     for e in models: v = np.array(e[2], 'f8'); z = v[:, 2]; v[:, 2] = np.where(z < drawn[0], z + stands[0] - drawn[0], np.where(z > drawn[-1], z + stands[-1] - drawn[-1], np.interp(z, drawn, stands))); out.append((*e[:2], v, *e[3:]))
     return out
 
+def rooted(models, foot, to):
+    """The models with every foot, which is whatever reaches down to `foot`, run on down to `to`: the ground falls away behind a front that stands on the street."""
+    out = []
+    for e in models: v = np.array(e[2], 'f8'); z = v[:, 2]; v[:, 2] = np.where(z <= foot, np.minimum(z, to), z); out.append((*e[:2], v, *e[3:]))
+    return out
+
 
 # ---------------------------------------------------------------- Num Pon Soon Society, 200-202
 def num_pon_soon():
@@ -182,7 +188,7 @@ def num_pon_soon():
     letters(p('#8a3a30'), lambda x: X.moved(u=x, w=Z(8.9), d=-.02), 'NUMPONSOON', .095, -.02, .012, .14, .2, False)
     for u in (-.62, -.25, .25, .62): X.box(pale, u - .07, u + .07, Z(9.14), Z(9.5), -.1, .005); X.box(pale, u - .09, u + .09, Z(9.42), Z(9.5), -.1, .03); [X.box(shade, u - .045 + .035 * i, u - .025 + .035 * i, Z(9.16), Z(9.4), -.02, .018) for i in range(3)]
     for e in (-1, 1): X.relief(cream, Polygon([(e * u, Z(g)) for u, g in ((.77, 8.58), (1.14, 8.58), (1.15, 8.68), (1.08, 8.75), (.97, 8.77), (.88, 8.84), (.82, 8.95), (.8, 9.1), (.77, 9.12))]), -.06, -.4); stem(pale, X, [(e * x, y) for x, y in curl(1.07, Z(8.665), .085, 90, -1.3, 10)], [.03, .02], -.06, .035); X.box(cream, *sorted((e * 2.62, e * H)), Z(8.58), Z(8.68), -.5, .02)
-    return p.models('Num Pon Soon Society')
+    return settle(p.models('Num Pon Soon Society'), (NPS[2], NPS[2] + 3.5, 99), (15.0, NPS[2] + 3.5, 99))
 
 
 # ---------------------------------------------------------------- Sum Kum Lee, 112-114
@@ -235,7 +241,7 @@ def sum_kum_lee():
     for e in (-1, 1): [X.box(shade, *sorted((e * (1.95 + .36 * i), e * (2.2 + .36 * i))), Z(13.2), Z(13.68), -.12, -.05) for i in range(3)]; X.box(cream, *sorted((e * 3.1, e * H)), Z(13.0), Z(13.96), -.5, .0); pediment(pale, X, e * 3.5, .46, Z(14.02), .24 * k, .06, -.5, .07)
     X.box(cream, C - .72, C + .72, Z(13.8), Z(14.55), -.5, -.06); moulding(pale, X.moved(d=-.06), C - .74, C + .74, Z(14.5), Z(14.64), .12); pediment(pale, X, C, .6, Z(14.66), .28 * k, .02, -.5, .07); X.box(shade, C - .5, C + .5, Z(14.02), Z(14.42), -.08, -.03)
     for e in (-1, 1): X.relief(cream, Polygon([(C + e * u, Z(g)) for u, g in ((.7, 13.9), (1.3, 13.9), (1.32, 13.99), (1.24, 14.05), (1.08, 14.06), (.92, 14.14), (.82, 14.28), (.7, 14.34))]), -.08, -.45); stem(pale, X, [(C + e * x, y) for x, y in curl(1.22, Z(13.98), .08, 90, -1.2, 9)], [.03, .02], -.08, .04)
-    return p.models('Sum Kum Lee')
+    return settle(p.models('Sum Kum Lee'), (SKL[2], SKL[2] + 3.5, 99), (20.15, SKL[2] + 3.5, 99))
 
 
 # ---------------------------------------------------------------- the Chinese Mission Church, 196
@@ -317,7 +323,7 @@ def kuo_min_tang():
                 else: [X.relief(brown, Polygon([(u - .13 * w - .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z + .13 * h + .02 * w), (u - .13 * w - .02 * h, z + .13 * h + .02 * w)]), -.04 - .02 * w, -.16) for w, h in ((1, 0), (0, 1))]
     X.box(timber, -.68, .18, Z(.1), Z(2.8), -.48, -.4); X.box(glass, -.58, -.3, Z(.4), Z(2.3), -.42, -.36); X.box(glass, -.2, .08, Z(.4), Z(2.3), -.42, -.36); X.box(brown, -.68, .18, Z(2.72), Z(2.84), -.5, .05); X.box(brown, -.56, .06, Z(2.66), Z(3.9), -.3, .2); X.box(p('#4d362d'), -.47, -.03, Z(2.78), Z(3.8), .1, .215); X.box(p('#7d7a76'), -.68, .18, g0 - .5, Z(.1), -.6, .05)
     X.box(p('#26305f'), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .2, .25); X.box(hang(p, ROW + 2), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .24, .26); [X.box(timber, u - .02, u + .02, g0 + 5.1, g0 + 5.3, -.05, .22) for u in (-1.9, 1.5)]
-    return p.models('Chinese Nationalist Party')
+    return settle(p.models('Chinese Nationalist Party'), (KMT[2], KMT[2] + 3.5, 99), (20.35, KMT[2] + 3.5, 99))
 
 
 def little_bourke(): return num_pon_soon() + sum_kum_lee() + gospel_hall() + kuo_min_tang()
