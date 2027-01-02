@@ -51,3 +51,4 @@ input.link{width:100%;padding:8px 0;border-bottom:1px solid var(--line);outline:
 .feedbox[data-float]:after,.yearsbar[data-float]:after{position:absolute;right:5px;bottom:5px}.feedbox[data-float]:not([data-moved],:hover):after{opacity:0}}
 /* out of its corner the feed is a panel like the rest, without the corner's shade */
 .feedbox[data-moved]{background:var(--bg);border-radius:13px;padding:7px 14px 0 16px;text-shadow:none}.feedbox[data-moved]:before{display:none}.feedbox[data-moved]:has(.feedhead[aria-expanded=false]){padding-bottom:7px}
+.hud.paint a{background:var(--acc);color:#1b1712;padding:4px 13px;border-radius:7px;font-weight:600;text-decoration:none}.hud.paint button{background:none;color:var(--acc);padding:4px 8px}.hud.paint button:hover{color:var(--ink)}body:has(.hud.paint:not([hidden])) .hud.afoot{visibility:hidden}

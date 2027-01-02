@@ -23,6 +23,8 @@ import { World } from './live/world.ts';
 import { LAYERS, STARTS, layer, layerOfEntity } from './live/layers.ts';
 import { offerPeopleLayers } from './live/people-layers.ts';
 import type { People } from './engine/people.ts';
+import { h } from './ui/dom.ts';
+import { paintAt, type Walls } from '../../shared/graffiti.ts';
 import { App, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
@@ -127,7 +129,20 @@ const seen = (ray: THREE.Ray, x: number, y: number) => en.depthAt(x, y) / Math.m
 const vehicle = (e: PointerEvent | MouseEvent) => { if (en.city.focus.bare) return null; const ray = en.rig.ray(e.clientX, e.clientY), [x, y] = at(e); return fleet.pick(ray, () => (en.rig.street ? seen(ray, x, y) + 2 : en.mpp < 5 ? en.city.pick(ray)?.point.distanceTo(ray.origin) : null) ?? Infinity, x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight, en.rig.street); };
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = mark(x, y), t = m ? null : vehicle(e); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
 const planBox = (p: Plan) => { const { box, base, top } = years!.ahead!.extent(p); return { box, base, top, x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2 }; };
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = mark(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY);
+// graffiti from the wiki, once the city stands; and choosing a wall to paint, which is done on the wiki's own page
+let graffiti: import('./live/graffiti.ts').Graffiti | null = null, chooser: import('./live/graffiti.ts').Chooser | null = null, choosing = false;
+if (!BENCH) void (whole ?? Promise.resolve()).then(() => fetch('api/graffiti', { priority: 'low' })).then((r) => (r.ok ? r.json() : null)).then(async (w: Walls | null) => {
+  if (!w?.wiki) return; const G = await import('./live/graffiti.ts'); graffiti = new G.Graffiti(en, w.pieces); chooser = new G.Chooser(en); app.setWalls(w.wiki, w.pieces.length); en.onFrame.push((_, now) => { graffiti!.update(now, (layer('graffiti')?.on ?? true) && !years?.away && !en.city.focus.bare); if (choosing && !en.rig.street) stop(); });
+  const say = h('b', {}, 'Choose a wall'), go = h('a', { target: '_blank', rel: 'noopener', onclick: () => setTimeout(stop) }, 'Paint it'), size = (by: number, sign: string, name: string) => h('button', { type: 'button', title: name, 'aria-label': name, onclick: () => { chooser!.grow(by); tell(); } }, sign);
+  const strip = h('div', { class: 'hud paint', hidden: true, role: 'group', 'aria-label': 'Graffiti' }, h('i'), say, size(-1, '−', 'Smaller'), size(1, '+', 'Larger'), go, h('button', { type: 'button', onclick: () => stop() }, 'Cancel')); app.root.append(strip);
+  const tell = () => { const p = chooser!.place, [W, H] = G.SIZES[chooser!.size]; say.textContent = `${p ? '' : 'Choose a wall, '}${W} × ${H} m`; go.hidden = !p; if (p) go.setAttribute('href', paintAt(w.wiki!, CITY.id, p)); };
+  const stop = () => { choosing = false; chooser!.end(); strip.hidden = true; }; told = tell; app.paint = () => { if (choosing) return stop(); choosing = true; strip.hidden = false; app.select(null); tell(); void en.city.wallsAbout(en.rig.view.x, en.rig.view.z); };
+  addEventListener('keydown', (e) => { if (choosing && e.key === 'Escape') { e.stopImmediatePropagation(); stop(); } }, true);
+}).catch((e) => console.warn('graffiti', e));
+let told = () => {};
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; if (choosing) { if (!chooser!.at(en.rig.ray(e.clientX, e.clientY))) app.say('That is not a wall'); return told(); }
+  { const ray = en.rig.ray(e.clientX, e.clientY), g = en.mpp < 1 || en.rig.street ? graffiti?.pick(ray, 200) : null; if (g && (seen(ray, ...at(e)) > g.dist - 0.5)) return app.select({ t: 'graffiti', piece: g.piece, x: toX(g.piece.art.lon), z: toZ(g.piece.art.lat) }); }
+  const [x, y] = at(e), m = mark(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY);
   // a planned building, in the years ahead, if nearer than what stands today
   { const yr = years?.year, q = yr && yr > new Date().getFullYear() && en.mpp < 12 ? years!.ahead?.pick(ray, yr) : null, near = !q ? 0 : en.rig.street ? seen(ray, x, y) : en.mpp < 5 ? en.city.pick(ray)?.point.distanceTo(ray.origin) ?? Infinity : Infinity; if (q && near >= q.dist - 1) { app.select({ t: 'plan', ...planBox(q.plan), plan: q.plan }); return; } }
   if (en.rig.street) return pointed(e, ray, seen(ray, x, y));
