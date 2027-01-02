@@ -423,7 +423,7 @@ export class City {
   /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
   *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
   /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
-  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, ...(this.kept ? [this.kept] : [])]; }
+  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, this.mats.base, this.mats.overlay, this.mats.far, ...(this.kept ? [this.kept] : [])]; }
   /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
   private spare() {
     const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true); if (this.kept) setEra([this.kept], !!this.mats.structure.defines?.ERA);
