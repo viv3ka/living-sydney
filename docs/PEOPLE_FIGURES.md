@@ -104,7 +104,9 @@ On this Mac, `folk.continuity(n)` and `folk.bench(level)` in the page's console.
 
 Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for men and 161.8 cm for women ([ABS 4364.0.55.001](https://www.abs.gov.au/ausstats/abs@.nsf/lookup/E11CED5FB86D178ACA257AA30014C059)). The spread, 7.4 and 7.0 cm, is worked out from the shortest and tallest tenths in the survey of 2007-08 ([ABS 4841.0](https://abs.gov.au/AUSSTATS/abs@.nsf/7d12b0f6763c78caca257061001cc588/2de541eedf78610fca257a450015a70f!OpenDocument)).
 
-## In a city, behind `?perf=folk`
+## In a city
+
+On for everybody since 2 January 2027, on Viveka's word; `?perf=-folk` draws the plain figures they replaced. They draw rightly in Safari on a simulated iPhone; how fast a real phone draws them is not known.
 
 `web/src/engine/folk/city.ts` stands in for the near figures of `web/src/engine/people.ts`, on foot and riding, and for the near sitters of `web/src/engine/seats.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt by the street and the hour, and kept while they are near.
 
@@ -137,8 +139,8 @@ With the decks, on a quieter Mac the same evening: 4.07 and 4.22, 3.00 and 3.12,
 
 So 0.2 to 1.1 ms more than the old figures, of which the processor's part is 0.2 to 0.3. Before, it was 2.3 to 3.1 more. Nearly all of that was one thing: poses were worked out in a pass that drew textures, and the next pass could not begin on its vertices until those were done, which held the whole frame up. Leaving out either the pass or the drawing took the whole cost away. Textures of poses repay that wait for thousands of people (see Measured), not for a few hundred, so a city works each pose out where it is drawn and the prototype's page keeps its textures.
 
-Still to do before it could be the default:
+Still to do:
 
 - Nobody stands still: the walking model has only walkers, so the ten stances are unused. No child rides or sits.
 - Each city's shares of skirts, hats, sleeves and shoes (`docs/melbourne/clothes.md`) do not yet choose among the cast.
-- Melbourne has been looked at only briefly, and phones not at all.
+- No real phone has been tried.

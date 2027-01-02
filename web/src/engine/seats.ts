@@ -139,7 +139,7 @@ const instanced = (base: THREE.BufferGeometry) => { const g = new THREE.Instance
 
 /** The city's outdoor seats, drawn near the eye, and the people on them. */
 export class Seats {
-  group = new THREE.Group(); /** ?perf=folk: who draws the sitters near the eye instead, once it can */ folk: Folk | null = null; /** people sitting now, as last worked out */ seated = 0;
+  group = new THREE.Group(); /** who draws the sitters near the eye instead, once it can */ folk: Folk | null = null; /** people sitting now, as last worked out */ seated = 0;
   private M = mats(); private made = new Map<string, { places: Place[]; meshes: THREE.Mesh[] }>(); private geo: THREE.BufferGeometry[] = [];
   private people = [sitterGeometry, plainSitter].map((make) => {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(ROOM * 8), 8), g = instanced(make()); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('who', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;

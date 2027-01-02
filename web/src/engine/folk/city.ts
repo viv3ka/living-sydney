@@ -1,4 +1,4 @@
-/** The walkers and riders of engine/people.ts nearest the eye, and the people engine/seats.ts has sitting there, drawn as the people of this folder: ?perf=folk.
+/** The walkers and riders of engine/people.ts nearest the eye, and the people engine/seats.ts has sitting there, drawn as the people of this folder (?perf=-folk for the plain figures).
  *
  *  Where everybody is stays the walking model's to say. engine/people.ts hands over the pieces of street round the eye; here each
  *  frame the same lattice is gone through that the marks' shader goes through (people-plan.ts placeAt), so that a mark gives way

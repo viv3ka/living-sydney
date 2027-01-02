@@ -48,7 +48,7 @@ const makeUniforms = () => ({
   /** who everybody is, near and far (folk/deck.ts) */ ...(FOLK ? { uDeck: { value: null as THREE.DataTexture | null } } : {}),
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
-const FOLK = flag('folk', false, 'the nearest walkers drawn as the modelled people of engine/folk, chosen by the street and the hour (docs/PEOPLE_FIGURES.md)');
+const FOLK = flag('folk', true, 'people drawn as the modelled people of engine/folk, near and far, chosen by the street and the hour; off, the plain figures (docs/PEOPLE_FIGURES.md)');
 const STAGED = flag('peopleStaged', true, 'a people tile laid out a few milliseconds a frame, and drawn once it is done, not all in the frame it arrives');
 /** Milliseconds a frame for it. */
 const SLICE = 4;
@@ -264,7 +264,7 @@ export class People {
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
     if (o.stations) this.useStations(o.stations);
-    if (FOLK) void import('./folk/city.ts').then((m) => { const f = new m.Folk({ T: T as FolkKit, U: U as never, vert: D.COMMON_VERT, frag: D.COMMON_FRAG, city: D.city ?? 'sydney', dark: D.wardrobe === 'dark' }); this.near.folk = f; this.near.roads = m.street; });
+    if (FOLK) void import('./folk/city.ts').then((m) => { if (this.near.folk) return; const f = new m.Folk({ T: T as FolkKit, U: U as never, vert: D.COMMON_VERT, frag: D.COMMON_FRAG, city: D.city ?? 'sydney', dark: D.wardrobe === 'dark' }); this.near.folk = f; this.near.roads = m.street; });
   }
   /** Stations' nodes, for pulses. */
   useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }

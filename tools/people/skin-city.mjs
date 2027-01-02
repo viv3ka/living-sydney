@@ -1,6 +1,6 @@
 /** Finds the paint (folk-gl.ts SKIN_CITY) that a city's own light shows as SKIN_SEEN in the sun about midday, as skin.mjs does for the
  *  prototype page: eight people, one of each skin, stand in a row before the eye in place of everybody, and their faces are read back from
- *  the screen. Then says how they look at other hours, in sun and in shade. Needs a built city served with ?perf=folk:
+ *  the screen. Then says how they look at other hours, in sun and in shade. Needs a built city served:
  *    node tools/people/skin-city.mjs <path of a Chromium> [http://localhost:8791] [--write] [folder for pictures] */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
