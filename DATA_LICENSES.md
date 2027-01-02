@@ -15,6 +15,9 @@ Sydney (`tools/bake/cities/sydney.py`):
   [BBBike](https://download.bbbike.org/osm/)
 - [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) (© DLR, CC BY 4.0): the year each 30 m square was first built on,
   1985 to 2015, read at each building for the years slider (`tools/years/`). Recorded dates there are OpenStreetMap's (ODbL) and Wikidata's (CC0), by way of the wiki
+- Trees on the years slider (`tools/years/tree_growth.py`, `bake_trees.py`): growth rates and ages fitted from the USFS Urban Tree Database (a US Government
+  work) and the City of Port Phillip's trees (2022, CC BY 2.5 AU); planting years and trunks from the councils' inventories listed here; the dates of
+  documented avenues from Wikipedia, each with its page in `shared/history/<id>.json`.
 - [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints and heights, coastline
 - Suburb and locality boundaries: © State of New South Wales (Spatial Services, Department of Customer Service),
   [NSW Administrative Boundaries, Suburb](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-administrative-boundaries-suburb),
@@ -53,11 +56,20 @@ Sydney (`tools/bake/cities/sydney.py`):
   model, heights and colours from two photographs on Wikimedia Commons, "Homebush Bay Brick Pit.JPG" (J Bar, CC BY 3.0) and "Brickpit Ring Walk
   Bicentenial Park (401739071).jpg" (aussiegall, CC BY 2.0), and the legs' slope from the architects' published section. No photograph or
   drawing is copied.
-- Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
-  too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
-  OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
-  from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
-  Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
+- Luna Park in each city, its entrance, buildings and rides, is modelled by hand too (`tools/bake/cities/sydney_luna_park.py`,
+  `melbourne_luna_park.py`, drawn with `rides.py`). Outlines and track lines are OpenStreetMap's, kept beside the models in
+  `sydney_luna_park.json` and `melbourne_luna_park.json` (© OpenStreetMap contributors, ODbL). Otherwise only measurements are taken: from
+  NSW Spatial Services' imagery and, for the spacing of Melbourne's towers, Vicmap Basemap (© State of Victoria, CC BY 4.0); the height of
+  Sydney's towers from the park's Conservation Management Plan; and levels, proportions and colours from photographs on Wikimedia Commons.
+  No photograph is copied, and nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are
+  estimates
+- The five faces Luna Park's gate had in Sydney before that, 1935 to 1973, are modelled by hand (`tools/bake/cities/sydney_luna_park_past.py`) from black and white photographs
+  gathered in two charts, "The many faces of Luna Park Sydney" and one credited to the Daily Telegraph, and a print of the first. Only proportions are taken; no photograph is
+  copied or shown
+- Luna Park's gate in Sydney is drawn for 1973 to 1988 with Martin Sharp's face, and for 1973 to 1982 with his painting of an eye in the sun on its
+  back (`tools/bake/cities/sydney_luna_park_past.py`, `web/static/pictures/sydney.webp`). Both are redrawn by hand from pictures of his work, not copied
+  from them; the designs are Martin Sharp's (1942 to 2013) and remain in copyright, which no open licence here covers. The gate at that time is checked against
+  "View of Luna Park from Dawes Point (30685305256)" (Michael Cassimaty) and "Luna Park Sydney circa 1982", both on Wikimedia Commons
 - Seven of Melbourne's bridges over the Yarra (Princes, Queens, Sandridge with its Travellers, Evan Walker, Seafarers, Webb and
   Morell) are modelled by hand (`tools/bake/cities/melbourne_princes_bridge.py`, `melbourne_bridges.py`), and again only
   measurements are taken: plans from OpenStreetMap (ODbL), top heights from the City of Melbourne's 2023 building footprints
@@ -69,9 +81,15 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
-  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`, `melbourne_trinity.py` with `trinity/`, `melbourne_flinders.py` with `flinders/`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
-  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs and Forum Melbourne's walls, tower, minarets and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`, `melbourne_regent.py`, `melbourne_princess.py`, `melbourne_her_majestys.py`, `melbourne_comedy.py`, `melbourne_athenaeum.py`, `melbourne_capitol.py`, `melbourne_palais.py`, `melbourne_chinatown_gates.py`, `melbourne_cohen_place.py`, `melbourne_little_bourke.py`, `melbourne_kmt_past.py`, `melbourne_epiphany.py`, `melbourne_chinese_museum.py`, `melbourne_trinity.py` with `trinity/`, `melbourne_flinders.py` with `flinders/`, `melbourne_polly_woodside.py`, `melbourne_south_wharf.py`, `melbourne_convention_centre.py`, `melbourne_exhibition_centre.py`, `melbourne_ngv.py`, `melbourne_princes_bridge_station.py`, `melbourne_princes_bridge_platforms.py`, `melbourne_princes_gate.py`, and those `melbourne_corners.py` names (`melbourne_manchester_unity.py`, `melbourne_gpo.py`, `melbourne_gaol.py`, `melbourne_customs_house.py`, `melbourne_town_hall.py`, `melbourne_century.py`, `melbourne_nicholas.py`, `melbourne_tandg.py`, `melbourne_bank_australasia.py`, `melbourne_national_mutual.py`, `melbourne_mail_exchange.py`, `melbourne_mitchell_house.py` and `melbourne_argus.py`)): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs and Forum Melbourne's walls, tower, minarets and roofs and the Regent Theatre's and Her Majesty's fronts, canopies and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
+- The pictures worn by Melbourne's hand-built landmarks (`web/static/pictures/melbourne.webp`, drawn by `tools/bake/pictures.py` from the tracings beside the models in
+  `tools/bake/cities/melbourne_chinatown_gate.png`, `melbourne_cohen_place.png`, `melbourne_cohen_place.json` `melbourne_little_bourke.png`, `melbourne_chinese_museum.png`, `melbourne_princess.png`, `melbourne_comedy.png` and `melbourne_epiphany.png`) are traced from photographs on Wikimedia Commons and are
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): "Chinese Arch Little Bourke St Melbourne" by Ev Brown (CC BY 2.0), "Chinatown Melbourne" by Misaochan2 (CC BY-SA 3.0),
+  "Chinese Museum, Melbourne - www.joyofmuseums.com - exterior" by Joyofmuseums (CC BY-SA 4.0), "Dr. Sun Yat Sen Statue" by Debra Widdicombe (CC BY-SA 4.0), "The entrance of the Chinese Museum, Melbourne" by Azoma (CC BY-SA 4.0), "Melbourne Princess Theatre Feb 2013" by Donaldytong (CC BY-SA 3.0),
+  "ComedyTheatreMelbournefresco1" by AshGreen (CC BY-SA 3.0), "Little Bourke St, Melbourne 20230219 2" by DXR (CC BY-SA 4.0),
+  "Num Pon Soon Melbourne" by Kensarlance (public domain), "Chinese Mission Church" by Sgroey (CC BY-SA 4.0) and "Chinatown Melbourne CBD May 23, 2025 202505231101 IMG 0790" by ウィ貴公子 (CC BY-SA 4.0)
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,
@@ -100,12 +118,20 @@ Sydney (`tools/bake/cities/sydney.py`):
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
 surveyed buildings and, for the years slider, its record of when each was built
-([Building information](https://data.melbourne.vic.gov.au/explore/dataset/buildings-with-name-age-size-accessibility-and-bicycle-facilities/), matched to outlines; both CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+([Building information](https://data.melbourne.vic.gov.au/explore/dataset/buildings-with-name-age-size-accessibility-and-bicycle-facilities/), matched to outlines; both CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0), the ground in the council's area corrected to its [3D Point Cloud 2018](https://data.melbourne.vic.gov.au/explore/dataset/city-of-melbourne-3d-point-cloud-2018/) (CC BY 4.0) over Geoscience Australia's 5 m laser model (CC BY 4.0; `tools/bake/survey_ground.py`) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none
 (`docs/natural-world/handoff-melbourne-trees.md`). None of the councils' records asks for wording of its own, so each is
 credited with its title, its licence and a link, as the licence asks:
+
+Planned buildings (`tools/years/bake_ahead.py`, `city/y/ahead.json`): in Melbourne the City of Melbourne's
+[Development Activity Monitor](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-monitor/information/),
+[Development Activity Model Footprints](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-model-footprints/information/) and
+[Property boundaries](https://data.melbourne.vic.gov.au/explore/dataset/property-boundaries/information/) (CC BY 4.0); in Sydney the wiki's plans (`~/allthethings-wiki`): the
+NSW Planning Portal's [development applications](https://www.planningportal.nsw.gov.au/opendata/dataset/online-da-data-api) and
+[construction certificates](https://www.planningportal.nsw.gov.au/opendata/dataset/online-pcc-data-api) (CC BY), property boundaries from NSW Spatial Services (CC BY), and heights and
+outlines read off the documents each plan names. Those drawings are their architects' and no part of them is copied. The City of Sydney's Development Monitoring layer is not open and is not used.
 
 - City of Melbourne, [Trees, with species and dimensions (Urban Forest)](https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import type { Plan } from '../engine/ahead.ts';
 import type { CityEvent, Entity, Observation, ShipInfo, SourceHealth, SourceRecord } from '../../../shared/model.ts';
 import { MOVING, RAIL, inBounds } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
@@ -20,6 +21,7 @@ import { SPECIES, heightWords } from '../engine/species.ts';
 import { SU, type MaskList } from '../engine/select.ts';
 import type { Level } from '../engine/focus.ts';
 import { anyMoved, float, putBack } from './floats.ts';
+import { matcher } from './match.ts';
 
 /** What may be hidden about a building (engine/focus.ts), each with all before it. */
 const HIDE: [Level, string][] = [[1, 'What’s in front'], [2, 'Other buildings'], [3, 'All but the landscape']];
@@ -29,7 +31,7 @@ const INDOORS = new Set(['Museum', 'Attraction', 'Theater', 'Library', 'Hospital
 const OF_ONE = /^(inner|rare):/;
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', compass: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM15.500 8.500l-2 5-5 2 2-5z',film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 11v8.500h12V11', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; /** its box (x0, z0, x1, z1) and the bytes its face carries where it was clicked (Engine.probe), to outline it by */ box?: number[]; attr?: Uint8Array | null } | { t: 'place'; name: string; kind: string; x: number; z: number } | { t: 'obs'; id: string } | { t: 'tree'; x: number; z: number; h: number; taxon: number; q: number; crown: number } | { t: 'link'; key: string; i: number; x: number; z: number };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; /** its box (x0, z0, x1, z1) and the bytes its face carries where it was clicked (Engine.probe), to outline it by */ box?: number[]; attr?: Uint8Array | null } | { t: 'place'; name: string; kind: string; x: number; z: number } | { t: 'obs'; id: string } | { t: 'tree'; /** once a years slider has been out (tiles.ts TreeHit) */ planted?: { year: number; kind: number }; x: number; z: number; h: number; taxon: number; q: number; crown: number } | { t: 'link'; key: string; i: number; x: number; z: number } | { t: 'plan'; plan: Plan; x: number; z: number; top: number; base: number; box: number[] };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', representative: 'Representative', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -114,7 +116,7 @@ export class App {
   private middle(s: Sel): () => Vector3 {
     const at = new Vector3(); let moving = false; return () => {
       const m = this.mover(s), t = m ? this.fleet.tracks.get(m) : undefined; if (t) { moving = true; return at.set(t.x, t.y, t.z); } const p = moving ? null : this.where(s); if (!p) return at;
-      return at.set(p[0], s.t === 'building' ? (s.base + s.top) / 2 : Math.max(0, this.en.city.height(p[0], p[1])) + (s.t === 'tree' ? s.h / 2 : 0), p[1]);
+      return at.set(p[0], s.t === 'building' || s.t === 'plan' ? (s.base + s.top) / 2 : Math.max(0, this.en.city.height(p[0], p[1])) + (s.t === 'tree' ? s.h / 2 : 0), p[1]);
     };
   }
   private obsOf(id: string) { return this.live.obs.get(id) ?? this.clock.pastObs.find((x) => x.id === id); }
@@ -126,10 +128,11 @@ export class App {
     if (s?.t === 'tree') { SU.uSelAt.value.set(s.x, s.z, 0.25); return () => this.en.city.treeMask(s.x, s.z); }
     if (s?.t === 'building' && s.box) {
       const [x0, z0, x1, z1] = s.box, a = s.attr, h = Math.round(s.top - s.base); SU.uSelBox.value.set(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5);
-      // the face clicked: unless it is a hand-painted piece (tint 15-31) or of another building's height, its chance byte tells this building from its neighbours; a height of 255 means that or more
-      const painted = !!a && a[2] >= 15 && a[2] <= 31, own = !!a && !painted && Math.abs(a[1] - Math.min(h, 255)) <= Math.max(1.5, h * 0.14); SU.uSelAttr.value.set(own ? a![0] : 0, own && a![1] < 255 ? a![1] : h, own ? 0 : painted ? 2 : 1);
+      // the face clicked: unless it is a hand-painted piece (tint 15-41) or of another building's height, its chance byte tells this building from its neighbours; a height of 255 means that or more
+      const painted = !!a && a[2] >= 15 && a[2] <= 42, own = !!a && !painted && Math.abs(a[1] - Math.min(h, 255)) <= Math.max(1.5, h * 0.14); SU.uSelAttr.value.set(own ? a![0] : 0, own && a![1] < 255 ? a![1] : h, own ? 0 : painted ? 2 : 1);
       const box = s.box; return () => this.en.city.buildingMask(box);
     }
+    if (s?.t === 'plan') { const [x0, z0, x1, z1] = s.box; SU.uSelBox.value.set(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5); SU.uSelAttr.value.set(0, 0, 2); return () => this.en.city.planMask(); }
     if (this.mover(s)) return () => this.fleet.mask();
     return null;
   }
@@ -138,7 +141,7 @@ export class App {
   tick(now: number) { if (this.afoot.hidden === this.en.rig.street) { const on = this.en.rig.street, b = document.getElementById('b-street'); this.afoot.hidden = !on; (document.activeElement as HTMLElement | null)?.closest('.ib,.afoot') && (document.activeElement as HTMLElement).blur(); /* or the next Space would press it again */ b?.classList.toggle('act', on); b?.setAttribute('aria-pressed', String(on)); } if (this.held && this.en.rig.follow !== this.held) this.select(null); if (this.here) { if (this.en.rig.orbiting) this.placePin(); else this.leave(); } if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
-    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.obsOf(s.id); if (!o) { this.select(null); return; } this.fleet.selected = this.mover(s); body = this.obs(o); } else if (s.t === 'tree') body = this.tree(s); else if (s.t === 'link') body = this.link(s); else body = this.place(s);
+    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.obsOf(s.id); if (!o) { this.select(null); return; } this.fleet.selected = this.mover(s); body = this.obs(o); } else if (s.t === 'tree') body = this.tree(s); else if (s.t === 'link') body = this.link(s); else if (s.t === 'plan') body = this.plan(s.plan, s.top - s.base); else body = this.place(s);
     const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦'); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -161,6 +164,14 @@ export class App {
     return [h('p', { class: 'kick' }, p.league ?? kick, this.world.isLive(e, now) ? h('b', { class: 'live' }, 'now') : null), h('h2', {}, e.title), p.home && p.away && p.score ? h('p', { class: 'score' }, String(p.score), p.period ? h('em', {}, String(p.period)) : null) : null, e.detail ? h('p', { class: 'detail' }, e.detail) : null, h('dl', {}, ...([this.row('When', when), this.row('Where', e.place), ...Object.entries(p).filter(([k, v]) => !skip.includes(k) && (typeof v === 'string' || typeof v === 'number')).slice(0, 5).map(([k, v]) => this.row(k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), String(v))), p.approx ? this.row('Location', 'Approximate by design') : null].filter(Boolean) as Node[])), h('div', { class: 'acts' }, this.where({ t: 'event', id: e.id }) ? h('button', { onclick: () => this.select({ t: 'event', id: e.id }, true) }, 'Go there') : null, url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Source') : null), this.prov(e.source, e.t, e.basis), e.kind === 'crime-report' || e.kind === 'fire-report' || e.kind === 'crash' ? h('p', { class: 'note' }, 'A published record of the past, delayed and generalized. It is not an active emergency.') : null];
   }
   private obs(o: Observation): (Node | null)[] { const C = { observed: 'Observed fact', estimated: 'Estimate: a published model’s figure, not a measurement', correlation: 'Correlation: these happened together. One may not have caused the other', inferred: 'Inferred explanation: a plausible guess, not a reported fact' } as const; const ev = o.evidence.map((id) => this.live.events.get(id) ?? this.live.entities.get(id)).filter(Boolean) as (CityEvent | Entity)[]; return [h('p', { class: 'kick' }, 'City activity'), h('h2', { class: 'obs' }, o.text), h('p', { class: 'cert ' + o.certainty }, C[o.certainty]), ev.length ? h('div', { class: 'ev' }, h('h3', {}, 'Based on'), ...ev.slice(0, 8).map((e) => h('button', { onclick: () => this.select('title' in e ? { t: 'event', id: e.id } : { t: 'entity', id: e.id }, true) }, 'title' in e ? e.title : e.label))) : null, h('p', { class: 'prov' }, `${fWhen(o.t, this.clock.now())} · ${o.sources.map((s) => this.srcName(s)).join(', ')}`)]; }
+  /** The year the selected building is planned for, if it is only planned. */
+  get planned(): number | null { return this.sel?.t === 'plan' ? this.sel.plan.year : null; }
+  private plan(p: Plan, tall: number): (Node | null)[] {
+    const src = p.source ?? this.planSource, STATE = { building: 'Under construction', approved: 'Approved, not started', applied: 'Applied for, not yet decided' } as const;
+    return [h('p', { class: 'kick' }, 'Planned'), h('h2', {}, p.name), h('dl', {}, ...([this.row('Where', p.at), this.row('Status', p.stage ?? STATE[p.status]), this.row('Expected', p.told ? p.year : `About ${p.year}`), this.row('Height', (p.lot ? 'About ' : '') + fHeight(tall)), this.row('Floors', p.rough ? `About ${p.floors}` : p.floors), this.row('For', p.uses?.join(', ')), this.row('Permit', p.permit), this.row('Would replace', p.earlier?.join('; '))].filter(Boolean) as Node[])),
+      h('p', { class: 'note' }, [p.told ? '' : this.planSource?.year, p.lot ? p.rough ? 'The floors and shape are worked out from the site and what is to go on it.' : 'The shape is drawn from the site and the number of floors.' : ''].filter(Boolean).join(' ')), src ? h('p', { class: 'prov soft' }, this.a(src.name, src.url)) : null];
+  }
+  planSource: { name: string; url: string; year: string } | null = null;
   private built(id: string) { const k = this.hasYears?.known(id); return !k?.kind ? null : this.row('Built', k.kind === 2 ? k.year : k.year > 2015 ? 'After 2015, by satellite' : k.year === this.hasYears!.tall ? `After ${k.year - 1}, by its height` : k.year < 1986 ? `About ${k.year}` : `About ${k.year}, by satellite`); }
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] { const b = s.t === 'building'; return [h('p', { class: 'kick' }, b ? (this.hoodAt(s.x, s.z) ?? 'Building') : s.kind), h('h2', {}, s.name || 'Building'), b ? h('dl', {}, ...([this.row('Height', fHeight(s.top - s.base)), this.row('Ground', `${fHeight(s.base)} above sea level`), s.id ? this.built(s.id) : null].filter(Boolean) as Node[])) : null, this.hideRow(s), b && this.hasYears?.sites.includes(s.name) ? h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => this.hooks.years(s.name) }, 'Through the years')) : null, b && CITY.buildingCredits?.official && this.hoodAt(s.x, s.z) ? h('p', { class: 'prov soft' }, CITY.buildingCredits.official) : b && CITY.buildingCredits ? h('p', { class: 'prov soft' }, CITY.buildingCredits.other) : null]; }
   /** A tree says what it is and how that is known, from its tile and the baked city's trees.json (species.ts): no request. */
@@ -180,10 +191,12 @@ export class App {
       ...(open ? more.map((l) => h('p', { class: 'detail' }, l)) : []),
       h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
   }
+  /** When a tree was planted: the council's year, those before 2000 being round ones, or the decade its size suggests. */
+  private plantedIn({ year, kind }: { year: number; kind: number }) { return kind === 5 ? `About the ${year - (year % 10)}s, from its park’s history` : kind === 4 ? `About ${year}, with its avenue` : kind === 3 ? (year <= 2000 && year % 5 === 0 ? `About ${year}` : year) : `About the ${year - (year % 10)}s, from its ${kind === 2 ? 'trunk' : 'height'}`; }
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {
     const d = SPECIES.describe(s.taxon, s.q, s.h, s.crown);
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Tree'), h('h2', {}, d.title), d.sci ? h('p', { class: 'detail' }, h('i', {}, d.sci)) : null, h('p', { class: 'detail' }, d.detail),
-      h('dl', {}, ...([this.row('Height', heightWords(d, fHeight)), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null)].filter(Boolean) as Node[])),
+      h('dl', {}, ...([this.row('Height', heightWords(d, fHeight)), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null), s.planted ? this.row('Planted', this.plantedIn(s.planted)) : null].filter(Boolean) as Node[])),
       h('p', { class: 'prov' + (d.basis !== 'observed' ? ' soft' : '') }, h('b', {}, BASIS[d.basis]), d.source ? ` · ${d.source}` : '')];
   }
   private async extra(s: Sel) {
@@ -238,7 +251,7 @@ export class App {
     this.pin.classList.remove('lift'); this.centre.set(this.here.x, 0, this.here.z); if (this.en.rig.orbiting) this.en.rig.orbit(this.circle, true);
   }
   /** The strip shown while you stand in the street, and the way back up. It asks for nothing: all but its one button lets a click through to the street, and its hint goes after a while. */
-  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
+  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk, Space to jump'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
   /** Down to the street, at what is selected or else in the middle of the view; or back up from it. */
   private descending = false;
   async street() {
@@ -271,7 +284,7 @@ export class App {
   private sw(name: string, v: boolean, fn: (v: boolean) => void) { return h('label', { class: 'ly' }, h('input', { type: 'checkbox', checked: v, onchange: (e: Event) => fn((e.target as HTMLInputElement).checked) }), h('i'), h('span', {}, name), h('b')); }
   private renderSearch() {
     const inp = h('input', { type: 'search', placeholder: 'A place, route, flight, vessel or event', 'aria-label': 'Search', autocomplete: 'off', spellcheck: false }), out = h('ul', { class: 'res' }); let first: (() => void) | null = null; const run = () => {
-      const q = inp.value.trim().toLowerCase(), hits: { n: string; s: string; w: number; f: () => void }[] = []; if (q.length < 1) { out.replaceChildren(h('li', { class: 'hint' }, CITY.searchHint ?? '')); first = null; return; } const sc = (s: string) => { const t = s.toLowerCase(); return t === q ? 5 : t.startsWith(q) ? 3 : t.includes(' ' + q) ? 2 : t.includes(q) ? 1 : 0; };
+      const sc = matcher(inp.value), hits: { n: string; s: string; w: number; f: () => void }[] = []; if (!sc) { out.replaceChildren(h('li', { class: 'hint' }, CITY.searchHint ?? '')); first = null; return; }
       for (const e of this.live.entities.values()) { const p = e.props as any, mv = MOVING.has(e.kind), nm = mv && e.kind !== 'aircraft' && e.kind !== 'vessel' ? `${lineTitle(e)}${p.to ? ' to ' + p.to : ''}` : e.label, w = Math.max(sc(nm), sc(String(p.callsign ?? '')), sc(String(p.typeName ?? '')) * 0.7, e.kind === 'station' ? sc(e.label) * 1.3 : 0, e.kind === 'venue' ? sc(e.label) * 1.5 : 0); if (w > 0) hits.push({ n: nm, s: p.typeName ?? (mv ? (p.stop ? `near ${p.stop}` : e.kind) : (layerOfEntity(e)?.name ?? e.kind)), w: w * (mv ? 0.95 : 1), f: () => this.select({ t: 'entity', id: e.id }, true) }); }
       for (const e of this.live.events.values()) { const w = Math.max(sc(e.title), sc(e.place ?? '') * 0.6); if (w > 0) hits.push({ n: e.title, s: [e.place, e.start ? fWhen(e.start) : ''].filter(Boolean).join(' · '), w: w * 0.85, f: () => this.select({ t: 'event', id: e.id }, true) }); }
       for (const [n, p] of VIEWS) { const w = sc(n); if (w > 0) hits.push({ n, s: 'View', w: w * 1.7, f: () => this.en.rig.flyTo(p) }); }

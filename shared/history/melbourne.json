@@ -12,6 +12,7 @@
   "St Patrick's Cathedral": 1897,
   "Arts Centre Melbourne": 1984,
   "Hamer Hall": 1982,
+  "National Gallery of Victoria": 1968,
   "Shrine of Remembrance": 1934,
   "Melbourne Museum": 2000,
   "Royal Exhibition Building": 1880,
@@ -20,8 +21,33 @@
   "Old Treasury Building": 1862,
   "Hotel Windsor": 1884,
   "Princess Theatre": 1886,
+  "Regent Theatre": 1929,
+  "Her Majesty's Theatre": 1886,
+  "Comedy Theatre": 1928,
+  "Athenaeum Theatre": 1886,
+  "Capitol Theatre": 1924,
+  "Palais Theatre": 1927,
+  "Num Pon Soon Society": 1861,
+  "Sum Kum Lee": 1888,
+  "Chinese Mission Church": 1872,
+  "Chinese Mission of the Epiphany": 1902,
+  "Chinese Museum": 1890,
+  "Chinatown Gate, Swanston Street": 1985,
+  "Chinatown Gate, Russell Street west": 1985,
+  "Chinatown Gate, Russell Street east": 1985,
+  "Chinatown Gate, Exhibition Street": 1985,
+  "Facing Heaven Archway": 1985,
+  "Dr Sun Yat-sen": 2011,
   "Forum Melbourne": 1929,
   "Government House": 1876,
+  "Polly Woodside": 1978,
+  "Boatbuilders Yard, Cargo Shed 4": 1930,
+  "Cargo Shed 2": 1891,
+  "Cargo Sheds 5 to 9": 1930,
+  "Duke and Orr's Dry Dock": 1904,
+  "Melbourne Convention Centre": 2009,
+  "Pan Pacific Melbourne": 2009,
+  "Melbourne Exhibition Centre": 1996,
   "Princes Bridge": 1888,
   "Queens Bridge": 1889,
   "Sandridge Bridge": 1888,
@@ -32,10 +58,18 @@
   "West Gate Bridge": 1978,
   "Bolte Bridge": 1999,
   "Bolte Bridge towers": 1999,
-  "Luna Park": 1912,
+  "Luna Park": 1912, "The Great Scenic Railway": 1912, "Scenic Railway station": 1912, "Carousel": 1923, "Luna Palace": 1927, "Ghost Train": 1934, "Sky Rider": 1971, "Spider": 1983, "Enterprise": 1993, "Twin Dragon": 2001, "Arabian Merry": 2001,
+    "Pharaoh's Curse": 2001, "The Power Surge": 2013, "Supernova": 2019, "Speedy Beetle": 2019,
     "Young and Jackson's": 1875, "222 Flinders Street": 1856, "238 Flinders Street": 1932, "244 Flinders Street": 1920, "250 Flinders Street": 1910, "The Mutual Store": 1891, "The Empire Building": 1906, "The Empire Apartments": 2006, "Town Hall Station building site": 2025,
     "DoubleTree Flinders Street": 1977, "Riverview House": 1972, "Hosies": 1955, "The Rocke Tompsitt Building": 1908
  },
+ "planted": { "from": 1846, "source": "https://en.wikipedia.org/wiki/Elms_in_Australia: the first four elms of the Royal Botanic Gardens" },
+ "plantings": [
+  {"name": "Royal Parade", "tree": ["Ulmus"], "over": 50, "year": 1913, "box": [-37.799, 144.9555, -37.779, 144.9615], "source": "https://en.wikipedia.org/wiki/Royal_Parade,_Melbourne: the avenue of 1878 was replaced with English elms"},
+  {"name": "St Kilda Road", "tree": ["Ulmus"], "over": 50, "year": 1888, "box": [-37.843, 144.968, -37.8215, 144.9765], "source": "https://en.wikipedia.org/wiki/St_Kilda_Road,_Melbourne: the elms planted about when Princes Bridge was rebuilt"},
+  {"name": "Flagstaff Gardens", "tree": ["Ulmus", "Ficus macrophylla"], "over": 60, "year": 1895, "box": [-37.8125, 144.953, -37.809, 144.9565], "source": "https://en.wikipedia.org/wiki/Flagstaff_Gardens: paths, lawns and trees laid out during the 1890s"},
+  {"name": "Carlton Gardens", "tree": ["Ulmus"], "over": 70, "year": 1885, "box": [-37.8077, 144.9688, -37.8013, 144.9744], "source": "City of Melbourne, Carlton Gardens tree replacement, existing conditions: avenues marked as plantings of the 1880s and 1880 to 1890s, as a search quotes it; the document itself not read"}
+ ],
  "sites": [
   {
    "name": "Flinders Street Station",
@@ -193,6 +227,123 @@
     [2020, "The Dorothy Jane Ryall Building brings a hundred rooms, and keeps the old name.", ""],
     [2025, "The hall reopens in February, extended and with new kitchens, as A C C Farran Hall.", ""],
     [2026, "The library is refitted, and its west verandah glazed.", ""]
+   ]
+  },
+  {
+   "name": "Federation Square",
+   "model": "melbourne_square",
+   "before": "Before the railway.",
+   "from": 1855,
+   "to": 2027,
+   "view": {
+    "lat": -37.81745,
+    "lon": 144.9695,
+    "dist": 430,
+    "az": 20,
+    "tilt": 32
+   },
+   "stages": [
+    [1859, "Princes Bridge station opens on 8 February, in a cutting beside Flinders Street.", "Cutting drawn from where the last tracks lay; its buildings are not known"],
+    [1865, "The line is joined to Flinders Street under Swanston Street, and the station closes.", ""],
+    [1879, "It reopens for trains to Gippsland, with one long platform. A footbridge leads down from Flinders Street.", "From a photograph of about 1885; sizes estimated"],
+    [1910, "An island takes its place, for platforms 15 and 16. Platform 1 East runs beside it from Flinders Street station.", "From photographs"],
+    [1913, "A new station building stands on the corner, its gable to Swanston Street.", "From a photograph; year estimated"],
+    [1926, "A verandah shelters Flinders Street.", "From photographs; there by this year"],
+    [1930, "The building is lengthened east, over the tracks.", "Year and length estimated"],
+    [1946, "The verandah turns the corner. Signs on the parapet advertise the zoo and careers on the railways.", "From photographs; there by this year"],
+    [1964, "The building comes down, and the platforms are lowered.", "From photographs"],
+    [1967, "Two office towers stand over the station, on a podium with two decks of parking. Everyone calls them the Gas and Fuel buildings.", "South fronts from photographs; Flinders Street side estimated"],
+    [1980, "The station loses its name, and becomes platforms 14, 15 and 16 of Flinders Street.", ""],
+    [1997, "The towers come down, and platforms 15 and 16 go.", ""],
+    [1999, "A deck covers the railway.", ""],
+    [2002, "Federation Square opens on 26 October.", ""]
+    ]
+   },
+   {
+   "name": "National Gallery of Victoria",
+   "model": "melbourne_ngv",
+   "before": "Before Wirth's Park.",
+   "from": 1907,
+   "to": 2027,
+   "view": {
+    "lat": -37.82266,
+    "lon": 144.96885,
+    "dist": 330,
+    "az": 238,
+    "tilt": 40
+   },
+   "stages": [
+    [
+     1911,
+     "Wirth's Park, a circus and pleasure ground, covers the land. One of its halls stands here beside St Kilda Road.",
+     "From an aerial photograph of 1945; heights and year estimated"
+    ],
+    [
+     1954,
+     "Fire destroyed Wirth's Park on 27 December 1953. The ground becomes a car park.",
+     "From an aerial photograph of about 1960; cars placed by eye"
+    ],
+    [
+     1963,
+     "Work begins on Roy Grounds' design. Concrete columns rise on a grid of 24 feet.",
+     "From photographs of 1962 and 1963"
+    ],
+    [
+     1965,
+     "Steel beams for the first floor, and the start of the outer walls.",
+     "From a photograph; year approximate"
+    ],
+    [
+     1967,
+     "The concrete shell stands at its full height, before its bluestone, glass and roof.",
+     "From photographs of 1966 and 1967"
+    ],
+    [
+     1968,
+     "The gallery opens on 20 August, in a moat, around three open courts: one planted with bamboo, one for sculpture, one for plays.",
+     "From photographs of 1968 and 1975"
+    ],
+    [
+     1969,
+     "The gallery's art school moves into a three-sided building behind.",
+     "Windows estimated"
+    ],
+    [
+     2003,
+     "Mario Bellini's rebuilding opens on 4 December. Glass covers the middle court, and a three-storey block of galleries fills each of the others.",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Chinese Nationalist Party",
+   "model": "melbourne_kmt",
+   "before": "Before the warehouse.",
+   "from": 1900,
+   "to": 2027,
+   "view": {
+    "lat": -37.81147,
+    "lon": 144.96914,
+    "dist": 60,
+    "az": 176,
+    "tilt": 12
+   },
+   "stages": [
+    [
+     1903,
+     "A brick warehouse, by the architect Nahum Barnet.",
+     "Year approximate; front drawn from the building next door"
+    ],
+    [
+     1921,
+     "Walter Burley Griffin designs a new front for the Chinese Nationalist Party: cement, with crystals hanging in pierced screens over the windows. On the roof, glass lanterns carry the flags of the party and the republic.",
+     "From a photograph of about 1922; the lanterns' colours are likely"
+    ],
+    [
+     1978,
+     "The screens are taken down.",
+     "Year approximate"
+    ]
    ]
   }
  ]

@@ -312,10 +312,10 @@ export class Species {
   unnamed(taxon: number, q: number): boolean { const t = this.file.taxa[taxon]; return this.own && this.file.sources[q & 1023]?.kind === 'aerial' && !(t?.c?.trim() || t?.n?.trim()); }
   /** A tile's trees in two: those drawn solid and those drawn faint, each in the tile's order, so that any first part of either is
    *  still an even sample of it. */
-  parted(s: TreeSections): { faint: boolean; s: TreeSections }[] {
+  parted(s: TreeSections): { faint: boolean; s: TreeSections; /** each tree's place in the tile, where it is in two */ at?: number[] }[] {
     const n = s.t.length >> 2, q = s.q, of: number[][] = [[], []]; if (q) for (let i = 0; i < n; i++) of[this.unnamed(s.k ? s.k[i] : 0, q[i]) ? 1 : 0].push(i);
     if (!of[1].length) return [{ faint: false, s }]; if (!of[0].length) return [{ faint: true, s }];
-    return of.map((l, f) => { const t = new Int16Array(l.length * 4); l.forEach((i, j) => { for (let c = 0; c < 4; c++) t[j * 4 + c] = s.t[i * 4 + c]; }); return { faint: f === 1, s: { t, k: s.k && Uint16Array.from(l, (i) => s.k![i]), q: q && Uint16Array.from(l, (i) => q[i]), c: s.c && Uint8Array.from(l, (i) => s.c![i]) } }; });
+    return of.map((l, f) => { const t = new Int16Array(l.length * 4); l.forEach((i, j) => { for (let c = 0; c < 4; c++) t[j * 4 + c] = s.t[i * 4 + c]; }); return { faint: f === 1, at: l, s: { t, k: s.k && Uint16Array.from(l, (i) => s.k![i]), q: q && Uint16Array.from(l, (i) => q[i]), c: s.c && Uint8Array.from(l, (i) => s.c![i]) } }; });
   }
 
   /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. A tree found from the air

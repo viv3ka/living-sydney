@@ -208,3 +208,5 @@ Listed here as they arise, with the measurements that bear on each.
   occlusion or water options on the Mac. One Mac, one view; no phone.
 - **Picture comparison's own noise** (B found). At Lismore and Sydney Heads two loads of the same page can differ by specks
   of light along streets or finer buildings in a corner; untraced.
+- **Reduced meshes of landmarks** (R, 2027-01-02). Chosen: 0.35, on by default; `?perf=detail:0` is off. At 0.35 or 0.7, Melbourne's opening view 13.1 million triangles to 9.8 or 8.9; up to 0.8 ms of 7 on high and 0.7 of 3 on mini, by the Mac.
+  Fine gilding and glazing bars thin out far off. docs/performance/R-runs.md, picture 17 in docs/performance/detail.

@@ -1,0 +1,15 @@
+# The wiki, at a name of its own (the wiki repository, deploy/wiki; a compose project of its own on this network), with the
+# site's account pages beside it: a browser keeps an account's key for one name only, so it signs in here separately.
+wiki.allthethings.wiki {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	@account path /account /account/*
+	handle @account {
+		reverse_proxy accounts:8821
+	}
+	handle {
+		# no other page may ask for a passkey, as in account.caddy
+		header Permissions-Policy "publickey-credentials-get=(), publickey-credentials-create=()"
+		reverse_proxy wiki:8820
+	}
+}

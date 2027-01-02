@@ -5,7 +5,7 @@ import { claim, clean, Fleet, isTransitBoat, SEA, type Fix } from './_ais.ts';
 import { setting } from '../../../../shared/city.ts';
 
 const [S, W, N, E] = SEA, sea = () => setting('ocean'); // a city that names no ocean has no ships to ask for
-const dims = (d: any) => d ? { length: (d.A ?? 0) + (d.B ?? 0) || undefined, beam: (d.C ?? 0) + (d.D ?? 0) || undefined } : {};
+const dims = (d: any) => d ? { length: (d.A ?? 0) + (d.B ?? 0) || undefined, beam: (d.C ?? 0) + (d.D ?? 0) || undefined, bow: d.A, stern: d.B, port: d.C, starboard: d.D } : {};
 
 /** Live AIS from volunteer shore stations over a websocket. */
 const aisstream = defineAdapter({
@@ -66,7 +66,7 @@ const aishub = defineAdapter({
     const fleet = new Fleet('aishub', ctx), list: Entity[] = [];
     for (const v of d[1] ?? []) {
       const mmsi = String(v.MMSI).padStart(9, '0'), t = ts(v.TIME); if (!t) continue;
-      fleet.learn(mmsi, { name: clean(v.NAME), type: +v.TYPE || undefined, length: (+v.A + +v.B) || undefined, beam: (+v.C + +v.D) || undefined, dest: clean(v.DEST), call: clean(v.CALLSIGN), imo: +v.IMO || undefined, draught: +v.DRAUGHT || undefined });
+      fleet.learn(mmsi, { name: clean(v.NAME), type: +v.TYPE || undefined, length: (+v.A + +v.B) || undefined, beam: (+v.C + +v.D) || undefined, bow: +v.A || undefined, stern: +v.B || undefined, port: +v.C || undefined, starboard: +v.D || undefined, dest: clean(v.DEST), call: clean(v.CALLSIGN), imo: +v.IMO || undefined, draught: +v.DRAUGHT || undefined });
       const e = fleet.entity({ mmsi, lat: +v.LATITUDE, lon: +v.LONGITUDE, sog: +v.SOG, cog: +v.COG, hdg: +v.HEADING, nav: v.NAVSTAT == null ? undefined : +v.NAVSTAT, t });
       if (e && claim(mmsi, 'aishub', t)) list.push(e);
     }
@@ -90,7 +90,7 @@ const openwaters = defineAdapter({
       const p = f?.properties, c = f?.geometry?.coordinates; if (!p || !Array.isArray(c) || (p.kind && p.kind !== 'vessel')) continue;
       const mmsi = String(p.mmsi ?? f.id ?? '').padStart(9, '0'), t = Math.min(ts(p.seen) ?? 0, now); if (!t) continue;
       const name = clean(p.name);
-      fleet.learn(mmsi, { name, type: num(p.type), length: num(p.length), beam: num(p.beam), dest: clean(p.destination), call: clean(p.callsign), imo: num(p.imo), draught: num(p.draught) });
+      fleet.learn(mmsi, { name, type: num(p.type), length: num(p.length), beam: num(p.beam), bow: num(p.to_bow), stern: num(p.to_stern), port: num(p.to_port), starboard: num(p.to_starboard), dest: clean(p.destination), call: clean(p.callsign), imo: num(p.imo), draught: num(p.draught) });
       if (isTransitBoat(name ?? fleet.statics.get(mmsi)?.name, now)) continue;
       const fix: Fix = { mmsi, lat: +c[1], lon: +c[0], sog: num(p.sog), cog: num(p.cog), hdg: num(p.heading), nav: num(p.nav_status), t };
       const e = fleet.entity(fix);

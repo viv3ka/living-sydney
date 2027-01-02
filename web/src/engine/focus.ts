@@ -24,7 +24,7 @@ export const SINK_VERT = /* glsl */ `
 attribute float gone; uniform float uLone; uniform vec4 uKeepBox; uniform vec2 uKeepBy;
 float sunk(vec2 xz,vec4 A){
   float g=floor(gone*255.+.5), s=g>.5?(g-1.)/253.:0.; if(g>254.5) return 0.; if(uLone<=0.) return s;
-  bool made=A.w>9.5&&A.w<31.5; float by=uKeepBy.y;
+  bool made=A.w>9.5&&A.w<42.5; float by=uKeepBy.y;
   if(g<.5&&xz.x>uKeepBox.x&&xz.y>uKeepBox.y&&xz.x<uKeepBox.z&&xz.y<uKeepBox.w&&(by>1.5||(by>.5?made:!made&&abs(A.y-uKeepBy.x)<.5))) return s;
   return max(s,uLone); }
 `;

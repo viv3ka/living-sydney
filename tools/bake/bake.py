@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs, banks
+import geo as _geo, headroom, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -70,21 +70,26 @@ piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
 # height grid: smooth DTM, water filled from nearest shore
-dtm = np.load(GEO + '/ras/dtm10f.npy'); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
+# the ground, with a survey's corrections where the city has one (survey_ground.py)
+dtm = np.load(GEO + ('/ras/dtm10s.npy' if os.path.exists(GEO + '/ras/dtm10s.npy') else '/ras/dtm10f.npy')); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
 T10 = Affine(10, 0, GX0, 0, -10, N_END)
 wet = rasterize([(g, 1) for g in ocean + [g for g, *_ in inland] if not g.is_empty], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool)
 pier_r = rasterize([(g, 1) for g in piers], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if piers else np.zeros_like(wet)
 wet &= ~pier_r
-dtm[pier_r & (dtm < 2.2)] = 2.6
-idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
-land10 = dtm[idx[0], idx[1]]
-land10 = ndimage.gaussian_filter(land10, 0.9)
 PITS = [(shapely.Polygon(np.column_stack(fwd(*np.array(ring_, 'f8').T))), level_) for ring_, level_ in getattr(C, 'PITS', [])]
 deep = rasterize([(g, 1) for g, _ in PITS], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if PITS else np.zeros_like(wet)
-floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
-land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
-HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
+def nodes(dtm):
+    """The height grid's nodes off a 10 m ground model [row=north, col=east]."""
+    dtm = dtm.copy(); dtm[pier_r & (dtm < 2.2)] = 2.6
+    idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
+    land10 = ndimage.gaussian_filter(dtm[idx[0], idx[1]], 0.9)
+    floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
+    land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
+    return ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')
+HG = nodes(dtm)
+# which water the tide reaches is told by how low its banks are (2.2 m) on the ground model that rule was set on, not on a survey's truer and higher ones
+TIDE = nodes(np.load(GEO + '/ras/dtm10f.npy')) if os.path.exists(GEO + '/ras/dtm10s.npy') else HG
 for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
     jj, ii = np.nonzero(shapely.contains_xy(area_, *np.meshgrid(gx, gn))); HG[jj, ii] = np.maximum(HG[jj, ii], level_(gx[ii], gn[jj])) if len(jj) else HG[jj, ii]
 HG = np.round(HG * Q) / Q
@@ -115,7 +120,8 @@ def hag_at(x, n):
     v = HAG[r, c].astype('f4') / 10; return np.where(v > 6000, np.nan, v)
 
 # water levels
-def water_level(g):
+def tide(x, n): return tri(TIDE, CELL, GX0, GN0, x, n)
+def water_level(g, height=height):
     b = shapely.get_coordinates(g.exterior if g.geom_type == 'Polygon' else g.geoms[0].exterior); h = height(b[:, 0], b[:, 1]) if len(b) else np.array([2.])
     p10, p60 = np.percentile(h, [8, 60]); return float(p10), float(p60)
 # a city may name tidal water the coastline leaves inland (a harbour behind its heads)
@@ -124,7 +130,7 @@ W_ITEMS = []
 for g, n, td in inland:
     for p in shapely.get_parts(g):
         lo, hi = water_level(p); tidal = False
-        if lo < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
+        if water_level(p, tide)[0] < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
         lvl = None if (hi - lo > 5 and p.area > 60000) else lo - 0.5
         W_ITEMS.append((p, lvl, tidal or TIDAL(n, td), n))
 # a city may also take as sea the low water that joins it, piece by piece: OpenStreetMap maps some rivers' tidal reaches as
@@ -135,7 +141,7 @@ if getattr(C, 'TIDAL_JOINED', False):
         nxt = []
         for i in front:
             for k in jt.query(W_ITEMS[i][0].buffer(6), predicate='intersects'):
-                if k not in seen and not C.fresh(W_ITEMS[k][3]) and water_level(W_ITEMS[k][0])[0] < 2.2: seen.add(k); nxt.append(k)
+                if k not in seen and not C.fresh(W_ITEMS[k][3]) and water_level(W_ITEMS[k][0], tide)[0] < 2.2: seen.add(k); nxt.append(k)
         front = nxt
     log('tidal by joining the sea', len(seen) - sum(1 for w in W_ITEMS if w[2]))
     W_ITEMS = [(p, lvl, tidal or i in seen, n) for i, (p, lvl, tidal, n) in enumerate(W_ITEMS)]
@@ -406,6 +412,7 @@ CARRIED = {k for k, pr in PROF.items() if C.carried(pr[1]) is not None} if hasat
 APPROACHES = C.approaches() if hasattr(C, 'approaches') else []
 if CARRIED or APPROACHES: log('decks on models', len(CARRIED), 'approaches', len(APPROACHES))
 # Where decks overlap at one height each place is given to one of them (decks.py)
+SKIRT = 1.3   # metres from a road's or a railway's slab down to its underside
 def deck_widths(k):
     """A deck's surface and slab widths, and whether the slab is its footways."""
     if k[0] == 't': return 3.6, 4.4, False
@@ -731,7 +738,7 @@ def ground_tile(tx, ty):
             if on_model:
                 if sw_: lay(wide, MAT['sidewalk'], decks.SLAB, slab=True)
                 lay(w, mat, decks.TOP + (0.0625 if tag == 't' else 0), info); continue
-            lay(wide, MAT['sidewalk'] if sw_ else MAT['deckside'], decks.SLAB, slab=True); deck_edges(st, (tag, k), p, wide, z + decks.SLAB, 1.3 if cl < 6 else 0.5, cl < 6)
+            lay(wide, MAT['sidewalk'] if sw_ else MAT['deckside'], decks.SLAB, slab=True); deck_edges(st, (tag, k), p, wide, z + decks.SLAB, SKIRT if cl < 6 else 0.5, cl < 6)
             lay(w, mat, decks.TOP, info)
             zg = height(p[:, 0], p[:, 1]); up = z - zg
             if cl < 6 or tag == 't':
@@ -899,16 +906,15 @@ def hit_boxes(v, f, g=12.0):
     new = np.r_[True, (np.diff(c[:, :2], axis=0) != 0).any(1) | (np.diff(c[:, 2]) != 1)]; a = np.where(new)[0]; b = np.r_[a[1:], len(c)] - 1
     lo, hi = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0); r = np.column_stack([c[a, 0], c[a, 1], c[a, 0] + 1, c[a, 1] + 1, c[a, 2], c[b, 2] + 1]) * g
     return np.clip(r, [*lo[:2], *lo[:2], lo[2], lo[2]], [*hi[:2], *hi[:2], hi[2], hi[2]])   # no wider than the model itself
-OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 31 (cities/painted.py)
+OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 42 (cities/painted.py)
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
+        if isinstance(tint, tuple):                         # painted: finer than the rest of the city, and its colour rides where a building's style, chance and height do (fine.py; web/src/engine/buildings.ts)
+            q, a, idx = fine.lay(v, idx, tint, ox, on, base); s.p.append(q); s.a.append(a); s.i.append(idx.reshape(-1) + s.n); s.n += len(q); return
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
-        if isinstance(tint, tuple): q = fine.pack(np.column_stack([v[:, 0] - ox, v[:, 2], -(v[:, 1] - on)]), v[:, 2] - base)      # finer than the rest of the city
-        # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
-        # and the building shader draws it flat (web/src/engine/buildings.ts)
-        a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
+        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
         s.p.append(q); s.a.append(a); s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
     def secs(s, pre=''):
         if not s.n: return {}
@@ -921,14 +927,23 @@ def stated(k, g, h=None):
     cq = CTREE.query(g, predicate='contains')
     if len(cq): return max(CB[j][1] for j in cq)
     return by_levels(fl) if fl and (h is None or h < fl * 2.4) else h
+def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
+# What a building's guessed height must fit under (headroom.py): roads' and railways' decks, but no railway's by a platform, where a
+# station's buildings stand on the deck and not beneath it
+PLATFORMS = STRtree([outline(m[3]) for m in L.get('stop', []) if m[0] == 'platform' and m[3] is not None and len(m[3]) > 1 and (m[5].get('railway') == 'platform' or m[5].get('train') == 'yes')])
+HEADROOM = headroom.Headroom([(np.asarray(pr[1])[:, :2], pr[2], deck_widths(k)[1], k[0] == 't') for k, pr in PROF.items()
+                              if not is_path(k) and (k[0] == 't' or WAY.get(id(ROADS[k[1]][0])) not in HAND_DRAWN)], SKIRT - decks.SLAB, lambda g: len(PLATFORMS.query(g, predicate='dwithin', distance=40)) > 0)
+def fit(k, h):
+    """Building k's guessed height and its footprint, kept clear of the decks over it."""
+    if landmark(rows[k][7]) or k in PARTS: return h, [bg[k]]
+    return HEADROOM.fit(bg[k], float(stands_on(shapely.get_coordinates(bg[k]))), h)
 # Roofs without walls (roofs.py): a slab on posts, over what they stand on
 if 'roof' not in L: log('the layers have no roofs: delete osm/layers.pkl to extract them again')
 ROOF = [k for k, r in enumerate(rows) if r[5] == 'roof']; ROOF_TAGS = dict(zip(ROOF, roofs.tags_of(bg[ROOF], L.get('roof', []))))
 SOLID = [k for k, r in enumerate(rows) if r[5] != 'roof' and BAREA[k] >= 12 and not ON_SHIP[k]]
 def solid_top(i):
-    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or C.default_height(BAREA[k])
+    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or fit(k, C.default_height(BAREA[k]))[0]
     return float(stands_on(c) + min(max([h] + [t for _, _, t in PARTS.get(k, []) if t]), TOP))
-def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
 UNDER_ROOFS = roofs.Levels(height,
     [(r[0], *(PROF[('t', i)][::2] if r[2] else (None, None)), 3.6, max(1, RAIL_LAYER[i])) for i, r in enumerate(RAILS)],
     [(ROADS[i][0], *PROF[('r', i)][::2], ROADS[i][3], max(1, ROADS[i][5]), ROADS[i][1] >= 6) for i in BR],
@@ -1046,7 +1061,9 @@ def building_tile(tx, ty):
                 if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
             h = stated(k, g, h); is_roof = cls == 'roof'
             if h is None: h = (roofs.height if is_roof else C.default_height)(BAREA[k]); est = True
-            h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g)); hs, sa = h, None
+            h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g))
+            if est and not is_roof: h, shape = fit(k, h); parts_ = [p for q in shape for p in polys(q)]
+            hs, sa = h, None
             pp = PARTS.get(k)
             if pp:
                 # every part stands on the outline's lowest ground; one with neither height nor levels takes the outline's height.
@@ -1226,15 +1243,11 @@ if __name__ == '__main__':
     islands = []
     poi = [dict(n=n, k=f'{k}={v}', x=round(x), y=round(y), a=round(a), w=1 if wd else 0) for x, y, k, v, n, wd, a, oid in L['poi'] if X0 < x < X1 and N0 < y < N1]
     hd = [dict(n=n, x=round(g.representative_point().x), y=round(g.representative_point().y), a=round(g.area), r=[[round(a), round(b)] for a, b in max(polys(g), key=lambda p: p.area).simplify(12).exterior.coords]) for n, g in HOODS]
-    st = {}
-    for g, c, m, w, br, ly, one, nl, name, link in ROADS:
-        if name and c <= 5:
-            p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
-            if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
+    import streets
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
     json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **({'cuts': len(FINE.z)} if FINE is not None else {}), **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
-    json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
+    json.dump(dict(places=places, poi=poi, streets=streets.streets(streets.of_layers(L))), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

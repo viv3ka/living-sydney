@@ -6,6 +6,7 @@ import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHAD
 import { CHILD_LINK, GROUP, GROUPS, PEOPLE_ADD, ROW, bell, schoolNear, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, planning, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
+import { ballOf } from './tile-span.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
 import PARAMETERS from '../../../shared/movement/parameters.json';
 import type { Folk, FolkKit, Run } from './folk/city.ts';
@@ -124,6 +125,7 @@ interface Tile extends Bound {
   whole: Layer[]; /** peopleLean: its place in a page */ slab?: Slab; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
+  /** what its links fit in, about its middle, for clicks */ ball?: THREE.Sphere;
   /** laid out knowing where the schools are (plan's `schools`) */ schooled: boolean;
   /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
   outs: Map<number, Stream[]>;
@@ -289,13 +291,13 @@ export class People {
     }
     yield;
     // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
-    const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
+    const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, y0: Infinity, y1: -Infinity, n: 0 }));
     p.pieces.forEach((pc, k) => {
       const i = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.x0 + pc.x1) / 2 - cx + TILE_M / 2) / size))), j = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.z0 + pc.z1) / 2 - cz + TILE_M / 2) / size))), b = box[(of[k] = j * CELLS + i)];
-      b.x0 = Math.min(b.x0, pc.x0); b.z0 = Math.min(b.z0, pc.z0); b.x1 = Math.max(b.x1, pc.x1); b.z1 = Math.max(b.z1, pc.z1); b.y += pc.y; b.n++;
+      b.x0 = Math.min(b.x0, pc.x0); b.z0 = Math.min(b.z0, pc.z0); b.x1 = Math.max(b.x1, pc.x1); b.z1 = Math.max(b.z1, pc.z1); b.y0 = Math.min(b.y0, pc.y); b.y1 = Math.max(b.y1, pc.y); b.y += pc.y; b.n++;
     });
     const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number, b: (typeof box)[number]) => {
-      const g = instanced(QUAD, slot), r = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2 - cx, b.y / b.n + 1, (b.z0 + b.z1) / 2 - cz), r);
+      const g = instanced(QUAD, slot), r = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2 + 30; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2 - cx, (b.y0 + b.y1) / 2 + 1, (b.z0 + b.z1) / 2 - cz), r);
       if (t.slab) {
         // its bounds kept for update() to cull by; three.js sorts it by the tile's middle. Its matrix is not its parent's to change
         g.boundingSphere.center.set(0, 0, 0); const o = new T.Mesh(g, order === 3 ? t.slab.page.mats.shadow : t.slab.page.mats.mark[(mat.defines as { STRIDE: number }).STRIDE]), S = t.slab;
@@ -308,7 +310,7 @@ export class People {
     const byCell = !PEOPLE_ADD ? null : new Map(STRIDES.map((m) => { const all = p.slots[m], at = new Int32Array(CELLS * CELLS + 1); if (!all) return [m, [] as Float32Array[]] as const; for (let i = 0; i < all.length; i++) at[of[all[i] >> 5] + 1]++; for (let c = 0; c < CELLS * CELLS; c++) at[c + 1] += at[c]; const out = new Float32Array(all.length), to = at.slice(); for (let i = 0; i < all.length; i++) out[to[of[all[i] >> 5]]++] = all[i]; return [m, Array.from({ length: CELLS * CELLS }, (_, c) => out.slice(at[c], at[c + 1]))] as const; }));
     yield; if (LEAN && p.n) { const S = (t.slab = this.room(p.data, p.dyn)), D = S.page.data.image.data as Float32Array, Y = S.page.dyn.image.data as Float32Array; /* the plan reads its page's copy, and its own goes */ p.data = D.subarray(S.base * 4, S.base * 4 + p.data.length); p.dyn = Y.subarray(S.dyn * 4, S.dyn * 4 + p.dyn.length); }
     if (p.n) box.forEach((b, c) => {
-      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [], by: [], r: Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30, m: 0, vis: false, cast: false };
+      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [], by: [], r: Math.hypot(b.x1 - b.x0, 2 * Math.max(b.y1 - b.y / b.n, b.y / b.n - b.y0), b.z1 - b.z0) / 2 + 30, m: 0, vis: false, cast: false };
       for (const m of STRIDES) {
         const all = p.slots[m]; if (!all?.length) continue; const slots = byCell ? byCell.get(m)![c]! : all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
         const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8, b) };
@@ -318,7 +320,7 @@ export class People {
       cell.by = [1, 4, 16].map((m) => layerFor(cell.layers, m)); if (cell.layers.length) t.cells.push(cell);
     });
     // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
-    const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
+    const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, y0: Math.min(u.y0, b.y0), y1: Math.max(u.y1, b.y1), n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, y0: Infinity, y1: -Infinity, n: 0 });
     if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
     // its densities for the moment the others show, and for the next if that is being worked out (none while nothing is drawn)
     this.tiles.set(key, t); this.school(t); /* the schools may have come while it was being laid out */ if (this.denWall) this.writeTile(t, this.denAt); this.next?.todo.push(t); return t.bytes;
@@ -544,7 +546,7 @@ export class People {
       }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('rib', new T.Float32BufferAttribute(rib, 4));
-    const attr = new T.BufferAttribute(new Float32Array(pos.length / 3), 1); attr.setUsage(T.DynamicDrawUsage); g.setAttribute('flow', attr); g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(0, 40, 0), 760);
+    const attr = new T.BufferAttribute(new Float32Array(pos.length / 3), 1); attr.setUsage(T.DynamicDrawUsage); g.setAttribute('flow', attr); g.setIndex(idx); g.boundingSphere = ballOf(new T.Sphere(), s.v, 30);
     const mesh = new T.Mesh(g, M.flow); mesh.position.set(t.cx, 0, t.cz); mesh.renderOrder = 2; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); this.group.add(mesh); mesh.updateMatrixWorld(true);
     t.flow = { mesh, link: Int32Array.from(link), mode: Uint8Array.from(mode), attr }; this.flowColours(t);
   }
@@ -574,8 +576,7 @@ export class People {
   pick(ray: THREE.Ray, mpp: number, maxDist = Infinity): LinkHit | null {
     let best: LinkHit | null = null, bd = Infinity; const a = new T.Vector3(), b = new T.Vector3(), onRay = new T.Vector3(), onSeg = new T.Vector3(), sph = new T.Sphere();
     for (const t of this.tiles.values()) {
-      if (!t.vis) continue; sph.center.set(t.cx, 40, t.cz); sph.radius = 760; if (!ray.intersectsSphere(sph)) continue;
-      const Q = t.tile, s = Q.s;
+      if (!t.vis) continue; const Q = t.tile, s = Q.s; sph.copy((t.ball ??= ballOf(new T.Sphere(), s.v, 30))); sph.center.x += t.cx; sph.center.z += t.cz; if (!ray.intersectsSphere(sph)) continue;
       for (let i = 0; i < Q.count; i++) {
         // a link riders walk across (bit 7) is the riding layer's only where its week has riders on it
         const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2 && ((s.d[i * 8 + 1] & 128) === 0 || !!s.r?.[i * 4]); if ((s.d[i * 8 + 1] & 64) === 64 || !((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;

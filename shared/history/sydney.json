@@ -5,16 +5,101 @@
     "International Convention Centre": [-33.87517, 151.19975, 2016], "The Star": [-33.86792, 151.19505, 1997], "Sydney Fish Market": [-33.87438, 151.19067, 2026],
     "Sydney Aquarium": [-33.86961, 151.20191, 1988], "ABC Ultimo Centre": [-33.88220, 151.20166, 1991] },
   "bridges": ["Sydney Harbour Bridge", "Anzac Bridge"],
-  "landmarks": {
+ "planted": { "from": 1813, "source": "https://en.wikipedia.org/wiki/The_Domain,_Sydney: the plantings of 1813 to 1816" },
+  "parks": [
+    {"name": "Art Gallery Road", "around": [[-33.86996, 151.21406], [-33.86846, 151.21616], [-33.86874, 151.21644], [-33.87024, 151.21434]], "eras": [[1919, 1921, 1]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedule 6, the avenue of Hill's figs"},
+    {"name": "the Domain, Hospital Road", "around": [[-33.8683, 151.2132], [-33.8683, 151.2139], [-33.87, 151.2141], [-33.8706, 151.2137], [-33.87, 151.2132]], "eras": [[1850, 1879, 0.5], [1880, 1914, 0.4], [1945, 1990, 0.1]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedule 3; the shares are of its 23 trees"},
+    {"name": "the Domain, Central Avenue and the fig grove", "around": [[-33.8703, 151.214], [-33.8687, 151.2139], [-33.868, 151.215], [-33.8671, 151.2157], [-33.8677, 151.2169], [-33.869, 151.2166]], "eras": [[1850, 1879, 0.8], [1899, 1912, 0.2]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedules 1 and 2; the shares are of their 58 trees"},
+    {"name": "the Domain, the lawn along the seawall", "around": [[-33.8637, 151.2194], [-33.861, 151.2207], [-33.8594, 151.2214], [-33.8594, 151.2217], [-33.8612, 151.2211], [-33.8638, 151.2198]], "eras": [[1884, 1905, 0.5], [1950, 2003, 0.5]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedule 12: seven of its fourteen trees are of the 1880s to 1900s"},
+    {"name": "the Domain, Phillip Precinct", "around": [[-33.8661, 151.2136], [-33.8678, 151.2173], [-33.869, 151.2166], [-33.8707, 151.2136], [-33.869, 151.2131]], "eras": [[1860, 1899, 0.1], [1960, 2010, 0.9]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedule 5 for the old ones, and its plan A for how few they are"},
+    {"name": "the Domain, the Crescent and the Art Gallery", "around": [[-33.8677, 151.2173], [-33.869, 151.2194], [-33.8712, 151.2172], [-33.8722, 151.215], [-33.8709, 151.2134], [-33.87, 151.214], [-33.8687, 151.2166]], "eras": [[1860, 1899, 0.1], [1900, 1924, 0.05], [1970, 2010, 0.85]], "source": "http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): schedules 7 to 10 and plan B: a few figs of the 1860s to 1890s, Maiden's brush box and palms, and many trees of recent decades"},
+    {"name": "the Domain, Mrs Macquaries Point to Woolloomooloo", "around": [[-33.8585, 151.221], [-33.8585, 151.2235], [-33.8632, 151.2232], [-33.8672, 151.22], [-33.869, 151.2194], [-33.8677, 151.2173], [-33.8661, 151.2193], [-33.864, 151.2194]], "eras": [[1860, 2010, 1]], "source": "No dates known: taken as planted evenly since the 1860s. http://www.landarc.com.au/uploads/8/2/3/0/8230432/rbg_domain_heritage_trees_noel_ruting.pdf (Noel Ruting, LandArc, Heritage Trees in the Domain, final draft, 2015): Moore in 1879 and Maiden in 1898 wrote of the Domain's native trees as dying out"},
+    {"name": "the Royal Botanic Garden", "around": [[-33.8578, 151.213], [-33.8578, 151.218], [-33.864, 151.2205], [-33.8661, 151.2193], [-33.8677, 151.2173], [-33.8655, 151.2128], [-33.86, 151.213]], "eras": [[1816, 2010, 1]], "source": "https://en.wikipedia.org/wiki/Royal_Botanic_Garden,_Sydney: trees of 1816, 1822, 1828, 1847 and since still stand; how many are of each time is not known, so taken as planted evenly"},
+    {"name": "Centennial Park", "around": [[-33.8897, 151.2329], [-33.89, 151.2421], [-33.9018, 151.2424], [-33.9043, 151.2383], [-33.9063, 151.2305], [-33.9014, 151.2235], [-33.8973, 151.2265], [-33.897, 151.2301], [-33.8945, 151.2327]], "eras": [[1889, 1930, 0.54], [1945, 1960, 0.13], [1960, 2002, 0.33]], "source": "https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2026-06/CP%20Tree%20Management%20Plan%20-%20Part%202.pdf (Centennial Parklands Tree Masterplan, 2002): 5.2.1, two thirds mature or over-mature in 2002, an eighth of all of them pines; the pines stand in belts of the late 1940s, and most of the rest in plantings of 1889 to 1912"},
+    {"name": "Moore Park", "around": [[-33.8865, 151.2181], [-33.887, 151.2241], [-33.8929, 151.2239], [-33.8963, 151.2226], [-33.8972, 151.2265], [-33.9013, 151.2235], [-33.9045, 151.2235], [-33.9041, 151.2159], [-33.8957, 151.216], [-33.8931, 151.2172]], "eras": [[1866, 1930, 0.67], [1940, 2002, 0.33]], "source": "https://www.greatersydneyparklands.nsw.gov.au/sites/default/files/2026-06/CP%20Tree%20Management%20Plan%20-%20Part%202.pdf (Centennial Parklands Tree Masterplan, 2002): 5.2.1, two thirds mature or over-mature in 2002; volume 1, planted for the most part between the 1860s and 1920s"}
+  ],
+  "plantings": [
+  {"name": "Hyde Park", "tree": ["Ficus microcarpa"], "over": 80, "year": 1930, "box": [-33.8768, 151.2095, -33.8695, 151.2125], "source": "https://en.wikipedia.org/wiki/Hyde_Park,_Sydney: the avenue of Hill's figs newly planted in a photograph of 1930"}
+ ],
+ "landmarks": {
     "25 Martin Place": 1977, "Anzac Bridge": 1995, "Aurora Place": 2000, "Australia Square": 1967, "Plaza Building": 1964,
     "Bennelong Apartments": 1998, "Brickpit Ring": 2005, "Chifley Tower": 1992, "Crown Sydney": 2021, "Customs House": 1887,
     "Deutsche Bank Place": 2005, "General Post Office": 1891, "Government House": 1845, "Governor Phillip Tower": 1993,
-    "Lands Department Building": 1893, "Luna Park": 1935, "Milsons Point station viaduct": 1932, "Old Government House": 1818,
+    "Lands Department Building": 1893, "Luna Park": 1935, "Crystal Palace": 1935, "Coney Island": 1935, "Big Top": 2004, "Rotor": 1995, "Ferris Wheel": 1995, "Wild Mouse": 1995, "Hair Raiser": 2013, "Carousel": 2013, "Tango Train": 2016, "Volaré": 2019, "Big Dipper": 2021,
+    "Boomerang": 2021, "Sledgehammer": 2021, "Little Nipper": 2021, "Cloud Nine": 2021, "Freaky Frogs": 2021, "Loopy Lighthouse": 2021, "Silly Sub": 2021, "The Bug": 2021, "Milsons Point station viaduct": 1932, "Old Government House": 1818,
     "One Central Park": 2013, "Parliament House": 1816, "The Mint": 1816, "Quay Quarter Tower": 2022, "Queen Victoria Building": 1898,
     "St Andrew's Cathedral": 1868, "St Mary's Cathedral": 1928, "State Theatre": 1929, "Sydney Conservatorium of Music": 1821,
     "Sydney Harbour Bridge": 1932, "Sydney Opera House": 1973, "Sydney Tower": 1981, "Westfield Sydney": 2010, "Sydney Town Hall": 1889,
     "Pier One": 1912, "Pier 2/3": 1920, "Wharf 4/5": 1920, "Pier 8/9": 1912, "Walsh Bay wharves": 1920, "Walsh Bay shore shed": 1920, "Walsh Bay shore shed, by 4/5": 1920,
     "Walsh Bay shore shed, middle": 1920, "Walsh Bay shore shed, west": 1920,
     "Chifley South": 2026, "Patyegarang Cycleway": 2026, "St Patrick's Cathedral": 2003, "St Patrick's Cathedral, the old church": 1880
-  }
+  },
+  "sites": [
+    {
+      "name": "Luna Park",
+      "model": "sydney_luna_park",
+      "before": "Before the park, when workshops for the Harbour Bridge stood here.",
+      "from": 1934,
+      "to": 2027,
+      "view": {
+        "lat": -33.84906,
+        "lon": 151.2106,
+        "dist": 95,
+        "az": 355,
+        "tilt": 8
+      },
+      "stages": [
+        [
+          1935,
+          "Luna Park opens on 4 October. Its first face, by Rupert Browne, is called Mr Moon.",
+          "From a photograph; colours estimated"
+        ],
+        [
+          1938,
+          "Browne makes the face over, with painted brows and heavy lids.",
+          "From a photograph; colours estimated"
+        ],
+        [
+          1947,
+          "A fire in the neon damages a spire, and the face is made over again.",
+          "From a photograph; colours estimated"
+        ],
+        [
+          1958,
+          "The face has sagged out of shape.",
+          "From a photograph of the late 1950s; colours estimated"
+        ],
+        [
+          1960,
+          "Arthur Barton gives the face its first smile, after pictures of Old King Cole.",
+          "From a photograph; colours estimated"
+        ],
+        [
+          1973,
+          "Martin Sharp paints the face as a pop art clown, with an eye in the sun on its back.",
+          "From a cut-out of the face and a photograph of 1975; the back from a picture of it"
+        ],
+        [
+          1979,
+          "The park closes after a fire in the Ghost Train kills seven people. The worn-out spires come off the towers.",
+          "From a photograph of about 1982"
+        ],
+        [
+          1982,
+          "The park opens again, with a fibreglass face made after Sharp's.",
+          "From a photograph of about 1982"
+        ],
+        [
+          1988,
+          "The park closes and the gate comes down.",
+          ""
+        ],
+        [
+          1995,
+          "The gate is rebuilt: towers as they were in 1935, and a face after Barton's.",
+          ""
+        ]
+      ]
+    }
+  ]
 }

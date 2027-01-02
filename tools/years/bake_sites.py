@@ -16,8 +16,8 @@ b = lambda y: 0 if not y else min(255, max(1, y - BASE))
 def write(k, level, ps, cx, cn, base):
     P, A, E, I, n = [], [], [], [], 0; out = f'{OUT}/site_{k}{"_" + level[0] if level else ""}.bin.gz'
     for v, f, (tint, *c), y0, y1, rises in ps:
-        P.append(fine.pack(np.column_stack([v[:, 0] - cx, v[:, 2], -(v[:, 1] - cn)]), v[:, 2] - base)); A.append(np.tile(np.array([*c, tint], 'u1'), (len(v), 1)))
-        E.append(np.tile(np.array([b(y0), 4 if rises else 5, b(y1), k], 'u1'), (len(v), 1))); I.append(np.asarray(f, 'u4').reshape(-1) + n); n += len(v)
+        p, a, f = fine.lay(v, f, (tint, *c), cx, cn, base); P.append(p); A.append(a)
+        E.append(np.tile(np.array([b(y0), 4 if rises else 5, b(y1), k], 'u1'), (len(p), 1))); I.append(f.reshape(-1).astype('u4') + n); n += len(p)
     raw = struct.pack('<4sII', b'LBS1', n, sum(map(len, I))) + np.concatenate(P).astype('<i2').tobytes() + np.concatenate(A).tobytes() + np.concatenate(E).tobytes() + np.concatenate(I).astype('<u4').tobytes()
     with open(out, 'wb') as w: w.write(gzip.compress(raw, 9, mtime=0))
     print(' ', level or 'whole', len(ps), 'lots,', n, 'points,', sum(map(len, I)) // 3, 'triangles,', os.path.getsize(out) // 1024, 'kB')
@@ -26,14 +26,14 @@ def write(k, level, ps, cx, cn, base):
 def main():
     os.makedirs(OUT, exist_ok=True); sites = []
     for k, s in enumerate(HIST.get('sites', [])):
-        if k > 3: raise SystemExit('the shader keeps four (era.ts, ERA_SITES)')
+        if k > 7: raise SystemExit('the shader keeps eight (era.ts, ERA_SITES)')
         M = importlib.import_module(s['model']); levels = getattr(M, 'LEVELS', (None,)); whole = M.pieces(); lo = np.min([v.min(0) for v, *_ in whole], 0); hi = np.max([v.max(0) for v, *_ in whole], 0); cx, cn = (float(round(q)) for q in (lo[:2] + hi[:2]) / 2)
         for level in levels: write(k, level, whole if level is None else M.pieces(level), cx, cn, M.BASE)
-        sites.append({**{q: s[q] for q in ('name', 'names', 'before', 'from', 'to', 'view', 'stages') if q in s}, 'x': cx, 'z': -cn, 'r': float(np.hypot(*(hi[:2] - lo[:2])) / 2), **({'mid': 1} if len(levels) > 1 else {})}); print(s['name'], 'at', len(levels), 'levels')
+        sites.append({**{q: s[q] for q in ('name', 'names', 'before', 'from', 'to', 'view', 'stages') if q in s}, 'x': cx, 'z': -cn, 'r': float(np.hypot(*(hi[:2] - lo[:2])) / 2), **({'mid': 1} if len(levels) > 1 else {}), **({'pit': M.PIT} if hasattr(M, 'PIT') else {})}); print(s['name'], 'at', len(levels), 'levels')
     h = hashlib.sha256()
     for d, _, fs in sorted(os.walk(OUT)):
         for f in sorted(fs):
             if f.endswith('.bin.gz'): h.update(f.encode()); h.update(open(os.path.join(d, f), 'rb').read())
-    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
+    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'trees': os.path.isdir(f'{OUT}/t'), 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
 
 if __name__ == '__main__': main()

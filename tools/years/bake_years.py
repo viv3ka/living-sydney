@@ -112,6 +112,7 @@ def load():
             elif nm in HIST['landmarks']: 
                 MARKS.append((x0, n0, x1, n1, HIST['landmarks'][nm]))
                 if nm in HIST.get('bridges', []): a = spans.setdefault(nm, [x0, n0, x1, n1]); a[:] = min(a[0], x0), min(a[1], n0), max(a[2], x1), max(a[3], n1)
+    MARKS.sort(key=lambda m: (m[0] - m[2]) * (m[3] - m[1]))      # the widest first, so that of two boxes one in the other the inner says: the Polly Woodside lies inside the Exhibition Centre's
     floor = np.concatenate(floor); GROUND, FLOOR = shapely.STRtree(shapely.points(floor[:, :2])), floor[:, 2]
     # a bridge's road deck is the ground tiles', not its model's: the page leaves out decks inside a dated bridge's box before its year
     os.makedirs(f'{CITY}/y', exist_ok=True); json.dump([{'name': k, 'year': HIST['landmarks'][k], 'box': [round(x0), round(-n1), round(x1), round(-n0)]} for k, (x0, n0, x1, n1) in spans.items()], open(f'{CITY}/y/spans.json', 'w'))
