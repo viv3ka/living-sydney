@@ -54,7 +54,7 @@ the northern one in the view of c. 1957 and the southern in Commons 4598955422: 
 coloured; their slightly darker tone here stands for the shadows. The panel on the southern oriel
 holds a shield left plain, as the photograph of 1935 shows it; the northern oriel's is hidden there by a shed, and is drawn the same by guess. There is no other carving: no capitals, finials or
 foliage, and the cornice is plain dentils.
-The map's ground lies some 0.7 m below the surveyed lawn here, so the bluestone base shows deeper than it is, and the four steps stand on a plain footing.
+The map's ground is corrected to the surveyed lawn here (survey_ground.py); the four steps stand on a plain footing that reaches below it.
 Left out: the wire guards on the terrace, soil pipes on the bays, the slates' pattern, and bicycles. The walls are laid
 in whole stones as the photographs of 1935, 1947 and c. 1957 show the bond: tall stones beside pairs of long thin ones, on beds a third of a metre apart that run level through
 wall, pier, jamb and quoin; a long stone and a short by turns in the piers; and at every corner stones that turn it,

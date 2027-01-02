@@ -17,7 +17,7 @@ from scipy.sparse.csgraph import connected_components
 import lod
 from geo import inv
 
-LIGHT = {15: 'floodlit', 16: 'lit itself', 17: 'dark', 18: 'glass', 19: 'clear', 20: 'beam', 21: 'wash', 22: 'rough', 23: 'lamplit', 24: 'brick', 25: 'rock brick', 26: 'long brick', 27: 'dressed', 28: 'English brick', 29: 'garden brick', 30: 'split block', 31: 'mixed brick'}
+LIGHT = {15: 'floodlit', 16: 'lit itself', 17: 'dark', 18: 'glass', 19: 'clear', 20: 'beam', 21: 'wash', 22: 'rough', 23: 'lamplit', 24: 'brick', 25: 'rock brick', 26: 'long brick', 27: 'dressed', 28: 'English brick', 29: 'garden brick', 30: 'split block', 31: 'mixed brick', 32: 'faience', 33: 'ashlar', 34: 'faceted', 35: 'dentils', 36: 'seamed', 37: 'fluted', 38: 'bluestone', 39: 'channelled', 40: 'dentils', 41: 'sawn bluestone'}
 
 
 def solids(v, f):

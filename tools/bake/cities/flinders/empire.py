@@ -1,8 +1,9 @@
-"""The Empire Building, 268 Flinders Street: four storeys of grey cement render over the shops, the front all that was kept when apartments rose behind it
-in 2006. A great arch fanned with voussoirs between rusticated piers; above it two storeys under one order, three Ionic columns between two
+"""The Empire Building, 268 Flinders Street (Nahum Barnet, 1906, as the Empire Arcade; gutted by fire in 1923 and rebuilt): four storeys of grey cement render over the shops. Only a
+section at the front was kept when flats rose behind it in 2006 (ClarkeHopkinsClarke); they are a model of their own, `apartments`, with the glass storeys they put on the Mutual Store, so that each
+has its own year. A great arch fanned with voussoirs between rusticated piers; above it two storeys under one order, three Ionic columns between two
 end pavilions, each with a round oriel two storeys high hung on a half bowl and a broken segmental pediment over it.
 
-Read off "AUS Melbourne, Central Business District, Flinders Street 027", its camera solved from the survey's corners, the awning and the neighbour's
+Dates and architects: Wikipedia, "Empire Building (Melbourne)". Read off "AUS Melbourne, Central Business District, Flinders Street 027", its camera solved from the survey's corners, the awning and the neighbour's
 cornice (within 0.1 m, the neighbour's 0.3) and the front flattened to scale. The point cloud agrees on the oriels' depth (1.05 m), the cornice's top (23.0 m AHD) and the
 parapets (24.7 and 25.7). The tower's plan and height are the council's (structure 806304); its south face is read off the same photograph, whose
 lower floors alone it shows, and the rest are taken to repeat. Estimated: the tower's other faces. The leaves on the spandrels are blocked out.
@@ -80,7 +81,13 @@ def empire():
     K.shops(W, A0, A1, 9.5, granite, 6, d=.02, hw=.45, fascia=K.c('#2c2a28')); K.awning(W, -21.4, -12.3, 9.8, K.c('#5a4030'), t=.55); K.awning(W, -12.3, A1, 9.8, K.c('#35363b'), t=.55)
     from cities.flinders.kit import letters
     letters(W, K.p('#e2633e', LIT), 'EMPIRE', -18.9, 9.38, .26, 3.625, 3.6); K.block(K.c('#6b665e'), -52.9, B - .2, A1 - .1, A1 - .02, 15, 24.4)
-    tower(K); return K.p.models('The Empire Building')
+    return K.p.models('The Empire Building')
+
+
+def apartments():
+    """The flats of 2006 behind the Empire Building and over the Mutual Store."""
+    from cities.flinders.mutual import glass_storeys
+    K = Kit(); tower(K); glass_storeys(K); return K.p.models('The Empire Apartments')
 
 
 def leaves(W, m, u, w, d, e):

@@ -5,8 +5,8 @@ seated woman with a staff, on a block above a round window.
 Sources: cities/melbourne_flinders.py has them for the whole street. This front is read off "Heritage building at 258 Flinders Street, Melbourne
 (52096155055)", its camera solved from the survey's corners and cornices (they come back within 0.1 m) and the front flattened to
 scale; the crest off "Mutual Store Building Flinders Street". Levels and places good to about 0.1 m on the wall's plane. Estimated: how far
-each part stands out, the Degraves Street side (no photograph here is square to it), and the roof's glass storey behind, which the council's
-tiers give. The friezes' scrolls are blocked out as raised panels with bosses, the lions' heads and the crest's fruits as rounded masses.
+each part stands out, the Degraves Street side (no photograph here is square to it), and the roof's glass storeys behind, which the council's
+tiers give and which are drawn with the flats of 2006 (empire.py). The friezes' scrolls are blocked out as raised panels with bosses, the lions' heads and the crest's fruits as rounded masses.
 """
 import math
 import numpy as np
@@ -103,6 +103,11 @@ def mutual():
     E = K.east(A1); cols = [(x, x + 1.2) for x in np.arange(50.6, 92, 3.45)]; rows = [(11.7, 14.2), (16.4, 18.9), (21.6, 24.0), (26.0, 27.9)]
     K.grid(E, K.c('#b9ad95'), green, 47.85, 93.9, FOOT, 29.75, cols, rows, sill=cream); E.box(cream, 47.3, 93.9, 29.5, 29.95, -.46, .1); E.box(cream, 47.3, 93.9, 21.1, 21.35, -.1, .14)
     N = K.back(-93.9); N.box(K.c('#a59a86'), -A1, -A0, FOOT, 29.75, -.1, .05)
+    return K.p.models('The Mutual Store')
+
+
+def glass_storeys(K):
+    """The flats' two floors on its roof, which belong to the Empire Apartments (empire.py)."""
     # the glass storeys added in 2006, set back behind the crest
     steel, pane = K.c('#3f4a52'), K.p('#33474f', GLASS); K.block(steel, -93.1, -52.55, .8, 18.45, 29.5, 34.9); K.roof(K.lead, -93.3, -52.2, .6, 18.7, 34.9); K.block(K.zinc, -86.4, -56.1, 5.7, 10.7, 34.9, 36.0)
     K.block(steel, -52.6, -49.5, 4.45, 15.15, 29.5, 34.8); K.block(K.lead, -52.5, -49.3, 4.3, 15.3, 34.8, 34.98)
@@ -111,7 +116,6 @@ def mutual():
     for W2, r in ((K.east(18.45), (53, 92.5)), (K.west(.8), (-92.5, -53))):
         W2.box(pane, *r, 31.0, 34.2, -.1, .08)
         for x in np.linspace(*r, 16): W2.box(steel, x - .05, x + .05, 30.2, 34.8, 0, .15)
-    return K.p.models('The Mutual Store')
 
 
 def repeat_brackets(K, W, m, u0, u1):

@@ -37,8 +37,9 @@ def triangles(models, level, paints):
 def plan(t): return np.unique(np.floor(t.mean(1)[:, :2] / 1000 / CELL).astype('i8') @ np.array([1 << 24, 1]))
 
 
-def building(name, level, paints):
-    S = states(name); got = [triangles(m, level, paints) for *_, m in S]; n = [len(t) for t, _ in got]; T = np.concatenate([t for t, _ in got]); P = np.concatenate([p for _, p in got]); of = np.repeat(np.arange(len(S)), n)
+def building(name, level, paints, S=None):
+    """A building's lots, from its states as `states` gives them, or from the S given (melbourne_ngv.py)."""
+    S = S or states(name); got = [triangles(m, level, paints) for *_, m in S]; n = [len(t) for t, _ in got]; T = np.concatenate([t for t, _ in got]); P = np.concatenate([p for _, p in got]); of = np.repeat(np.arange(len(S)), n)
     o = np.lexsort((T[..., 2], T[..., 1], T[..., 0]), axis=1); key = np.column_stack([np.take_along_axis(T, o[..., None], 1).reshape(len(T), 9), P])
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); up = np.zeros((len(first), len(S)), bool); up[inv.reshape(-1), of] = True
     bits = up @ (1 << np.arange(len(S))); out = []

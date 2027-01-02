@@ -110,7 +110,17 @@ class Names(unittest.TestCase):
         import re
         from cities import painted
         b = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake.py'), encoding='utf-8').read(); t = int(re.search(r'^OPEN_ROOF = (\d+)', b, re.M)[1])
-        s.assertNotIn(t, (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH, painted.ROUGH, painted.LAMPLIT, painted.DRESSED, painted.BRICK, painted.ROCKBRICK, painted.LONGBRICK, painted.ENGLISHBRICK, painted.GARDENBRICK, painted.SPLITBLOCK, painted.MIXEDBRICK)); s.assertFalse(10 <= t <= 14)
+        s.assertNotIn(t, (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH, painted.ROUGH, painted.LAMPLIT, painted.DRESSED, painted.BRICK, painted.ROCKBRICK, painted.LONGBRICK, painted.ENGLISHBRICK, painted.GARDENBRICK, painted.SPLITBLOCK, painted.MIXEDBRICK, painted.FAIENCE, painted.ASHLAR, painted.FACETED, painted.DENTILS, painted.SEAMED, painted.FLUTED, painted.BLUESTONE, painted.CHANNELLED, painted.DENTILS250, painted.SAWNSTONE)); s.assertFalse(10 <= t <= 14)
+
+    def test_the_app_knows_every_paint(s):
+        """A paint past the last the app allows for loses its fine points, its outline and its place on the slider, each in a file of its own; and two paints of one number are one paint."""
+        import re
+        from cities import painted
+        every = (painted.PAINT, painted.LIT, painted.DARK, painted.GLASS, painted.CLEAR, painted.BEAM, painted.WASH, *painted.SURFACE); s.assertEqual(sorted(every), list(range(15, max(every) + 1)))
+        web = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'web', 'src')
+        for f, how, n in (('engine/buildings.ts', r'vA\.w<(\d+)\.5[){&]', 4), ('engine/focus.ts', r'A\.w<(\d+)\.5;', 1), ('engine/lots.ts', r'(?:tint|t) <= (\d+)', 2), ('engine/tall.ts', r'a\[i \+ 3\] > (\d+)', 1), ('ui/app.ts', r'a\[2\] >= 15 && a\[2\] <= (\d+)', 1)):
+            with open(os.path.join(web, f), encoding='utf-8') as t: got = [int(q) for q in re.findall(how, t.read()) if int(q) > 27]
+            s.assertEqual(got, [max(every)] * n, f)
 
 
 if __name__ == '__main__':

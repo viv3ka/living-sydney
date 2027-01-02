@@ -17,7 +17,7 @@ except ImportError:
 
 # the highest point, m AHD; the plot along the street (the awnings run over the footpath); the most triangles
 WANT = {"Young and Jackson's": (22.9, 110.4, 141.8, 27000), '222 Flinders Street': (20.3, 100.3, 110.5, 3500), '238 Flinders Street': (55.0, 60.2, 80.4, 16000), '244 Flinders Street': (30.7, 40.2, 60.4, 5000),
-        '250 Flinders Street': (27.6, 26.6, 40.4, 10000), 'The Mutual Store': (36.8, -1.2, 21.6, 25000), 'The Empire Building': (45.6, -21.5, 1.1, 21000), 'DoubleTree Flinders Street': (66.2, -32.9, -19.9, 7000),
+        '250 Flinders Street': (27.6, 26.6, 40.4, 10000), 'The Mutual Store': (36.8, -1.2, 21.6, 25000), 'The Empire Building': (26.3, -21.5, 1.1, 20000), 'The Empire Apartments': (45.6, -20.4, 18.9, 5000), 'Town Hall Station building site': (18.2, 80.7, 143.7, 12000), 'DoubleTree Flinders Street': (66.2, -32.9, -19.9, 7000),
         'Riverview House': (72.1, -64.6, -23.6, 27000), 'Hosies': (51.5, -110.6, -87.2, 14000), 'The Rocke Tompsitt Building': (32.5, -132.4, -112.4, 38000)}
 
 

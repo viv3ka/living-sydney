@@ -423,3 +423,22 @@ describe('a link children walk', () => {
     const two = Q0.streams.filter((s) => s.pace), two1 = Q1.streams.filter((s) => s.pace); expect(two1.map((s) => s.speed)).toEqual(two.map((s) => s.speed));
   });
 });
+
+describe('what people wear', () => {
+  it('is the city\'s own: Melbourne\'s darker and longer in the sleeve and leg, Sydney\'s as it was', async () => {
+    const { CLOTHES } = await import('../web/src/engine/people-gl.ts'), [dark, pale] = CLOTHES.split('#ifdef DARK')[1].split('#endif')[0].split('#else');
+    const list = (src: string, name: string) => [...src.split(`vec3 ${name}_C[`)[1].split(';')[0].matchAll(/vec3\(([\d.]+),([\d.]+),([\d.]+)\)/g)].map((m) => 0.2126 * +m[1] + 0.7152 * +m[2] + 0.0722 * +m[3]);
+    const cuts = (src: string, name: string) => [...src.split(`vec3 ${name}(`)[1].split('\n')[0].matchAll(/step\(vec4\(([^)]+)\)/g)].flatMap((m) => m[1].split(',').map(Number)).filter((v) => v < 2);
+    const share = (src: string, name: string, under: number) => { const c = [0, ...cuts(src, name), 1], l = list(src, name); expect(l.length).toBe(c.length - 1); return l.reduce((n, v, i) => n + (v < under ? c[i + 1] - c[i] : 0), 0); };
+    expect(share(dark, 'cloth', 0.1)).toBeGreaterThan(0.5); expect(share(pale, 'cloth', 0.1)).toBeLessThan(0.35); expect(share(dark, 'legs', 0.1)).toBeGreaterThan(share(pale, 'legs', 0.1));
+    const long = (src: string) => 1 - +/SLEEVE=vec2\(([\d.]+),([\d.]+)\)/.exec(src)![2]; expect(long(dark)).toBeCloseTo(0.5); expect(long(pale)).toBeCloseTo(0.18);
+    // below the waist, in the shares Viveka set on 2 January 2027
+    const worn = (src: string) => { const n = Array(6).fill(0); let from = 0; const body = /float w=fract\(h\*16\.\); return (.*?); }/.exec(src)![1]; for (const m of body.matchAll(/w<([\d.]+)\?(\d)\./g)) { n[+m[2]] += +m[1] - from; from = +m[1]; } n[+/:(\d)\.$/.exec(body)![1]] += 1 - from; return n; };
+    const [trousers, shorts, short, tights, long1] = worn(dark); expect(trousers / (trousers + shorts)).toBeCloseTo(0.8); expect(short + tights + long1).toBeCloseTo(0.5); expect(long1).toBeCloseTo(short + tights); expect(tights).toBeCloseTo(short);
+    const p = worn(pale); expect(p[4] / (p[0] + p[4])).toBeCloseTo(0.2); expect((p[2] + p[3]) / (p[1] + p[2] + p[3])).toBeCloseTo(0.5); expect(p[3] / (p[2] + p[3])).toBeCloseTo(0.2);
+    // hats: half caps, dark to light 80/20 in Melbourne and 60/40 in Sydney; straw to felt 20/80 and 80/20; white shoes to black 20/80 and 60/40
+    expect(CLOTHES).toContain('bool capped(float h2){ return fract(h2*43.)<.5; }'); const num = (src: string, name: string) => +new RegExp(name + '=([\\d.]+)').exec(src)![1];
+    expect(share(dark, 'capCol', 0.1)).toBeCloseTo(0.8); expect(share(pale, 'capCol', 0.1)).toBeCloseTo(0.6); expect([num(dark, 'STRAW'), num(pale, 'STRAW')]).toEqual([0.2, 0.8]); expect([num(dark, 'WHITE_SHOES'), num(pale, 'WHITE_SHOES')]).toEqual([0.2, 0.6]);
+    const of = (id: string) => JSON.parse(readFileSync(new URL(`../shared/cities/${id}.json`, import.meta.url), 'utf8')).wardrobe; expect(of('melbourne')).toBe('dark'); expect(of('sydney')).toBeUndefined();
+  });
+});

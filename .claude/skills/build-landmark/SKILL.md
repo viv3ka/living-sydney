@@ -1,6 +1,6 @@
 ---
 name: build-landmark
-description: Hand-build a 3D model of a real building or structure for the Living Sydney / Living Melbourne map (the files in tools/bake/cities/, e.g. melbourne_forum.py, sydney_qvb.py). Use this whenever the user asks to model, build, add, redo or improve a landmark, building, tower, bridge, theatre, church, station or any named place "by hand" or "as a landmark", or says a building in the map looks wrong, is a plain box, or is missing its dome, spire, roof or detail. Covers finding the building in the survey data, measuring it from the point cloud and photographs, writing the painted-piece model, previewing, checking, registering, baking a box and looking at it in the app.
+description: The toolkit and commands for hand-built landmark models in the Living Sydney / Living Melbourne map (the files in tools/bake/cities/, e.g. melbourne_forum.py, sydney_qvb.py) - finding a building in the survey data, reading the point cloud with survey.py, the painted-piece toolkit (Frame, Wall, Paint) and the rules the bake imposes, previewing with shot.py, check.py, registering a model, baking a box and looking at it in the app. Read it when model-landmark sends you here, which is where any new landmark, redo or refinement starts, or directly for a small repair to an existing model, such as a missing finial, a wrong colour or a part that is a plain box.
 ---
 
 # Building a landmark by hand
@@ -10,9 +10,15 @@ official 3D model: it hides the footprints beneath, keeps the name for picking, 
 measurement. A model that is the right size and stands in the right place with plain detail beats a detailed one that is a metre out,
 because the neighbours, the roads and the ground around it are all surveyed.
 
+This skill is the toolkit and the commands. For a new landmark, a redo or a refinement, start from `model-landmark`, which holds the
+research, the photograph's camera, what the map does to a model at a distance, past versions and the checks before saying done, and
+sends you here for the rest. A small repair to an existing model can start here.
+
 Read one finished model before starting, whichever is nearest in kind to yours: `tools/bake/cities/melbourne_forum.py` (a tower, domes,
 minarets, two dressed street fronts), `melbourne_station.py` (a long front in bays), `melbourne_arts_centre.py` (lattice and night light),
 `sydney_qvb.py` or `sydney_state_theatre.py` (Sydney, drawn with `Plan`). They are dense, and they are the reference for style.
+
+For a face whose detail is painting, lettering, tiles or low carving, and for Chinese building, read `references/painted-and-chinese.md` too.
 
 ## Where to work
 
@@ -108,7 +114,7 @@ The toolkit (read `cities/painted.py` and `cities/classical.py` once, they are s
 
 - `Paint(seen=1.3)`: `p('#hex')` is a mesh for that colour, floodlit at night; `p(c, DARK)` stands in the dark (roofs, lane walls),
   `p(c, LIT)` is lit itself (clock faces, signs, bulbs), `p(c, GLASS)` is window glass with lamplight behind at night, `p(c, CLEAR)` is glass you see through (a thin
-  closed box, with something modelled behind it), `p(c, BRICK)`, `p(c, ROCKBRICK)` `p(c, LONGBRICK)`, `p(c, ENGLISHBRICK)`, `p(c, GARDENBRICK)`, `p(c, MIXEDBRICK)` and `p(c, SPLITBLOCK)` are brick and block walls whose courses, joints and relief the app draws (never model them; give the colour the wall has from far off, and use plain `DARK` for copings and sills), `p(c, ROUGH)` is split-faced stone and `p(c, DRESSED)` dressed stone gone grey with weather (model the stones; the app gives their faces), `p(c, LAMPLIT)` stands under lamps that burn by day, `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
+  closed box, with something modelled behind it), `p(c, BRICK)`, `p(c, ROCKBRICK)` `p(c, LONGBRICK)`, `p(c, ENGLISHBRICK)`, `p(c, GARDENBRICK)`, `p(c, MIXEDBRICK)`, `p(c, SPLITBLOCK)` and `p(c, FAIENCE)` are brick, block and faience walls whose courses, joints and relief the app draws (never model them; give the colour the wall has from far off, and use plain `DARK` for copings and sills), `p(c, ASHLAR)`, `p(c, FACETED)`, `p(c, DENTILS)`, `p(c, SEAMED)`, `p(c, FLUTED)` `p(c, BLUESTONE)`, `p(c, CHANNELLED)` and `p(c, DENTILS250)` are fine-jointed stone, faceted tiles, a dentil course, seamed zinc, column flutes, rock-faced bluestone, smooth channelled courses and a wider dentil course, drawn the same way; `p(c, ROUGH)` is split-faced stone and `p(c, DRESSED)` dressed stone gone grey with weather (model the stones; the app gives their faces), `p(c, LAMPLIT)` stands under lamps that burn by day, `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
   light at night (the Arts Centre). Import them by name from painted.py: their numbers have moved before. Give colours as
   photographs show them; `seen` converts them. The preview shows paint darker and more saturated than the app does, so judge colour
   in the app.
@@ -133,8 +139,8 @@ Rules that exist because of how the city is baked and drawn:
 - **Solid steps are one solid** whose sides are each one flat surface (`Plan.flight`), never a block per step.
 - **An arc is one extrusion**: an arch ring is `outer.difference(inner)` raised by one `relief`, a curved rail is a `band`. Never a
   fan of wedges or a beam per segment, which leave shards and gaps at the joints.
-- **Nothing coplanar in two colours.** Two faces in one plane flicker. Stand a piece at least 0.08 m off the surface behind it, so
-  the grid cannot round them together, and stop a wall where a tower begins (cut the tower's plan out with `F.extrude`) or the wall
+- **Nothing coplanar in two colours.** Two faces in one plane flicker. Stand a piece at least 0.04 m off the surface behind it on the
+  1/64 m grid (0.015 m is one step of it and rounds level), or 0.08 m in an older checkout on the 1/16 m grid, and stop a wall where a tower begins (cut the tower's plan out with `F.extrude`) or the wall
   will bury the tower's detail.
 - **`Wall.relief` cannot close an outline with three points in a line.** earcut makes triangles of no area there, relief drops
   them, and walls appear inside the solid. A lattice drawn as one outline, a union of strokes, or a buffered line all do it. Draw
@@ -183,6 +189,14 @@ CITY=melbourne .geo/venv/bin/python .claude/skills/build-landmark/scripts/check.
 ```
 
 It lists the pieces, the triangles near, mid and far, the extent, and every solid at fault. Fix every one.
+
+`check.py` and the tests pass a building that is in shards at two kilometres and flickers close up. After any change to a model's
+form, a small repair included, also run these two and look at the pictures full size:
+
+```bash
+CITY=melbourne .geo/venv/bin/python .claude/skills/model-landmark/scripts/levels.py cities.<file>:<function> <scratch>/lv/x          # as the map draws it from 2 km and 6 km
+CITY=melbourne .geo/venv/bin/python .claude/skills/model-landmark/scripts/planes.py cities.<file>:<function> --frame LON,LAT,AXIS   # two paints in one plane, small steps, loose solids
+```
 
 ## 6. Register it
 

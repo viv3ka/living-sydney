@@ -11,7 +11,7 @@ type Three = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute'>;
  *  at this size reads the same and leaves the vertices a knee and a bicycle's fittings need. The figures are drawn a few metres
  *  tall at most and never nearer than the camera allows (220 m), about twenty pixels from head to foot, so they need no more.
  *
- *  Parts, walkers: 0 torso, 1 head, 2 and 3 legs, 4 and 5 arms. Riders the same, then 6 to 11 the frame (chainstay, seat tube,
+ *  Parts, walkers: 0 torso, 1 head, 2 and 3 legs, 4 and 5 arms, 6 a skirt. Riders the same but for the skirt, then 6 to 11 the frame (chainstay, seat tube,
  *  down tube, top tube, fork, seatstay), 12 the saddle, 13 the handlebar, 14 the cranks, 15 a backpack, 16 a basket, 17 and 18
  *  the wheels, 19 the front lamp, 20 the rear one.
  *
@@ -19,7 +19,7 @@ type Three = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute'>;
  *  shader, which would otherwise work every tube out again at every vertex of every rider: each of its vertices carries where it
  *  stands under a rider leaning to the bars (`bk0`), under one sitting upright (`bk1`), and on a scooter (`bk2`), in the
  *  figure's frame (ahead, up, left), and the shader has only to pick between them. */
-export const WALKER_PARTS = 6, RIDER_PARTS = 21, WHEEL = 17, LAMP = 19;
+export const WALKER_PARTS = 7, RIDER_PARTS = 21, WHEEL = 17, LAMP = 19;
 /** where the bottom bracket is, which the cranks turn about, and where a scooter's missing parts are folded away, inside its deck */
 export const CRANK: V = [0, 0.28, 0], AWAY: V = [0, 0.11, 0];
 /** how upright the rider of a town bicycle sits whose top tube is dropped to step through: `bk2` holds that tube, at this posture */
@@ -96,8 +96,8 @@ function build(T: Three, tubes: Tube[], discs: number[], rider = false): THREE.B
 }
 
 const BODY: Tube[] = [[0, BOX, 2], [2, TRI, 3], [3, TRI, 3], [4, TRI, 2], [5, TRI, 2]];
-/** A walker or runner: 42 vertices (48 before the legs had knees and the head was round). */
-export const walkerGeometry = (T: Three) => build(T, BODY, [1]);
+/** A walker or runner: 48 vertices, as many as before the legs had knees and the head was round. */
+export const walkerGeometry = (T: Three) => build(T, [...BODY, [6, TRI, 2]], [1]);
 /** A rider and the bicycle or scooter: 128 vertices (142 before the bicycle had a saddle, a handlebar, cranks and seatstays and
  *  the rider something to carry: the wheels, once ten-sided, are squares cut round, and so are the head and the lamps). */
 export const riderGeometry = (T: Three) => build(T, [...BODY, ...[6, 7, 8, 9, 10, 11, 12, 13, 14].map((p): Tube => [p, TRI, 2]), [15, BOX, 2], [16, BOX, 2]], [1, WHEEL, WHEEL + 1, LAMP, LAMP + 1], true);

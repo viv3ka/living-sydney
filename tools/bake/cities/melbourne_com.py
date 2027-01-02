@@ -14,6 +14,7 @@ import collections, json, math, os
 import numpy as np, shapely, shapely.affinity, mapbox_earcut as earcut
 from shapely.geometry import Polygon
 from geo import to_local, inv, X0, N0, X1, N1
+from cities.melbourne_corners import CORNERS
 
 KEEP = {'Structure', 'Toilet', 'Public Toilet'}
 # Structures modelled by hand instead (cities/melbourne_landmarks.py): the Shrine of Remembrance, Government House, Parliament House
@@ -22,12 +23,18 @@ KEEP = {'Structure', 'Toilet', 'Public Toilet'}
 # the Old Treasury; Flinders Street Station and the State Library; St Paul's Cathedral (819362); and Federation Square's six, with
 # the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck;
 # and the Arts Centre: the Theatres Building with its spire (810427) and Hamer Hall (813491); and Forum Melbourne (806370);
-# and Trinity College's fourteen, with the Deanery's garage (815046) and the tent that stood on the lawn in 2023 (903261)
-# and the row across Flinders Street from the station (815722 to 816565), in melbourne_flinders.py
+# and the Regent Theatre (805367), Her Majesty's (800083), the Comedy (800611), the Athenaeum (806385) and the Capitol (815638); and in Chinatown Num Pon Soon (806524), Sum Kum Lee (815227), the Mission Church (801905) the Nationalist Party (810762) and the Chinese Museum (813140);
+# and Trinity College's fourteen, with the Deanery's garage (815046) and the tent that stood on the lawn in 2023 (903261);
+# and the row across Flinders Street from the station (815722 to 816565; 900434 and 901135 were the offices of Town Hall Station's builders), in melbourne_flinders.py;
+# and South Wharf: the cargo sheds round the Polly Woodside's dock (805462 to 805466, 809643), the Convention Centre with its hotel (808421) and the Exhibition Centre (805197),
+# whose tilted blade the council has a second time as a block in the air (815363);
+# and the National Gallery of Victoria with its garden buildings (802766), in melbourne_ngv.py;
+# and the corners of the city's classical and art deco streets (cities/melbourne_corners.py)
 HAND_BUILT = {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166', '801997', '809046', '811750', '818568', '804817', '805833',
-              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370',
+              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370', '805367', '800083', '800611', '806385', '815638', '806524', '815227', '801905', '810762', '813140',
               '815064', '815060', '815054', '815049', '815048', '815053', '815055', '819215', '815059', '815058', '815047', '815056', '815065', '901430', '903261', '815046',
-              '815722', '809217', '814052', '801339', '805487', '806304', '813650', '814888', '814766', '816565'}
+              '815722', '809217', '814052', '801339', '805487', '806304', '813650', '814888', '814766', '816565', '900434', '901135',
+              '805462', '805463', '805464', '805465', '805466', '809643', '808421', '805197', '815363', '802766'} | CORNERS
 PITCH = {'Gable': 0.0, 'Hip': None, 'Pyramid': 0.5}   # how far the ridge is drawn in from each end; None: by the plan's shape
 
 
