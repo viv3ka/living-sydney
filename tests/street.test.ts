@@ -78,11 +78,14 @@ describe('stairs and ledges', () => {
 
 describe('a jump and the walk', () => {
   const space = (more = {}) => { let kept = true; on.wkeydown({ key: ' ', target: {}, preventDefault() { kept = false; }, ...more }); return kept; };
-  it('Space goes a metre up and comes back to where it was, once for each press', () => {
+  it('Space goes nearly two metres up and comes back to where it was, once for each press', () => {
     const { r, run } = rig(); r.enter(0, 0, 0, 0, 0); run(1); expect(space()).toBe(false); let top = 0, air = 0; run(1.5, () => { const y = r.cam.position.y; top = Math.max(top, y); if (y > 1.72) air++; });
-    expect(top - 1.7).toBeGreaterThan(0.85); expect(top - 1.7).toBeLessThan(1.05); expect(air / 60).toBeGreaterThan(0.6); expect(air / 60).toBeLessThan(0.8); expect(r.cam.position.y).toBeCloseTo(1.7, 2); space({ repeat: true }); run(0.3); expect(r.cam.position.y).toBeCloseTo(1.7, 2);
+    expect(top - 1.7).toBeGreaterThan(1.8); expect(top - 1.7).toBeLessThan(2); expect(air / 60).toBeGreaterThan(0.9); expect(air / 60).toBeLessThan(1.15); expect(r.cam.position.y).toBeCloseTo(1.7, 2); space({ repeat: true }); run(0.3); expect(r.cam.position.y).toBeCloseTo(1.7, 2);
   });
-  it('clears no wall taller than a jump', () => { const { r, run } = rig(built(walls([[-20, -5, 20, -5, 0, 1.5]]))); r.enter(0, -3, 0, 0, 0); on.wkeydown({ key: 'w', target: {} }); for (let i = 0; i < 4; i++) { space(); run(1); } on.wkeyup({ key: 'w' }); expect(r.view.z).toBeGreaterThan(-5); });
+  it('clears a wall lower than the jump, and none taller', () => {
+    for (const [tall, over] of [[1.3, true], [2.2, false], [2.8, false]] as const) { const { r, run } = rig(built(walls([[-20, -5, 20, -5, 0, tall]]))); r.enter(0, -3, 0, 0, 0); on.wkeydown({ key: 'w', target: {} }); run(1); expect(r.view.z).toBeGreaterThan(-5); for (let i = 0; i < 4; i++) { space(); run(1.2); } on.wkeyup({ key: 'w' }); expect(r.view.z < -5, `${tall} m`).toBe(over); }
+  });
+  it('is heard once as it leaves the ground, and during the key press', () => { const { r, run } = rig(); let n = 0; r.onLeap = () => n++; space(); expect(n).toBe(0); r.enter(0, 0, 0, 0, 0); run(1); space(); expect(n).toBe(1); run(0.3); space(); run(0.3); expect(n).toBe(1); run(1); space(); expect(n).toBe(2); });
   it('leaves Space alone over the map, and on a button chosen with the keyboard', () => { const { r, run } = rig(); expect(space()).toBe(true); r.enter(0, 0, 0, 0, 0); run(1); expect(space({ target: { closest: (q: string) => (q.startsWith('button') ? { matches: () => true } : null) } })).toBe(true); run(0.2); expect(r.cam.position.y).toBeCloseTo(1.7); });
   it('the head bobs with the steps, keeps still at rest, and moves neither the place nor the view kept', () => {
     const { r, run } = rig(); r.enter(0, 0, 0, 0, 0); run(1); expect(r.cam.position.y).toBeCloseTo(1.7, 4); on.wkeydown({ key: 'w', target: {} }); run(1); let lo = 9, hi = 0, side = 0; run(2, () => { lo = Math.min(lo, r.cam.position.y); hi = Math.max(hi, r.cam.position.y); side = Math.max(side, Math.abs(r.cam.position.x)); });
