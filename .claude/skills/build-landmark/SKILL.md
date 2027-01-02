@@ -1,6 +1,6 @@
 ---
 name: build-landmark
-description: Hand-build a 3D model of a real building or structure for the Living Sydney / Living Melbourne map (the files in tools/bake/cities/, e.g. melbourne_forum.py, sydney_qvb.py). Use this whenever the user asks to model, build, add, redo or improve a landmark, building, tower, bridge, theatre, church, station or any named place "by hand" or "as a landmark", or says a building in the map looks wrong, is a plain box, or is missing its dome, spire, roof or detail. Covers finding the building in the survey data, measuring it from the point cloud and photographs, writing the painted-piece model, previewing, checking, registering, baking a box and looking at it in the app.
+description: The toolkit and commands for hand-built landmark models in the Living Sydney / Living Melbourne map (the files in tools/bake/cities/, e.g. melbourne_forum.py, sydney_qvb.py) - finding a building in the survey data, reading the point cloud with survey.py, the painted-piece toolkit (Frame, Wall, Paint) and the rules the bake imposes, previewing with shot.py, check.py, registering a model, baking a box and looking at it in the app. Read it when model-landmark sends you here, which is where any new landmark, redo or refinement starts, or directly for a small repair to an existing model, such as a missing finial, a wrong colour or a part that is a plain box.
 ---
 
 # Building a landmark by hand
@@ -9,6 +9,10 @@ A landmark is a Python function that returns closed meshes, one for each colour 
 official 3D model: it hides the footprints beneath, keeps the name for picking, and thins the model with distance. The work is mostly
 measurement. A model that is the right size and stands in the right place with plain detail beats a detailed one that is a metre out,
 because the neighbours, the roads and the ground around it are all surveyed.
+
+This skill is the toolkit and the commands. For a new landmark, a redo or a refinement, start from `model-landmark`, which holds the
+research, the photograph's camera, what the map does to a model at a distance, past versions and the checks before saying done, and
+sends you here for the rest. A small repair to an existing model can start here.
 
 Read one finished model before starting, whichever is nearest in kind to yours: `tools/bake/cities/melbourne_forum.py` (a tower, domes,
 minarets, two dressed street fronts), `melbourne_station.py` (a long front in bays), `melbourne_arts_centre.py` (lattice and night light),
@@ -133,8 +137,8 @@ Rules that exist because of how the city is baked and drawn:
 - **Solid steps are one solid** whose sides are each one flat surface (`Plan.flight`), never a block per step.
 - **An arc is one extrusion**: an arch ring is `outer.difference(inner)` raised by one `relief`, a curved rail is a `band`. Never a
   fan of wedges or a beam per segment, which leave shards and gaps at the joints.
-- **Nothing coplanar in two colours.** Two faces in one plane flicker. Stand a piece at least 0.08 m off the surface behind it, so
-  the grid cannot round them together, and stop a wall where a tower begins (cut the tower's plan out with `F.extrude`) or the wall
+- **Nothing coplanar in two colours.** Two faces in one plane flicker. Stand a piece at least 0.04 m off the surface behind it on the
+  1/64 m grid (0.015 m is one step of it and rounds level), or 0.08 m in an older checkout on the 1/16 m grid, and stop a wall where a tower begins (cut the tower's plan out with `F.extrude`) or the wall
   will bury the tower's detail.
 - **`Wall.relief` cannot close an outline with three points in a line.** earcut makes triangles of no area there, relief drops
   them, and walls appear inside the solid. A lattice drawn as one outline, a union of strokes, or a buffered line all do it. Draw
@@ -183,6 +187,14 @@ CITY=melbourne .geo/venv/bin/python .claude/skills/build-landmark/scripts/check.
 ```
 
 It lists the pieces, the triangles near, mid and far, the extent, and every solid at fault. Fix every one.
+
+`check.py` and the tests pass a building that is in shards at two kilometres and flickers close up. After any change to a model's
+form, a small repair included, also run these two and look at the pictures full size:
+
+```bash
+CITY=melbourne .geo/venv/bin/python .claude/skills/model-landmark/scripts/levels.py cities.<file>:<function> <scratch>/lv/x          # as the map draws it from 2 km and 6 km
+CITY=melbourne .geo/venv/bin/python .claude/skills/model-landmark/scripts/planes.py cities.<file>:<function> --frame LON,LAT,AXIS   # two paints in one plane, small steps, loose solids
+```
 
 ## 6. Register it
 
