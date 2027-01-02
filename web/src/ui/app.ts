@@ -16,6 +16,7 @@ import type { Clock } from './clock.ts';
 import { LIMIT, type Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
 import type { Songs } from '../live/birdsong.ts';
+import { boing } from '../live/boing.ts';
 import { WEEKS, curves, usual, weekAt, weekWords, type Bird, type Calendar } from './calendar.ts';
 import { SPECIES, heightWords } from '../engine/species.ts';
 import { SU, type MaskList } from '../engine/select.ts';
@@ -56,7 +57,7 @@ export class App {
     float(this.panel, { key: 'details', top: 40 }); float(this.drawer, { key: () => (this.drawer.classList.contains('d-sources') ? 'sources' : 'drawer'), top: 40 });
     float(this.root.querySelector('.feedbox') as HTMLElement, { key: 'feed', edges: 'nes', top: 28, handle: '.feedhead', scroller: this.feedEl }); float(this.bar, { key: 'time', edges: '' }); float(this.hud, { key: 'here', edges: '' });
     this.feedEl.hidden = !this.feedOpen; this.yearsBtn.hidden = true; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
-    en.rig.onFollowLost = () => this.refreshPanel(true); en.rig.onCarry = (ph, at) => this.carry(ph, at); en.rig.holdable = (cx, cy) => { if (!this.here || this.pin.hidden) return false; const r = this.pin.getBoundingClientRect(), k = 12; return cx > r.left - k && cx < r.right + k && cy > r.top - k && cy < r.bottom + k; }; addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
+    en.rig.onLeap = boing; en.rig.onFollowLost = () => this.refreshPanel(true); en.rig.onCarry = (ph, at) => this.carry(ph, at); en.rig.holdable = (cx, cy) => { if (!this.here || this.pin.hidden) return false; const r = this.pin.getBoundingClientRect(), k = 12; return cx > r.left - k && cx < r.right + k && cy > r.top - k && cy < r.bottom + k; }; addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
   }
   private yearsBtn!: HTMLButtonElement;
