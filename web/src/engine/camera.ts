@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BOUNDS } from '../../../shared/model.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 
+/** Where the camera looks and from how far. A `dist` of 0 stands in the street at x, z, and the tilt is then below the level, or under 0 above it. */
 export interface Pose { x: number; z: number; dist: number; az: number; tilt: number }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** How far the camera's target may travel: the city's bounds and a little beyond. */
@@ -11,11 +12,26 @@ export const LIMIT = { x0: toX(BOUNDS.west) - EDGE, x1: toX(BOUNDS.east) + EDGE,
 export const SPAN = { x: (LIMIT.x0 + LIMIT.x1) / 2, z: (LIMIT.z0 + LIMIT.z1) / 2, size: Math.max(LIMIT.x1 - LIMIT.x0, LIMIT.z1 - LIMIT.z0) };
 /** How far the camera may pull back: 130 km showed all of a city 55 km across, and a wider one gets proportionally more. */
 const REACH = Math.max(130000, SPAN.size * 2.2);
+/** How near it may come: 14 m of street from the top of the picture to its foot. */
+export const NEAREST = 40;
+/** The long lens the city is seen through from above, and the wide one of someone standing in it, in degrees up the picture. */
+const LENS = 20, WIDE = 62;
+/** In the street: the eye's height; how far off what it looks at is taken to be, by what goes by that (names, shadows, the finest tiles), and by the haze; how far up and down it may look. */
+const EYE = 1.7, AHEAD = 90, HAZE = 500, UP = -75, DOWN = 70;
+/** Metres a second on foot, and with Shift held. */
+const WALK = 4.5, RUN = 16;
+/** What the street is made of, for someone standing in it (tiles.ts City). */
+export interface Streets {
+  /** whether the ground there is as it will be */ groundLoaded(x: number, z: number): boolean;
+  outlook(x: number, z: number, az: number, foot: number): number | null; floor(x: number, z: number, foot?: number): number; walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number]; standAt(x: number, z: number): { x: number; z: number; along?: number };
+}
+/** A picture: where it is taken from, which way, through what lens, and how far off its subject is. */
+interface Shot { x: number; y: number; z: number; az: number; tilt: number; dist: number; fov: number }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Long-lens orbit camera: the narrow field of view gives the miniature, near-isometric look. */
 export class CameraRig {
-  cam = new THREE.PerspectiveCamera(20, 1, 10, 200000);
+  cam = new THREE.PerspectiveCamera(LENS, 1, 10, 200000);
   /** az: compass bearing the camera looks toward; tilt: degrees above the horizon */
   pose: Pose = { x: 900, z: -300, dist: 6400, az: 318, tilt: 42 };
   goal: Pose = { ...this.pose };
@@ -35,17 +51,17 @@ export class CameraRig {
       if (this.carry) { p.x = e.clientX; p.y = e.clientY; if (!this.orbiting) return this.unhold(); const g = this.rayGround(e.clientX + this.carryOff[0], e.clientY + this.carryOff[1]); if (g) this.onCarry?.('move', g); return; }
       if (this.hold && this.moved > 8) { clearTimeout(this.hold); this.hold = 0; }
       if (this.ptr.size === 2) {
-        p.x = e.clientX; p.y = e.clientY; const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); this.user(this.orbiting);
-        if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), 220, REACH); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, 12, 89); this.pinch = d; this.pinchAng = ang; return;
+        p.x = e.clientX; p.y = e.clientY; const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); if (this.stood) { if (this.pinch > 0) this.zoom(this.pinch / Math.max(d, 1)); this.pinch = d; return; } if (this.blend) return; this.user(this.orbiting);
+        if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), NEAREST, REACH); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, 12, 89); this.pinch = d; this.pinchAng = ang; return;
       }
-      if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY;
+      if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY; if (this.stood) return this.look(-dx, -dy); if (this.blend) { this.grab = null; return; }
       if (this.mode === 'rot') { this.user(true); this.side(e.clientY); this.goal.az -= dx * 0.28 * this.spin; this.goal.tilt = clamp(this.goal.tilt + dy * 0.2, 12, 89); }
       else if (this.mode === 'pan') { this.user(); const g = this.rayGround(e.clientX, e.clientY); if (g && this.grab) { const mx = this.grab.x - g.x, mz = this.grab.z - g.z; this.goal.x += mx; this.goal.z += mz; this.pose.x += mx; this.pose.z += mz; this.vel.x = this.vel.x * 0.6 + mx * 0.4; this.vel.z = this.vel.z * 0.6 + mz * 0.4; this.place(); } else this.grab = g; }
     });
-    const up = (e: PointerEvent) => { this.unhold(); if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = this.orbiting ? 'rot' : 'pan'; this.grab = this.rayGround(p.x, p.y); this.spin = this.spinAt(p.y); } };
+    const up = (e: PointerEvent) => { this.unhold(); if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4 && !this.blend && !this.stood) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = this.orbiting ? 'rot' : 'pan'; this.grab = this.rayGround(p.x, p.y); this.spin = this.spinAt(p.y); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
-      e.preventDefault(); this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)), nd = clamp(this.goal.dist * k, 220, REACH), f = nd / this.goal.dist;
+      e.preventDefault(); if (this.blend && !this.stood) return; this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)); if (this.stood) return this.zoom(k); const nd = clamp(this.goal.dist * k, NEAREST, REACH), f = nd / this.goal.dist;
       if (!this.follow) { const g = this.rayGround(e.clientX, e.clientY); if (g && g.distanceTo(this.focus) < this.goal.dist * 1.5) { this.goal.x += (g.x - this.goal.x) * (1 - f); this.goal.z += (g.z - this.goal.z) * (1 - f); } } this.goal.dist = nd;
     }, { passive: false });
     addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (!e.metaKey && !e.ctrlKey) this.keys.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
@@ -55,6 +71,8 @@ export class CameraRig {
   ray(cx: number, cy: number) { const r = this.el.getBoundingClientRect(), v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, this.cam); return rc.ray; }
   private rayGround(cx: number, cy: number) { return this.groundAt(this.ray(cx, cy), new THREE.Vector3()); }
   flyTo(p: Partial<Pose>, T?: number) {
+    if (p.dist === 0) return this.enter(p.x ?? this.pose.x, p.z ?? this.pose.z, p.az, p.tilt, T);
+    if (this.stood || this.blend) { const was = this.goal; this.goal = { ...this.pose, ...(this.stood ? { dist: this.above.dist, tilt: this.above.tilt } : was), ...p }; this.follow = null; this.stood = null; this.turn(T ?? clamp(1.8 + Math.log10(1 + Math.hypot(this.goal.x - this.pose.x, this.goal.z - this.pose.z) / 400) * 0.9, 1.8, 4)); return; }
     const a = { ...this.pose }, b = { ...this.goal, ...p }; b.az = a.az + ((((b.az - a.az) % 360) + 540) % 360) - 180; const d = Math.hypot(b.x - a.x, b.z - a.z), hop = Math.max(0, d * 1.1 - Math.max(a.dist, b.dist)) * 0.8;
     this.follow = null; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
   }
@@ -81,20 +99,88 @@ export class CameraRig {
     this.carryOff = [q[0] - p.x, q[1] - p.y]; this.carry = this.carried = true; this.mode = null; this.onCarry?.('lift', null);
   }
   private unhold() { clearTimeout(this.hold); this.hold = 0; if (this.carry) { this.carry = false; this.onCarry?.('drop', null); } }
-  snap(p: Partial<Pose>) { this.follow = null; Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
+  snap(p: Partial<Pose>) { this.follow = null; if (p.dist === 0) { this.enter(p.x ?? this.pose.x, p.z ?? this.pose.z, p.az, p.tilt, 0); return; } if (this.stood && p.dist === undefined) p = { dist: this.above.dist, tilt: this.above.tilt, ...p }; this.stood = this.blend = null; Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
   private place() {
     const p = this.pose, t = (p.tilt * Math.PI) / 180, a = (p.az * Math.PI) / 180; this.focus.set(p.x, this.focusY, p.z);
     this.cam.position.set(p.x - Math.sin(a) * Math.cos(t) * p.dist, this.focusY + Math.sin(t) * p.dist, p.z + Math.cos(a) * Math.cos(t) * p.dist); this.cam.up.set(0, 1, 0);
-    this.cam.lookAt(this.focus); this.cam.near = Math.max(8, p.dist * 0.12); this.cam.far = Math.max(16000, p.dist * (p.tilt < 25 ? 9 : 5) + 12000); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true);
+    this.cam.position.y = Math.max(this.cam.position.y, this.h(this.cam.position.x, this.cam.position.z) + 2); /* so near, a hillside may rise behind */
+    this.cam.lookAt(this.focus); this.cam.fov = LENS; this.sight = p.dist; this.cam.near = Math.max(p.dist < 220 ? 0.5 : 8, p.dist * 0.12); this.cam.far = Math.max(16000, p.dist * (p.tilt < 25 ? 9 : 5) + 12000); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true);
+  }
+  // ------------------------------------------------------------ in the street
+  /** set by the engine: what there is to stand on and walk into */ streets: Streets | null = null;
+  /** Someone standing in the street: where, which way they look and through how long a lens, each with what it is on its way to. `foot` is undefined until the ground there is in. */
+  private stood: { x: number; z: number; foot?: number; y: number; az: number; tilt: number; fov: number; toAz: number; toTilt: number; toFov: number; vx: number; vz: number; to: { x: number; z: number } | null; /** just come, and yet to see whether a wall is in the way */ fresh: boolean } | null = null;
+  /** how the city was seen before, to go back to */ private above = { dist: 1500, tilt: 42 };
+  /** the way from the picture there was to the one there is to be: down to the street or up from it */
+  private blend: { a: Shot; t: number; T: number; down: boolean } | null = null; private shot: Shot = { x: 0, y: 0, z: 0, az: 0, tilt: 0, dist: 1, fov: LENS };
+  /** standing in the street, or on the way down to it */ get street() { return !!this.stood; }
+  /** how much of the picture is the street's, 0 to 1: the miniature's narrow focus goes as it comes */ standing = 0;
+  /** how far off the haze takes the subject to be */ sight = 6400;
+  /** where the camera is bound, as a link or a saved view keeps it */
+  get view(): Pose { const s = this.stood; return s ? { x: s.x, z: s.z, dist: 0, az: ((s.toAz % 360) + 360) % 360, tilt: s.toTilt } : { ...this.goal }; }
+  /** how far off the city is seen from, or was before the street */ get far() { return this.stood ? this.above.dist : this.goal.dist; }
+  /** Go down and stand in the street at or near (x, z), looking the way the camera does, or along the street if it had to look for one. Given a bearing, the place is as it was kept, and stood on exactly. */
+  enter(x: number, z: number, az?: number, tilt = 0, T = 2.6) {
+    x = clamp(x, LIMIT.x0, LIMIT.x1); z = clamp(z, LIMIT.z0, LIMIT.z1); let b = az ?? this.pose.az;
+    if (az === undefined && this.streets) { const s = this.streets.standAt(x, z); x = s.x; z = s.z; if (s.along !== undefined) { const off = (((s.along - b) % 180) + 270) % 180 - 90; b += off; } }
+    if (!this.stood && !this.blend) { if (this.goal.dist > 0) this.above = { dist: this.goal.dist, tilt: Math.max(25, this.goal.tilt) }; this.shoot(); }
+    this.user(); tilt = clamp(tilt, UP, DOWN); const y = Math.max(0, this.h(x, z)); this.stood = { x, z, y, az: b, tilt, fov: WIDE, toAz: b, toTilt: tilt, toFov: WIDE, vx: 0, vz: 0, to: null, fresh: az === undefined }; this.vel.x = this.vel.z = 0; this.turn(T, true); if (!T) this.stand(0);
+  }
+  /** Back up to where the city was seen from, over where you stood. */
+  leave() { const s = this.stood; if (s) this.flyTo({ x: s.x, z: s.z, az: s.toAz }, 2.2); }
+  /** Walk to a place in sight, as far as walls let you. */
+  walkTo(x: number, z: number) { if (this.stood) this.stood.to = { x, z }; }
+  /** Turn to face a bearing. */
+  face(az: number) { const s = this.stood; if (s) { s.fresh = false; s.toAz += ((((az - s.toAz) % 360) + 540) % 360) - 180; } }
+  private look(dx: number, dy: number) { const s = this.stood!; s.fresh = false; const k = s.fov / (this.el.getBoundingClientRect().height || 1); this.user(); s.toAz += dx * k; s.toTilt = clamp(s.toTilt + dy * k, UP, DOWN); }
+  private zoom(k: number) { const s = this.stood!; s.toFov = clamp(s.toFov * k, 12, 75); }
+  /** Keep the picture there is, to start from. */
+  private shoot() { const c = this.cam.position, p = this.pose; this.shot = { x: c.x, y: c.y, z: c.z, az: p.az, tilt: p.tilt, dist: p.dist, fov: LENS }; }
+  private turn(T: number, down = false) { const b = down ? this.stood!.toAz : this.goal.az, a = { ...this.shot }, near = b + ((((a.az - b) % 360) + 540) % 360) - 180; a.az = near; this.blend = T > 0 ? { a, t: 0, T, down } : null; }
+  private stand(dt: number) {
+    const s = this.stood, g = this.goal; let to: Shot;
+    if (s) {
+      const K = (k: string) => this.keys.has(k), ro = (K('e') || K('arrowright') ? 1 : 0) - (K('q') || K('arrowleft') ? 1 : 0), ti = (K('r') ? 1 : 0) - (K('f') ? 1 : 0), zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0);
+      if (ro) { s.fresh = false; s.toAz += ro * 75 * dt; } if (ti) s.toTilt = clamp(s.toTilt + ti * 45 * dt, UP, DOWN); if (zo) this.zoom(Math.exp(zo * dt * 1.4));
+      let fw = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0), rt = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), v = K('shift') ? RUN : WALK, wx = 0, wz = 0; const a = (s.az * Math.PI) / 180;
+      if (fw || rt) { s.to = null; s.fresh = false; const l = Math.hypot(fw, rt); wx = ((Math.sin(a) * fw + Math.cos(a) * rt) / l) * v; wz = ((-Math.cos(a) * fw + Math.sin(a) * rt) / l) * v; }
+      else if (s.to) { const dx = s.to.x - s.x, dz = s.to.z - s.z, d = Math.hypot(dx, dz); if (d < 0.3) s.to = null; else { v = clamp(d * 2, 1, 45); wx = (dx / d) * v; wz = (dz / d) * v; } }
+      const k = 1 - Math.exp(-dt * 8); s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k;
+      if (Math.hypot(s.vx, s.vz) > 0.02) {
+        const x = clamp(s.x + s.vx * dt, LIMIT.x0, LIMIT.x1), z = clamp(s.z + s.vz * dt, LIMIT.z0, LIMIT.z1), [nx, nz] = this.streets?.walk(s.x, s.z, x, z, s.foot ?? s.y) ?? [x, z];
+        if (s.to && Math.hypot(nx - s.x, nz - s.z) < Math.hypot(s.vx, s.vz) * dt * 0.15) s.to = null; /* a wall, and no way along it */ s.x = nx; s.z = nz;
+      }
+      if (this.streets?.groundLoaded(s.x, s.z)) { const first = s.foot === undefined; s.foot = this.streets.floor(s.x, s.z, s.foot); if (first && !this.blend) s.y = s.foot; if (s.fresh) { const way = this.streets.outlook(s.x, s.z, s.toAz, s.foot); if (way !== null) { s.fresh = false; s.toAz = way; } } }
+      s.y += ((s.foot ?? Math.max(0, this.h(s.x, s.z))) - s.y) * (1 - Math.exp(-dt * 10)); const e = 1 - Math.exp(-dt * 14); s.az += (s.toAz - s.az) * e; s.tilt += (s.toTilt - s.tilt) * e; s.fov += (s.toFov - s.fov) * e;
+      to = { x: s.x, y: s.y + EYE, z: s.z, az: s.az, tilt: s.tilt, dist: AHEAD, fov: s.fov };
+    } else {
+      if (this.follow) { const v = this.follow(); if (v) { g.x = v.x; g.z = v.z; } } g.x = clamp(g.x, LIMIT.x0, LIMIT.x1); g.z = clamp(g.z, LIMIT.z0, LIMIT.z1); this.focusY = this.follow?.()?.y ?? Math.max(0, this.h(g.x, g.z));
+      const t = (g.tilt * Math.PI) / 180, a = (g.az * Math.PI) / 180; to = { x: g.x - Math.sin(a) * Math.cos(t) * g.dist, y: this.focusY + Math.sin(t) * g.dist, z: g.z + Math.cos(a) * Math.cos(t) * g.dist, az: g.az, tilt: g.tilt, dist: g.dist, fov: LENS };
+    }
+    const b = this.blend; this.standing = s ? 1 : 0;
+    if (b) {
+      b.t = Math.min(1, b.t + dt / b.T);
+      // the way left shrinks by halves, so that the ground nears as steadily from six kilometres as from sixty metres; and it goes across first and down after, or up first, to clear the roofs
+      const far = Math.max(2, Math.hypot(b.a.x - to.x, b.a.y - to.y, b.a.z - to.z)), left = (q: number) => (far ** (1 - q) - 1) / (far - 1), e = ease(b.t), first = Math.min(1, e * 1.3), last = Math.max(0, e * 1.3 - 0.3), L = (p: number, q: number) => p + (q - p) * e;
+      const gone = b.down ? left : (q: number) => 1 - left(1 - q), across = gone(b.down ? first : last), up = gone(b.down ? last : first); if (b.t >= 1) this.blend = null;
+      else { to = { x: to.x + (b.a.x - to.x) * across, y: to.y + (b.a.y - to.y) * up, z: to.z + (b.a.z - to.z) * across, az: L(b.a.az, to.az), tilt: L(b.a.tilt, to.tilt), dist: Math.exp(L(Math.log(b.a.dist), Math.log(to.dist))), fov: L(b.a.fov, to.fov) }; this.standing = b.down ? e : 1 - e; to.y = Math.max(to.y, this.h(to.x, to.z) + EYE); }
+    }
+    if (!s && !this.blend) { Object.assign(this.pose, g); this.followBlend = 1; this.place(); return; }
+    // what others read of the camera: a point ahead, looked at from `dist` away
+    const t = (to.tilt * Math.PI) / 180, a = (to.az * Math.PI) / 180, p = this.pose, c = this.cam, dx = Math.sin(a) * Math.cos(t), dy = -Math.sin(t), dz = -Math.cos(a) * Math.cos(t); this.shot = to;
+    this.focus.set(to.x + dx * to.dist, to.y + dy * to.dist, to.z + dz * to.dist); Object.assign(p, { x: this.focus.x, z: this.focus.z, dist: to.dist, az: to.az, tilt: to.tilt }); if (s) Object.assign(g, p, { az: s.toAz, tilt: s.toTilt });
+    c.position.set(to.x, to.y, to.z); c.up.set(0, 1, 0); c.lookAt(this.focus); c.fov = to.fov; this.sight = Math.exp(Math.log(to.dist) + (Math.log(HAZE) - Math.log(AHEAD)) * this.standing);
+    c.near = clamp((to.y - Math.max(0, this.h(to.x, to.z), s ? s.y : 0)) * 0.24, 0.4, Math.max(0.4, to.dist * 0.12)); c.far = Math.max(16000, to.dist * 9 + 12000) + 14000 * this.standing; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
   }
   update(dt: number) {
+    if (this.stood || this.blend) return this.stand(dt);
     const g = this.goal, p = this.pose;
     if (this.keys.size) {
       const K = (k: string) => this.keys.has(k), s = g.dist * 0.42 * dt, a = (g.az * Math.PI) / 180, fw = (K('arrowup') || K('w') ? 1 : 0) - (K('arrowdown') || K('s') ? 1 : 0), rt = (K('arrowright') || K('d') ? 1 : 0) - (K('arrowleft') || K('a') ? 1 : 0);
-      if ((fw || rt) && this.orbiting) { this.user(true); g.az -= rt * 55 * dt; g.dist = clamp(g.dist * Math.exp(-fw * dt * 1.4), 220, REACH); }
+      if ((fw || rt) && this.orbiting) { this.user(true); g.az -= rt * 55 * dt; g.dist = clamp(g.dist * Math.exp(-fw * dt * 1.4), NEAREST, REACH); }
       else if (fw || rt) { this.user(); g.x += (Math.sin(a) * fw + Math.cos(a) * rt) * s; g.z += (-Math.cos(a) * fw + Math.sin(a) * rt) * s; }
       const ro = (K('q') ? 1 : 0) - (K('e') ? 1 : 0); if (ro) { this.user(true); g.az += ro * 55 * dt; } const ti = (K('r') ? 1 : 0) - (K('f') ? 1 : 0); if (ti) { this.user(true); g.tilt = clamp(g.tilt + ti * 34 * dt, 12, 89); }
-      const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0); if (zo) { this.user(true); g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), 220, REACH); }
+      const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0); if (zo) { this.user(true); g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), NEAREST, REACH); }
     }
     if (this.drift) g.az += this.drift * dt;
     if (this.fly) {
@@ -106,5 +192,5 @@ export class CameraRig {
     }
     const fy = this.follow?.()?.y ?? Math.max(0, this.h(p.x, p.z)); this.focusY += (fy - this.focusY) * (1 - Math.exp(-dt * 4)); this.place();
   }
-  resize(w: number, h: number) { this.cam.aspect = w / h; this.place(); }
+  resize(w: number, h: number) { this.cam.aspect = w / h; if (this.stood || this.blend) this.cam.updateProjectionMatrix(); else this.place(); }
 }
