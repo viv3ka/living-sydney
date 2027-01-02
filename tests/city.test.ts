@@ -81,20 +81,20 @@ describe.runIf(baked)('baked city', () => {
   it('decodes tiles into geometry inside their own bounds', () => { const z = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); let far = 0; for (let i = 0; i < s.p.length; i += 4) far = Math.max(far, Math.abs(s.p[i] / 16)); expect(far).toBeGreaterThan(450); expect(far).toBeLessThan(1200); expect(Math.max(...Array.from(s.i.subarray(0, 3000) as Uint16Array))).toBeLessThan(s.p.length / 4); });
 });
 
-/** Luna Park's entrance in a building tile: how high its pieces stand and how much of it is paint (tints 15 to 17) and lit paint
- *  (16); `other` counts the paints that belong to other models. Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
-const lunaPark = (f: string) => {
-  const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0) return null;
+/** Luna Park's entrance in a building tile: how high its pieces stand and how much of its tile is paint (tints 15 to 18, and 42, a face) and lit paint
+ *  (16); `other` counts the paints no piece of the park wears. Null in a city baked before the park's building `has` was modelled: the test waits for the next bake. */
+const lunaPark = (f: string, has: string) => {
+  const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0 || !head.names.includes(has)) return null;
   const I = s.info as Int16Array, a = s.a as Uint8Array; let lo = Infinity, hi = -Infinity, paint = 0, lit = 0, other = 0;
   for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); }
-  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17) other++; if (a[i] === 16) lit++; }
+  for (let i = 3; i < a.length; i += 4) { if ((a[i] >= 15 && a[i] <= 18) || a[i] === 42) paint++; else if (a[i] > 18) other++; if (a[i] === 16) lit++; }
   return { rise: hi - lo, paint, lit, other };
 };
 
 // a skipped suite's body still runs to collect its tests, so a tile is read only where this city is baked
 const melbourneBaked = baked && CITY.id === 'melbourne', sydneyBaked = baked && CITY.id === 'sydney';
 describe.runIf(melbourneBaked)('Melbourne\'s baked city', () => {
-  const luna = melbourneBaked ? lunaPark('1_-6') : null;
+  const luna = melbourneBaked ? lunaPark('1_-6', 'Luna Palace') : null;
   it.skipIf(!luna)('paints Luna Park: Mr Moon between his towers, their poles 26 m up, in their own colours, lit at night', () => {
     expect(luna!.rise).toBeGreaterThan(24); expect(luna!.rise).toBeLessThan(30); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
@@ -118,9 +118,9 @@ describe.runIf(sydneyBaked)('Sydney\'s baked city', () => {
     // the hand-built shells, not the heightless outline OpenStreetMap maps under them: the tallest shell is 67 m above the harbour
     expect(opera).toBeGreaterThan(60); expect(opera).toBeLessThan(75);
   });
-  const luna = sydneyBaked ? lunaPark('0_2') : null;
-  it.skipIf(!luna)('paints Luna Park: the face between its 26 m towers and the 35 m wheel behind, in their own colours, lit at night', () => {
-    expect(luna!.rise).toBeGreaterThan(33); expect(luna!.rise).toBeLessThan(40); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
+  const luna = sydneyBaked ? lunaPark('0_2', 'Crystal Palace') : null;
+  it.skipIf(!luna)('paints Luna Park: the face between its 26 m towers, with the park behind, in their own colours, lit at night', () => {
+    expect(luna!.rise).toBeGreaterThan(26); expect(luna!.rise).toBeLessThan(29); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
   it('raises the Harbour Bridge\'s deck and leaves the paths at its foot by the water: Luna Park\'s boardwalk and the Milsons Point wharf gangways', () => {
     // bridge decks are a ground tile's `s` mesh; this tile's centre is 500 m east and 2,500 m north of the map's origin. Every

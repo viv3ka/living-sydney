@@ -80,7 +80,7 @@
     "UAE", "QTR", "ETD", "THY", "BAW", "UAL", "DAL", "AAL", "HAL", "ACA", "LAN",
     "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
   ],
-  "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House, the Harbour Bridge and Luna Park’s face, towers and Ferris wheel modelled by hand",
+  "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House, the Harbour Bridge and Luna Park modelled by hand",
   "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [

@@ -16,8 +16,8 @@ b = lambda y: 0 if not y else min(255, max(1, y - BASE))
 def write(k, level, ps, cx, cn, base):
     P, A, E, I, n = [], [], [], [], 0; out = f'{OUT}/site_{k}{"_" + level[0] if level else ""}.bin.gz'
     for v, f, (tint, *c), y0, y1, rises in ps:
-        P.append(fine.pack(np.column_stack([v[:, 0] - cx, v[:, 2], -(v[:, 1] - cn)]), v[:, 2] - base)); A.append(np.tile(np.array([*c, tint], 'u1'), (len(v), 1)))
-        E.append(np.tile(np.array([b(y0), 4 if rises else 5, b(y1), k], 'u1'), (len(v), 1))); I.append(np.asarray(f, 'u4').reshape(-1) + n); n += len(v)
+        p, a, f = fine.lay(v, f, (tint, *c), cx, cn, base); P.append(p); A.append(a)
+        E.append(np.tile(np.array([b(y0), 4 if rises else 5, b(y1), k], 'u1'), (len(p), 1))); I.append(f.reshape(-1).astype('u4') + n); n += len(p)
     raw = struct.pack('<4sII', b'LBS1', n, sum(map(len, I))) + np.concatenate(P).astype('<i2').tobytes() + np.concatenate(A).tobytes() + np.concatenate(E).tobytes() + np.concatenate(I).astype('<u4').tobytes()
     with open(out, 'wb') as w: w.write(gzip.compress(raw, 9, mtime=0))
     print(' ', level or 'whole', len(ps), 'lots,', n, 'points,', sum(map(len, I)) // 3, 'triangles,', os.path.getsize(out) // 1024, 'kB')

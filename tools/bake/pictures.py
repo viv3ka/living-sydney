@@ -22,7 +22,8 @@ from scipy.ndimage import gaussian_filter, distance_transform_edt
 
 SS, GUTTER = 4, 8                       # drawn this many times finer than kept; the sheet's space round each picture, filled from its edges
 SHEET = (2048, 1536)
-CITIES = {'melbourne': ['cities.melbourne_chinatown_gates', 'cities.melbourne_cohen_place', 'cities.melbourne_little_bourke', 'cities.melbourne_chinese_museum', 'cities.melbourne_princess', 'cities.melbourne_comedy']}         # modules with pictures() -> {name: Canvas} and PLACES -> [Place], in the rows' order
+CITIES = {'melbourne': ['cities.melbourne_chinatown_gates', 'cities.melbourne_cohen_place', 'cities.melbourne_little_bourke', 'cities.melbourne_chinese_museum', 'cities.melbourne_princess', 'cities.melbourne_comedy'],
+          'sydney': ['cities.sydney_luna_park_past']}         # modules with pictures() -> {name: Canvas} and PLACES -> [Place], in the rows' order
 HERE = os.path.dirname(os.path.abspath(__file__)); WEB = os.path.join(HERE, '..', '..', 'web')
 
 

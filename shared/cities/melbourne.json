@@ -87,7 +87,7 @@
     ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
     ". Ship details: ", ["Wikidata", "https://www.wikidata.org/"], ", Wikipedia (CC BY-SA 4.0) and Wikimedia Commons (photos credited with each). Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
-  "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, corrected in the inner city to the council’s 2018 laser survey, with the West Gate Bridge’s pylons and stays, the Bolte Bridge’s towers, and Luna Park’s face, towers and Scenic Railway modelled by hand",
+  "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, corrected in the inner city to the council’s 2018 laser survey, with the West Gate Bridge’s pylons and stays, the Bolte Bridge’s towers, and Luna Park modelled by hand",
   "buildingCredits": {
     "official": null,
     "other": "Footprint and height: in the City of Melbourne, the council’s 2023 survey, each tier at its measured height; elsewhere OpenStreetMap and Overture, with heights from OpenStreetMap or estimated. May predate recent construction"
