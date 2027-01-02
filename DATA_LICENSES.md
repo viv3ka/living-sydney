@@ -13,6 +13,8 @@ Sydney (`tools/bake/cities/sydney.py`):
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places, and
   building heights and levels where mapped. Extracts from [OpenStreetMap France](https://download.openstreetmap.fr/) and
   [BBBike](https://download.bbbike.org/osm/)
+- [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) (© DLR, CC BY 4.0): the year each 30 m square was first built on,
+  1985 to 2015, read at each building for the years slider (`tools/years/`). Recorded dates there are OpenStreetMap's (ODbL) and Wikidata's (CC0), by way of the wiki
 - [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints and heights, coastline
 - Suburb and locality boundaries: © State of New South Wales (Spatial Services, Department of Customer Service),
   [NSW Administrative Boundaries, Suburb](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-administrative-boundaries-suburb),
@@ -67,7 +69,7 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
-  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`, `melbourne_trinity.py` with `trinity/`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
   Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs and Forum Melbourne's walls, tower, minarets and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
@@ -97,7 +99,8 @@ Sydney (`tools/bake/cities/sydney.py`):
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
-surveyed buildings (CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+surveyed buildings and, for the years slider, its record of when each was built
+([Building information](https://data.melbourne.vic.gov.au/explore/dataset/buildings-with-name-age-size-accessibility-and-bicycle-facilities/), matched to outlines; both CC BY 4.0), Vicmap's ground, river banks and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
 floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
 council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
 list are dropped, names are matched to accepted names, and heights are estimated where a council gives none

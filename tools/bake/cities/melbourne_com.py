@@ -20,9 +20,11 @@ KEEP = {'Structure', 'Toilet', 'Public Toilet'}
 # and the landmarks' neighbours: Melbourne Museum's five structures, St Patrick's Cathedral, the Princess Theatre, the Hotel Windsor and
 # the Old Treasury; Flinders Street Station and the State Library; St Paul's Cathedral (819362); and Federation Square's six, with
 # the shed Town Hall station's builders worked under at its corner in 2023 (814434), since taken down; and Zinc and the terrace east of Russell Street, on its deck;
-# and the Arts Centre: the Theatres Building with its spire (810427) and Hamer Hall (813491); and Forum Melbourne (806370)
+# and the Arts Centre: the Theatres Building with its spire (810427) and Hamer Hall (813491); and Forum Melbourne (806370);
+# and Trinity College's fourteen, with the Deanery's garage (815046) and the tent that stood on the lawn in 2023 (903261)
 HAND_BUILT = {'805120', '818546', '812895', '816860', '902054', '802412', '802411', '901486', '808165', '808166', '801997', '809046', '811750', '818568', '804817', '805833',
-              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370'}
+              '819362', '806667', '805928', '805929', '816359', '812338', '816815', '814434', '809180', '818825', '810427', '813491', '806370',
+              '815064', '815060', '815054', '815049', '815048', '815053', '815055', '819215', '815059', '815058', '815047', '815056', '815065', '901430', '903261', '815046'}
 PITCH = {'Gable': 0.0, 'Hip': None, 'Pyramid': 0.5}   # how far the ridge is drawn in from each end; None: by the plan's shape
 
 

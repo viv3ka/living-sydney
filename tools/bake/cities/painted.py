@@ -1,13 +1,20 @@
 """Painted pieces for hand-built landmarks: shapes drawn on a wall, raised off it, and gathered by colour.
 
-A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 21 are paint: the piece
+A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 31 are paint: the piece
 gives its own colour as a seventh item, (red, green, blue) from 0 to 255, which tools/bake/bake.py packs where a building's
 style, chance and height go, and web/src/engine/buildings.ts draws flat: 15 is floodlit at night, 16 is lit itself, as bulbs
 and neon are, and 17 stands in the dark. 18 is window glass: its own colour by day with the sky in it, and lamplight
 behind most panes at night. 19 is clear glass, which is seen through: put something behind it to see, and make a pane a thin
 closed box, since a room's glass drawn as one solid block has no far side of its own.
 20 is white steel that coloured light washes at night: white by day, its own colour after dark; 21 is pale concrete under such a
-light. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
+light. 22 is rough-hewn stone: the light by day is broken across each face, as it is on stone left as it was split. It is for rock-faced and rubble walls. 27 is dressed
+stone as the weather leaves it: a fine grain, faint bedding and grey stains, for frames, copings, quoins, porches and chimneys. Neither draws a joint: the stones are
+modelled, each a solid. 23 stands under lamps of the building's own that burn by day too: it keeps its colour and they add warm light to it, fading above
+them; pure white is such a lamp itself. 24 to 26 are brick, whose courses, joints and relief the app draws on walls in one flat plane, with no triangles: 24 is smooth brick of the ordinary size (240 by
+86 mm with its joint), 25 the same size rock-faced, and 26 long thin brick (400 by 53 mm, in the bond of the Ryall building) in mixed colours. 28 and 29 are old brick, 230 by 85 mm, with pale joints: 28 in English bond, a course of stretchers
+and a course of headers, and 29 three courses of stretchers to one of headers. 30 is split-faced block, 400 by 200 mm, and 31 new brick of the ordinary
+size in mixed greys and browns with pale joints. Give the colour the whole wall has from far off. Brick
+and both stones stand in the dark at night. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
 an outline off the wall as a closed solid whose front follows a surface d = front(u, w), cut along a grid so that every piece
@@ -21,6 +28,9 @@ from geo import fwd
 from cities.sydney_landmarks import Mesh, UP
 
 PAINT, LIT, DARK, GLASS, CLEAR, BEAM, WASH = 15, 16, 17, 18, 19, 20, 21
+ROUGH, LAMPLIT, BRICK, ROCKBRICK, LONGBRICK, DRESSED = 22, 23, 24, 25, 26, 27
+ENGLISHBRICK, GARDENBRICK, SPLITBLOCK, MIXEDBRICK = 28, 29, 30, 31
+SURFACE = (ROUGH, LAMPLIT, BRICK, ROCKBRICK, LONGBRICK, DRESSED, ENGLISHBRICK, GARDENBRICK, SPLITBLOCK, MIXEDBRICK)      # colours given as photographs show them, like PAINT and DARK
 
 
 def rgb(h):
@@ -44,7 +54,7 @@ class Paint:
         s.m, s.seen = {}, seen
     def __call__(s, colour, light=PAINT):
         c, light = rgb(colour) if isinstance(colour, str) else tuple(colour), LIT if light is True else light or PAINT
-        return s.m.setdefault((linear(c, s.seen) if s.seen and light in (PAINT, DARK) else c, light), Mesh())
+        return s.m.setdefault((linear(c, s.seen) if s.seen and light in (PAINT, DARK, *SURFACE) else c, light), Mesh())
     def models(s, name, kind='Landmark'):
         """The gathered pieces as MODELS entries. Any kind but 'Building' keeps a piece's form at every level of detail and
         leaves its lowest corners where they are (bake.py sinks a building's base into the ground)."""

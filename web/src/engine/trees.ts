@@ -1,4 +1,5 @@
 import { flag } from './flags.ts';
+import { SHRINK_VERT } from './focus.ts';
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SKY_CAST, SPECIES, type Form } from './species.ts';
@@ -18,7 +19,7 @@ const FORM_GLSL = [
 ].join('\n');
 /* what both levels share: the tree's height, crown and row, its colours and its form, read from its instance and its row of
       uTraits; the variant it is (arbor.ts) and that variant's crown fitted to it */
-const HEAD = /* glsl */ `
+const HEAD = SHRINK_VERT + /* glsl */ `
 attribute vec4 inst; attribute vec2 kind; attribute float part; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
 varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; varying vec4 vImp; float vFade; uniform highp sampler2D uTraits, uArbor; uniform vec3 uEye; uniform vec2 uNear;
 ${FORM_GLSL}
@@ -67,7 +68,9 @@ ${'' /* whether piece j of the tree (its clump j and what leads to it, or 4, its
       its own point in the hand-over, so that a tree passes from one level to the other a piece at a time, never all at once */}
 bool whole(float j){ return vFade<fract(tz+j*.618034); }
 ${'' /* the tree's sway in the wind, its thinning (uKeep), and where it is drawn */}
+${'' /* and what stands before a building looked at by itself shrinks out of its way (focus.ts) */}
 void finish(vec3 base, vec3 q, vec3 N){
+  if(uAim.x>0.) q*=1.-shrunk((modelMatrix*vec4(base,1.)).xyz,H,R);
   q.x+=sin(uTime*1.3+I.x*.02+I.z*.013)*.02*H*(q.y/H)*(q.y/H); vLp=vec3(q.x/rad,q.y/H,q.z/rad);
   if(hh(I.zyx*.017)>uKeep) q*=0.;
   vec4 w=modelMatrix*vec4(base+q,1.); vW=w.xyz; vN=N;

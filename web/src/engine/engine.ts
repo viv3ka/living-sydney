@@ -44,9 +44,9 @@ export class Engine {
   constructor(public canvas: HTMLCanvasElement, allowSoftware = false) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.autoClear = false; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false; this.r.sortObjects = true;
     const gl = this.r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''); if (guessTier(this.gpu) === 'software' && !allowSoftware) { this.r.dispose(); throw new SoftwareOnly(this.gpu); }
-    this.post = new Post(this.r); U.uNoise.value = makeNoise(); if (CLOUD_TILE) this.cloudTile(); this.rig = new CameraRig(canvas, (ray, o) => this.city.ground(ray, o), (x, z) => (this.city.heightData ? this.city.height(x, z) : 5)); this.scene.add(this.city.group); this.scene.matrixAutoUpdate = false;
+    this.post = new Post(this.r); U.uNoise.value = makeNoise(); if (CLOUD_TILE) this.cloudTile(); this.rig = new CameraRig(canvas, (ray, o) => this.city.ground(ray, o), (x, z) => (this.city.heightData ? this.city.height(x, z) : 5)); this.city.group.userData.land = true; this.scene.add(this.city.group); this.scene.matrixAutoUpdate = false;
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, ip: { value: new THREE.Matrix4() } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; uniform mat4 ip; void main(){ vec4 a=ip*vec4(position.xy,1.,1.); vD=a.xyz/a.w-cameraPosition; gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uHorizon,uZenith,uFogCol,uSunDir,uSunCol,uMoonDir; uniform float uNight,uMoon,uCloud; float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);} void main(){ vec3 d=normalize(vD); vec3 c=mix(uFogCol,mix(uHorizon,uZenith,1.-exp(-max(d.y,0.)*4.)),smoothstep(-.02,.10,d.y)); float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,1800.)*8.+pow(s,24.)*.12)*(1.-uCloud*.8); vec3 q=floor(d*420.); float st=step(.9975,h(q)); c+=st*uNight*(1.-uCloud)*.5*smoothstep(0.,.2,d.y); c+=vec3(.8,.85,1.)*smoothstep(.99985,.9999,dot(d,uMoonDir))*uNight*2.*uMoon; gl_FragColor=vec4(c,1.); }` }));
-    bg.frustumCulled = false; bg.renderOrder = -100; bg.onBeforeRender = (_r, _s, cam) => { (bg.material as THREE.ShaderMaterial).uniforms.ip.value.multiplyMatrices(cam.matrixWorld, (cam as THREE.PerspectiveCamera).projectionMatrixInverse); }; this.scene.add(bg);
+    bg.userData.land = true; bg.frustumCulled = false; bg.renderOrder = -100; bg.onBeforeRender = (_r, _s, cam) => { (bg.material as THREE.ShaderMaterial).uniforms.ip.value.multiplyMatrices(cam.matrixWorld, (cam as THREE.PerspectiveCamera).projectionMatrixInverse); }; this.scene.add(bg);
     addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas.parentElement!); this.warmCity();
   }
   /**
@@ -101,7 +101,7 @@ export class Engine {
     const tx = (2 * R) / this.sRT.width, o = new THREE.Vector3(0, 0, 0).applyMatrix4(c.matrixWorldInverse), dx = o.x - Math.round(o.x / tx) * tx, dy = o.y - Math.round(o.y / tx) * tx, right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1); c.position.addScaledVector(right, dx).addScaledVector(up, dy); c.updateMatrixWorld(true); U.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); U.uShadowWorld.value = tx;
     // where a texel is coarse, a tree's shadow is a few of them, and its far shape casts the same
     const plain = tx > COARSE ? this.city.casters.filter((o) => o.userData.coarse).map((o) => [(o as THREE.Mesh).geometry, treeShape((o as THREE.Mesh).geometry, o.userData.coarse)] as const) : [];
-    this.drawList([...this.city.casters, ...this.casters.filter((o) => o.visible)], c, this.sRT, true); for (const [g, was] of plain.reverse()) treeShape(g, was);
+    this.drawList([...this.city.casters, ...this.casters.filter((o) => o.visible && this.stays(o))], c, this.sRT, true); for (const [g, was] of plain.reverse()) treeShape(g, was);
   }
   /** The selected thing (select.ts): what draws it this frame, each with the material that keeps it alone; null when nothing is
    *  selected or what is selected is not drawn in the city. It fades in when it changes. */
@@ -128,7 +128,7 @@ export class Engine {
   }
   /** Render a hand-picked list of objects, whatever their current visibility. */
   private drawList(list: THREE.Object3D[], cam: THREE.Camera, rt: THREE.WebGLRenderTarget, depthOnly: boolean) {
-    const saved: [any, any, boolean][] = []; for (const o of list as any[]) { saved.push([o, o.material, o.visible]); if (depthOnly) o.material = o.userData.depth ?? depthMaterial; o.visible = true; }
+    const saved: [any, any, boolean][] = []; for (const o of list as any[]) { saved.push([o, o.material, o.visible]); if (depthOnly) o.material = (this.city.focus.on && o.userData.sink) || (o.userData.depth ?? depthMaterial); o.visible = true; }
     this.sScene.children = list as any; this.sScene.matrixWorldAutoUpdate = false; this.r.setRenderTarget(rt); this.r.clear(); this.r.render(this.sScene, cam); this.sScene.children = []; for (const [o, m, v] of saved) { o.material = m; o.visible = v; }
   }
   /** The city mirrored about the waterline, for the water to reflect. Vertical flip in clip space keeps triangle winding. */
@@ -137,15 +137,19 @@ export class Engine {
     const cam = this.rig.cam, rc = this.rCam, h = U.uLevel.value; rc.matrixAutoUpdate = false; rc.matrixWorldAutoUpdate = false;
     rc.matrixWorld.set(1, 0, 0, 0, 0, -1, 0, 2 * h, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.matrixWorld); rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
     rc.projectionMatrix.set(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.projectionMatrix); rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
-    const seen = new Set<THREE.Object3D>(), list = [...this.city.casters, ...this.city.lights, ...this.casters.filter((o) => o.visible), ...this.glows.filter((o) => o.visible)].filter((o) => !o.userData.n && !seen.has(o) && seen.add(o));
+    const seen = new Set<THREE.Object3D>(), list = [...this.city.casters, ...this.city.lights, ...this.casters.filter((o) => o.visible && this.stays(o)), ...this.glows.filter((o) => o.visible && this.stays(o))].filter((o) => !o.userData.n && !seen.has(o) && seen.add(o));
     const col = this.r.getClearColor(new THREE.Color()), al = this.r.getClearAlpha(); this.r.setClearColor(0x000000, 0); U.uRefl.value = 1; this.drawList(list, rc, this.post.refl, false); if (this.post.invalidate) this.post.drop('DEPTH_ATTACHMENT'); U.uRefl.value = 0; this.r.setClearColor(col, al);
   }
   /** Choose what the camera sees of the city, and fetch what it lacks. */
   private see() { const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.city.update(cam, this.frustum, this.rig.focus); }
+  /** While a building is looked at with the land alone (focus.ts), what is still drawn: the land, the water, the weather, and a bridge's own lamps with the bridge. */
+  stays(o: THREE.Object3D) { const f = this.city.focus; return !f.bare || !!o.userData.land || (f.deck && !!o.userData.span); }
+  /** Takes everything else out of the scene for a frame; returns what puts it back. */
+  private clear(): () => void { if (!this.city.focus.bare) return () => {}; const out = this.scene.children.filter((o) => o.visible && !this.stays(o)); for (const o of out) o.visible = false; return () => { for (const o of out) o.visible = true; }; }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { BENCH?.frameStart(); /* bench hooks: BENCH is null and gpuScope does nothing without ?bench */ this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; U.uFocusDist.value = this.rig.pose.dist; this.see(); BENCH?.tilesDone(); for (const f of this.onFrame) f(dt, now); BENCH?.liveDone(); this.meter?.begin(); let gpu = gpuScope('shadow'); this.shadow(); gpu(); gpu = gpuScope('reflection'); this.reflect(); gpu(); BENCH?.shadowDone();
+  frame(dt: number, now: number) { BENCH?.frameStart(); /* bench hooks: BENCH is null and gpuScope does nothing without ?bench */ this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; U.uFocusDist.value = this.rig.pose.dist; this.see(); this.city.focusOn(dt, cam); if (this.city.focus.stirred) this.sDirty = true; BENCH?.tilesDone(); for (const f of this.onFrame) f(dt, now); BENCH?.liveDone(); this.meter?.begin(); let gpu = gpuScope('shadow'); this.shadow(); gpu(); gpu = gpuScope('reflection'); this.reflect(); gpu(); BENCH?.shadowDone();
     const sel = this.selection?.() ?? null; this.selK = sel?.length ? Math.min(1, this.selK + dt / 0.25) : 0; this.post.sel = this.selK;
-    gpu = gpuScope('picture'); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, vivid: this.vivid, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); gpu(); BENCH?.frameEnd(); }
+    gpu = gpuScope('picture'); const back = this.clear(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash, vivid: this.vivid, mask: sel?.length ? (to) => this.drawMask(sel, cam, to) : null }); back(); gpu(); BENCH?.frameEnd(); }
   manual = false;
   /** pacing and quality by measurement (pace.ts, docs/performance/Q-quality.md); each off leaves the loop and `adapt` as they were */
   private paceBy = flag('pace', 'off', 'frames paced by the display’s own refresh rate, not 60 Hz; on 90 Hz and more every second refresh before any picture is given up; pace:60 for no more than 60 a second', 'off');
@@ -158,7 +162,7 @@ export class Engine {
   /** milliseconds a frame may take */ private budget() { return this.paced ? (1000 / this.refresh.hz) * this.every : 1000 / 60; }
   /** Nothing to see between two frames `1/rest` s apart: no hand on it, the camera where it was and going nowhere, nothing arriving or fading, and the fastest thing in view short of a CSS pixel on. */
   private still(now: number) {
-    const g = this.rig.goal, p = this.rig.pose; if (now - this.stirred < 1000 || this.city.pending > 0 || !this.city.loadedOnce || this.flash > 0 || this.rig.drift || (this.selection && this.selK < 1) || this.modeK !== (MODES[this.mode].edges ? 1 : 0)) return false;
+    const g = this.rig.goal, p = this.rig.pose; if (now - this.stirred < 1000 || this.city.pending > 0 || !this.city.loadedOnce || this.flash > 0 || this.city.focus.stirred || this.rig.drift || (this.selection && this.selK < 1) || this.modeK !== (MODES[this.mode].edges ? 1 : 0)) return false;
     if (Math.abs(g.x - p.x) + Math.abs(g.z - p.z) > p.dist * 1e-4 || Math.abs(g.dist / p.dist - 1) > 1e-4 || Math.abs(g.az - p.az) + Math.abs(g.tilt - p.tilt) > 0.01) return false;
     return (this.speed?.() ?? 35) / this.mpp / this.rest < 1;
   }
