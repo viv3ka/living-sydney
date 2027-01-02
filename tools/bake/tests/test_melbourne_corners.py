@@ -14,6 +14,7 @@ try:
     from cities.melbourne_gpo import former_gpo
     from cities.melbourne_gaol import old_melbourne_gaol, CELLS, E0
     from cities.melbourne_customs_house import immigration_museum
+    from cities.melbourne_town_hall import town_hall
     from cities.painted import LIT
 except ImportError:
     lod = None
@@ -26,7 +27,8 @@ class T(unittest.TestCase):
         # (the model, its top in m AHD, its middle, its reach from there in metres, the most triangles it may have)
         k.all = [(manchester_unity(), 83.7, 144.96613, -37.8153, 33, 120000), (former_gpo(), 72.3, 144.9633, -37.81361, 62, 150000),
                  (old_melbourne_gaol(), 51.2, 144.96513, -37.8078, 76, 40000),
-                 (immigration_museum(), 30.0, 144.96041, -37.81915, 46, 70000)]
+                 (immigration_museum(), 30.0, 144.96041, -37.81915, 46, 70000),
+                 (town_hall(), 58.9, 144.96687, -37.81499, 53, 110000)]
 
     def test_every_solid_is_closed_and_wound_outward(s):
         for ps, *_ in s.all:
