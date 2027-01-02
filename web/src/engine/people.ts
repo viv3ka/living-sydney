@@ -44,6 +44,7 @@ const makeUniforms = () => ({
   /** the flow layer's colours, from fewest people an hour to most: one blue, light to dark over the day's pale ground and dark to
    *  light over the night's (the dataviz skill's sequential ramp, steps 150, 300, 400, 550, 700, and 650, 500, 400, 250, 100) */
   uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
+  /** who everybody is, near and far (folk/deck.ts) */ ...(FOLK ? { uDeck: { value: null as THREE.DataTexture | null } } : {}),
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
 const FOLK = flag('folk', false, 'the nearest walkers drawn as the modelled people of engine/folk, chosen by the street and the hour (docs/PEOPLE_FIGURES.md)');
@@ -54,7 +55,7 @@ const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles sha
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
   const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}, own: Partial<typeof PU> = {}) =>
-    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines: D.wardrobe === 'dark' ? { ...defines, DARK: 1 } : defines, ...o });
+    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines: { ...defines, ...(D.wardrobe === 'dark' ? { DARK: 1 } : {}), ...(FOLK ? { FOLK: 1 } : {}) }, ...o });
   const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
   const paged = (own: Partial<typeof PU>) => ({
     mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m, PAGED: 1 }, { alphaToCoverage: true }, own)])) as Record<number, THREE.ShaderMaterial>,
@@ -203,7 +204,7 @@ class Near {
     PU.uNearEye.value.copy(eye); PU.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
   }
   private streets = new WeakMap<Stream, ReturnType<NonNullable<Near['roads']>>>();
-  private streetOf(t: Tile, st: Stream) { let s = this.streets.get(st); if (!s) this.streets.set(st, (s = this.roads!(st, t.tile.kind(st.link), ((t.tile.s.d[st.link * 8 + 5] << 24) >> 24) * st.dir, D.city ?? 'sydney'))); return s; }
+  streetOf(t: Tile, st: Stream) { let s = this.streets.get(st); if (!s) this.streets.set(st, (s = this.roads!(st, t.tile.kind(st.link), ((t.tile.s.d[st.link * 8 + 5] << 24) >> 24) * st.dir, D.city ?? 'sydney'))); return s; }
   hide() { this.folk?.hide(); for (const p of this.parts) p.m.visible = false; this.drawn = 0; PU.uNear.value.set(0, this.band); this.sig = ''; }
 }
 
@@ -357,7 +358,7 @@ export class People {
   /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
   private writeTile(t: Tile, at: number, into?: Float32Array) {
     const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
-    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); const F = this.near.folk; if (F?.on) for (const st of p.streams) p.dyn[st.i * 8 + 7] = F.code(st, this.near.streetOf(t, st)); } finally { p.dyn = live; }
     if (!into) { this.sent(t); this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
@@ -497,8 +498,8 @@ export class People {
     if (any && shown.length && quality > 0.3) this.near.update(shown, cam.position, Math.round(this.cap * Math.min(1, quality)), this.nearDirty); else if (this.near.drawn || PU.uNear.value.x) this.near.hide();
     this.nearDirty = false;
     const F = this.near.folk;
-    if (F && !F.on) { if (F.grow()) this.nearDirty = true; }
-    else if (F) { const m = this.moment(); F.hour = m.hour; F.weekend = m.day !== 'weekday'; if (F.seated.length || F.runs.length && PU.uNear.value.x) F.frame(cam, PU.uPT.value, PU.uSince.value, PU.uNear.value, PU.uNearEye.value); else F.hide(); }
+    if (F && !F.on) { if (F.grow()) { this.nearDirty = this.stale = true; const u = (PU as { uDeck?: { value: unknown } }).uDeck; if (u) u.value = F.decks.tex; } }
+    else if (F) { const m = this.moment(); F.decks.tend(m.hour, m.day !== 'weekday'); if (F.seated.length || F.runs.length && PU.uNear.value.x) F.frame(cam, PU.uPT.value, PU.uSince.value, PU.uNear.value, PU.uNearEye.value); else F.hide(); }
   }
 
   /** Which meshes draw, as the loop in update() chooses them, and three.js handed those alone: it visits every child of the group,

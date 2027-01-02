@@ -5,6 +5,7 @@
  *  eye), a figure (boxes that walk, run or pedal), or a shadow. Nothing is remembered between frames. */
 
 import { AWAY, CRANK, STEP } from './figures.ts';
+import { CARD, CARDS, ROWS } from './folk/deck-gl.ts';
 const F3 = (x: number) => x.toFixed(3);
 /** A colour picked from a list by a number from 0 to 1: `cuts` are where one colour gives way to the next. Written as a table
  *  and a count of the cuts passed, which costs a vertex a few operations where a chain of comparisons costs one a colour. `past`
@@ -96,7 +97,7 @@ uniform float uPT,uSince,uGroup,uFar,uPx,uFocusDist; uniform vec2 uShow,uNear; u
 uint hu(uint x){ x^=x>>16u; x*=0x7feb352du; x^=x>>15u; x*=0x846ca68bu; x^=x>>16u; return x; }
 float hk(float k, uint s, uint salt){ return float(hu(uint(k)^hu(s+salt)))*(1./4294967296.); }
 vec4 tx(highp sampler2D t, int i){ return texelFetch(t,ivec2(i&1023,i>>10),0); }
-vec3 fP, fD, fL; float fKm, fX, fA, fKind, fVar, fH, fFade, fLamp, fSl; uint fS; bool fOff;
+vec3 fP, fD, fL; float fKm, fX, fA, fKind, fVar, fH, fFade, fLamp, fSl, fDeck; uint fS; bool fOff;
 void lattice(float M){
   int sl=int(slot+.5), si, ri; float j=float(sl&31);
   vec4 pc=tx(uData,int(OFF.x+.5)+(sl>>5)); si=int(pc.z+.5); ri=int(pc.w+.5);
@@ -108,7 +109,7 @@ void lattice(float M){
   float x=(k+sh+J*(hk(fKm,fS,0u)-.5))*gap; fX=x;
   ${'' /* the density when the place came onto the link, and a pulse of people off a train */}
   float te=uSince-x/sp, den=sc.x+sc.y*te; if(te>=sd.x&&te<sd.x+sd.z) den+=sd.y;
-  fKind=floor(sc.z+.001); fVar=hk(fKm,fS,3u)<fract(sc.z)?1.:0.; fLamp=sc.w;
+  fKind=floor(sc.z+.001); fVar=hk(fKm,fS,3u)<fract(sc.z)?1.:0.; fLamp=sc.w; fDeck=sd.w;
   fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
   if(fOff) return;
   float L=sx.x, a=sa.x>0.?x:L-x; fA=a;
@@ -133,10 +134,16 @@ ${CLOTHES}`;
 /** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle, each in its own outline), never smaller than
  *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it. */
 export const MARK_V = /* glsl */ `${LATTICE}
+#ifdef FOLK
+${CARD}#endif
 varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vSide, vVar, vHalf;
 void main(){
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
+#ifdef FOLK
+  ${'' /* who they are: the card they will still be when they come near enough to be drawn whole (folk/deck.ts) */}
+  ivec2 card=ivec2(0); float known=0.; if(fDeck>.5){ int q=int(fDeck-.5); card=cardAt(fVar>.5&&(fKind<.5||(fKind>1.5&&fKind<2.5))?q/${ROWS}:q%${ROWS},min(int(hk(fKm,fS,64u)*${CARDS}.),${CARDS - 1})); known=cardOf(card,0).a; if(known>.1&&fKind<1.5) fH=known; }
+#endif
   vec3 wp=PLACED(fP); float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px, m=max(level(ph),float(STRIDE));
   if(mod(fKm,m)>.5) fOff=true;
 #if STRIDE==1
@@ -154,6 +161,9 @@ void main(){
   if(rd){ vC0=cloth(fract(h1*3.7)); vC2=fVar>.5&&fract(h2*3.3)>=.7?hair(h2,sk):helmet(h2); }
   else { vC0=cloth(picked(h1,kid)); vC2=hatted(h3,kid)?mix(sk,hatCol(h1,h2),.65):mix(sk,hair(fract(h2*5.3)*(kid?.86:1.),sk),.6); }
   if(oneDress(lw,h2)) vC1=vC0; if(lw>.5&&(lw<3.5||lw>4.5)) vC1=mix(vC1,lw>2.5&&lw<3.5?TIGHTS:sk,lw>1.5?.7:.5);
+#ifdef FOLK
+  if(known>.1){ float f=smoothstep(-.6,.6,dot(fD,vTc)); vC2=mix(cardOf(card,1).rgb,cardOf(card,0).rgb,f); vC0=mix(cardOf(card,3).rgb,cardOf(card,2).rgb,f); vC1=mix(cardOf(card,5).rgb,cardOf(card,4).rgb,f); }
+#endif
   vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc); vSide=dot(fD,vRt); vVar=fVar; vHalf=.5*Wd*fH/Hd;
   vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
   vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -181,14 +191,27 @@ void main(){
   float y=vUv.y, x=abs(vUv.x), al=vAl; bool rider=vKind>1.5;
   ${'' /* a person's outline, once the mark is big enough for one to show: the head round, as large as the figure's (FIG_BODY),
         and narrower than the shoulders */}
+#ifdef FOLK
+  ${'' /* as much of the street as the modelled people cover, for they are slighter than the boxes were: once too small for a shape, as much fainter */}
+  if(!rider){ if(vPh>7.){ if(y>.8?x*x/.2+(y-.91)*(y-.91)/.0075>1.&&(y>.83||x>.62):y>.47?x>mix(.6,.78,smoothstep(.5,.72,y)):x>.5-.12*smoothstep(.3,.0,y)) discard; } else al*=.62; }
+#else
   if(vPh>7.&&!rider&&((y>.83&&x*x/.31+(y-.915)*(y-.915)/.0072>1.)||(y<.47&&x>.8))) discard;
+#endif
   float tall=vVar>.5?1.85:1.72, part=rider&&vPh>7.?riderPart(vec2(vUv.x*vHalf,y*tall),tall/vPh):-1.;
   if(part==0.) discard;
   float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(uA2C<.5){ if(al<dz) discard; al=1.; }
   vec3 bike=vec3(.03,.032,.036), alb=part>0.?(part>3.5?vC2:part>2.5?vC0:part>1.5?vC1:bike):y>(rider?.86:.83)?vC2:y>(rider?.42:.47)?vC0:rider?bike:vC1;
   vec3 N=normalize(vRt*vUv.x*.75+vTc*sqrt(max(1.-x*x,0.))+vec3(0.,.3,0.));
+#ifdef FOLK
+  ${'' /* lit as the modelled people are (folk-gl.ts) */}
+  N=normalize(mix(N,normalize(vec3(uSunDir.x*.55,.75,uSunDir.z*.55)),.76));
+#endif
+  #ifdef FOLK
+  vec3 c=lit(alb,N,vW,mix(.82,1.,smoothstep(0.,.3,y))*.94);
+#else
   vec3 c=lit(alb,N,vW,mix(.6,1.,y));
+#endif
   ${'' /* the street's lamps, as bright as the ground shader lights the link's street; a rider's own lamps, white ahead and red
         behind, seen from wherever the eye is */}
   c+=alb*vec3(1.,.72,.45)*vLamp*uLamps*1.1;

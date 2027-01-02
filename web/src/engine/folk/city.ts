@@ -8,15 +8,17 @@ import { hk, type Stream } from '../people-plan.ts';
 import { CAST } from './people.ts';
 import { LEVELS, MODELS, WIDE, levelAt, model, tableOf, thingAt, together, type Model } from './models.ts';
 import { FOLK_F, FOLK_V, POSE, bodyOf } from './folk-gl.ts';
-import { centreAt, party, ready, rider, sitter, type City, type Person, type Ready, type Scene } from './mix.ts';
+import { centreAt, type City, type Person, type Scene } from './mix.ts';
+import { Decks, innerAt, type Street } from './deck.ts';
+import { CARDS } from './deck-gl.ts';
 import { K, Poses, type TableKit } from './poses.ts';
 
 export type FolkKit = TableKit & Pick<typeof import('three'), 'ShaderMaterial' | 'Vector3' | 'Group' | 'BufferGeometry' | 'BufferAttribute' | 'Mesh'>;
 export interface FolkDeps { T: FolkKit; U: Record<string, { value: unknown }>; vert: string; frag: string; city: City; dark: boolean }
-const MOST = 4096;
+const MOST = 4096, /** m/s: faster than anybody goes with a stick or a frame */ QUICK = 1.3;
 /** A run of lattice places of one stream on one stretch of a link, in the map's frame */
 export interface Run { st: Stream; /** the plan's own numbers for the stream: data and densities, eight each */ data: Float32Array; dyn: Float32Array; b0: number; b1: number; n: number; /** four vertices: east, height, south, metres along */ v: Float32Array; /** a ball round it, people and all */ ball?: [number, number, number, number]; /** how the street is (street()) */ at: Street }
-export interface Street { scene: Scene; steps: boolean; noChild: boolean }
+export type { Street } from './deck.ts';
 /** Somebody sitting: where, the way they face, at a table or not, when they came and go in seconds, the lamps' light there, and what makes them who they are */
 export interface Seat { x: number; y: number; z: number; way: number; table: boolean; trade: number; lamp: number; from: number; to: number; seed: number }
 /** All of them in one mesh: what three.js asks of a BatchedMesh, whose drawing (WEBGL_multi_draw, or one by one where there is none) this borrows */
@@ -24,12 +26,14 @@ type Crowd = THREE.Mesh & { isBatchedMesh: true; _multiDrawStarts: Int32Array; _
 interface Known { list: Person[]; seen: number }
 
 /** What kind of place a stream's link is, for the deal: the survey's four, blended. From what the map says of the link (a path, a
- *  mall, steps, its slope, a station at its end) and the class of rhythm the walking model gave it. */
+ *  mall, steps, its slope, a station at its end) and the class of rhythm the walking model gave it. In steps, so that like streets share
+ *  a deck of people (deck.ts). */
 export function street(st: Stream, kind: string, grade: number, city: City): Street {
-  const km = Math.hypot(st.mx, st.mz) / 1000, centre = centreAt(city, km), r = st.rhythm, noon = r.weekday[12], eight = r.weekday[8], green = r.weather === 'recreation' || kind === 'track' || kind === 'path' || kind === 'shared';
+  const km = Math.hypot(st.mx, st.mz) / 1000, centre = Math.round(centreAt(city, km) * 3) / 3, [inner, at] = innerAt(km), r = st.rhythm, noon = r.weekday[12], eight = r.weekday[8], green = r.weather === 'recreation' || kind === 'track' || kind === 'path' || kind === 'shared';
   const shops = kind === 'mall' ? 1 : noon > 0.085 ? 0.7 : 0.3, place: Scene['place'] = green ? { park: 0.8, homes: 0.2 } : kind === 'mall' ? { shops: 1 - 0.5 * centre, centre: 0.5 * centre }
     : { centre: centre * (r.weather === 'commute' ? 0.9 : 0.65), shops: (1 - centre * 0.65) * (eight > 0.15 ? 0.1 : shops), homes: (1 - centre * 0.65) * (eight > 0.15 ? 0.9 : 1 - shops) };
-  const steps = kind === 'steps'; return { scene: { city, centre, km, place, weekend: false, hour: 12, access: steps ? 0 : Math.max(0, Math.min(1, 0.9 - Math.abs(grade) / 10 + (st.station ? 0.15 : 0))) }, steps, noChild: !!r.children || st.school > 0 };
+  const steps = kind === 'steps', noChild = !!r.children || st.school > 0, access = steps ? 0 : Math.round(Math.max(0, Math.min(1, 0.9 - Math.abs(grade) / 10 + (st.station ? 0.15 : 0))) * 3) / 3;
+  const key = `${Object.entries(place).map(([k, v]) => k[0] + Math.round(v! * 100)).join('')},${Math.round(centre * 3)},${inner},${Math.round(access * 3)}${+steps}${+noChild}`; return { key, scene: { city, centre, km: at, place, weekend: false, hour: 12, access }, steps, noChild };
 }
 
 function ball(v: Float32Array): [number, number, number, number] {
@@ -37,35 +41,34 @@ function ball(v: Float32Array): [number, number, number, number] {
   return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + 1, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 12];
 }
 export class Folk {
-  readonly group: THREE.Group; on = false; drawn = 0; runs: Run[] = []; /** the seats near the eye and who is in them (engine/seats.ts), and the seconds since that was worked out */ seated: Seat[] = []; seatNow = 0; hour = 12; weekend = false;
-  private readonly cast: Model[] = []; private crowd: { mesh: Crowd; first: Int32Array; count: Int32Array } | null = null; readonly poses: Poses; private readonly known = new Map<number, Known>(); private readonly made = new Map<Street, { hour: number; ready: Ready }>();
+  readonly group: THREE.Group; on = false; drawn = 0; runs: Run[] = []; /** the seats near the eye and who is in them (engine/seats.ts), and the seconds since that was worked out */ seated: Seat[] = []; seatNow = 0;
+  private readonly cast: Model[] = []; private crowd: { mesh: Crowd; first: Int32Array; count: Int32Array } | null = null; readonly poses: Poses; readonly decks: Decks; private readonly known = new Map<number, Known>();
   private readonly shared: Record<string, { value: unknown }>; private tick = 0; private readonly planes = new Float64Array(24);
   constructor(private readonly D: FolkDeps) {
     this.group = new D.T.Group(); this.group.matrixAutoUpdate = false; this.poses = new Poses(D.T, MOST, MODELS * LEVELS);
-    this.shared = { ...D.U, ...this.poses.uniforms, uT: { value: 0 }, uPpm: { value: 1 }, uEye: { value: new D.T.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
+    this.decks = new Decks(D.T, D.city, D.dark); this.shared = { ...D.U, ...this.poses.uniforms, uT: { value: 0 }, uPpm: { value: 1 }, uEye: { value: new D.T.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
   }
   /** Model one more of the cast, a few hundredths of a second's work; true once all are there. */
   grow(): boolean {
-    if (this.cast.length < MODELS) { this.cast.push(model(this.cast.length)); return false; } if (this.crowd) return true;
+    if (this.cast.length < MODELS) { const i = this.cast.length, m = model(i); this.cast.push(m); this.decks.learn(i, m.levels[0]); return false; } if (this.crowd) return true;
     const { T } = this.D, { g, first, count } = together(T, this.cast), tex = new T.DataTexture(tableOf(T, this.cast), WIDE, MODELS, K.RGBAFormat as THREE.PixelFormat, K.FloatType as THREE.TextureDataType); tex.needsUpdate = true;
     const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.shared, uModels: { value: tex } }, vertexShader: this.D.vert + FOLK_V, fragmentShader: this.D.frag + FOLK_F, defines: this.D.dark ? { DARK: 1, TOGETHER: 1 } : { TOGETHER: 1 }, side: K.DoubleSide }));
     m.frustumCulled = false; m.renderOrder = 8; m.matrixAutoUpdate = false; const mesh = Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: new Int32Array(this.poses.room), _multiDrawCounts: new Int32Array(this.poses.room), _multiDrawCount: 0, _colorsTexture: null }) as unknown as Crowd;
     this.group.add(mesh); this.crowd = { mesh, first, count }; return (this.on = true);
   }
-  private readyAt(S: Street): Ready { let m = this.made.get(S); if (!m || Math.abs(m.hour - this.hour) > 0.1 || m.ready.s.weekend !== this.weekend) this.made.set(S, (m = { hour: this.hour, ready: ready({ ...S.scene, hour: this.hour, weekend: this.weekend }) })); return m.ready; }
-  /** Who stands at place `km` of a stream, dealt the first time they are seen. */
+  /** Who stands at place `km` of a stream: a card of their street's deck (deck.ts), which the marks' shader (people-gl.ts MARK_V) finds by the
+   *  same hash, kept while they are near. */
   private at(run: Run, km: number, seed: number, variant: boolean, speed: number, kind: number): Person[] {
     const key = seed * 65536 + km, k = this.known.get(key); if (k) { k.seen = this.tick; return k.list; }
-    const S = run.at, now = this.readyAt(S);
-    const h = (i: number) => hk(km, seed, 64 + i), list = kind > 1 ? [rider(now, h, variant && kind === 2 ? 'scooter' : 'bicycle')] : party(now, h, { running: kind === 1, child: kind === 0 && variant, noChild: S.noChild, quick: speed > 1.3, steps: S.steps }); this.known.set(key, { list, seen: this.tick }); return list;
+    const list = this.decks.card(this.decks.of(run.at, kind, variant, speed > QUICK), Math.min(CARDS - 1, Math.floor(hk(km, seed, 64) * CARDS))); this.known.set(key, { list, seen: this.tick }); return list;
   }
-  /** Who sits at a seat, kept while they do. */
+  /** What the marks' shader needs to find the same. */
+  code(st: Stream, S: Street): number { return this.decks.code(S, st.kind, Math.abs(st.speed) > QUICK); }
+  /** Who sits at a seat, kept while they do; engine/seats.ts finds them by the same number. */
   private sits(q: Seat): Person {
     const key = -1 - Math.floor(q.seed * 4294967296), k = this.known.get(key); if (k) { k.seen = this.tick; return k.list[0]; }
-    const km = Math.round(Math.hypot(q.x, q.z) / 500) / 2, name = `${q.trade},${km}`, c = centreAt(this.D.city, km); let S = this.rooms.get(name); if (!S) this.rooms.set(name, (S = { scene: { city: this.D.city, centre: c, km, place: q.trade ? { shops: 1 - 0.4 * c, centre: 0.4 * c } : { park: 0.5, homes: 0.5 * (1 - c), centre: 0.5 * c }, weekend: false, hour: 12, access: 0.8 }, steps: false, noChild: true }));
-    const s = Math.floor(q.seed * 16777216), list = [sitter(this.readyAt(S), (i) => hk(i * 7919, s, 64 + i))]; this.known.set(key, { list, seen: this.tick }); return list[0];
+    const list = this.decks.card(this.decks.seat(q.trade, q.x, q.z), Math.min(CARDS - 1, Math.floor(Math.fround(q.seed) * CARDS))); this.known.set(key, { list, seen: this.tick }); return list[0];
   }
-  private readonly rooms = new Map<string, Street>();
   private put(m: number, ppm: number, x: number, z: number, way: number, y: number, who: Person, pose: number, fade: number, lamp: number, s: number, v: number, body: number, slope = 0) { this.poses.add(m * LEVELS + levelAt(this.cast[m], ppm), x, z, way, y, who.who, pose, who.face, fade, lamp, s, v, body, slope); if (who.worn && m < CAST.length) this.poses.add(thingAt(who.worn) * LEVELS + levelAt(this.cast[thingAt(who.worn)], ppm), x, z, way, y, who.who, pose, who.face, fade, lamp, s, v, body, slope); }
   private readonly body = CAST.map(bodyOf);
   hide() { this.group.visible = false; this.drawn = 0; }
@@ -105,7 +108,7 @@ export class Folk {
       const fade = Math.min(1, Math.min(this.seatNow - q.from, q.to - this.seatNow) / 1.5); if (fade <= 0) continue; let seen = true; for (let i = 0; i < 24; i += 4) if (P[i] * q.x + P[i + 1] * (q.y + 0.7) + P[i + 2] * q.z + P[i + 3] < -1.2) { seen = false; break; } if (!seen) continue;
       const who = this.sits(q); this.put(who.c, ppm0 / Math.max(Math.hypot(q.x - e.x, q.y + 1 - e.y, q.z - e.z), 0.1), q.x, q.z, q.way, q.y, who, q.table ? POSE.table : POSE.bench, fade, q.lamp, 0, 0, this.body[who.c]);
     }
-    if (this.tick % 120 === 0) { for (const [k, v] of this.known) if (this.tick - v.seen > 600) this.known.delete(k); if (this.made.size > 2000) this.made.clear(); }
+    if (this.tick % 120 === 0) { for (const [k, v] of this.known) if (this.tick - v.seen > 600) this.known.delete(k); }
     this.drawn = this.poses.n; this.shared.uT.value = uPT; this.shared.uPpm.value = ppm0; (this.shared.uEye.value as THREE.Vector3).copy(e);
     this.poses.sort(); const { mesh, first, count } = this.crowd!, of = this.poses.mesh; for (let i = 0; i < this.drawn; i++) { mesh._multiDrawStarts[i] = first[of[i]]; mesh._multiDrawCounts[i] = count[of[i]]; } mesh._multiDrawCount = this.drawn; mesh.visible = this.drawn > 0;
   }

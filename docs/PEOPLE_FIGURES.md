@@ -106,7 +106,7 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 
 ## In a city, behind `?perf=folk`
 
-`web/src/engine/folk/city.ts` stands in for the near figures of `web/src/engine/people.ts`, on foot and riding, and for the near sitters of `web/src/engine/seats.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt once, from the street and the hour, and kept until they leave the link.
+`web/src/engine/folk/city.ts` stands in for the near figures of `web/src/engine/people.ts`, on foot and riding, and for the near sitters of `web/src/engine/seats.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt by the street and the hour, and kept while they are near.
 
 - A street's kind is guessed from what the page knows of its link: a mall, a path, its class of rhythm, and how near the centre it is (`street`).
 - Its access is guessed from its slope, and from a station at its end. Nobody has an aid or a pram on steps. Kerb ramps and lifts are not in it yet.
@@ -121,6 +121,10 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 
 **Kaffiyehs.** Viveka asked for them here and there, and most in inner Melbourne. Wound about the neck with the point on the chest, black net on white, and one in five red. Any background and any clothes that leave the neck free. The shares are a guess (`kaffiyehs` in `mix.ts`): about 4 grown people in a hundred within 7 km of the middle of Melbourne, fewer than 1 in its outer suburbs and in Sydney, and more among the young.
 
+**Near and far alike.** Beyond the near figures a person is a mark, a flat shape of three colours, and it is the same person (`deck.ts`). For each kind of street, 512 people are dealt at each quarter of an hour, a deck; a hash of somebody's place picks their card, in the page and in the marks' shader alike. So nobody changes dress as they come near, and the shader reads only the card's colours. Those are measured: each of the cast is looked at from four sides on a coarse grid and what shows of each material counted. Marks are as slight as the people are: with everybody drawn as marks, a crowded mall's picture has the same mean colour to within 0.4 of 255. Two people of one kind of street are the same person one time in 512. A minded child is drawn only near by, since a mark is one person.
+
+**Skin in a city.** A city's midday sun is three times as strong as the prototype page's, and made everybody 15 to 40 of 255 too light and too orange; in shade its tone curve took faces down much further than the pavement under them. So a city has skin paints of its own (`SKIN_CITY`), found by `tools/people/skin-city.mjs`, which stands eight people before the eye and reads their faces back. In the sun about midday all eight are within 3 of 255 of the colours agreed for the page. Early and late sun are warmer. In shade a face is lifted about twice and warmed (`SHADE`), by eye. Marks take the same paint but not the lift.
+
 **What it costs.** Everybody, near and far, riders' bicycles and scarves too, is drawn in one call from one geometry (`models.ts` `together`; WEBGL_multi_draw, or one by one where a browser lacks it, which gives the same picture). Timed on this Mac in the middle of Sydney, old and new by turns on one page, the best of sixty turns and then the sixteenth best, since the Mac was busy with other work:
 
 | | Old, ms a frame | New | People and things drawn |
@@ -129,12 +133,12 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 | The same from 120 m | 5.4, 6.6 | 5.6, 6.8 | 191 |
 | A busy footpath | 5.6, 8.1 | 6.5, 8.8 | 285 |
 
+With the decks, on a quieter Mac the same evening: 4.07 and 4.22, 3.00 and 3.12, 3.13 and 3.60 ms, so 0.1 to 0.5 more (the marks are the new ones in both). Dealing takes about 1.2 ms a frame for some seconds as a city opens and each quarter of an hour.
+
 So 0.2 to 1.1 ms more than the old figures, of which the processor's part is 0.2 to 0.3. Before, it was 2.3 to 3.1 more. Nearly all of that was one thing: poses were worked out in a pass that drew textures, and the next pass could not begin on its vertices until those were done, which held the whole frame up. Leaving out either the pass or the drawing took the whole cost away. Textures of poses repay that wait for thousands of people (see Measured), not for a few hundred, so a city works each pose out where it is drawn and the prototype's page keeps its textures.
 
 Still to do before it could be the default:
 
 - Nobody stands still: the walking model has only walkers, so the ten stances are unused. No child rides or sits.
-- Skin was set for the prototype page's light. It looks right in Sydney's sun, and has not been measured there.
-- Beyond the near figures the old marks are drawn, in the old clothes, so a person changes dress as they come near.
 - Each city's shares of skirts, hats, sleeves and shoes (`docs/melbourne/clothes.md`) do not yet choose among the cast.
 - Melbourne has been looked at only briefly, and phones not at all.

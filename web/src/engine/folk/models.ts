@@ -22,14 +22,14 @@ export const levelAt = (m: Model, ppm: number) => { let l = 0; while (l < m.leve
 export function uniformsOf(T: Pick<typeof import('three'), 'Vector3' | 'Vector4'>, i: number, band: [number, number], last: boolean): Record<string, THREE.IUniform> {
   const k = CAST[i], t = i - CAST.length, hat = { straw: 2, scarf: 3, cap: 0, bucket: 4, beanie: 5, helmet: 6 };
   return { uBand: { value: new T.Vector3(band[0], band[1], last ? 1 : 0) }, uThing: { value: t < 0 ? 0 : THINGS[t] === 'kaffiyeh' ? -1 : THINGS[t] === 'scooter' ? 2 : 1 }, uKid: { value: k?.child ? 1 : 0 }, uBag: { value: k?.bag === 'pack' ? 2 : k?.bag ? 1 : 0 }, uRun: { value: k?.runner ? 1 : 0 }, uAged: { value: k?.stick ? 2 : k?.old ? 1 : 0 },
-    uMore: { value: new T.Vector3(k?.socks ? 1 : 0, k?.shoes === 'chunky' ? 0.034 : 0.019, k ? SLEEVE[k.top] : 0) }, uPaint: { value: new T.Vector4(k?.glasses ?? 0, k?.paintTop ?? 0, k?.paintLeg ?? 0, k?.hat ? hat[k.hat] : k?.dress ? 1 : 0) } };
+    uMore: { value: new T.Vector4(k?.socks ? 1 : 0, k?.shoes === 'chunky' ? 0.034 : 0.019, k ? SLEEVE[k.top] : 0, k?.hat === 'scarf' ? 2 : k?.hair === 'fringe' ? 1 : 0) }, uPaint: { value: new T.Vector4(k?.glasses ?? 0, k?.paintTop ?? 0, k?.paintLeg ?? 0, k?.hat ? hat[k.hat] : k?.dress ? 1 : 0) } };
 }
 /** What is otherwise uniform of each model, a row each, for when all are drawn at once (folk-gl.ts TOGETHER): its seven levels' bands with
  *  what kind of thing it is; child, old, runner, bag; what is worn to be seen; its paint. */
 export const WIDE = LEVELS + 3;
 export function tableOf(T: Pick<typeof import('three'), 'Vector3' | 'Vector4'>, models: Model[]): Float32Array {
   const a = new Float32Array(WIDE * models.length * 4);
-  models.forEach((m, i) => { const u = uniformsOf(T, i, [0, 0], false), v = (k: string) => u[k].value, at = (c: number, x: number[]) => a.set(x, (i * WIDE + c) * 4); m.bands.forEach((b, l) => at(l, [b[0], b[1], l === m.levels.length - 1 ? 1 : 0, v('uThing')])); at(LEVELS, [v('uKid'), v('uAged'), v('uRun'), v('uBag')]); at(LEVELS + 1, [...v('uMore').toArray(), 0]); at(LEVELS + 2, v('uPaint').toArray()); });
+  models.forEach((m, i) => { const u = uniformsOf(T, i, [0, 0], false), v = (k: string) => u[k].value, at = (c: number, x: number[]) => a.set(x, (i * WIDE + c) * 4); m.bands.forEach((b, l) => at(l, [b[0], b[1], l === m.levels.length - 1 ? 1 : 0, v('uThing')])); at(LEVELS, [v('uKid'), v('uAged'), v('uRun'), v('uBag')]); at(LEVELS + 1, v('uMore').toArray()); at(LEVELS + 2, v('uPaint').toArray()); });
   return a;
 }
 /** Every level of every model in one geometry, and where each (model x LEVELS + level) lies in its index: the first byte, and how many. */

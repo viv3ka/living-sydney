@@ -6,7 +6,7 @@
  *    vertices bends as the limb does;
  *  - collars, cuffs, stripes and faces are painted by where a point rests, not by the mesh, so they stay as the mesh melts. */
 
-const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+export const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const rgb = (h: string) => `vec3(${[1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16)).toFixed(4)).join(',')})`;
 /** Outfits put together by eye, not by chance: what is worn above, below, the accent (a hat, a print, a stripe), the shoes. */
 export const OUTFITS = [
@@ -24,6 +24,14 @@ const table = (o: string[][]) => `const vec3 WEAR_C[${o.length * 4}]=vec3[${o.le
  *  painted for the light of the prototype's page to show it so (tools/people/skin.mjs), for that light lifts and greys a colour. */
 export const SKIN_SEEN: [number, string][] = [[-50, '#593929'], [-35, '#764d37'], [-18, '#8c5d40'], [-4, '#986948'], [10, '#a27653'], [22, '#ad825f'], [33, '#b78f6f'], [45, '#c8a183']];
 const SKIN: [number, string][] = [[-50, '#4f3a2f'], [-35, '#63483a'], [-18, '#725341'], [-4, '#7c5b47'], [10, '#84644e'], [22, '#8f6d57'], [33, '#9a7662'], [45, '#b2856f']];
+/** the same for a city's light, whose midday sun is three times the page's (tools/people/skin-city.mjs), and how much a face in shade is
+ *  lifted there, for the city's tone curve would otherwise take a brown face much
+ *  further down than the pavement it is on, and the blue of the sky turn it grey */
+const SKIN_CITY: [number, string][] = [[-50, '#3d2f29'], [-35, '#4d3b34'], [-18, '#5d463a'], [-4, '#685042'], [10, '#715948'], [22, '#7c6251'], [33, '#8a6f5f'], [45, '#a48371']], SHADE = [2.6, 2.25, 1.9];
+/** the paint for the third of a person's numbers in a city, as the shader's `tone` mixes it */
+export function toneAt(h: number): [number, number, number] { const a = h * 95 - 50, c = SKIN_CITY.map(([, x]) => [1, 3, 5].map((i) => lin(parseInt(x.slice(i, i + 2), 16)))); let i = 1; while (i < SKIN_CITY.length - 1 && a > SKIN_CITY[i][0]) i++; const t = Math.min(1, Math.max(0, (a - SKIN_CITY[i - 1][0]) / (SKIN_CITY[i][0] - SKIN_CITY[i - 1][0]))); return [0, 1, 2].map((j) => c[i - 1][j] + (c[i][j] - c[i - 1][j]) * t) as [number, number, number]; }
+/** mix.ts's hair, in order */
+export const HAIR_C = [[0.014, 0.012, 0.012], [0.032, 0.022, 0.017], [0.065, 0.04, 0.026], [0.14, 0.085, 0.048], [0.36, 0.25, 0.12], [0.25, 0.075, 0.025], [0.17, 0.17, 0.175], [0.56, 0.55, 0.53]];
 /** the third of a person's numbers, from 0 to 1, for an angle */
 export const skinAt = (ita: number) => Math.min(1, Math.max(0, (ita + 50) / 95));
 
@@ -279,12 +287,13 @@ void main(){
   vR=R; vM=vec3(float(mat)+float(ch)*.1+.05,mix(shade.x,shade.y,w),float(face)); vH=who.xyz; vW=W; gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);
 }`;
 
+const toneOf = (S: [number, string][]) => `vec3 tone(float h){ float a=h*95.-50.; vec3 c=${rgb(S[0][1])}; ${S.slice(1).map(([d, c], i) => `c=mix(c,${rgb(c)},clamp((a-(${S[i][0].toFixed(1)}))/${(d - S[i][0]).toFixed(1)},0.,1.));`).join(' ')} return c; }`;
 export const FOLK_F = /* glsl */ `
 varying vec3 vW, vR, vM, vH; uniform float uT, uWire, uMute;
 #ifdef TOGETHER
-uniform highp sampler2D uModels; varying float vModel; vec4 uPaint; vec3 uMore; float uBag, uThing, uKid, uRun;
+uniform highp sampler2D uModels; varying float vModel; vec4 uPaint, uMore; float uBag, uThing, uKid, uRun;
 #else
-uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uThing, uKid, uRun;
+uniform vec4 uPaint, uMore; uniform float uBag, uThing, uKid, uRun;
 #endif
 varying vec2 vFL;
 ${'' /* uPaint: glasses, top, legs, and whether top and skirt are one dress */}
@@ -293,8 +302,12 @@ ${table(OUTFITS_DARK)}
 #else
 ${table(OUTFITS)}
 #endif
-const vec3 HAIR_C[8]=vec3[8](vec3(.014,.012,.012),vec3(.032,.022,.017),vec3(.065,.04,.026),vec3(.14,.085,.048),vec3(.36,.25,.12),vec3(.25,.075,.025),vec3(.17,.17,.175),vec3(.56,.55,.53)); ${'' /* mix.ts's hair, in order */}
-vec3 tone(float h){ float a=h*95.-50.; vec3 c=${rgb(SKIN[0][1])}; ${SKIN.slice(1).map(([d, c], i) => `c=mix(c,${rgb(c)},clamp((a-(${SKIN[i][0].toFixed(1)}))/${(d - SKIN[i][0]).toFixed(1)},0.,1.));`).join(' ')} return c; }
+const vec3 HAIR_C[8]=vec3[8](${HAIR_C.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`).join(',')});
+#ifdef TOGETHER
+${toneOf(SKIN_CITY)}
+#else
+${toneOf(SKIN)}
+#endif
 ${'' /* how much of a pixel a shape covers, from its distance d and its own least width s: a shape finer than a pixel fades, and does not crawl */}
 float ink(float d, float s){ float w=max(fwidth(vR.y)+fwidth(vR.z)*.5,1e-5)*.75; return (1.-smoothstep(-w,w,d))*min(1.,s/w); }
 float cut6(vec2 q, vec2 r){ q=abs(q)/r; return (max(q.y,dot(q,vec2(.86,.5)))-1.)*min(r.x,r.y); } ${'' /* a six-sided eye, cut as paper is */}
@@ -307,10 +320,13 @@ vec3 dark(vec3 c){ return dot(c,vec3(.33))<.03?c*1.9+.012:c*vec3(.5,.49,.56); } 
 void main(){
   if(vFL.x<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
 #ifdef TOGETHER
-  { int mo=int(vModel+.5); vec4 k=texelFetch(uModels,ivec2(7,mo),0); uKid=k.x; uRun=k.z; uBag=k.w; uThing=texelFetch(uModels,ivec2(0,mo),0).w; uMore=texelFetch(uModels,ivec2(8,mo),0).xyz; uPaint=texelFetch(uModels,ivec2(9,mo),0); }
+  { int mo=int(vModel+.5); vec4 k=texelFetch(uModels,ivec2(7,mo),0); uKid=k.x; uRun=k.z; uBag=k.w; uThing=texelFetch(uModels,ivec2(0,mo),0).w; uMore=texelFetch(uModels,ivec2(8,mo),0); uPaint=texelFetch(uModels,ivec2(9,mo),0); }
 #endif
   float h1=vH.x, h2=vH.y, h3=vH.z; int m=int(vM.x); float chn=floor(fract(vM.x)*10.); vec3 r=vR, sk=tone(h3), al; int fit=int(fract(h1*7.3)*12.)*4; vec3 top=WEAR_C[fit], bot=WEAR_C[fit+1], acc=WEAR_C[fit+2], sho=WEAR_C[fit+3]; top=calm(top); bot=calm(bot); acc=calm(acc); sho=calm(sho); int face=int(vM.z+.5), age=(face/1024)%4; float fold=float((face/8)%4)/3.; bool pale=(face/4096)%2==1, pass=face>=8192; vec3 hr=calm(HAIR_C[face%8]*(.85+.3*fract(h2*9.1)));
   vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(N,cameraPosition-vW)<0.) N=-N; float az=abs(r.z);
+  ${'' /* the skull where hair or a scarf lies over it is painted as they are, and so is what of a spectacle's arm is behind the ear: where the locks
+        part, or as the mesh melts, no speck of skin shows through. uMore.w: 0 hair, 1 bald but for the sides, 2 a headscarf */}
+  if(uThing<.5&&chn==1.&&((m==1&&((r.x<-.04&&r.y>1.47)||r.y>1.605)&&(uMore.w!=1.||(r.x<-.04&&r.y<1.58)))||(m==9&&r.x<-.022))) m=uMore.w>1.5?6:2;
   if(m==0||m==1) al=sk;
   if(m==0&&uMore.x>.5&&chn>1.5&&chn<3.5&&r.y<.285) al=abs(r.y-.262)<.008||abs(r.y-.238)<.008?acc:vec3(.72,.7,.64);
   if(m==0){ if(chn<.5&&r.y>1.343+.2*az-.1*max(r.x,0.)) al=sk*vec3(.84,.79,.77); } ${'' /* the jaw's shadow on the neck, one clean shape */}
@@ -398,6 +414,9 @@ void main(){
   if(!gl_FrontFacing){ if(abs(dot(N,normalize(cameraPosition-vW)))<.35) discard; al*=vec3(.5,.49,.55); } ${'' /* inside a sleeve, a hem, a fall of hair; edge on, it would only draw a dark line round the limb */}
   ${'' /* light: the planes are only just told apart, for the picture is made of flat shapes; the sky's light comes from above */}
   N=normalize(mix(N,normalize(vec3(uSunDir.x*.55,.75,uSunDir.z*.55)),m==1?.94:m==2||m==6?.8:.72)); vec3 c=lit(al,N,vW,vM.y*mix(.82,1.,smoothstep(0.,.5,vW.y)));
+#ifdef TOGETHER
+  if(m<2){ vec3 k=vec3(.3,.55,.15); c*=mix(vec3(${SHADE.map((v) => v.toFixed(2)).join(',')}),vec3(1.),smoothstep(.2,.55,dot(c,k)/max(dot(al,k)*dot(uSunCol*.9+uSkyCol,k),1e-5))); }
+#endif
   c+=al*vec3(1.,.72,.45)*vFL.y*uLamps*1.1; if(m==17) c+=(r.x>0.?vec3(1.,.95,.85)*2.4:vec3(1.,.05,.02)*1.6)*uLamps;
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
   if(uWire>.5) gl_FragColor.rgb=uWire>1.5?vec3(.05):c;
