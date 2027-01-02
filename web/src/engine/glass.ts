@@ -7,7 +7,7 @@ export function splitClear<T extends Uint16Array | Uint32Array>(a: Uint8Array, i
   if (!any) return null; const of = (clear: boolean) => idx.filter((_, i, all) => (a[all[i - (i % 3)] * 4 + 3] === CLEAR) === clear) as T; return [of(false), of(true)];
 }
 /** The storeys behind a hand-built tower's glass, so its lights at night keep to rooms and floors. Each tower's glass has a colour
- *  of its own (tools/bake/cities/sydney_<name>.py), which is how the shader knows it: [floor to floor, the height above the sea of
+ *  of its own (tools/bake/cities/<city>_<name>.py), which is how the shader knows it: [floor to floor, the height above the sea of
  *  one floor line, a window's width], in metres. Where a model draws each storey's glass as a strip of its own, the line is one no
  *  strip crosses. A colour not here is a shop's, a lobby's or an old building's, and is lit as one. */
 export const STOREYS: Record<string, [number, number, number]> = {
@@ -22,6 +22,7 @@ export const STOREYS: Record<string, [number, number, number]> = {
   '5d7998': [3.3724, 39.6, 1.7],                                                            // Crown Sydney
   '26313a': [3.2, 31.8, 1.75],                                                              // One Central Park
   '3a4248': [3.7, 24, 1.5], '33506a': [3.7, 24, 1.5],                                       // beside Sydney Tower: the blocks and the elliptical tower
+  '3a444e': [2.97, 21.1, .97],                                                              // the Manchester Unity Building, Melbourne
 };
 const f = (v: number) => (Number.isInteger(v) ? v + '.' : String(v));
 /** storeys(c): a tower's row for its glass (red, green, blue, 0 to 255), or zeros. roomLight: the light in a pane at height y and
