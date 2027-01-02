@@ -92,6 +92,12 @@ then sends, builds and starts it. Each city's server needs its own memory (Sydne
 of about 400 MB, twice over while it unpacks), so check `free -m` and `df -h /` first. Behind Cloudflare Tunnel instead of Caddy,
 give the city a public hostname of its own in the tunnel, URL `<id>:8787`.
 
+### Accounts
+
+`deploy/caddy/account.caddy` sends `/account/` to the site's accounts, a service of the wiki's repository with a compose project of its own
+(`docs/ACCOUNTS.md` there, "Launching"). Deploy that service first: until it runs, `/account/` answers 502. The same file tells browsers that no other
+page on the site may ask for a passkey; to take the accounts away, remove the route and keep that.
+
 ### Before the first deploy with cities in their own folders
 
 The commits that gave each city its own folders change how Sydney is built and where its files are. Nothing in them has been run

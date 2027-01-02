@@ -46,7 +46,7 @@
     { "id": "vampire", "name": "HMAS Vampire", "model": "vampire", "type": "Daring-class destroyer, museum ship", "lat": -33.869194, "lon": 151.19981, "heading": 228, "length": 118.6, "wikidata": "Q721087" },
     { "id": "onslow", "name": "HMAS Onslow", "model": "onslow", "type": "Oberon-class submarine, museum ship", "lat": -33.868984, "lon": 151.199642, "heading": 226, "length": 89.9, "wikidata": "Q5630499" },
     { "id": "advance", "name": "HMAS Advance", "model": "advance", "type": "Attack-class patrol boat, museum ship", "lat": -33.868625, "lon": 151.200146, "heading": 49, "length": 32.8, "wikidata": "Q5630230" },
-    { "id": "endeavour", "name": "HMB Endeavour", "model": "barque", "type": "Replica of Cook's Endeavour, museum ship", "lat": -33.868363, "lon": 151.199543, "heading": 225, "length": 43.6, "wikidata": "Q312224" }
+    { "id": "endeavour", "name": "HMB Endeavour", "model": "barque", "type": "Replica of Cook's Endeavour, museum ship", "lat": -33.869276, "lon": 151.199898, "heading": 228, "length": 43.6, "wikidata": "Q312224" }
   ],
   "pools": [
     {"id": "north-sydney", "name": "North Sydney Olympic Pool", "deck": 5.0, "pad": 5, "basins": [{"way": 23717445, "floor": "tiles", "deep": [1.2, 2.1], "lanes": 8, "ropes": true, "blocks": true, "boom": true, "ring": [[151.211039, -33.849036], [151.210854, -33.849172], [151.211213, -33.849509], [151.211398, -33.849373]]}, {"way": 207299870, "floor": "tiles", "deep": [0.3, 0.9], "ring": [[151.211427, -33.849378], [151.211527, -33.849465], [151.211362, -33.849594], [151.211263, -33.849507]]}], "stand": [[151.2111343, -33.8490343], [151.2114529, -33.8493403], [151.2115059, -33.8493023], [151.2111873, -33.8489963]]},
@@ -84,7 +84,7 @@
   "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
-    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Trees: ",
+    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Buildings’ years, where no date is recorded: ", ["World Settlement Footprint Evolution", "https://geoservice.dlr.de/web/datasets/wsf_evo"], " (© DLR, CC BY 4.0), changed: read at each building. Trees: ",
     ["the City of Sydney's tree inventory", "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees"], " (CC BY 4.0), changed: cleaned and named, with a few heights estimated. In the bush, each tree's likely species, estimated: ",
     ["the State Vegetation Type Map", "https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map"], " and the ",
     ["BioNet Vegetation Classification", "https://www.environment.nsw.gov.au/topics/animals-and-plants/biodiversity/nsw-bionet/about-bionet-vegetation-classification"],

@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { City } from '../shared/city.ts';
-import { SHELLS, SWELL, Show, along, busy, comets, curtain, fountains, gap, sign, type Bridge, type Site } from '../web/src/engine/fireworks.ts';
+import { SHELLS, SWELL, Show, busy, comets, curtain, fountains, gap, sign, type Site } from '../web/src/engine/fireworks.ts';
+import { along, lamps, type Bridge } from '../web/src/engine/span.ts';
 import { Clock } from '../web/src/ui/clock.ts';
 
 const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -28,6 +29,7 @@ describe('the bridge', () => {
   const b: Bridge = { lat: -33.852274, lon: 151.21067, bearing: 27.6, span: 503, crown: 134, fall: 75.8, under: 115.7, deck: 53, gap: 30, width: 49, pylons: { from: 282, top: 89, gap: 40.7 } };
   it('hangs the sign clear of the deck and of the arch over it', () => { const S = sign(b), y = S.map((p) => p[1]); expect(Math.min(...y)).toBeGreaterThan(b.deck + 3); expect(Math.max(...y)).toBeLessThan(b.under - 3); });
   it('hangs the sign upright, its arms in the lower half', () => { const S = sign(b), mid = (b.deck + b.under) / 2, inner = S.filter((p) => { const [x, , z] = along(b, 0, b.gap / 2 + 3, 0), u = Math.hypot(p[0] - x, p[2] - z); return u > 2 && Math.hypot(u, p[1] - mid) < 25; }); expect(inner.length).toBeGreaterThan(20); expect(inner.every((p) => p[1] < mid)).toBe(true); });
+  it('stands lamps along both edges of the deck, at every panel of the arch', () => { const L = lamps(b); expect(L).toHaveLength(58); expect(L.every((p) => p[1] === b.deck + 1)).toBe(true); expect(Math.hypot(L[0][0] - L[56][0], L[0][2] - L[56][2])).toBeCloseTo(b.span, 0); });
   it('pours the curtain off both edges of the deck, from end to end', () => {
     const D = curtain(b), [mx, , mz] = along(b, 0, 0, 0), a = (b.bearing * Math.PI) / 180, s = D.map((p) => (p[0] - mx) * Math.sin(a) - (p[2] - mz) * Math.cos(a)), t = D.map((p) => (p[0] - mx) * Math.cos(a) + (p[2] - mz) * Math.sin(a));
     expect(Math.max(...s)).toBeGreaterThan(b.span / 2 - 12); expect(Math.min(...s)).toBeLessThan(12 - b.span / 2); expect(t.every((x, i) => (i % 2 ? x : -x) > b.width / 2)).toBe(true); expect(D.every((p) => p[1] < b.deck)).toBe(true);

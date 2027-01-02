@@ -1,5 +1,6 @@
 import type { CityEvent, Entity } from '../../../shared/model.ts';
 import { cityDate, distM } from '../core/adapter.ts';
+import { boatKey } from '../adapters/sea/_ais.ts';
 import type { Ctx, Rule } from './engine.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -84,6 +85,9 @@ export const RULES: Rule[] = [
     const air = c.entities('aircraft').filter((a) => distM(a.lat, a.lon, AP.lat, AP.lon) < 60000), r = c.env('runways'); if (r?.arrivals?.length) c.emit({ id: 'rwy:' + r.arrivals.join('/') + '>' + (r.departures ?? []).join('/'), kind: 'air', text: `${AP.name} is landing on runway ${r.arrivals.join(' and ')}${r.departures?.length ? ` and departing ${r.departures.join(' and ')}` : ''}, judging by tracks.`, certainty: 'inferred', lat: AP.lat, lon: AP.lon, weight: 0.42, evidence: air.slice(0, 3) }); const b = c.baseline('air', air.length); if (b.n > 240 && air.length > b.mean + 2.4 * b.sd && air.length > 25) c.emit({ id: 'airbusy', kind: 'air', text: `${air.length} aircraft within 60 km of ${AP.name}, busier than usual for the past hours.`, certainty: 'observed', lat: AP.lat, lon: AP.lon, weight: 0.5, evidence: air.slice(0, 3) }); } },
   { id: 'vessels', run(c) {
     if (!HB) return;
+    // a report keeps pointing at its ship: at the ferry it becomes when the transit feed takes it over, and back; one no feed has any more is soon withdrawn
+    for (const o of c.store.observations.values()) { if (!o.id.startsWith('inner:')) continue; const words = boatKey(o.text), ship = c.store.entities.get(o.id.slice(6)) ?? c.entities('ferry').find((f) => f.props.vehicle && words.includes(`ship${boatKey(f.props.vehicle)}isin`));
+      if (ship) c.emit({ ...o, lat: ship.lat, lon: ship.lon, sources: [], evidence: [ship], expires: o.t + 2 * H }); else o.expires = Math.min(o.expires ?? Infinity, c.now + 3 * MIN); }
     for (const v of c.entities('vessel')) { const k = String(v.props.class ?? ''); if (!['cruise', 'container', 'tanker', 'cargo', 'research', 'passenger'].includes(k) || Number(v.props.length ?? 0) < 70) continue; const ib = HB.inner, inner = v.lon > ib.west && v.lon < ib.east && v.lat > ib.south && v.lat < ib.north, key = 'inner:' + v.id; if (inner && (v.speed ?? 0) > 1) { const first = !c.seenBefore(key, 5 * H); if (first) c.emit({ id: key, kind: 'harbor', text: `${/^[aeiou]/.test(k) ? 'An' : 'A'} ${k} ship, ${v.label}, is in ${HB.inner.name}${v.props.length ? `, ${Math.round(Number(v.props.length))} m long` : ''}.`, certainty: 'observed', lat: v.lat, lon: v.lon, weight: k === 'cruise' ? 0.85 : 0.65, evidence: [v], expires: c.now + 2 * H }); } } } },
   { id: 'clusters', run(c) {
     const day = c.events('311').filter((e) => e.lat != null && c.now - e.t < 6 * H); const by = new Map<string, CityEvent[]>(); for (const e of day) { const k = e.title.split(/[,:]/)[0].trim(); by.set(k, [...(by.get(k) ?? []), e]); } const wx = c.env('weather');

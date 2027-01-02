@@ -113,7 +113,7 @@ privacy-flagged aircraft.
 
 ## Using it
 
-Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and twist. Click anything; double-click a vehicle to ride along.
+Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and twist. Click anything to circle it: a drag then turns about it, and a vehicle is followed as it moves, until Escape or the panel's cross lets go. Double-click a vehicle to close in on it. The figure in the bar, or G, stands you in the street at the middle of the view or at what is selected: drag to look, W A S D or a click on the ground to walk, Shift to hurry, scroll for a longer lens, and G or Escape to go back up.
 `/` search · `L` layers · `P` places · `T` time and playback · `U` underground · `M` ambient · `H` hide interface · `?` about
 
 ## Known limits

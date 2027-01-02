@@ -131,6 +131,51 @@ gh release upload city release/living-melbourne-city-<version>.tar   # publishes
 CITY=melbourne npx tsx tools/sea-normals.ts   # needs `ocean` in the definition; writes shared/sea-normals/melbourne.json
 ```
 
+### One landmark
+
+```sh
+tools/swap-landmark.sh "Sydney Opera House"           # puts the model as it is now into web/public/sydney/city/, in about two minutes
+CITY=melbourne tools/swap-landmark.sh forum --check   # compares only; Melbourne takes about five minutes, nearly all of it loading
+```
+
+A hand-built landmark that has changed, is new, or is gone from the code goes into a finished city without a whole bake. The command bakes the
+building tiles the landmark stands on and the far views over them, and compares them with the city's. It stops, changing nothing, where
+anything but the landmark and the footprints it covers or uncovers differs (`--anyway` overrides that). So the city must be the one to
+build on (`tools/get-city.sh` installs the pinned one), and the inputs in `.geo/<id>/` those it was baked from; `--city` and `--geo` name
+others. The ground, the roads and bridge decks, the walking network, the routes and the seats stay as they are: a model that changes those
+wants `npm run bake`. The city gets a new version, so `tools/pack-city.sh` and a deploy follow as after a bake.
+
+### The street list
+
+The streets the search box finds are in `places.json`, by the rule in `tools/bake/streets.py`: every named street, lane, alley and mall, without
+footpaths, tracks, parking aisles and drive-throughs. A change of the rule goes into a finished city in seconds, from the inputs it was baked from:
+
+```sh
+.geo/venv/bin/python tools/bake/streets.py --geo .geo/melbourne --city web/public/melbourne/city   # then pack and deploy
+```
+
+### Berths
+
+What vessels lie against (piers, pontoons, the shore) is a committed file the server reads, made from the same OpenStreetMap extract.
+Without it a city's still vessels all face the wind, even in a marina:
+
+```sh
+CITY=melbourne .geo/venv/bin/python tools/bake/berths.py .geo/melbourne shared/berths/melbourne.json
+```
+
+### The years
+
+```sh
+CITY=melbourne tools/years.sh      # half a minute, after any bake or landmark swap and before packing
+```
+
+The slider that shows the city in an earlier year, and the one on a landmark with a history of its own, read `city/y/`, which this writes beside
+the finished tiles without changing them. `shared/history/<id>.json` lists the landmarks' years, the bridges whose road decks go with them, and under `sites` each landmark
+with stages: their years and captions, and the module in `tools/years/` that models them (`melbourne_station.py` is the first; `trinity_college.py` is a whole college, whose `names` are the landmarks it is made of, taken from their models' past versions). Recorded dates come from the
+wiki's database where it is on this machine (`--wiki path`), then, in central Melbourne, from the council's own record (`fetch_council.sh`); the rest are estimated from satellites, and towers older than those from their height, since none over `tall.over` metres
+could stand before `tall.year` in `shared/history/<id>.json`; `tools/years/bake_years.py` says how each is chosen.
+The files belong to the tiles they were made from: where the two disagree the page says so in the console and draws that tile as not dated. A city without them has no slider.
+
 ## Deploy
 
 Each city is a compose service (`compose.yaml`) built for its city (`build.args.CITY`), with its own image, its own history

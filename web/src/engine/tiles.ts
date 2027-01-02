@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
+import { Focus, type FocusTile } from './focus.ts';
+import { lotsOf } from './lots.ts';
+import { setEra } from './era.ts';
 import { markTall } from './tall.ts';
 import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
@@ -9,13 +12,14 @@ import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
+import { WallIndex, outlook, sight, walk } from './walls.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
 import { toLat, toLon } from '../../../shared/geo.ts';
 import { flag } from './flags.ts';
 import { REGION, Region, SQUARE } from './region.ts';
 import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
 import { SPAN } from './camera.ts';
-import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
+import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMeshes, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 import type { People } from './people.ts';
@@ -39,14 +43,14 @@ export interface CityMeta {
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number; lanes?: LaneLines };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; /** boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ hit?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
+interface Tile extends FocusTile { kind: string; tx: number; ty: number; state: 0 | 1 | 2 | 3; used: number; /** info: each building's record; hit: boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees[];
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
   deck?: { p: Int16Array; i: Uint16Array | Uint32Array; at?: DeckIndex };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
   road?: RoadIndex;
   /** the lanes on them, for the cars near the camera (cars.ts) */ lanes?: LaneLines; /** the roads they have yet to be read from (nearLanes) */ unread?: Parameters<typeof laneLines>[0] }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
-interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh }
+interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
@@ -99,6 +103,7 @@ function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: num
   return g;
 }
 
+/** the material of a service road's ribbon (lanes.ts ROAD_MATS) */ const SERVICE = 29;
 /** Streams and level-of-details the baked city. */
 export class City {
   group = new THREE.Group();
@@ -107,6 +112,8 @@ export class City {
   private tiles = new Map<string, Tile>();
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), clear: clearMaterial(), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') };
+  /** a building looked at by itself (focus.ts): what casts shadows then, and a bridge kept where the rest go */
+  focus = new Focus(); /** a near building's shadow then */ readonly sinkD = sinkDepth(false); private sinkFar = sinkDepth(true); private kept: THREE.ShaderMaterial | null = null;
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
   quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
@@ -267,20 +274,20 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      markTall(s.p, s.a);
-      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true);
+      markTall(s.p, s.a); if (t.kind === 'b') t.lots = lotsOf(s.p, s.a, s.info, s.hit);
+      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
       // clear glass goes over all the solid things that may stand behind it: buildings 7, trees and people 8, cars 11 and 12. It casts no shadow
       if (split) { const g = new THREE.BufferGeometry(); for (const k of ['pos4', 'attr']) g.setAttribute(k, o.geometry.getAttribute(k)); g.setIndex(once(new THREE.BufferAttribute(split[1], 1))); g.boundingSphere = o.geometry.boundingSphere!.clone(); const c = new THREE.Mesh(g, this.mats.clear); add(c, 13); c.userData.clear = true; }
       if (t.kind === 'b') { t.info = s.info.slice(); t.hit = s.hit?.slice(); t.names = head.names; }
-    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; }
+    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
-      if (s.t) {
-        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
-        const kind = SPECIES.instances(s.t, s.k, s.q, s.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
-        const o = new THREE.Mesh(g, treeMaterial); o.position.set(t.cx, 0, t.cz); o.renderOrder = 8; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = s.t.length / 4; o.userData.coarse = this.treeGeo[1]; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
-        t.trees = { t: s.t, k: s.k, q: s.q, c: s.c, kind, mesh: o };
-      }
+      if (s.t) { t.trees = []; for (const { faint, s: w } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
+        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(w.t, 4, true))); g.instanceCount = w.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
+        const kind = SPECIES.instances(w.t, w.k, w.q, w.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
+        const { mesh: o, under } = treeMeshes(g, faint); for (const m of under ? [o, under] : [o]) { m.position.set(t.cx, 0, t.cz); m.visible = false; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m); t.objs.push(m); m.updateMatrixWorld(true); } o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = w.t.length / 4; o.userData.coarse = this.treeGeo[1];
+        t.trees.push({ ...w, kind, mesh: o, faint });
+      } }
       if (s.l) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
         const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
@@ -340,19 +347,20 @@ export class City {
       if (b && b.state === 2) shown = b; else { if (!COARSE || !b) this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; if (!o.userData.clear) this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
+      if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02 && !this.focus.bare; if (U.uLamps.value > 0.02 && !this.focus.bare) this.lights.push(o); } else if (o.userData.under) o.visible = vis; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
         if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
-        if (holds) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
+        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint }); } } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
-    if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
+    if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged && !this.focus.on ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
     for (const kind of ['f', 'l'] as const) for (const F of this.far(kind)) {
       const { k, tx, ty, cx, cz } = F; if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; sph.center.set(cx, 60, cz); sph.radius = 3000;
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
       const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = (F.t ??= this.get(kind, tx, ty)!); this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
     }
+    if (this.focus.bare || this.kept) this.spare();
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const F of this.far(kind)) { const t = (F.t ??= this.get(kind, F.tx, F.ty)!); if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.nearSrc.push(...this.extraTrees); let near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; if (this.near.cull) near = this.near.view(frustum, U.uSunDir.value, cp.distanceTo(focus), cp); if (!this.wholeShade) for (const o of near) this.casters.push(o);
@@ -398,7 +406,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.lots = undefined; t.sink = undefined; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
   }
   /** The lanes of each ground tile drawn this frame within `reach` metres of `cam`, and its centre. A tile whose heights are put
    *  back here (settle) could not have its lanes read in the worker: they are read now, some 3 ms, for one tile a frame. */
@@ -407,6 +415,39 @@ export class City {
       if (!(t.lanes || t.unread) || !t.objs[0]?.visible || Math.hypot(cam.x - t.cx, cam.z - t.cz) - 720 > reach) continue;
       if (t.unread && !read) { t.lanes = laneLines(t.unread, CITY.drive === 'left'); t.unread = undefined; read = true; } if (t.lanes) see(t.lanes, t.cx, t.cz);
     }
+  }
+  /** Whether a building, by its tile and its place there, is up in the year shown (years.ts). */
+  isUp: ((key: string, row: number) => boolean) | null = null;
+  /** Whether a building's box is a landmark's that its stages are drawn in place of (years.ts): its outline would go round its neighbours alone. */
+  staged: ((box: readonly number[]) => boolean) | null = null;
+  /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
+  *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
+  /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
+  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, this.mats.base, this.mats.overlay, this.mats.far, ...(this.kept ? [this.kept] : [])]; }
+  /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
+  private spare() {
+    const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true); if (this.kept) setEra([this.kept], !!this.mats.structure.defines?.ERA);
+    const of = (o: THREE.Object3D) => (o as THREE.Mesh).material === this.mats.structure || (!!this.kept && (o as THREE.Mesh).material === this.kept);
+    for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2) for (const o of t.objs) if (of(o)) { if (bare && !stays) o.visible = false; (o as THREE.Mesh).material = bare && stays ? this.kept! : this.mats.structure; o.userData.sink = bare && stays ? keptDepth : undefined; }
+    if (bare && !stays) this.casters = this.casters.filter((o) => !of(o)); if (!bare) this.kept = null;
+  }
+  /** Look at one building by itself, or at all again: each frame, after update(). */
+  focusOn(dt: number, cam: THREE.PerspectiveCamera) {
+    if (!this.focus.on) return; const near: Tile[] = []; for (const t of this.tiles.values()) if (t.lots && t.state === 2) { if (this.frame - t.used < 3) near.push(t); else this.focus.restore(t); }
+    this.focus.update(dt, cam, near, (x, z, lo, hi) => { const y = this.deck(x, z); return y != null && y > lo && y < hi; });
+  }
+  /** The building drawn at a named place (x, z): one of that name close by, or with `any` whichever stands there. Null while its tile is not in. */
+  buildingAt(x: number, z: number, name: string, any: boolean): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number] } | null {
+    const plain = (s: string) => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, ' ').trim(), want = plain(name); let best = null, most = -Infinity;
+    for (const t of this.tiles.values()) {
+      if (!t.info || t.state !== 2 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info;
+      for (let k = 0; k < I.length; k += 7) {
+        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, out = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)); if (out > 150) continue;
+        const n = t.names?.[I[k + 6]] ?? '', same = !!n && plain(n) === want, area = (x1 - x0) * (z1 - z0); if (!same && !(any && out === 0)) continue;
+        const score = same ? 1e9 - out * 1e4 + Math.min(area, 1e4) : -area; if (score > most) { most = score; best = { id: `${t.key}:${k / 7}`, name: n || name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: I[k + 4] / 4, top: I[k + 5] / 4, box: [x0, z0, x1, z1] as [number, number, number, number] }; }
+      }
+    }
+    return best;
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it.
    *  A hand-built model is tried by the boxes that hold its surface (the tile's hit rows), not by the box round the whole of it:
@@ -422,31 +463,31 @@ export class City {
       const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
       const take = (k: number, lo: number) => { const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
         bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; };
-      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7)) continue; const lo = enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
-      if (H) for (let k = 0; k < H.length; k += 7) { const lo = enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
+      for (let k = 0; k < I.length; k += 7) { if (shaped.has(k / 7) || this.isUp?.(t.key, k / 7) === false) continue; const lo = this.focus.hides(t, k / 7) ? -1 : enter(t.cx + I[k] / 4, t.cx + I[k + 2] / 4, I[k + 4] / 4, I[k + 5] / 4, t.cz - I[k + 3] / 4, t.cz - I[k + 1] / 4); if (lo >= 0) take(k, lo); }
+      if (H) for (let k = 0; k < H.length; k += 7) { if (this.isUp?.(t.key, H[k]) === false) continue; const lo = this.focus.hides(t, H[k]) ? -1 : enter(t.cx + H[k + 1] / 4, t.cx + H[k + 3] / 4, H[k + 5] / 4, H[k + 6] / 4, t.cz - H[k + 4] / 4, t.cz - H[k + 2] / 4); if (lo >= 0) take(H[k] * 7, lo); }
     }
     return best;
   }
   /** The nearest drawn tree a ray passes through, its crown taken as a ball; dist is along the ray. */
   pickTree(ray: THREE.Ray, maxDist = Infinity): TreeHit | null {
     let best: TreeHit | null = null, bt = maxDist; const o = ray.origin, d = ray.direction, c = new THREE.Vector3(), sph = new THREE.Sphere();
-    for (const t of this.tiles.values()) {
-      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible) continue;
+    for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible) continue;
       sph.center.set(t.cx, 60, t.cz); sph.radius = 820; if (!ray.intersectsSphere(sph)) continue;
       const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
         const h = P[i * 4 + 3] / 10, cw = T.c ? T.c[i] / 2 : 0, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
         c.set(t.cx + P[i * 4] / 16, P[i * 4 + 1] / 16 + h * 0.6, t.cz + P[i * 4 + 2] / 16); const ox = c.x - o.x, oy = c.y - o.y, oz = c.z - o.z, along = ox * d.x + oy * d.y + oz * d.z;
         if (along <= 0 || along - r > bt) continue; const off = ox * ox + oy * oy + oz * oz - along * along; if (off > r * r) continue;
-        const hit = along - Math.sqrt(r * r - off); if (hit < bt) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
+        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
       }
     }
     return best;
   }
   /** How many trees drawn stand within r metres of x,z, and one of them, any as likely as another. */
   treesAbout(x: number, z: number, r: number): { n: number; tree: { x: number; y: number; z: number } | null } {
-    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) {
-      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
+    let n = 0, tree = null; if (this.showTrees) for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 500 + r || Math.abs(t.cz - z) > 500 + r) continue;
       const P = T.t, m = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount), ux = x - t.cx, uz = z - t.cz;
       for (let i = 0; i < m; i++) { const px = P[i * 4] / 16, pz = P[i * 4 + 2] / 16; if ((px - ux) ** 2 + (pz - uz) ** 2 < r * r && Math.random() * ++n < 1) tree = { x: t.cx + px, y: (P[i * 4 + 1] / 16) + P[i * 4 + 3] / 14, z: t.cz + pz }; }
     }
@@ -455,7 +496,7 @@ export class City {
   /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
   treeMask(x: number, z: number): MaskList {
     const out: MaskList = [], tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000);
-    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) { const m = this.tiles.get(`t${i}_${j}`)?.trees?.mesh; if (m?.visible) out.push([m, treeSel]); }
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) for (const T of this.tiles.get(`t${i}_${j}`)?.trees ?? []) if (T.mesh.visible) out.push([T.mesh, treeSel]);
     for (const m of this.near.holding(x, z)) out.push([m, arborSel]);
     return out;
   }
@@ -466,9 +507,11 @@ export class City {
       for (const k of far ? ['l'] : ['b', 'm']) { const t = this.tiles.get(`${k}${tx}_${ty}`); if (t?.state === 2) for (const o of t.objs) if (o.visible) out.push(o as THREE.Mesh); }
     return out;
   }
+  /** the planned buildings, while a year ahead is shown (ahead.ts) */ plans: THREE.Mesh[] = [];
+  planMask(): MaskList { return this.plans.filter((o) => o.visible).map((o) => [o, this.bldSel] as MaskList[number]); }
   private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
   /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
-  buildingMask(box: readonly number[]): MaskList { return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
+  buildingMask(box: readonly number[]): MaskList { if (this.staged?.(box)) return []; return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
   /** The near building meshes about a box, each to be drawn with what tells one building from another (Engine.probe). */
   buildingProbe(box: readonly number[]): MaskList { return this.buildingsIn(box, false).map((o) => [o, buildingProbe]); }
   /** Whether the ground tile under (x, z) has loaded, and with it the decks drawn there (deck). */
@@ -498,6 +541,75 @@ export class City {
     return false;
   }
   private roadIn(tx: number, ty: number, x: number, z: number, y: number, out: RoadHit, reach: number) { const t = this.tiles.get(`g${tx}_${ty}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out, reach); }
+  /** What someone at (x, z) stands on: a bridge's deck if it is no more than a step above their feet, else the ground, or the water. Without
+   *  `foot` they are only arriving, and stand on the ground below a viaduct, but on a bridge where there is only water below. */
+  floor(x: number, z: number, foot?: number): number {
+    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
+    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + 1.5) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + 1.5 ? under : low;
+  }
+  /** Whether (x, z) is out in the sea, by the shore raster: the height grid runs on level beyond a quay. */
+  private afloat(x: number, z: number): boolean { const d = this.shoreData; if (!d) return false; const [x0, z0, w, h, nw, nh] = this.shoreBox, u = Math.floor(((x - x0) / w) * nw), q = Math.floor(((z - z0) / h) * nh); return u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 2; }
+  /** Where to stand to see the street at (x, z): there, or, in a building, the water or a road's own lanes, at the nearest road's side, out of its traffic, and the bearing
+   *  the road runs (or its opposite). */
+  standAt(x: number, z: number): { x: number; z: number; along?: number } {
+    let inside = this.afloat(x, z) && !this.deck(x, z); const out = { d: 0, gx: 0, gz: 0, w: 0, lanes: 0, oneway: false, mat: 0, y: 0 } as RoadHit, road = (px: number, pz: number) => this.road(px, pz, this.floor(px, pz), out, 4);
+    if (!inside) { inside = road(x, z) && !!out.w && out.w < 40 || this.indoors(x, z); } if (!inside) return { x, z };
+    let lane: { x: number; z: number; along: number } | null = null, until = 240; // a back lane will do only if there is no street a little further on
+    for (let r = 0; r < until; r += 3) for (let k = 0, n = Math.ceil(r * 2) || 1; k < n; k++) {
+      const px = x + Math.sin((k / n) * 2 * Math.PI) * r, pz = z - Math.cos((k / n) * 2 * Math.PI) * r; if (!road(px, pz) || !out.w || (lane && out.mat === SERVICE)) continue;
+      const side = (out.d < 0 ? -1 : 1) * (out.w / 2 + 0.6) - out.d, at = { x: px + out.gx * side, z: pz + out.gz * side, along: (Math.atan2(out.gz, out.gx) * 180) / Math.PI }; if (this.indoors(at.x, at.z)) continue; if (out.mat !== SERVICE) return at; lane = at; until = Math.min(until, r + 45);
+    }
+    return lane ?? { x, z };
+  }
+  /** The building, by its box, that a point is in, the smallest if several: for a point on a wall, seen from so near that a ray would
+   *  start inside the box. A hand-built model goes by the boxes that hold its surface, as in `pick`. */
+  boxAt(x: number, y: number, z: number, m = 0): Omit<NonNullable<ReturnType<City['pick']>>, 'point'> | null {
+    let best = null, least = Infinity; for (const t of this.tiles.values()) {
+      if (!t.info || t.state !== 2 || this.frame - t.used > 5 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
+      const at = (B: Int16Array, o: number, r: number) => {   // B from o: a box; r: the record it is of
+        const x0 = t.cx + B[o] / 4, z1 = t.cz - B[o + 1] / 4, x1 = t.cx + B[o + 2] / 4, z0 = t.cz - B[o + 3] / 4, area = (x1 - x0) * (z1 - z0);
+        if (area >= least || x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m || y < B[o + 4] / 4 - 1 || y > B[o + 5] / 4 + 1 || this.isUp?.(t.key, r) === false || this.focus.hides(t, r)) return;
+        const k = r * 7, box: [number, number, number, number] = [t.cx + I[k] / 4, t.cz - I[k + 3] / 4, t.cx + I[k + 2] / 4, t.cz - I[k + 1] / 4]; least = area; best = { id: `${t.key}:${r}`, name: t.names?.[I[k + 6]] ?? '', x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2, base: I[k + 4] / 4, top: I[k + 5] / 4, box };
+      };
+      for (let k = 0; k < I.length; k += 7) if (!shaped.has(k / 7)) at(I, k, k / 7); if (H) for (let k = 0; k < H.length; k += 7) at(H, k + 1, H[k]);
+    }
+    return best;
+  }
+  /** Whether a point in the picture is on a building: null if the walls there are not in, which are kept only for the tiles about someone in the street. */
+  onBuilding(x: number, y: number, z: number, r: number): boolean | null { let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.on(x, y, z, r)) return true; } return known ? false : null; }
+  /** The tree that a point in the picture is on, its crown or its trunk. */
+  treeAt(x: number, y: number, z: number): TreeHit | null {
+    let best: TreeHit | null = null, least = 1; for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 520 || Math.abs(t.cz - z) > 520) continue; const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
+      for (let i = 0; i < n; i++) {
+        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const h = P[i * 4 + 3] / 10, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
+        const cw = T.c ? T.c[i] / 2 : 0, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: 0 }; }
+      }
+    }
+    return best;
+  }
+  /** the walls of the tiles about someone in the street (walls.ts), by tile; null while on their way. A tile's triangles are gone from the page once the card has them, so the tile is read again. */
+  private walls = new Map<string, WallIndex | null>();
+  /** Where a walk from (x0, z0) bound for (x1, z1) gets to, feet at `foot`. Nothing stands in the way while buildings are hidden, or are those of another year. */
+  walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number] {
+    const about: WallIndex[] = []; for (const t of this.near4(x0, z0)) { const w = this.walls.get(t); if (w) about.push(w); else if (w === undefined) this.raise(t); }
+    return about.length && !this.focus.on && !this.mats.structure.defines?.ERA ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
+  }
+  /** Which way to look on arriving at (x, z), if `az` is what was wanted (walls.ts `outlook`); null while the walls about it are on their way. */
+  outlook(x: number, z: number, az: number, foot: number): number | null {
+    const about: WallIndex[] = []; let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w) about.push(w); else { all = false; if (w === undefined) this.raise(t); } } return all ? outlook((b) => sight(about, x, z, b, foot + 1), az) : null;
+  }
+  /** Under a building's roof, or, before the walls there are in (`wallsAbout`), within its box. */
+  private indoors(x: number, z: number): boolean { const y = this.floor(x, z) + 2; let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.covered(x, z, y)) return true; } return !known && !!this.boxAt(x, y, z); }
+  /** Settles once the walls about (x, z) are in, or after a second and a half. */
+  async wallsAbout(x: number, z: number) { const end = performance.now() + 1500; for (;;) { let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w === undefined) this.raise(t); if (!w) all = false; } if (all || performance.now() > end) return; await new Promise((ok) => setTimeout(ok, 30)); } }
+  /** the building tiles within 250 m of a place: a building can reach past its own tile's edge */
+  private near4(x: number, z: number): string[] { const out: string[] = []; for (let ty = Math.floor((-z - 250) / 1000); ty <= Math.floor((-z + 250) / 1000); ty++) for (let tx = Math.floor((x - 250) / 1000); tx <= Math.floor((x + 250) / 1000); tx++) if (this.have.b?.has(`${tx}_${ty}`)) out.push(`${tx}_${ty}`); return out; }
+  private raise(k: string) {
+    const [tx, ty] = k.split('_').map(Number), cx = tx * 1000 + 500, cz = -(ty * 1000 + 500); this.walls.set(k, null);
+    for (const o of this.walls.keys()) if (this.walls.size > 9) this.walls.delete(o); else break;
+    this.decode(`city/b/${k}.bin?v=${this.stamp()}`).then(async ({ head, s }) => { await this.exact; settle(head, s, cx, cz, this.heightData, this.meta); this.walls.set(k, new WallIndex(s.p, withoutStands(s.p, s.i, cx, cz), cx, cz)); }).catch(() => { setTimeout(() => this.walls.delete(k), 5000); });
+  }
   /** Where a ray meets the ground (or water). */
   ground(ray: THREE.Ray, out = new THREE.Vector3()): THREE.Vector3 | null {
     if (ray.direction.y > -0.01) return null; let y = 10;

@@ -10,10 +10,15 @@ export const U = {
   uNight: f(0), uLamps: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1),
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** pictures worn by flat faces of hand-built landmarks (pictures.ts): the sheet, and where each is */ uPicture: { value: null as THREE.Texture | null }, uPictureAt: { value: null as THREE.Texture | null },
   uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** the sea's surface: the tide, and any rise over it (flood.ts) */ uLevel: f(0), uWave: f(0.4),
-  /** the Harbour Bridge's pylons lit for the fireworks (fireworks.ts): the direction to the bridge's right in x and z, how far along it the bridge's middle is, and how far the lights are up, 0 to 1 */ uGala: { value: new THREE.Vector4(1, 0, 0, 0) },
+  /** the Harbour Bridge's pylons (span.ts), and the fireworks' lighting of them (fireworks.ts): the direction to the bridge's right in x and z, how far along it the bridge's middle is, and how far those on the far side have gone red, 0 to 1 */ uGala: { value: new THREE.Vector4(1, 0, 0, 0) },
   uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 while cars near the camera are models (cars.ts), and so not painted */ uCarNear: f(0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0), /** 1 for a city whose painted models' points are finer than the rest (tools/bake/fine.py; meta.json) */ uFine: f(0),
   /** the volumetric deck's cloud map (clouds/clouds.ts): R sunlight through it at sea level, G cover above; its footprint (x0, z0, width, depth) */
+  /** a building looked at by itself (focus.ts): how far all others have sunk, 0 to 1; the one kept, by its box and by what (its chance byte; 0 that, 1 any hand-built piece, 2 anything) */
+  uLone: f(0), uKeepBox: { value: new THREE.Vector4() }, uKeepBy: { value: new THREE.Vector2() },
+  /** the eye it is seen from, its outline of eight sides on the screen, and (how far the trees before it have shrunk, its distance, the picture's width over its height, half-heights to a metre one metre off) */
+  uAimView: { value: new THREE.Matrix4() }, uAimLo: { value: new THREE.Vector4() }, uAimHi: { value: new THREE.Vector4() }, uAim: { value: new THREE.Vector4(0, 0, 1, 1) }, /** its outline on the map */ uPlanLo: { value: new THREE.Vector4() }, uPlanHi: { value: new THREE.Vector4() },
   uCloudTile: { value: null as THREE.Texture | null }, uShadowTaps: f(7),
   uCloudMap: { value: null as THREE.Texture | null }, uCloudMapOn: f(0), uCloudMapBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };

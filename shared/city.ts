@@ -100,12 +100,13 @@ export interface City {
    *  top, a curtain of sparks falling from its deck and a peace sign hung under its crown: the middle of its span, the bearing it runs along, and in metres its `span`, how
    *  high its `crown` stands, how far its top chord would `fall` from there to the ends, the crown's `under` side, its `deck`, and
    *  the `gap` between its two trusses, the deck's `width`; `pylons`, if it has them, stand `from` metres either
-   *  way along it, `gap` apart across it and `top` high, and are lit gold and red. `view` is where to watch from; unset, the opening view. */
+   *  way along it, `gap` apart across it and `top` high, and are lit amber by night, those on the far side red for the show. `view` is where to watch from; unset, the opening view. */
   fireworks?: { sites: (LatLon & { up?: number })[]; bridge?: LatLon & { bearing: number; span: number; crown: number; fall: number; under: number; deck: number; gap: number; width: number; pylons?: { from: number; top: number; gap: number } }; view?: Omit<CityView, 'name'> };
   /** Rivers of still, silty water: brown looked down on, the sky's colour looked along, with stones in the upper shallows; drawn apart from the bay's blue-green (web/src/engine/water.ts).
    *  `line` runs [lon, lat] from the mouth upstream (OpenStreetMap's, thinned to 12 m); `widths` gives [metres from the mouth, width],
-   *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's. */
-  rivers?: { name: string; widths: [number, number][]; mouth: number; line: [number, number][] }[];
+   *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's.
+   *  Unset, it does not: the river's branches and docks, which are listed each with a line of its own, meet the river and not the bay. */
+  rivers?: { name: string; widths: [number, number][]; mouth?: number; line: [number, number][] }[];
   /** The city's own season (docs/NATURAL_WORLD_PLAN.md, door 3). Each tree keeps its leaves unless its row in the trait table
    *  (shared/nature/trees.json) says it is deciduous, and then it is bare in that row's months; it flowers and turns in that
    *  row's months too. Unset, the city keeps Boston's season: all but a hashed seventh of its trees deciduous on one northern
@@ -119,6 +120,9 @@ export interface City {
     /** Where the grass curve and the weights come from. */
     note?: string;
   };
+  /** How the people drawn are dressed (web/src/engine/people-gl.ts): `dark` in black and charcoal with long sleeves and trousers on many;
+   *  unset, in pale summer clothes, short sleeves and shorts on most. */
+  wardrobe?: 'dark';
 }
 /** One place to swim: `deck` is its level in metres above the sea, `pad` how far its deck runs out from the water, `ocean` one
  *  filled by the sea, in a reef the tide covers; `rail` a rail along its seaward wall, steel or a chain between posts; `bank`

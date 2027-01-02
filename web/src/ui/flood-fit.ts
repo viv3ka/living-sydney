@@ -27,9 +27,9 @@ const VIEWS: Record<string, View[]> = {
   melbourne: [['City', -37.8175, 144.9650, 3600, 10, 30], ['Docklands', -37.8165, 144.9430, 3200, 60, 28], ['St Kilda', -37.8640, 144.9750, 4500, 0, 32], ['The bay', -37.8600, 144.9500, 45000, 0, 50]],
 };
 /** Makes the panel, for the page to put in place. `up` is told the rise whenever it is set, `close` asks for the panel to be put away. */
-export function openFloodFit(en: Engine, flood: Flood, clock: Clock, page: { up: (rise: number) => void; close: () => void }): HTMLElement {
+export function openFloodFit(en: Engine, flood: Flood, clock: Clock, page: { up: (rise: number) => void; close: () => void; /** the water of a shared link, in place of this browser's draft */ look?: Partial<FloodLook> }): HTMLElement {
   let base: FloodLook = { ...SAVED }, cur: FloodLook = { ...SAVED }, before = ''; const undo: string[] = [], redo: string[] = [], sync: (() => void)[] = [];
-  try { const d = localStorage.getItem(DRAFT); if (d) cur = parseFlood(JSON.parse(d)); } catch { /* a draft from another version */ }
+  try { const d = page.look ? null : localStorage.getItem(DRAFT); if (page.look) cur = parseFlood({ ...SAVED, ...page.look }); else if (d) cur = parseFlood(JSON.parse(d)); } catch { /* a draft from another version */ }
   const say = h('p', { role: 'status' }), tell = (t: string, bad = false) => { say.textContent = t; say.className = bad ? 'bad' : ''; };
   const all = () => { for (const f of sync) f(); }, show = () => { flood.apply({ ...cur }); all(); };
   /** `mark` before a change, `done` once it is over: a slide is one step to undo */
@@ -73,5 +73,5 @@ export function openFloodFit(en: Engine, flood: Flood, clock: Clock, page: { up:
   // the city's own keys move the camera
   panel.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') page.close(); });
   addEventListener('keydown', (e) => { if (!panel.hidden && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) step(redo, undo); else step(undo, redo); } }, true);
-  page.up(flood.goal); address(); show(); if (JSON.stringify(cur) !== JSON.stringify(base)) tell('Your unsaved draft from last time.'); return panel;
+  page.up(flood.goal); address(); show(); if (!page.look && JSON.stringify(cur) !== JSON.stringify(base)) tell('Your unsaved draft from last time.'); return panel;
 }

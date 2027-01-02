@@ -20,8 +20,18 @@ def MODELS():
     from cities.melbourne_landmarks import landmarks
     from cities.melbourne_bridges import bridges
     return council_models(sys.argv[1]) + landmarks() + bridges()
-def deck_level(*a): from cities.melbourne_bridges import deck_level as f; return f(*a)
+# The boardwalks at South Wharf lie level with the quay, 2.5 to 2.7 m AHD all along in the City of Melbourne's 3D Point Cloud 2018 (CC BY 4.0). With no height
+# in OpenStreetMap the bake took them for bridges and stood them 5 m over the water, so that the promenade climbed past Shed 4. The ground as drawn puts the quay
+# at 1.4 to 1.9 m, so they lie just clear of it, never lower than QUAY_LEVEL, and will rise with a better ground.
+QUAY_WALKS, QUAY_LEVEL = {639381756, 16172472, 28317280, 28317275, 991043338, 991682091, 447050877}, 1.5
+def deck_level(way, cl, p, z, zg):
+    import numpy as np
+    if way in QUAY_WALKS: return np.maximum(QUAY_LEVEL, zg + .12)
+    if way in HAND_DRAWN: from cities.melbourne_polly_woodside import gangway; return gangway(p)
+    from cities.melbourne_bridges import deck_level as f; return f(way, cl, p, z, zg)
 def carried(p): from cities.melbourne_bridges import carried as f; return f(p)
+# The two gangways up to the Polly Woodside's rail, which her model draws (melbourne_polly_woodside.py)
+HAND_DRAWN = {679141930, 679141933}
 def approaches(): from cities.melbourne_bridges import approaches as f; return f()
 HAG = None
 # Route shapes come with the transit workstream's branch, which names the network in the city's definition and teaches

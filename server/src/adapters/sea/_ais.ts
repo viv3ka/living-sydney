@@ -2,14 +2,16 @@ import { createHash, randomBytes } from 'node:crypto';
 import { MPS_PER_KNOT, type AdapterContext } from '../../core/adapter.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
-import { ships, validImo } from './_ships.ts';
+import { lying, middle, resting, type Reach } from './_berths.ts';
+import { rigOf, ships, validImo } from './_ships.ts';
+import { toLat, toLon, toX, toZ } from '../../../../shared/geo.ts';
 
 /** Harbour, bays and the approaches (shared/cities/<id>.json `ocean.ships`): [south, west, north, east].
  *  Boston's was [42.0, -71.15, 42.68, -70.2]. A city that names no ocean has none, and its AIS feeds stop before they ask. */
 const B = CITY.ocean?.ships;
 export const SEA = (B ? [B.south, B.west, B.north, B.east] : [NaN, NaN, NaN, NaN]) as readonly [number, number, number, number];
 
-export interface Static { name?: string; type?: number; length?: number; beam?: number; dest?: string; call?: string; imo?: number; draught?: number; t?: number }
+export interface Static { name?: string; type?: number; length?: number; beam?: number; dest?: string; call?: string; imo?: number; draught?: number; t?: number; /** metres from the antenna to the bow, stern and sides */ bow?: number; stern?: number; port?: number; starboard?: number }
 export interface Fix { mmsi: string; lat: number; lon: number; sog?: number; cog?: number; hdg?: number; nav?: number; t: number }
 
 const NAV: Record<number, string> = {
@@ -61,6 +63,13 @@ export function saneLength(s: Static): number | undefined {
   return m >= 4 && m < 24 && (!B || m / B >= 1.3) ? m : undefined;
 }
 
+/** Where the antenna stands in a hull `length` and `beam` metres: as broadcast, scaled to the length believed (saneLength()), or
+ *  amidships when the crew gave only its size (AIS then leaves the bow and the port side 0) or nothing. */
+export function reach(s: Static, length = 12, beam = length >= 24 ? length / 6 : length / 3): Reach {
+  const L = (s.bow ?? 0) + (s.stern ?? 0), B = (s.port ?? 0) + (s.starboard ?? 0), known = !!L && !!B && !(!s.bow && !s.port);
+  return known ? { bow: ((s.bow ?? 0) * length) / L, stern: ((s.stern ?? 0) * length) / L, port: ((s.port ?? 0) * beam) / B, starboard: ((s.starboard ?? 0) * beam) / B } : { bow: length / 2, stern: length / 2, port: beam / 2, starboard: beam / 2 };
+}
+
 /** Position + static → entity. Small private boats are shown, but neither named nor numbered. */
 export class Fleet {
   private salt: string;
@@ -88,28 +97,43 @@ export class Fleet {
     const said = this.statics.get(f.mmsi) ?? {}, st: Static = { ...said, length: saneLength(said) }, c = shipClass(st);
     const priv = c.class !== 'police' && (c.class === 'pleasure' || c.class === 'sailing' || !st.type) && !((st.length ?? 0) >= 24);
     const still = f.nav === 1 || f.nav === 5 || (f.sog ?? 0) < 0.3, knots = f.sog != null && f.sog < 102 ? f.sog : undefined;
-    const hdg = f.hdg != null && f.hdg < 360 ? f.hdg : f.cog != null && f.cog < 360 && (knots ?? 0) > 0.5 ? f.cog : undefined;
+    const under = (knots ?? 0) > (resting(f.mmsi, f) ? 1.5 : 0.5);
+    let hdg = f.hdg != null && f.hdg < 360 ? f.hdg : f.cog != null && f.cog < 360 && under ? f.cog : undefined, { lat, lon } = f, lies: string | undefined;
+    // the fix is the antenna's, which on a big ship may be far from its middle; one lying still without a heading is turned as it must lie
+    const r = reach(st, st.length, st.beam);
+    if (hdg != null) { if (st.length) { const [x, z] = middle(toX(lon), toZ(lat), hdg, r); lat = toLat(z); lon = toLon(x); } }
+    else if (still || !under) {
+      const w = this.ctx.getEnv?.('weather')?.value as { windDir?: number; windMps?: number } | undefined, l = lying(f.mmsi, f, r, { from: w?.windDir, mps: w?.windMps });
+      if (l) { hdg = l.heading; lat = l.lat; lon = l.lon; lies = l.how; }
+    }
+    const q = priv ? undefined : ships.ask(st.imo, f.mmsi, st.name);
     return {
       id: `${this.source}:${createHash('sha1').update(this.salt + f.mmsi).digest('hex').slice(0, 12)}`,
       kind: 'vessel', source: this.source, basis: 'observed', label: priv || !st.name ? c.kindName : nice(st.name),
-      lat: f.lat, lon: f.lon, heading: hdg, speed: knots == null ? undefined : knots * MPS_PER_KNOT, t: f.t,
+      lat, lon, heading: hdg, speed: knots == null ? undefined : knots * MPS_PER_KNOT, t: f.t,
       expires: f.t + (still ? 60 : 12) * 60e3,
       props: {
-        class: c.class, type: c.kindName, status: f.nav != null ? NAV[f.nav] : undefined, length: st.length, beam: st.beam,
-        ...(priv ? {} : { mmsi: f.mmsi, imo: st.imo, call: st.call, dest: st.dest ? nice(st.dest) : undefined, draft: st.draught, wikidata: ships.ask(st.imo, f.mmsi, st.name) }),
+        class: c.class, type: c.kindName, status: f.nav != null ? NAV[f.nav] : undefined, length: st.length, beam: st.beam, /* its heading is worked out, not reported */ lies,
+        ...(priv ? {} : { mmsi: f.mmsi, imo: st.imo, call: st.call, dest: st.dest ? nice(st.dest) : undefined, draft: st.draught, wikidata: q, rig: c.class === 'sailing' && q ? rigOf(ships.get(q)) : undefined }),
       },
     };
   }
 }
 /** AIS text is upper case, @-padded and free-form. */
 export const clean = (s: unknown) => String(s ?? '').replace(/@+.*$/, '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || undefined;
-const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Hmas|Nuship|Hmnzs|Hms|Hmcs|Uss|Usns|Uscgc|Js|Roks|Kri|Rss|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase()).replace(/^Wp(?= ?\d)/, 'WP');
+export const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Hmas|Nuship|Hmnzs|Hms|Hmcs|Uss|Usns|Uscgc|Js|Roks|Kri|Rss|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase()).replace(/^Wp(?= ?\d)/, 'WP').replace(/^(Sv|Mv|Stv|Ssv)(?= )/, (x) => x.toUpperCase());
 
 /** Boats the transit feed already draws (MBTA ferries report their own position, route and destination), by name.
  *  An AIS feed skips them, so a ferry is one boat on the water and not two. */
-export const transitBoats = new Map<string, number>();
+const transitBoats = new Map<string, { feed: string; until: number }>();
 export const boatKey = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-export const isTransitBoat = (name: unknown, now = Date.now()) => { const k = boatKey(name), t = k ? transitBoats.get(k) : undefined; return t != null && now - t < 15 * 60e3; };
+/** The boats a transit feed draws now, and until when they stay if it falls silent. One it has dropped (a ferry at its wharf between
+ *  services) is given back to AIS at once, or it would be on neither. */
+export function transitDraws(feed: string, names: unknown[], until: number) {
+  for (const [k, b] of transitBoats) if (b.feed === feed) transitBoats.delete(k);
+  for (const n of names) { const k = boatKey(n); if (k) transitBoats.set(k, { feed, until }); }
+}
+export const isTransitBoat = (name: unknown, now = Date.now()) => (transitBoats.get(boatKey(name))?.until ?? 0) > now;
 
 /** Which vessels each feed saw last, so two feeds never draw the same ship twice. */
 export const seen = new Map<string, { source: string; t: number }>();
