@@ -27,6 +27,7 @@ import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import { CITY, SOUTHERN } from '../../shared/city.ts';
 import { fTime, fWhen, hourIn } from './ui/dom.ts';
+import { float } from './ui/floats.ts';
 import { OPENING, boot, canvas, en, hash, landing, pref, prog, sess, sound } from './main.ts';
 
 try { await landing; } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
@@ -137,7 +138,7 @@ function loadSea(to: number) {
   const b = document.getElementById('b-sea'); b?.classList.add('busy');
   return Promise.all([import('./engine/flood.ts'), import('./ui/flood-fit.ts')]).then(([F, P]) => {
     const f = new F.Flood(en), up = (v: number) => { b?.classList.toggle('act', v > 0); b?.setAttribute('aria-pressed', String(v > 0)); }; f.goal = to; seaSaved = F.SAVED; const p = P.openFloodFit(en, f, clock, { up, close: () => app.close(), look: shared?.look });
-    p.hidden = true; document.body.append(p); en.post.flood = f; flood = f; (window as any).lb.flood = f; return p;
+    p.hidden = true; app.root.append(p); float(p, { key: 'sea', top: 48 }); en.post.flood = f; flood = f; (window as any).lb.flood = f; return p;
   }).finally(() => b?.classList.remove('busy'));
 }
 /** Which was asked for last, open or shut: the panel may still be on its way when it is shut again. */ let seaOpen = false;
@@ -151,7 +152,7 @@ const offered = BENCH ? Promise.resolve(false) : fetch('city/y/index.json', { pr
 function loadYears() {
   const b = document.getElementById('b-years'); b?.classList.add('busy');
   return Promise.all([import('./engine/years.ts').then((m) => m.Years.open(en)), import('./ui/years-bar.ts')]).then(([y, P]) => {
-    years = y; (window as any).lb.years = y; const bar = P.yearsBar(y, en.onFrame, { shut: () => b?.classList.remove('act'), moved: () => world.invalidate() }); document.body.append(bar.el); return (barNow = bar);
+    years = y; (window as any).lb.years = y; const bar = P.yearsBar(y, en.onFrame, { shut: () => b?.classList.remove('act'), moved: () => world.invalidate() }); app.root.append(bar.el); float(bar.el, { key: 'years', edges: 'ew', least: [380, 0] }); return (barNow = bar);
   }).finally(() => b?.classList.remove('busy'));
 }
 async function showYears(site?: string, at?: number) {
