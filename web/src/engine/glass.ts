@@ -4,7 +4,10 @@ export const CLEAR = 19;
  *  chance, height, tint for each vertex; a piece carries one tint, so a triangle's first corner tells. */
 export function splitClear<T extends Uint16Array | Uint32Array>(a: Uint8Array, idx: T): [T, T] | null {
   let any = false; for (let i = 3; i < a.length && !any; i += 4) any = a[i] === CLEAR;
-  if (!any) return null; const of = (clear: boolean) => idx.filter((_, i, all) => (a[all[i - (i % 3)] * 4 + 3] === CLEAR) === clear) as T; return [of(false), of(true)];
+  if (!any) return null; let n = 0; for (let k = 0; k < idx.length; k += 3) if (a[idx[k] * 4 + 3] === CLEAR) n += 3;
+  const make = (l: number) => new (idx.constructor as Uint32ArrayConstructor)(l) as T, solid = make(idx.length - n), clear = make(n); let s = 0, c = 0;
+  for (let k = 0; k < idx.length; k += 3) if (a[idx[k] * 4 + 3] === CLEAR) { clear[c++] = idx[k]; clear[c++] = idx[k + 1]; clear[c++] = idx[k + 2]; } else { solid[s++] = idx[k]; solid[s++] = idx[k + 1]; solid[s++] = idx[k + 2]; }
+  return [solid, clear];
 }
 /** The storeys behind a hand-built tower's glass, so its lights at night keep to rooms and floors. Each tower's glass has a colour
  *  of its own (tools/bake/cities/<city>_<name>.py), which is how the shader knows it: [floor to floor, the height above the sea of

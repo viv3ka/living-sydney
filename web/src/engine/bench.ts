@@ -218,7 +218,7 @@ class Bench {
   async picture(i: number, hour: number) {
     const en = this.en, city = en.city as any, lb = (window as any).lb, D = Date.now, R = Math.random, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     en.manual = false; lb.clock.setLight(hour); en.rig.snap(this.stops[i].pose); await sleep(1200); const end = performance.now() + PATIENCE * 1000; let calm = 0;
-    while (calm < 4 && performance.now() < end) { await sleep(100); calm = city.pending === 0 && city.queue.length === 0 && city.inflight === 0 && city.ready.length === 0 ? calm + 1 : 0; }
+    while (calm < 4 && performance.now() < end) { await sleep(100); calm = city.pending === 0 && city.queue.length === 0 && city.inflight === 0 && city.ready.length === 0 && !city.awaited.size ? calm + 1 : 0; }
     let now = 1e8 + (i * 24 + hour) * 1e6; en.manual = true; const day = D.call(Date);
     try {
       Date.now = () => day; performance.now = () => now; this.live.skew = this.time0 - day; const draw = (dt: number) => { Math.random = seeded(7); now += dt * 1000; en.frame(dt, now); };
