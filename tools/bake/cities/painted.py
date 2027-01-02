@@ -10,7 +10,8 @@ closed box, since a room's glass drawn as one solid block has no far side of its
 light. 22 is rough-hewn stone: the light by day is broken across each face, as it is on stone left as it was split. It is for rock-faced and rubble walls. 27 is dressed
 stone as the weather leaves it: a fine grain, faint bedding and grey stains, for frames, copings, quoins, porches and chimneys. Neither draws a joint: the stones are
 modelled, each a solid. 23 stands under lamps of the building's own that burn by day too: it keeps its colour and they add warm light to it, fading above
-them; pure white is such a lamp itself. 24 to 26 are brick, whose courses, joints and relief the app draws on walls in one flat plane, with no triangles: 24 is smooth brick of the ordinary size (240 by
+them; pure white is such a lamp itself; and its one other exception, a red of 1 with a blue of 255, is a picture with its own relief, hung by
+tools/bake/pictures.py: painting, lettering and low carving for a flat face, in place of triangles. 24 to 26 are brick, whose courses, joints and relief the app draws on walls in one flat plane, with no triangles: 24 is smooth brick of the ordinary size (240 by
 86 mm with its joint), 25 the same size rock-faced, and 26 long thin brick (400 by 53 mm, in the bond of the Ryall building) in mixed colours. 28 and 29 are old brick, 230 by 85 mm, with pale joints: 28 in English bond, a course of stretchers
 and a course of headers, and 29 three courses of stretchers to one of headers. 30 is split-faced block, 400 by 200 mm, and 31 new brick of the ordinary
 size in mixed greys and browns with pale joints. 32 is glazed terracotta faience in panels 330 mm high, as on the Manchester Unity Building, whose level joints alone are drawn.

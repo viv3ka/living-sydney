@@ -54,8 +54,8 @@ def century_building():
         for a, b in zip(edges, edges[1:]): bay(X, a + .62, b, -.08, TOP - .25)
 
     # ---- the body, its roof and parapet
-    for q in ((W, E - .55, -3.3, N - .55), (-13.8, E - .55, -6.0, -3.2), (-10.2, E - .55, S, -5.9)): F.block(render, q, 10.0, 52.0)
-    F.block(render, (W, -10.0, N - 1.2, N - .5), 10.0, TOP); F.block(roof, (-13.5, E - .7, -5.7, N - .7), 51.9, 52.1)
+    for q in ((W, E - .55, -3.3, N - .55), (-13.8, E - .55, -6.0, -3.2), (-10.2, E - .55, S, -5.9)): F.block(render, q, 9.4, 52.0)
+    F.block(render, (W, -10.0, N - 1.2, N - .5), 9.4, TOP); F.block(roof, (-13.5, E - .7, -5.7, N - .7), 51.9, 52.1)
     for q in ((W, W + .3, -3.3, N), (W, -13.5, -3.3, -3.0), (-13.8, -13.5, -6.0, -3.0), (-13.8, -9.9, -6.0, -5.7), (-10.2, -9.9, S, -5.7), (-10.2, E, S, S + .3)): F.block(render, q, 51.5, TOP)
     X, Y = F.wall(E, 0, 'E'), F.wall(0, N, 'N')
     X.box(tile, S, 2.3, TOP - .45, TOP, -.55, .1); Y.box(tile, -9.5, -W, TOP - .45, TOP, -.55, .1)
@@ -88,12 +88,12 @@ def century_building():
     for q, z in (((-5.7, 6.4, -6.0, -.1), 55.4), ((-2.3, 6.4, -10.5, -5.4), 58.5), ((-13.8, -8.3, -6.0, -2.4), 55.5)): F.block(render, q, 51.9, z); F.block(roof, (q[0] + .25, q[1] - .25, q[2] + .25, q[3] - .25), z, z + .04)
 
     # ---- the street: the awning with its ribbed edge, and the shops under it
-    F.block(dark, (-10.0, E + .1, S + .05, N), 10.0, 13.5)
+    F.block(dark, (-10.0, E + .1, S + .05, N), 9.4, 14.0)
     for V, u0, u1 in ((X, S + .1, 7.3), (Y, -14.5, -W - .1)):
         n = round((u1 - u0) / 3.44); s = (u1 - u0) / n
-        for i in range(n): u = u0 + i * s; V.box(shop, u + .25, u + s - .25, 10.0, 13.0, -.35, .3); V.box(tile, u - .2, u + .2, 10.0, 13.4, -.3, .45); V.box(dark, u + s / 2 - .04, u + s / 2 + .04, 10.0, 13.0, .25, .36)
-        V.box(tile, u1 - .2, u1 + .2, 10.0, 13.4, -.3, .45)
+        for i in range(n): u = u0 + i * s; V.box(shop, u + .25, u + s - .25, 9.4, 13.45, -.35, .3); V.box(tile, u - .2, u + .2, 9.4, 13.85, -.3, .45); V.box(dark, u + s / 2 - .04, u + s / 2 + .04, 9.4, 13.45, .25, .36)
+        V.box(tile, u1 - .2, u1 + .2, 9.4, 13.85, -.3, .45)
     t = np.linspace(0, math.pi / 2, 7); out = lambda o: Polygon([(W, N), (W, 9.75 + o)] + [(16.6 + (2.6 + o) * math.sin(q), 7.15 + (2.6 + o) * math.cos(q)) for q in t] + [(19.2 + o, S), (E, S), (E, N)])
-    F.extrude(awn, out(-.06), 13.62, 14.34)
-    for i in range(4): F.extrude(awn, out(0), 13.64 + .18 * i, 13.75 + .18 * i)
+    F.extrude(awn, out(-.06), 14.1, 14.82)
+    for i in range(4): F.extrude(awn, out(0), 14.12 + .18 * i, 14.23 + .18 * i)
     return p.models('Century Building')

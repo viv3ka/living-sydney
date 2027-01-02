@@ -542,10 +542,10 @@ export class Fleet {
   mask(): MaskList { const out: MaskList = []; if (this.selected) for (const [k, b] of this.batch) if (b.held && b.mesh.visible) out.push([b.mesh, k.endsWith('!') ? ghostSel : vehicleSel]); return out; }
   private bodies = new Bodies<Track>();
   /** The vehicle at a screen point: one drawn there, however large, unless a wall (its distance along the ray) stands in front;
-   *  else one whose middle is within reach, since from afar they are a few pixels long; else a train drawn under the ground there. */
-  pick(ray: THREE.Ray, wall: () => number, px: number, py: number, cam: THREE.Camera, w: number, h: number): Track | null {
-    const b = this.bodies.hit(ray, false); if (b && b.dist < wall()) return b.of;
+   *  else one whose middle is within reach (and, for someone standing in the street, `near`, not behind a wall or under the ground), since from afar they are a few pixels long; else a train drawn under the ground there. */
+  pick(ray: THREE.Ray, wall: () => number, px: number, py: number, cam: THREE.Camera, w: number, h: number, near = false): Track | null {
+    const b = this.bodies.hit(ray, false); if (b && b.dist < wall()) return b.of; if (near) { const t = this.nearest(px, py, cam, w, h, 12, true); return t && (Math.hypot(t.x - ray.origin.x, t.y - ray.origin.y, t.z - ray.origin.z) < wall() * 1.03 + 4) ? t : this.xray ? this.bodies.hit(ray, true)?.of ?? null : null; }
     return this.nearest(px, py, cam, w, h) ?? this.bodies.hit(ray, true)?.of ?? null;
   }
-  private nearest(px: number, py: number, cam: THREE.Camera, w: number, h: number, r = 18): Track | null { let best: Track | null = null, bd = r * r; const v = this.V, mpp = this.en.mpp; for (const t of this.visible) { v.set(t.x, t.y + 1.5 * this.scaleOf(t, mpp), t.z).project(cam); const dx = ((v.x + 1) / 2) * w - px, dy = ((1 - v.y) / 2) * h - py, d = dx * dx + dy * dy; if (d < bd && v.z < 1) { bd = d; best = t; } } return best; }
+  private nearest(px: number, py: number, cam: THREE.Camera, w: number, h: number, r = 18, above = false): Track | null { let best: Track | null = null, bd = r * r; const v = this.V, mpp = this.en.mpp; for (const t of this.visible) { if (above && t.u === 1 && !this.xray) continue; v.set(t.x, t.y + 1.5 * this.scaleOf(t, mpp), t.z).project(cam); const dx = ((v.x + 1) / 2) * w - px, dy = ((1 - v.y) / 2) * h - py, d = dx * dx + dy * dy; if (d < bd && v.z < 1) { bd = d; best = t; } } return best; }
 }

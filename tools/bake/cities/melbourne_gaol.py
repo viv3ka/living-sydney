@@ -42,7 +42,7 @@ W0, E0, S0, N0 = -24.35, 24.3, -5.95, 6.35                          # the cell b
 CW, CE, CN = -24.6, -11.2, 28.3; MID, AX = -17.95, .2                # the chapel's arm, and the two ridges' lines
 CELLS = [-12.0 + 2.186 * i for i in range(17)]                      # the cells' windows along the south wall
 ROWS = ((35.43, 36.0, 36.14, .34), (38.95, 39.5, 39.62, .32), (42.1, 42.75, 42.92, .33))   # each floor's: sill, springing, crown, half width
-EAVES, RIDGE, GROUND = 44.1, 47.15, 31.0
+EAVES, RIDGE, GROUND = 44.1, 47.15, 28.6
 
 
 def old_melbourne_gaol():

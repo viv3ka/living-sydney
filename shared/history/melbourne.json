@@ -22,6 +22,14 @@
   "Princess Theatre": 1886,
   "Forum Melbourne": 1929,
   "Government House": 1876,
+  "Polly Woodside": 1978,
+  "Boatbuilders Yard, Cargo Shed 4": 1930,
+  "Cargo Shed 2": 1891,
+  "Cargo Sheds 5 to 9": 1930,
+  "Duke and Orr's Dry Dock": 1904,
+  "Melbourne Convention Centre": 2009,
+  "Pan Pacific Melbourne": 2009,
+  "Melbourne Exhibition Centre": 1996,
   "Princes Bridge": 1888,
   "Queens Bridge": 1889,
   "Sandridge Bridge": 1888,
@@ -32,7 +40,9 @@
   "West Gate Bridge": 1978,
   "Bolte Bridge": 1999,
   "Bolte Bridge towers": 1999,
-  "Luna Park": 1912
+  "Luna Park": 1912,
+    "Young and Jackson's": 1875, "222 Flinders Street": 1856, "238 Flinders Street": 1932, "244 Flinders Street": 1920, "250 Flinders Street": 1910, "The Mutual Store": 1891, "The Empire Building": 1906, "The Empire Apartments": 2006, "Town Hall Station building site": 2025,
+    "DoubleTree Flinders Street": 1977, "Riverview House": 1972, "Hosies": 1955, "The Rocke Tompsitt Building": 1908
  },
  "sites": [
   {

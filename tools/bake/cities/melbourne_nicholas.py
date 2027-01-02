@@ -13,12 +13,12 @@ Sources
     "Nicholas Building.jpg" (CC BY 2.0): Swanston Street; its camera was solved from the survey (rms 4 pixels in 3,800) and gives every level. Straps, wreaths, name and monogram were read from it.
     "Nicholas Building, Melbourne.jpg" (CC BY-SA 4.0): the corner, and Flinders Lane above its second storey.
 
-How sure. Measured to about 0.15 m: Swanston Street. To about 0.3 m: Flinders Lane's upper storeys. Likely: Flinders Lane below the name band, which trees hide past its first bays, drawn as Swanston Street's. A guess:
+How sure. Measured to about 0.3 m: Swanston Street. The photographs' cameras put most levels 2 to 5 m too low, so every level is set to the survey, whose colours show each row of windows (`READ`, `TRUE`). To about 0.3 m: Flinders Lane's upper storeys. Likely: Flinders Lane below the name band, which trees hide past its first bays, drawn as Swanston Street's. A guess:
 the back and the south wall, drawn plain, and the shopfronts. The sign on the roof is drawn as its bare frame and panel. Left out: shop signs, wires, lamps.
 """
 import math
 from shapely.geometry import LineString, Polygon, box as rect
-from cities.corner_parts import LETTERS, SQ, Kit, balusters, band, frame, run, scroll, tier, wall, words
+from cities.corner_parts import balusters, band, frame, Kit, LETTERS, levelled, run, scroll, SQ, tier, wall, words
 from cities.painted import Paint, FAIENCE, DENTILS, FLUTED, CHANNELLED, DARK, GLASS
 from cities.classical import Frame, gon
 from cities.melbourne_manchester_unity import loft, stroke
@@ -26,6 +26,11 @@ from cities.melbourne_manchester_unity import loft, stroke
 AT = (144.96670, -37.81672); AXIS = 339.84                            # +a up Swanston Street, whose front faces +b; Flinders Lane's faces +a
 EX, NX, SX, WX = 16.95, 10.3, -16.2, -18.5                             # the walls behind the pilasters
 TOPS = [26.2 + 3.7 * i for i in range(5)]                              # the heads of the windows between the Ionic pilasters
+
+
+# the levels as the photograph gave them, and as the survey does: the awning, the Doric order, its cornice, the low storey, the name, the five rows of windows, the entablature, the attic
+READ = (0, 7.5, 8.5, 9.35, 9.6, 10.42, 12.85, 13.05, 13.95, 14.2, 17.46, 18.4, 19.3, 20.25, 20.6, 21.95, 22.35, 24.1, 24.4, 26.2, 29.9, 33.6, 37.3, 41.0, 41.9, 43.7, 43.95, 45.1, 45.55, 46.0, 48.42, 49.6, 70)
+TRUE = (0, 7.5, 11.95, 12.75, 13.3, 14.6, 18.3, 18.6, 19.7, 19.95, 21.2, 21.95, 22.6, 23.85, 24.35, 25.95, 26.15, 27.8, 28.0, 30.0, 33.4, 36.8, 40.2, 43.6, 44.45, 46.0, 46.2, 47.3, 47.4, 47.6, 48.95, 49.8, 70)
 
 
 def nicholas_building():
@@ -108,7 +113,7 @@ def nicholas_building():
             if mid: W.relief(orn, Polygon([(u + .3 * math.cos(t), 44.62 + .45 * math.sin(t)) for t in (k * math.pi / 7 for k in range(14))]).difference(Polygon([(u + .17 * math.cos(t), 44.68 + .32 * math.sin(t)) for t in (k * math.pi / 7 for k in range(14))])), d + .04, d - .15)
 
     # ---- the body, and the roof with its tanks and sign
-    F.block(render, (WX, 15.8, SX, 9.3), 8.0, 47.0); F.block(roof, (WX + .2, 17.0, SX + .2, 10.4), 46.9, 47.35); F.block(render, (WX, 17.9, SX - .02, SX + .35), 8.0, 48.0); F.block(render, (WX, WX + .35, SX, 11.1), 20.0, 48.0)
+    F.block(render, (WX, 15.8, SX, 9.3), 7.5, 47.0); F.block(roof, (WX + .2, 17.0, SX + .2, 10.4), 46.9, 47.35); F.block(render, (WX, 17.9, SX - .02, SX + .35), 7.5, 48.0); F.block(render, (WX, WX + .35, SX, 11.1), 20.0, 48.0)
     F.block(render, (2.7, 10.8, -6.9, 0), 47.0, 56.0); F.block(render, (-18.2, -8.8, 6.5, 10.9), 47.0, 50.3); F.block(dark, (-4.8, 1.0, -6.4, -.5), 47.3, 47.42)
     F.block(white, (1.9, 17.6, -15.75, -15.6), 49.6, 57.4)                                                                          # the sign: a panel on a raking frame
     S = F.wall(0, -15.6, 'N')
@@ -138,4 +143,4 @@ def nicholas_building():
         for i in range(n): u = u0 + i * s; V.box(shop, u + .3, u + s - .3, 7.5, 9.5, -.1, o - .2); V.box(red, u - .25, u + .25, 7.5, 9.6, -.1, o)
         V.box(dark, u0, u1, 9.3, 9.65, -.2, o + .1)
     F.extrude(awn, Polygon([(WX, NX), (WX, 13.1), (20.9, 13.1), (20.9, SX), (EX, SX), (EX, NX)]), 8.6, 9.35); F.extrude(soffit, Polygon([(WX, NX), (WX, 12.9), (20.7, 12.9), (20.7, SX + .1), (EX, SX + .1), (EX, NX)]), 8.5, 8.62)
-    return p.models('Nicholas Building')
+    return levelled(p.models('Nicholas Building'), READ, TRUE)

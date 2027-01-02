@@ -24,7 +24,7 @@ export const STOREYS: Record<string, [number, number, number]> = {
   '3a4248': [3.7, 24, 1.5], '33506a': [3.7, 24, 1.5],                                       // beside Sydney Tower: the blocks and the elliptical tower
   '3a444e': [2.97, 21.1, .97],                                                              // the Manchester Unity Building, Melbourne
   '3d6a66': [3.48, 52.3, 1.95],                                                             // the Century Building, Melbourne
-  '414b50': [3.7, 26.8, 2.9], '4b5a66': [3.54, 36.55, 2.7],                                 // the Nicholas and T&G Buildings, Melbourne
+  '414b50': [3.4, 30.6, 2.9], '4b5a66': [3.54, 36.55, 2.7],                                 // the Nicholas and T&G Buildings, Melbourne
   '343e46': [3.8, 17.5, 2], '6e8f95': [2.7, 15.2, 1.5],                                     // Melbourne's former General Post Office, and the glass block behind it
   '28303a': [3.4, 37.6, 2.19], '2c343a': [3.75, 36.2, 3],                                   // the Old Melbourne Gaol: the cells, and the entrance ranges
 };

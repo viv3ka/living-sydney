@@ -17,7 +17,7 @@ export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribu
 /** three.js's blending constants for a multiplying pass, as numbers, since the page bundles none of them (tests/people.test.ts
  *  holds them equal to three's) */
 export const GL = { CustomBlending: 5, AddEquation: 100, ZeroFactor: 200, DstColorFactor: 208, RGBAFormat: 1023, FloatType: 1015 } as const;
-export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string }
+export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string; /** the city's wardrobe (shared/city.ts) */ wardrobe?: 'dark' }
 let T!: Kit, U!: typeof EnvU, D!: Deps;
 /** People on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). This module is loaded only in a city whose
  *  meta.json lists `p` tiles (main.ts), and draws only the p tiles City hands it (tiles.ts): a city without them loads, draws
@@ -52,7 +52,7 @@ const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles sha
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
   const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}, own: Partial<typeof PU> = {}) =>
-    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines, ...o });
+    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines: D.wardrobe === 'dark' ? { ...defines, DARK: 1 } : defines, ...o });
   const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
   const paged = (own: Partial<typeof PU>) => ({
     mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m, PAGED: 1 }, { alphaToCoverage: true }, own)])) as Record<number, THREE.ShaderMaterial>,

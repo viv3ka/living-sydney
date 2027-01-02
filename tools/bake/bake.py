@@ -70,21 +70,26 @@ piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
 # height grid: smooth DTM, water filled from nearest shore
-dtm = np.load(GEO + '/ras/dtm10f.npy'); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
+# the ground, with a survey's corrections where the city has one (survey_ground.py)
+dtm = np.load(GEO + ('/ras/dtm10s.npy' if os.path.exists(GEO + '/ras/dtm10s.npy') else '/ras/dtm10f.npy')); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
 T10 = Affine(10, 0, GX0, 0, -10, N_END)
 wet = rasterize([(g, 1) for g in ocean + [g for g, *_ in inland] if not g.is_empty], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool)
 pier_r = rasterize([(g, 1) for g in piers], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if piers else np.zeros_like(wet)
 wet &= ~pier_r
-dtm[pier_r & (dtm < 2.2)] = 2.6
-idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
-land10 = dtm[idx[0], idx[1]]
-land10 = ndimage.gaussian_filter(land10, 0.9)
 PITS = [(shapely.Polygon(np.column_stack(fwd(*np.array(ring_, 'f8').T))), level_) for ring_, level_ in getattr(C, 'PITS', [])]
 deep = rasterize([(g, 1) for g, _ in PITS], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if PITS else np.zeros_like(wet)
-floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
-land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
-HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')  # [row=north, col=east]
+def nodes(dtm):
+    """The height grid's nodes off a 10 m ground model [row=north, col=east]."""
+    dtm = dtm.copy(); dtm[pier_r & (dtm < 2.2)] = 2.6
+    idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
+    land10 = ndimage.gaussian_filter(dtm[idx[0], idx[1]], 0.9)
+    floor_ = np.max([np.where(rasterize([(g, 1)], out_shape=dtm.shape, transform=T10, dtype='u1') > 0, -1e3 if l is None else l + .5, -1e3) for g, l in PITS], 0) if PITS else dtm
+    land10 = np.where(deep, np.maximum(ndimage.gaussian_filter(dtm, 0.6), floor_), np.maximum(land10, 1.15))   # land stands clear of the sea, which the app draws under all of it, but in a pit known to go deeper
+    return ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')
+HG = nodes(dtm)
+# which water the tide reaches is told by how low its banks are (2.2 m) on the ground model that rule was set on, not on a survey's truer and higher ones
+TIDE = nodes(np.load(GEO + '/ras/dtm10f.npy')) if os.path.exists(GEO + '/ras/dtm10s.npy') else HG
 for area_, level_, _ in getattr(C, 'RAISED', None) or []:   # a deck the ground model looks beneath: its nodes come up to it
     jj, ii = np.nonzero(shapely.contains_xy(area_, *np.meshgrid(gx, gn))); HG[jj, ii] = np.maximum(HG[jj, ii], level_(gx[ii], gn[jj])) if len(jj) else HG[jj, ii]
 HG = np.round(HG * Q) / Q
@@ -115,7 +120,8 @@ def hag_at(x, n):
     v = HAG[r, c].astype('f4') / 10; return np.where(v > 6000, np.nan, v)
 
 # water levels
-def water_level(g):
+def tide(x, n): return tri(TIDE, CELL, GX0, GN0, x, n)
+def water_level(g, height=height):
     b = shapely.get_coordinates(g.exterior if g.geom_type == 'Polygon' else g.geoms[0].exterior); h = height(b[:, 0], b[:, 1]) if len(b) else np.array([2.])
     p10, p60 = np.percentile(h, [8, 60]); return float(p10), float(p60)
 # a city may name tidal water the coastline leaves inland (a harbour behind its heads)
@@ -124,7 +130,7 @@ W_ITEMS = []
 for g, n, td in inland:
     for p in shapely.get_parts(g):
         lo, hi = water_level(p); tidal = False
-        if lo < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
+        if water_level(p, tide)[0] < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
         lvl = None if (hi - lo > 5 and p.area > 60000) else lo - 0.5
         W_ITEMS.append((p, lvl, tidal or TIDAL(n, td), n))
 # a city may also take as sea the low water that joins it, piece by piece: OpenStreetMap maps some rivers' tidal reaches as
@@ -135,7 +141,7 @@ if getattr(C, 'TIDAL_JOINED', False):
         nxt = []
         for i in front:
             for k in jt.query(W_ITEMS[i][0].buffer(6), predicate='intersects'):
-                if k not in seen and not C.fresh(W_ITEMS[k][3]) and water_level(W_ITEMS[k][0])[0] < 2.2: seen.add(k); nxt.append(k)
+                if k not in seen and not C.fresh(W_ITEMS[k][3]) and water_level(W_ITEMS[k][0], tide)[0] < 2.2: seen.add(k); nxt.append(k)
         front = nxt
     log('tidal by joining the sea', len(seen) - sum(1 for w in W_ITEMS if w[2]))
     W_ITEMS = [(p, lvl, tidal or i in seen, n) for i, (p, lvl, tidal, n) in enumerate(W_ITEMS)]

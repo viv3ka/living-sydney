@@ -56,7 +56,7 @@ def national_mutual():
         for u in us: X.box(glass, u - max(hw, .41), u + max(hw, .41), lo, hi, d - .8, d - .34); frame(X, frm, u - hw, u + hw, lo, hi, d - .32, 1, None, .05)
         X.box(trim, min(us) - hw - .12, max(us) + hw + .12, lo - .14, lo, d - .2, d + .12)
         for a, b in zip(us, us[1:]): m = (a + b) / 2; X.box(shaft, m - .07, m + .07, lo, hi, d - .1, d + .08)
-    def base(X, u0, u1, u, d=0.0, gable=True, foot=8.4):
+    def base(X, u0, u1, u, d=0.0, gable=True, foot=7.9):
         """The basement and the ground and first floors of one bay."""
         X.box(grey, u0, u1, foot, 11.35, -.6, d + .12); run(X, gtrim, u0, u1, band(11.1, 11.4, d + .16, d + .24)); X.box(grey, u0, u1, 11.35, 11.6, -.6, d + .05)
         for i in range(6): x = u - .85 + .34 * i; X.box(dark, x - .07, x + .07, 10.55, 11.0, d + .05, d + .135)
@@ -68,7 +68,7 @@ def national_mutual():
         for e in (-1, 1): x = u + e * (hw + .34); X.box(shaft, x - .07, x + .07, 17.35, 18.95, d - .1, d + .13); X.box(carve, x - .13, x + .13, 18.95, 19.15, d - .1, d + .18); pass
         q = min(hw + 1.0, (u1 - u0) / 2 - .08); X.relief(trim, rect(u - q, 19.5, u + q, 21.6).difference(rect(u - q + .1, 19.4, u + q - .1, 21.5)), d + .1, d - .05); [X.relief(carve, g, d + .05, d - .05) for g in get_parts(rect(u - q + .1, 19.5, u + q - .1, 21.5).difference(pointed(u, 17, 19.1, 20.98, hw + .58))) if g.area > .02]
         X.box(carve, u0, u1, 21.9, 22.3, -.5, d + .14); run(X, trim, u0, u1, band(22.3, 22.5, d + .18, d + .32)); n = max(2, round((u1 - u0) / .5)); [X.relief(trim, Polygon(gon(u0 + (i + .5) * (u1 - u0) / n, 22.1, .11, 6)), d + .2, d) for i in range(n)]
-    def broad(X, u0, u1, u, door=False, foot=8.4):
+    def broad(X, u0, u1, u, door=False, foot=7.9):
         """A broad bay above the first floor: paired lancets, the tall arch, square windows and the gable."""
         if not door: base(X, u0, u1, u, foot=foot)
         wall(X, st, u0, u1, 22.4, 26.5, [rows([u - .68, u + .68], .46, 22.75, 24.8)], 0, .6); [light(X, u + e * .68, .46, 22.75, 24.0, 24.8, 0, .18) for e in (-1, 1)]; run(X, trim, u0, u1, band(22.55, 22.75, .05, .14))
@@ -90,7 +90,7 @@ def national_mutual():
         for e, q in ((-1, u0), (1, u1)):
             lo, hi = (q + e * .14, 44.95), (u, 48.3); X.relief(trim, Polygon([lo, (q + e * .14, 45.25), (u, 48.35), (u, 48.02)][::-e]), .2, -1.0); x = u + e * (a + .16); X.box(trim, x - .09, x + .09, 40.2, 43.3, -.1, .14); X.relief(carve, Polygon(gon(x, 43.4, .2, 8)), .2, -.1)
         X.box(trim, u - .07, u + .07, 48.2, 48.75, -.5, -.36); X.relief(trim, Polygon(gon(u, 48.85, .17, 8)), -.34, -.52); m = X.P(u, 0, -.9); R = lambda y: [X.P(x, z, y) for x, z in ((u0, 45.0), (u1, 45.0), (u, 48.1))]; loft(slate, [R(-4.5), R(-.85)])
-    def narrow(X, u0, u1, u, foot=8.4):
+    def narrow(X, u0, u1, u, foot=7.9):
         """A sunk bay: a lancet to each of the two lower floors, pairs above, an arched loggia, and a dormer."""
         base(X, u0, u1, u, gable=False, foot=foot); k = .56; us = (u - k, u + k); hw = .4
         wall(X, st, u0, u1, 22.4, 26.0, [rows(us, hw, 22.75, 24.8)], 0, .6); [light(X, x, hw, 22.75, 24.1, 24.8, 0, .15) for x in us]; wall(X, st, u0, u1, 26.0, 31.2, [rows(us, hw, 27.0, 30.0)], 0, .6); [light(X, x, hw, 27.0, 29.1, 30.0, 0, .15) for x in us]; run(X, trim, u0, u1, band(25.7, 25.9, .05, .15)); run(X, trim, u0, u1, band(30.9, 31.1, .05, .15))
@@ -121,7 +121,7 @@ def national_mutual():
                 else: X.box(trim, x - w / 2, x + w / 2, b - .2, b, out - .4, out); 0 if i == 3 else X.box(trim, x - w / 2, x + w / 2, b - 1.05, b - .93, out - .4, out - .03)
         loft(corb, [Q(.1, floors[-1][1]), Q(.16, floors[-1][1] + .5)]); loft(trim, [Q(.2, floors[-1][1] + .48), Q(.3, top - .12)]); loft(st, [Q(.05, top - .15), Q(.05, top + .15)])
         for j in range(4): x = u - hw + c + (j + .2) * (2 * (hw - c)) / 3.4; X.box(st, x - .22, x + .22, top + .1, top + .5, out - .3, out + .05)
-    def oriels(X, us, u0, u1, foot=8.4):
+    def oriels(X, us, u0, u1, foot=7.9):
         """Queen Street's middle: the two oriels, a loggia of three arches over each, and two dormers."""
         for a, b, u in ((u0, 0, us[0]), (0, u1, us[1])):
             hw = .5; X.box(grey, a, b, foot, 11.6, -.6, .12); run(X, gtrim, a, b, band(11.1, 11.4, .16, .24)); wall(X, st, a, b, 11.55, 16.3, [rows([u], .85, 11.75, 14.9)], 0, .6); light(X, u, .85, 11.75, 13.5, 14.9, 0, .34); ring(X, trim, u, 11.7, 13.5, 15.35, 1.22, .15, .16)
@@ -134,7 +134,7 @@ def national_mutual():
         X.box(iron, -.07, .07, 16.9, 43.5, 0, .14)
 
     # ---- the body, the steep roofs with their iron crest, the rooms on top
-    for q in ((-7.3, 11.3, S, 18.6), (W, -7.0, 7.2, 18.6)): F.block(render, q, 8.3, 44.9)
+    for q in ((-7.3, 11.3, S, 18.6), (W, -7.0, 7.2, 18.6)): F.block(render, q, 7.8, 44.9)
     for q, r in (((-7.3, 11.9, S, 19.1), (-5.5, 10.2, S + .2, 17.4)), ((W, -7.2, 7.3, 19.1), (W + .1, -5.4, 9.0, 17.4))): F.frustum(slate, q, r, 44.2, 49.2)
     for X, u0, u1 in ((F.wall(10.2, 0, 'E'), S + .3, 17.4), (F.wall(0, 17.4, 'N'), -10.2, -W - .2)):
         X.box(iron, u0, u1, 49.25, 49.3, -.05, .0); X.box(iron, u0, u1, 49.75, 49.8, -.05, 0); n = round((u1 - u0) / .62)
@@ -145,7 +145,7 @@ def national_mutual():
     Q, D = F.wall(E, 0, 'E'), F.wall(0, N, 'N'); narrow(F.wall(12.15, 0, 'E'), -14.3, -10.3, -12.3); narrow(F.wall(12.15, 0, 'E'), 10.7, 14.2, 12.4)
     broad(Q, S + .5, -14.3, -16.75); broad(Q, -10.3, -5.1, -7.7); oriels(F.wall(12.45, 0, 'E'), (-2.55, 2.55), -5.1, 5.3); broad(Q, 5.3, 10.7, 8.05); broad(Q, 14.2, 18.9, 16.6)
     narrow(F.wall(0, 19.4, 'N'), -6.4, -3.6, -5.0, 9.8); narrow(F.wall(0, 19.4, 'N'), 3.3, 6.3, 4.8, 9.8); broad(D, -11.7, -6.4, -9.15, foot=9.8); broad(D, 6.3, -W, 9.0, foot=9.8)
-    Q.box(st, S, S + .5, 8.3, 45.5, -.6, 0); [(X.box(st, a, b, 11.5, 44.5, -.9, -.05), X.box(grey, a, b, 8.3, 11.55, -.9, .0)) for X, a, b in ((Q, -14.35, -14.2), (Q, -10.4, -10.25), (Q, 10.6, 10.75), (Q, 14.15, 14.3), (D, -6.5, -6.35), (D, 6.2, 6.35))]
+    Q.box(st, S, S + .5, 7.8, 45.5, -.6, 0); [(X.box(st, a, b, 11.5, 44.5, -.9, -.05), X.box(grey, a, b, 7.8, 11.55, -.9, .0)) for X, a, b in ((Q, -14.35, -14.2), (Q, -10.4, -10.25), (Q, 10.6, 10.75), (Q, 14.15, 14.3), (D, -6.5, -6.35), (D, 6.2, 6.35))]
     # the door's bay: the portal, an oriel under a tall arch, and the highest gable
     u = -.2; u0, u1 = -3.6, 3.3; hs = (2.55, 2.25, 1.95, 1.65, 1.35)
     for a, b in ((u0, u - 2.55), (u + 2.55, u1)): D.box(st, a, b, 13.3, 18.6, -1.6, .35); D.box(grey, a, b, 9.5, 13.35, -1.6, .42)
@@ -170,7 +170,7 @@ def national_mutual():
 
     # ---- the corner: a round shaft below, an eight-sided turret hung with shafts above, its crown and its spire
     T = lambda m, prof, n=8, b=TB, a=TA: K.ring(b, a, prof, m, n)
-    F.block(st, (10.8, 12.3, 18.0, 19.5), 8.3, 46.0); T(grey, [(1.2, 8.3), (1.2, 11.1)], 20); T(gtrim, [(1.3, 11.1), (1.34, 11.35), (1.14, 11.6)], 20); T(trim, [(1.08, 11.55), (1.08, 21.9)], 20)
+    F.block(st, (10.8, 12.3, 18.0, 19.5), 7.8, 46.0); T(grey, [(1.2, 7.8), (1.2, 11.1)], 20); T(gtrim, [(1.3, 11.1), (1.34, 11.35), (1.14, 11.6)], 20); T(trim, [(1.08, 11.55), (1.08, 21.9)], 20)
     for z in (16.3, 21.9): T(carve, [(1.16, z), (1.2, z + .34)], 20); T(trim, [(1.26, z + .34), (1.42, z + .52), (1.1, z + .7)], 20)
     T(trim, [(1.05, 22.4), (1.05, 26.4)], 16); T(st, [(1.12, 26.3), (1.12, 46.8)]); T(trim, [(1.28, 26.35), (1.34, 26.6), (1.14, 26.8)]); T(corb, [(1.24, 38.7), (1.3, 39.3)]); T(trim, [(1.36, 39.28), (1.5, 39.55), (1.16, 39.8)]); T(carve, [(1.18, 44.9), (1.18, 45.65)]); T(trim, [(1.2, 44.75), (1.26, 44.9)]); T(trim, [(1.2, 45.65), (1.26, 45.8)]); T(trim, [(1.16, 46.6), (1.4, 46.8), (1.4, 46.98), (1.1, 47.15)])
     X = F.wall(TB, TA, 45)                                                                                                            # the cluster on its outer face, a canopied niche on grey shafts

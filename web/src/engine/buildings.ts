@@ -28,7 +28,7 @@ varying float vPale;
 #define PLAIN uPlain
 #endif
 #define FACES 20.371832715762604
-varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala;
+varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uGala; uniform sampler2D uPicture,uPictureAt;
 // A bump map: the wall's light tilted by a surface's slopes, g along the wall (t) and up it, so that it looks raised without a triangle. A wall turned from the sun
 // catches none of it, and one the sun rakes no more than three times what it has.
 vec3 bump(vec3 n,vec3 t,vec2 g){ g*=min(1.,1.2/max(length(g),1e-4)); vec3 b=normalize(n-t*g.x-vec3(0.,1.,0.)*g.y); float s=max(dot(n,uSunDir),0.); return normalize(b-uSunDir*max(dot(b,uSunDir)-s*3.,0.)); }
@@ -68,6 +68,16 @@ vec3 weathered(vec3 own,vec2 q,vec2 w,out vec2 g){
   g=(vec2(textureGrad(uNoise,a+vec2(.02,0.),ax,ay).r,textureGrad(uNoise,a+vec2(0.,.02),ax,ay).r)-n0)*.3*near;
   float bed=textureGrad(uNoise,q*vec2(.09,1.3)+.31,vec2(w.x*.09,0.),vec2(0.,w.y*1.3)).r, wet=textureGrad(uNoise,q*vec2(.31,.07)+.17,vec2(w.x*.31,0.),vec2(0.,w.y*.07)).r, sit=textureGrad(uNoise,q*.17+.53,vec2(w.x*.17,0.),vec2(0.,w.y*.17)).r;
   float stain=smoothstep(.48,.74,wet*.5+sit*.5), grey=dot(own,vec3(.3,.59,.11)); return mix(own,vec3(grey)*vec3(1.02,1.,.93)*.66,stain*.62)*(1.05+.16*(bed-.5)+.14*(n0-.5)*near); }
+// A picture worn by a face (pictures.ts): its colour where this point falls on it, and the slopes of its relief along the wall and up it. The face's row says where its middle and foot
+// stand; u runs to the right of someone facing it, so front and back, and every side of a post, wear it alike and letters read the right way. Heights are the sheet's lower half.
+vec3 picture(int row,vec3 at,vec3 t,out vec2 g){
+  vec4 a=texelFetch(uPictureAt,ivec2(0,row),0), b=texelFetch(uPictureAt,ivec2(1,row),0), c=texelFetch(uPictureAt,ivec2(2,row),0); g=vec2(0.); if(a.w<=0.) return vec3(.10,.14,.18);
+  vec2 whole=vec2(textureSize(uPicture,0)), px=1./whole, e=.5/(c.zw*whole); float x=dot(at.xz-a.xy,t.xz), m=b.w>0.?sign(x):1.;
+  vec2 q=vec2(b.w>0.?(abs(x)-b.w)/a.w:x/a.w+.5,(at.y-a.z)/b.x), dx=dFdx(q)*c.zw, dy=dFdy(q)*c.zw;
+  q=vec2(clamp(q.x,e.x,1.-e.x),b.y>.5?fract(q.y):clamp(q.y,e.y,1.-e.y)); vec2 o=c.xy+vec2(q.x,1.-q.y)*c.zw, lo=o+vec2(0.,.5);
+  float h=textureGrad(uPicture,lo,dx,dy).r, near=1.-smoothstep(1.5,5.,max(length(dx*whole),length(dy*whole)));
+  if(near>0.) g=(vec2(textureGrad(uPicture,lo+vec2(px.x,0.),dx,dy).r,textureGrad(uPicture,lo-vec2(0.,px.y),dx,dy).r)-h)*b.z*c.zw*whole/vec2(a.w,b.x)*near*vec2(m,1.);
+  return textureGrad(uPicture,o,dx,dy).rgb; }
 // Cut and laid surfaces, each of them triangles saved: q along the wall and up it in metres, w a pixel's size there. k 0 is fine-jointed ashlar, weathered, in courses 470 mm high;
 // 1 tiles 330 mm square, each cut in four facets like a stone; 2 a course of dentils, 180 mm apart; 3 sheet zinc with a standing seam every 600 mm; 4 a fluted shaft; 5 rock-faced
 // bluestone in courses 280 mm high, its stones of uneven length and shade, the joints pale in a lighter wall and dark in a darker one;
@@ -106,6 +116,14 @@ void main(){
   // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 40 are below. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
+  // but 23 with a red of 1 and a blue of 255, which no lamplit colour has, is a picture, its green the picture's row: floodlit as 15 is, and flat on its tops and undersides
+  if(abs(vA.w-23.)<.5&&vA.x<1.5&&vA.x>.5&&vA.z>254.5){ vec3 t=normalize(vec3(N.z,1e-6,-N.x)), n=N, own; vec2 g; bool side=abs(N.y)<.7; if(!side) t=vec3(1.,0.,0.);
+    own=picture(int(vA.y+.5),vec3(vW.x,vP.y,vW.z),t,g); if(side&&uRefl<.5) n=bump(N,t,g); vec3 glow=own*uLamps*mix(.16,.05,smoothstep(.3,.6,N.y));
+    if(PLAIN>0.){ own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),PLAIN); n=normalize(mix(n,N,PLAIN)); }
+    float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
+    vec3 pc=lit(own,n,vW,1.)*mix(1.,.8,uLamps)+glow*1.15; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
+    gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
+  }
   // 23 stands under its building's own lamps, which burn all day: whatever its colour, they add warm light to it, which by day warms the shade and at
   // night is what it is seen by. The light falls off above the lamps; pure white is a lamp itself.
   if(abs(vA.w-23.)<.5){ vec3 own=floor(vA.xyz+.5)/255.; bool lamp=min(own.r,min(own.g,own.b))>.995;
