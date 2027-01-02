@@ -8,7 +8,7 @@ Sources
   City of Melbourne, 3D Point Cloud 2018, and 2023 building footprints, structure 806385 (both CC BY 4.0): the plan, the front's line, the parapet, the awning's reach, the roofs.
   Photograph on Wikimedia Commons: "Melbourne Athenaeum 2020", taken square on, and squared up on the front's surveyed width and height.
 
-Measured: the front to about 0.1 m, and then all of it raised 0.35 m to stand better on the map's street. Estimated: how far parts stand out; the street floor, in shade in the photograph; the back, plain at the survey's levels. Left out: shop signs, posters and the
+Measured: the front to about 0.1 m, its foot drawn in by 0.5 m to meet the map's street. Estimated: how far parts stand out; the street floor, in shade in the photograph; the back, plain at the survey's levels. Left out: shop signs, posters and the
 coloured glass of the awning's sign, whose letters are drawn plain.
 """
 import math
@@ -18,7 +18,7 @@ from cities.painted import Paint, DARK, GLASS, LIT, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import sweep, stem, leaf, berry, curl, letters
-from cities.melbourne_little_bourke import skin, sash, ring, moulding, settle
+from cities.melbourne_little_bourke import skin, sash, ring, moulding, settle, rooted
 from cities.melbourne_cohen_place import limb, blob
 from cities.sydney_landmarks import UP, wind_outward
 
@@ -99,4 +99,4 @@ def athenaeum():
     black = p('#26302c'); piers = (-9.9, -5.75, -2.0, 2.0, 5.95, 9.55); X.box(dark, -H + .05, H - .05, STREET - .5, 19.4, -1.6, -1.3); X.box(wall, -H, H, 18.3, 19.5, -.6, 0); [X.box(wall, u - .32, u + .32, STREET - .8, 18.5, -1.3, .02) for u in piers]; [X.box(black, u - .34, u + .34, STREET - .8, 16.2, -1.3, .05) for u in piers]
     for a, b in zip(piers, piers[1:]):
         a, b = a + .32, b - .32; c = (a + b) / 2; n = 4 if abs(c) < 4.5 else 3; X.box(glass, a, b, STREET + .2, 18.25, -.95, -.85); X.box(black, a, b, 17.5, 17.62, -.95, -.75); X.box(black, a, b, STREET - .5, STREET + (.15 if abs(c) < 4.5 else .55), -1.0, -.7); [X.box(black, x - .035, x + .035, STREET, 18.3, -.95, -.76) for x in np.linspace(a + .035, b - .035, n + 1)]
-    return settle(p.models('Athenaeum Theatre'), (STREET, 19.3, 50), (16.0, 19.65, 50.35))          # the map's street is about a metre higher here than the survey's
+    return rooted(settle(p.models('Athenaeum Theatre'), (STREET, 19.3, 50), (15.6, 19.3, 50)), 14.7, 12.5)          # Collins Street climbs 1.6 m along the front, and the ground falls away behind

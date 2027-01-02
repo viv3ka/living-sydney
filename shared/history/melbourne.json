@@ -21,6 +21,23 @@
   "Old Treasury Building": 1862,
   "Hotel Windsor": 1884,
   "Princess Theatre": 1886,
+  "Regent Theatre": 1929,
+  "Her Majesty's Theatre": 1886,
+  "Comedy Theatre": 1928,
+  "Athenaeum Theatre": 1886,
+  "Capitol Theatre": 1924,
+  "Palais Theatre": 1927,
+  "Num Pon Soon Society": 1861,
+  "Sum Kum Lee": 1888,
+  "Chinese Mission Church": 1872,
+  "Chinese Mission of the Epiphany": 1902,
+  "Chinese Museum": 1890,
+  "Chinatown Gate, Swanston Street": 1985,
+  "Chinatown Gate, Russell Street west": 1985,
+  "Chinatown Gate, Russell Street east": 1985,
+  "Chinatown Gate, Exhibition Street": 1985,
+  "Facing Heaven Archway": 1985,
+  "Dr Sun Yat-sen": 2011,
   "Forum Melbourne": 1929,
   "Government House": 1876,
   "Polly Woodside": 1978,
@@ -287,6 +304,37 @@
      2003,
      "Mario Bellini's rebuilding opens on 4 December. Glass covers the middle court, and a three-storey block of galleries fills each of the others.",
      ""
+    ]
+   ]
+  },
+  {
+   "name": "Chinese Nationalist Party",
+   "model": "melbourne_kmt",
+   "before": "Before the warehouse.",
+   "from": 1900,
+   "to": 2027,
+   "view": {
+    "lat": -37.81147,
+    "lon": 144.96914,
+    "dist": 60,
+    "az": 176,
+    "tilt": 12
+   },
+   "stages": [
+    [
+     1903,
+     "A brick warehouse, by the architect Nahum Barnet.",
+     "Year approximate; front drawn from the building next door"
+    ],
+    [
+     1921,
+     "Walter Burley Griffin designs a new front for the Chinese Nationalist Party: cement, with crystals hanging in pierced screens over the windows. On the roof, glass lanterns carry the flags of the party and the republic.",
+     "From a photograph of about 1922; the lanterns' colours are likely"
+    ],
+    [
+     1978,
+     "The screens are taken down.",
+     "Year approximate"
     ]
    ]
   }
