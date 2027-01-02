@@ -18,6 +18,8 @@ Read one finished model before starting, whichever is nearest in kind to yours: 
 minarets, two dressed street fronts), `melbourne_station.py` (a long front in bays), `melbourne_arts_centre.py` (lattice and night light),
 `sydney_qvb.py` or `sydney_state_theatre.py` (Sydney, drawn with `Plan`). They are dense, and they are the reference for style.
 
+For a face whose detail is painting, lettering, tiles or low carving, and for Chinese building, read `references/painted-and-chinese.md` too.
+
 ## Where to work
 
 - In the checkout or worktree that holds the city's bake cache (`.geo/<city>/box-*`) and the bake's Python (`.geo/venv/bin/python`).
@@ -112,7 +114,7 @@ The toolkit (read `cities/painted.py` and `cities/classical.py` once, they are s
 
 - `Paint(seen=1.3)`: `p('#hex')` is a mesh for that colour, floodlit at night; `p(c, DARK)` stands in the dark (roofs, lane walls),
   `p(c, LIT)` is lit itself (clock faces, signs, bulbs), `p(c, GLASS)` is window glass with lamplight behind at night, `p(c, CLEAR)` is glass you see through (a thin
-  closed box, with something modelled behind it), `p(c, BRICK)`, `p(c, ROCKBRICK)` `p(c, LONGBRICK)`, `p(c, ENGLISHBRICK)`, `p(c, GARDENBRICK)`, `p(c, MIXEDBRICK)` and `p(c, SPLITBLOCK)` are brick and block walls whose courses, joints and relief the app draws (never model them; give the colour the wall has from far off, and use plain `DARK` for copings and sills), `p(c, ROUGH)` is split-faced stone and `p(c, DRESSED)` dressed stone gone grey with weather (model the stones; the app gives their faces), `p(c, LAMPLIT)` stands under lamps that burn by day, `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
+  closed box, with something modelled behind it), `p(c, BRICK)`, `p(c, ROCKBRICK)` `p(c, LONGBRICK)`, `p(c, ENGLISHBRICK)`, `p(c, GARDENBRICK)`, `p(c, MIXEDBRICK)`, `p(c, SPLITBLOCK)` and `p(c, FAIENCE)` are brick, block and faience walls whose courses, joints and relief the app draws (never model them; give the colour the wall has from far off, and use plain `DARK` for copings and sills), `p(c, ASHLAR)`, `p(c, FACETED)`, `p(c, DENTILS)`, `p(c, SEAMED)`, `p(c, FLUTED)` `p(c, BLUESTONE)`, `p(c, CHANNELLED)` and `p(c, DENTILS250)` are fine-jointed stone, faceted tiles, a dentil course, seamed zinc, column flutes, rock-faced bluestone, smooth channelled courses and a wider dentil course, drawn the same way; `p(c, ROUGH)` is split-faced stone and `p(c, DRESSED)` dressed stone gone grey with weather (model the stones; the app gives their faces), `p(c, LAMPLIT)` stands under lamps that burn by day, `p(c, BEAM)` and `p(c, WASH)` are white steel and pale concrete under coloured
   light at night (the Arts Centre). Import them by name from painted.py: their numbers have moved before. Give colours as
   photographs show them; `seen` converts them. The preview shows paint darker and more saturated than the app does, so judge colour
   in the app.
