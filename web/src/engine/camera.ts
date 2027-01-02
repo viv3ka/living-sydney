@@ -20,10 +20,18 @@ const LENS = 20, WIDE = 62;
 const EYE = 1.7, AHEAD = 90, HAZE = 500, UP = -75, DOWN = 70;
 /** Metres a second on foot, and with Shift held. */
 const WALK = 4.5, RUN = 16;
+/** A jump: the speed it leaves the ground at and what pulls it back, a little over the earth's own so that it does not hang: a metre up, and down again in three quarters of a second. */
+const LEAP = 5.2, PULL = 14;
+/** A drop of more than this in one pace is fallen, not stepped down. */
+const DROP = 0.6;
+/** How far off the ground is looked for along a move, in metres: less than a stair's tread, so that a run up a flight misses none. */
+const PACE = 0.25;
+/** How far the head goes down and up with each step, in metres, walking and running, and how quickly the knees take up a landing. */
+const BOB = 0.05, BOB_RUN = 0.08, KNEES = 14;
 /** What the street is made of, for someone standing in it (tiles.ts City). */
 export interface Streets {
   /** whether the ground there is as it will be */ groundLoaded(x: number, z: number): boolean;
-  outlook(x: number, z: number, az: number, foot: number): number | null; floor(x: number, z: number, foot?: number): number; walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number]; standAt(x: number, z: number): { x: number; z: number; along?: number };
+  outlook(x: number, z: number, az: number, foot: number): number | null; /** `step`: how far above `foot` still counts as underfoot, if not a walker's own step */ floor(x: number, z: number, foot?: number, step?: number): number; walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number]; standAt(x: number, z: number): { x: number; z: number; along?: number };
 }
 /** A picture: where it is taken from, which way, through what lens, and how far off its subject is. */
 interface Shot { x: number; y: number; z: number; az: number; tilt: number; dist: number; fov: number }
@@ -64,7 +72,8 @@ export class CameraRig {
       e.preventDefault(); if (this.blend && !this.stood) return; this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)); if (this.stood) return this.zoom(k); const nd = clamp(this.goal.dist * k, NEAREST, REACH), f = nd / this.goal.dist;
       if (!this.follow) { const g = this.rayGround(e.clientX, e.clientY); if (g && g.distanceTo(this.focus) < this.goal.dist * 1.5) { this.goal.x += (g.x - this.goal.x) * (1 - f); this.goal.z += (g.z - this.goal.z) * (1 - f); } } this.goal.dist = nd;
     }, { passive: false });
-    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (!e.metaKey && !e.ctrlKey) this.keys.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
+    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (e.key === ' ' && this.stood && !e.metaKey && !e.ctrlKey && !e.altKey) { if ((e.target as HTMLElement).closest?.('button,a,summary,[tabindex]')?.matches(':focus-visible')) return; /* chosen with the keyboard, so Space presses it */ e.preventDefault(); if (!e.repeat) this.jump(); return; }
+      if (!e.metaKey && !e.ctrlKey) this.keys.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
   }
   get wasDrag() { return this.moved > 6 || this.carried; }
   private user(keepFollow = false) { this.fly = null; this.drift = 0; if (!keepFollow && this.follow) { this.follow = null; this.onFollowLost?.(); } this.onUser?.(); }
@@ -109,7 +118,10 @@ export class CameraRig {
   // ------------------------------------------------------------ in the street
   /** set by the engine: what there is to stand on and walk into */ streets: Streets | null = null;
   /** Someone standing in the street: where, which way they look and through how long a lens, each with what it is on its way to. `foot` is undefined until the ground there is in. */
-  private stood: { x: number; z: number; foot?: number; y: number; az: number; tilt: number; fov: number; toAz: number; toTilt: number; toFov: number; vx: number; vz: number; to: { x: number; z: number } | null; /** just come, and yet to see whether a wall is in the way */ fresh: boolean } | null = null;
+  private stood: { x: number; z: number; foot?: number; y: number; az: number; tilt: number; fov: number; toAz: number; toTilt: number; toFov: number; vx: number; vz: number; to: { x: number; z: number } | null; /** just come, and yet to see whether a wall is in the way */ fresh: boolean;
+    /** off the ground, and how fast upward */ air: boolean; vy: number; /** how lately a jump was asked for, in seconds left to grant it */ leap: number;
+    /** the head's bob: speed over the ground, steps taken, and the knees' give after a landing with its speed */ pace: number; steps: number; dip: number; dipV: number } | null = null;
+  /** no bob for those who ask their device for less motion */ private steady = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   /** how the city was seen before, to go back to */ private above = { dist: 1500, tilt: 42 };
   /** the way from the picture there was to the one there is to be: down to the street or up from it */
   private blend: { a: Shot; t: number; T: number; down: boolean } | null = null; private shot: Shot = { x: 0, y: 0, z: 0, az: 0, tilt: 0, dist: 1, fov: LENS };
@@ -124,12 +136,14 @@ export class CameraRig {
     x = clamp(x, LIMIT.x0, LIMIT.x1); z = clamp(z, LIMIT.z0, LIMIT.z1); let b = az ?? this.pose.az;
     if (az === undefined && this.streets) { const s = this.streets.standAt(x, z); x = s.x; z = s.z; if (s.along !== undefined) { const off = (((s.along - b) % 180) + 270) % 180 - 90; b += off; } }
     if (!this.stood && !this.blend) { if (this.goal.dist > 0) this.above = { dist: this.goal.dist, tilt: Math.max(25, this.goal.tilt) }; this.shoot(); }
-    this.user(); tilt = clamp(tilt, UP, DOWN); const y = Math.max(0, this.h(x, z)); this.stood = { x, z, y, az: b, tilt, fov: WIDE, toAz: b, toTilt: tilt, toFov: WIDE, vx: 0, vz: 0, to: null, fresh: az === undefined }; this.vel.x = this.vel.z = 0; this.turn(T, true); if (!T) this.stand(0);
+    this.user(); tilt = clamp(tilt, UP, DOWN); const y = Math.max(0, this.h(x, z)); this.stood = { x, z, y, az: b, tilt, fov: WIDE, toAz: b, toTilt: tilt, toFov: WIDE, vx: 0, vz: 0, to: null, fresh: az === undefined, air: false, vy: 0, leap: 0, pace: 0, steps: 0, dip: 0, dipV: 0 }; this.vel.x = this.vel.z = 0; this.turn(T, true); if (!T) this.stand(0);
   }
   /** Back up to where the city was seen from, over where you stood. */
   leave() { const s = this.stood; if (s) this.flyTo({ x: s.x, z: s.z, az: s.toAz }, 2.2); }
   /** Walk to a place in sight, as far as walls let you. */
   walkTo(x: number, z: number) { if (this.stood) this.stood.to = { x, z }; }
+  /** Jump, if standing on something, or on landing if that is a moment away. */
+  jump() { const s = this.stood; if (s && !this.blend) { this.user(); s.leap = 0.12; } }
   /** Turn to face a bearing. */
   face(az: number) { const s = this.stood; if (s) { s.fresh = false; s.toAz += ((((az - s.toAz) % 360) + 540) % 360) - 180; } }
   private look(dx: number, dy: number) { const s = this.stood!; s.fresh = false; const k = s.fov / (this.el.getBoundingClientRect().height || 1); this.user(); s.toAz += dx * k; s.toTilt = clamp(s.toTilt + dy * k, UP, DOWN); }
@@ -145,14 +159,31 @@ export class CameraRig {
       let fw = (K('w') || K('arrowup') ? 1 : 0) - (K('s') || K('arrowdown') ? 1 : 0), rt = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), v = K('shift') ? RUN : WALK, wx = 0, wz = 0; const a = (s.az * Math.PI) / 180;
       if (fw || rt) { s.to = null; s.fresh = false; const l = Math.hypot(fw, rt); wx = ((Math.sin(a) * fw + Math.cos(a) * rt) / l) * v; wz = ((-Math.cos(a) * fw + Math.sin(a) * rt) / l) * v; }
       else if (s.to) { const dx = s.to.x - s.x, dz = s.to.z - s.z, d = Math.hypot(dx, dz); if (d < 0.3) s.to = null; else { v = clamp(d * 2, 1, 45); wx = (dx / d) * v; wz = (dz / d) * v; } }
-      const k = 1 - Math.exp(-dt * 8); s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k;
+      const k = 1 - Math.exp(-dt * (s.air ? 3 : 8)), x0 = s.x, z0 = s.z; s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k;
       if (Math.hypot(s.vx, s.vz) > 0.02) {
-        const x = clamp(s.x + s.vx * dt, LIMIT.x0, LIMIT.x1), z = clamp(s.z + s.vz * dt, LIMIT.z0, LIMIT.z1), [nx, nz] = this.streets?.walk(s.x, s.z, x, z, s.foot ?? s.y) ?? [x, z];
+        const x = clamp(s.x + s.vx * dt, LIMIT.x0, LIMIT.x1), z = clamp(s.z + s.vz * dt, LIMIT.z0, LIMIT.z1), [nx, nz] = this.streets?.walk(s.x, s.z, x, z, s.foot === undefined || (s.air && s.foot < s.y - 1.2) ? s.y : Math.min(s.y, s.foot)) ?? [x, z]; /* a jump clears no wall; a fall is past those above it */
         if (s.to && Math.hypot(nx - s.x, nz - s.z) < Math.hypot(s.vx, s.vz) * dt * 0.15) s.to = null; /* a wall, and no way along it */ s.x = nx; s.z = nz;
       }
-      if (this.streets?.groundLoaded(s.x, s.z)) { const first = s.foot === undefined; s.foot = this.streets.floor(s.x, s.z, s.foot); if (first && !this.blend) s.y = s.foot; if (s.fresh) { const way = this.streets.outlook(s.x, s.z, s.toAz, s.foot); if (way !== null) { s.fresh = false; s.toAz = way; } } }
-      s.y += ((s.foot ?? Math.max(0, this.h(s.x, s.z))) - s.y) * (1 - Math.exp(-dt * 10)); const e = 1 - Math.exp(-dt * 14); s.az += (s.toAz - s.az) * e; s.tilt += (s.toTilt - s.tilt) * e; s.fov += (s.toFov - s.fov) * e;
-      to = { x: s.x, y: s.y + EYE, z: s.z, az: s.az, tilt: s.tilt, dist: AHEAD, fov: s.fov };
+      const went = Math.hypot(s.x - x0, s.z - z0), T = this.streets;
+      if (s.leap > 0) { if (!s.air && s.foot !== undefined) { s.air = true; s.vy = LEAP; s.leap = 0; } else s.leap -= dt; }
+      if (T?.groundLoaded(s.x, s.z)) {
+        if (s.foot === undefined) { s.foot = T.floor(s.x, s.z); if (!this.blend) s.y = s.foot; }
+        else if (s.air) s.foot = T.floor(s.x, s.z, s.y, 0.35);
+        else {
+          // each tread on the way is stood on in turn; going by the eye's own height too, so that a hair's gap between two is not fallen into
+          const was = s.y; for (let i = 1, n = Math.max(1, Math.ceil(went / PACE)); i <= n; i++) { const f = T.floor(x0 + ((s.x - x0) * i) / n, z0 + ((s.z - z0) * i) / n, Math.max(s.foot, was)); if (f < s.foot - DROP) { s.air = true; s.vy = 0; } s.foot = f; if (s.air) break; }
+        }
+        if (s.fresh) { const way = T.outlook(s.x, s.z, s.toAz, s.foot); if (way !== null) { s.fresh = false; s.toAz = way; } }
+      }
+      if (s.air) {
+        s.y += s.vy * dt - (PULL * dt * dt) / 2; s.vy = Math.max(-45, s.vy - PULL * dt); const f = s.foot ?? 0;
+        if (s.y <= f) { s.y = f; if (s.vy <= 0) { s.dipV = Math.max(s.vy * 0.5, -4); s.air = false; s.vy = 0; } }
+      } else s.y += ((s.foot ?? Math.max(0, this.h(s.x, s.z))) - s.y) * (1 - Math.exp(-dt * 10));
+      if (dt > 0) s.pace += ((s.air ? 0 : went / dt) - s.pace) * (1 - Math.exp(-dt * 8)); s.steps = (s.steps + Math.min(3.4, 1.3 + s.pace * 0.33) * dt) % 2;
+      { const q = s.dipV + KNEES * s.dip, d = Math.exp(-KNEES * dt); s.dip = (s.dip + q * dt) * d; s.dipV = (s.dipV - KNEES * q * dt) * d; }
+      const calm = this.steady?.matches, amp = calm ? 0 : Math.min(1, s.pace / WALK) * (BOB + (BOB_RUN - BOB) * clamp((s.pace - WALK) / (RUN - WALK), 0, 1)), bob = (-amp * (1 + Math.cos(s.steps * 2 * Math.PI))) / 2 + (calm ? 0 : s.dip), sway = amp * 0.4 * Math.sin(s.steps * Math.PI);
+      const e = 1 - Math.exp(-dt * 14); s.az += (s.toAz - s.az) * e; s.tilt += (s.toTilt - s.tilt) * e; s.fov += (s.toFov - s.fov) * e;
+      to = { x: s.x + Math.cos(a) * sway, y: s.y + EYE + bob, z: s.z + Math.sin(a) * sway, az: s.az, tilt: s.tilt, dist: AHEAD, fov: s.fov };
     } else {
       if (this.follow) { const v = this.follow(); if (v) { g.x = v.x; g.z = v.z; } } g.x = clamp(g.x, LIMIT.x0, LIMIT.x1); g.z = clamp(g.z, LIMIT.z0, LIMIT.z1); this.focusY = this.follow?.()?.y ?? Math.max(0, this.h(g.x, g.z));
       const t = (g.tilt * Math.PI) / 180, a = (g.az * Math.PI) / 180; to = { x: g.x - Math.sin(a) * Math.cos(t) * g.dist, y: this.focusY + Math.sin(t) * g.dist, z: g.z + Math.cos(a) * Math.cos(t) * g.dist, az: g.az, tilt: g.tilt, dist: g.dist, fov: LENS };
