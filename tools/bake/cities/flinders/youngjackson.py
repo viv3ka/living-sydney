@@ -14,7 +14,7 @@ import numpy as np
 from shapely.geometry import Polygon
 from cities.flinders.kit import Kit, DARK, GLASS, LIT, FOOT, PAINT, letters, repeat, AWNING
 from cities.painted import Wall
-from cities.flinders.pixelify import pixels, LIGHT
+from cities.flinders.pixelify import pixels, length, LIGHT
 
 B, A0, A1 = -47.6, 110.45, 139.5
 E1, CUT = 141.2, -49.55                                    # the Swanston Street wall, and where the cut corner meets it
@@ -113,7 +113,20 @@ def iron(K, W, m, a, b, z, h, d):
     for x in (a, b): W.box(m, x - .02, x + .02, z, z + h, 0, d + .04)
 
 
-B_SCREEN = -48.09                                           # the plane of the screen's face along Flinders Street
+class Bend:
+    """The screen's face as one wall that turns the corner, for `pixels`: u runs along it from its west end, straight to a = ca, round a quarter circle
+    of radius r, and straight again up Swanston Street to b = end."""
+    def __init__(s, F, b, a, ca, r, end): s.F, s.b, s.a, s.ca, s.r, s.flat, s.arc = F, b, a, ca, r, ca - a, r * math.pi / 2; s.long = s.flat + s.arc + (b - r - end)
+
+    def at(s, u, d):
+        if u <= s.flat: return s.b + d, s.a + u
+        x = min((u - s.flat) / s.r, math.pi / 2); return s.b - s.r + (s.r + d) * math.cos(x) - max(0, u - s.flat - s.arc), s.ca + (s.r + d) * math.sin(x)
+
+    def box(s, m, u0, u1, w0, w1, d0, d1):
+        """A bar of a letter, bent with the face: it turns every tenth of a metre on the curve, and is straight off it."""
+        lo, hi = max(u0, s.flat), min(u1, s.flat + s.arc); turns = np.linspace(lo, hi, math.ceil((hi - lo) / .1) + 1) if hi > lo + 1e-6 else []
+        us = [u0] + [u for u in turns if u0 + .02 < u < u1 - .02] + [u1]
+        s.F.extrude(m, Polygon([s.at(u, d1) for u in us] + [s.at(u, d0) for u in us[::-1]]), w0, w1)
 
 
 def screen(K, W):
@@ -124,7 +137,8 @@ def screen(K, W):
     K.F.extrude(K.c('#26282b'), Polygon(path + inner[::-1]), 20.05, 22.9)
     face = K.c('#15181c'); out = [(-48.09, 117.0)] + [(cb + (r + .06) * math.cos(x), ca + (r + .06) * math.sin(x)) for x in t] + [(-56.4, ca + r + .06)]
     K.F.extrude(face, Polygon(out + [(p[0], p[1]) for p in ([(-48.2, 117.0)] + [(cb + (r - .05) * math.cos(x), ca + (r - .05) * math.sin(x)) for x in t] + [(-56.4, ca + r - .05)])[::-1]]), 20.35, 22.65)
-    pixels(W, K.p(LIGHT, LIT), 'LIVING MELBOURNE', 126.9, 21.5, .1875, B_SCREEN - B + .06, B_SCREEN - B - .1)          # this map's name, where the real one sells things
+    # this map's name, where the real one sells things: along Flinders Street and round the corner, ending where the curve does, 4 m short of the far end
+    bend = Bend(K.F, -48.09, 117.0, ca, r + .06, -56.4); pixels(bend, K.p(LIGHT, LIT), 'LIVING MELBOURNE', bend.long - 4 - length('LIVING MELBOURNE') * .1875 / 2, 21.5, .1875, .06, -.1)
     steel = K.c('#3b3d40')
     for a in np.arange(117, 138, 2.1): K.block(steel, -48.5, -48.35, a - .06, a + .06, 18, 20.1); K.block(steel, -50.2, -50.05, a - .06, a + .06, 18, 21.5); K.block(steel, -50.1, -48.5, a - .05, a + .05, 21.3, 21.42)
     for b in (-52, -54.3, -56.5): K.block(steel, b - .06, b + .06, ca + r - .3, ca + r - .15, 18, 20.1)
