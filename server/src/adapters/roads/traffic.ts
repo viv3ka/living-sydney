@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto';
 import { defineAdapter, distM, plain, ts } from '../../core/adapter.ts';
 import { BOUNDS, inBounds, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { pb } from '../transit/_gtfs.ts';
-import { HOUR, type P } from './_util.ts';
+import { bends, HOUR, type P } from './_util.ts';
 
-const thin = (p: P[], max = 60): P[] => { const k = Math.ceil(p.length / max); return p.filter((_, i) => i % k === 0 || i === p.length - 1).map(([a, b]): P => [+a.toFixed(5), +b.toFixed(5)]); };
 const length = (p: P[]) => p.slice(1).reduce((a, q, i) => a + distM(...p[i], ...q), 0);
 const middle = (p: P[]) => p[Math.floor(p.length / 2)];
 const hash = (s: string) => createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -66,7 +65,7 @@ const tomtomFlow = defineAdapter({
     const rank: Record<string, number> = { Motorway: 4, 'International road': 4, 'Major road': 2, 'Secondary road': 1 };
     lines.sort((a, b) => b.m * (rank[String(b.l.props.road_type)] ?? 1) * (1.6 - Number(b.l.props.traffic_level ?? 1)) - a.m * (rank[String(a.l.props.road_type)] ?? 1) * (1.6 - Number(a.l.props.traffic_level ?? 1)));
     ctx.setEntities([...new Map(lines.slice(0, 900).map(({ l }): [string, Entity] => {
-      const path = thin(l.path, 40), c = middle(path), closed = l.props.road_closure === true || l.props.road_closure === 'true', ratio = closed ? 0 : Math.round(Number(l.props.traffic_level ?? 1) * 100) / 100;
+      const path = bends(l.path), c = middle(l.path), closed = l.props.road_closure === true || l.props.road_closure === 'true', ratio = closed ? 0 : Math.round(Number(l.props.traffic_level ?? 1) * 100) / 100;
       const id = 'tomtom-flow:' + hash([path[0], path.at(-1)].flat().map((v) => v!.toFixed(4)).join() + l.props.road_type);
       return [id, { id, kind: 'roadsegment', source: 'tomtom-flow', basis: 'observed', label: String(l.props.road_type ?? 'Road'), lat: c[0], lon: c[1], t: now, expires: now + 40 * 60e3, props: { path, ratio, color: hue(ratio, closed), status: closed ? 'Closed' : `${Math.round(ratio * 100)}% of free-flow speed`, attribution: '© TomTom' } }];
     })).values()]);
@@ -87,7 +86,7 @@ const tomtomIncidents = defineAdapter({
       const path = c.map(([lo, la]): P => [la, lo]), [lat, lon] = middle(path), [name, kind] = ICON[p.iconCategory] ?? ['Incident', 'traffic']; if (!inBounds(lat, lon)) continue;
       const mins = Math.round((p.delay ?? 0) / 60); if (p.iconCategory === 6 && mins < 3) continue;
       const road = (p.roadNumbers ?? []).join('/'), where = plain([p.from, p.to && p.to !== p.from ? 'to ' + p.to : ''].filter(Boolean).join(' '), 120);
-      out.push({ id: 'tomtom-incidents:' + p.id, kind, source: 'tomtom-incidents', basis: 'observed', title: plain(`${name}${road ? ' on ' + road : ''}${mins >= 2 ? `, about ${mins} min delay` : ''}`, 110), detail: plain([(p.events ?? []).map((e: any) => e.description).join(', '), where].filter(Boolean).join('. '), 300) || undefined, lat, lon, place: where || undefined, t: ts(p.lastReportTime) ?? ts(p.startTime) ?? now, start: ts(p.startTime), end: ts(p.endTime), severity: p.iconCategory === 8 || p.iconCategory === 1 ? (mins >= 10 ? 2 : 1) : mins >= 15 ? 2 : mins >= 6 ? 1 : 0, expires: now + 1.5 * HOUR, props: { delay: mins || undefined, path: path.length > 1 ? thin(path) : undefined, attribution: '© TomTom' } });
+      out.push({ id: 'tomtom-incidents:' + p.id, kind, source: 'tomtom-incidents', basis: 'observed', title: plain(`${name}${road ? ' on ' + road : ''}${mins >= 2 ? `, about ${mins} min delay` : ''}`, 110), detail: plain([(p.events ?? []).map((e: any) => e.description).join(', '), where].filter(Boolean).join('. '), 300) || undefined, lat, lon, place: where || undefined, t: ts(p.lastReportTime) ?? ts(p.startTime) ?? now, start: ts(p.startTime), end: ts(p.endTime), severity: p.iconCategory === 8 || p.iconCategory === 1 ? (mins >= 10 ? 2 : 1) : mins >= 15 ? 2 : mins >= 6 ? 1 : 0, expires: now + 1.5 * HOUR, props: { delay: mins || undefined, path: path.length > 1 ? bends(path) : undefined, attribution: '© TomTom' } });
     }
     ctx.setEvents(out.sort((a, b) => b.severity - a.severity).slice(0, 350));
   },
@@ -105,7 +104,7 @@ const hereFlow = defineAdapter({
     const t = ts(d.sourceUpdated) ?? Date.now(), out: { e: Entity; w: number }[] = [];
     for (const r of d.results ?? []) {
       const f = r.currentFlow, path = (r.location?.shape?.links ?? []).flatMap((l: any) => (l.points ?? []).map((p: any): P => [p.lat, p.lng])) as P[]; if (!f || path.length < 2 || !(f.freeFlow > 0)) continue;
-      const p = thin(path, 40), c = middle(p); if (!inBounds(c[0], c[1])) continue;
+      const p = bends(path), c = middle(path); if (!inBounds(c[0], c[1])) continue;
       const closed = f.traversability === 'closed', ratio = closed ? 0 : Math.min(1, Math.round((f.speed / f.freeFlow) * 100) / 100);
       out.push({ w: (r.location.length ?? 1) * (1.6 - ratio), e: { id: 'here-flow:' + hash(JSON.stringify([p[0], p.at(-1), r.location.description])), kind: 'roadsegment', source: 'here-flow', basis: (f.confidence ?? 1) > 0.7 ? 'observed' : 'estimated', label: plain(r.location.description ?? 'Road', 60), lat: c[0], lon: c[1], t, expires: Date.now() + HOUR, props: { path: p, ratio, mph: Math.round(f.speed * 2.23694), color: hue(ratio, closed), status: closed ? 'Closed' : `${Math.round(ratio * 100)}% of free-flow speed`, attribution: '© HERE' } } });
     }
@@ -124,7 +123,7 @@ const hereIncidents = defineAdapter({
     for (const r of d.results ?? []) {
       const i = r.incidentDetails, path = (r.location?.shape?.links ?? []).flatMap((l: any) => (l.points ?? []).map((p: any): P => [p.lat, p.lng])) as P[]; if (!i?.id || !path.length) continue;
       const [lat, lon] = middle(path); if (!inBounds(lat, lon)) continue;
-      out.push({ id: 'here-incidents:' + i.id, kind: i.roadClosed ? 'road-closure' : HERE[i.type] ?? 'traffic', source: 'here-incidents', basis: 'observed', title: plain(i.summary?.value ?? i.description?.value ?? i.type, 110), detail: plain(i.description?.value, 300) || undefined, lat, lon, t: ts(i.entryTime) ?? ts(i.startTime) ?? now, start: ts(i.startTime), end: ts(i.endTime), severity: i.roadClosed || i.criticality === 'critical' ? 2 : i.criticality === 'major' ? 1 : 0, expires: now + 2 * HOUR, props: { path: path.length > 1 ? thin(path) : undefined, attribution: '© HERE' } });
+      out.push({ id: 'here-incidents:' + i.id, kind: i.roadClosed ? 'road-closure' : HERE[i.type] ?? 'traffic', source: 'here-incidents', basis: 'observed', title: plain(i.summary?.value ?? i.description?.value ?? i.type, 110), detail: plain(i.description?.value, 300) || undefined, lat, lon, t: ts(i.entryTime) ?? ts(i.startTime) ?? now, start: ts(i.startTime), end: ts(i.endTime), severity: i.roadClosed || i.criticality === 'critical' ? 2 : i.criticality === 'major' ? 1 : 0, expires: now + 2 * HOUR, props: { path: path.length > 1 ? bends(path) : undefined, attribution: '© HERE' } });
     }
     ctx.setEvents(out.sort((a, b) => b.severity - a.severity).slice(0, 350));
   },
@@ -146,7 +145,7 @@ const cwz = defineAdapter({
       const pts = (g?.type === 'LineString' || g?.type === 'MultiPoint' ? g.coordinates : g?.type === 'Point' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates.flat() : []) as [number, number][]; if (!pts.length) continue;
       const path = pts.map(([lo, la]): P => [la, lo]), [lat, lon] = middle(path), start = ts(p.start_date), end = ts(p.end_date); if (!inBounds(lat, lon) || end && end < now || start && start > now + 3 * 864e5) continue;
       const live = !start || start <= now, impact = IMPACT[p.vehicle_impact] ?? '', closed = p.vehicle_impact === 'all-lanes-closed';
-      out.push({ id: 'massdot-work-zones:' + (f.id ?? hash(JSON.stringify([c.road_names, p.start_date, pts[0]]))), kind: closed ? 'road-closure' : 'construction', source: 'massdot-work-zones', basis: p.start_date_verified || p.is_start_date_verified ? 'observed' : 'scheduled', title: plain(`${(c.road_names ?? ['Road']).join('/')}${DIR[c.direction] ?? ''}: ${c.event_type === 'detour' ? 'detour' : 'work zone'}${impact ? ', ' + impact : ''}`, 110), detail: plain(c.description, 300) || undefined, lat, lon, t: ts(c.update_date) ?? upd, start, end, severity: closed && live ? 2 : /some-lanes|alternating/.test(p.vehicle_impact ?? '') && live ? 1 : 0, expires: now + HOUR, props: { status: live ? 'Active' : 'Upcoming', path: path.length > 1 ? thin(path) : undefined } });
+      out.push({ id: 'massdot-work-zones:' + (f.id ?? hash(JSON.stringify([c.road_names, p.start_date, pts[0]]))), kind: closed ? 'road-closure' : 'construction', source: 'massdot-work-zones', basis: p.start_date_verified || p.is_start_date_verified ? 'observed' : 'scheduled', title: plain(`${(c.road_names ?? ['Road']).join('/')}${DIR[c.direction] ?? ''}: ${c.event_type === 'detour' ? 'detour' : 'work zone'}${impact ? ', ' + impact : ''}`, 110), detail: plain(c.description, 300) || undefined, lat, lon, t: ts(c.update_date) ?? upd, start, end, severity: closed && live ? 2 : /some-lanes|alternating/.test(p.vehicle_impact ?? '') && live ? 1 : 0, expires: now + HOUR, props: { status: live ? 'Active' : 'Upcoming', path: path.length > 1 ? bends(path) : undefined } });
     }
     ctx.setEvents(out.slice(0, 500));
   },
