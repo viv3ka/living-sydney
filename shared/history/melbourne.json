@@ -194,6 +194,36 @@
     [2025, "The hall reopens in February, extended and with new kitchens, as A C C Farran Hall.", ""],
     [2026, "The library is refitted, and its west verandah glazed.", ""]
    ]
+  },
+  {
+   "name": "Federation Square",
+   "model": "melbourne_square",
+   "before": "Before the railway.",
+   "from": 1855,
+   "to": 2027,
+   "view": {
+    "lat": -37.81745,
+    "lon": 144.9695,
+    "dist": 430,
+    "az": 20,
+    "tilt": 32
+   },
+   "stages": [
+    [1859, "Princes Bridge station opens on 8 February, in a cutting beside Flinders Street.", "Cutting drawn from where the last tracks lay; its buildings are not known"],
+    [1865, "The line is joined to Flinders Street under Swanston Street, and the station closes.", ""],
+    [1879, "It reopens for trains to Gippsland, with one long platform. A footbridge leads down from Flinders Street.", "From a photograph of about 1885; sizes estimated"],
+    [1910, "An island takes its place, for platforms 15 and 16. Platform 1 East runs beside it from Flinders Street station.", "From photographs"],
+    [1913, "A new station building stands on the corner, its gable to Swanston Street.", "From a photograph; year estimated"],
+    [1926, "A verandah shelters Flinders Street.", "From photographs; there by this year"],
+    [1930, "The building is lengthened east, over the tracks.", "Year and length estimated"],
+    [1946, "The verandah turns the corner. Signs on the parapet advertise the zoo and careers on the railways.", "From photographs; there by this year"],
+    [1964, "The building comes down, and the platforms are lowered.", "From photographs"],
+    [1967, "Two office towers stand over the station, on a podium with two decks of parking. Everyone calls them the Gas and Fuel buildings.", "South fronts from photographs; Flinders Street side estimated"],
+    [1980, "The station loses its name, and becomes platforms 14, 15 and 16 of Flinders Street.", ""],
+    [1997, "The towers come down, and platforms 15 and 16 go.", ""],
+    [1999, "A deck covers the railway.", ""],
+    [2002, "Federation Square opens on 26 October.", ""]
+   ]
   }
  ]
 }
