@@ -163,8 +163,9 @@ function riverMask() {
       const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], ux = bx - ax, uz = bz - az, L = Math.hypot(ux, uz) || 1e-6, reach = Math.max(half(run), half(run + L)) * 1.25;
       const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x0) / m)), c1 = Math.min(w - 1, Math.ceil((Math.max(ax, bx) + reach - x0) / m)), r0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - z0) / m)), r1 = Math.min(h - 1, Math.ceil((Math.max(az, bz) + reach - z0) / m));
       for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
-        const px = x0 + (x + 0.5) * m - ax, pz = z0 + (y + 0.5) * m - az, t = Math.min(Math.max((px * ux + pz * uz) / (L * L), 0), 1), q = Math.hypot(px - ux * t, pz - uz * t), hw = half(run + L * t); if (q >= hw * 1.25) continue;
-        const o = (y * w + x) * 2; d[o] = Math.max(d[o], 255 * (1 - S(hw, hw * 1.25, q)) * S(0, r.mouth, run + L * t)); d[o + 1] = Math.min(d[o + 1], q);
+        const px = x0 + (x + 0.5) * m - ax, pz = z0 + (y + 0.5) * m - az, along = (px * ux + pz * uz) / (L * L); if (along < 0 && i > 1) continue; // behind it is the last stretch's, whose place in the fade at the mouth is its own
+        const t = Math.min(Math.max(along, 0), 1), q = Math.hypot(px - ux * t, pz - uz * t), hw = half(run + L * t); if (q >= hw * 1.25) continue;
+        const o = (y * w + x) * 2; d[o] = Math.max(d[o], 255 * (1 - S(hw, hw * 1.25, q)) * (r.mouth ? S(0, r.mouth, run + L * t) : 1)); d[o + 1] = Math.min(d[o + 1], q);
       }
       run += L;
     }
