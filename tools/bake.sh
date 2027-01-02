@@ -50,6 +50,9 @@ elif [ -n "$HAG" ]; then ls "$G/hag" | grep -q hag || "$PY" tools/bake/fetch_hag
 [ -s "$G/osm/layers.pkl" ] && [ "$G/osm/layers.pkl" -nt tools/bake/osm_extract.py ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
 # rebuild the rasters when they are missing or older than the last file added to .geo/hag
 [ -s "$G/ras/dtm10f.npy" ] && [ "$G/ras/dtm10f.npy" -nt "$G/hag" ] || { "$PY" tools/bake/rasters.py "$G/hag" "$G/ras"; "$PY" tools/bake/fill_dtm.py "$G/ras"; }
+# the ground corrected inside a surveyed area (survey_ground.py says where the survey comes from); without the survey, none of an old one's
+if [ -s "$G/survey/CoM_Point_Cloud_2018_LAS.zip" ]; then [ "$G/ras/dtm10s.npy" -nt "$G/ras/dtm10f.npy" ] && [ "$G/ras/dtm10s.npy" -nt tools/bake/survey_ground.py ] || "$PY" tools/bake/survey_ground.py "$G"
+else rm -f "$G/ras/dtm10s.npy"; fi
 # bake beside the current city and swap it in at the end, so a failed bake leaves the last one working
 FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 "$PY" tools/bake/bake.py "$G" "$OUT"
