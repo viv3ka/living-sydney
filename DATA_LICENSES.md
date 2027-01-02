@@ -69,9 +69,13 @@ Sydney (`tools/bake/cities/sydney.py`):
   (`tools/bake/cities/melbourne_shrine.py`, `melbourne_government_house.py`, `melbourne_parliament.py`,
   `melbourne_exhibition.py`, `melbourne_museum.py`, `melbourne_cathedral.py`, `melbourne_spring_street.py`,
   `melbourne_station.py`, `melbourne_library.py`,
-  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`, `melbourne_regent.py`, `melbourne_her_majestys.py`, `melbourne_trinity.py` with `trinity/`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
+  `melbourne_st_pauls.py`, `melbourne_federation_square.py`, `melbourne_arts_centre.py`, `melbourne_forum.py`, `melbourne_regent.py`, `melbourne_her_majestys.py`, `melbourne_chinatown_gates.py`, `melbourne_cohen_place.py`, `melbourne_trinity.py` with `trinity/`): plans and main heights from the City of Melbourne's 2023 building footprints (CC BY 4.0),
   Federation Square's floor levels, walls, outlines and roofs from its 3D Point Cloud 2018 (CC BY 4.0, `tools/dev/square_levels.py` and `square_roofs.py`), the levels of the river bank and its wall and the Arts Centre's spire, skirt and roofs and Forum Melbourne's walls, tower, minarets and roofs and the Regent Theatre's and Her Majesty's fronts, canopies and roofs from the same, paving and roof details from Vicmap Basemap's imagery (© State of Victoria, CC BY 4.0), other proportions and colours read off photographs on
   Wikimedia Commons, from which only measurements are taken
+- The pictures worn by Melbourne's hand-built landmarks (`web/static/pictures/melbourne.webp`, drawn by `tools/bake/pictures.py` from the tracings beside the models in
+  `tools/bake/cities/melbourne_chinatown_gate.png`, `melbourne_cohen_place.png` and `melbourne_cohen_place.json`) are traced from photographs on Wikimedia Commons and are
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): "Chinese Arch Little Bourke St Melbourne" by Ev Brown (CC BY 2.0), "Chinatown Melbourne" by Misaochan2 (CC BY-SA 3.0),
+  "Chinese Museum, Melbourne - www.joyofmuseums.com - exterior" by Joyofmuseums (CC BY-SA 4.0) and "Dr. Sun Yat Sen Statue" by Debra Widdicombe (CC BY-SA 4.0)
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 - Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,

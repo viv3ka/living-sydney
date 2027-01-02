@@ -302,7 +302,7 @@ def her_majestys():
     B(wall, WEST - .08, WEST + .5, SOUTH + .02, SOUTH + 6, 24, 36.1)
 
     # ================================================================ the awning, its edge hung with a fringe and a row of bulbs, and the street floor of brown tiles
-    fascia, soffit, fringe, tile, tile2, door, sign = p('#dcc08c'), p('#8d8878', DARK), p('#8f9492'), p('#6b5444'), p('#5a4638'), p('#6e3a26'), p('#3a2a24'); glass = p('#222a30', GLASS); gilt = p('#d9b25a'); D4 = 4.0
+    fascia, soffit, fringe, tile, tile2, door, sign = p('#dcc08c'), p('#8d8878', DARK), p('#8f9492'), p('#635850'), p('#544b45'), p('#674536'), p('#3a2a24'); glass = p('#222a30', GLASS); gilt = p('#bfa468'); D4 = 4.0
     def awning(X, u0, u1, z, d):
         X.box(soffit, u0, u1, z - .32, z - .1, 0, d - .12); X.box(fascia, u0, u1, z - .5, z, d - .15, d); X.box(fascia, u0, u1, z - .05, z + .04, d - .2, d + .08); X.box(fascia, u0, u1, z - .53, z - .46, d - .2, d + .06)
         repeat(fringe, X.moved(d=d - .05), u0, u1, .2, lambda t, Y, s: Y.relief(t, Polygon([(-.085, z - .5), (.085, z - .5), (.085, z - .6), (0, z - .68), (-.085, z - .6)]), .02, -.02))
