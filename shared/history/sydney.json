@@ -5,7 +5,11 @@
     "International Convention Centre": [-33.87517, 151.19975, 2016], "The Star": [-33.86792, 151.19505, 1997], "Sydney Fish Market": [-33.87438, 151.19067, 2026],
     "Sydney Aquarium": [-33.86961, 151.20191, 1988], "ABC Ultimo Centre": [-33.88220, 151.20166, 1991] },
   "bridges": ["Sydney Harbour Bridge", "Anzac Bridge"],
-  "landmarks": {
+ "planted": { "from": 1813, "source": "https://en.wikipedia.org/wiki/The_Domain,_Sydney: the plantings of 1813 to 1816" },
+  "plantings": [
+  {"name": "Hyde Park", "tree": ["Ficus microcarpa"], "over": 80, "year": 1930, "box": [-33.8768, 151.2095, -33.8695, 151.2125], "source": "https://en.wikipedia.org/wiki/Hyde_Park,_Sydney: the avenue of Hill's figs newly planted in a photograph of 1930"}
+ ],
+ "landmarks": {
     "25 Martin Place": 1977, "Anzac Bridge": 1995, "Aurora Place": 2000, "Australia Square": 1967, "Plaza Building": 1964,
     "Bennelong Apartments": 1998, "Brickpit Ring": 2005, "Chifley Tower": 1992, "Crown Sydney": 2021, "Customs House": 1887,
     "Deutsche Bank Place": 2005, "General Post Office": 1891, "Government House": 1845, "Governor Phillip Tower": 1993,

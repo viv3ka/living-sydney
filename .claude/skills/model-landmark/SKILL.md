@@ -192,8 +192,8 @@ committing. A test that has never failed has not been tested: make it fail once 
 
 ## 6. The years slider
 
-A landmark with a history gets a module in `tools/years/` and an entry under `sites` in `shared/history/<city>.json` (four sites at
-most: the shader keeps four). Read `tools/years/trinity_college.py`, which takes its states from the models' `PAST` and keeps each
+A landmark with a history gets a module in `tools/years/` and an entry under `sites` in `shared/history/<city>.json` (eight sites at
+most: the shader keeps eight). Read `tools/years/trinity_college.py`, which takes its states from the models' `PAST` and keeps each
 triangle once with the years it stood, and `melbourne_station.py`, which orders one building's construction from a panorama.
 
 - The module gives `pieces(level)`: (vertices, faces, (tint, r, g, b), from, to, rises). What is new rises from the ground over the

@@ -10,7 +10,7 @@ Sources
   Photographs on Wikimedia Commons: "AUS Melbourne, Central Business District, Exhibition Street 006" (2023), squared up on the front's surveyed width and height, and "001" for the lamps under the
     awning; "ComedyTheatreMelbournefresco1" and "ComedyTheatreMelbournewindows" for the stage door and the small arches; "Comedy Theatre in December 2012" for the corner.
 
-Measured: widths and levels on the front to about 0.15 m, and then all of it raised 0.6 m to stand on the map's street. Estimated: how far parts stand out; the three middle windows over the awning, hidden by signs, drawn as those beside them; the
+Measured: widths and levels on the front to about 0.15 m, its foot drawn in by 0.4 m to meet the map's street. Estimated: how far parts stand out; the three middle windows over the awning, hidden by signs, drawn as those beside them; the
 Lonsdale Street side beyond its corner; the back. Left out: the show's signs, on the awning and over it, and the planters of 2023.
 """
 import math, os
@@ -30,10 +30,9 @@ LON, LAT, AXIS = 144.970166, -37.810252, 340.2            # the middle of the su
 FRONT, MID, H = -21.0, -1.3, 15.15                       # the front's line, its middle, and half its width
 STREET = 22.8
 _F = Frame(LON, LAT, AXIS); _at = lambda b, a: tuple((_F.O + _F.B * b + _F.A * a)[:2])
-LIFT = .6                                                # the map's street is about a metre higher here than the survey's: the front is raised by this, and its foot drawn in by the rest
 ROW = 35
 DOOR = 13.35                                             # the stage door's middle, from the front's, to the south
-PLACES = [Place('lyre and masks', _at(FRONT, MID - DOOR), 26.42 + LIFT, .04)]
+PLACES = [Place('lyre and masks', _at(FRONT, MID - DOOR), 26.42, .04)]
 
 
 def pictures():
@@ -131,4 +130,4 @@ def comedy():
     # ---------------------------------------------------------------- the corner to Lonsdale Street, in the same brick and stone
     N = F.wall(-17.0, N1, 'N'); wn = [sq(c, .6, a, b) for c in (-1.7, 1.9) for a, b in ((36.02, 37.66), (32.2, 34.0), (28.2, 30.0))]; skin(brick, N, -4.0, 4.0, 26.7, 38.0, wn, 0, -.44); N.box(dark, -3.9, 3.9, 26.8, 38, -.5, -.42); N.box(buff, -4.0, 4.05, 36.12, 36.28, -.1, .07); N.box(stone, -4.0, 4.2, STREET - .8, 26.75, -.44, .16); N.box(stone, -4.0, 4.3, 26.66, 26.8, -.1, .3); [N.box(shade, -4.0, 4.18, z, z + .03, .1, .168) for z in np.arange(23.25, 26.2, .46)]; N.box(buff, -4, 4.03, 27.9, 28.03, -.1, .07)
     for h in wn: c = (h[0][0] + h[2][0]) / 2; sash(green, glass, N, h, -.22, [(c - .6, (h[0][1] + h[1][1]) / 2 - .02, c + .6, (h[0][1] + h[1][1]) / 2 + .02)], .05)
-    return settle(p.models('Comedy Theatre'), (STREET, 26.3, 50), (23.75, 26.3 + LIFT, 50 + LIFT))
+    return settle(p.models('Comedy Theatre'), (STREET, 26.3, 50), (23.2, 26.3, 50))

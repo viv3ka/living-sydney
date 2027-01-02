@@ -28,7 +28,7 @@ from PIL import Image
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from pictures import Canvas, Place, hang, soft
-from cities.painted import Paint, DARK, GLASS, BRICK
+from cities.painted import Paint, DARK, GLASS, LIT, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import sweep, stem, leaf, berry, curl, letters
@@ -39,6 +39,7 @@ _F = Frame(*ORIGIN, AXIS); _at = lambda b, a: tuple((_F.O + _F.B * b + _F.A * a)
 # each front: its middle along the street and the line of its wall, the street's level on the map, and metres of height to one of the squared photograph's (from the point cloud's parapet)
 NPS, SKL, HALL, KMT = (-103.72, 3.68, 15.25, 1.19), (128.92, 5.5, 20.4, 1.19), (-91.41, 3.7, 15.4, 1.43), (130.99, -4.35, 20.7, .952)
 ROW = 20
+KMT_PLAQUE = 40                                          # the plaque of 1921, at the end of the city's list (melbourne_kmt_past.py)
 PLACES = [Place('num pon soon', _at(NPS[0] - .03, NPS[1] + 1.3), NPS[2] + 6.58 * NPS[3], .01), Place('gospel hall', _at(HALL[0] - .08, HALL[1]), HALL[2] + 2.27 * HALL[3], .012), Place('kuo min tang', _at(KMT[0] + .2, KMT[1]), KMT[2] + 5.0, .004)]
 
 
@@ -134,6 +135,12 @@ def settle(models, drawn, stands):
     for e in models: v = np.array(e[2], 'f8'); z = v[:, 2]; v[:, 2] = np.where(z < drawn[0], z + stands[0] - drawn[0], np.where(z > drawn[-1], z + stands[-1] - drawn[-1], np.interp(z, drawn, stands))); out.append((*e[:2], v, *e[3:]))
     return out
 
+def rooted(models, foot, to):
+    """The models with every foot, which is whatever reaches down to `foot`, run on down to `to`: the ground falls away behind a front that stands on the street."""
+    out = []
+    for e in models: v = np.array(e[2], 'f8'); z = v[:, 2]; v[:, 2] = np.where(z <= foot, np.minimum(z, to), z); out.append((*e[:2], v, *e[3:]))
+    return out
+
 
 # ---------------------------------------------------------------- Num Pon Soon Society, 200-202
 def num_pon_soon():
@@ -182,7 +189,7 @@ def num_pon_soon():
     letters(p('#8a3a30'), lambda x: X.moved(u=x, w=Z(8.9), d=-.02), 'NUMPONSOON', .095, -.02, .012, .14, .2, False)
     for u in (-.62, -.25, .25, .62): X.box(pale, u - .07, u + .07, Z(9.14), Z(9.5), -.1, .005); X.box(pale, u - .09, u + .09, Z(9.42), Z(9.5), -.1, .03); [X.box(shade, u - .045 + .035 * i, u - .025 + .035 * i, Z(9.16), Z(9.4), -.02, .018) for i in range(3)]
     for e in (-1, 1): X.relief(cream, Polygon([(e * u, Z(g)) for u, g in ((.77, 8.58), (1.14, 8.58), (1.15, 8.68), (1.08, 8.75), (.97, 8.77), (.88, 8.84), (.82, 8.95), (.8, 9.1), (.77, 9.12))]), -.06, -.4); stem(pale, X, [(e * x, y) for x, y in curl(1.07, Z(8.665), .085, 90, -1.3, 10)], [.03, .02], -.06, .035); X.box(cream, *sorted((e * 2.62, e * H)), Z(8.58), Z(8.68), -.5, .02)
-    return p.models('Num Pon Soon Society')
+    return settle(p.models('Num Pon Soon Society'), (NPS[2], NPS[2] + 3.5, 99), (15.0, NPS[2] + 3.5, 99))
 
 
 # ---------------------------------------------------------------- Sum Kum Lee, 112-114
@@ -235,7 +242,7 @@ def sum_kum_lee():
     for e in (-1, 1): [X.box(shade, *sorted((e * (1.95 + .36 * i), e * (2.2 + .36 * i))), Z(13.2), Z(13.68), -.12, -.05) for i in range(3)]; X.box(cream, *sorted((e * 3.1, e * H)), Z(13.0), Z(13.96), -.5, .0); pediment(pale, X, e * 3.5, .46, Z(14.02), .24 * k, .06, -.5, .07)
     X.box(cream, C - .72, C + .72, Z(13.8), Z(14.55), -.5, -.06); moulding(pale, X.moved(d=-.06), C - .74, C + .74, Z(14.5), Z(14.64), .12); pediment(pale, X, C, .6, Z(14.66), .28 * k, .02, -.5, .07); X.box(shade, C - .5, C + .5, Z(14.02), Z(14.42), -.08, -.03)
     for e in (-1, 1): X.relief(cream, Polygon([(C + e * u, Z(g)) for u, g in ((.7, 13.9), (1.3, 13.9), (1.32, 13.99), (1.24, 14.05), (1.08, 14.06), (.92, 14.14), (.82, 14.28), (.7, 14.34))]), -.08, -.45); stem(pale, X, [(C + e * x, y) for x, y in curl(1.22, Z(13.98), .08, 90, -1.2, 9)], [.03, .02], -.08, .04)
-    return p.models('Sum Kum Lee')
+    return settle(p.models('Sum Kum Lee'), (SKL[2], SKL[2] + 3.5, 99), (20.15, SKL[2] + 3.5, 99))
 
 
 # ---------------------------------------------------------------- the Chinese Mission Church, 196
@@ -281,28 +288,62 @@ def gospel_hall():
 
 
 # ---------------------------------------------------------------- the Chinese Nationalist Party, 109
-def kuo_min_tang():
-    b, a, g0, k = KMT; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'N'); Z = lambda y: g0 + y * k; blue, deep, brown, glass, blind, timber = p('#94afc0'), p('#7f9db0'), p('#64504a'), p('#2b3136', GLASS), p('#a79f8c'), p('#9a8b74'); brick, lead = p('#855549', BRICK), p('#85898c', DARK); lo, hi = -2.75, 2.75
+def kuo_min_tang(then=None):
+    """Today's front; or as Griffin left it ('griffin', 1921): bare cement and brick, screens hung with crystals over the windows, glass lanterns on the roof; or the brick warehouse
+    before it ('warehouse', about 1903), whose front no photograph here shows: a GUESS, from the piers the heritage register says are under the cement and its neighbour's round arches."""
+    b, a, g0, k = KMT; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'N'); Z = lambda y: g0 + y * k; blue, deep, brown, glass, blind, timber = *((p('#94afc0'), p('#7f9db0'), p('#64504a')) if not then else (p('#b5ab99'), p('#a1978a'), p('#aba08f'))), p('#2b3136', GLASS), p('#a79f8c'), p('#9a8b74') if not then else p('#4d4238'); brick, lead = p('#855549', BRICK), p('#85898c', DARK); lo, hi = -2.75, 2.75
     body(F, brick, lead, b - 2.75, b + 2.75, a - 16.0, a - .55, g0, Z(12.1)); P_ = (-2.3, -.9, .5, 1.9); BAY = (-1.6, -.2, 1.2); hw = .46          # the pilasters; the bays between them, and half a bay
+    if then == 'warehouse':
+        arch = lambda c, hw, z0, z1: head(c, hw, z0, z1, hw * .9, 11); hs = [h for c in BAY for h in (arch(c, .44, Z(5.3), Z(7.4)), arch(c, .44, Z(8.6), Z(10.5)))]; skin(brick, X, lo, hi, g0 - .6, Z(12.1), hs + [[(u1, g0 - .6), (u1, Z(3.4)), (u0, Z(3.4)), (u0, g0 - .6)] for u0, u1 in ((-2.1, -1.0), (-.72, .3), (.58, 1.7))], 0, -.5); X.box(p('#2a2726', DARK), lo + .1, hi - .1, g0, Z(12), -.85, -.56); pale = p('#b7ab95')
+        for h in hs: sash(timber, glass, X, h, -.24, [(h[0][0] - .88, h[0][1] + 1.0, h[0][0], h[0][1] + 1.06)], .06); X.box(pale, h[0][0] - .96, h[0][0] + .08, h[0][1] - .12, h[0][1], -.3, .08)
+        for u in P_ + (2.6,): X.box(brick, u - .17, u + .17, Z(4.9), Z(11.6), -.2, .1)
+        for u0, u1, m in ((-2.1, -1.0, glass), (-.72, .3, timber), (.58, 1.7, glass)): X.box(m, u0, u1, g0 - .6 if m is timber else Z(1.0), Z(3.4), -.4, -.3); X.box(brick, u0, u1, g0 - .6, Z(1.0), -.4, -.1) if m is glass else None
+        moulding(pale, X, lo, hi, Z(4.6), Z(4.9), .16); moulding(pale, X, lo, hi, Z(12.1), Z(12.45), .3); X.box(brick, lo, hi, Z(12.43), Z(12.6), -.6, .0); return settle(p.models('Chinese Nationalist Party'), (KMT[2], KMT[2] + 3.5, 99), (20.35, KMT[2] + 3.5, 99))
     octa = lambda c, h, z0, z1, ch: [(c + h, z0), (c + h, z1 - ch * 1.05), (c + h - ch * .5, z1 - ch * .42), (c + h - ch, z1), (c - h + ch, z1), (c - h + ch * .5, z1 - ch * .42), (c - h, z1 - ch * 1.05), (c - h, z0)]          # an arch of straight pieces
     X.box(brick, 2.2, hi, g0 - .6, Z(12.2), -.6, -.02); X.box(brick, lo, -2.58, g0 - .6, Z(12.2), -.6, -.02)
-    holes = [q for c in BAY for q in ([(c + hw - .06, Z(5.25)), (c + hw - .06, Z(7.55)), (c - hw + .06, Z(7.55)), (c - hw + .06, Z(5.25))], octa(c, hw - .06, Z(8.55), Z(10.95), .3))]; skin(blue, X, -2.58, 2.2, Z(5.0), Z(12.2), holes, 0, -.5); X.box(p('#2a2726', DARK), lo + .1, hi - .1, Z(4.9), Z(12), -.85, -.56)
+    holes = [q for c in BAY for q in ([(c + hw - .06, Z(5.25)), (c + hw - .06, Z(7.55)), (c - hw + .06, Z(7.55)), (c - hw + .06, Z(5.25))], octa(c, hw - .06, Z(8.55), Z(10.95), .3))]
+    if then: holes = [q for c in BAY for q in ([(c + hw - .03, Z(5.25)), (c + hw - .03, Z(7.3)), (c - hw + .03, Z(7.3)), (c - hw + .03, Z(5.25))], octa(c, hw - .03, Z(9.05), Z(10.95), .3))]
+    tall = [octa(c, hw - .03, Z(5.25), Z(10.95), .3) for c in BAY]; skin(blue, X, -2.58, 2.2, Z(5.0), Z(12.2), tall if then else holes, 0, -.5); [X.box(blue, c - hw, c + hw, Z(7.3), Z(9.05), -.5, -.28) for c in BAY if then]          # Griffin's bays ran from sill to arch in one recess; X.box(p('#2a2726', DARK), lo + .1, hi - .1, Z(4.9), Z(12), -.85, -.56)
     for h in holes:
         c = (h[0][0] + h[-1][0]) / 2; q = Polygon(h); z0, z1 = q.bounds[1], q.bounds[3]; X.relief(blind, q, -.32, -.45); sash(timber, glass, X, h, -.24, [(c - hw, (z0 + z1) / 2 - .04, c + hw, (z0 + z1) / 2 + .04)], .06); X.box(deep, c - hw, c + hw, z0 - .1, z0 + .02, -.3, .03)
         for g in (blind,): X.relief(g, q.buffer(-.1, join_style='mitre').intersection(rect(-9, z0, 9, z1 - .25)), -.27, -.3)
+    crystal = lambda u, z, w, h, d: loft(deep, [[X.P(u + x * w * t, z - h * (1 - t), -.2 + (.2 + d) * y * t) for x, y in ((-1, 0), (-.4, 1), (.4, 1), (1, 0))] for t in (.06, 1.)])          # a pyramid hung point down, its flat top to the sky
+    def screen(c, zc, plate):
+        """A pierced screen: four eight-sided holes about a cross, bars through each, a crystal in each and one between."""
+        for e in (-1, 1):
+            for g in (-1, 1):
+                x, y = c + e * .205, zc + g * .205; hole = Polygon([(x + .165 * math.cos(t), y + .165 * math.sin(t)) for t in np.radians(np.arange(8) * 45 + 22.5)]); half = rect(min(c, c + e * .6), min(zc, zc + g * .6), max(c, c + e * .6), max(zc, zc + g * .6))
+                X.relief(blue, plate.intersection(half).difference(hole).simplify(.001), -.08, -.18); X.box(blue, x - .014, x + .014, y - .16, y + .16, -.165, -.11); X.box(blue, x - .16, x + .16, y - .014, y + .014, -.165, -.11); crystal(x, y + .07, .1, .16, .02)
+        crystal(c, zc + .08, .12, .18, .06)
     for i, c in enumerate(BAY):          # round each head, three steps of straight-sided arch, and a sunk field under the upper window
         for j in range(3): g = .07 + .13 * j; ring(blue if j % 2 == 0 else deep, X, octa(c, hw + g - .13, Z(10.3), Z(11.0) + g - .13, .34 + .05 * j), octa(c, hw + g, Z(10.3), Z(11.0) + g, .36 + .05 * j), .05 + .07 * j, -.1)
-        X.box(deep, c - .3, c + .3, Z(7.75), Z(8.35), -.05, .035)
+        if not then: X.box(deep, c - .3, c + .3, Z(7.75), Z(8.35), -.05, .035); continue
+        screen(c, Z(6.84), plate=rect(c - .43, Z(6.84) - .44, c + .43, Z(6.84) + .44)); screen(c, Z(10.46), plate=Polygon(octa(c, hw - .03, Z(9.98), Z(10.95), .3)))
+        for e in (-1, 1): X.box(blue, c + e * .18 - .014, c + e * .18 + .014, Z(7.2), Z(10.1), -.26, -.12)
+        for i in range(9): crystal(c, Z(7.44 + .333 * i), .18, .29, .12)          # the chain of nine between them, down the cement and across the open window
     for i, u in enumerate(P_):           # the pilasters, stepped back at either side, with a scrolled neck; over each a shelf like a pyramid upside down, and a small gabled spire on it
         for w, d in ((.27, .07), (.2, .14), (.11, .2)): X.box(blue, u - w, u + w, Z(5.0), Z(10.45), -.2, d)
         X.box(blue, u - .33, u + .33, Z(5.0), Z(5.22), -.2, .16); X.box(blue, u - .31, u + .31, Z(10.42), Z(10.52), -.2, .24)
         for e in (-1, 1): berry(deep, X, u + e * .28, Z(10.38), .085, .12, .09, 8)
         loft(blue, [[X.P(u + x * r, Z(y), d) for x, d in ((-1, -.1), (1, -.1), (1, r * 1.1), (-1, r * 1.1))] for r, y in ((.07, 11.12), (.2, 11.38), (.38, 11.68), (.4, 11.84))]); X.relief(blue, Polygon([(u - .17, Z(11.82)), (u + .17, Z(11.82)), (u, Z(12.42))]), .3, -.1); X.relief(deep, Polygon([(u - .08, Z(11.86)), (u + .08, Z(11.86)), (u, Z(12.18))]), .34, .2); X.relief(blue, Polygon([(u - .26, Z(11.82)), (u - .15, Z(11.82)), (u - .09, Z(12.05)), (u - .15, Z(12.05))]), .2, -.1); X.relief(blue, Polygon([(u + .15, Z(11.82)), (u + .26, Z(11.82)), (u + .15, Z(12.05)), (u + .09, Z(12.05))]), .2, -.1)
+    if then:          # finials on the parapet, a flagstaff on each of the outer two, and on the others lanterns of coloured glass
+        flag, gold = [p(c, LIT) for c in ('#b3262c', '#d9a62e', '#2f64ad', '#ece8dc', '#2a2a2c')], p('#ece8dc', LIT)
+        for n, u in enumerate(P_):
+            loft(blue, [[X.P(u + x * r, Z(y), .02 + d * r * .8) for x, d in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r, y in ((.19, 12.44), (.17, 12.6), (.06, 12.88), (.055, 13.12))]); X.relief(deep, Polygon([(u - .1, Z(12.46)), (u + .1, Z(12.46)), (u, Z(12.64))]), .19, .1)
+            if n in (0, 3): loft(blue, [[X.P(u + r * math.cos(t), Z(y), .02 + r * math.sin(t)) for t in np.arange(4) * math.pi / 2] for r, y in ((.05, 13.0), (.15, 13.1), (.15, 13.2), (.02, 13.34))]); loft(timber, [[X.P(u + r * math.cos(t), Z(y), .02 + r * math.sin(t)) for t in np.arange(6) * math.pi / 3] for r, y in ((.022, 13.3), (.012, 15.6))]); continue
+            for q_ in range(4):          # four upright panes about a mast, each a triangle on a raking arm: the party's flag and the republic's five bars by turns
+                W = X.moved(u=u, d=.02).moved(turn=45 + 90 * q_); pt = lambda a_, c_, b_: (c_ * .66, Z(14.06) * a_ + Z(13.5) * c_ + Z(12.98) * b_); both = lambda m, g, t=.012: W.relief(m, Polygon(g), t, -t)
+                if q_ % 2 == (0 if n == 1 else 1):
+                    both(flag[2], [pt(1, 0, 0), pt(.5, .5, 0), pt(0, .5, .5), pt(.5, 0, .5)]); both(flag[0], [pt(.5, .5, 0), pt(0, 1, 0), pt(0, .5, .5)]); both(flag[0], [pt(.5, 0, .5), pt(0, .5, .5), pt(0, 0, 1)]); m0 = np.array(pt(.5, .25, .25)); both(gold, [tuple(m0 + .055 * np.array([math.cos(t), math.sin(t)])) for t in np.arange(10) * math.pi / 5], .024)
+                    for j in range(12): t = j * math.pi / 6; both(gold, [tuple(m0 + r_ * np.array([math.cos(t + w_), math.sin(t + w_)])) for r_, w_ in ((.065, -.2), (.115, 0), (.065, .2))], .024)
+                else: [both(m, [pt(1 - t0, 0, t0), pt(0, 1 - t0, t0), pt(0, 1 - t1, t1)] + ([pt(1 - t1, 0, t1)] if t1 < 1 else [])) for m, t0, t1 in zip(flag, (0, .2, .4, .6, .8), (.2, .4, .6, .8, 1))]
+                W.relief(blue, Polygon([(.0, Z(12.9)), (.1, Z(12.95)), (.66, Z(13.42)), (.79, Z(13.42)), (.79, Z(13.5)), (.66, Z(13.52)), (.06, Z(13.06)), (0, Z(13.06))]), .05, -.05)
+            loft(blue, [[X.P(u + r * math.cos(t), Z(y), .02 + r * math.sin(t)) for t in np.arange(4) * math.pi / 2 + math.pi / 4] for r, y in ((.05, 12.95), (.08, 13.1), (.03, 14.0), (.005, 14.12))])
     moulding(blue, X, lo, hi, Z(12.18), Z(12.45), .34); X.box(blue, lo, hi, Z(12.43), Z(12.6), -.6, .0); X.box(lead, lo, hi, Z(12.58), Z(12.63), -.6, .03)
     # the street floor: a cornice over a plain band, and below it Griffin's ribs, pierced stars, and a plaque over the door
     moulding(brown, X, lo - .02, hi + .02, Z(4.72), Z(5.02), .2); X.box(brown, lo, hi, Z(3.85), Z(4.74), -.6, .02); X.box(brown, lo, hi, Z(3.78), Z(3.88), -.3, .1)
     for u in (-2.62, 2.28): X.box(brown, u - .13, u + .13, Z(3.7), Z(4.95), -.2, .14); X.relief(brown, Polygon([(u - .18, Z(4.95)), (u + .18, Z(4.95)), (u + .18, Z(5.0)), (u, Z(5.16)), (u - .18, Z(5.0))]), .24, -.1); loft(brown, [[X.P(u + x * r, Z(y), d) for x, d in ((-1, -.1), (1, -.1), (1, r * 1.3), (-1, r * 1.3))] for r, y in ((.05, 3.52), (.15, 3.72))])
-    for u0, u1 in ((-2.7, -2.12), (1.68, 2.75)): X.box(brown, u0, u1, g0 - .6, Z(3.8), -.6, .0); X.box(brown, u0 - .03, u1 + .0, g0 - .6, Z(.42), -.3, .06); repeat_ = np.arange(Z(.5), Z(3.7), .095); [X.box(brown, u0, u1, z, z + .06, -.05, .03) for z in repeat_]
+    for u0, u1 in ((-2.7, -2.12), (1.68, 2.75)): X.box(brown if not then else p('#6d4038'), u0, u1, g0 - .6, Z(3.8), -.6, .0); X.box(brown, u0 - .03, u1 + .0, g0 - .6, Z(.42), -.3, .06); repeat_ = np.arange(Z(.5), Z(3.7), .095); [X.box(brown if not then else p('#7a4a40'), u0, u1, z, z + .06, -.05, .03) for z in repeat_]
     X.box(p('#2d2422', DARK), -2.2, 1.75, g0, Z(3.8), -.75, -.5)
     for s, (o0, o1), (q0, q1) in ((-1, (-2.12, -1.24), (-1.24, -.68)), (1, (.74, 1.68), (.18, .74))):
         X.box(brown, q0, q1, g0 - .6, Z(2.85), -.5, .1); X.box(brown, q0 - .03, q1 + .03, g0 - .6, Z(.25), -.3, .16); X.box(glass, o0, o1, Z(1.3), Z(2.8), -.34, -.26); X.box(brown, o0, o1, g0 - .6, Z(.45), -.5, .0); X.box(timber, o0, o1, Z(1.25), Z(1.34), -.36, -.05); [X.box(timber, *sorted((u, u + e * .06)), Z(1.3), Z(2.8), -.34, -.18) for u, e in ((o0, 1), (o1, -1))]
@@ -310,14 +351,19 @@ def kuo_min_tang():
         g = sorted((q0, q1)) if s > 0 else sorted((q0, q1)); out = (q0 - .16, q1 + .02) if s < 0 else (q0 - .02, q1 + .16)
         for i in range(3): z = Z(2.84 + .31 * i); h = .29 * k; loft(brown, [[X.P(u, z, -.3), X.P(u, z, .1), X.P(u, z + h * .5, .3 - .03 * i), X.P(u, z + h, .1), X.P(u, z + h, -.3)] for u in out])          # three more, sharper, at the door's head
         c, r = (o0 + o1) / 2, .45; zc = Z(3.28); X.box(brown, o0, o1, Z(2.8), Z(2.86), -.3, .02); X.box(brown, o0, o1, Z(3.72), Z(3.8), -.3, .02)          # a screen of stars: diamonds set corner to corner, and bars between them
+        if then: screen(c, zc, rect(o0, Z(2.86), o1, Z(3.72))); continue
         for i in range(3):
             for j in range(3):
                 u, z = c + (i - 1) * .29, zc + (j - 1) * .29 * k
                 if (i + j) % 2 == 0: v = np.array([X.P(u + x, z + y, d) for x, y, d in ((.13, 0, -.1), (0, .13, -.1), (-.13, 0, -.1), (0, -.13, -.1), (0, 0, .03), (0, 0, -.2))]); brown.add(v, wind_outward(v, np.array([(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)])))
                 else: [X.relief(brown, Polygon([(u - .13 * w - .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z + .13 * h + .02 * w), (u - .13 * w - .02 * h, z + .13 * h + .02 * w)]), -.04 - .02 * w, -.16) for w, h in ((1, 0), (0, 1))]
     X.box(timber, -.68, .18, Z(.1), Z(2.8), -.48, -.4); X.box(glass, -.58, -.3, Z(.4), Z(2.3), -.42, -.36); X.box(glass, -.2, .08, Z(.4), Z(2.3), -.42, -.36); X.box(brown, -.68, .18, Z(2.72), Z(2.84), -.5, .05); X.box(brown, -.56, .06, Z(2.66), Z(3.9), -.3, .2); X.box(p('#4d362d'), -.47, -.03, Z(2.78), Z(3.8), .1, .215); X.box(p('#7d7a76'), -.68, .18, g0 - .5, Z(.1), -.6, .05)
+    if then:          # the plaque over the door, and a nameplate on each of its piers
+        X.relief(hang(p, KMT_PLAQUE), rect(-.44, Z(2.84), -.06, Z(3.76)), .225, .2)
+        for u, ws in ((-.96, ('KUO', 'MIN', 'TANG')), (.46, ('THE CHINESE', 'NATIONALIST', 'PARTY'))): X.box(deep, u - .2, u + .2, Z(2.08), Z(2.36), .08, .115); [letters(blue, lambda x, u=u, y=y: X.moved(u=u + x, w=Z(y)), w, .05, .11, .125, .2, .2, False) for w, y in zip(ws, (2.27, 2.19, 2.11))]
+        return settle(p.models('Chinese Nationalist Party'), (KMT[2], KMT[2] + 3.5, 99), (20.35, KMT[2] + 3.5, 99))
     X.box(p('#26305f'), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .2, .25); X.box(hang(p, ROW + 2), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .24, .26); [X.box(timber, u - .02, u + .02, g0 + 5.1, g0 + 5.3, -.05, .22) for u in (-1.9, 1.5)]
-    return p.models('Chinese Nationalist Party')
+    return settle(p.models('Chinese Nationalist Party'), (KMT[2], KMT[2] + 3.5, 99), (20.35, KMT[2] + 3.5, 99))
 
 
 def little_bourke(): return num_pon_soon() + sum_kum_lee() + gospel_hall() + kuo_min_tang()
