@@ -145,6 +145,24 @@ build on (`tools/get-city.sh` installs the pinned one), and the inputs in `.geo/
 others. The ground, the roads and bridge decks, the walking network, the routes and the seats stay as they are: a model that changes those
 wants `npm run bake`. The city gets a new version, so `tools/pack-city.sh` and a deploy follow as after a bake.
 
+### The street list
+
+The streets the search box finds are in `places.json`, by the rule in `tools/bake/streets.py`: every named street, lane, alley and mall, without
+footpaths, tracks, parking aisles and drive-throughs. A change of the rule goes into a finished city in seconds, from the inputs it was baked from:
+
+```sh
+.geo/venv/bin/python tools/bake/streets.py --geo .geo/melbourne --city web/public/melbourne/city   # then pack and deploy
+```
+
+### Berths
+
+What vessels lie against (piers, pontoons, the shore) is a committed file the server reads, made from the same OpenStreetMap extract.
+Without it a city's still vessels all face the wind, even in a marina:
+
+```sh
+CITY=melbourne .geo/venv/bin/python tools/bake/berths.py .geo/melbourne shared/berths/melbourne.json
+```
+
 ### The years
 
 ```sh

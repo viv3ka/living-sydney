@@ -9,7 +9,7 @@
  * For kinds 0 to 2 the third byte is the year a plan takes the building away, 0 for none, and a last byte of 1 marks the plan itself (ahead.ts).
  */
 import * as THREE from 'three';
-export const ERA_BASE = 1787, ERA_OFF = 9999, ERA_SITES = 4, ERA_SPANS = 12, ERA_PITS = 2;
+export const ERA_BASE = 1787, ERA_OFF = 9999, ERA_SITES = 8, ERA_SPANS = 12, ERA_PITS = 2;
 export const ERA_U = {
   /** the year shown, since ERA_BASE, with its fraction; ERA_OFF for today */ uYear: { value: ERA_OFF },
   /** 1 to draw what is not dated as plain pale shapes */ uPale: { value: 0 },
