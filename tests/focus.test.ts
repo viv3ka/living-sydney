@@ -18,6 +18,7 @@ function eye(x: number, y: number, z: number) { const c = new THREE.PerspectiveC
 const reset = () => { U.uLone.value = 0; U.uAim.value.set(0, 0, 1, 1); };
 
 describe('a tile’s buildings told apart', () => {
+  it('takes a rounded thing for one, though each of its points has bytes of its own', () => { const { p, a } = verts([[0, 0, 10, 10, 20, 5, 42, 9]]); for (let i = 0; i < 8; i++) { a[i * 4] = i; a[i * 4 + 1] = i * 7; a[i * 4 + 2] = i * 31; } expect([...lotsOf(p, a).runs]).toEqual([0, 0, 8]); });
   it('takes each run of one style, chance and tint for a building, and loses no vertex', () => {
     const { p, a } = verts([[0, 0, 10, 10, 20, 5], [10, 0, 20, 10, 30, 6], [30, 0, 40, 10, 30, 7]]), L = lotsOf(p, a);
     expect(L.n).toBe(3); expect([...L.runs]).toEqual([0, 0, 8, 1, 8, 16, 2, 16, 24]); expect([...L.box.subarray(6, 12)]).toEqual([10, 0, 0, 20, 30, 10]);

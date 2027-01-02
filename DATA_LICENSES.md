@@ -56,11 +56,20 @@ Sydney (`tools/bake/cities/sydney.py`):
   model, heights and colours from two photographs on Wikimedia Commons, "Homebush Bay Brick Pit.JPG" (J Bar, CC BY 3.0) and "Brickpit Ring Walk
   Bicentenial Park (401739071).jpg" (aussiegall, CC BY 2.0), and the legs' slope from the architects' published section. No photograph or
   drawing is copied.
-- Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
-  too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
-  OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
-  from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
-  Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
+- Luna Park in each city, its entrance, buildings and rides, is modelled by hand too (`tools/bake/cities/sydney_luna_park.py`,
+  `melbourne_luna_park.py`, drawn with `rides.py`). Outlines and track lines are OpenStreetMap's, kept beside the models in
+  `sydney_luna_park.json` and `melbourne_luna_park.json` (© OpenStreetMap contributors, ODbL). Otherwise only measurements are taken: from
+  NSW Spatial Services' imagery and, for the spacing of Melbourne's towers, Vicmap Basemap (© State of Victoria, CC BY 4.0); the height of
+  Sydney's towers from the park's Conservation Management Plan; and levels, proportions and colours from photographs on Wikimedia Commons.
+  No photograph is copied, and nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are
+  estimates
+- The five faces Luna Park's gate had in Sydney before that, 1935 to 1973, are modelled by hand (`tools/bake/cities/sydney_luna_park_past.py`) from black and white photographs
+  gathered in two charts, "The many faces of Luna Park Sydney" and one credited to the Daily Telegraph, and a print of the first. Only proportions are taken; no photograph is
+  copied or shown
+- Luna Park's gate in Sydney is drawn for 1973 to 1988 with Martin Sharp's face, and for 1973 to 1982 with his painting of an eye in the sun on its
+  back (`tools/bake/cities/sydney_luna_park_past.py`, `web/static/pictures/sydney.webp`). Both are redrawn by hand from pictures of his work, not copied
+  from them; the designs are Martin Sharp's (1942 to 2013) and remain in copyright, which no open licence here covers. The gate at that time is checked against
+  "View of Luna Park from Dawes Point (30685305256)" (Michael Cassimaty) and "Luna Park Sydney circa 1982", both on Wikimedia Commons
 - Seven of Melbourne's bridges over the Yarra (Princes, Queens, Sandridge with its Travellers, Evan Walker, Seafarers, Webb and
   Morell) are modelled by hand (`tools/bake/cities/melbourne_princes_bridge.py`, `melbourne_bridges.py`), and again only
   measurements are taken: plans from OpenStreetMap (ODbL), top heights from the City of Melbourne's 2023 building footprints

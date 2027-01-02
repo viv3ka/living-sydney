@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>People: prototypes</title>
+<meta name="claude:search" content="Interactive 3D prototypes of stylised low-poly people for a city map. Shows a cast of thirty-three, one figure going from near to far with its mesh enlarged beside it, and a street full of them. Drag to turn, scroll to come closer.">
+<style>
+html,body{margin:0;height:100%;background:#cfccc2;font:13px/1.45 "Instrument Sans",system-ui,sans-serif;color:#26282b;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+#ui{position:fixed;left:16px;top:14px;display:flex;flex-direction:column;gap:9px;max-width:290px}
+#ui.bare{display:none}
+#ui div{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+button{font:inherit;border:0;border-radius:6px;padding:6px 10px;background:#ffffffb5;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#26282b;color:#f4f2ec}
+button:focus-visible,input:focus-visible{outline:2px solid #26282b;outline-offset:2px}
+input[type=range]{width:200px;accent-color:#26282b}
+#ui #note{display:block;background:#cfccc2d9;border-radius:6px;padding:5px 8px;margin-left:-8px}
+#note{font-variant-numeric:tabular-nums;white-space:pre-line}
+#credits{position:fixed;left:16px;bottom:10px;max-width:min(560px,calc(100vw - 48px));font-size:12px;background:#cfccc2e6;border-radius:6px;padding:5px 8px;margin-left:-8px}
+#credits summary{cursor:pointer}
+#credits a{color:inherit}
+#ui.bare~#credits{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+<div id="views"></div>
+<div id="opts"></div>
+<label id="far">Distance <input id="dist" type="range" min="0" max="1" step="0.001" value="0"></label>
+<label id="when">Hour <input id="hour" type="range" min="5" max="23.5" step="0.25" value="8.5"></label>
+<div id="note" aria-live="off"></div>
+</div>
+<details id="credits"><summary>Sources</summary>Who is out when: <a href="https://opendata.transport.vic.gov.au/dataset/victorian-integrated-survey-of-travel-and-activity-vista">VISTA</a> 2022 to 2025, Department of Transport and Planning, Victoria, and the ABS <a href="https://www.abs.gov.au/census">Census</a> of 2021 by way of <a href="https://censusatlas.au">CensusAtlas</a>, all CC BY 4.0, regrouped. Skin in the sun: <a href="https://doi.org/10.3390/nu9101094">Dix and others, 2017</a>. Drawn after the style of <a href="https://sketchfab.com/3d-models/punk-girl-dd3e90e66b2f42a3b01198b79d7dda21">Punk Girl</a> by Vaporworks.</details>
+<script type="module" src="./src/folk-proto.ts"></script>
+</body>
+</html>

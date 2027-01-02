@@ -1,10 +1,11 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readView, spent, viewUrl } from '../web/src/ui/share.ts';
-import { ERA_BASE, ERA_SITES, ERA_SPANS } from '../web/src/engine/era.ts';
+import { ERA_BASE, ERA_SITES, ERA_SPANS, ERA_VERT } from '../web/src/engine/era.ts';
 
 const cam = { x: 0, z: 0, dist: 400, az: 0, tilt: 30 }, read = (c: string) => JSON.parse(readFileSync(new URL(`../shared/history/${c}.json`, import.meta.url), 'utf8'));
 describe('the years', () => {
+  it('a building whose tile has no years yet is not taken for a plan', () => { expect(ERA_VERT).toContain('if(er.w>.5&&er.w<1.5) vPale=-1.;'); });     // the last byte of an attribute that is absent reads 255
   it('a shared link keeps the year, and the landmark it is of', () => {
     const q = (v: object) => readView(new URL(viewUrl('https://x.test/', { cam, ...v })).search)!;
     expect(q({ year: 1900 })).toMatchObject({ year: 1900 }); expect(q({ year: 1900 }).landmark).toBeUndefined();
