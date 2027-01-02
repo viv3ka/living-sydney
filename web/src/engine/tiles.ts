@@ -3,12 +3,12 @@ import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
 import { Focus, type FocusTile } from './focus.ts';
-import { lotsOf } from './lots.ts';
 import { setEra } from './era.ts';
 import { markTall } from './tall.ts';
-import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
-import { POOL_TILES, withoutStands } from './pools.ts';
+import { MIDDLE, layBuildings, type Chunk, type Laid, type Reduced } from './chunks.ts';
+import { holdAll, inRuns, type How, type Parted } from './runs.ts';
+import { POOL_TILES, standsIn, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
@@ -42,8 +42,11 @@ export interface CityMeta {
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
-type Decoded = { head: any; s: Sections; bytes: number; lanes?: LaneLines };
+type Decoded = { id?: number; head: any; s: Sections; bytes: number; lanes?: LaneLines; laid?: Laid; cells?: Record<string, Chunk[] | null>; /** more is to come for it (More) */ waits?: boolean };
+/** What the worker sends of a heavy building tile after it: its triangles in the order of its chunks, then its reduced meshes. */
+interface More { solid?: Uint16Array | Uint32Array; chunks?: Chunk[]; reduced?: Reduced }
 interface Tile extends FocusTile { kind: string; tx: number; ty: number; state: 0 | 1 | 2 | 3; used: number; /** info: each building's record; hit: boxes that hold a hand-built model's surface: its row in info, then x0, n0, x1, n1, z0, z1 (bake.py hit_boxes) */ names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees[];
+  /** a building tile drawn in runs (runs.ts) */ parted?: Parted; /** the job it waits for more from */ awaits?: number;
   /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
   deck?: { p: Int16Array; i: Uint16Array | Uint32Array; at?: DeckIndex };
   /** a ground tile's road ribbons, on the ground and on its bridges, kept for road() */
@@ -58,6 +61,10 @@ const TOGETHER = flag('start', false, 'start-up files fetched together, land hei
 interface FarTile { k: string; tx: number; ty: number; cx: number; cz: number; t?: Tile }
 const MASK_ONCE = flag('maskOnce', true, 'a far tile\'s uniforms sent again only when its mask differs from the last one\'s, not for every tile');
 const FAR_LIST = flag('farList', true, 'the far tiles walked from a list made once, not by taking each one\'s name apart every frame');
+/** A building tile heavy with landmarks, and a far tile, are drawn in runs (runs.ts), without what is out of view or under a near tile. */
+const CHUNKS = flag('chunks', true, 'heavy building tiles and far tiles drawn in pieces, those out of view or under nearer tiles left out');
+/** With `chunks`: how much of a pixel a reduced mesh may be out by where it is drawn; in the shadow map, of a texel. */
+const DETAIL = flag('detail', 0.35, 'with chunks: landmarks drawn with reduced meshes from further back, out by no more than this much of a pixel (or try 0.7 or 1); 0 for the full mesh everywhere', 0);
 const ONLY_SHOWN = flag('onlyShown', true, 'three.js handed the tile meshes being drawn, not every one loaded');
 /** The frame loop begun before the land is in (main.ts), and tiles asked for as soon as meta.json says which there are. Nothing is built, and
  *  the loading drawing does not lift, before the land is in. */
@@ -128,12 +135,12 @@ export class City {
 
   private seen!: () => void; /** settles when the first view is whole (loadedOnce) */ readonly whole = new Promise<void>((ok) => { this.seen = ok; });
   private workers: Worker[] = []; private flying = new Map<Tile, number>(); /** downloads stopped (COARSE) */ stopped = 0; private jobs = new Map<number, { ok: (d: any) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string, priority: RequestPriority = 'auto'): Promise<Decoded> { return this.ask({ url: new URL(url, location.href).href, priority }); }
+  private decode(url: string, priority: RequestPriority = 'auto', lay?: { kind: string; detail: boolean }): Promise<Decoded> { return this.ask({ url: new URL(url, location.href).href, priority, lay }); }
   /** shapes.json fetched, parsed and its lines made ready in a worker, for Fleet.load */
   shapes(): Promise<ReadyShapes> { return this.ask({ url: new URL('city/shapes.json?v=' + this.version, location.href).href, priority: 'auto', shapes: true }); }
   /** the workers, begun when first wanted, or ahead of that so that nothing waits on their script */
-  private crew() { if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); } }
-  private ask<R>(job: { url: string; priority: RequestPriority; shapes?: boolean } | { url: string; priority: RequestPriority; grid: [number, number] } | { buf: ArrayBuffer; grid: [number, number]; every?: number }): Promise<R> {
+  private crew() { if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { if (e.data.more) { this.more(e.data.id, e.data.more, e.data.last); return; } const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.waits) this.awaited.set(e.data.id, { tile: null, kept: [] }); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); } }
+  private ask<R>(job: { url: string; priority: RequestPriority; shapes?: boolean; lay?: { kind: string; detail: boolean } } | { url: string; priority: RequestPriority; grid: [number, number] } | { buf: ArrayBuffer; grid: [number, number]; every?: number }): Promise<R> {
     this.crew();
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }, 'buf' in job ? [job.buf] : []); });
   }
@@ -259,7 +266,11 @@ export class City {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     };
-    const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; const u = mat.uniforms.uMaskLo, v = (t as any)[which] ?? 0; /* the card has this value already: from the draw before, or with the rest when three.js took up the material */ if (MASK_ONCE && u.value === v) return; u.value = v; mat.uniformsNeedUpdate = true; }; };
+    const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask', chunks?: Chunk[] | null) => {
+      const tell = (mat: any) => { if (!mat.uniforms?.uMaskLo) return; const u = mat.uniforms.uMaskLo, v = (t as any)[which] ?? 0; /* the card has this value already: from the draw before, or with the rest when three.js took up the material */ if (MASK_ONCE && u.value === v) return; u.value = v; mat.uniformsNeedUpdate = true; };
+      if (!chunks) { o.onBeforeRender = (_r, _s, _c, _g, mat) => tell(mat); return; }
+      const how: How = { mask: 0, loose: false, far: true, out: 0, shade: 0 }; inRuns(o, { chunks, full: o.geometry.index!, less: null, runs: null, first: 0 }, t.cx, t.cz, () => { how.mask = (t as any)[which] ?? 0; how.loose = this.loose; return how; }, tell);
+    };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       if (s.bp && POOL_TILES.has(`${t.tx}_${t.ty}`)) this.land.set(t.key, { p: s.bp.slice(), i: s.bi.slice(), cx: t.cx, cz: t.cz });
@@ -270,16 +281,18 @@ export class City {
       const rm: [Int16Array, Uint8Array, Uint16Array | Uint32Array][] = []; if (s.op) rm.push([s.op, s.oa, s.oi]); if (s.sp) rm.push([s.sp, s.sa, s.si]); t.road = new RoadIndex(t.cx, t.cz, rm); t.lanes = d.lanes; if (!d.lanes && rm.length) t.unread = rm;
     } else if (t.kind === 'r') { for (const o of this.region!.build(s, t.cx, t.cz)) { this.group.add(o); t.objs.push(o); }
     } else if (t.kind === 'f') {
-      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
-      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
-      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
+      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask', d.cells?.bi); add(o, 0); }
+      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask', d.cells?.wi); add(o, 4); }
+      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask', d.cells?.oi); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      markTall(s.p, s.a); if (t.kind === 'b') t.lots = lotsOf(s.p, s.a, s.info, s.hit);
-      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
+      // the worker has done this already, but for a tile one of whose stands is built here instead (pools.ts)
+      const L = d.laid ?? layBuildings(s as Parameters<typeof layBuildings>[0], withoutStands(s.p, s.i, t.cx, t.cz), t.kind === 'b', CHUNKS), whole = geom(s.p, s.a, L.solid, R + 200); t.lots = L.lots;
+      const o = new THREE.Mesh(whole, this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
+      if (L.chunks) this.part(t, L.chunks); const w = d.id === undefined ? undefined : this.awaited.get(d.id); if (w) { t.awaits = d.id; w.tile = t; for (const [m, last] of w.kept) this.more(d.id!, m, last); }
       // clear glass goes over all the solid things that may stand behind it: buildings 7, trees and people 8, cars 11 and 12. It casts no shadow
-      if (split) { const g = new THREE.BufferGeometry(); for (const k of ['pos4', 'attr']) g.setAttribute(k, o.geometry.getAttribute(k)); g.setIndex(once(new THREE.BufferAttribute(split[1], 1))); g.boundingSphere = o.geometry.boundingSphere!.clone(); const c = new THREE.Mesh(g, this.mats.clear); add(c, 13); c.userData.clear = true; }
+      if (L.clear) { const g = new THREE.BufferGeometry(); for (const k of ['pos4', 'attr']) g.setAttribute(k, whole.getAttribute(k)); g.setIndex(once(new THREE.BufferAttribute(L.clear, 1))); g.boundingSphere = whole.boundingSphere!.clone(); const c = new THREE.Mesh(g, this.mats.clear); add(c, 13); c.userData.clear = true; }
       if (t.kind === 'b') { t.info = s.info.slice(); t.hit = s.hit?.slice(); t.names = head.names; }
-    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
+    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask', d.cells?.i); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
       if (s.t) { t.trees = []; for (const { faint, s: w } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
@@ -294,6 +307,19 @@ export class City {
       }
     }
   }
+  /** tiles that more is to come for, by the job that brought each; what comes before the tile is built is kept */ private awaited = new Map<number, { tile: Tile | null; kept: [More, boolean][] }>();
+  private more(id: number, m: More, last: boolean) {
+    const w = this.awaited.get(id); if (!w) return; const t = w.tile; if (!t) { w.kept.push([m, last]); return; } const g = (t.objs[0] as THREE.Mesh).geometry;
+    if (m.solid) { /* as many triangles in another order, into the buffer the card has */ const ix = g.index!; ix.array = m.solid; ix.needsUpdate = true; this.part(t, m.chunks!); }
+    if (m.reduced && t.parted) { const P = t.parted; P.less = once(new THREE.BufferAttribute(m.reduced.index, 1)); P.runs = m.reduced.runs; t.bytes += m.reduced.index.byteLength; this.built++; }
+    if (last) { this.awaited.delete(id); t.awaits = undefined; }
+  }
+  /** Has a building tile drawn in runs from now on. */
+  private part(t: Tile, chunks: Chunk[]) {
+    const o = t.objs[0] as THREE.Mesh, how: How = { mask: 0, loose: false, out: 0, shade: 0 }; t.parted = { chunks, full: o.geometry.index!, less: null, runs: null, first: t.kind === 'm' ? MIDDLE : 0 };
+    inRuns(o, t.parted, t.cx, t.cz, () => { how.loose = this.loose; how.out = DETAIL * U.uPx.value * (U.uRefl.value > 0.5 ? 2 : 1) /* the mirror is half the picture's size */; how.shade = DETAIL * U.uShadowWorld.value; return how; });
+  }
+  /** buildings are sinking (focus.ts) or not yet risen (era.ts), and so drawn below their places: no chunk may be judged out of view by where that is */ private get loose() { return this.focus.on || !!this.mats.bld.defines?.ERA; }
   private get(kind: string, tx: number, ty: number): Tile | null {
     const k = `${tx}_${ty}`; if (!this.have[kind]?.has(k)) return null;
     const key = kind + k; let t = this.tiles.get(key);
@@ -308,7 +334,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++; let stopped = false;
-      const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.stamp()}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto'); this.flying.set(t, this.jid);
+      const got = this.decode(`city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.stamp()}`, COARSE && t.wantT >= 1e5 ? 'low' : 'auto', CHUNKS && (t.kind === 'f' || t.kind === 'l' || ((t.kind === 'b' || t.kind === 'm') && !standsIn(t.cx, t.cz))) ? { kind: t.kind, detail: DETAIL > 0 } : undefined); this.flying.set(t, this.jid);
       // a near tile's ground, and what stands on it, wait for their square's own heights (COARSE_LAND)
       const near = this.parts && (t.kind === 'g' || t.kind === 't'), under = near ? this.standing([`${t.tx >> 2}_${t.ty >> 2}`]) : null; under?.catch(() => {});
       got.catch(() => {}).finally(() => { this.inflight--; this.flying.delete(t); });
@@ -366,7 +392,7 @@ export class City {
     this.nearSrc.push(...this.extraTrees); let near = this.near.update(this.nearSrc, cp, this.arbor); if (this.near.changed) this.treeVer++; if (this.near.cull) near = this.near.view(frustum, U.uSunDir.value, cp.distanceTo(focus), cp); if (!this.wholeShade) for (const o of near) this.casters.push(o);
     treeDepth.uniforms.uNear = this.wholeShade ? NOT_WHOLE : treeUniforms.uNear;   // the tiles' trees then leave none of theirs out of the shadow map
     this.waterInView = water || this.seaInView(cam);
-    this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) { this.loadedOnce = true; this.seen(); }
+    this.pending = this.landed ? miss + this.ready.length : 99; if (this.landed && !this.loadedOnce && miss === 0 && this.frame > 5) { this.loadedOnce = true; this.seen(); for (const w of this.workers) w.postMessage({ id: 0, stop: true, free: true }); }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
@@ -406,7 +432,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.lots = undefined; t.sink = undefined; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); if (t.parted) { holdAll((t.objs[0] as THREE.Mesh).geometry, t.parted); t.parted = undefined; } if (t.awaits !== undefined) { this.awaited.delete(t.awaits); this.workers[t.awaits % this.workers.length].postMessage({ id: t.awaits, stop: true }); t.awaits = undefined; } for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); (o.userData.shade as THREE.Mesh | undefined)?.geometry.dispose(); } t.objs = []; t.state = 0; t.lots = undefined; t.sink = undefined; t.info = undefined; t.hit = undefined; t.trees = undefined; t.deck = undefined; t.road = undefined; t.lanes = undefined; t.unread = undefined; }
   }
   /** The lanes of each ground tile drawn this frame within `reach` metres of `cam`, and its centre. A tile whose heights are put
    *  back here (settle) could not have its lanes read in the worker: they are read now, some 3 ms, for one tile a frame. */

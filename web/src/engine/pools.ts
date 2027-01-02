@@ -58,6 +58,8 @@ const rough = (x: number, z: number) => { const i = Math.floor(x), j = Math.floo
 /** the 1 km ground tiles that a pool or its reef lies on */
 export const POOL_TILES = new Set((CITY.pools ?? []).flatMap((p) => p.basins.flatMap((b) => local(b.ring).flatMap(([x, z]) => [-90, 90].flatMap((a) => [-90, 90].map((c) => `${Math.floor((x + a) / 1000)}_${Math.floor(-(z + c) / 1000)}`))))));
 const STANDS = (CITY.pools ?? []).filter((p) => p.stand).map((p) => local(p.stand!));
+/** Whether a stand built here stands on, or near, the 1 km tile about (cx, cz). */
+export const standsIn = (cx: number, cz: number) => STANDS.some((r) => Math.abs(r[0][0] - cx) <= 700 && Math.abs(r[0][1] - cz) <= 700);
 /** A building tile's triangles without those of a stand built here instead. The back wall is kept: the building behind shares it. */
 export function withoutStands<T extends Uint16Array | Uint32Array>(p: Int16Array, idx: T, cx: number, cz: number): T {
   let out: T = idx;
