@@ -1,5 +1,6 @@
 # The site's accounts, at /account/ (the wiki repository, docs/ACCOUNTS.md; a compose project of its own on this network).
-handle /account /account/* {
+@account path /account /account/*
+handle @account {
 	reverse_proxy accounts:8821
 }
 # No other page may ask for a passkey. They all share this one address, and a fault in any of them could otherwise ask for an
