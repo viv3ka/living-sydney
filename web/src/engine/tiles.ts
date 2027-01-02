@@ -662,6 +662,10 @@ export class City {
   private indoors(x: number, z: number): boolean { const y = this.floor(x, z) + 2; let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.covered(x, z, y)) return true; } return !known && !!this.boxAt(x, y, z); }
   /** Settles once the walls about (x, z) are in, or after a second and a half. */
   async wallsAbout(x: number, z: number) { const end = performance.now() + 1500; for (;;) { let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w === undefined) this.raise(t); if (!w) all = false; } if (all || performance.now() > end) return; await new Promise((ok) => setTimeout(ok, 30)); } }
+  /** Whether the walls about a place are in; if not, they are sent for. */
+  wallsIn(x: number, z: number): boolean { let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w === undefined) this.raise(t); if (!w) all = false; } return all; }
+  /** The first wall, or other face of a building, that a ray meets within `far` metres, of those whose walls are in. */
+  wallRay(o: THREE.Vector3, d: THREE.Vector3, far: number): { d: number; n: THREE.Vector3 } | null { let b = null as { d: number; n: THREE.Vector3 } | null; for (const t of this.near4(o.x, o.z)) { const h: typeof b = this.walls.get(t)?.ray(o, d, b ? b.d : far) ?? null; if (h) b = h; } return b; }
   /** the building tiles within 250 m of a place: a building can reach past its own tile's edge */
   private near4(x: number, z: number): string[] { const out: string[] = []; for (let ty = Math.floor((-z - 250) / 1000); ty <= Math.floor((-z + 250) / 1000); ty++) for (let tx = Math.floor((x - 250) / 1000); tx <= Math.floor((x + 250) / 1000); tx++) if (this.have.b?.has(`${tx}_${ty}`)) out.push(`${tx}_${ty}`); return out; }
   private raise(k: string) {
