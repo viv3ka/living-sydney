@@ -21,6 +21,7 @@ import { SPECIES, heightWords } from '../engine/species.ts';
 import { SU, type MaskList } from '../engine/select.ts';
 import type { Level } from '../engine/focus.ts';
 import { anyMoved, float, putBack } from './floats.ts';
+import { matcher } from './match.ts';
 
 /** What may be hidden about a building (engine/focus.ts), each with all before it. */
 const HIDE: [Level, string][] = [[1, 'What’s in front'], [2, 'Other buildings'], [3, 'All but the landscape']];
@@ -283,7 +284,7 @@ export class App {
   private sw(name: string, v: boolean, fn: (v: boolean) => void) { return h('label', { class: 'ly' }, h('input', { type: 'checkbox', checked: v, onchange: (e: Event) => fn((e.target as HTMLInputElement).checked) }), h('i'), h('span', {}, name), h('b')); }
   private renderSearch() {
     const inp = h('input', { type: 'search', placeholder: 'A place, route, flight, vessel or event', 'aria-label': 'Search', autocomplete: 'off', spellcheck: false }), out = h('ul', { class: 'res' }); let first: (() => void) | null = null; const run = () => {
-      const q = inp.value.trim().toLowerCase(), hits: { n: string; s: string; w: number; f: () => void }[] = []; if (q.length < 1) { out.replaceChildren(h('li', { class: 'hint' }, CITY.searchHint ?? '')); first = null; return; } const sc = (s: string) => { const t = s.toLowerCase(); return t === q ? 5 : t.startsWith(q) ? 3 : t.includes(' ' + q) ? 2 : t.includes(q) ? 1 : 0; };
+      const sc = matcher(inp.value), hits: { n: string; s: string; w: number; f: () => void }[] = []; if (!sc) { out.replaceChildren(h('li', { class: 'hint' }, CITY.searchHint ?? '')); first = null; return; }
       for (const e of this.live.entities.values()) { const p = e.props as any, mv = MOVING.has(e.kind), nm = mv && e.kind !== 'aircraft' && e.kind !== 'vessel' ? `${lineTitle(e)}${p.to ? ' to ' + p.to : ''}` : e.label, w = Math.max(sc(nm), sc(String(p.callsign ?? '')), sc(String(p.typeName ?? '')) * 0.7, e.kind === 'station' ? sc(e.label) * 1.3 : 0, e.kind === 'venue' ? sc(e.label) * 1.5 : 0); if (w > 0) hits.push({ n: nm, s: p.typeName ?? (mv ? (p.stop ? `near ${p.stop}` : e.kind) : (layerOfEntity(e)?.name ?? e.kind)), w: w * (mv ? 0.95 : 1), f: () => this.select({ t: 'entity', id: e.id }, true) }); }
       for (const e of this.live.events.values()) { const w = Math.max(sc(e.title), sc(e.place ?? '') * 0.6); if (w > 0) hits.push({ n: e.title, s: [e.place, e.start ? fWhen(e.start) : ''].filter(Boolean).join(' · '), w: w * 0.85, f: () => this.select({ t: 'event', id: e.id }, true) }); }
       for (const [n, p] of VIEWS) { const w = sc(n); if (w > 0) hits.push({ n, s: 'View', w: w * 1.7, f: () => this.en.rig.flyTo(p) }); }

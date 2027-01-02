@@ -104,8 +104,9 @@ export interface City {
   fireworks?: { sites: (LatLon & { up?: number })[]; bridge?: LatLon & { bearing: number; span: number; crown: number; fall: number; under: number; deck: number; gap: number; width: number; pylons?: { from: number; top: number; gap: number } }; view?: Omit<CityView, 'name'> };
   /** Rivers of still, silty water: brown looked down on, the sky's colour looked along, with stones in the upper shallows; drawn apart from the bay's blue-green (web/src/engine/water.ts).
    *  `line` runs [lon, lat] from the mouth upstream (OpenStreetMap's, thinned to 12 m); `widths` gives [metres from the mouth, width],
-   *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's. */
-  rivers?: { name: string; widths: [number, number][]; mouth: number; line: [number, number][] }[];
+   *  joined smoothly and the last kept to the end, and water within half of it is the river's, and over the first `mouth` metres it gives way to the bay's.
+   *  Unset, it does not: the river's branches and docks, which are listed each with a line of its own, meet the river and not the bay. */
+  rivers?: { name: string; widths: [number, number][]; mouth?: number; line: [number, number][] }[];
   /** The city's own season (docs/NATURAL_WORLD_PLAN.md, door 3). Each tree keeps its leaves unless its row in the trait table
    *  (shared/nature/trees.json) says it is deciduous, and then it is bare in that row's months; it flowers and turns in that
    *  row's months too. Unset, the city keeps Boston's season: all but a hashed seventh of its trees deciduous on one northern

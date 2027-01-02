@@ -131,6 +131,12 @@ export function credit(meta: Record<string, { value?: unknown }> | undefined): s
   return `${who}, ${lic}`;
 }
 
+/** A sailing ship's rig, from what its record calls it ("three-masted iron-hulled barque"): one of those models.ts can draw. */
+export function rigOf(s: ShipInfo | undefined): string | undefined {
+  const t = `${s?.facts.find(([k]) => k === 'Type')?.[1] ?? ''} ${s?.about ?? ''} ${s?.topic ? '' : s?.summary ?? ''}`.toLowerCase();
+  return /\b(barquentine|barque|brigantine|brig|schooner|full-rigged ship)\b/.exec(t)?.[1]?.replace('full-rigged ship', 'ship');
+}
+
 /** Whether a record says more than the panel already does: a photo, an article, or two facts beyond the ship's own numbers. */
 export const worth = (s: ShipInfo) => !!(s.photo || s.summary || s.facts.filter(([k]) => !['IMO', 'MMSI', 'Call sign', 'Listed as'].includes(k)).length >= 2);
 

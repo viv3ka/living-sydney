@@ -39,8 +39,8 @@ from cities.melbourne_regent import sweep, stem, leaf, berry
 from cities.sydney_landmarks import Mesh, UP, wind_outward
 
 AXIS = 340.2                                             # +a runs across Little Bourke Street, toward Lonsdale Street; +b along it, east, up the hill
-# name, metres along the street and across it, the street's level on the map (0.25 to 0.45 m above the survey's), the posts' colour
-GATES = [('Chinatown Gate, Swanston Street', -223.1, -2.7, 13.15, 'red'), ('Chinatown Gate, Russell Street west', -32.1, -.2, 16.15, 'green'), ('Chinatown Gate, Russell Street east', 10.45, -.3, 17.05, 'green'), ('Chinatown Gate, Exhibition Street', 199.5, .8, 23.8, 'red')]
+# name, metres along the street and across it, the street's level on the map, the posts' colour
+GATES = [('Chinatown Gate, Swanston Street', -223.1, -2.7, 12.74, 'red'), ('Chinatown Gate, Russell Street west', -32.1, -.2, 15.92, 'green'), ('Chinatown Gate, Russell Street east', 10.45, -.3, 16.69, 'green'), ('Chinatown Gate, Exhibition Street', 199.5, .8, 23.28, 'red')]
 ORIGIN = (144.9677612, -37.8117847)                      # where those two distances, along the street and across it, are measured from
 CLEAR, POST, THICK = 2.65, .66, .21                      # half the opening; a post's side; half the beams' thickness
 RED, GREEN, BLUE, SKY, PALE, LEAFG, EARTH, GOLD, TILE, STONE = '#c01f2b', '#1f5c46', '#2c529c', '#86aedd', '#c6d0c0', '#8ea65c', '#5f574d', '#d8b25a', '#d78a35', '#cdc6b8'
