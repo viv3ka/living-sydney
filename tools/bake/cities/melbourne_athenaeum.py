@@ -8,7 +8,7 @@ Sources
   City of Melbourne, 3D Point Cloud 2018, and 2023 building footprints, structure 806385 (both CC BY 4.0): the plan, the front's line, the parapet, the awning's reach, the roofs.
   Photograph on Wikimedia Commons: "Melbourne Athenaeum 2020", taken square on, and squared up on the front's surveyed width and height.
 
-Measured: the front to about 0.1 m. Estimated: how far parts stand out; the street floor, in shade in the photograph; the back, plain at the survey's levels. Left out: shop signs, posters and the
+Measured: the front to about 0.1 m, and then all of it raised 0.35 m to stand better on the map's street. Estimated: how far parts stand out; the street floor, in shade in the photograph; the back, plain at the survey's levels. Left out: shop signs, posters and the
 coloured glass of the awning's sign, whose letters are drawn plain.
 """
 import math
@@ -18,7 +18,7 @@ from cities.painted import Paint, DARK, GLASS, LIT, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import sweep, stem, leaf, berry, curl, letters
-from cities.melbourne_little_bourke import skin, sash, ring, moulding
+from cities.melbourne_little_bourke import skin, sash, ring, moulding, settle
 from cities.melbourne_cohen_place import limb, blob
 from cities.sydney_landmarks import UP, wind_outward
 
@@ -39,7 +39,7 @@ def athena(m, X):
 
 
 def athenaeum():
-    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.2); X = F.wall(MID, FRONT, 'S'); wall, trim, shade, carve = (p(c) for c in ('#cfc2a6', '#dacfb7', '#a89678', '#b5a385')); glass, timber, gilt, dark, brick, tin = p('#333b41', GLASS), p('#8d7c68'), p('#dcae4c'), p('#2a2724', DARK), p('#8a6a5a', BRICK), p('#8d9192', DARK); pair = (-1, 1); so = lambda a, b: sorted((a, b)); W0, W1 = MID - H, MID + H
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.2); X = F.wall(MID, FRONT, 'S'); wall, trim, shade, carve = (p(c) for c in ('#cbc1ac', '#d7ceba', '#a5967d', '#b0a189')); glass, timber, gilt, dark, brick, tin = p('#333b41', GLASS), p('#8d7c68'), p('#dcae4c'), p('#2a2724', DARK), p('#8a6a5a', BRICK), p('#8d9192', DARK); pair = (-1, 1); so = lambda a, b: sorted((a, b)); W0, W1 = MID - H, MID + H
     B = lambda m, b0, b1, a0, a1, z0, z1: F.block(m, (b0, b1, a0, a1), z0, z1)
     def hull(m, pts): v = np.array([F.O + F.B * b + F.A * a + UP * z for b, a, z in pts]); m.add(v, wind_outward(v, np.array([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)])))
     B(brick, W0, W1, FRONT + 1.7, -1.7, STREET - 1, 33.4); B(brick, W0, W1, FRONT + .9, FRONT + 1.8, 19.4, 32.4); B(tin, W0 + .2, W1 - .2, FRONT + 1, -1.9, 33.35, 33.5); hull(tin, [(W0 + 1.4, -23.8, 33.4), (W1 - 1.1, -23.8, 33.4), (W1 - 1.1, -2, 33.4), (W0 + 1.4, -2, 33.4), (W0 + 4, -21.5, 36.7), (W1 - 4, -21.5, 36.7), (W1 - 4, -4, 36.7), (W0 + 4, -4, 36.7)]); B(brick, W0, W1 - .5, -1.7, 29.4, STREET - 1, 29.1); hull(tin, [(W0 - .1, -1.7, 29.0), (W1 - .3, -1.7, 29.0), (W1 - .3, 29.5, 29.0), (W0 - .1, 29.5, 29.0), (MID - 1, .5, 34.5), (MID + 1, .5, 34.5), (MID + 1, 29.4, 34.5), (MID - 1, 29.4, 34.5)])
@@ -99,4 +99,4 @@ def athenaeum():
     black = p('#26302c'); piers = (-9.9, -5.75, -2.0, 2.0, 5.95, 9.55); X.box(dark, -H + .05, H - .05, STREET - .5, 19.4, -1.6, -1.3); X.box(wall, -H, H, 18.3, 19.5, -.6, 0); [X.box(wall, u - .32, u + .32, STREET - .8, 18.5, -1.3, .02) for u in piers]; [X.box(black, u - .34, u + .34, STREET - .8, 16.2, -1.3, .05) for u in piers]
     for a, b in zip(piers, piers[1:]):
         a, b = a + .32, b - .32; c = (a + b) / 2; n = 4 if abs(c) < 4.5 else 3; X.box(glass, a, b, STREET + .2, 18.25, -.95, -.85); X.box(black, a, b, 17.5, 17.62, -.95, -.75); X.box(black, a, b, STREET - .5, STREET + (.15 if abs(c) < 4.5 else .55), -1.0, -.7); [X.box(black, x - .035, x + .035, STREET, 18.3, -.95, -.76) for x in np.linspace(a + .035, b - .035, n + 1)]
-    return p.models('Athenaeum Theatre')
+    return settle(p.models('Athenaeum Theatre'), (STREET, 19.3, 50), (16.0, 19.65, 50.35))          # the map's street is about a metre higher here than the survey's

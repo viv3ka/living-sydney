@@ -21,17 +21,20 @@ from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import letters, berry
 from cities.melbourne_cohen_place import limb, blob
+from cities.melbourne_little_bourke import settle
 from cities.sydney_landmarks import UP, wind_outward
 
 LON, LAT, AXIS = 144.965973, -37.814934, 340.2            # a point on the site; +a runs up Swanston Street to the north, +b east, toward it
 FRONT, MID, H = 10.2, -10.6, 13.45                       # the piers' faces; the front's middle; half its width
-STREET, TOP = 14.9, 51.35
+STREET, TOP = 14.9, 51.35                                # the front is drawn as if its street stood here, and set on the street and its storeys to their height at the end (STANDS)
+DRAWN, STANDS = (STREET, 18.0, 50.3, 60), (10.35, 14.25, 50.3, 60)
 
 
 def capitol():
-    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.2); X = F.wall(FRONT, MID, 'E'); wall, pale, shade = p('#c9b98c'), p('#d6c89f'), p('#a8976a'); glass, lead, dark, back, tin = p('#35424d', GLASS), p('#8f9a98'), p('#2a2825', DARK), p('#b3a88c', DARK), p('#8b8f90', DARK); pair = (-1, 1); so = lambda a, b: sorted((a, b)); N0, N1 = MID - H, MID + H
+    F = Frame(LON, LAT, AXIS); p = Paint(seen=1.2); X = F.wall(FRONT, MID, 'E'); wall, pale, shade = p('#bdb193'), p('#cabfa4'), p('#9f9477'); glass, lead, dark, back, tin = p('#35424d', GLASS), p('#8f9a98'), p('#2a2825', DARK), p('#b3a88c', DARK), p('#8b8f90', DARK); pair = (-1, 1); so = lambda a, b: sorted((a, b)); N0, N1 = MID - H, MID + H
     B = lambda m, b0, b1, a0, a1, z0, z1: F.block(m, (b0, b1, a0, a1), z0, z1)
-    B(back, -10.1, FRONT - 2.7, N0, N1, STREET - 1, 50.9); B(back, -57.5, -10.1, -17.5, 1.5, STREET - 1, 34.0); B(tin, -57.3, -10.1, -17.3, 1.3, 33.95, 34.1); B(back, -16.3, -10.1, -24.3, -18.4, STREET - 1, 50); B(back, -12.5, 2.6, -24.1, -18.4, 50, 54.0); B(tin, -9.9, FRONT - 1.4, N0 + .2, N1 - .2, 50.85, 51.0); B(back, -4.5, 1.5, -12, -6, 51, 54.5)
+    un = lambda z: float(np.interp(z, STANDS, DRAWN)); B0 = B; B = lambda m, b0, b1, a0, a1, z0, z1: B0(m, b0, b1, a0, a1, un(z0), un(z1))          # what stands behind is given at the survey's own levels
+    B(back, -10.1, FRONT - 2.7, N0, N1, 10, 50.9); B(back, -57.5, -10.1, -17.5, 1.5, 10, 34.0); B(tin, -57.3, -10.1, -17.3, 1.3, 33.95, 34.1); B(back, -16.3, -10.1, -24.3, -18.4, 10, 50); B(back, -12.5, 2.6, -24.1, -18.4, 50, 54.0); B(tin, -9.9, FRONT - 1.4, N0 + .2, N1 - .2, 50.85, 51.0); B(back, -4.5, 1.5, -12, -6, 51, 54.5)
     piers = ((-13.45, -11.35), (-8.5, -6.35), (-3.55, -1.5), (1.45, 3.35), (6.3, 8.25), (11.15, 13.45)); bays = ((-11.35, -8.5), (-6.35, -3.55), (-1.5, 1.45), (3.35, 6.3), (8.25, 11.15)); D = -.62          # how far back the windows stand
     for a, b in piers: X.box(wall, a, b, 19.2, 47.05, -1.35, 0)
     X.box(dark, -H + .2, H - .2, 19, 49.5, -2.4, -2.2)
@@ -84,4 +87,4 @@ def capitol():
     edges = [(a + b) / 2 for a, b in piers]
     for i, (a, b) in enumerate(zip(edges, edges[1:])):
         a, b = a + .55, b - .55; way = i == 2; d = -2.1 if way else -.5; X.box(glass, a, b, STREET + .1, 17.9, d - .1, d); n = 6 if way else 3; [X.box(p('#8c7350') if way else black, x - .03, x + .03, STREET, 17.95, d - .05, d + .1) for x in np.linspace(a, b, n + 1)]; X.box(p('#8c7350') if way else black, a, b, 17.1, 17.2, d - .05, d + .1); X.box(black, a, b, STREET - .5, STREET + (.06 if way else .4), d - .2, d + .1)
-    return p.models('Capitol Theatre')
+    return settle(p.models('Capitol Theatre'), DRAWN, STANDS)

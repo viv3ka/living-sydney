@@ -10,7 +10,7 @@ Sources
   Photographs on Wikimedia Commons: "AUS Melbourne, Central Business District, Exhibition Street 006" (2023), squared up on the front's surveyed width and height, and "001" for the lamps under the
     awning; "ComedyTheatreMelbournefresco1" and "ComedyTheatreMelbournewindows" for the stage door and the small arches; "Comedy Theatre in December 2012" for the corner.
 
-Measured: widths and levels on the front to about 0.15 m. Estimated: how far parts stand out; the three middle windows over the awning, hidden by signs, drawn as those beside them; the
+Measured: widths and levels on the front to about 0.15 m, and then all of it raised 0.6 m to stand on the map's street. Estimated: how far parts stand out; the three middle windows over the awning, hidden by signs, drawn as those beside them; the
 Lonsdale Street side beyond its corner; the back. Left out: the show's signs, on the awning and over it, and the planters of 2023.
 """
 import math, os
@@ -22,7 +22,7 @@ from cities.painted import Paint, DARK, GLASS, LIT, BRICK, MIXEDBRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import stem, leaf, berry, curl, letters
-from cities.melbourne_little_bourke import skin, sash, ring, moulding, head
+from cities.melbourne_little_bourke import skin, sash, ring, moulding, head, settle
 from cities.melbourne_cohen_place import limb, blob
 from cities.sydney_landmarks import UP, wind_outward
 
@@ -30,9 +30,10 @@ LON, LAT, AXIS = 144.970166, -37.810252, 340.2            # the middle of the su
 FRONT, MID, H = -21.0, -1.3, 15.15                       # the front's line, its middle, and half its width
 STREET = 22.8
 _F = Frame(LON, LAT, AXIS); _at = lambda b, a: tuple((_F.O + _F.B * b + _F.A * a)[:2])
+LIFT = .6                                                # the map's street is about a metre higher here than the survey's: the front is raised by this, and its foot drawn in by the rest
 ROW = 35
 DOOR = 13.35                                             # the stage door's middle, from the front's, to the south
-PLACES = [Place('lyre and masks', _at(FRONT, MID - DOOR), 26.42, .04)]
+PLACES = [Place('lyre and masks', _at(FRONT, MID - DOOR), 26.42 + LIFT, .04)]
 
 
 def pictures():
@@ -57,7 +58,7 @@ def cartouche(m, shade, X, u, z):
 
 
 def comedy():
-    F = _F; p = Paint(seen=1.2); X = F.wall(FRONT, MID, 'W'); brick, stone, buff, shade, darkb = p('#9d8260', MIXEDBRICK), p('#c9b999'), p('#b59b6e'), p('#937c55'), p('#5d4a3a', DARK); green, red, glass, iron = p('#4d6157'), p('#8a5245'), p('#333d42', GLASS), p('#3a3029', DARK); dark, tile, roof = p('#2b2622', DARK), p('#a4573c', DARK), p('#8b8d8c', DARK); old = p('#8c5646', BRICK); pair = (-1, 1)
+    F = _F; p = Paint(seen=1.2); X = F.wall(FRONT, MID, 'W'); brick, stone, buff, shade, darkb = p('#9a8468', MIXEDBRICK), p('#c2b8a5'), p('#b09c7d'), p('#8f7c5f'), p('#5d4a3a', DARK); green, red, glass, iron = p('#4d6157'), p('#8a5245'), p('#333d42', GLASS), p('#3a3029', DARK); dark, tile, roof = p('#2b2622', DARK), p('#9c5e48', DARK), p('#8b8d8c', DARK); old = p('#8c5646', BRICK); pair = (-1, 1)
     N0, N1 = MID - H, MID + H; B = lambda m, b0, b1, a0, a1, z0, z1: F.block(m, (b0, b1, a0, a1), z0, z1)
     def hull(m, pts): v = np.array([F.O + F.B * b + F.A * a + UP * z for b, a, z in pts]); m.add(v, wind_outward(v, np.array([(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)])))
     # ---------------------------------------------------------------- behind: the range on the street, the auditorium, the stage tower
@@ -101,14 +102,14 @@ def comedy():
     for z in np.arange(23.25, 26.2, .46):          # the joints of the courses, cut in
         xs = [-hb] + [v for h in sorted(base, key=lambda h: min(x for x, _ in h)) for v in (min(x for x, _ in h), max(x for x, _ in h)) if min(y for _, y in h) < z < max(y for _, y in h)] + [hb]; [X.box(shade, a + .02, b - .02, z, z + .03, .1, .168) for a, b in zip(xs[::2], xs[1::2])]
     X.box(stone, -hb - .04, 11.6, 26.3, 26.42, .1, .24); X.box(stone, -hb - .08, 11.6, 26.66, 26.8, -.1, .3); X.box(stone, -hb - .03, hb + .03, STREET - .8, 23.2, .1, .22) if False else None
-    oak = p('#7a4a30')
+    oak = p('#74523f')
     for c, z1 in ((-10.1, 24.95), (10.25, 24.95)): X.box(oak, c - .66, c + .66, STREET, z1, -.3, -.12); [X.box(p('#643a26'), c + s * .33 - .2, c + s * .33 + .2, a, b, -.13, -.1) for s in pair for a, b in ((23.1, 23.7), (23.85, 24.7))]; ring(stone, X, sq(c, .68, STREET, z1), sq(c, .86, STREET, z1 + .2), .24, .0)
     for c, h, a, b in ((-12.3, .55, 23.9, 25.0), (-6.4, .26, 23.75, 24.7), (6.4, .26, 23.75, 24.7)): X.box(glass, c - h, c + h, a, b, -.2, -.1); [X.box(iron, x - .015, x + .015, a, b, -.06, -.03) for x in np.linspace(c - h, c + h, max(3, int(h / .1)))]
     D = DOOR; arc_ = lambda r, k=1.: [(D + r, 26.35)] + [(D + r * math.cos(t), 26.35 + r * k * math.sin(t)) for t in np.radians(np.linspace(0, 180, 17))] + [(D - r, 26.35)]; ring(stone, X, arc_(1.3)[1:-1], arc_(1.66)[1:-1], .28, -.1); ring(shade, X, arc_(1.3)[1:-1], arc_(1.36)[1:-1], .3, .2)
     X.relief(stone, Polygon(arc_(1.3)), -.06, -.4); X.relief(hang(p, ROW), Polygon([(D + 1.12 * math.cos(t), 26.43 + 1.06 * math.sin(t)) for t in np.radians(np.linspace(0, 180, 15))]), .0, -.2); X.box(stone, D - 1.3, D + 1.3, 26.2, 26.42, -.4, .1); X.box(stone, D - 1.3, D + 1.3, 24.75, 26.2, -.4, -.12); [X.box(dark, D + s * .62 + x - .035, D + s * .62 + x + .035, 25.4, 25.95, -.13, -.11) for s in pair for x in (-.13, 0, .13)]; [X.moved(u=D + s * 1.12, turn=90).relief(stone, Polygon([(.1, 26.2), (-.14, 26.2), (-.1, 26.02), (.1, 25.9)]), .15, -.15) for s in pair]
     X.box(oak, D - 1.28, D + 1.28, STREET, 24.75, -.4, -.2); [X.box(p('#643a26'), D + x - .25, D + x + .25, a, b, -.21, -.17) for x in (-.95, -.32, .32, .95) for a, b in ((23.0, 23.5), (23.6, 24.1), (24.2, 24.65))]
     # the way in: bronze doors, eight of them, under a lit panel; posters' frames, and the awning with its zigzags of bulbs
-    bronze, bulb, warm = p('#8c5a3c'), p('#ffdf9a', LIT), p('#c79a5a'); X.box(warm, -4.1, 4.1, 25.0, 25.6, -2.2, -1.2); X.box(dark, -4.1, 4.1, STREET, 25.6, -2.4, -2.1); X.box(stone, -4.1, 4.1, STREET - .6, STREET + .1, -2.3, .2)
+    bronze, bulb, warm = p('#8c5a3c'), p('#ffdf9a', LIT), p('#b89a6c'); X.box(warm, -4.1, 4.1, 25.0, 25.6, -2.2, -1.2); X.box(dark, -4.1, 4.1, STREET, 25.6, -2.4, -2.1); X.box(stone, -4.1, 4.1, STREET - .6, STREET + .1, -2.3, .2)
     for i in range(8): c = -3.6 + 1.03 * i; X.box(bronze, c - .48, c + .48, STREET + .1, 24.95, -2.15, -2.0); X.box(glass, c - .3, c + .3, STREET + .5, 24.6, -2.02, -1.96); X.box(p('#cda77b'), c - .46, c + .46, 23.75, 23.8, -2.0, -1.9)
     for e in pair: X.box(stone, *sorted((e * 4.1, e * 4.12)), STREET, 25.6, -2.2, 0)
     cream, soffit = p('#cbbd9e'), p('#c49c5f'); E = 3.85; X.box(soffit, -9.1, 9.0, 26.0, 26.12, 0, E - .1); X.box(cream, -9.2, 9.1, 26.1, 26.9, E - .14, E); [X.box(cream, *sorted((e * 9.1 - .05 * (e > 0), e * 8.95 - .05)), 26.1, 26.9, 0, E - .1) for e in pair]; X.box(cream, -9.25, 9.15, 26.85, 26.95, 0, E + .06); X.box(cream, -3.2, 3.2, 26.0, 27.05, E - .1, E + .1); X.relief(cream, Polygon([(-3.3, 27.05), (3.3, 27.05), (0, 27.35)]), E + .1, E - .1); X.box(shade, -9.2, 9.1, 26.06, 26.14, E - .1, E + .05)
@@ -118,7 +119,7 @@ def comedy():
     for s in (-8.7, 8.6): limb(iron, X, [(s, 28.9, .05), (s, 26.95, 3.1)], [.03, .03], 5)
     letters(p('#5a4632'), lambda x: X.moved(u=x, w=25.06, d=-1.18), 'COMEDY THEATRE', .262, -.02, .03, .2, .14)
     # ---------------------------------------------------------------- the eave: a deep painted soffit on brackets, a stone edge; the top floor; the tiled roof
-    paint1, paint2 = p('#54695d'), p('#a2683a'); X.box(buff, -H - .05, H + .05, 37.72, 37.95, -.3, .1); X.box(paint2, -H - 1.1, H + .55, 38.35, 38.5, -.4, 1.2); repeat(buff, X, -H, H, .78, lambda m, Y, s: Y.moved(turn=90).relief(m, Polygon([(-1.1, 38.38), (-1.1, 38.28), (-.9, 38.16), (-.4, 38.1), (-.1, 37.95), (.1, 37.95), (.1, 38.38)]), .1, -.1)); repeat(paint1, X, -H + .39, H - .3, .78, lambda m, Y, s: Y.box(m, -.24, .24, 38.28, 38.37, .2, .95)); repeat(buff, X, -H + .39, H - .3, .78, lambda m, Y, s: berry(m, Y.moved(w=38.27, d=.58, turn=0), 0, 0, .09, 0, .05, 6))
+    paint1, paint2 = p('#54695d'), p('#8d6b50'); X.box(buff, -H - .05, H + .05, 37.72, 37.95, -.3, .1); X.box(paint2, -H - 1.1, H + .55, 38.35, 38.5, -.4, 1.2); repeat(buff, X, -H, H, .78, lambda m, Y, s: Y.moved(turn=90).relief(m, Polygon([(-1.1, 38.38), (-1.1, 38.28), (-.9, 38.16), (-.4, 38.1), (-.1, 37.95), (.1, 37.95), (.1, 38.38)]), .1, -.1)); repeat(paint1, X, -H + .39, H - .3, .78, lambda m, Y, s: Y.box(m, -.24, .24, 38.28, 38.37, .2, .95)); repeat(buff, X, -H + .39, H - .3, .78, lambda m, Y, s: berry(m, Y.moved(w=38.27, d=.58, turn=0), 0, 0, .09, 0, .05, 6))
     for z0, z1, d in ((38.48, 38.7, 1.25), (38.7, 38.95, 1.35), (38.95, 39.2, 1.45)): X.box(stone if z0 > 38.6 else buff, -H - d, H + .6, z0, z1, -.5, d)
     Y = F.wall(0, N1, 'N')
     for z0, z1, d in ((38.35, 38.7, 1.2), (38.7, 38.95, 1.35), (38.95, 39.2, 1.45)): Y.box(stone if z0 > 38.6 else buff, 13.0, -FRONT + d, z0, z1, -.5, d)
@@ -130,4 +131,4 @@ def comedy():
     # ---------------------------------------------------------------- the corner to Lonsdale Street, in the same brick and stone
     N = F.wall(-17.0, N1, 'N'); wn = [sq(c, .6, a, b) for c in (-1.7, 1.9) for a, b in ((36.02, 37.66), (32.2, 34.0), (28.2, 30.0))]; skin(brick, N, -4.0, 4.0, 26.7, 38.0, wn, 0, -.44); N.box(dark, -3.9, 3.9, 26.8, 38, -.5, -.42); N.box(buff, -4.0, 4.05, 36.12, 36.28, -.1, .07); N.box(stone, -4.0, 4.2, STREET - .8, 26.75, -.44, .16); N.box(stone, -4.0, 4.3, 26.66, 26.8, -.1, .3); [N.box(shade, -4.0, 4.18, z, z + .03, .1, .168) for z in np.arange(23.25, 26.2, .46)]; N.box(buff, -4, 4.03, 27.9, 28.03, -.1, .07)
     for h in wn: c = (h[0][0] + h[2][0]) / 2; sash(green, glass, N, h, -.22, [(c - .6, (h[0][1] + h[1][1]) / 2 - .02, c + .6, (h[0][1] + h[1][1]) / 2 + .02)], .05)
-    return p.models('Comedy Theatre')
+    return settle(p.models('Comedy Theatre'), (STREET, 26.3, 50), (23.75, 26.3 + LIFT, 50 + LIFT))

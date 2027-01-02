@@ -128,6 +128,13 @@ def body(F, brick, roof, b0, b1, a0, a1, z0, z1, gable=None):
 def baluster(m, X, u, d, z0, z1, r=.055, n=7): h = z1 - z0; loft(m, [[X.P(u + r * k * math.cos(t), z0 + h * q, d + r * k * math.sin(t)) for t in np.arange(n) * 2 * math.pi / n] for k, q in ((1.1, 0), (1.1, .07), (.6, .12), (.75, .2), (1.25, .36), (1.15, .46), (.6, .7), (.6, .8), (1.05, .86), (1.05, 1))])
 
 
+def settle(models, drawn, stands):
+    """The models with every level moved as `drawn` levels are to `stands`, and between them in proportion: a front read off a photograph, set on the street and under the eave it has."""
+    out = []
+    for e in models: v = np.array(e[2], 'f8'); z = v[:, 2]; v[:, 2] = np.where(z < drawn[0], z + stands[0] - drawn[0], np.where(z > drawn[-1], z + stands[-1] - drawn[-1], np.interp(z, drawn, stands))); out.append((*e[:2], v, *e[3:]))
+    return out
+
+
 # ---------------------------------------------------------------- Num Pon Soon Society, 200-202
 def num_pon_soon():
     b, a, g0, k = NPS; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; cream, pale, shade, stone = p('#cebc9c'), p('#d8c8a8'), p('#b3a07a'), p('#55565a'); timber, glass, lead, dark = p('#5f2a30'), p('#2c3238', GLASS), p('#8a8f93', DARK), p('#3a3431', DARK); H = 2.87
