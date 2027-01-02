@@ -15,6 +15,14 @@ try:
     from cities.melbourne_gaol import old_melbourne_gaol, CELLS, E0
     from cities.melbourne_customs_house import immigration_museum
     from cities.melbourne_town_hall import town_hall
+    from cities.melbourne_century import century_building
+    from cities.melbourne_nicholas import nicholas_building
+    from cities.melbourne_tandg import tandg_building
+    from cities.melbourne_bank_australasia import bank_of_australasia
+    from cities.melbourne_national_mutual import national_mutual
+    from cities.melbourne_mail_exchange import mail_exchange
+    from cities.melbourne_mitchell_house import mitchell_house
+    from cities.melbourne_argus import argus_building
     from cities.painted import LIT
 except ImportError:
     lod = None
@@ -28,7 +36,11 @@ class T(unittest.TestCase):
         k.all = [(manchester_unity(), 83.7, 144.96613, -37.8153, 33, 120000), (former_gpo(), 72.3, 144.9633, -37.81361, 62, 150000),
                  (old_melbourne_gaol(), 51.2, 144.96513, -37.8078, 76, 40000),
                  (immigration_museum(), 30.0, 144.96041, -37.81915, 46, 70000),
-                 (town_hall(), 58.9, 144.96687, -37.81499, 53, 110000)]
+                 (town_hall(), 58.9, 144.96687, -37.81499, 53, 110000),
+                 (century_building(), 66.5, 144.96582, -37.81471, 27, 30000),
+                 (nicholas_building(), 57.4, 144.96671, -37.81673, 33, 75000), (tandg_building(), 99.5, 144.96879, -37.81543, 75, 120000),
+                 (bank_of_australasia(), 57.6, 144.96115, -37.81674, 31, 45000), (national_mutual(), 55.0, 144.96143, -37.8173, 32, 75000),
+                 (mail_exchange(), 46.6, 144.95358, -37.81666, 47, 45000), (mitchell_house(), 45.5, 144.96178, -37.81213, 35, 20000), (argus_building(), 61.6, 144.96085, -37.8100, 48, 40000)]
 
     def test_every_solid_is_closed_and_wound_outward(s):
         for ps, *_ in s.all:
