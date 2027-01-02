@@ -8,13 +8,13 @@ its lions drawn by the app as pictures (pictures.py).
     her cub and the male on a ball; a scholar's stone, worn through with holes, in a pool; a black wall; and an open pavilion of four red posts under a roof of three tilted leaves.
 
 Sources
-  City of Melbourne, 2023 building footprints (CC BY 4.0), structure 813140, and 3D Point Cloud 2018 (CC BY 4.0): the museum's plan and height; where the lions, the stone, the wall
-    and the pavilion's roof stand.
+  City of Melbourne, 2023 building footprints (CC BY 4.0), structure 813140, and 3D Point Cloud 2018 (CC BY 4.0): the museum's plan and height; where the lions, the stone and
+    the wall stand.
   Photographs on Wikimedia Commons: "The entrance of the Chinese Museum, Melbourne" and "Chinese Museum, Melbourne - www.joyofmuseums.com - exterior 2"; "Tianjin Gardens in East
     Melbourne during Rain - Features" and "Melbourne Tianjin Garden".
 
 Measured: the museum's plan and height; its street floor to about 0.1 m. Estimated: the upper storeys' levels, read along a front seen aslant; the museum's other sides, plain. In the
-gardens places are good to about half a metre; the steps, the pool and everything's size are judged by eye. Left out: the museum's banners and sign frames; the gardens' plants,
+gardens places are good to about half a metre, but for the pavilion, whose place is where the sightlines of the two photographs cross, to about two; the steps, the pool and everything's size are judged by eye. Left out: the museum's banners and sign frames; the gardens' plants,
 seats and rails, and the painted poles at the corner of Little Bourke Street.
 """
 import math, os
@@ -73,7 +73,7 @@ def museum():
     X.box(red, -H, H, TOP - .34, TOP - .2, -.3, .07); X.box(sill, -H - .03, H + .03, TOP - .08, TOP, -.5, .1)
     # the door, deep in its arch, under the board; a step of bluestone either side, and the lions
     flat_arch(0, 1.42, 4.62, .36, .52, 19, .2); wood = p('#4f3626'); X.box(wood, -1.42, 1.42, g, g + 4.6, -.46, -.4); [X.box(glass, x - .36, x + .36, g + .9, g + 2.6, -.42, -.36) for x in (-.45, .45)]; X.box(timber, -1.42, 1.42, g + 3.35, g + 3.5, -.45, -.1); X.box(glass, -1.35, 1.35, g + 3.5, g + 4.5, -.42, -.34); [X.box(timber, x - .03, x + .03, g, g + 3.4, -.45, -.33) for x in (-.92, 0, .92)]
-    X.box(hang(p, ROW), -2.0, 2.0, g + 4.14, g + 4.84, .1, .2); [X.box(dark, x - .03, x + .03, g + 4.2, g + 4.8, -.1, .12) for x in (-1.8, 1.8)]; X.box(dark, -2.03, 2.03, g + 4.83, g + 4.87, .06, .22)
+    X.box(dark, -2.0, 2.0, g + 4.14, g + 4.84, .1, .19); X.box(hang(p, ROW), -2.0, 2.0, g + 4.14, g + 4.84, .18, .2); [X.box(dark, x - .03, x + .03, g + 4.2, g + 4.8, -.1, .12) for x in (-1.8, 1.8)]; X.box(dark, -2.03, 2.03, g + 4.83, g + 4.87, .06, .22)
     marble, shade, blue = p('#e2ddd1'), p('#aaa294'), p('#4b4f55')
     for i, u in enumerate(LIONS):
         X.box(blue, *sorted((u - .95, u + .95)), g - .5, g + .24, -.1, 2.3); Y = X.moved(u=u, d=1.35); h = .5; R = lambda r, z: [Y.P(x * r, g + z, y * r) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -93,7 +93,7 @@ def tianjin_gardens():
             for s in (-1, 1): Y.box(trim, *sorted((s * (w - .1), s * (w - .01))), .24, .57, d - .05, d + .018); Y.box(trim, *sorted((s * .26, s * (w - .13))), .5, .56, d - .05, d + .014)
             repeat(trim, Y, -w + .04, w - .04, .09, lambda m, Z, s_, d=d: Z.box(m, -.03, .03, .235, .285, d - .05, d + .02))
         lion(bronze, X.moved(w=.66), ball, 1.28)
-    Y = F.wall(-11.5, -3.0, 'W', g); Y.box(p('#9b9a94'), -.55, .55, .12, .72, -.05, .02); letters(p('#232323'), lambda x: Y.moved(u=x, w=.47, d=.02), 'TIANJIN', .14, -.01, .008, .12, .13, False); letters(p('#232323'), lambda x: Y.moved(u=x, w=.22, d=.02), 'GARDENS', .14, -.01, .008, .12, .13, False)
+    Y = F.wall(-11.5, -3.0, 'W', g); Y.box(p('#9b9a94'), -.55, .55, .42, 1.0, -.05, .02); letters(p('#232323'), lambda x: Y.moved(u=x, w=.76, d=.02), 'TIANJIN', .14, -.01, .008, .12, .13, False); letters(p('#232323'), lambda x: Y.moved(u=x, w=.51, d=.02), 'GARDENS', .14, -.01, .008, .12, .13, False)
     for i in range(4): F.block(granite, (-11.3 + .42 * i, -8.6, -9.45, -3.95), g - 1, 34.02 + .085 * (i + 1))
     F.block(paving, (-8.9, 2.6, -14.5, -3.2), g - 1, 34.36)
     # the pool and the worn stone in it
@@ -105,7 +105,7 @@ def tianjin_gardens():
     for b, a, r, z in ((-6.9, -12.9, .55, 34.36), (-6.0, -13.7, .7, 34.34), (-1.0, -14.0, .8, 34.34), (.6, -13.1, .6, 34.34), (-4.6, -14.1, .5, 34.36), (1.6, -11.4, .5, 34.34), (-7.6, -10.9, .45, 34.36)): blob(stone, F.wall(b, a, 'N', z), (0, .12, 0), (r, r * .55, r * .7), 7, 4)
     wall = p('#26272b', DARK); F.block(wall, (3.35, 3.65, -10.3, -3.0), g - 1, 36.0); [F.block(p('#c9bfa2'), (3.3, 3.7, a - .22, a + .22), 34.95, 35.8) for a in (-9.4, -3.9)]
     # the pavilion: posts, beams that run past them, round purlins, and a roof in three leaves, two of them tipped up
-    red, beam, black = p(soft('#7a2230')), p(soft('#6a1f2c')), p('#232529', DARK); c, a0 = -8.4, -24.9; f0 = 34.6; F.block(granite, (c - 3.0, c + 2.9, a0 - 2.9, a0 + 3.0), g - 1, f0); circle = lambda b, a, r, z: [F.O + F.B * (b + r * math.cos(k)) + F.A * (a + r * math.sin(k)) + UP * z for k in np.arange(12) * math.pi / 6]
+    red, beam, black = p(soft('#7a2230')), p(soft('#6a1f2c')), p('#232529', DARK); c, a0 = -8.4, -16.6; f0 = 34.6; F.block(granite, (c - 2.9, c + 2.6, a0 - 2.9, a0 + 2.9), g - 1, f0); circle = lambda b, a, r, z: [F.O + F.B * (b + r * math.cos(k)) + F.A * (a + r * math.sin(k)) + UP * z for k in np.arange(12) * math.pi / 6]
     for b in (c - 1.35, c + 1.35):
         for a in (a0 - 1.6, a0 + 1.6): loft(red, [circle(b, a, .15, f0 - .02), circle(b, a, .15, 37.15)])
         F.block(beam, (b - .1, b + .1, a0 - 2.3, a0 + 2.3), 37.12, 37.38)

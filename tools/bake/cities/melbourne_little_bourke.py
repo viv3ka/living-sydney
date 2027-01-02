@@ -164,7 +164,7 @@ def num_pon_soon():
     skin(cream, W, -H, H, Z(4.6), Z(7.75), win + [mid], 0, -.3); [sash(timber, glass, W, h, -.1, [(h[2][0], Z(5.72), h[0][0], Z(5.77)), ((h[0][0] + h[2][0]) / 2 - .02, Z(5.0), (h[0][0] + h[2][0]) / 2 + .02, Z(6.4))]) for h in win]
     for g, d1 in ((.1, .07), (.2, .04)): ring(pale, W, [(.45 + g - .1, Z(5.7) - g + .1), (.45 + g - .1, Z(6.45) + g - .1), (-.45 - g + .1, Z(6.45) + g - .1), (-.45 - g + .1, Z(5.7) - g + .1)], [(.45 + g, Z(5.7) - g), (.45 + g, Z(6.45) + g), (-.45 - g, Z(6.45) + g), (-.45 - g, Z(5.7) - g)], d1, -.05)
     W.box(glass, -.45, .45, Z(5.7), Z(6.45), -.2, -.12); c = Z(6.075); [stem(timber, W, [(.0, c), (.45 * math.cos(t), c + .44 * math.sin(t))], [.03, .03], -.12, .02) for t in np.arange(8) * math.pi / 4]; ring(timber, W, arc(0, c, .17, 0, 337.5, 16), arc(0, c, .205, 0, 337.5, 16), -.09, -.13); ring(timber, W, [(.4, Z(5.74)), (.4, Z(6.41)), (-.4, Z(6.41)), (-.4, Z(5.74))], [(.45, Z(5.7)), (.45, Z(6.45)), (-.45, Z(6.45)), (-.45, Z(5.7))], -.07, -.15)
-    W.box(hang(p, ROW), -.805, .745, Z(6.58), Z(6.58) + .6, .02, .08); [X.box(shade, *sorted((e * 2.68, e * H)), Z(4.66), Z(7.74), -1.3, -.05) for e in (-1, 1)]; X.box(pale, -H, H, Z(7.7), Z(7.76), -1.3, -.2)
+    W.box(p('#8f1f26'), -.805, .745, Z(6.58), Z(6.58) + .6, .02, .07); W.box(hang(p, ROW), -.805, .745, Z(6.58), Z(6.58) + .6, .06, .08); [X.box(shade, *sorted((e * 2.68, e * H)), Z(4.66), Z(7.74), -1.3, -.05) for e in (-1, 1)]; X.box(pale, -H, H, Z(7.7), Z(7.76), -1.3, -.2)
     lantern = p('#2a2c2c', DARK); paper = p('#d9cfb4')
     for u in (-1.63, 1.6): X.box(lantern, u - .01, u + .01, Z(6.5), Z(7.7), -.66, -.64); [loft(m, [[X.P(u + r * math.cos(t), z, -.65 + r * math.sin(t)) for t in np.arange(6) * math.pi / 3] for r, z in q]) for m, q in ((lantern, ((.03, Z(6.55)), (.2, Z(6.43)), (.17, Z(6.4)))), (paper, ((.13, Z(6.4)), (.13, Z(6.08)))), (lantern, ((.17, Z(6.08)), (.12, Z(6.02)), (.03, Z(5.94)))))]; [X.box(lantern, u + .15 * math.cos(t) - .012, u + .15 * math.cos(t) + .012, Z(6.06), Z(6.42), -.65 + .15 * math.sin(t) - .012, -.65 + .15 * math.sin(t) + .012) for t in np.arange(6) * math.pi / 3]
     # the upper entablature: an architrave, a frieze of cable, dentils, brackets and cornice
@@ -265,7 +265,7 @@ def gospel_hall():
         for i, d in enumerate((.05, .1, .2)): X.box(buff, u0, u1, Z(3.28 + .07 * i), Z(3.35 + .07 * i), -.1, d)
         X.box(coping, u0, u1, Z(3.49), Z(3.53), -.1, .24); repeat(buff, X, u0 + .05, u1 - .05, .24, lambda m, Y, s: Y.box(m, -.06, .06, Z(3.13), Z(3.29), -.1, .1))
         for i in range(4): q = sorted((e * .56, e * (.74 + .03 * i))); X.box(buff, *q, Z(3.42 - .13 * i), Z(3.53 - .13 * i), -.1, .22 - .05 * i)
-    X.box(hang(p, ROW + 1), -.49, .33, Z(2.27), Z(2.27) + 1.72, -.05, .12); X.box(blue, -H - .04, H + .04, g0 - .8, Z(.09), -.3, .06); X.box(buff, -H, -.76, Z(.09), Z(.15), -.1, .045); X.box(buff, .76, H, Z(.09), Z(.15), -.1, .045)
+    X.box(p('#cdaa6a'), -.49, .33, Z(2.27), Z(2.27) + 1.72, -.05, .11); X.box(hang(p, ROW + 1), -.49, .33, Z(2.27), Z(2.27) + 1.72, .1, .12); X.box(blue, -H - .04, H + .04, g0 - .8, Z(.09), -.3, .06); X.box(buff, -H, -.76, Z(.09), Z(.15), -.1, .045); X.box(buff, .76, H, Z(.09), Z(.15), -.1, .045)
     # the gable's coping, and an iron finial
     sl = (TOP - EAVE) / H
     for e in (-1, 1): X.relief(buff, Polygon([(e * (H + .04), EAVE - .34), (e * (H + .04), EAVE + .02), (0, TOP + .05), (0, TOP - .3)]), .09, -.3); X.relief(coping, Polygon([(e * (H + .1), EAVE - .02), (e * (H + .1), EAVE + .1), (0, TOP + .17), (0, TOP + .04)]), .17, -.5); X.box(buff, *sorted((e * (H + .06), e * (H - .45))), EAVE - .5, EAVE - .02, -.3, .1)
@@ -309,7 +309,7 @@ def kuo_min_tang():
                 if (i + j) % 2 == 0: v = np.array([X.P(u + x, z + y, d) for x, y, d in ((.13, 0, -.1), (0, .13, -.1), (-.13, 0, -.1), (0, -.13, -.1), (0, 0, .03), (0, 0, -.2))]); brown.add(v, wind_outward(v, np.array([(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)])))
                 else: [X.relief(brown, Polygon([(u - .13 * w - .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z - .13 * h - .02 * w), (u + .13 * w + .02 * h, z + .13 * h + .02 * w), (u - .13 * w - .02 * h, z + .13 * h + .02 * w)]), -.04 - .02 * w, -.16) for w, h in ((1, 0), (0, 1))]
     X.box(timber, -.68, .18, Z(.1), Z(2.8), -.48, -.4); X.box(glass, -.58, -.3, Z(.4), Z(2.3), -.42, -.36); X.box(glass, -.2, .08, Z(.4), Z(2.3), -.42, -.36); X.box(brown, -.68, .18, Z(2.72), Z(2.84), -.5, .05); X.box(brown, -.56, .06, Z(2.66), Z(3.9), -.3, .2); X.box(p('#4d362d'), -.47, -.03, Z(2.78), Z(3.8), .1, .215); X.box(p('#7d7a76'), -.68, .18, g0 - .5, Z(.1), -.6, .05)
-    X.box(hang(p, ROW + 2), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .2, .26); [X.box(timber, u - .02, u + .02, g0 + 5.1, g0 + 5.3, -.05, .22) for u in (-1.9, 1.5)]
+    X.box(p('#26305f'), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .2, .25); X.box(hang(p, ROW + 2), -2.0, 1.6, g0 + 5.0, g0 + 5.42, .24, .26); [X.box(timber, u - .02, u + .02, g0 + 5.1, g0 + 5.3, -.05, .22) for u in (-1.9, 1.5)]
     return p.models('Chinese Nationalist Party')
 
 

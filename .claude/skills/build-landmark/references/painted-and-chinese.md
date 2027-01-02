@@ -12,6 +12,7 @@ while showing more. Keep triangles for what breaks the outline or stands out mor
    `pictures()`, and list the faces that wear them in `PLACES`: the face's middle on the map, its foot, its relief in metres. One picture serves many places.
 2. Put the mesh under it with `hang(paint, row)`. Any shape will do; where a point falls on the picture follows from where it stands. All sides of a post and both faces of a
    beam wear it alike and letters read the right way. `repeat=True` runs it up a post; `fold` wears it twice, turned over, either side of the middle (brackets, a pair of finials).
+   Give a board a plain body and a picture only on a thin plate in front, or its ends show a sliver of the lettering.
 3. Add the module to `CITIES`, run `CITY=<city> .geo/venv/bin/python tools/bake/pictures.py`, and reload the app: a changed picture needs no bake. A changed *row*
    does. New places go at the end. `tests/test_pictures.py` checks that the sheet, the rows and the models agree.
 4. Name the row's variable something no loop or helper in the function uses. `n` was taken again further down, and half the posts wore nothing.
