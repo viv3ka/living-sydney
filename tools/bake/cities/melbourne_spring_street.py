@@ -1,26 +1,25 @@
-"""Three buildings that face Parliament House, Melbourne, across Spring Street: hand-built as painted pieces (cities/painted.py)
+"""Two buildings that face Parliament House, Melbourne, across Spring Street: hand-built as painted pieces (cities/painted.py)
 from the parts in cities/classical.py, because they fill the view from its steps and the foreground of every view of it.
 
-The Princess Theatre (William Pitt, 1886): cream render, three mansard towers under iron crowns, the middle one behind a
-pediment with a gilded figure; glazed winter gardens between them; an iron and glass canopy; and the plain fly tower behind.
 The Hotel Windsor (Charles Webb, 1884 and 1888): five storeys round two courts, its lower three on Spring Street open in arcades,
 two towers with belvederes and mansard caps at the middle, a taller pavilion at each end, and the plain north wing of about 1960.
 The Old Treasury (J. J. Clark, 1858-62): a sandstone palazzo of three storeys, five arched bays recessed behind columns at
 the middle, over a broad flight of steps at the head of Collins Street.
 
 Sources
-  City of Melbourne, 2023 building footprints (CC BY 4.0), structures 809046, 811750 and 818568: the plans to about 0.1 m, and
-    the levels 48.0, 49.5, 51.5 and 57.5 m AHD (the theatre's front, auditorium, side range and fly tower), 47.6, 58.9 and 70.6 (the
+  City of Melbourne, 2023 building footprints (CC BY 4.0), structures 811750 and 818568: the plans to about 0.1 m, and
+    the levels 47.6, 58.9 and 70.6 m AHD (the
     Windsor's arcades, roofs and towers) and 51.0 (the Treasury's ridge).
   Vicmap aerial imagery (State of Victoria), about 12 cm a pixel, turned to Spring Street (339.5 degrees): roofs, courts, chimneys
     and the Treasury's steps.
-  Photographs on Wikimedia Commons: "Melbourne Princess Theatre Feb 2013" (square on), "Hotel Windsor", "The Hotel Windsor,
+  Photographs on Wikimedia Commons: "Hotel Windsor", "The Hotel Windsor,
     Melbourne, Australia", and for the Treasury "Old Treasury Building, Melbourne - www.joyofmuseums.com - exterior 2" and
     "Old Treasury Building facade", the architect's elevation.
 
-Levels between the survey's are read off the square-on photograph and the elevation, scaled to the surveyed widths, to about
-0.3 m on those two; the Windsor's are divided by its storeys, to about half a metre. The backs of all three are plain, with
-windows where storeys want them: they are guesses. Simplified: ornament is blocks and mouldings, and the statuary simple shapes.
+Levels between the survey's are read off the Treasury's elevation, scaled to the surveyed widths, to about
+0.3 m; the Windsor's are divided by its storeys, to about half a metre. The backs of both are plain, with
+windows where storeys want them: they are guesses. Simplified: ornament is blocks and mouldings.
+The Princess Theatre, which stood here too, has a file of its own, melbourne_princess.py.
 """
 import math
 import numpy as np
@@ -61,77 +60,6 @@ def _mansard(F, m, trim, crown, b, a, r0, r1, z0, z1, steps=4):
             c, s = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4); q = [P(b + r * math.cos(k) * c, a + r * math.cos(k) * s, z1 + .95 + (h - .95) * math.sin(k)) for k in t]
             for u, v in zip(q, q[1:]): trim.beam(u, v, F.A * c - F.B * s, .1, .1)
         F.plan(trim, gon(b, a, .28, 6), z1 + h - .15, z1 + h + .45, taper=.3, about=(b, a))
-
-
-def princess_theatre():
-    F = Frame(144.97232158, -37.81072594, AXIS); p = Paint(seen=1.17); wall, trim, shade, slate, lead, iron, gold = (p(c) for c in ('#d9c08c', '#e8d6ab', '#c4a974', '#70737a', '#8f959b', '#cfd5d8', '#d9a62e')); gl = p(WINDOW, GLASS); grey, dark = p('#8f9592', DARK), p('#5a5c5e', DARK)
-    G, FLOOR1, SILL, HEAD, CORN, TOP = 31.0, 38.0, 39.9, 43.4, 46.3, 48.2; f = 21.0; ctr = 0.0
-    side = lambda q, k: next((W, h) for sd, W, h in F.faces(q) if sd == k)
-    # ---------------------------------------------------------------- behind the front: the auditorium, the side range, the fly tower
-    F.block(p('#a89678', DARK), (-20.0, 11.8, -23.8, 23.4), G, 44.0); F.block(p('#a89678', DARK), (-13.2, 9.6, -4.8, 23.6), 43, 47.0); F.frustum(dark, (-13.5, 9.9, -4.9, 23.8), (-1.85, -1.75, -4.9, 23.8), 47.0, 49.7); F.block(p('#c9c4b6', DARK), (-20.0, -13.0, -20.5, 22.4), 43, 51.3)
-    F.block(p('#7a7f80', DARK), (-20.0, -13.0, -20.5, 22.4), 51.2, 51.5, -.4); F.block(p('#8d9294', DARK), (-6, 1, 3, 10), 48, 50.4)
-    q = (-13.3, 9.4, -20.6, -4.8); F.block(p('#7c8180', DARK), q, 43, 57.3); F.block(p('#a9adac', DARK), q, 57.2, 57.6, .15)
-    for sd, W, half in F.faces(q):                                                         # its frame of trusses, over the panels
-        n = 6 if half > 9 else 4; st = 2 * half / n
-        for z in (47.4, 53.4, 57.0): W.box(grey, -half, half, z - .16, z + .16, -.1, .28)
-        for i in range(n + 1): W.box(grey, max(-half, -half + i * st - .14), min(half, -half + i * st + .14), 45, 57.2, -.1, .24)
-        for i in range(n):
-            u = -half + i * st
-            for x, y in ((53.6, 56.8), (56.8, 53.6)): W.relief(grey, Polygon([(u + .1, x - .13), (u + st - .1, y - .13), (u + st - .1, y + .13), (u + .1, x + .13)]), .2, -.05)
-    # ---------------------------------------------------------------- the front: a ground floor, three pavilions and the ranges between
-    F.block(wall, (9.6, f - .3, -23.9, 23.5), G, FLOOR1); F.block(p('#4a4540', DARK), (15, f - .1, -23.6, 23.2), G, 36.4); F.block(wall, (9.6, 17.2, -23.9, 23.5), FLOOR1 - .1, CORN + .1); F.block(lead, (9.8, 17.0, -23.5, 23.1), 46.2, 46.5)
-    W0 = F.wall(f, 0, 'E')
-    for i in range(17): u = -23.6 + i * 2.92; W0.box(shade, u - .22, u + .22, G, 37.0, -.5, .05)
-    for a in np.arange(-22.1, 23, 2.92): W0.box(p('#2c2622', GLASS), a - 1.1, a + 1.1, 33.8, 36.0, -.3, -.02)
-    for u in (-3.7, 3.7): W0.box(p('#a8552a'), u - 1.3, u + 1.3, 33.3, 36.4, -.3, .06)
-    F.block(trim, (17, f, -23.9, 23.5), FLOOR1 - .9, FLOOR1, .25); F.block(shade, (17, f, -23.9, 23.5), G, FLOOR1 - .8, -.3)
-    pav = [(17.0 - 5, f, -23.9, -15.8), (17.0 - 5, f, 15.6, 23.5)]; mid = (11.0, f + .25, -5.7, 5.7)
-    for q in pav + [mid]:
-        W, half = side(q, 'E'); top = TOP if q is not mid else 46.9; F.block(wall, q, FLOOR1 - .1, CORN); F.cornice(trim, q, CORN - .5, CORN + .5, .6, .7); F.block(shade, q, CORN - .95, CORN - .5, .06)
-        for sd, V, h in F.faces(q):
-            if sd == 'W': continue
-            for e in (-1, 1): V.box(trim, e * (h - .45) - .4, e * (h - .45) + .4, FLOOR1, CORN - .5, -.1, .2)
-        if q is mid: continue
-        for sd, V, h in F.faces(q):
-            if sd == 'W' or (sd == 'N' and q[3] < 0) or (sd == 'S' and q[2] > 0): xs = ()
-            else: xs = (-1.75, 1.75)
-            for u in xs: window(V, u, SILL, 42.4, .62, trim, gl, 'pediment'); V.box(gl, u - .7, u + .7, 44.4, 45.1, -.1, .05); V.box(trim, u - .9, u + .9, 45.1, 45.25, -.1, .16)
-        F.balustrade(trim, q, CORN + .5, 1.35, .3, 2.6, top='urn'); b, a = (q[0] + q[1]) / 2, (q[2] + q[3]) / 2
-        _mansard(F, slate, iron, (4.3, 1.45), b + .3, a, 3.3, 1.7, CORN + .5, 52.8)
-        for sd in 'ENS': V = F.wall(b + .3, a, sd).moved(d=2.6); V.relief(iron, Polygon(gon(0, 49.3, .85, 10)), .45, -1.3); V.relief(p(WINDOW, DARK), Polygon(gon(0, 49.3, .5, 8)), .5, .3)
-    # the winter gardens, and the balustrade and small mansard behind them
-    for a0, a1 in ((-15.8, -5.7), (5.7, 15.6)):
-        q = (16.5, f - .35, a0, a1); W, half = side(q, 'E'); F.block(p('#4b5a60', GLASS), (16.5, f - .5, a0 + .02, a1 - .02), 39.6, 43.0); F.block(trim, q, FLOOR1 - .1, 39.6); n = 3; st = 2 * half / n
-        W.box(iron, -half, half, 42.6, 43.0, -.4, .12)
-        for i in range(n):
-            u = -half + (i + .5) * st; o = arch(u, 39.6, 44.3, st / 2 - .12, 9); W.relief(iron, o.difference(arch(u, 39.8, 43.6, st / 2 - .95, 9)).difference(rect(u - st / 2 + .2, 39.9, u - st / 2 + .75, 42.5)).difference(rect(u + st / 2 - .75, 39.9, u + st / 2 - .2, 42.5)), .1, -.35); F.block(iron, (16.6, f - .4, *sorted((W.P(u - st / 2 + .3, 0, 0) - F.O) @ F.A + np.array([0, st - .6]))), 42.9, 43.35)
-            for x in (-.5, 0, .5): W.box(iron, u + x - .035, u + x + .035, 39.6, 43.4, -.12, .02)
-            W.relief(iron, Polygon(gon(u, 42.0, .72, 10)).difference(Polygon(gon(u, 42.0, .62, 10))), .02, -.12)
-        for i in range(n + 1): u = -half + i * st; W.box(iron, max(-half, u - .14), min(half, u + .14), 39.6, 43.2, -.35, .16)
-        V, _ = side((9, 17.2, a0, a1), 'E'); V.box(trim, -half, half, 44.9, 46.3, -.1, .3); V.box(trim, -half, half, 46.1, 46.4, -.1, .55)
-        F.balustrade(trim, (12, 17.2, a0, a1), 46.4, 1.2, .1, 2.5, skip=('N', 'S', 'W'), top='urn'); F.frustum(slate, (10.5, 16.2, a0, a1), (11.4, 14.6, a0, a1), 46.4, 48.9); F.block(iron, (14.5, 14.62, a0, a1), 48.8, 49.4)
-        for i in range(3): V = F.wall(15.6, a0 + (i + .5) * (a1 - a0) / 3, 'E'); V.relief(iron, Polygon(gon(0, 47.9, .62, 10)), .35, -1); V.relief(p(WINDOW, DARK), Polygon(gon(0, 47.9, .36, 8)), .4, .2)
-    # the middle: an order, round lights, a pediment and the gilded figure
-    W, half = side(mid, 'E')
-    for u in (-5.2, -1.85, 1.85, 5.2): W.box(trim, u - .38, u + .38, FLOOR1 + 1.0, CORN - .5, -.1, .3); W.box(trim, u - .48, u + .48, FLOOR1, FLOOR1 + 1.0, -.1, .4); W.box(trim, u - .5, u + .5, CORN - 1.2, CORN - .6, -.1, .42)
-    for u in (-3.5, 3.5): window(W, u, SILL, 42.2, .6, trim, gl, 'pediment')
-    _opening(W, 0, SILL, 43.0, .95, trim, gl)
-    for u in (-3.5, 0, 3.5): W.relief(trim, Polygon(gon(u, 44.5, .52, 10)), .12, -.1); W.relief(gl, Polygon(gon(u, 44.5, .34, 8)), .16, 0)
-    W.relief(wall, Polygon([(-6.1, 46.8), (6.1, 46.8), (0, 49.6)]), .1, -1.6)
-    for e in (-1, 1): W.relief(trim, Polygon([(e * 6.5, 46.8), (0, 49.55), (0, 50.1), (e * 6.6, 47.15)]), .7, -1.7)
-    W.relief(p('#efe6cc'), Polygon([(-2.4, 47.1), (2.4, 47.1), (1.2, 48.4), (0, 48.9), (-1.2, 48.4)]), .4, 0)
-    for e in (-1, 1): b, a = f - .6, e * 5.5; F.block(gold, (b - .4, b + .4, a - .9, a + .9), 47.3, 48.2); F.plan(gold, gon(b, a - e * .8, .42, 6), 48.0, 48.8, taper=.6, about=(b, a - e * .8))
-    b = f - .5; F.block(trim, (b - .6, b + .6, -.7, .7), 49.2, 50.6); F.plan(gold, gon(b, 0, .5, 6), 50.6, 52.4, taper=.6, about=(b, 0)); F.plan(gold, gon(b, 0, .26, 6), 52.3, 52.9); V = F.wall(b, 0, 'E')
-    for e in (-1, 1): V.relief(gold, Polygon([(e * .15, 51.6), (e * 1.5, 53.1), (e * 1.2, 51.9), (e * .2, 51.1)]), .1, -.12)
-    F.block(wall, (12.0, 20.4, -5.2, 5.2), 46.5, 47.8); _mansard(F, slate, iron, (5.2, 2.0), 15.6, 0, 4.7, 2.5, 47.6, 54.2, 5)
-    for sd in 'ENSW':
-        V = F.wall(15.6, 0, sd).moved(d=3.9)
-        for u in ((-1.9, 1.9) if sd != 'E' else (-2.3, 2.3)): V.relief(iron, Polygon(gon(u, 50.2, .85, 10)), .3, -1.5); V.relief(p(WINDOW, DARK), Polygon(gon(u, 50.2, .5, 8)), .36, .2)
-    F.plan(iron, gon(15.6, 0, .09, 5), 59.5, 66.0); F.wall(15.6, 0, 'E').box(p('#24346e'), .08, 2.0, 64.6, 65.8, -.03, .03)
-    # the canopy over the footpath, with its arch at the doors
-    cop = p('#a5633f', DARK); F.block(cop, (f, f + 3.6, -23.9, 23.5), 36.9, 37.15); W = F.wall(f + 3.6, 0, 'E'); W.box(iron, -23.5, 23.5, 36.55, 36.95, -.1, .05); o = Polygon([(x, 36.6 + 1.5 * (1 - (x / 6.2) ** 2)) for x in np.linspace(-6.2, 6.2, 13)] + [(x, 37.0 + 1.6 * (1 - (x / 6.4) ** 2)) for x in np.linspace(6.4, -6.4, 13)]); W.relief(cop, o, .35, -3.6)
-    for a in np.arange(-22, 23, 4.4): F.plan(p('#3c4640', DARK), gon(f + 3.3, a, .09, 5), G, 36.9)
-    return p.models('Princess Theatre')
 
 
 def hotel_windsor():
@@ -281,4 +209,4 @@ def old_treasury():
     return p.models('Old Treasury Building')
 
 
-def spring_street(): return princess_theatre() + hotel_windsor() + old_treasury()
+def spring_street(): return hotel_windsor() + old_treasury()
