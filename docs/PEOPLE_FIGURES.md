@@ -1,6 +1,6 @@
 # People: prototypes of charming figures with adaptive detail
 
-2 January 2027. Prototypes only: the cities still draw the figures of `web/src/engine/figures.ts`.
+2 January 2027. The cities still draw the figures of `web/src/engine/figures.ts`, unless asked: `?perf=folk` draws the nearest walkers as these people.
 
 See them: `npx vite --config web/vite.config.ts`, then `/folk.html`. `?view=cast|far|face|street`, `&who=0` to `32`, `&wire`, `&dark`; the rest is at the top of `web/src/folk-proto.ts`.
 
@@ -104,10 +104,32 @@ On this Mac, `folk.continuity(n)` and `folk.bench(level)` in the page's console.
 
 Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for men and 161.8 cm for women ([ABS 4364.0.55.001](https://www.abs.gov.au/ausstats/abs@.nsf/lookup/E11CED5FB86D178ACA257AA30014C059)). The spread, 7.4 and 7.0 cm, is worked out from the shortest and tallest tenths in the survey of 2007-08 ([ABS 4841.0](https://abs.gov.au/AUSSTATS/abs@.nsf/7d12b0f6763c78caca257061001cc588/2de541eedf78610fca257a450015a70f!OpenDocument)).
 
-## Before they can walk in a city
+## In a city, behind `?perf=folk`
 
-- People's places come from the lattice in `people-gl.ts`, and the nearest are chosen in `people.ts` by piece of street, not one by one. Levels need the nearest sorted by distance.
-- Riders, scooters and seated people still have the old bodies.
-- Each city's shares of skirts, hats, sleeves and shoes (`docs/melbourne/clothes.md`) have to choose among the cast, and the outfits replace the colours that file sets.
-- People between about 144 and 266 m still cost a fifth more than today's walkers, and nearer ones more again. Whether a whole street is dearer depends on how many are near, and has to be timed in a city.
-- Night, lamps, shadows cast by buildings, and phones are untried. The skin paint is set for the prototype page's light, and has to be worked out again for a city's.
+`web/src/engine/folk/city.ts` stands in for the walkers' figures of `web/src/engine/people.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt once, from the street and the hour, and kept until they leave the link.
+
+- A street's kind is guessed from what the page knows of its link: a mall, a path, its class of rhythm, and how near the centre it is (`street`).
+- Its access is guessed from its slope, and from a station at its end. Nobody has an aid or a pram on steps. Kerb ramps and lifts are not in it yet.
+- Where the walking model counts children off to school apart, its children are drawn and no others are dealt alone.
+- A minded child walks beside their adult, one more than the model's count.
+- People go at their stream's pace, so a stick or a frame is dealt only where that is 1.3 m a second or less.
+- The cast is modelled one a frame as the page opens, about 20 ms each, and the old figures stand in until all are done.
+
+Timed on this Mac in the middle of Sydney, old and new by turns on one page (the Mac busy with other work):
+
+| | Old, ms a frame | New | People drawn |
+|---|---|---|---|
+| In a crowded mall | 3.0 to 3.3 | 4.1 to 4.5 | 222 |
+| The same from 120 m | 2.4 to 2.5 | 2.9 to 3.1 | 165 |
+| A busy footpath | 2.8 to 4.1 | 3.7 to 6.3 | 260 |
+
+The processor's part rises from about 0.8 to 2.2 ms, half of it in working out who is where and half in 50 to 100 small draws. That is what to cut next: the far levels of all the cast could go in one draw.
+
+Still to do before it could be the default:
+
+- Riders, people walking bicycles and people sitting still have the old bodies, and look it beside these.
+- Nobody stands still: the walking model has only walkers, so the ten stances are unused.
+- Skin was set for the prototype page's light. It looks right in Sydney's sun, and has not been measured there.
+- Beyond the near figures the old marks are drawn, in the old clothes, so a person changes dress as they come near.
+- Each city's shares of skirts, hats, sleeves and shoes (`docs/melbourne/clothes.md`) do not yet choose among the cast.
+- Melbourne and phones are untried.

@@ -5,7 +5,6 @@
  *  - the pose is a function of where a point rests and which limb it is on, with no weights stored, so every point between two
  *    vertices bends as the limb does;
  *  - collars, cuffs, stripes and faces are painted by where a point rests, not by the mesh, so they stay as the mesh melts. */
-import { CLOTHES } from '../people-gl.ts';
 
 const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const rgb = (h: string) => `vec3(${[1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16)).toFixed(4)).join(',')})`;
@@ -51,11 +50,14 @@ float K, KA, uOld; ${'' /* a child's legs and arms against an adult's; whether t
 ${'' /* the trunk: the pelvis turns and tilts one way, the shoulders the other, the spine between them */}
 vec3 trunk(vec3 p){ float h=HIP*K, t=smoothstep(h+.03,h+.38,p.y); p.y-=h; p=roll(p,mix(P.rollP,P.rollS,t)); p=yaw(p,mix(P.yawP,P.yawS,t)); p=tip(p,-P.lean*smoothstep(-.1,.3,p.y)); p.y+=h; if(uOld>.5) p.x+=.04*smoothstep(1.02,1.36,p.y); return p+P.move; } ${'' /* and an old back is rounded */}
 `;
-/** one cell of six for each instance of a quad, `slot` the person's place in the texture */
+/** people a row in the table of them (poses.ts), four texels each, and in the textures of poses, six cells each */
+export const ACROSS = 256;
+/** one cell of six for each instance of a quad */
 export const POSE_V = /* glsl */ `
-in vec3 position; in vec4 who; in vec2 go; in vec3 slot; ${'' /* across, down, and their body (bodyOf) */}
-uniform vec2 uSize; flat out vec4 vWho; flat out vec3 vGo; out float vCell;
-void main(){ vWho=who; vGo=vec3(go,slot.z); vCell=position.x*6.; gl_Position=vec4((slot.xy+position.xy*vec2(6.,1.))/uSize*2.-1.,0.,1.); }`;
+precision highp float; precision highp int; uniform highp sampler2D uFolk;
+in vec3 position; uniform vec2 uSize; flat out vec4 vWho; flat out vec3 vGo; out float vCell;
+void main(){ ivec2 i=ivec2(gl_InstanceID%${ACROSS},gl_InstanceID/${ACROSS}), q=ivec2(i.x*4,i.y); vWho=texelFetch(uFolk,q+ivec2(1,0),0); vGo=vec3(texelFetch(uFolk,q+ivec2(2,0),0).zw,texelFetch(uFolk,q+ivec2(3,0),0).x);
+  vCell=position.x*6.; gl_Position=vec4((vec2(i.x*6,i.y)+position.xy*vec2(6.,1.))/uSize*2.-1.,0.,1.); }`;
 export const POSE_F = /* glsl */ `
 precision highp float; precision highp int;
 flat in vec4 vWho; flat in vec3 vGo; in float vCell; uniform float uT; uniform vec4 uTalls; ${'' /* women's mean and spread, then men's */}
@@ -160,17 +162,18 @@ void main(){
 
 export const FOLK_V = /* glsl */ `
 attribute vec4 a; attribute vec3 b; attribute vec2 shade;
-attribute vec4 at, who; attribute vec2 slot; ${'' /* slot: where in the textures of poses theirs is */}
+uniform float uFirst; uniform highp sampler2D uFolk; varying vec2 vFL; ${'' /* this mesh's first in the table of people; how far faded in somebody is, and the light of their street's lamps */}
 uniform float uPpm, uKid, uAged; uniform vec3 uBand, uEye; uniform highp sampler2D uPose0, uPose1, uPose2, uPose3;
 varying vec3 vW, vR, vM, vH;
 ${SHAPE}
 void main(){
+  int id=int(uFirst+.5)+gl_InstanceID; ivec2 mine=ivec2(id%${ACROSS},id/${ACROSS}), c0=ivec2(mine.x*6,mine.y); mine.x*=4; vec4 at=texelFetch(uFolk,mine,0), who=texelFetch(uFolk,mine+ivec2(1,0),0); vFL=texelFetch(uFolk,mine+ivec2(2,0),0).xy;
   vec3 wp=vec3(at.x,0.,at.y); float ppm=uPpm/max(distance(uEye,wp+vec3(0.,1.,0.)),.1);
   ${'' /* how far along its slide each vertex is: all within this level's band, some sooner than others, so the mesh melts and does not lurch */}
   float w=uBand.z>.5?0.:clamp((uBand.x-ppm)/(uBand.x-uBand.y),0.,1.); w=smoothstep(0.,1.,clamp(w*1.6-.6*fract(a.x*71.3+a.y*37.7+a.z*19.1),0.,1.));
   vec3 p=mix(a.xyz,b,w), R=p; int mat=int(a.w/8.+.01), ch=int(a.w+.5)-mat*8; float sd=ch==2||ch==4?1.:-1.;
 
-  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uAged; int face=int(who.w+.5)/16; ivec2 c0=ivec2(slot+.5);
+  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uAged; int face=int(who.w+.5)/16;
   vec4 t0=texelFetch(uPose0,c0,0), t1=texelFetch(uPose1,c0,0), t2=texelFetch(uPose2,c0,0); float S=t0.w; P.move=t0.xyz; P.yawP=t1.x; P.yawS=t1.y; P.rollP=t1.z; P.rollS=t1.w; P.lean=t2.w;
   ${'' /* --- a child's shorter legs and arms, in the rest pose --- */}
   if(ch==2||ch==3) p.y*=mix(1.,K,smoothstep(.0,.12,p.y)); else { if(ch>3&&ch<6) p.y=SHO+(p.y-SHO)*KA; if(kid&&ch==6) p.y=p.y>.9?p.y+HIP*(K-1.):p.y*K; else p.y+=HIP*(K-1.); }
@@ -212,8 +215,9 @@ void main(){
 }`;
 
 export const FOLK_F = /* glsl */ `
-varying vec3 vW, vR, vM, vH; uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uT, uKid, uWire, uMute, uRun; ${'' /* uPaint: glasses, top, legs, and whether top and skirt are one dress */}
-${CLOTHES}
+varying vec3 vW, vR, vM, vH; uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uT, uKid, uWire, uMute, uRun;
+varying vec2 vFL;
+${'' /* uPaint: glasses, top, legs, and whether top and skirt are one dress */}
 #ifdef DARK
 ${table(OUTFITS_DARK)}
 #else
@@ -231,6 +235,7 @@ vec3 calm(vec3 c){ return mix(c,vec3(dot(c,vec3(.3,.55,.15))),.2)*.95+vec3(.006,
 float w_(float y){ return .034+.03*smoothstep(1.32,1.05,y); } ${'' /* how wide an open jacket stands open, at a height */}
 vec3 dark(vec3 c){ return dot(c,vec3(.33))<.03?c*1.9+.012:c*vec3(.5,.49,.56); } ${'' /* a colour's darker partner (a lighter one for near black) */}
 void main(){
+  if(vFL.x<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
   float h1=vH.x, h2=vH.y, h3=vH.z; int m=int(vM.x); float chn=floor(fract(vM.x)*10.); vec3 r=vR, sk=tone(h3), al; int fit=int(fract(h1*7.3)*12.)*4; vec3 top=WEAR_C[fit], bot=WEAR_C[fit+1], acc=WEAR_C[fit+2], sho=WEAR_C[fit+3]; top=calm(top); bot=calm(bot); acc=calm(acc); sho=calm(sho); int face=int(vM.z+.5), age=(face/1024)%4; float fold=float((face/8)%4)/3.; bool pale=(face/4096)%2==1, pass=face>=8192; vec3 hr=calm(HAIR_C[face%8]*(.85+.3*fract(h2*9.1)));
   vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(N,cameraPosition-vW)<0.) N=-N; float az=abs(r.z);
   if(m==0||m==1) al=sk;
@@ -314,6 +319,7 @@ void main(){
   if(!gl_FrontFacing){ if(abs(dot(N,normalize(cameraPosition-vW)))<.35) discard; al*=vec3(.5,.49,.55); } ${'' /* inside a sleeve, a hem, a fall of hair; edge on, it would only draw a dark line round the limb */}
   ${'' /* light: the planes are only just told apart, for the picture is made of flat shapes; the sky's light comes from above */}
   N=normalize(mix(N,normalize(vec3(uSunDir.x*.55,.75,uSunDir.z*.55)),m==1?.94:m==2||m==6?.8:.72)); vec3 c=lit(al,N,vW,vM.y*mix(.82,1.,smoothstep(0.,.5,vW.y)));
+  c+=al*vec3(1.,.72,.45)*vFL.y*uLamps*1.1;
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
   if(uWire>.5) gl_FragColor.rgb=uWire>1.5?vec3(.05):c;
 }`;

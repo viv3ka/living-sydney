@@ -103,13 +103,13 @@ const grand = (s: Scene, park: number) => (s.weekend ? 0.06 + 0.06 * park : s.ho
 
 export interface Person { /** which of the cast */ c: number; who: [number, number, number]; face: number; band: number; from: Background; kind: Kind; /** they walk hand in hand with the next, or with the one before */ hand?: 'adult' | 'child' }
 type Hash = (k: number) => number;
-function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; aid?: (typeof AIDS)[number] | 'pram'; hand?: Person['hand'] }): Person {
+function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; aid?: (typeof AIDS)[number] | 'pram'; hand?: Person['hand']; running?: boolean }): Person {
   const keys = Object.keys(mix.from) as Background[], from = keys[pick(keys.map((k) => mix.from[k]), h(22))], B = BACKGROUND[from], man = h(21) * 100 < mix.male, work = kind === 'worker', seat = o.aid === 'chair' || o.aid === 'power';
   const scarf = !man && !o.aid && band > 0 && band < 4 && h(23) < B.scarf, park = (o.s.place.park ?? 0) / Object.values(o.s.place).reduce((a, b) => a + b, 0);
   const often = (k: Look): number => {
     if ((k.stick ? 'stick' : k.aid) !== o.aid) return 0; if (o.aid && o.aid !== 'pram') return 1;
     if (!!k.child !== (band === 0) || !!k.old !== (band === 4 && !seat) || !!k.man !== man || (k.hat === 'scarf') !== scarf) return 0;
-    if (k.runner && (work || o.hand)) return 0;
+    if (o.running !== undefined && !!k.runner !== o.running) return 0; if (k.runner && (work || o.hand)) return 0;
     return (k.share ?? [1, 1, 1])[Math.max(0, Math.min(2, band - 1))] * (k.hair === 'curls' ? B.curl : 1) * (work ? (k.work ?? 0.25) : k.runner ? 0.5 + 2.5 * park : 1);
   };
   const c = pick(CAST.map(often), h(24)), grey = h(25) < GREY[band], x = h(26);
@@ -117,19 +117,28 @@ function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; 
   const tone = skinAt(tan(B.tone[0] + B.tone[1] * (h(27) + h(28) - 1) * 2.45, band, CAST[c], hair === 5, h(36))), lanyard = work && (CAST[c].work ?? 0) > 1 && h(35) < 0.45;
   return { c, from, band, kind, hand: o.hand, who: [h(1), h(2), tone], face: pack({ hair, fold: h(29) < B.fold ? 1 + Math.floor(h(30) * 3) : 0, jaw: Math.floor((h(31) + h(32)) * 4), nose: Math.floor(h(33) * 4), age: band < 2 ? 0 : band - 1, pale: h(34) < B.pale, lanyard }) };
 }
+/** What is worked out once for everybody at a place and hour */
+export interface Ready { s: Scene; out: Record<Kind, number>; near: Place; wide: Place; park: number; office: number }
+export function ready(s: Scene): Ready { const total = Object.values(s.place).reduce((a, b) => a + b, 0); return { s, out: outAt(s), near: mixAt(s.city, s.centre), wide: mixAt(s.city, 0), park: (s.place.park ?? 0) / total, office: (s.place.centre ?? 0) / total }; }
+/** What is known already of somebody in a city, from the walking model (engine/people-plan.ts): that they run, or are a child off to
+ *  school; that children there are counted apart, so that none should be dealt alone; that they go too fast for a stick or a frame;
+ *  that they are on steps. */
+export interface Known { running?: boolean; child?: boolean; noChild?: boolean; quick?: boolean; steps?: boolean }
 /** Whoever comes along next: one person, or an adult with the children they are minding. Always the same for the same `h`, a number
  *  from 0 to 1 by an index. */
-export function party(s: Scene, h: Hash): Person[] {
-  const out = outAt(s), near = mixAt(s.city, s.centre), wide = mixAt(s.city, 0), total = Object.values(s.place).reduce((a, b) => a + b, 0), park = (s.place.park ?? 0) / total, office = (s.place.centre ?? 0) / total;
-  const minding = out.parent + out.grandparent, units: [Kind, number][] = [['worker', out.worker], ['childAlone', out.childAlone], ['parent', minding], ['youth', out.youth], ['adult', out.adult], ['middle', out.middle], ['old', out.old]];
+export function party(at: Scene | Ready, h: Hash, known: Known = {}): Person[] {
+  const { s, out, near, wide, park, office } = 'out' in at ? at : ready(at);
+  if (known.child) return [somebody(near, 'childAlone', 0, h, { s })];
+  if (known.running) { const band = 1 + pick([out.youth, out.adult, out.middle], h(46)); return [somebody(near, (['youth', 'adult', 'middle'] as const)[band - 1], band, h, { s, running: true })]; }
+  const minding = out.parent + out.grandparent, units: [Kind, number][] = [['worker', out.worker], ['childAlone', known.noChild ? 0 : out.childAlone], ['parent', minding], ['youth', out.youth], ['adult', out.adult], ['middle', out.middle], ['old', out.old]];
   const kind = units[pick(units.map((u) => u[1]), h(40))][0], off = (n: number): Hash => (k) => h(k + 100 * n);
   // those at work come from the whole city, and so do half of a centre's visitors
   const mix = kind === 'worker' || h(41) < office * 0.5 ? wide : near;
   if (kind === 'parent') {
-    const old = h(42) < grand(s, park), band = old ? 4 : h(43) < 0.86 ? 2 : 3, pram = !old && h(44) < 0.28, kids = out.childWith / Math.max(minding, 0.1), A = somebody(mix, old ? 'grandparent' : 'parent', band, h, { s, aid: pram ? 'pram' : undefined, hand: pram ? undefined : 'adult' });
+    const old = h(42) < grand(s, park), band = old ? 4 : h(43) < 0.86 ? 2 : 3, pram = !old && !known.steps && h(44) < 0.28, kids = out.childWith / Math.max(minding, 0.1), A = somebody(mix, old ? 'grandparent' : 'parent', band, h, { s, aid: pram ? 'pram' : undefined, hand: pram ? undefined : 'adult' });
     const same = Object.fromEntries(Object.keys(mix.from).map((k) => [k, +(k === A.from)])) as Place['from'], list = [A]; // a child takes after them
     const more = (pram ? 0 : 1) + +(h(45) < Math.min(1, Math.max(0, kids - (pram ? 0.6 : 1)))); for (let i = 0; i < more; i++) list.push(somebody({ ...mix, from: same }, 'childWith', 0, off(i + 1), { s, hand: !pram && i === 0 ? 'child' : undefined })); return list;
   }
-  const band = kind === 'worker' ? 1 + pick(OUT.workers[office > 0.5 ? 'centre' : 'else'], h(46)) : { childAlone: 0, youth: 1, adult: 2, middle: 3, old: 4 }[kind as 'old'], grown = band > 0, aid = grown && h(47) < aided(band === 4, s.access) ? AIDS[pick(band === 4 ? AID_OLD : AID_OTHER, h(48))] : undefined;
-  return [somebody(mix, kind, band, h, { s, aid })];
+  const band = kind === 'worker' ? 1 + pick(OUT.workers[office > 0.5 ? 'centre' : 'else'], h(46)) : { childAlone: 0, youth: 1, adult: 2, middle: 3, old: 4 }[kind as 'old'], grown = band > 0, got = grown && !known.steps && h(47) < aided(band === 4, s.access) ? AIDS[pick(band === 4 ? AID_OLD : AID_OTHER, h(48))] : undefined, aid = known.quick && (got === 'stick' || got === 'frame') ? undefined : got;
+  return [somebody(mix, kind, band, h, { s, aid, running: known.running })];
 }

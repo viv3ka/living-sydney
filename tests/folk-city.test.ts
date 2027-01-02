@@ -1,0 +1,44 @@
+// The modelled people (?perf=folk) stand where the walking model puts its walkers: the same places the marks' shader finds
+// (people-plan.ts placeAt), each dealt once and kept, with only the children somebody is minding beside them.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { decodeTile } from '../web/src/engine/codec.ts';
+import { People, PU, init } from '../web/src/engine/people.ts';
+import { hk, placeAt } from '../web/src/engine/people-plan.ts';
+import { COMMON_FRAG, COMMON_VERT, U } from '../web/src/engine/env.ts';
+import { Folk, street } from '../web/src/engine/folk/city.ts';
+import { CAST } from '../web/src/engine/folk/people.ts';
+import { K } from '../web/src/engine/folk/poses.ts';
+
+const raw = gunzipSync(readFileSync(new URL('./fixtures/movement/p/0_0.bin.gz', import.meta.url)));
+const S = decodeTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer).s as Record<string, unknown>;
+const T0 = Date.parse('2026-11-18T13:05:00+11:00');
+const renderer = { getContext: () => ({ getExtension: () => ({}) }), getRenderTarget: () => null, setRenderTarget() {}, render() {}, autoClear: true } as unknown as THREE.WebGLRenderer;
+
+describe('the modelled people in a city', () => {
+  init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
+  const p = new People({ movement: null }), cam = new THREE.PerspectiveCamera(100, 1, 0.5, 5000), P = p as any; let wall = T0, frame = 0;
+  p.now = () => wall; p.wall = () => wall; p.on = { walk: true, ride: false, flow: false }; p.add('p:a', 0, 0, S);
+  const t = p.tileOf('p:a')!, busy = t.plan.pieces.filter((q) => !q.rider).sort((a, b) => b.n - a.n)[0];
+  cam.position.set((busy.x0 + busy.x1) / 2, busy.y + 70, (busy.z0 + busy.z1) / 2); cam.up.set(0, 0, -1); cam.lookAt(cam.position.x, 0, cam.position.z); cam.updateMatrixWorld(); U.uPx.value = (2 * Math.tan((50 * Math.PI) / 180)) / 900;
+  const F = new Folk({ T: THREE as never, U: U as never, vert: COMMON_VERT, frag: COMMON_FRAG, city: 'sydney', dark: false, renderer }); p.near.folk = F; p.near.roads = street;
+  const draw = (dt: number) => { wall += dt; frame++; p.see('p:a', frame, true, 0); p.update(cam, frame, 1, 1); };
+  for (let i = 0; i < CAST.length + 3; i++) draw(16);
+  const at = () => Array.from({ length: F.poses.n }, (_, i) => { const a = (F.poses as any).table as Float32Array; return [a[i * 16], a[i * 16 + 3], a[i * 16 + 1]]; });
+  const due = () => {
+    const R = PU.uNear.value, e = PU.uNearEye.value, out: number[][] = [];
+    for (const s of t.plan.slots[1]) { const q = placeAt(t.plan, 1, s, PU.uPT.value, PU.uSince.value, [t.cx, t.cz]); if (!q.on || q.kind > 1.5) continue; const st = t.plan.pieces[s >> 5].stream, seed = Math.floor(t.plan.data[st * 8 + 3] * 16777216); if (Math.hypot(q.p[0] - e.x, q.p[1] - e.y, q.p[2] - e.z) < R.x - R.y * hk(q.km, seed, 5)) out.push(q.p); } return out;
+  };
+  it('are drawn once all are modelled, in place of every near walker and of no other', () => {
+    expect(F.on).toBe(true); const seen = at(), want = due(), V = new THREE.Vector3(); expect(want.length).toBeGreaterThan(20);
+    const inView = want.filter((q) => { V.set(q[0], q[1] + 0.9, q[2]).project(cam); return Math.max(Math.abs(V.x), Math.abs(V.y)) < 0.95; }), near = (q: number[], list: number[][], d: number) => list.some((r) => Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2]) < d);
+    for (const q of inView) expect(near(q, seen, 0.02)).toBe(true); for (const q of seen) expect(near(q, want, 1.5)).toBe(true);
+    expect(seen.length).toBeGreaterThanOrEqual(inView.length); expect(seen.length).toBeLessThan(want.length * 1.35);
+  });
+  it('keep who they are as they walk', () => {
+    const who = new Map([...P.near.folk.known].map(([k, v]: any) => [k, v.list])); for (let i = 0; i < 30; i++) draw(33); let kept = 0; for (const [k, v] of P.near.folk.known) if (who.has(k)) { expect(v.list).toBe(who.get(k)); kept++; } expect(kept).toBeGreaterThan(10);
+  });
+  it('take three.js\'s constants as numbers, which are three\'s', () => { for (const [k, v] of Object.entries(K)) expect((THREE as any)[k], k).toBe(v); });
+});

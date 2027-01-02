@@ -29,22 +29,24 @@ U.uShadowOn.value = 0; U.uCloud.value = 0; U.uHeightBox.value.set(-1e6, -1e6, 2e
 /** as post.ts finishes a picture, near enough */
 const TONE = /* glsl */ `vec3 finish(vec3 c){ c*=.86; c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.); return pow(c,vec3(1./2.2)); }`;
 const finish = (f: string) => f.replace(/void main\(\)\{/, `${TONE}\nvoid main(){`).replace(/\}\s*$/, ' gl_FragColor.rgb=finish(gl_FragColor.rgb); }');
-const ROOM = Math.max(num('n', 2600), 2600) + 64, poses = new Poses(ROOM, !!r.getContext().getExtension('EXT_color_buffer_float') && !q.has('half'));
+const ROOM = Math.max(num('n', 2600), 2600) + 64, poses = new Poses(THREE, ROOM, CAST.length * (TRIS.length + 1), !!r.getContext().getExtension('EXT_color_buffer_float') && !q.has('half'));
 const mine = { uT: { value: 0 }, ...poses.uniforms, uPpm: { value: 1 }, uEye: { value: new THREE.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
-interface Part { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; lines: THREE.LineSegments; c: number; l: number; at: Float32Array; who: Float32Array; slot: Float32Array; n: number }
+interface Part { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; lines: THREE.LineSegments; c: number; l: number; uFirst: { value: number } }
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 2000), parts: Part[] = [];
 for (let c = 0; c < cast.length; c++) cast[c].levels.forEach((L: Level, l: number) => {
-  const k = cast[c].k, hat = { straw: 2, scarf: 3, cap: 0, bucket: 4, beanie: 5 }[k.hat ?? 'cap'], room = Math.max(700, Math.ceil(num('n', 0) / CAST.length * 1.4)), g = new THREE.InstancedBufferGeometry(), A = (n: number, s: number) => { const x = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); x.setUsage(THREE.DynamicDrawUsage); return x; };
+  const k = cast[c].k, hat = { straw: 2, scarf: 3, cap: 0, bucket: 4, beanie: 5 }[k.hat ?? 'cap'], g = new THREE.InstancedBufferGeometry(), uFirst = { value: 0 };
   g.setAttribute('position', new THREE.BufferAttribute(L.b, 3)); g.setAttribute('a', new THREE.BufferAttribute(L.a, 4)); g.setAttribute('b', new THREE.BufferAttribute(L.b, 3)); g.setAttribute('shade', new THREE.BufferAttribute(L.shade, 2)); g.setIndex(new THREE.BufferAttribute(L.index, 1));
-  const at = A(room, 4), who = A(room, 4), slot = A(room, 2); g.setAttribute('at', at); g.setAttribute('who', who); g.setAttribute('slot', slot); g.instanceCount = 0;
-  const B = bands[c][l], uniforms = { ...U, ...mine, uBand: { value: new THREE.Vector3(B[0], B[1], l === cast[c].levels.length - 1 ? 1 : 0) }, uKid: { value: k.child ? 1 : 0 }, uBag: { value: k.bag === 'pack' ? 2 : k.bag ? 1 : 0 }, uMore: { value: new THREE.Vector3(k.socks ? 1 : 0, k.shoes === 'chunky' ? 0.034 : 0.019, SLEEVE[k.top]) }, uRun: { value: k.runner ? 1 : 0 }, uAged: { value: k.stick ? 2 : k.old ? 1 : 0 }, uPaint: { value: new THREE.Vector4(k.glasses ?? 0, k.paintTop ?? 0, k.paintLeg ?? 0, k.hat ? hat : k.top === 'dress' || k.dress ? 1 : 0) } };
+  g.instanceCount = 0;
+  const B = bands[c][l], uniforms = { ...U, ...mine, uFirst, uBand: { value: new THREE.Vector3(B[0], B[1], l === cast[c].levels.length - 1 ? 1 : 0) }, uKid: { value: k.child ? 1 : 0 }, uBag: { value: k.bag === 'pack' ? 2 : k.bag ? 1 : 0 }, uMore: { value: new THREE.Vector3(k.socks ? 1 : 0, k.shoes === 'chunky' ? 0.034 : 0.019, SLEEVE[k.top]) }, uRun: { value: k.runner ? 1 : 0 }, uAged: { value: k.stick ? 2 : k.old ? 1 : 0 }, uPaint: { value: new THREE.Vector4(k.glasses ?? 0, k.paintTop ?? 0, k.paintLeg ?? 0, k.hat ? hat : k.top === 'dress' || k.dress ? 1 : 0) } };
   const mat = (wire: number) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uWire: { value: wire } }, vertexShader: COMMON_VERT + FOLK_V, fragmentShader: COMMON_FRAG + finish(FOLK_F), defines: q.has('dark') ? { DARK: 1 } : {}, side: THREE.DoubleSide, polygonOffset: !wire, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const m = new THREE.Mesh(g, mat(0)); m.frustumCulled = false; scene.add(m);
   const gl = new THREE.InstancedBufferGeometry(); for (const n of Object.keys(g.attributes)) gl.setAttribute(n, g.getAttribute(n)); const e: number[] = []; for (let i = 0; i < L.index.length; i += 3) for (let j = 0; j < 3; j++) e.push(L.index[i + j], L.index[i + ((j + 1) % 3)]); gl.setIndex(e); gl.instanceCount = 0;
   const lines = new THREE.LineSegments(gl, mat(2)); lines.frustumCulled = false; lines.visible = false; scene.add(lines);
-  parts.push({ m, g, lines, c, l, at: at.array as Float32Array, who: who.array as Float32Array, slot: slot.array as Float32Array, n: 0 });
+  parts.push({ m, g, lines, c, l, uFirst });
 });
-const BODY = CAST.map(bodyOf), part = (c: number, l: number) => parts.find((p) => p.c === c && p.l === l)!, grid = cast.map((_, c) => cast[c].levels.map((__, l) => part(c, l)));
+const BODY = CAST.map(bodyOf);
+/** everybody put in the table: each mesh told its run of it */
+const placed = () => { poses.sort(); for (const p of parts) { const m = p.c * (TRIS.length + 1) + p.l, n = poses.count[m]; p.uFirst.value = poses.first[m]; p.m.visible = n > 0; p.g.instanceCount = (p.lines.geometry as THREE.InstancedBufferGeometry).instanceCount = n; } return parts; };
 
 // --- the people to draw ------------------------------------------------------------------------------------------------------
 interface One { c: number; x: number; z: number; way: number; who: [number, number, number]; pose: number; face?: number; v: number; s: number; y?: number; len?: number }
@@ -105,19 +107,19 @@ function draw(t: number) {
   else { cam.fov = 42; put(num('dist', 9) / zoom, cx, 1.25, 2 + cz); }
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); mine.uEye.value.copy(cam.position); const perM = (h * dpr) / 2 / Math.tan((cam.fov * Math.PI) / 360); mine.uPpm.value = perM;
   (ground.material as THREE.ShaderMaterial).uniforms.uStreet.value = view === 'street' ? 1 : 0; r.setClearColor(new THREE.Color().setRGB(.812, .8, .76, THREE.LinearSRGBColorSpace));
-  for (const p of parts) p.n = 0; poses.n = 0; let s = 0; stats.tris = 0; stats.by = TRIS.map(() => 0).concat(0); const F = new THREE.Frustum().setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), B = new THREE.Sphere(new THREE.Vector3(), 1.3), sun = U.uSunDir.value, sl = 1.75 * Math.hypot(sun.x, sun.z) / sun.y;
+  poses.clear(); let s = 0; stats.tris = 0; stats.by = TRIS.map(() => 0).concat(0); const F = new THREE.Frustum().setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), B = new THREE.Sphere(new THREE.Vector3(), 1.3), sun = U.uSunDir.value, sl = 1.75 * Math.hypot(sun.x, sun.z) / sun.y;
   for (const o of people) {
     const d = o.v * t * (o.len ? 1 : 0), L = o.len ?? 1, x = o.len ? ((((o.x + Math.cos(o.way) * d + L / 2) % L) + L) % L) - L / 2 : o.x; B.center.set(x, 0.9, o.z); if (!F.intersectsSphere(B)) continue;
-    const ppm = perM / Math.max(cam.position.distanceTo(V.set(x, 1, o.z)), 0.1), l = only >= 0 ? Math.min(only, TRIS.length) : levelAt(o.c, ppm), p = grid[o.c][l]; if (p.n >= p.at.length / 4) continue;
-    const i = p.n++; p.at.set([x, o.z, o.way, 0], i * 4); p.who.set([...o.who, o.pose + 16 * (o.face ?? 0)], i * 4); poses.add(o.who, o.pose, o.s, o.v, BODY[o.c], p.slot, i); stats.by[l]++; stats.tris += cast[o.c].levels[l].tris;
+    const ppm = perM / Math.max(cam.position.distanceTo(V.set(x, 1, o.z)), 0.1), l = only >= 0 ? Math.min(only, TRIS.length) : levelAt(o.c, ppm);
+    if (!poses.add(o.c * (TRIS.length + 1) + l, x, o.z, o.way, 0, o.who, o.pose, o.face ?? 0, 1, 0, o.s, o.v, BODY[o.c])) break; stats.by[l]++; stats.tris += cast[o.c].levels[l].tris;
     M.makeRotationY(Math.atan2(-sun.x, -sun.z) ); M.scale(V.set(0.95, 1, sl)); M.setPosition(x - sun.x / Math.hypot(sun.x, sun.z) * sl * 0.44, 0.004, o.z - sun.z / Math.hypot(sun.x, sun.z) * sl * 0.44); shadows.setMatrixAt(s++, M);
   }
   shadows.count = s; shadows.instanceMatrix.needsUpdate = true; stats.n = s;
-  for (const p of parts) { p.m.visible = p.n > 0; p.g.instanceCount = p.n; p.lines.visible = wire && p.n > 0; (p.lines.geometry as THREE.InstancedBufferGeometry).instanceCount = p.n; if (p.n) for (const k of ['at', 'who', 'slot']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, p.n * a.itemSize); a.needsUpdate = true; } const u = (p.m.material as THREE.ShaderMaterial).uniforms.uBand.value as THREE.Vector3; u.z = only >= 0 || p.l === TRIS.length ? 1 : 0; (p.lines.material as THREE.ShaderMaterial).uniforms.uBand.value = u; }
-  r.setScissorTest(false); poses.sent(); poses.render(r, t); r.setViewport(0, 0, w, h); r.render(scene, cam);
+  for (const p of placed()) { p.lines.visible = wire && p.g.instanceCount > 0; const u = (p.m.material as THREE.ShaderMaterial).uniforms.uBand.value as THREE.Vector3; u.z = only >= 0 || p.l === TRIS.length ? 1 : 0; (p.lines.material as THREE.ShaderMaterial).uniforms.uBand.value = u; }
+  r.setScissorTest(false); poses.render(r, t); r.setViewport(0, 0, w, h); r.render(scene, cam);
   if (view === 'far' && !bare) { // the same mesh, enlarged: what is drawn at this distance, level and slide and all
     const thin = w < 760, H = thin ? h * 0.42 : h * 0.86, W = thin ? w : Math.min(w * 0.42, h * 0.62), x0 = thin ? 0 : w - W - 20, y0 = thin ? 0 : h * 0.07, c2 = cam.clone(); c2.clearViewOffset(); c2.aspect = W / H; c2.fov = (Math.atan(2.02 / 2 / far) * 360) / Math.PI; c2.position.sub(V.set(0, 0.88, 0)).add(V.set(0, 0.9, 0)); c2.updateProjectionMatrix();
-    for (const p of parts) p.lines.visible = p.n > 0; r.setScissorTest(true); r.setScissor(x0, y0, W, H); r.setViewport(x0, y0, W, H); r.render(scene, c2); r.setScissorTest(false);
+    for (const p of parts) p.lines.visible = p.g.instanceCount > 0; r.setScissorTest(true); r.setScissor(x0, y0, W, H); r.setViewport(x0, y0, W, H); r.render(scene, c2); r.setScissorTest(false);
   }
 }
 const choose = (v: string) => { view = v; zoom = v === 'cast' ? num('zoom', 1) : num('zoom', 1); ({ cast: cast_, together, far: one, face: () => { moving = false; one(); }, street } as Record<string, () => void>)[v](); $('#far').style.display = v === 'far' ? '' : 'none'; az = q.has('az') ? num('az', 0) : v === 'far' ? 35 : v === 'face' ? 62 : v === 'street' ? 62 : v === 'together' ? 28 : 12; tilt = q.has('tilt') ? num('tilt', 0) : 4; panel(); };
@@ -160,11 +162,11 @@ function continuity(c: number) {
 }
 /** Milliseconds to draw `n` walkers at one level, as figures-sheet.ts times them: back to back, waited for once. */
 async function bench(l: number, size = 2.6, draws = 60, reps = 4) {
-  const n = num('n', 30000), cols = 250, rows = Math.ceil(n / cols), gl = r.getContext() as WebGL2RenderingContext, px = new Uint8Array(4); for (const p of parts) p.n = 0; poses.n = 0;
-  for (let i = 0; i < n; i++) { const c = i % CAST.length, p = grid[c][l], j = p.n++; p.at.set([((i % cols) - cols / 2) * 1.9, 0, 0, (rows / 2 - Math.floor(i / cols)) * 2.5], j * 4); p.who.set([...look(i), gait(CAST[c]) + 16 * FACE[c]], j * 4); poses.add(look(i), gait(CAST[c]), i * 0.37, 1.35, BODY[c], p.slot, j); }
-  for (const p of parts) { p.m.visible = p.n > 0; p.lines.visible = false; p.g.instanceCount = p.n; if (p.n) for (const k of ['at', 'who', 'slot']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } (p.m.material as THREE.ShaderMaterial).uniforms.uBand.value.z = 1; }
+  const n = num('n', 30000), cols = 250, rows = Math.ceil(n / cols), gl = r.getContext() as WebGL2RenderingContext, px = new Uint8Array(4); poses.clear();
+  for (let i = 0; i < n; i++) { const c = i % CAST.length; poses.add(c * (TRIS.length + 1) + l, ((i % cols) - cols / 2) * 1.9, 0, 0, (rows / 2 - Math.floor(i / cols)) * 2.5, look(i), gait(CAST[c]), FACE[c], 1, 0, i * 0.37, 1.35, BODY[c]); }
+  for (const p of placed()) { p.lines.visible = false; (p.m.material as THREE.ShaderMaterial).uniforms.uBand.value.z = 1; }
   ground.visible = shadows.visible = false; cam.fov = 2; cam.aspect = innerWidth / innerHeight; cam.near = 100; cam.far = 1e6; cam.position.set(0, 0, (1.72 * canvas.height) / size / 2 / Math.tan(Math.PI / 180)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); r.setViewport(0, 0, innerWidth, innerHeight);
-  poses.sent(); const ms: number[] = []; for (let k = 0; k <= reps; k++) { poses.render(r, 0); r.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = performance.now(); for (let f = 0; f < draws; f++) { mine.uT.value = f / 60; poses.render(r, f / 60); r.render(scene, cam); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (k) ms.push((performance.now() - t) / draws); await new Promise((ok) => setTimeout(ok, 20)); }
-  return { level: l, tris: parts.reduce((s, p) => s + p.n * cast[p.c].levels[p.l].tris, 0) / n, ms: +Math.min(...ms).toFixed(3) };
+  const ms: number[] = []; for (let k = 0; k <= reps; k++) { poses.render(r, 0); r.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = performance.now(); for (let f = 0; f < draws; f++) { mine.uT.value = f / 60; poses.render(r, f / 60); r.render(scene, cam); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (k) ms.push((performance.now() - t) / draws); await new Promise((ok) => setTimeout(ok, 20)); }
+  return { level: l, tris: parts.reduce((s, p) => s + p.g.instanceCount * cast[p.c].levels[p.l].tris, 0) / n, ms: +Math.min(...ms).toFixed(3) };
 }
 (window as unknown as { folk: unknown }).folk = { at: draw, skins: SKIN_SEEN, /** the face as it is drawn, by how often each colour comes, for somebody of a given skin */ skin: (ita: number) => { who = 20; choose('face'); az = 78; people[0].who = [people[0].who[0], people[0].who[1], skinAt(ita)]; draw(2); const w = canvas.width, h = canvas.height, px = new Uint8Array(w * h * 4), gl = r.getContext(), n = new Map<number, number>(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let y = h >> 1; y < h * 0.85; y++) for (let x = Math.floor(w * 0.3); x < w * 0.6; x++) { const o = (y * w + x) * 4, c = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2]; n.set(c, (n.get(c) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c, k]) => ['#' + c.toString(16).padStart(6, '0'), k]); }, continuity, bench, tally: () => tally, many: () => ({ people: stats.n, tris: stats.tris, by: stats.by }), stats, built, set: (o: { far?: number; view?: string; who?: number; only?: number; wire?: boolean; az?: number }) => { far = o.far ?? far; who = o.who ?? who; only = o.only ?? only; wire = o.wire ?? wire; if (o.view || o.who !== undefined) choose(o.view ?? view); az = o.az ?? az; }, levels: cast.map(({ k, levels }, c) => ({ name: k.name, levels: levels.map((l, i) => ({ tris: l.tris, verts: l.verts, err: +(l.err * 1000).toFixed(1), px: Math.round(bands[c][i][1] * 1.72) })) })), r, gl: r.getContext() };
