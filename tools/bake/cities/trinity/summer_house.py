@@ -28,8 +28,8 @@ from March 1920, so it is no older than that.
 
 Estimated: that the east end keeps its opening of 1928 (daylight through the room suggests it; no later photograph shows it) and that its leaves
 are now black; the west end below its gable, blank because nothing shows an opening; the turn of the wall at the west, from one photograph, to about 0.3 m, with
-its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground lies 0.5 m
-under the cloud's here (43.14 against 43.62 on the north lawn, 42.95 against 43.45 on the south), so the walls are faced down to it, and the brick path that meets the doors is drawn as a landing and two steps. The tiles' colours are laid by chance.
+its last pier, which no later photograph shows; how far the walls go into the ground. The map's ground
+is corrected to the cloud's here (survey_ground.py), and the brick path meets the doors level with them. The tiles' colours are laid by chance.
 
 The stones (summer_house_stones.py) are the real ones wherever a photograph shows them: 463, traced by eye, each in its own colour. That is the north side above the
 plants, the piers' and garden wall's north faces, most of the south side above its hedge, and the corner by the east end. Elsewhere (the west end, the gable, below
@@ -227,8 +227,8 @@ def room(year=2025, flat=False):
             u = e * (.1 + hw - .145) / 2; X.box(black, u - .012, u + .012, 44.0, 45.84, -.05, .045)
             for z in (44.47, 44.92, 45.37): X.box(black, u - .29, u + .29, z - .014, z + .014, -.05, .04)
         if not (old or s70): N.box(k.c('#3f7f86'), -D1 - .29, -D1 - .03, 45.0, 45.1, -.02, .14)                         # the sign beside them
-    brick = k.c('#a08672')                                                                     # the brick path's end at the doors: a landing, and two steps down to the map's lower ground
-    for i in range(3): F.block(brick, (101.4 - .1 * i, 103.2 + .1 * i, A1 + .04, 18.5 + .35 * i), FOOT, SILL - .03 - .24 * i)
+    brick = k.c('#a08672')                                                                     # the brick path's end at the doors, level with them
+    F.block(brick, (101.4, 103.2, A1 + .04, 18.5), FOOT, SILL - .03)
 
     # ---- the south side: two leaded windows, and between them a breast of stone with a sloping head
     P0, P1, out = 101.42, 103.15, .48; breast(k, F, wall, k.c('#a0937a'), P0, P1, out); front, left_, right_ = S.moved(d=out), F.wall(P0, A0, 'W'), F.wall(P1, A0, 'E'); br, be = seen([('BR', 0, False)]), seen([('BE', 0, False)]); r_ = bond(front, P1, 42.86, 45.46, br, (be, -out), (.5, .46)); l_ = bond(left_, out, 42.86, 45.46, (), (br, P0), (.46, .5))

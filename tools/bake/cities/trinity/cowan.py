@@ -42,8 +42,8 @@ faces (0.03 to 0.04), behind trees. So it has the plain paint, not the rough one
 Tried and taken out, 2 January 2027: courses in two close shades on the lawn front, flat in the wall's plane. From 26 m in the app they read as weatherboards, from 150 m hardly at all, for 15,400 triangles. What shows on the brick
 in photographs is its rough face and the joints round each one, which a shade to a course does not give.
 In their place the walls ask for the app's rock-faced brick paint, which draws courses, joints and a broken face on the flat wall and costs no triangles. Its bricks are 240 by 86 mm, level from 0 m AHD and not from the sills.
-Left out: the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground is smoothed, and about 0.5 m
-lower here than the survey's: the two steps before the south stair are drawn as five, and the north one's level door is given the same. 22,000 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
+Left out: the flag, cameras, floodlights, signs, a cupboard against the north stair, cowls and a hatch on the north slates, conduits, bicycles, bins and hedges. The map's ground
+is corrected to the survey's here (survey_ground.py), so the south stair has its two steps and the north one's door is level. 22,000 triangles, over the 15,000 first allowed: the stairs, and 7,000 in the
 stones.
 """
 import math, random
@@ -220,7 +220,7 @@ def stair(k, r, slab, front, c):
             for i in range(1, n): u = x0 + s * run * i / n; S.box(c['tread'], u - .15, u + .15, za + rise * i - .07, za + rise * i, -.55, .55)
             e = .5 if b < -20 else -.5; S.relief(black, Polygon([(x0, za + .95), (-x0, zb + .95), (-x0, zb + 1.0), (x0, za + 1.0)]), e + .025, e - .025)
             for i in range(1, n): u = x0 + s * run * i / n; S.box(black, u - .0125, u + .0125, za + rise * i - .02, za + rise * i + .97, e - .0125, e + .0125)
-    X = F.wall(E0, r + (SLOT + JAMB) / 2, 'E').moved(turn=90); half = (JAMB - SLOT) / 2; n = 5    # steps square to the building, as wide as the opening, down to the map's ground
+    X = F.wall(E0, r + (SLOT + JAMB) / 2, 'E').moved(turn=90); half = (JAMB - SLOT) / 2; n = 2 if r == RIDGES[1] else 1    # two steps before the south stair, square to the building and as wide as the opening; the north one's door is level
     X.relief(c['concrete'], Polygon([(-.4, GROUND), (-.4, FLOORS[0])] + [q for i in range(n) for q in ((1.1 + .32 * i, FLOORS[0] - .16 * i), (1.1 + .32 * i, FLOORS[0] - .16 * (i + 1)))][:-1] + [(1.1 + .32 * (n - 1), GROUND)]), half, -half)
 
 

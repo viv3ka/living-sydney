@@ -37,6 +37,7 @@ def render(pieces, az, tilt, zoom=1.0, cu=0.0, cv=0.0, size=(1400, 900), sun=(31
     for p in pieces:
         v, fc, style, tint = p[2], p[3], p[4], p[5]
         col = np.array(p[6] if len(p) > 6 else TINT.get(tint, STYLE.get(style, (170, 165, 155))), 'f4')
+        if tint == 23 and tuple(p[6][::2]) == (1, 255): col = np.array((96, 84, 78), 'f4')          # a picture (tools/bake/pictures.py), which only the app draws
         c = v - eye; x, y, z = c @ right, c @ up, -(c @ back); ok = z > 1.0; z = np.where(ok, z, 1.0); px = W / 2 + f * x / z; py = H / 2 - f * y / z
         tri = v[fc]; n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); ln = np.linalg.norm(n, axis=1); n = n / np.maximum(ln, 1e-12)[:, None]
         n = np.where(((tri.mean(1) - eye) * n).sum(1)[:, None] > 0, -n, n)                          # two-sided, as the app draws buildings

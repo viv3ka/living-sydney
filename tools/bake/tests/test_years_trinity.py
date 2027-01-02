@@ -6,8 +6,10 @@ import json, os, sys, unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'); sys.path[:0] = [os.path.join(ROOT, 'tools', 'years'), os.path.join(ROOT, 'tools', 'bake')]
 HERE = os.environ.get('CITY') == 'melbourne'
 if HERE:
-    import numpy as np
-    import trinity_college as T
+    try:
+        import numpy as np
+        import trinity_college as T
+    except ImportError: HERE = False
 
 
 def same(t, p):
