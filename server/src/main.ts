@@ -1,3 +1,4 @@
+import { GraffitiSource } from './core/graffiti.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
 import { appendFile, readFile, stat as fileStat } from 'node:fs/promises';
@@ -79,6 +80,7 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.m4a': 'audio/mp4', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
+const graffiti = new GraffitiSource(CITY.id, process.env.WIKI_URL || undefined, process.env.WIKI_PUBLIC_URL || undefined);
 function send(req: IncomingMessage, res: ServerResponse, body: unknown, status = 200, cache = 'no-store') {
   const s = Buffer.from(JSON.stringify(body)), gz = s.length > 1200 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': cache, 'x-content-type-options': 'nosniff', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
@@ -179,6 +181,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
         return gz(JSON.stringify(registry.map((r) => { const h = store.health.get(r.id), p = past.get(r.id); return { ...r, health: h ?? null, lastSuccess: h?.lastSuccess ?? p?.last_success ?? null, reliability: p && p.ok + p.fail ? p.ok / (p.ok + p.fail) : null }; })));
       }), 'public, max-age=10');
     }
+    case '/api/graffiti': return send(req, res, await graffiti.walls(), 200, 'public, max-age=60');
     case '/api/near': {
       const lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN), r = Math.min(num(q.get('r'), 800), 5000);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'lat, lon required' }, 400);

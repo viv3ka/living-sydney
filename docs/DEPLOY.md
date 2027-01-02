@@ -98,6 +98,17 @@ give the city a public hostname of its own in the tunnel, URL `<id>:8787`.
 (`docs/ACCOUNTS.md` there, "Launching"). Deploy that service first: until it runs, `/account/` answers 502. The same file tells browsers that no other
 page on the site may ask for a passkey; to take the accounts away, remove the route and keep that.
 
+### Graffiti from the wiki
+
+The walls' graffiti comes from the wiki (wiki.allthethings.wiki, a project of its own). Each city's server asks it once a minute, and the page offers to paint only where there is one to ask. In the server's settings:
+
+```sh
+WIKI_URL=http://wiki:8820                          # where the cities reach it, on their own network
+WIKI_PUBLIC_URL=https://wiki.allthethings.wiki     # where a visitor does
+```
+
+Deploy the wiki first, from a commit that has `src/graffiti.ts`. Until then its answer is "not found", the walls are bare and the painter's page is missing.
+
 ### Before the first deploy with cities in their own folders
 
 The commits that gave each city its own folders change how Sydney is built and where its files are. Nothing in them has been run
