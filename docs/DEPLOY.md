@@ -100,11 +100,11 @@ page on the site may ask for a passkey; to take the accounts away, remove the ro
 
 ### Graffiti from the wiki
 
-The walls' graffiti comes from the wiki (wiki.allthethings.wiki, a project of its own). Each city's server asks it once a minute, and the page offers to paint only where there is one to ask. In the server's settings:
+The walls' graffiti comes from the wiki (allthethings.wiki, a project of its own). Each city's server asks it once a minute, and the page offers to paint only where there is one to ask. In the server's settings:
 
 ```sh
 WIKI_URL=http://wiki:8820                          # where the cities reach it, on their own network
-WIKI_PUBLIC_URL=https://wiki.allthethings.wiki     # where a visitor does
+WIKI_PUBLIC_URL=https://allthethings.wiki          # where a visitor does
 ```
 
 Deploy the wiki first, from a commit that has `src/graffiti.ts`. Until then its answer is "not found", the walls are bare and the painter's page is missing.
