@@ -62,6 +62,13 @@
     "Young and Jackson's": 1875, "222 Flinders Street": 1856, "238 Flinders Street": 1932, "244 Flinders Street": 1920, "250 Flinders Street": 1910, "The Mutual Store": 1891, "The Empire Building": 1906, "The Empire Apartments": 2006, "Town Hall Station building site": 2025,
     "DoubleTree Flinders Street": 1977, "Riverview House": 1972, "Hosies": 1955, "The Rocke Tompsitt Building": 1908
  },
+ "planted": { "from": 1846, "source": "https://en.wikipedia.org/wiki/Elms_in_Australia: the first four elms of the Royal Botanic Gardens" },
+ "plantings": [
+  {"name": "Royal Parade", "tree": ["Ulmus"], "over": 50, "year": 1913, "box": [-37.799, 144.9555, -37.779, 144.9615], "source": "https://en.wikipedia.org/wiki/Royal_Parade,_Melbourne: the avenue of 1878 was replaced with English elms"},
+  {"name": "St Kilda Road", "tree": ["Ulmus"], "over": 50, "year": 1888, "box": [-37.843, 144.968, -37.8215, 144.9765], "source": "https://en.wikipedia.org/wiki/St_Kilda_Road,_Melbourne: the elms planted about when Princes Bridge was rebuilt"},
+  {"name": "Flagstaff Gardens", "tree": ["Ulmus", "Ficus macrophylla"], "over": 60, "year": 1895, "box": [-37.8125, 144.953, -37.809, 144.9565], "source": "https://en.wikipedia.org/wiki/Flagstaff_Gardens: paths, lawns and trees laid out during the 1890s"},
+  {"name": "Carlton Gardens", "tree": ["Ulmus"], "over": 70, "year": 1885, "box": [-37.8077, 144.9688, -37.8013, 144.9744], "source": "City of Melbourne, Carlton Gardens tree replacement, existing conditions: avenues marked as plantings of the 1880s and 1880 to 1890s, as a search quotes it; the document itself not read"}
+ ],
  "sites": [
   {
    "name": "Flinders Street Station",

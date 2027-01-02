@@ -34,6 +34,6 @@ def main():
     for d, _, fs in sorted(os.walk(OUT)):
         for f in sorted(fs):
             if f.endswith('.bin.gz'): h.update(f.encode()); h.update(open(os.path.join(d, f), 'rb').read())
-    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
+    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'trees': os.path.isdir(f'{OUT}/t'), 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
 
 if __name__ == '__main__': main()
