@@ -378,7 +378,7 @@ def former_gpo():
     # ---- the arcade inside, the steps, and the body behind
     walk = 3.6; inner = Polygon([(WEST + walk, SOUTH + walk), (18.3, SOUTH + walk), (18.3, -22.9), (13.3, -22.9), (16.0, -15.5), (16.0, 30.9), (-12.1, 30.9), (-12.1, 48.6), (WEST + walk, 48.6)])
     F.extrude(render, inner.buffer(0), 8.5, 24.0); upper = rect(WEST + .85, SOUTH + .85, 16.0, 30.9).union(rect(12, SOUTH + .6, 18.3, -22.9)).difference(rect(-4.2, -16.4, 6.4, 14.3)); F.extrude(render, upper, E1 - .1, T3); F.extrude(render, rect(WEST + .85, 30.8, -12.0, 48.6), E1 - .1, 24.0)
-    F.extrude(blue, rect(WEST, SOUTH, 18.3, 48.6), 8.3, FLOOR); F.block(st, (17.6, EB + EH, -29.7, -22.9), FLOOR, E1)
+    F.extrude(blue, rect(WEST, SOUTH, 18.3, 48.6), 8.3, FLOOR); F.block(st, (17.6, EB + EH, -29.7, -22.9), FLOOR, E1); F.block(blue, (17.6, EB + EH + .04, -29.74, -22.86), 8.2, FLOOR - .02)
     for W, a, b in ((F.wall(WEST + walk, 0, 'W'), -48.6, -SOUTH - walk), (F.wall(0, SOUTH + walk, 'S'), WEST + walk, 18.3)):                                                 # its inner wall: a shopfront in each bay, lit
         n = round((b - a) / 4.0); s = (b - a) / n; W.box(warm, a, b, FLOOR, E1 - .1, -.3, .06)
         for i in range(n): c = a + (i + .5) * s; W.relief(shop, arch(c, FLOOR + .1, 13.4, .95, 7), .1, -.2); W.relief(trim, rim(c, 13.4, .95, 1.2, 7), .16, .0); W.box(trim, c + s / 2 - .3, c + s / 2 + .3, FLOOR, E1 - .1, 0, .22)

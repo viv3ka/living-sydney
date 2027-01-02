@@ -42,7 +42,7 @@ W0, E0, S0, N0 = -24.35, 24.3, -5.95, 6.35                          # the cell b
 CW, CE, CN = -24.6, -11.2, 28.3; MID, AX = -17.95, .2                # the chapel's arm, and the two ridges' lines
 CELLS = [-12.0 + 2.186 * i for i in range(17)]                      # the cells' windows along the south wall
 ROWS = ((35.43, 36.0, 36.14, .34), (38.95, 39.5, 39.62, .32), (42.1, 42.75, 42.92, .33))   # each floor's: sill, springing, crown, half width
-EAVES, RIDGE, GROUND = 44.1, 47.15, 31.0
+EAVES, RIDGE, GROUND = 44.1, 47.15, 28.6
 
 
 def old_melbourne_gaol():
@@ -207,8 +207,8 @@ def old_melbourne_gaol():
     for e in (-1, 1): R.box(conc, c + e * 3.1 - .3, c + e * 3.1 + .3, 39.9, 41.05, -.42, .42)
     for e in (-1, 1):                                                                                                                # the iron gates, standing open into the yard
         G = R.moved(u=c + e * 1.5, d=-.4, turn=e * 82)
-        for i in range(9): u = -e * i * .19; G.box(gate, u - .02, u + .02, 33.6, 36.6, -.02, .02)
-        for z in (33.75, 35.1, 36.5): G.box(gate, *sorted((0, -e * 1.55)), z - .03, z + .03, -.03, .03)
+        for i in range(9): u = -e * i * .19; G.box(gate, u - .02, u + .02, 33.27, 36.6, -.02, .02)
+        for z in (33.45, 35.1, 36.5): G.box(gate, *sorted((0, -e * 1.55)), z - .03, z + .03, -.03, .03)
 
     # ---- the plain bodies behind, which are the gaol from far off
     for q, z in (((-12.5, E0 - .4, S0 + .45, N0 - .45), 43.9), ((W0 + .45, -12.5, S0 + .45, N0 - .45), 43.6), ((CW + .45, CE - .45, N0 - .6, CN - .45), 43.9)): F.block(st, q, GROUND, z)

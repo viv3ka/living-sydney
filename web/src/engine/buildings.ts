@@ -113,6 +113,12 @@ void main(){
   // nor does the mirror keep undersides: a face that looks down has no light here, so every overhang seen from below (the
   // council's surveyed tiers in Melbourne have floors where they jut out) broke into black flecks on the water beside it
   if(uRefl>.5&&N.y<-.5) discard;
+#ifdef ERA
+  // a building that is planned (ahead.ts): its colour alone, a line at each floor, and by night a little light of its own
+  if(vPale<-.5){ vec3 own=mix(floor(vA.xyz+.5)/255.,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain); float f=vP.y/3.25, w=max(fwidth(f),1e-4), e=fract(f);
+    if(N.y<.5) own*=1.-.34*(1.-smoothstep(.08,.08+w,min(e,1.-e)))*(1.-smoothstep(.2,.6,w));
+    vec3 pc=lit(own,N,vW,1.)+own*uLamps*.07; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray); gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return; }
+#endif
   // Paint: a piece of a hand-built landmark that carries its own colour where a building's style, chance and height are
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
@@ -163,7 +169,7 @@ void main(){
       float face=floor(atan(N.x,-N.z)*FACES+.5), th=face/FACES, u=dot(vP.xz,vec2(cos(th),sin(th))); vec3 s=storeys(vA.xyz);
       if(s.x>0.&&N.y>.7) pc+=lit(vec3(.4),N,vW,1.)*uLamps;   // the top of a window's ledge, not a window
       else if(s.x>0.){ float work=smoothstep(6.,8.5,uHour)*(1.-smoothstep(17.5,21.5,uHour));
-        float tw=floor(atan(N.x,-N.z)*45.+.5)/45.;   // rounded: the facing is a touch noisy, and hundreds of metres from the map's middle that would fray a room's edge
+        float tw=(floor(atan(N.x,-N.z)*9.+.62)-.12)/9.;   // rounded, in steps of 6 degrees: a narrow pane's points lie on the bake's grid, so its facing may be a degree out, and hundreds of metres from the map's middle that would fray a room's edge. Melbourne's streets fall mid-step
         pc+=roomLight(s,dot(vP.xz,vec2(cos(tw),sin(tw))),vP.y,-V,N,work,max(length(dFdx(vP)),length(dFdy(vP))))*uLamps*.6+own*uLamps*.03; }
       else { // a shop's, a lobby's or an old building's: which rooms are lit drifts along the wall and up it, with no grid for a pane to straddle
         vec2 q=vec2(u*.0013+th*.37,vP.y*.0016); pc+=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5))*uLamps*(.07+.55*smoothstep(.34,.46,noise(q)))*mix(1.,.4,smoothstep(15.,60.,vH)); }

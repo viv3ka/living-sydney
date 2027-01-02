@@ -423,7 +423,7 @@ export class City {
   /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
   *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
   /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
-  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, ...(this.kept ? [this.kept] : [])]; }
+  buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, this.mats.base, this.mats.overlay, this.mats.far, ...(this.kept ? [this.kept] : [])]; }
   /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
   private spare() {
     const bare = this.focus.bare, stays = this.focus.deck; if (bare && stays) this.kept ??= groundMaterial('structure', true); if (this.kept) setEra([this.kept], !!this.mats.structure.defines?.ERA);
@@ -507,6 +507,8 @@ export class City {
       for (const k of far ? ['l'] : ['b', 'm']) { const t = this.tiles.get(`${k}${tx}_${ty}`); if (t?.state === 2) for (const o of t.objs) if (o.visible) out.push(o as THREE.Mesh); }
     return out;
   }
+  /** the planned buildings, while a year ahead is shown (ahead.ts) */ plans: THREE.Mesh[] = [];
+  planMask(): MaskList { return this.plans.filter((o) => o.visible).map((o) => [o, this.bldSel] as MaskList[number]); }
   private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
   /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
   buildingMask(box: readonly number[]): MaskList { if (this.staged?.(box)) return []; return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }

@@ -1,4 +1,4 @@
-import { ERA_U, SPAN_FRAG } from './era.ts';
+import { ERA_U, PIT_FRAG, SPAN_FRAG } from './era.ts';
 import * as THREE from 'three';
 import { BEAM, CAR_U, COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { PAD_GLSL, padUniforms } from './pools.ts';
@@ -25,7 +25,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
   if(uLift>0.){ vec3 e=cameraPosition-w.xyz; float d=max(length(e),1e-3); vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+e*(min(uLift,d*.5)/d),1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`
   ;
 
-const FRAG = COMMON_FRAG + PAD_GLSL + `#ifdef KEPT\n${KEPT_FRAG}#endif\n` + /* glsl */ `
+const FRAG = COMMON_FRAG + PAD_GLSL + PIT_FRAG + `#ifdef KEPT\n${KEPT_FRAG}#endif\n` + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[${PAL.length}]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo; uniform float uKeepLeft; uniform float uOver; uniform vec3 uCarTone,uCarGlass; uniform float uCarPaint; uniform vec2 uCarHalf,uCarFade; ${BEAM}
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
@@ -37,6 +37,9 @@ void main(){
   if(!kept(vW.xz)) discard;
 #endif
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+#ifdef ERA
+  if(inPit(vW.xz)) discard;
+#endif
   ${'' /* a pool drawn whole (pools.ts) brings its own ground */}
   if(uPadN>0&&onPad(vW,uOver>.5)) discard;
   float px=max(length(dFdx(vW)),length(dFdy(vW)));

@@ -6,20 +6,30 @@
  * `era`, four bytes: the year, since 1787; the kind (tools/years/bake_years.py); and for a landmark's stages the year they went,
  * 0 for never, and which landmark. Kinds: 0 not known, 1 estimated, 2 dated, 3 a landmark that has stages of its own (its first
  * byte says which), 4 one of those stages, 5 one that is there at once, as new paint is. A vertex with no such bytes reads as 0: not known, always there.
+ * For kinds 0 to 2 the third byte is the year a plan takes the building away, 0 for none, and a last byte of 1 marks the plan itself (ahead.ts).
  */
 import * as THREE from 'three';
-export const ERA_BASE = 1787, ERA_OFF = 9999, ERA_SITES = 4, ERA_SPANS = 12;
+export const ERA_BASE = 1787, ERA_OFF = 9999, ERA_SITES = 4, ERA_SPANS = 12, ERA_PITS = 2;
 export const ERA_U = {
   /** the year shown, since ERA_BASE, with its fraction; ERA_OFF for today */ uYear: { value: ERA_OFF },
   /** 1 to draw what is not dated as plain pale shapes */ uPale: { value: 0 },
   /** each such landmark's own year, or under 0 while it is drawn as the city's tiles have it */ uSiteYear: { value: new Float32Array(ERA_SITES).fill(-1) },
   /** the dated bridges' boxes (x0, z0, x1, z1) and years, whose road decks are the ground's */ uSpanBox: { value: Array.from({ length: ERA_SPANS }, () => new THREE.Vector4(1, 1, -1, -1)) }, uSpanYear: { value: new Float32Array(ERA_SPANS) },
+  /** ground a landmark's site left open in earlier years, as a railway's cutting under a later deck: where its frame stands (x, north) and which way its first axis runs (east, north) */ uPitAt: { value: new THREE.Vector4(0, 0, 1, 0) }, /** its rectangles in that frame (from and to along the first axis and the second) */ uPitBox: { value: Array.from({ length: ERA_PITS }, () => new THREE.Vector4(1, 1, -1, -1)) }, /** the years it is open from and until, and which landmark's (under 0 for none) */ uPitYear: { value: new THREE.Vector3(0, 0, -1) },
 };
 /** GLSL for a deck's fragment at `at` (x, z): gone before its bridge was built. */
 export const SPAN_FRAG = /* glsl */ `
 #ifdef ERA
 uniform float uYear; uniform vec4 uSpanBox[${ERA_SPANS}]; uniform float uSpanYear[${ERA_SPANS}];
 bool noSpan(vec2 at){ for(int i=0;i<${ERA_SPANS};i++){ vec4 b=uSpanBox[i]; if(uYear<uSpanYear[i]-.5&&at.x>b.x&&at.x<b.z&&at.y>b.y&&at.y<b.w) return true; } return false; }
+#endif
+`;
+/** GLSL for the ground's fragment at `at` (x, z): in a cutting that is open in the year shown. The landmark's own stages bring its floor and walls, so it opens only once they are drawn. */
+export const PIT_FRAG = /* glsl */ `
+#ifdef ERA
+uniform float uSiteYear[${ERA_SITES}]; uniform vec4 uPitAt,uPitBox[${ERA_PITS}]; uniform vec3 uPitYear;
+bool inPit(vec2 at){ if(uPitYear.z<-.5) return false; float y=uSiteYear[int(uPitYear.z+.5)]; if(y<uPitYear.x-.5||y>=uPitYear.y-.5) return false;
+  vec2 q=vec2(at.x,-at.y)-uPitAt.xy, k=vec2(dot(q,uPitAt.zw),dot(q,vec2(-uPitAt.w,uPitAt.z))); for(int i=0;i<${ERA_PITS};i++){ vec4 b=uPitBox[i]; if(k.x>b.x&&k.x<b.y&&k.y>b.z&&k.y<b.w) return true; } return false; }
 #endif
 `;
 export const ERA_HEAD = /* glsl */ `
@@ -34,6 +44,7 @@ export const ERA_VERT = /* glsl */ `
   if(er.y>3.5){ float y=uSiteYear[int(er.w)]; up=y<0.?0.:er.y>4.5?step(er.x-.5,y):smoothstep(er.x-1.,er.x,y); if(er.z>.5&&y>=er.z-.5) up=0.; }
   else if(er.y>2.5) up=uSiteYear[int(er.x)]<0.?1.:0.;
   else if(er.y>.5) up=smoothstep(er.x-1.,er.x,uYear);
+  if(er.y<2.5){ if(er.z>.5&&uYear<9000.) up*=1.-smoothstep(er.z-1.,er.z,uYear); if(er.w>.5) vPale=-1.; }
   p.y-=max(vH,0.)*(1.-up)/2047.9375;
 #endif
 `;

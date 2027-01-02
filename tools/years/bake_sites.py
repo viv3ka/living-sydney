@@ -29,7 +29,7 @@ def main():
         if k > 3: raise SystemExit('the shader keeps four (era.ts, ERA_SITES)')
         M = importlib.import_module(s['model']); levels = getattr(M, 'LEVELS', (None,)); whole = M.pieces(); lo = np.min([v.min(0) for v, *_ in whole], 0); hi = np.max([v.max(0) for v, *_ in whole], 0); cx, cn = (float(round(q)) for q in (lo[:2] + hi[:2]) / 2)
         for level in levels: write(k, level, whole if level is None else M.pieces(level), cx, cn, M.BASE)
-        sites.append({**{q: s[q] for q in ('name', 'names', 'before', 'from', 'to', 'view', 'stages') if q in s}, 'x': cx, 'z': -cn, 'r': float(np.hypot(*(hi[:2] - lo[:2])) / 2), **({'mid': 1} if len(levels) > 1 else {})}); print(s['name'], 'at', len(levels), 'levels')
+        sites.append({**{q: s[q] for q in ('name', 'names', 'before', 'from', 'to', 'view', 'stages') if q in s}, 'x': cx, 'z': -cn, 'r': float(np.hypot(*(hi[:2] - lo[:2])) / 2), **({'mid': 1} if len(levels) > 1 else {}), **({'pit': M.PIT} if hasattr(M, 'PIT') else {})}); print(s['name'], 'at', len(levels), 'levels')
     h = hashlib.sha256()
     for d, _, fs in sorted(os.walk(OUT)):
         for f in sorted(fs):
