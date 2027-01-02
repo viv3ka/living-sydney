@@ -23,6 +23,7 @@ export const STOREYS: Record<string, [number, number, number]> = {
   '26313a': [3.2, 31.8, 1.75],                                                              // One Central Park
   '3a4248': [3.7, 24, 1.5], '33506a': [3.7, 24, 1.5],                                       // beside Sydney Tower: the blocks and the elliptical tower
   '3a444e': [2.97, 21.1, .97],                                                              // the Manchester Unity Building, Melbourne
+  '343e46': [3.8, 17.5, 2], '6e8f95': [2.7, 15.2, 1.5],                                     // Melbourne's former General Post Office, and the glass block behind it
 };
 const f = (v: number) => (Number.isInteger(v) ? v + '.' : String(v));
 /** storeys(c): a tower's row for its glass (red, green, blue, 0 to 255), or zeros. roomLight: the light in a pane at height y and

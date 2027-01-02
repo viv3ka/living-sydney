@@ -11,6 +11,8 @@ try:
     from cities.melbourne_com import HAND_BUILT
     from cities.melbourne_corners import CORNERS, corners
     from cities.melbourne_manchester_unity import manchester_unity
+    from cities.melbourne_gpo import former_gpo
+    from cities.painted import LIT
 except ImportError:
     lod = None
 
@@ -20,7 +22,7 @@ class T(unittest.TestCase):
     @classmethod
     def setUpClass(k):
         # (the model, its top in m AHD, its middle, its reach from there in metres, the most triangles it may have)
-        k.all = [(manchester_unity(), 83.7, 144.96613, -37.8153, 33, 130000)]
+        k.all = [(manchester_unity(), 83.7, 144.96613, -37.8153, 33, 120000), (former_gpo(), 72.3, 144.9633, -37.81361, 62, 150000)]
 
     def test_every_solid_is_closed_and_wound_outward(s):
         for ps, *_ in s.all:
@@ -38,6 +40,10 @@ class T(unittest.TestCase):
         for ps, *_, most in s.all:
             near = sum(len(p[3]) for p in ps); mid, far = (sum(len(lod.level(p[2], p[3], *lod.LEVELS[k])[1]) for p in ps) for k in ('mid', 'far'))
             s.assertLess(near, most); s.assertLess(mid, max(near / 3, 14000)); s.assertLess(far, mid / 2)
+
+    def test_the_post_offices_clocks_have_their_lit_dials_in_blue_rings(s):
+        lit = [p for p in s.all[1][0] if p[5] == LIT]; s.assertEqual(len(lit), 1); v, f = lit[0][2], lit[0][3]; t = v[f]; s.assertGreater(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).max() / 2, .2)
+        area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2; s.assertGreater(area, 4 * 2 * 5.5)          # four dials 2.8 m across, front and back
 
     def test_replace_the_councils_own_blocks(s):
         s.assertLessEqual(CORNERS, HAND_BUILT); s.assertEqual({p[0] for p in corners()}, {p[0] for ps, *_ in s.all for p in ps})
