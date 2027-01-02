@@ -251,7 +251,7 @@ export class App {
     this.pin.classList.remove('lift'); this.centre.set(this.here.x, 0, this.here.z); if (this.en.rig.orbiting) this.en.rig.orbit(this.circle, true);
   }
   /** The strip shown while you stand in the street, and the way back up. It asks for nothing: all but its one button lets a click through to the street, and its hint goes after a while. */
-  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
+  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk, Space to jump'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
   /** Down to the street, at what is selected or else in the middle of the view; or back up from it. */
   private descending = false;
   async street() {
