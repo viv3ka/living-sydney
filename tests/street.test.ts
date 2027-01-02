@@ -44,6 +44,7 @@ describe('walls', () => {
   it('hold in a corner, and let an awning overhead pass', () => {
     const [x, z] = walk([walls([[-20, -5, 5, -5], [5, -5, 5, 20]])], 0, 0, 30, -30, 1); expect(x).toBeLessThan(5); expect(z).toBeGreaterThan(-5); expect(walk([walls([[-20, -5, 20, -5, 3, 6]])], 0, 0, 0, -30, 1)[1]).toBeCloseTo(-30);
   });
+  it('know a point on them from one in the air beside them', () => { const w = walls([[-20, -5, 20, -5]]); expect(w.on(3, 8, -5.1, 0.3)).toBe(true); expect(w.on(3, 8, -4, 0.3)).toBe(false); expect(w.on(3, 25, -5, 0.3)).toBe(false); });
   it('tell indoors from out', () => {
     const roof = new WallIndex(Int16Array.from([0, 160, 0, 0, 160, 160, 0, 0, 160, 160, 160, 0, 0, 160, 160, 0]), Uint16Array.from([0, 1, 2, 0, 2, 3]), 0, 0); expect(roof.covered(5, 4, 2)).toBe(true); expect(roof.covered(5, 4, 11)).toBe(false); expect(roof.covered(12, 4, 2)).toBe(false);
   });

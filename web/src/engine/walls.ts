@@ -3,6 +3,8 @@
  * building triangles, found by where they lie, each cut by the level plane at a walker's waist: what is left is the wall on the
  * ground plan, whatever the building's form, and an arch or an awning overhead leaves nothing.
  */
+import { Triangle, Vector3 } from 'three';
+
 const CELL = 128; // sixteenths of a metre, the tiles' unit: 8 m
 /** How near the eye comes to a wall, in metres: the picture's near plane, out to its corners, stays clear of it. */
 export const BERTH = 0.75;
@@ -22,6 +24,16 @@ export class WallIndex {
       for (let r = r0; r <= r1; r++) for (let q = q0; q <= q1; q++) f(r * this.w + q, k);
     } };
     each((c) => cnt[c + 1]++); for (let c = 0; c < cnt.length - 1; c++) cnt[c + 1] += cnt[c]; const at = cnt.slice(), list = new Int32Array(cnt[cnt.length - 1]); each((c, k) => { list[at[c]++] = k; }); this.start = cnt; this.list = list;
+  }
+  /** Whether the point lies on one of these triangles, give or take r metres: on a building, and not merely within the box about it. */
+  on(x: number, y: number, z: number, r: number): boolean {
+    const P = this.p, I = this.i, lx = (x - this.cx) * 16, ly = y * 16, lz = (z - this.cz) * 16, R = r * 16, tri = new Triangle(), at = new Vector3(lx, ly, lz), near = new Vector3();
+    const q0 = Math.max(0, Math.floor((lx - R - this.x0) / CELL)), q1 = Math.min(this.w - 1, Math.floor((lx + R - this.x0) / CELL)), r0 = Math.max(0, Math.floor((lz - R - this.z0) / CELL)), r1 = Math.min(this.h - 1, Math.floor((lz + R - this.z0) / CELL));
+    for (let n = r0; n <= r1; n++) for (let q = q0; q <= q1; q++) for (let j = this.start[n * this.w + q]; j < this.start[n * this.w + q + 1]; j++) {
+      const k = this.list[j], a = I[k] * 4, b = I[k + 1] * 4, c = I[k + 2] * 4; if (Math.min(P[a + 1], P[b + 1], P[c + 1]) > ly + R || Math.max(P[a + 1], P[b + 1], P[c + 1]) < ly - R) continue;
+      tri.a.set(P[a], P[a + 1], P[a + 2]); tri.b.set(P[b], P[b + 1], P[b + 2]); tri.c.set(P[c], P[c + 1], P[c + 2]); if (tri.closestPointToPoint(at, near).distanceToSquared(at) < R * R) return true;
+    }
+    return false;
   }
   /** Whether anything is overhead at (x, z), above the height y: a roof, if one is indoors. */
   covered(x: number, z: number, y: number): boolean {

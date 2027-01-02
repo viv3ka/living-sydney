@@ -559,14 +559,29 @@ export class City {
     }
     return lane ?? { x, z };
   }
-  /** The building, by its box, that a point is in, the smallest if several: for a point on a wall, seen from so near that a ray would start inside the box. */
+  /** The building, by its box, that a point is in, the smallest if several: for a point on a wall, seen from so near that a ray would
+   *  start inside the box. A hand-built model goes by the boxes that hold its surface, as in `pick`. */
   boxAt(x: number, y: number, z: number, m = 0): Omit<NonNullable<ReturnType<City['pick']>>, 'point'> | null {
     let best = null, least = Infinity; for (const t of this.tiles.values()) {
-      if (!t.info || t.state !== 2 || this.frame - t.used > 5 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info;
-      for (let k = 0; k < I.length; k += 7) {
-        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, base = I[k + 4] / 4, top = I[k + 5] / 4, area = (x1 - x0) * (z1 - z0);
-        if (area >= least || x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m || y < base - 1 || y > top + 1 || this.isUp?.(t.key, k / 7) === false || this.focus.hides(t, k / 7)) continue;
-        least = area; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base, top, box: [x0, z0, x1, z1] as [number, number, number, number] };
+      if (!t.info || t.state !== 2 || this.frame - t.used > 5 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
+      const at = (B: Int16Array, o: number, r: number) => {   // B from o: a box; r: the record it is of
+        const x0 = t.cx + B[o] / 4, z1 = t.cz - B[o + 1] / 4, x1 = t.cx + B[o + 2] / 4, z0 = t.cz - B[o + 3] / 4, area = (x1 - x0) * (z1 - z0);
+        if (area >= least || x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m || y < B[o + 4] / 4 - 1 || y > B[o + 5] / 4 + 1 || this.isUp?.(t.key, r) === false || this.focus.hides(t, r)) return;
+        const k = r * 7, box: [number, number, number, number] = [t.cx + I[k] / 4, t.cz - I[k + 3] / 4, t.cx + I[k + 2] / 4, t.cz - I[k + 1] / 4]; least = area; best = { id: `${t.key}:${r}`, name: t.names?.[I[k + 6]] ?? '', x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2, base: I[k + 4] / 4, top: I[k + 5] / 4, box };
+      };
+      for (let k = 0; k < I.length; k += 7) if (!shaped.has(k / 7)) at(I, k, k / 7); if (H) for (let k = 0; k < H.length; k += 7) at(H, k + 1, H[k]);
+    }
+    return best;
+  }
+  /** Whether a point in the picture is on a building: null if the walls there are not in, which are kept only for the tiles about someone in the street. */
+  onBuilding(x: number, y: number, z: number, r: number): boolean | null { let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.on(x, y, z, r)) return true; } return known ? false : null; }
+  /** The tree that a point in the picture is on, its crown or its trunk. */
+  treeAt(x: number, y: number, z: number): TreeHit | null {
+    let best: TreeHit | null = null, least = 1; for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 520 || Math.abs(t.cz - z) > 520) continue; const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
+      for (let i = 0; i < n; i++) {
+        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const h = P[i * 4 + 3] / 10, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
+        const cw = T.c ? T.c[i] / 2 : 0, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: 0 }; }
       }
     }
     return best;
