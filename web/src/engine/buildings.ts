@@ -10,7 +10,7 @@ const VERT = COMMON_VERT + ERA_HEAD + SINK_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uFine;
 void main(){ vec3 p=pos4.xyz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5);
   // a painted piece's last number is its height in metres and, for each axis, how many sixty-fourths it lies from its sixteenth (tools/bake/fine.py)
-  if(uFine>.5&&vA.w>14.5&&vA.w<37.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
+  if(uFine>.5&&vA.w>14.5&&vA.w<38.5){ float k=floor(pos4.w*32767.+.5); vH=floor(k/64.); k-=vH*64.; p+=(vec3(mod(k,4.),mod(floor(k/4.),4.),floor(k/16.))-2.)/131068.; }
   ${ERA_VERT}
   vec4 w=modelMatrix*vec4(p,1.); vP=p*2047.9375; vL=vP.xz; ${TALL_VERT} ${SINK} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
 #ifdef ERA
@@ -69,7 +69,8 @@ vec3 weathered(vec3 own,vec2 q,vec2 w,out vec2 g){
   float bed=textureGrad(uNoise,q*vec2(.09,1.3)+.31,vec2(w.x*.09,0.),vec2(0.,w.y*1.3)).r, wet=textureGrad(uNoise,q*vec2(.31,.07)+.17,vec2(w.x*.31,0.),vec2(0.,w.y*.07)).r, sit=textureGrad(uNoise,q*.17+.53,vec2(w.x*.17,0.),vec2(0.,w.y*.17)).r;
   float stain=smoothstep(.48,.74,wet*.5+sit*.5), grey=dot(own,vec3(.3,.59,.11)); return mix(own,vec3(grey)*vec3(1.02,1.,.93)*.66,stain*.62)*(1.05+.16*(bed-.5)+.14*(n0-.5)*near); }
 // Cut and laid surfaces, each of them triangles saved: q along the wall and up it in metres, w a pixel's size there. k 0 is fine-jointed ashlar, weathered, in courses 470 mm high;
-// 1 tiles 330 mm square, each cut in four facets like a stone; 2 a course of dentils, 180 mm apart; 3 sheet zinc with a standing seam every 600 mm; 4 a fluted shaft. Each fades to
+// 1 tiles 330 mm square, each cut in four facets like a stone; 2 a course of dentils, 180 mm apart; 3 sheet zinc with a standing seam every 600 mm; 4 a fluted shaft; 5 rock-faced
+// bluestone in courses 280 mm high, its stones of uneven length and shade, the joints pale in a lighter wall and dark in a darker one. Each fades to
 // the paint's own colour where its pattern is about a pixel, which the pattern averages to.
 vec3 carved(vec3 own,vec2 q,vec2 w,int k,out vec2 g){ g=vec2(0.);
   if(k==0){ vec2 g0; vec3 b=weathered(own,q,w,g0); float c=.47, L=1.2, j=.008, r=floor(q.y/c), y=q.y-(r+.5)*c, x=q.x/L+.5*mod(r,2.), id=floor(x), dx=(x-id-.5)*L, ey=c*.5-abs(y), ex=L*.5-abs(dx);
@@ -80,6 +81,10 @@ vec3 carved(vec3 own,vec2 q,vec2 w,int k,out vec2 g){ g=vec2(0.);
   if(k==2){ float c=.18, x=fract(q.x/c), near=1.-smoothstep(.2,.6,w.x/c), a=w.x/c, t=smoothstep(.22-a*.5,.22+a*.5,x)*(1.-smoothstep(.78-a*.5,.78+a*.5,x)); g=vec2((x<.5?-1.:1.)*.8*smoothstep(.1,.02,abs(abs(x-.5)-.25)),0.)*near*t; return own*mix(1.,mix(.34,1.52,t),near)*mix(1.,1.,near); }
   if(k==3){ float c=.6, x=(fract(q.x/c)-.5)*c, n=floor(q.x/c), near=1.-smoothstep(.1,.35,w.x/c), d=abs(x), s=1.-smoothstep(.016,.03+w.x,d); g=vec2(sign(x)*.9*s*smoothstep(.0,.008,d),0.)*near; float streak=textureGrad(uNoise,q*vec2(1.1,.07),vec2(w.x*1.1,0.),vec2(0.,w.y*.07)).r;
     return own*mix(1.,mix(.9+.2*streak,1.28,s)*mix(.96,1.04,h21(vec2(n,3.))),near); }
+  if(k==5){ float c=.28, j=.016, r=floor(q.y/c), y=q.y-(r+.5)*c, P=mix(1.1,1.5,h21(vec2(r,5.))), x=q.x/P+h21(vec2(r,9.)), pair=floor(x), cut=mix(.34,.66,h21(vec2(pair,r+3.))), b2=step(cut,x-pair), L=P*mix(cut,1.-cut,b2), id=pair*2.+b2, dx=(x-pair-mix(cut*.5,.5+cut*.5,b2))*P, ey=c*.5-abs(y), ex=L*.5-abs(dx), h=h21(vec2(id,r)), h2=h21(vec2(r+31.,id+17.));
+    float near=1.-smoothstep(.3,.9,w.y/c), gap=1.-(1.-mortar(ey,j,w.y))*(1.-mortar(ex,j,w.x)), part=1.-(1.-j/c)*(1.-j/.62), fine=1.-smoothstep(.02,.07,max(w.x,w.y)), z=1.3; vec2 u=q*z+vec2(h,h2), ux=vec2(w.x*z,0.), uy=vec2(0.,w.y*z); float n0=textureGrad(uNoise,u,ux,uy).r;
+    g=(-.5*fine*vec2(sign(dx)*smoothstep(.04,.008,ex),sign(y)*smoothstep(.04,.008,ey))+(vec2(textureGrad(uNoise,u+vec2(.02,0.),ux,uy).r,textureGrad(uNoise,u+vec2(0.,.02),ux,uy).r)-n0)*1.5+vec2(h2-.5,h-.5)*.35)*(1.-gap)*near;
+    float lum=dot(own,vec3(.3,.59,.11)), pale=mix(.8,2.1,smoothstep(.15,.23,lum)); vec3 b=own*(.76+.44*h)*mix(vec3(1.03,1.,.96),vec3(.98,1.,1.02),h2)*(.84+.32*n0); return mix(own,mix(b,lum*pale*vec3(1.03,1.,.94),gap)/(1.+part*(pale-1.)),near); }
   float c=.072, x=fract(q.x/c)-.5, near=1.-smoothstep(.16,.5,w.x/c); g=vec2(-x*2.4*step(abs(x),.42),0.)*near; return own*mix(1.,mix(1.2,.76,smoothstep(.5,.0,abs(x))),near); }
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
@@ -95,7 +100,7 @@ void main(){
   // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
   // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark; 18 is window glass; 19 is
   // clear glass, which near tiles draw see-through (clearMaterial) and a far one as a window; 20 is white steel by day that coloured
-  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 37 are below. It is drawn here and leaves: nothing below is touched,
+  // light washes at night, to its top; 21 is pale concrete under such a light, its walls only; 22 is rough-hewn stone, in the dark as 17 is; 23 to 38 are below. It is drawn here and leaves: nothing below is touched,
   // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
   // them otherwise.
   // 23 stands under its building's own lamps, which burn all day: whatever its colour, they add warm light to it, which by day warms the shade and at
@@ -108,8 +113,8 @@ void main(){
     gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
   }
   // 24 to 26 are brick, laid in the shader: courses, joints and the brick's own relief, all in one plane, its tops and undersides left plain; 27 is dressed stone,
-  // weathered on every face; 28 to 31 are old brick in two bonds, split-faced block and a mixed new brick, and 32 terracotta faience in panels, laid as 24 to 26 are; 33 to 37 are ashlar, faceted tiles, dentils, seamed zinc and flutes (carved, above). They stand in the dark as 17 does.
-  if(vA.w>23.5&&vA.w<37.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
+  // weathered on every face; 28 to 31 are old brick in two bonds, split-faced block and a mixed new brick, and 32 terracotta faience in panels, laid as 24 to 26 are; 33 to 38 are ashlar, faceted tiles, dentils, seamed zinc, flutes and bluestone (carved, above). They stand in the dark as 17 does.
+  if(vA.w>23.5&&vA.w<38.5){ vec3 own=floor(vA.xyz+.5)/255., glow=own*uLamps*.046, n=N;
     if(abs(vA.w-27.)<.5&&uRefl<.5){ vec3 t=abs(N.y)>.7?vec3(1.,0.,0.):normalize(vec3(-N.z,0.,N.x)), u=abs(N.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.); t=abs(N.y)>.7?t:abs(N.x)>abs(N.z)?vec3(0.,0.,sign(t.z)):vec3(sign(t.x),0.,0.);
       vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 w=max(vec2(length(vec2(dot(dx,t),dot(dy,t))),length(vec2(dot(dx,u),dot(dy,u)))),1e-4), g; own=weathered(own,vec2(dot(vP,t),dot(vP,u)),w,g); if(abs(N.y)<.7) n=bump(N,t,g); }
     // along the wall it is measured on the map's own axis, drawn out for the slant in three steps, so that pieces of one wall a hair out of true keep one pattern: a brick is within 8% of its length
@@ -240,7 +245,7 @@ export function clearMaterial() {
 }
 
 /** A building's shadow as tall as it stands in the year shown (era.ts). */
-const DEPTH_ERA = `\n#ifdef ERA\n vec4 vA=floor(attr*255.+.5); float vH=pos4.w*4095.875; if(vA.w>14.5&&vA.w<37.5) vH=floor(floor(pos4.w*32767.+.5)/64.);\n#endif\n${ERA_VERT}\n`, DEPTH_GONE = '\n#ifdef ERA\n if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);\n#endif\n';
+const DEPTH_ERA = `\n#ifdef ERA\n vec4 vA=floor(attr*255.+.5); float vH=pos4.w*4095.875; if(vA.w>14.5&&vA.w<38.5) vH=floor(floor(pos4.w*32767.+.5)/64.);\n#endif\n${ERA_VERT}\n`, DEPTH_GONE = '\n#ifdef ERA\n if(up<=0.) gl_Position=vec4(0.,0.,2.,1.);\n#endif\n';
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
   uniforms: { ...ERA_U }, vertexShader: ERA_HEAD + '\n#ifdef ERA\nattribute vec4 attr; varying vec3 vDeck;\n#endif\nattribute vec4 pos4; void main(){ vec3 p=pos4.xyz;' + DEPTH_ERA + 'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);' + DEPTH_GONE + '\n#ifdef ERA\n vDeck=vec3((modelMatrix*vec4(p,1.)).xz,step(254.5,er.w));\n#endif\n}', fragmentShader: 'precision highp float;' + SPAN_FRAG + '\n#ifdef ERA\nvarying vec3 vDeck;\n#endif\nvoid main(){\n#ifdef ERA\n if(vDeck.z>.5&&noSpan(vDeck.xy)) discard;\n#endif\n}', side: THREE.DoubleSide, colorWrite: false,
@@ -277,7 +282,7 @@ void main(){
         goes round what stands above it */}
   if(vH<0.) discard;
   ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
-  if(!(vA.w>14.5&&vA.w<37.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  if(!(vA.w>14.5&&vA.w<38.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
   selOut(false); }` });
 }
 /** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */
