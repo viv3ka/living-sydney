@@ -6,7 +6,7 @@ import { CITY } from '../../../../shared/city.ts';
  *  it lies, as its own model, and opens its Wikidata record like any named ship. A city that lists none has no such source. */
 const hulks = defineAdapter({
   id: 'hulks',
-  intervalMs: 6 * 3600e3,
+  intervalMs: 5 * 60e3, // nothing is fetched; a restart waits out what is left of this before it reads a ship's new berth
   async poll(ctx) {
     const list = CITY.hulks ?? []; if (!list.length) throw new Error('no museum ships are listed for this city');
     const now = Date.now();

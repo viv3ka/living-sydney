@@ -3,39 +3,9 @@ import { flag } from '../engine/flags.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import { SEL_DROP, SEL_FRAG, maskMaterial } from '../engine/select.ts';
 import { GLASS, UNDER } from './depth.ts';
+import { SAILING } from './sailing.ts';
+import { B, centre, hull, lights, loft, rgb, type V3 } from './shape.ts';
 
-/** Procedural miniatures. Forward is -Z, origin on the ground at the centre, metres.
- *  Vertex colour alpha = how much the instance livery tints that part; `glow`: 0 none, 1 cabin windows, 2 headlamp, 3 tail, 4/5 red/green nav, 6 strobe, 7 deck lights */
-class B {
-  p: number[] = []; n: number[] = []; c: number[] = []; g: number[] = [];
-  private tri(a: number[], b: number[], c: number[], col: number[], tint: number, glow: number) {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1;
-    for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(...col, tint); this.g.push(glow); }
-  }
-  quad(a: number[], b: number[], c: number[], d: number[], col: number[], tint = 0, glow = 0) { this.tri(a, b, c, col, tint, glow); this.tri(a, c, d, col, tint, glow); return this; }
-  /** a quad, or a triangle, wound to face away from `inside` */
-  out(p: number[][], col: number[], inside: number[], glow = 0) {
-    const [a, b, c, d] = p, u = d ? [c[0] - a[0], c[1] - a[1], c[2] - a[2]] : [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = d ? [d[0] - b[0], d[1] - b[1], d[2] - b[2]] : [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length, s[2] + q[2] / p.length], [0, 0, 0]);
-    const q = n[0] * (m[0] - inside[0]) + n[1] * (m[1] - inside[1]) + n[2] * (m[2] - inside[2]) >= 0 ? p : [...p].reverse();
-    this.tri(q[0], q[1], q[2], col, 0, glow); if (q.length === 4) this.tri(q[0], q[2], q[3], col, 0, glow); return this;
-  }
-  /** box with optional taper of the top: tx,tz shrink the top face, dz shifts it */
-  box(x: number, y: number, z: number, w: number, h: number, l: number, hex: string, o: { tint?: number; glow?: number; tx?: number; tz?: number; dz?: number } = {}) {
-    const k = new THREE.Color(hex), col = [k.r, k.g, k.b], { tint = 0, glow = 0, tx = 0, tz = 0, dz = 0 } = o, X = w / 2, Z = l / 2, a = [x - X, y, z - Z], b = [x + X, y, z - Z], c = [x + X, y, z + Z], d = [x - X, y, z + Z], A = [x - X + tx, y + h, z - Z + tz + dz], B_ = [x + X - tx, y + h, z - Z + tz + dz], C = [x + X - tx, y + h, z + Z - tz + dz], D = [x - X + tx, y + h, z + Z - tz + dz];
-    this.quad(A, D, C, B_, col, tint, glow); this.quad(a, A, B_, b, col, tint, glow); this.quad(b, B_, C, c, col, tint, glow); this.quad(c, C, D, d, col, tint, glow); this.quad(d, D, A, a, col, tint, glow); return this;
-  }
-  /** lathe along Z: rings of [z, radius, yCentre, squash] */
-  tube(x: number, rings: [number, number, number, number?][], seg: number, hex: string | ((i: number, j: number) => string), o: { tint?: number | ((i: number, j: number) => number); glow?: (i: number, j: number) => number } = {}) {
-    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) {
-      const P = (r: [number, number, number, number?], k: number) => { const a = (k / seg) * Math.PI * 2; return [x + Math.sin(a) * r[1], r[2] + Math.cos(a) * r[1] * (r[3] ?? 1), r[0]]; }, k = new THREE.Color(typeof hex === 'string' ? hex : hex(i, j));
-      this.quad(P(rings[i], j), P(rings[i + 1], j), P(rings[i + 1], j + 1), P(rings[i], j + 1), [k.r, k.g, k.b], typeof o.tint === 'function' ? o.tint(i, j) : (o.tint ?? 0), o.glow?.(i, j) ?? 0);
-    } return this;
-  }
-  flat(pts: number[][], th: number, hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); const D = (q: number[]) => [q[0], q[1] - th, q[2]]; this.tri(D(pts[0]), D(pts[i]), D(pts[i + 1]), c, tint, 0); } return this; }
-  fin(pts: number[][], hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i], pts[i + 1], c, tint, 0); this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); } return this; }
-  build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.computeBoundingBox(); return g; }
-}
 const glass = '#20262c', dark = '#2b2d30', steel = '#b9bec2', white = '#f1efe9';
 function railcar(l: number, w: number, h: number, body: string, band: 'full' | 'stripe', roof = '#8d9194') {
   const b = new B(); b.box(0, 0.3, 0, w * 0.8, 0.8, l * 0.94, dark); b.box(0, 1.0, 0, w, h - 1.25, l, body, { tint: band === 'full' ? 0.85 : 0 }); b.box(0, h - 0.25, 0, w, 0.45, l, roof, { tx: 0.45, tz: 0.2 });
@@ -65,21 +35,11 @@ function airliner(L: number, span: number, r: number, engines: number, o: { tPro
     else for (let e = 0; e < engines / 2; e++) { const ex = s * span * (0.17 + e * 0.13), ez = z0 + sw * (0.36 + e * 0.26) - L * 0.03; b.tube(ex, [[ez - r * 0.95, r * 0.5, y - r * 0.85], [ez - r * 0.5, r * 0.58, y - r * 0.85], [ez + r * 0.6, r * 0.46, y - r * 0.85], [ez + r * 1.1, r * 0.2, y - r * 0.85]], 9, '#d9dcdf', { tint: 0.35 }); } }
   b.fin([[0, y + r * 0.5, L * 0.28], [0, y + r * 3.3, L * 0.44], [0, y + r * 3.3, L * 0.5], [0, y + r * 0.6, L * 0.45]], white, 1); b.box(0, y - r - 0.15, 0, 0.5, 0.3, 0.8, '#f33', { glow: 6 }).box(0, y + r, -L * 0.05, 0.4, 0.3, 0.6, '#fff', { glow: 6 }); b.box(0, y - r * 0.3, -L * 0.49, r * 0.5, 0.3, 0.4, '#fff', { glow: 2 }); if (o.hump) b.box(0, y + r * 0.55, -L * 0.3, r * 1.2, r * 0.75, L * 0.26, white, { tx: r * 0.3, tz: 2.5 }); return b;
 }
-function hull(b: B, L: number, W: number, H: number, hex: string, tint = 0, bow = 0.28) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b], st = L / 2, n = 6, rail: number[][] = []; for (let i = 0; i <= n; i++) { const t = i / n; rail.push([(W / 2) * Math.sqrt(1 - (1 - t) ** 2), H * (1 + 0.28 * (1 - t) ** 2), -L / 2 + t * L * bow]); } rail.push([W / 2, H, st]); for (let i = 0; i < rail.length - 1; i++) { const [a, d] = [rail[i], rail[i + 1]], lo = (q: number[]) => [q[0] * 0.8, -1.5, q[2] + (q[2] < -L / 2 + L * bow ? L * 0.02 : 0)]; b.quad(a, d, lo(d), lo(a), c, tint); const m = (q: number[]) => [-q[0], q[1], q[2]]; b.quad(m(d), m(a), m(lo(a)), m(lo(d)), c, tint); b.quad(a, m(a), m(d), d, [0.42, 0.38, 0.33], 0); } b.quad([W / 2, H, st], [-W / 2, H, st], [-W * 0.4, -1.5, st], [W * 0.4, -1.5, st], c, tint); }
 function decker() { const b = bus(12.5, false, 1); b.box(0, 3.0, 0, 2.55, 1.3, 12.3, white); b.box(0, 3.25, 0, 2.6, 0.85, 11.9, glass, { glow: 1 }); b.box(0, 4.25, 0, 2.4, 0.2, 12.1, '#ffffff', { tint: 0.8, tx: 0.15 }); return b; }
 function ferry(hullHex = '#1f3d63', deck = '#f3f1ea') { const b = new B(); for (const s of [-2.9, 2.9]) b.box(s, -1, 0, 2, 2.6, 30, hullHex, { tz: 0.6 }); b.box(0, 1.2, 0.5, 8.6, 0.7, 29, '#e9e7e0', { tz: -0.4 }); b.box(0, 1.9, 1.5, 7.8, 2.5, 22, deck, { tint: 0.0 }); b.box(0, 2.5, 1.5, 7.9, 1.1, 20.5, glass, { glow: 1 }); b.box(0, 4.4, 3, 6.8, 0.3, 18, '#ffffff', { tint: 1 }); b.box(0, 4.7, -3.2, 5.2, 2.1, 6, deck, { tz: 0.5, tx: 0.2 }); b.box(0, 5.3, -3.4, 5.3, 1, 5.6, glass, { glow: 1 }); b.box(0, 6.8, -2.5, 0.25, 3, 0.25, '#ddd').box(0, 9.6, -2.5, 0.5, 0.4, 0.5, '#fff', { glow: 6 }); b.box(-4.2, 2.6, -10, 0.4, 0.4, 0.6, '#f00', { glow: 4 }).box(4.2, 2.6, -10, 0.4, 0.4, 0.6, '#0f0', { glow: 5 }); return b; }
 /** Sydney Ferries' livery, shared by every class: green hulls, cream (buff) decks and deckhouses, a yellow band, green-roofed wheelhouses. */
 const SF = { green: '#1e6b3c', dark: '#173f2a', cream: '#efdda6', sand: '#e8cc55', yellow: '#f2c200', roof: '#1e6b3c', deck: '#6c6a62', red: '#8e2b22' };
-type V3 = number[]; type P2 = [number, number];
-const rgb = (hex: string) => { const k = new THREE.Color(hex); return [k.r, k.g, k.b]; };
-const centre = (ps: V3[]) => ps.reduce((m, p) => [m[0] + p[0] / ps.length, m[1] + p[1] / ps.length, m[2] + p[2] / ps.length], [0, 0, 0]);
-/** Rings of points (closed, each as many) skinned in turn, every face wound away from the middle of its two rings; the first and
- *  last rings capped in cap0 and cap1 when given. */
-function loft(b: B, rings: V3[][], hex: (j: number) => string, o: { cap0?: string; cap1?: string; glow?: number } = {}) {
-  for (let i = 0; i < rings.length - 1; i++) { const A = rings[i], C = rings[i + 1], m = centre([...A, ...C]), n = A.length; for (let j = 0; j < n; j++) { const k = (j + 1) % n; b.out([A[j], A[k], C[k], C[j]], rgb(hex(j)), m, o.glow); } }
-  const cap = (R: V3[], other: V3[], hex?: string) => { if (!hex) return; const c = centre(R), m = centre(other), k = rgb(hex); for (let j = 0; j < R.length; j++) b.out([c, R[j], R[(j + 1) % R.length]], k, m); };
-  cap(rings[0], rings[1], o.cap0); cap(rings[rings.length - 1], rings[rings.length - 2], o.cap1);
-}
+type P2 = [number, number];
 /** A plan outline (x across, z along, forward -z) w by l about the origin, its forward corners rounded rf across and rf * ef along,
  *  its aft corners ra and ra * ea; n points to a corner. */
 function plan(w: number, l: number, rf: number, ra: number, ef = 1, ea = 1, n = 5): P2[] {
@@ -143,7 +103,6 @@ function wheel(b: B, y: number, z: number, w: number, l: number, mast = 2.4, hex
   const rf = Math.min(1.2, w / 4); cabin(b, y, z, w, 1.9, l, { rf, ra: 0.3, rake: 0.45, tx: 0.08, hex, glass: [0.7, 1.05], roof: [SF.roof, 0.1, 0.2] });
   lights(b, w / 2 - 0.05, y + 1.2, z - l / 2 + rf + 0.3); b.box(0, y + 2.1, z + 0.5, 0.22, mast, 0.22, '#ddd').box(0, y + 2.1 + mast, z + 0.5, 0.4, 0.35, 0.4, '#fff', { glow: 6 });
 }
-function lights(b: B, x: number, y: number, z: number) { b.box(-x, y, z, 0.3, 0.3, 0.4, '#f00', { glow: 4 }).box(x, y, z, 0.3, 0.3, 0.4, '#0f0', { glow: 5 }); }
 /** First Fleet class (1984-86), 25.4 m (its beam, unpublished, is read off photographs): a catamaran with a saloon on the main deck
  *  under a yellow band, a saloon forward on the upper deck and an open deck aft of it, a raised wheelhouse over the upper saloon and a
  *  cream funnel behind it. */
@@ -588,7 +547,7 @@ function arafura() {
   rail(b, W / 2 - 0.9, y(0.86), at(0.74), at(0.99), 1.1);
   return b;
 }
-/** A square-rigged sailing ship, the Endeavour replica or the barque James Craig: a dark hull with a bluff bow, a wooden deck and
+/** An eighteenth-century sailing ship, the Endeavour replica or the Duyfken (later ones are in sailing.ts): a dark hull with a bluff bow, a wooden deck and
  *  a raised quarterdeck, three masts with their sails furled on the yards (the mizzen a gaff), a bowsprit and the stays to it. */
 function barque() {
   const b = new B(), L = 40, W = 9, wood = '#8a6a45', spar = '#5e4730', h = warHull(b, { L, W, H: 3.4, d: 3.5, bow: 0.3, rake: 1.5, rise: 1.3, riseT: 0.5, tw: 0.78, full: 0.25, hull: '#2a2522', bootH: 0.3, deck: '#9a8466' }), y = h.top, at = h.z;
@@ -736,9 +695,9 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   firstfleet: [() => firstFleet(), 25.4], emerald: [() => emerald(), 35], emerald2: [() => emerald(true), 35], river: [() => river(), 25], parramatta: [() => parramatta(), 24.95],
   narrow: [() => airliner(39, 35, 1.95, 2), 39], wide: [() => airliner(64, 60, 3, 2), 64], quad: [() => airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [() => airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [() => airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [() => airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [() => ga(), 9], heli: [() => heli(), 13],
   container: [() => boxship(BOXLINES.generic, ...BOXSIZES.mid), 270], ...Object.fromEntries(Object.entries(BOXLINES).flatMap(([k, v]) => Object.entries(BOXSIZES).map(([z, a]) => [`box_${k}_${z}`, [() => boxship(v, ...a), a[0]]]))), tanker: [() => tankship(TANKLINES.generic, TANKSIZES.mr), 183], ...Object.fromEntries(Object.entries(TANKLINES).flatMap(([k, v]) => Object.entries(TANKSIZES).map(([z, a]) => [`tank_${k}_${z}`, [() => tankship(v, a), a.L]]))), ...Object.fromEntries(Object.entries(LINES).map(([k, v]) => [k === 'cruise' ? k : 'cruise_' + k, [() => liner(v), 300]])), tug: [() => tug(), 28], sail: [() => sail(), 14], boat: [() => boat(), 20], fishing: [() => fishing(), 24], police: [() => police(), 19], policeboat: [() => policeboat(), 9],
-  // navies: the museum's ships, the RAN's classes, and anyone's frigate or patrol boat; Endeavour and James Craig
+  // navies: the museum's ships, the RAN's classes, and anyone's frigate or patrol boat; Endeavour and Duyfken; then the sailing vessels
   vampire: [() => vampire(), 118.6], onslow: [() => onslow(), 89.9], advance: [() => advance(), 32.8], patrol: [() => advance(HAZE), 32.8], hobart: [() => hobart(), 147.2], anzac: [() => anzac(), 118], warship: [() => anzac(false), 118],
-  lhd: [() => lhd(), 230.8], choules: [() => choules(), 176.6], supply: [() => supply(), 173.9], arafura: [() => arafura(), 80], barque: [() => barque(), 50],
+  lhd: [() => lhd(), 230.8], choules: [() => choules(), 176.6], supply: [() => supply(), 173.9], arafura: [() => arafura(), 80], barque: [() => barque(), 50], ...SAILING,
 } as Record<string, [() => B, number]>).map(([k, [b, l]]) => { let geo = LATE ? null : b().build(); return [k, { get geo() { return (geo ??= b().build()); }, len: l }]; }));
 
 const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec3 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec3 vS;

@@ -233,6 +233,10 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   evidence ids. Baselines are running means kept in SQLite. No LLM is involved.
 - **On demand**: departures for one station and camera or radar images are fetched through a shared cache. The image relay serves only
   URLs that live data currently references, or a ship's record does.
+- **How still vessels lie** (`adapters/sea/_berths.ts`): most small craft report no heading. One with clear water all round it points
+  into the wind; one that would strike a pier, pontoon or shore as it swung is made fast, along the edge or end-on to it, as fits what
+  `shared/berths/<id>.json` maps there and where AIS says its antenna is. `props.lies` marks a heading worked out so. Every hull is
+  placed by its middle, not its antenna.
 - **Ship records** (`adapters/sea/_ships.ts`): the AIS feeds queue each named ship, and the `wikidata-ships` adapter looks it up in the
   background (Wikidata by IMO number, or by MMSI and name; Wikipedia and Commons for text and a photo), keeping records for weeks.
   A ship with a record carries `props.wikidata`, which puts a More info button in its panel; `/api/ship?q=` answers from what is kept,
