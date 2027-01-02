@@ -18,6 +18,8 @@ Read one finished model before starting, whichever is nearest in kind to yours: 
 minarets, two dressed street fronts), `melbourne_station.py` (a long front in bays), `melbourne_arts_centre.py` (lattice and night light),
 `sydney_qvb.py` or `sydney_state_theatre.py` (Sydney, drawn with `Plan`). They are dense, and they are the reference for style.
 
+For a face whose detail is painting, lettering, tiles or low carving, and for Chinese building, read `references/painted-and-chinese.md` too.
+
 ## Where to work
 
 - In the checkout or worktree that holds the city's bake cache (`.geo/<city>/box-*`) and the bake's Python (`.geo/venv/bin/python`).
