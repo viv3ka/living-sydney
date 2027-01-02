@@ -4,7 +4,7 @@ import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
 import { Focus, type FocusTile } from './focus.ts';
 import { lotsOf } from './lots.ts';
-import { setEra } from './era.ts';
+import { ERA_BASE, TREE_WIDE, setEra, treeShare } from './era.ts';
 import { markTall } from './tall.ts';
 import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
@@ -12,13 +12,14 @@ import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
-import { WallIndex, outlook, sight, walk } from './walls.ts';
+import { RISER, WallIndex, outlook, sight, walk } from './walls.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
 import { toLat, toLon } from '../../../shared/geo.ts';
 import { flag } from './flags.ts';
 import { REGION, Region, SQUARE } from './region.ts';
 import { cutHeight, decodeCuts, type Cuts } from './cuts.ts';
 import { SPAN } from './camera.ts';
+import { ballOf, landSpan, tileBall } from './tile-span.ts';
 import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMeshes, treeSel, treeShape, treeUniforms, type TreeSource } from './trees.ts';
 import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
@@ -50,12 +51,13 @@ interface Tile extends FocusTile { kind: string; tx: number; ty: number; state: 
   road?: RoadIndex;
   /** the lanes on them, for the cars near the camera (cars.ts) */ lanes?: LaneLines; /** the roads they have yet to be read from (nearLanes) */ unread?: Parameters<typeof laneLines>[0] }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
-interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean }
-export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
+interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean; /** each tree's place in the tile, where the tile's are in two */ at?: number[]; /** its planting year and rate (era.ts), and how the year is known, once a slider has been out */ grow?: Uint8Array; known?: Uint8Array }
+/** A tree that a click is on, with today's height and crown whatever year is shown. */
+export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number; /** when it was planted, and how that is known (tools/years/bake_trees.py) */ planted?: { year: number; kind: number } }
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
 const TOGETHER = flag('start', false, 'start-up files fetched together, land heights decoded in a worker');
-interface FarTile { k: string; tx: number; ty: number; cx: number; cz: number; t?: Tile }
+interface FarTile { k: string; tx: number; ty: number; cx: number; cz: number; t?: Tile; /** the land's least and greatest height under it */ span?: [number, number] }
 const MASK_ONCE = flag('maskOnce', true, 'a far tile\'s uniforms sent again only when its mask differs from the last one\'s, not for every tile');
 const FAR_LIST = flag('farList', true, 'the far tiles walked from a list made once, not by taking each one\'s name apart every frame');
 const ONLY_SHOWN = flag('onlyShown', true, 'three.js handed the tile meshes being drawn, not every one loaded');
@@ -92,14 +94,16 @@ const AS_PRELOADED: RequestInit = { mode: 'no-cors', credentials: 'include' };
 const NOT_WHOLE = { value: new THREE.Vector2(0, 1) };
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
+/** a ball in metres, in the units of a mesh drawn at that scale */
+const scaled = (b: THREE.Sphere) => { b.center.divideScalar(SC); b.radius /= SC; return b; };
 /** Free the CPU copy once the GPU has it; a lost context reloads the page. */
 function once<T extends THREE.BufferAttribute>(a: T): T { a.onUpload(function (this: any) { this.array = null; } as any); return a; }
-function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: number): THREE.BufferGeometry {
+function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array): THREE.BufferGeometry {
   // normalized formats only: SSCALED/USCALED have no native D3D/Metal equivalent and get converted on the CPU
   const g = new THREE.BufferGeometry();
   g.setAttribute('pos4', once(new THREE.BufferAttribute(p, 4, true)));
   g.setAttribute('attr', once(new THREE.BufferAttribute(a, 4, true))); g.setIndex(once(new THREE.BufferAttribute(i, 1)));
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 40 / SC, 0), r / SC);
+  g.boundingSphere = scaled(ballOf(new THREE.Sphere(), p, 5));
   return g;
 }
 
@@ -165,11 +169,11 @@ export class City {
   /** under COARSE_LAND, the squares whose own heights are in or on their way; null when all of the land's are in */
   private parts: Map<string, Promise<void>> | null = null; /** set by main.ts: puts a square's heights into the texture */ gl: THREE.WebGLRenderer | null = null;
   /** settles when every height is as it was baked: at once, unless they come in parts */ private allIn!: () => void; readonly exact = new Promise<void>((ok) => { this.allIn = ok; });
-  private async fetchSquare(k: string) { const [x, y] = k.split('_').map(Number), at = square(this.meta, x, y); return at && { at, ...(await this.ask<Heights>({ url: new URL(`city/h/${k}.bin?v=${this.stamp()}`, location.href).href, priority: 'high', grid: [at[2], at[3]] })) }; }
+  private async fetchSquare(k: string) { const [x, y] = k.split('_').map(Number), at = square(this.meta, x, y); return at && { k, at, ...(await this.ask<Heights>({ url: new URL(`city/h/${k}.bin?v=${this.stamp()}`, location.href).href, priority: 'high', grid: [at[2], at[3]] })) }; }
   private lay(q: Awaited<ReturnType<City['fetchSquare']>>) {
     if (!q || !this.parts) return; const [c, r, w, h] = q.at, W = this.meta.gw, t = U.uHeight.value as THREE.DataTexture, T = t.image.data as Uint16Array, top = this.meta.gh - r - h;
     for (let j = 0; j < h; j++) { this.heightData.set(q.metres.subarray(j * w, (j + 1) * w), (r + j) * W + c); T.set(q.tex.subarray(j * w, (j + 1) * w), (top + j) * W + c); }
-    if (!this.gl) { t.needsUpdate = true; return; }
+    this.respan(q.k); if (!this.gl) { t.needsUpdate = true; return; }
     const s = new THREE.DataTexture(q.tex, w, h, THREE.RedFormat, THREE.HalfFloatType); s.unpackAlignment = 2; s.needsUpdate = true; this.gl.copyTextureToTexture(s, t, null, new THREE.Vector2(c, top)); s.dispose();
   }
   /** Settles once the heights of these squares are in. */
@@ -178,7 +182,7 @@ export class City {
   private async rest() {
     await Promise.race([this.whole, new Promise<void>((ok) => setTimeout(ok, 30000))]); const m = this.meta;
     for (let wait = 4000; ; wait = Math.min(wait * 2, 60000)) try {
-      const h = await this.heights(this.version, m.gw, m.gh, 0, 'low'), t = U.uHeight.value as THREE.DataTexture; this.heightData = h.metres; t.image.data = h.tex; t.needsUpdate = true; this.parts = null; this.allIn(); return;
+      const h = await this.heights(this.version, m.gw, m.gh, 0, 'low'), t = U.uHeight.value as THREE.DataTexture; this.heightData = h.metres; this.respan(); t.image.data = h.tex; t.needsUpdate = true; this.parts = null; this.allIn(); return;
     } catch { await new Promise((ok) => setTimeout(ok, wait)); }
   }
   private async inTurn(onProgress: (s: string) => void) {
@@ -188,7 +192,7 @@ export class City {
     this.setLand(metres, tex); const b = await fetch('city/shore.bin?v=' + this.stamp()).then((r) => r.arrayBuffer()).catch(() => null); if (b) this.setShore(b); await species;
   }
   private setLand(metres: Float32Array, tex: Uint16Array<ArrayBuffer>) {
-    const m = this.meta, t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); this.heightData = metres; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    const m = this.meta, t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); this.heightData = metres; this.respan(); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     U.uHeight.value = t; const z0 = -(m.gn0 + (m.gh - 1) * m.cell); U.uHeightBox.value.set(m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell);
   }
   private setShore(b: ArrayBuffer) {
@@ -210,6 +214,16 @@ export class City {
     const f = this.cuts && cutHeight(this.cuts, o, a, b); if (f != null) return f;
     const h00 = H[o], h10 = H[o + 1], h01 = H[o + m.gw], h11 = H[o + m.gw + 1];
     return a + b > 1 ? h11 + (a - 1) * (h11 - h01) + (b - 1) * (h11 - h10) : h00 + a * (h10 - h00) + b * (h01 - h00);
+  }
+  /** the least and greatest height of the land under each kilometre, found when first asked for */
+  private spans = new Map<number, [number, number]>();
+  span(tx: number, ty: number): [number, number] { if (!this.heightData) return [0, 0]; const k = tx * 4096 + ty; let s = this.spans.get(k); if (!s) this.spans.set(k, (s = landSpan(this.heightData, this.meta, tx * 1000 + 500, -(ty * 1000 + 500), 1000))); return s; }
+  /** the same under a far tile, four kilometres wide, by every fourth height: its ball has a hundred metres and more to spare */
+  private span4(F: FarTile): [number, number] { return this.heightData ? (F.span = landSpan(this.heightData, this.meta, F.cx, F.cz, 4000, 4)) : [0, 0]; }
+  /** new heights are in, for the 4 km square `k` or for all */
+  private respan(k?: string) {
+    if (k) { const [x, y] = k.split('_').map(Number); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) this.spans.delete((x * 4 + i) * 4096 + y * 4 + j); } else this.spans.clear();
+    for (const { list } of this.fars.values()) for (const F of list) if (!k || F.k === k) F.span = undefined;
   }
   waterInView = true; private shoreData: Uint8Array | null = null; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
   /** Is the finest ground drawn at (x, z), or no ground there to draw? */
@@ -260,36 +274,35 @@ export class City {
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     };
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; const u = mat.uniforms.uMaskLo, v = (t as any)[which] ?? 0; /* the card has this value already: from the draw before, or with the rest when three.js took up the material */ if (MASK_ONCE && u.value === v) return; u.value = v; mat.uniformsNeedUpdate = true; }; };
-    const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       if (s.bp && POOL_TILES.has(`${t.tx}_${t.ty}`)) this.land.set(t.key, { p: s.bp.slice(), i: s.bi.slice(), cx: t.cx, cz: t.cz });
-      if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
-      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
-      if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
-      if (s.sp) { add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true); t.deck = { p: s.sp, i: s.si }; }
+      if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi), this.mats.base), 0);
+      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
+      if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi), this.mats.overlay), 1);
+      if (s.sp) { add(new THREE.Mesh(geom(s.sp, s.sa, s.si), this.mats.structure), 6, true); t.deck = { p: s.sp, i: s.si }; }
       const rm: [Int16Array, Uint8Array, Uint16Array | Uint32Array][] = []; if (s.op) rm.push([s.op, s.oa, s.oi]); if (s.sp) rm.push([s.sp, s.sa, s.si]); t.road = new RoadIndex(t.cx, t.cz, rm); t.lanes = d.lanes; if (!d.lanes && rm.length) t.unread = rm;
     } else if (t.kind === 'r') { for (const o of this.region!.build(s, t.cx, t.cz)) { this.group.add(o); t.objs.push(o); }
     } else if (t.kind === 'f') {
-      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
-      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
-      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
+      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi), this.mats.far); masked(o, 'gmask'); add(o, 0); }
+      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
+      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
       markTall(s.p, s.a); if (t.kind === 'b') t.lots = lotsOf(s.p, s.a, s.info, s.hit);
-      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx, R + 200), this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
+      const idx = withoutStands(s.p, s.i, t.cx, t.cz), split = splitClear(s.a, idx), o = new THREE.Mesh(geom(s.p, s.a, split ? split[0] : idx), this.mats.bld); add(o, 7, true); o.userData.sink = this.sinkD;
       // clear glass goes over all the solid things that may stand behind it: buildings 7, trees and people 8, cars 11 and 12. It casts no shadow
       if (split) { const g = new THREE.BufferGeometry(); for (const k of ['pos4', 'attr']) g.setAttribute(k, o.geometry.getAttribute(k)); g.setIndex(once(new THREE.BufferAttribute(split[1], 1))); g.boundingSphere = o.geometry.boundingSphere!.clone(); const c = new THREE.Mesh(g, this.mats.clear); add(c, 13); c.userData.clear = true; }
       if (t.kind === 'b') { t.info = s.info.slice(); t.hit = s.hit?.slice(); t.names = head.names; }
-    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
+    } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
-      if (s.t) { t.trees = []; for (const { faint, s: w } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
-        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(w.t, 4, true))); g.instanceCount = w.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
+      if (s.t) { t.trees = []; for (const { faint, s: w, at } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
+        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(w.t, 4, true))); g.instanceCount = w.t.length / 4; g.boundingSphere = ballOf(new THREE.Sphere(), w.t, 15, true);
         const kind = SPECIES.instances(w.t, w.k, w.q, w.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
         const { mesh: o, under } = treeMeshes(g, faint); for (const m of under ? [o, under] : [o]) { m.position.set(t.cx, 0, t.cz); m.visible = false; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m); t.objs.push(m); m.updateMatrixWorld(true); } o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = w.t.length / 4; o.userData.coarse = this.treeGeo[1];
-        t.trees.push({ ...w, kind, mesh: o, faint });
+        t.trees.push({ ...w, kind, mesh: o, faint, at });
       } }
       if (s.l) {
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = scaled(ballOf(new THREE.Sphere(), s.l, 15));
         const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
       }
     }
@@ -339,7 +352,7 @@ export class City {
     for (let ty = Math.max(Y0, fy - rr); ty <= Math.min(Y1 - 1, fy + rr); ty++) for (let tx = Math.max(X0, fx - rr); tx <= Math.min(X1 - 1, fx + rr); tx++) {
       const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500), d = Math.max(1, Math.hypot(cp.x - cx, cp.y, cp.z - cz) - 500);
       if (d > MID) continue;
-      sph.center.set(cx, 60, cz); sph.radius = 800; const vis = frustum.intersectsSphere(sph); sph.radius = 1500; const nearVis = vis || frustum.intersectsSphere(sph);
+      tileBall(sph, cx, cz, this.span(tx, ty), 800); const vis = frustum.intersectsSphere(sph); sph.radius += 700; const nearVis = vis || frustum.intersectsSphere(sph);
       if (!nearVis) continue;
       const pk = `${Math.floor(tx / 4)}_${Math.floor(ty / 4)}`, bit = 2 ** ((((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)), pri = (COARSE ? d * (1 + this.offCentre(cam, cx, cz)) : d) + (vis ? 0 : 1e5);
       if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); if ((g as any).wet) water = true; } gmask.set(pk, (gmask.get(pk) ?? 0) + bit); } else if (vis) miss++; } }
@@ -350,12 +363,12 @@ export class City {
       if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02 && !this.focus.bare; if (U.uLamps.value > 0.02 && !this.focus.bare) this.lights.push(o); } else if (o.userData.under) o.visible = vis; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
         if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
-        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint }); } } } }
+        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint, grow: T.grow }); } } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged && !this.focus.on ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
     for (const kind of ['f', 'l'] as const) for (const F of this.far(kind)) {
-      const { k, tx, ty, cx, cz } = F; if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; sph.center.set(cx, 60, cz); sph.radius = 3000;
+      const { k, tx, ty, cx, cz } = F; if (whole?.of.has(`${tx >> 2}_${ty >> 2}`)) continue; tileBall(sph, cx, cz, F.span ?? this.span4(F), 3000);
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
       const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = (F.t ??= this.get(kind, tx, ty)!); this.want(t, COARSE ? FAR_FIRST[kind] + d : d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
@@ -377,7 +390,7 @@ export class City {
   /** Under ?perf=treeShadow or wholeShadow: a stand-in for a tile's trees that only the shadow map draws, the same trees in the near form (0) or the far (1), whose discs turn to face the sun there. */
   private shade(o: THREE.Mesh, n: number, form = 1): THREE.Mesh {
     let s: THREE.Mesh = o.userData.shade; if (!s) {
-      const g = new THREE.InstancedBufferGeometry(), G = o.geometry; for (const k of ['inst', 'kind']) g.setAttribute(k, G.getAttribute(k)); g.boundingSphere = G.boundingSphere;
+      const g = new THREE.InstancedBufferGeometry(), G = o.geometry; for (const k of ['inst', 'kind', 'grow']) if (G.getAttribute(k)) g.setAttribute(k, G.getAttribute(k)); g.boundingSphere = G.boundingSphere;
       s = o.userData.shade = new THREE.Mesh(g, treeDepth); s.userData = { cast: true, depth: treeDepth, n: o.userData.n }; s.renderOrder = o.renderOrder; s.matrixAutoUpdate = false; s.matrix.copy(o.matrix); s.matrixWorld.copy(o.matrixWorld);
     }
     const g = s.geometry as THREE.InstancedBufferGeometry, F = this.treeGeo[form]; if (g.getIndex() !== F.getIndex()) { for (const k of ['position', 'part']) g.setAttribute(k, F.getAttribute(k)); g.setIndex(F.getIndex()); }
@@ -422,6 +435,17 @@ export class City {
   staged: ((box: readonly number[]) => boolean) | null = null;
   /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
   *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
+  /** The tree tiles drawn lately whose trees' years are not in. */
+  *treeTiles() { for (const t of this.tiles.values()) if (t.state === 2 && t.trees?.length && !t.trees[0].known && this.frame - t.used < 5) yield t; }
+  /** Gives a tile's trees their planting years, rates and how each year is known, in the tile's order. */
+  plant(t: { trees?: TileTrees[] }, year: Uint8Array, rate: Uint8Array, known: Uint8Array) {
+    const all = t.trees!.reduce((n, T) => n + (T.t.length >> 2), 0); if (all !== year.length) throw new Error('years made from another bake of this tile');
+    for (const T of t.trees!) {
+      const n = T.t.length >> 2, g = new Uint8Array(n * 2), k = new Uint8Array(n); for (let i = 0; i < n; i++) { const j = T.at ? T.at[i] : i; g[i * 2] = year[j]; g[i * 2 + 1] = rate[j]; k[i] = known[j]; }
+      T.grow = g; T.known = k; const a = new THREE.InstancedBufferAttribute(g, 2, true); T.mesh.geometry.setAttribute('grow', a); (T.mesh.userData.shade as THREE.Mesh | undefined)?.geometry.setAttribute('grow', a);
+    }
+  }
+  private planted(T: TileTrees, i: number): TreeHit['planted'] { return T.known?.[i] ? { year: ERA_BASE + T.grow![i * 2], kind: T.known[i] } : undefined; }
   /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
   buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, this.mats.base, this.mats.overlay, this.mats.far, ...(this.kept ? [this.kept] : [])]; }
   /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
@@ -453,13 +477,13 @@ export class City {
    *  A hand-built model is tried by the boxes that hold its surface (the tile's hit rows), not by the box round the whole of it:
    *  that box, which is still what the model is selected by, is mostly open water round a bridge that runs askew. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {
-    let best: any = null, bt = Infinity; const o = ray.origin, d = ray.direction;
+    let best: any = null, bt = Infinity; const o = ray.origin, d = ray.direction, ball = new THREE.Sphere();
     const enter = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
       let lo = 0, hi = bt, a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
       return lo <= hi && lo < bt ? lo : -1; };
     for (const t of this.tiles.values()) {
       if (!t.info || t.state !== 2 || this.frame - t.used > 5) continue;
-      const hit = new THREE.Sphere(new THREE.Vector3(t.cx, 60, t.cz), 820); if (!ray.intersectsSphere(hit)) continue;
+      tileBall(ball, t.cx, t.cz, this.span(t.tx, t.ty), 820); if (!ray.intersectsSphere(ball)) continue;
       const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
       const take = (k: number, lo: number) => { const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
         bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; };
@@ -473,13 +497,14 @@ export class City {
     let best: TreeHit | null = null, bt = maxDist; const o = ray.origin, d = ray.direction, c = new THREE.Vector3(), sph = new THREE.Sphere();
     for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
       if (t.state !== 2 || !T.mesh.visible) continue;
-      sph.center.set(t.cx, 60, t.cz); sph.radius = 820; if (!ray.intersectsSphere(sph)) continue;
+      tileBall(sph, t.cx, t.cz, this.span(t.tx, t.ty), 820); if (!ray.intersectsSphere(sph)) continue;
       const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
-        const h = P[i * 4 + 3] / 10, cw = T.c ? T.c[i] / 2 : 0, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
+        const up = treeShare(T.grow, i); if (!up) continue;   // not planted yet in the year shown
+        const h = (P[i * 4 + 3] / 10) * up, cw = (T.c ? T.c[i] / 2 : 0) * up ** TREE_WIDE, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
         c.set(t.cx + P[i * 4] / 16, P[i * 4 + 1] / 16 + h * 0.6, t.cz + P[i * 4 + 2] / 16); const ox = c.x - o.x, oy = c.y - o.y, oz = c.z - o.z, along = ox * d.x + oy * d.y + oz * d.z;
         if (along <= 0 || along - r > bt) continue; const off = ox * ox + oy * oy + oz * oz - along * along; if (off > r * r) continue;
-        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
+        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h: P[i * 4 + 3] / 10, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: T.c ? T.c[i] / 2 : 0, dist: hit, planted: this.planted(T, i) }; }
       }
     }
     return best;
@@ -541,12 +566,20 @@ export class City {
     return false;
   }
   private roadIn(tx: number, ty: number, x: number, z: number, y: number, out: RoadHit, reach: number) { const t = this.tiles.get(`g${tx}_${ty}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out, reach); }
-  /** What someone at (x, z) stands on: a bridge's deck if it is no more than a step above their feet, else the ground, or the water. Without
-   *  `foot` they are only arriving, and stand on the ground below a viaduct, but on a bridge where there is only water below. */
-  floor(x: number, z: number, foot?: number): number {
-    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
-    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + 1.5) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + 1.5 ? under : low;
+  /** What someone at (x, z) stands on: a building's stair or podium if it is no more than a riser above their feet, a bridge's deck if it is
+   *  no more than a step above them (or either no more than `step`), else the ground, or the water. Without `foot` they are only arriving, and
+   *  stand on the ground below a viaduct, but on a bridge where there is only water below. */
+  floor(x: number, z: number, foot?: number, step?: number): number {
+    const low = this.bare(x, z, foot, step); if (foot === undefined || !this.solid) return low; let top = low;
+    for (const t of this.near4(x, z)) { const y = this.walls.get(t)?.top(x, z, foot + (step ?? RISER)); if (y != null && y > top) top = y; } return top;
   }
+  /** The same, of the ground, the water and the bridges alone. */
+  private bare(x: number, z: number, foot?: number, step = 1.5): number {
+    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
+    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + step) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + step ? under : low;
+  }
+  /** Whether buildings are there to walk into and stand on: not while hidden, or while those of another year are shown. */
+  private get solid() { return !this.focus.on && !this.mats.structure.defines?.ERA; }
   /** Whether (x, z) is out in the sea, by the shore raster: the height grid runs on level beyond a quay. */
   private afloat(x: number, z: number): boolean { const d = this.shoreData; if (!d) return false; const [x0, z0, w, h, nw, nh] = this.shoreBox, u = Math.floor(((x - x0) / w) * nw), q = Math.floor(((z - z0) / h) * nh); return u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 2; }
   /** Where to stand to see the street at (x, z): there, or, in a building, the water or a road's own lanes, at the nearest road's side, out of its traffic, and the bearing
@@ -582,8 +615,8 @@ export class City {
     let best: TreeHit | null = null, least = 1; for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
       if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 520 || Math.abs(t.cz - z) > 520) continue; const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
-        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const h = P[i * 4 + 3] / 10, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
-        const cw = T.c ? T.c[i] / 2 : 0, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: 0 }; }
+        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const big = treeShare(T.grow, i); if (!big) continue; const h = (P[i * 4 + 3] / 10) * big, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
+        const cw = (T.c ? T.c[i] / 2 : 0) * big ** TREE_WIDE, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h: P[i * 4 + 3] / 10, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: T.c ? T.c[i] / 2 : 0, dist: 0, planted: this.planted(T, i) }; }
       }
     }
     return best;
@@ -593,7 +626,7 @@ export class City {
   /** Where a walk from (x0, z0) bound for (x1, z1) gets to, feet at `foot`. Nothing stands in the way while buildings are hidden, or are those of another year. */
   walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number] {
     const about: WallIndex[] = []; for (const t of this.near4(x0, z0)) { const w = this.walls.get(t); if (w) about.push(w); else if (w === undefined) this.raise(t); }
-    return about.length && !this.focus.on && !this.mats.structure.defines?.ERA ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
+    return about.length && this.solid ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
   }
   /** Which way to look on arriving at (x, z), if `az` is what was wanted (walls.ts `outlook`); null while the walls about it are on their way. */
   outlook(x: number, z: number, az: number, foot: number): number | null {

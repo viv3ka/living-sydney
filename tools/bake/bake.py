@@ -26,7 +26,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs, banks
+import geo as _geo, headroom, tree_hook, junctions, traced, lod, decks, underground, cuttings, roofs, banks
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -412,6 +412,7 @@ CARRIED = {k for k, pr in PROF.items() if C.carried(pr[1]) is not None} if hasat
 APPROACHES = C.approaches() if hasattr(C, 'approaches') else []
 if CARRIED or APPROACHES: log('decks on models', len(CARRIED), 'approaches', len(APPROACHES))
 # Where decks overlap at one height each place is given to one of them (decks.py)
+SKIRT = 1.3   # metres from a road's or a railway's slab down to its underside
 def deck_widths(k):
     """A deck's surface and slab widths, and whether the slab is its footways."""
     if k[0] == 't': return 3.6, 4.4, False
@@ -737,7 +738,7 @@ def ground_tile(tx, ty):
             if on_model:
                 if sw_: lay(wide, MAT['sidewalk'], decks.SLAB, slab=True)
                 lay(w, mat, decks.TOP + (0.0625 if tag == 't' else 0), info); continue
-            lay(wide, MAT['sidewalk'] if sw_ else MAT['deckside'], decks.SLAB, slab=True); deck_edges(st, (tag, k), p, wide, z + decks.SLAB, 1.3 if cl < 6 else 0.5, cl < 6)
+            lay(wide, MAT['sidewalk'] if sw_ else MAT['deckside'], decks.SLAB, slab=True); deck_edges(st, (tag, k), p, wide, z + decks.SLAB, SKIRT if cl < 6 else 0.5, cl < 6)
             lay(w, mat, decks.TOP, info)
             zg = height(p[:, 0], p[:, 1]); up = z - zg
             if cl < 6 or tag == 't':
@@ -926,14 +927,23 @@ def stated(k, g, h=None):
     cq = CTREE.query(g, predicate='contains')
     if len(cq): return max(CB[j][1] for j in cq)
     return by_levels(fl) if fl and (h is None or h < fl * 2.4) else h
+def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
+# What a building's guessed height must fit under (headroom.py): roads' and railways' decks, but no railway's by a platform, where a
+# station's buildings stand on the deck and not beneath it
+PLATFORMS = STRtree([outline(m[3]) for m in L.get('stop', []) if m[0] == 'platform' and m[3] is not None and len(m[3]) > 1 and (m[5].get('railway') == 'platform' or m[5].get('train') == 'yes')])
+HEADROOM = headroom.Headroom([(np.asarray(pr[1])[:, :2], pr[2], deck_widths(k)[1], k[0] == 't') for k, pr in PROF.items()
+                              if not is_path(k) and (k[0] == 't' or WAY.get(id(ROADS[k[1]][0])) not in HAND_DRAWN)], SKIRT - decks.SLAB, lambda g: len(PLATFORMS.query(g, predicate='dwithin', distance=40)) > 0)
+def fit(k, h):
+    """Building k's guessed height and its footprint, kept clear of the decks over it."""
+    if landmark(rows[k][7]) or k in PARTS: return h, [bg[k]]
+    return HEADROOM.fit(bg[k], float(stands_on(shapely.get_coordinates(bg[k]))), h)
 # Roofs without walls (roofs.py): a slab on posts, over what they stand on
 if 'roof' not in L: log('the layers have no roofs: delete osm/layers.pkl to extract them again')
 ROOF = [k for k, r in enumerate(rows) if r[5] == 'roof']; ROOF_TAGS = dict(zip(ROOF, roofs.tags_of(bg[ROOF], L.get('roof', []))))
 SOLID = [k for k, r in enumerate(rows) if r[5] != 'roof' and BAREA[k] >= 12 and not ON_SHIP[k]]
 def solid_top(i):
-    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or C.default_height(BAREA[k])
+    k = SOLID[i]; c = shapely.get_coordinates(bg[k]); h = stated(k, bg[k]) or fit(k, C.default_height(BAREA[k]))[0]
     return float(stands_on(c) + min(max([h] + [t for _, _, t in PARTS.get(k, []) if t]), TOP))
-def outline(c): return Polygon(c).buffer(0) if len(c) > 3 and np.allclose(c[0], c[-1]) else LineString(c).buffer(2)
 UNDER_ROOFS = roofs.Levels(height,
     [(r[0], *(PROF[('t', i)][::2] if r[2] else (None, None)), 3.6, max(1, RAIL_LAYER[i])) for i, r in enumerate(RAILS)],
     [(ROADS[i][0], *PROF[('r', i)][::2], ROADS[i][3], max(1, ROADS[i][5]), ROADS[i][1] >= 6) for i in BR],
@@ -1051,7 +1061,9 @@ def building_tile(tx, ty):
                 if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
             h = stated(k, g, h); is_roof = cls == 'roof'
             if h is None: h = (roofs.height if is_roof else C.default_height)(BAREA[k]); est = True
-            h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g)); hs, sa = h, None
+            h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g))
+            if est and not is_roof: h, shape = fit(k, h); parts_ = [p for q in shape for p in polys(q)]
+            hs, sa = h, None
             pp = PARTS.get(k)
             if pp:
                 # every part stands on the outline's lowest ground; one with neither height nor levels takes the outline's height.
@@ -1231,15 +1243,11 @@ if __name__ == '__main__':
     islands = []
     poi = [dict(n=n, k=f'{k}={v}', x=round(x), y=round(y), a=round(a), w=1 if wd else 0) for x, y, k, v, n, wd, a, oid in L['poi'] if X0 < x < X1 and N0 < y < N1]
     hd = [dict(n=n, x=round(g.representative_point().x), y=round(g.representative_point().y), a=round(g.area), r=[[round(a), round(b)] for a, b in max(polys(g), key=lambda p: p.area).simplify(12).exterior.coords]) for n, g in HOODS]
-    st = {}
-    for g, c, m, w, br, ly, one, nl, name, link in ROADS:
-        if name and c <= 5:
-            p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
-            if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
+    import streets
     import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
     man['p'] = paths.bake(sys.modules[__name__], OUT)
     from codec import tile_lists   # in one order, not the order the pool finished them in
     json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=tile_lists(man), hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, fine=True, **({'cuts': len(FINE.z)} if FINE is not None else {}), **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
-    json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
+    json.dump(dict(places=places, poi=poi, streets=streets.streets(streets.of_layers(L))), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

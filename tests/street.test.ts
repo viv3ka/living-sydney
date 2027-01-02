@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { CameraRig as Rig, Streets } from '../web/src/engine/camera.ts';
-import { BERTH, WallIndex, outlook, sight, walk } from '../web/src/engine/walls.ts';
+import { BERTH, RISER, WallIndex, outlook, sight, walk } from '../web/src/engine/walls.ts';
 
 const on: Record<string, (e: any) => void> = {}; let CameraRig: typeof Rig, NEAREST: number;
 beforeAll(async () => { vi.stubGlobal('addEventListener', (n: string, f: any) => { on['w' + n] = f; }); ({ CameraRig, NEAREST } = await import('../web/src/engine/camera.ts')); });
@@ -52,4 +52,41 @@ describe('walls', () => {
     const w = [walls([[-50, -5, 50, -5]])]; expect(sight(w, 0, 0, 0, 1)).toBeCloseTo(5, 0); expect(sight(w, 0, 0, 180, 1)).toBe(120);
     const see = (az: number) => sight(w, 0, 0, az, 1); expect(outlook(see, 180)).toBe(180); expect(see(outlook(see, 0))).toBeGreaterThan(40);
   });
+});
+
+/** A flight of `n` steps across the way north, each `rise` up and `going` on from z = -5, to a landing 10 m deep. */
+function flight(n: number, rise: number, going: number) {
+  const p: number[] = [], i: number[] = [], quad = (...c: [number, number, number][]) => { const o = p.length / 4; for (const [x, y, z] of c) p.push(Math.round(x * 16), Math.round(y * 16), Math.round(z * 16), 0); i.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  for (let k = 0; k < n; k++) { const z = -5 - k * going, y = k * rise, far = k === n - 1 ? z - 10 : z - going; quad([-20, y, z], [20, y, z], [20, y + rise, z], [-20, y + rise, z]); quad([-20, y + rise, z], [20, y + rise, z], [20, y + rise, far], [-20, y + rise, far]); }
+  return new WallIndex(Int16Array.from(p), Uint16Array.from(i), 0, 0);
+}
+/** The street as tiles.ts makes it of walls: level ground, and what stands on it. */
+const built = (w: WallIndex): Partial<Streets> => ({ floor: (x, z, foot, step = RISER) => Math.max(0, (foot === undefined ? null : w.top(x, z, foot + step)) ?? 0), walk: (a, b, c, d, foot) => walk([w], a, b, c, d, foot + 1) });
+
+describe('stairs and ledges', () => {
+  it('a flight is climbed tread by tread, walking or running, and come down again', () => {
+    for (const keys of [['w'], ['w', 'shift']]) {
+      const { r, run } = rig(built(flight(12, 0.1875, 0.3125))); r.enter(0, 0, 0, 0, 0); for (const key of keys) on.wkeydown({ key, target: {} }); let most = 0, was = r.cam.position.y; for (let i = 0; i < 300 && r.view.z > -12; i++) { run(1 / 60); most = Math.max(most, Math.abs(r.cam.position.y - was)); was = r.cam.position.y; }
+      for (const key of keys) on.wkeyup({ key }); run(1.5); expect(r.view.z).toBeLessThan(-9); expect(r.cam.position.y).toBeCloseTo(12 * 0.1875 + 1.7, 1); expect(most).toBeLessThan(0.3);
+      r.face(180); run(1); on.wkeydown({ key: 'w', target: {} }); run(4); on.wkeyup({ key: 'w' }); run(1); expect(r.cam.position.y).toBeCloseTo(1.7, 2);
+    }
+  });
+  it('a ledge as high as a stair lifts by its height, and one too high does not', () => { for (const [rise, up] of [[0.25, 0.25], [0.75, 0]]) { const { r, hold } = rig(built(flight(1, rise, 1))); r.enter(0, 0, 0, 0, 0); hold('w', 2); expect(r.view.z).toBeLessThan(-6); expect(r.cam.position.y).toBeCloseTo(1.7 + up, 2); } });
+  it('a drop is fallen, not floated down', () => { const w = flight(12, 0.25, 0.3125), { r, run } = rig(built(w)); r.enter(0, 0, 0, 0, 0); on.wkeydown({ key: 'w', target: {} }); let top = 0, y = 0, n = 0; run(5, () => { y = r.cam.position.y; top = Math.max(top, y); if (r.view.z < -18.6 && y > 1.8) n++; }); on.wkeyup({ key: 'w' }); expect(top).toBeGreaterThan(4.5); expect(y).toBeLessThan(1.75); expect(n / 60).toBeGreaterThan(0.4); expect(n / 60).toBeLessThan(0.9); });
+  it('no slope too steep for feet is stood on', () => { const s = (rise: number) => new WallIndex(Int16Array.from([0, 0, 0, 0, 160, 0, 0, 0, 160, rise * 160, 160, 0, 0, rise * 160, 160, 0]), Uint16Array.from([0, 1, 2, 0, 2, 3]), 0, 0); expect(s(0.5).top(5, 5, 9)).toBeCloseTo(2.5); expect(s(1.5).top(5, 5, 9)).toBe(null); expect(s(0.5).top(5, 5, 2)).toBe(null); });
+});
+
+describe('a jump and the walk', () => {
+  const space = (more = {}) => { let kept = true; on.wkeydown({ key: ' ', target: {}, preventDefault() { kept = false; }, ...more }); return kept; };
+  it('Space goes a metre up and comes back to where it was, once for each press', () => {
+    const { r, run } = rig(); r.enter(0, 0, 0, 0, 0); run(1); expect(space()).toBe(false); let top = 0, air = 0; run(1.5, () => { const y = r.cam.position.y; top = Math.max(top, y); if (y > 1.72) air++; });
+    expect(top - 1.7).toBeGreaterThan(0.85); expect(top - 1.7).toBeLessThan(1.05); expect(air / 60).toBeGreaterThan(0.6); expect(air / 60).toBeLessThan(0.8); expect(r.cam.position.y).toBeCloseTo(1.7, 2); space({ repeat: true }); run(0.3); expect(r.cam.position.y).toBeCloseTo(1.7, 2);
+  });
+  it('clears no wall taller than a jump', () => { const { r, run } = rig(built(walls([[-20, -5, 20, -5, 0, 1.5]]))); r.enter(0, -3, 0, 0, 0); on.wkeydown({ key: 'w', target: {} }); for (let i = 0; i < 4; i++) { space(); run(1); } on.wkeyup({ key: 'w' }); expect(r.view.z).toBeGreaterThan(-5); });
+  it('leaves Space alone over the map, and on a button chosen with the keyboard', () => { const { r, run } = rig(); expect(space()).toBe(true); r.enter(0, 0, 0, 0, 0); run(1); expect(space({ target: { closest: (q: string) => (q.startsWith('button') ? { matches: () => true } : null) } })).toBe(true); run(0.2); expect(r.cam.position.y).toBeCloseTo(1.7); });
+  it('the head bobs with the steps, keeps still at rest, and moves neither the place nor the view kept', () => {
+    const { r, run } = rig(); r.enter(0, 0, 0, 0, 0); run(1); expect(r.cam.position.y).toBeCloseTo(1.7, 4); on.wkeydown({ key: 'w', target: {} }); run(1); let lo = 9, hi = 0, side = 0; run(2, () => { lo = Math.min(lo, r.cam.position.y); hi = Math.max(hi, r.cam.position.y); side = Math.max(side, Math.abs(r.cam.position.x)); });
+    on.wkeyup({ key: 'w' }); expect(hi - lo).toBeGreaterThan(0.03); expect(hi - lo).toBeLessThan(0.06); expect(side).toBeLessThan(0.03); expect(r.view.x).toBe(0); run(2); expect(r.cam.position.y).toBeCloseTo(1.7, 3); expect(r.cam.position.x).toBeCloseTo(0, 3);
+  });
+  it('and not at all for those who ask for less motion', () => { vi.stubGlobal('matchMedia', () => ({ matches: true })); const { r, run } = rig(); vi.stubGlobal('matchMedia', undefined); r.enter(0, 0, 0, 0, 0); on.wkeydown({ key: 'w', target: {} }); run(2, () => expect(r.cam.position.y).toBeCloseTo(1.7, 5)); on.wkeyup({ key: 'w' }); });
 });

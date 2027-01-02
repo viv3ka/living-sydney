@@ -29,6 +29,7 @@ from cities.painted import Paint, DARK, GLASS, LIT, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import sweep, stem, leaf, berry, curl, both, letters
+from cities.melbourne_little_bourke import rooted
 from cities.sydney_landmarks import UP, wind_outward
 
 LON, LAT, AXIS = 144.9695499, -37.8109387, 340.2         # the middle of the surveyed plan; +a runs up Exhibition Street, +b east across it
@@ -333,4 +334,4 @@ def her_majestys():
     for i, c in enumerate([FRONT - .36] + [(a + b) / 2 for a, b in zip([first] + plain, plain)] + [WEST + .4]):
         z = 27.2 if c > 17 else 26.5 if c > 6 else 25.8 if c > -3 else 25.1; S.box(tile, c - .36, c + .36, 20.3, z, -.5, .1); S.box(tile, c - .42, c + .42, z - .5, z - .36, -.4, .17)
     for c in [first] + plain: z = 26.9 if c > 17 else 26.2 if c > 7 else 25.5 if c > -2 else 24.8; S.box(glass, c - 1.3, c + 1.3, z - 2.6, z - .2, -.6, -.1); S.box(tile, c - 1.3, c + 1.3, z - .9, z - .8, -.4, -.05); S.box(tile, c - .04, c + .04, z - 2.6, z - .9, -.4, -.05)
-    return p.models("Her Majesty's Theatre")
+    return rooted(p.models("Her Majesty's Theatre"), 22.02, 20.5)

@@ -13,7 +13,7 @@ for C in $CITIES; do
   [ "$P" != caddy ] || [ -f "deploy/caddy/$C.caddy" ] || { echo "deploy/cities/$C.env is pinned, but deploy/caddy/$C.caddy is missing, so Caddy would not route to it"; exit 1; }
   PROFILE="$PROFILE --profile $C"; SERVICES="$SERVICES $C"
 done
-for R in deploy/caddy/*.caddy; do [ ! -e "$R" ] || [ -f "deploy/cities/$(basename "$R" .caddy).env" ] || echo "note: $R routes to a city that is not pinned, so its path will answer 502"; done
+for R in deploy/caddy/*.caddy; do [ ! -e "$R" ] || ! grep -q "^import city" "$R" || [ -f "deploy/cities/$(basename "$R" .caddy).env" ] || echo "note: $R routes to a city that is not pinned, so its path will answer 502"; done
 [ -z "$(git status --porcelain)" ] || echo "note: uncommitted changes are not deployed"
 git archive HEAD | ssh "$H" "mkdir -p $D && tar -xf - -C $D"
 # the archive adds and replaces but never removes: clear from the folders the code owns whatever this commit no longer has

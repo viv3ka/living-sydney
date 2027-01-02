@@ -4,4 +4,5 @@ Each city gets one file, `<id>.caddy`, holding one line: its compose service and
     import city melbourne /living/melbourne
 
 Add a city's file in the same commit as its first pin in `deploy/cities/<id>.env`: `deploy/push.sh ... caddy` refuses to
-start a pinned city that Caddy has no route for. Only files ending in `.caddy` are read. See `docs/CITIES.md`.
+start a pinned city that Caddy has no route for. `account.caddy` is no city: it is the site's accounts, which are deployed
+from the wiki's repository. Only files ending in `.caddy` are read. See `docs/CITIES.md`.

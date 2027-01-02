@@ -14,7 +14,7 @@ Sources
     archway's south face read and traced from it squared up; "Chinese Gates Cohen Place (4324646873)" for the roofs' ends; "Dr. Sun Yat Sen Statue".
   S. Geng and others, Journal of Architecture and Urbanism 47(1), 2023: what it copies. Wikipedia, "Statue of Sun Yat-sen (Melbourne)": its date, height (3 m) and what he holds.
 
-Measured: the archway's widths and levels to about 0.15 m; all of it is raised 0.7 m, and the statue as much, to stand on the map's ground, which is higher here than the survey's paving. Estimated: how the brackets are put together in the shade under the eaves, drawn as nine sets in the middle and six at each side; the
+Measured: the archway's widths and levels to about 0.15 m; all of it is raised 0.15 m to stand on the map's ground. Estimated: how the brackets are put together in the shade under the eaves, drawn as nine sets in the middle and six at each side; the
 lions, modelled by eye; the statue's place, to about a metre, since the survey did not catch it. The north side is taken to be the south's likeness, its board too, though no photograph here shows
 it. Left out: the small beasts on the hips but one, the ring of lanterns hung behind the archway, the bollards and the standing stones.
 """
@@ -34,8 +34,8 @@ AXIS = 340.2                                             # +a runs up Cohen Plac
 _H = Frame(144.9695499, -37.8109387, AXIS); ORIGIN = tuple(float(v) for v in inv(*(_H.O - 28.7 * _H.B - 26.7 * _H.A)[:2]))          # the archway's middle, read off the point cloud in Her Majesty's frame
 INNER, OUTER, PLINTH = 2.47, 5.88, 21.36                 # the posts' middles either side; the top of their granite blocks (m AHD)
 _F = Frame(*ORIGIN, AXIS); _at = lambda b, a: tuple((_F.O + _F.B * b + _F.A * a)[:2])
-LIFT = .7                                                # the map's ground stands about this much above the survey's paving here: the archway is raised by it, so that its stones show
-STATUE = (.95, 11.7, 21.72)                              # the statue: east of the archway's middle, north of it, the ground's level on the map
+LIFT = .15                                               # the map's ground stands about this much above the survey's paving here: the archway is raised by it, so that its stones show
+STATUE = (.95, 11.7, 21.15)                              # the statue: east of the archway's middle, north of it, the ground's level on the map
 MID = dict(r=(-3.0, 3.0), e=(-4.12, 4.12), D=1.45, zr=30.42, ze=29.42, zc=30.5, uc=2.3)          # the middle roof: its ridge, its eaves' corners, its half depth, levels of ridge, eave and corner, and where the eave begins to lift
 SIDE = dict(r=(None, 6.25), e=(None, 7.2), D=1.18, zr=28.42, ze=27.46, zc=28.55, uc=5.5)          # the east roof, which dies against the inner post; the west one is its mirror
 PLACES = [Place('ling xing men', _at(0, 0), 26.83 + LIFT, .012), Place('fish', _at(0, 0), 30.24 + LIFT, .05, 1.97), Place('fish', _at(0, 0), 28.24 + LIFT, .05, 5.2), Place('sun yat-sen', _at(STATUE[0], STATUE[1]), STATUE[2] + .2, .006)]
@@ -207,7 +207,7 @@ def archway():
             for e in (-1, 1): X.relief(hang(p, row), Polygon([(e * (u + x), z + y + .02) for x, y in FISH]), .165, -.165)
             for e in (-1, 1): [limb(boss, X.moved(d=d), [(e * (u + .98), z + .28, 0), (e * (u + .99), z + .5, 0), (e * (u + 1.0), z + .66, 0), (e * (u + .97), z + .8, 0)], [.07, .055, .05, .015], n=6) for d in (0,)]          # the small beast behind it
     marble, shade = p(MARBLE), p('#aaa294')
-    for b, a, ball, z, turn in ((3.98, -2.25, True, 21.93 - LIFT, 0), (-4.02, -2.3, False, 21.5 - LIFT, 0)): _stand(marble, shade, F.wall(b, a, 'S', z), .86); lion(marble, F.wall(b, a, 'S', z + .8), ball, 1.0)
+    for b, a, ball, z, turn in ((3.98, -2.25, True, 21.32 - LIFT, 0), (-4.02, -2.3, False, 20.95 - LIFT, 0)): _stand(marble, shade, F.wall(b, a, 'S', z), .86); lion(marble, F.wall(b, a, 'S', z + .8), ball, 1.0)
     return [(*e[:2], e[2] + UP * LIFT, *e[3:]) for e in p.models('Facing Heaven Archway')]
 
 
