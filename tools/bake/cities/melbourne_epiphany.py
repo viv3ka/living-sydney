@@ -25,7 +25,7 @@ from cities.painted import Paint, DARK, GLASS, BRICK
 from cities.classical import Frame
 from cities.melbourne_forum import loft, repeat
 from cities.melbourne_regent import GLYPH, berry, leaf, letters, sweep
-from cities.melbourne_little_bourke import gothic, moulding, ring, sash, skin
+from cities.melbourne_little_bourke import gothic, moulding, sash, skin
 from cities.sydney_landmarks import UP, wind_outward
 from pictures import Canvas, Place, hang
 
@@ -51,8 +51,15 @@ def pictures():
     s = Canvas(.6, 2.66, 150, '#e6e8ee', .5); s.labels(im[:1694, 930:1264], -.3, 2.66, 1694 / 2.66, {2: '#23479a', 3: '#22252c', 4: '#b82a34'}, {2: .5, 3: .5, 4: .5}); return {'li bai tang': a, 'door tracery': t, 'epiphany sign': s}
 
 
+def ring(m, X, inner, outer, d1, d0):
+    """An arch as its stones, each a block between two points of either outline: near square, so the bake's grid cannot tilt a face enough to show."""
+    for a, b, c, e in zip(inner, inner[1:], outer[1:], outer):
+        q = Polygon([a, b, c, e])
+        if q.area > 1e-3: X.relief(m, q if q.exterior.is_ccw else Polygon([e, c, b, a]), d1, d0)
+
+
 def epiphany():
-    F = _F; p = Paint(seen=1.2); X = F.wall(0, WALL, 'N'); pair = (-1, 1); brick, arris = p('#96503f', BRICK), p('#8a4a3b'); cream, pale, shade = p(CREAM), p(PALE), p(SHADE); stone = p('#5d5e60', BLUESTONE); green, glass, blind, dark = p('#3c4a42'), p('#39434a', GLASS), p('#aeb4b2'), p('#26241f', DARK); roof, lead, tile = p('#8f9496', DARK), p('#6d7273', DARK), p('#4a655c', BRICK); timber = p('#6d4630')
+    F = _F; p = Paint(seen=1.2); X = F.wall(0, WALL, 'N'); pair = (-1, 1); brick, arris = p('#86594d', BRICK), p('#7c5347'); cream, pale, shade = p(CREAM), p(PALE), p(SHADE); stone = p('#5d5e60', BLUESTONE); green, glass, blind, dark = p('#3c4a42'), p('#39434a', GLASS), p('#aeb4b2'), p('#26241f', DARK); roof, lead, tile = p('#8f9496', DARK), p('#6d7273', DARK), p('#4a655c', BRICK); timber = p('#6d4630')
     B = lambda m, b0, b1, a0, a1, z0, z1: F.block(m, (b0, b1, a0, a1), z0, z1)
     def gable(m, b0, b1, a0, a1, z0, zr, hip=0.):
         c = (b0 + b1) / 2; v = np.array([F.O + F.B * b + F.A * a + UP * z for b, a, z in ((b0, a0, z0), (b1, a0, z0), (b1, a1, z0), (b0, a1, z0), (c, a0 + hip, zr), (c, a1 - hip, zr))]); m.add(v, wind_outward(v, np.array([(0, 2, 1), (0, 3, 2), (0, 1, 4), (1, 2, 5), (1, 5, 4), (2, 3, 5), (3, 0, 4), (3, 4, 5)])))
@@ -71,12 +78,12 @@ def epiphany():
     # ================================================================ the front's wall and its openings
     church, pairs = (-2.3, .25, 2.72), ((-10.62, -9.35), (-6.6, -5.32)); W3 = [(c, .31, 28.45, 29.38, .5) for c in church] + [(c, .31, 28.45, 29.28, .5) for q in pairs for c in q]; W2 = [(c, .44, 24.6, 26.05, .84) for c in church] + [(c, .38, 24.6, 26.05, .78) for q in pairs for c in q]; W1 = [(-2.32, .43, 20.18, 21.9, .86), (2.84, .43, 20.18, 21.9, .86)]
     wins = [gothic(*q) for q in W3 + W2 + W1]; door = gothic(.3, .69, 18.7, 21.15, .9, 8); shops = [(-12.25, -8.6), (-7.95, -4.32)]; zone = [[(b, 18.0), (b, 23.0), (a, 23.0), (a, 18.0)] for a, b in shops]
-    skin(brick, X, EAST, WEST, 17.0, 31.9, [gothic(c, w + .03, z0 - .03, z1, r_ + .04) for c, w, z0, z1, r_ in W3 + W2 + W1] + [gothic(.3, .73, 18.7, 21.15, .95, 8)] + zone, 0, -.66); X.box(dark, EAST + .2, WEST - .7, 19, 31, -.95, -.72)
+    skin(brick, X, EAST, WEST, 17.0, 31.9, [gothic(c, w + .03, z0 - .03, z1, r_ + .04) for c, w, z0, z1, r_ in W3 + W2 + W1] + [gothic(.3, .8, 18.7, 21.15, 1.06, 9)] + zone, 0, -.66); X.box(dark, EAST + .2, WEST - .7, 19, 31, -.95, -.72)
     for a, b in PIERS: X.box(brick, a, b, 23.0 if b < -7 else 18.0, 32.0, -.3, .12)
     for (c, w, z0, z1, r), h in zip(W3 + W2 + W1, wins):          # green sashes, a pale panel in each head; cream round the arch, and the band it springs from
         big = z0 < 25; sash(green, glass, X, h, -.3, [(c - w, z1 - .05, c + w, z1 + .05), (c - w, (z0 + z1) / 2 - .025, c + w, (z0 + z1) / 2 + .025)], .055); t = .34 if big else .26; outer = gothic(c, w + t, z1, z1 + .001, r + t * 1.06); inner = gothic(c, w, z1, z1 + .001, r); ring(cream, X, inner, outer, .05, -.28)
         if big: ring(pale, X, gothic(c, w + t - .01, z1, z1 + .001, r + t * 1.05), gothic(c, w + t + .07, z1, z1 + .001, r + t * 1.06 + .1), .13, -.05)
-        if 24 < z0 < 25 or z0 < 21: X.relief(dark, Polygon(gothic(c, w - .06, z1 + .06, z1 + .061, r - .15)), -.325, -.36)
+        if 24 < z0 < 25 or z0 < 21: X.relief(dark, Polygon(gothic(c, w - .06, z1 + .06, z1 + .061, r - .15, 4)), -.325, -.36)
         if big and c in church and z0 > 24: X.box(blind, c - w + .06, c + w - .06, z0 + .06, z1 - .06, -.36, -.325)
     bays = [(-12.25, -8.6), (-7.95, -4.32), (-3.78, 4.3)]
     def band(z0, z1, rows_, lip):          # the cream between the arches' feet, from pier to pier
@@ -121,7 +128,7 @@ def epiphany():
         v = c + e * 1.05; X.box(pale, v - .38, v + .38, 21.1, 21.18, -.4, .24); X.box(cream, v - .36, v + .36, 20.84, 21.1, -.4, .1); X.box(pale, v - .35, v + .35, 20.78, 20.85, -.4, .14)
         for j in range(6): x = v - .3 + .12 * j; leaf(pale, X, (x, 20.84), (x + .03 * (-1) ** j, 21.1), .12, .1, .09); berry(pale, X, x + .06, 21.05, .035, .12, .05, 5)
         berry(pale, X, u, 20.74, .06, .05, .08, 6)
-    X.box(p('#2c5140'), -.4, 1.0, 18.9, 21.08, -.62, -.42); X.box(green, -.4, 1.0, 21.05, 21.17, -.62, -.36); X.relief(glass, Polygon(gothic(.3, .68, 21.16, 21.17, .88, 8)), -.48, -.6); [X.box(p('#25443a'), v - .008, v + .008, 18.95, 21.05, -.45, -.405) for v in np.linspace(-.3, .9, 11)]; X.box(dark, .29, .31, 18.92, 21.05, -.45, -.4)
+    X.box(p('#3a5347'), -.4, 1.0, 18.9, 21.08, -.62, -.42); X.box(green, -.4, 1.0, 21.05, 21.17, -.62, -.36); X.box(glass, -.42, 1.02, 21.16, 22.1, -.6, -.48); [X.box(brick, *q_, 18.0, 21.15, -.66, 0) for q_ in ((-.53, -.39), (.99, 1.13))]; [X.box(p('#30473d'), v - .008, v + .008, 18.95, 21.05, -.45, -.405) for v in np.linspace(-.3, .9, 11)]; X.box(dark, .29, .31, 18.92, 21.05, -.45, -.4)
     for z in (19.25, 20.8):          # strap hinges
         for e in pair: u = .3 + e * .68; X.relief(dark, Polygon([(u, z - .03), (u, z + .03), (u - e * .3, z + .02), (u - e * .36, z + .07), (u - e * .42, z), (u - e * .36, z - .07), (u - e * .3, z - .02)]), -.385, -.44)
     X.box(p('#77787a'), -.4, 1.0, 17, 18.94, -.6, -.02); X.box(p('#77787a'), -.4, 1.0, 17, 18.78, -.1, .28)
