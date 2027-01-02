@@ -53,7 +53,7 @@ def pictures():
 def _slates():
     """Scalloped slates, each row half a slate off the last, in two greys whose bands meet in zigzags, as on the domes: pale at the foot, then dark and pale by turns."""
     W, H, w, h = 10.0, 6.4, .4, .25; c = Canvas(W, H, 50, '#5a5d64', .2); pale, dark = ('#96978c', '#a09f92', '#8d8f88'), ('#62656c', '#6a6d74', '#5b5e66'); n = int(W / w) + 2
-    for r in range(int(H / h) + 1, -1, -1):
+    for r in range(-1, int(H / h) + 2):          # from the eave up, each row lapping the one under it
         for i in range(-n // 2, n // 2 + 1):
             u = (i + .5 * (r % 2)) * w; z = r * h; zig = 2.6 * abs(((u / w) / 3.5) % 2 - 1) - 1.3; k = r + zig; col = pale if k < 5 or 11 < k < 14.5 or 18.5 < k < 21 else dark
             c.patch('#3c3e44', Polygon([(u - w / 2, z + h * 1.7), (u - w / 2, z + h * .55), (u - w * .42, z + h * .25), (u - w * .25, z + .01), (u, z - .05), (u + w * .25, z + .01), (u + w * .42, z + h * .25), (u + w / 2, z + h * .55), (u + w / 2, z + h * 1.7)]), .1)

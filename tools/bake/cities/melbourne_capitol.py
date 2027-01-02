@@ -70,7 +70,7 @@ def capitol():
     # ---------------------------------------------------------------- the band over the awning, and the awning
     X.box(wall, -H, H, 21.9, 22.95, -1.0, .22); X.box(pale, -H - .03, H + .03, 22.8, 23.0, -1.0, .34); X.box(pale, -H, H, 22.2, 22.3, -.2, .28); X.box(wall, -H, H, 18.0, 19.7, -1.2, .1)
     for a, b in bays: c = (a + b) / 2; X.box(glass, a, b, 19.9, 21.8, -.75, -.65); X.box(lead, a, b, 20.8, 20.88, -.72, -.55); [X.box(lead, x - .03, x + .03, 19.9, 21.8, -.72, -.55) for x in np.linspace(a, b, 5)]
-    E = 3.7; bulb, warm, red_ = p('#ffe2a6', LIT), p('#e3bd62', LIT), p('#ff4a2e', LIT)
+    E = 3.7; bulb, warm, red_ = p('#ffe2a6', LIT), p('#e3bd62', LIT), p('#ff2a14', LIT)
     X.box(wall, -H, H, 18.75, 19.12, 0, E); X.box(wall, -5.6, 5.6, 19.1, 19.75, .1, E - .55); X.box(pale, -5.7, 5.7, 19.7, 19.86, .1, E - .45); X.box(wall, -5.2, 5.2, 18.1, 18.76, 0, E - 1.1); X.box(pale, -5.2, 5.2, 18.02, 18.14, 0, E - 1.0)
     for e in pair:
         u = e * 5.95; X.box(wall, u - .5, u + .5, 17.9, 20.55, .1, E - .3); X.box(pale, u - .55, u + .55, 20.5, 20.66, .1, E - .22); X.box(wall, *so(e * 6.5, e * 13.3), 18.05, 18.76, 0, E - .75); X.box(wall, *so(e * 6.5, e * 13.3), 19.1, 19.45, 0, E - .9); X.box(pale, *so(e * 6.5, e * 13.35), 17.96, 18.08, 0, E - .65)
@@ -78,7 +78,7 @@ def capitol():
         teeth(X.moved(d=0), *so(e * 6.6, e * 13.2), 18.25, 18.55, E - .75, .46); X.box(bulb, *so(e * 6.6, e * 13.2), 18.66, 18.72, E - .78, E - .68)
     teeth(X, -5.1, 5.1, 18.3, 18.58, E - 1.1, .46); teeth(X, -5.2, 5.2, 19.32, 19.6, E - .55, .46); X.box(bulb, -5.1, 5.1, 18.68, 18.73, E - 1.12, E - 1.0)
     for d in (.9, 1.9, 3.3): repeat(bulb, X, -13.0, 13.0, .52, lambda m, Y, s, d=d: blob(m, Y, (0, 17.98 if d < 2.5 else 18.7, d), (.05, .05, .05), 5, 3))
-    S = X.moved(d=E - .5); S.box(p('#efe2bd', LIT), -2.6, 2.6, 19.95, 21.05, -.22, .0); S.box(dark, -2.7, 2.7, 19.87, 21.13, -.3, -.1)
+    S = X.moved(d=E - .5); S.box(p('#8f7f58', LIT), -2.6, 2.6, 19.95, 21.05, -.22, .0); S.box(dark, -2.7, 2.7, 19.87, 21.13, -.3, -.1)
     for x0, z0, x1, z1, n in ((-2.55, 20.0, 2.55, 20.0, 24), (-2.55, 21.0, 2.55, 21.0, 24), (-2.55, 20.0, -2.55, 21.0, 6), (2.55, 20.0, 2.55, 21.0, 6)): [blob(bulb, S, (x0 + (x1 - x0) * i / (n - 1), z0 + (z1 - z0) * i / (n - 1), .03), (.05, .05, .05), 5, 3) for i in range(n)]
     letters(red_, lambda x: S.moved(u=x, w=20.22), 'CAPITOL', .6, -.02, .06, .28, .17, False)
     # ---------------------------------------------------------------- the street floor: piers and shopfronts, the way in at the middle
