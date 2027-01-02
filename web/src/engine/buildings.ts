@@ -163,7 +163,7 @@ void main(){
       float face=floor(atan(N.x,-N.z)*FACES+.5), th=face/FACES, u=dot(vP.xz,vec2(cos(th),sin(th))); vec3 s=storeys(vA.xyz);
       if(s.x>0.&&N.y>.7) pc+=lit(vec3(.4),N,vW,1.)*uLamps;   // the top of a window's ledge, not a window
       else if(s.x>0.){ float work=smoothstep(6.,8.5,uHour)*(1.-smoothstep(17.5,21.5,uHour));
-        float tw=floor(atan(N.x,-N.z)*45.+.5)/45.;   // rounded: the facing is a touch noisy, and hundreds of metres from the map's middle that would fray a room's edge
+        float tw=(floor(atan(N.x,-N.z)*9.+.62)-.12)/9.;   // rounded, in steps of 6 degrees: a narrow pane's points lie on the bake's grid, so its facing may be a degree out, and hundreds of metres from the map's middle that would fray a room's edge. Melbourne's streets fall mid-step
         pc+=roomLight(s,dot(vP.xz,vec2(cos(tw),sin(tw))),vP.y,-V,N,work,max(length(dFdx(vP)),length(dFdy(vP))))*uLamps*.6+own*uLamps*.03; }
       else { // a shop's, a lobby's or an old building's: which rooms are lit drifts along the wall and up it, with no grid for a pane to straddle
         vec2 q=vec2(u*.0013+th*.37,vP.y*.0016); pc+=mix(vec3(1.,.70,.40),vec3(1.,.84,.60),noise(q*.6+.5))*uLamps*(.07+.55*smoothstep(.34,.46,noise(q)))*mix(1.,.4,smoothstep(15.,60.,vH)); }
