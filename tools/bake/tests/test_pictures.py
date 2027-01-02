@@ -6,7 +6,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'
 try:
     import pictures, numpy as np
     from PIL import Image
-    from cities import melbourne_chinatown_gates as CG, melbourne_cohen_place as CP, melbourne_little_bourke as LB
+    from cities import melbourne_chinatown_gates as CG, melbourne_cohen_place as CP, melbourne_little_bourke as LB, melbourne_chinese_museum as CM
     from cities.painted import LAMPLIT
 except ImportError: pictures = None
 
@@ -23,7 +23,7 @@ class T(unittest.TestCase):
         s.assertEqual(a.shape, (2 * pictures.SHEET[1], pictures.SHEET[0], 3)); s.assertLess(np.abs(a - s.sheet).mean(), 6)
 
     def test_every_piece_lies_on_its_picture(s):
-        for ps in (*(CG.gate(*g) for g in CG.GATES), CP.cohen_place(), LB.little_bourke()):
+        for ps in (*(CG.gate(*g) for g in CG.GATES), CP.cohen_place(), LB.little_bourke(), CM.chinese_museum()):
             for p in ps:
                 if p[5] != LAMPLIT or p[6][0] != 1 or p[6][2] != 255: continue
                 x, n, y, w, h, *_, rep, rel, fold = s.rows[p[6][1]]; r = np.hypot(p[2][:, 0] - x, p[2][:, 1] - n); s.assertLess(r.max(), (fold + w if fold else w / 2) + .3)
