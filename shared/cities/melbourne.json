@@ -104,6 +104,7 @@
     { "name": "West Gate Bridge", "lat": -37.8299, "lon": 144.8988, "dist": 3500, "az": 30, "tilt": 18 },
     { "name": "Sports precinct", "lat": -37.8200, "lon": 144.9834, "dist": 1800, "az": 300, "tilt": 32 },
     { "name": "Botanic Gardens and the Shrine", "lat": -37.8300, "lon": 144.9790, "dist": 2200, "az": 20, "tilt": 34 },
+    { "name": "Trinity College", "lat": -37.7949, "lon": 144.9594, "dist": 340, "az": 342, "tilt": 32 },
     { "name": "Carlton", "lat": -37.8047, "lon": 144.9717, "dist": 1500, "az": 0, "tilt": 34 },
     { "name": "Albert Park Lake", "lat": -37.8462, "lon": 144.9705, "dist": 3000, "az": 0, "tilt": 30 },
     { "name": "St Kilda", "lat": -37.8676, "lon": 144.9740, "dist": 2500, "az": 340, "tilt": 30 },

@@ -153,7 +153,7 @@ CITY=melbourne tools/years.sh      # half a minute, after any bake or landmark s
 
 The slider that shows the city in an earlier year, and the one on a landmark with a history of its own, read `city/y/`, which this writes beside
 the finished tiles without changing them. `shared/history/<id>.json` lists the landmarks' years, the bridges whose road decks go with them, and under `sites` each landmark
-with stages: their years and captions, and the module in `tools/years/` that models them (`melbourne_station.py` is the first). Recorded dates come from the
+with stages: their years and captions, and the module in `tools/years/` that models them (`melbourne_station.py` is the first; `trinity_college.py` is a whole college, whose `names` are the landmarks it is made of, taken from their models' past versions). Recorded dates come from the
 wiki's database where it is on this machine (`--wiki path`), then, in central Melbourne, from the council's own record (`fetch_council.sh`); the rest are estimated from satellites, and towers older than those from their height, since none over `tall.over` metres
 could stand before `tall.year` in `shared/history/<id>.json`; `tools/years/bake_years.py` says how each is chosen.
 The files belong to the tiles they were made from: where the two disagree the page says so in the console and draws that tile as not dated. A city without them has no slider.

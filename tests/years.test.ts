@@ -18,6 +18,6 @@ describe('the years', () => {
     for (const b of h.bridges) expect(h.landmarks[b], b).toBeTypeOf('number'); expect(h.bridges.length).toBeLessThanOrEqual(ERA_SPANS);
     expect(ok(h.tall.year)).toBe(true); expect(h.tall.over).toBeGreaterThan(40); for (const [n, k] of Object.entries<number[]>(h.known ?? {})) expect(ok(k[2]), n).toBe(true);
     const sites = h.sites ?? []; expect(sites.length).toBeLessThanOrEqual(ERA_SITES);
-    for (const s of sites) { const ys = s.stages.map((x: [number]) => x[0]); expect(ys).toEqual([...new Set<number>(ys)].sort((a, b) => a - b)); expect(s.from).toBeLessThanOrEqual(ys[0]); expect(existsSync(new URL(`../tools/years/${s.model}.py`, import.meta.url)), s.model).toBe(true); }
+    for (const s of sites) { if (s.names) expect(new Set(s.names).size, s.name).toBe(s.names.length); expect(s.before, `${s.name}: words for the years before its first stage`).toBeTypeOf('string'); const ys = s.stages.map((x: [number]) => x[0]); expect(ys).toEqual([...new Set<number>(ys)].sort((a, b) => a - b)); expect(s.from).toBeLessThanOrEqual(ys[0]); expect(existsSync(new URL(`../tools/years/${s.model}.py`, import.meta.url)), s.model).toBe(true); }
   });
 });

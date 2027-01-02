@@ -246,6 +246,9 @@ export function heightWords(d: Pick<TreeWords, 'height' | 'heightBy'>, fmt: (m: 
 const GENERIC: TraitRow = { key: '', form: 'round', evergreen: true, foliage: '#5d7040', bark: null };
 const SETTINGS = ['any', 'bush', 'park', 'street'] as const;
 
+/** A tile's trees as the bake wrote them: place and height, taxon, source and basis, crown. */
+export interface TreeSections { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array }
+
 export class Species {
   rows: TraitRow[] = [GENERIC, GENERIC]; file: TreesFile = { sources: [null], taxa: [null] };
   /** row index of each taxon in trees.json, 0 where the trait table has none */
@@ -303,6 +306,16 @@ export class Species {
       out[i * 2] = r; out[i * 2 + 1] = c ? c[i] * 50 : 0;
     }
     return out;
+  }
+
+  /** Whether a tree was mapped from the air and its species is not recorded: such a tree is drawn faint (trees.ts UNNAMED). */
+  unnamed(taxon: number, q: number): boolean { const t = this.file.taxa[taxon]; return this.own && this.file.sources[q & 1023]?.kind === 'aerial' && !(t?.c?.trim() || t?.n?.trim()); }
+  /** A tile's trees in two: those drawn solid and those drawn faint, each in the tile's order, so that any first part of either is
+   *  still an even sample of it. */
+  parted(s: TreeSections): { faint: boolean; s: TreeSections }[] {
+    const n = s.t.length >> 2, q = s.q, of: number[][] = [[], []]; if (q) for (let i = 0; i < n; i++) of[this.unnamed(s.k ? s.k[i] : 0, q[i]) ? 1 : 0].push(i);
+    if (!of[1].length) return [{ faint: false, s }]; if (!of[0].length) return [{ faint: true, s }];
+    return of.map((l, f) => { const t = new Int16Array(l.length * 4); l.forEach((i, j) => { for (let c = 0; c < 4; c++) t[j * 4 + c] = s.t[i * 4 + c]; }); return { faint: f === 1, s: { t, k: s.k && Uint16Array.from(l, (i) => s.k![i]), q: q && Uint16Array.from(l, (i) => q[i]), c: s.c && Uint8Array.from(l, (i) => s.c![i]) } }; });
   }
 
   /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. A tree found from the air

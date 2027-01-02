@@ -7,10 +7,11 @@ setbacks of a Collins Street tower. A pitched tier (gable, hip or pyramid) gets 
 
 cities/melbourne.py hands them to the bake as MODELS, so they hide the Overture outlines beneath them and keep their form at
 every distance. A structure takes its name, and the class its style follows, from the Overture outline it overlaps most.
-Bridges, jetties, platforms, tram stops, ramps and tunnels are left to OpenStreetMap's lines and decks.
+Some stacks lack a tier, which would leave what stood on it in the air: grounded() carries those down, and towers() puts
+back a tower of which only the plant rooms on its roof were published. Bridges, jetties, platforms, tram stops, ramps and tunnels are left to OpenStreetMap's lines and decks.
 """
 import collections, json, math, os
-import numpy as np, shapely, mapbox_earcut as earcut
+import numpy as np, shapely, shapely.affinity, mapbox_earcut as earcut
 from shapely.geometry import Polygon
 from geo import to_local, inv, X0, N0, X1, N1
 
@@ -81,26 +82,77 @@ def tier(p, lo, hi, roof, floor, rnd):
     return prism(p, lo, hi, floor)
 
 
+def grounded(by, low):
+    """Structures (id: [(polygon, bottom, top, roof)]) with no tier left in the air: one with nothing under four fifths of it or more goes down to
+    the highest tier beneath it, its own structure's or another's, or where there is none to its structure's lowest level (low: id -> metres).
+    A wide thin sheet, such as a grandstand's canopy, stays where it was measured."""
+    T = [(s, *t) for s, ts in by.items() for t in ts]; tree = shapely.STRtree([t[1] for t in T]); out = {s: [] for s in by}; n = 0
+    for i, (s, q, lo, hi, roof) in enumerate(T):
+        floor = min(low[s], min(t[1] for t in by[s])); to = lo
+        if lo > floor + .01 and not (hi - lo < 1.2 and q.area > 300 and min(t[1] for t in by[s]) < low[s] + 1):
+            under = [T[j] for j in tree.query(q, predicate='intersects') if j != i and T[j][2] < lo - .01]
+            held = shapely.union_all([t[1].buffer(.3) for t in under if t[3] >= lo - .6])
+            if q.difference(held).buffer(-.4).buffer(.4).area > .8 * q.area:
+                to = max([t[3] for t in under if t[3] < lo and t[1].intersection(q).area > .3 * q.area], default=floor); n += 1
+        out[s].append((q, to, hi, roof))
+    return out, n
+
+
+def towers(by, low, outlines):
+    """Tiers for the towers whose roofs alone were published: (id, polygon, bottom, top). Such a structure's lowest tier starts above its lowest
+    level, and small ones stand about on an outline of Overture's that the council's tiers leave mostly bare. They are the plant rooms on its
+    roof, so the outline is raised to the lowest of them, moved first by up to 6 m to hold them, as the two sources lie a few metres apart."""
+    def solid(g, s): return shapely.union_all([S[j][1] for j in all_.query(g, predicate='intersects') if S[j][0] != s or S[j][1].area >= .35 * g.area])   # not the structure's own small tiers
+    tree = shapely.STRtree(outlines); S = [(s, t[0]) for s, ts in by.items() for t in ts]; all_ = shapely.STRtree([q for _, q in S]); out = []
+    for s, ts in by.items():
+        if min(t[1] for t in ts) < low[s] + 1: continue
+        loose = []
+        for q, lo, hi, _ in ts:
+            if any(q.intersection(o).area > .5 * q.area and a < lo for o, a, *_ in ts) or any(q.equals(o) for o, _ in loose): continue
+            loose.append((q, lo))
+        best = None
+        for k in {int(k) for q, _ in loose for k in tree.query(q, predicate='intersects')}:
+            g = outlines[k]; rooms = [(q, lo) for q, lo in loose if q.area < .35 * g.area and q.intersection(g.buffer(6)).area > .9 * q.area]
+            area = sum(q.area for q, _ in rooms)
+            if not rooms or (len(rooms) < 2 and area < .2 * g.area): continue
+            if g.intersection(solid(g, s)).area > .35 * g.area: continue
+            if best is None or (len(rooms), area) > best[0]: best = (len(rooms), area), g, rooms
+        if best is None: continue
+        _, g, rooms = best; held = shapely.union_all([q for q, _ in rooms])
+        near = solid(g.buffer(8), s)
+        def worth(d): m = shapely.affinity.translate(g, *d); return m.intersection(held).area * 50 - m.intersection(near).area - .5 * math.hypot(*d)
+        d = max(((x, y) for x in range(-6, 7) for y in range(-6, 7) if x * x + y * y <= 36), key=worth)
+        whole = shapely.union_all([shapely.affinity.translate(g, *d), held]).buffer(2, join_style='mitre').buffer(-2, join_style='mitre')   # the roof reaches under a room at its edge
+        rest = whole.difference(near).buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
+        out += [(s, q, low[s], min(lo for _, lo in rooms)) for q in shapely.get_parts(rest) if q.area >= 12]
+    return out
+
+
 def council_models(geo):
     import duckdb
     from shapely import STRtree
     from cities import melbourne as M
     from cities.melbourne import hood_name, style, LANDMARKS, COM_FOOTPRINTS
-    by = collections.defaultdict(list)
+    by = collections.defaultdict(list); low = {}
     for f in json.load(open(f'{geo}/misc/{COM_FOOTPRINTS}'))['features']:
         p = f['properties']; lo, hi = p.get('footprint_min_elevation'), p.get('footprint_max_elevation')
         if p['structure_id'] in HAND_BUILT or p.get('footprint_type') not in KEEP or not f.get('geometry') or lo is None or hi is None or hi - lo < 0.3: continue
+        least = p.get('structure_min_elevation'); low[p['structure_id']] = min(low.get(p['structure_id'], 1e9), float(lo if least is None else least))
         g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0)
         for q in shapely.get_parts(g):
             if q.geom_type == 'Polygon' and q.area > 1: by[p['structure_id']].append((q, float(lo), float(hi), p.get('roof_type') or ''))
     # Overture's outlines over the council's area: names, and the class a style follows
-    feet = {s: shapely.union_all([q for q, *_ in ts]) for s, ts in by.items()}
-    feet = {s: (g if g.is_valid else g.buffer(0)) for s, g in feet.items() if X0 <= g.centroid.x <= X1 and N0 <= g.centroid.y <= N1}
-    x0, n0, x1, n1 = shapely.bounds(shapely.union_all([g.envelope for g in feet.values()])) if feet else (0, 0, 0, 0)
+    x0, n0, x1, n1 = shapely.total_bounds([t[0] for ts in by.values() for t in ts]) if by else (0, 0, 0, 0)
     (w, s), (e, n) = inv(x0, n0), inv(x1, n1)
     con = duckdb.connect(); con.execute('load spatial')
     rows = con.execute(f"select name, class, subtype, wkb from '{geo}/overture/building.parquet' where ST_Intersects(ST_GeomFromWKB(wkb), ST_MakeEnvelope({w}, {s}, {e}, {n}))").fetchall()
     og = [to_local(shapely.from_wkb(bytes(r[3]))) for r in rows]; og = [g if g.is_valid else g.buffer(0) for g in og]; ot = STRtree(og)
+    # the tiers the survey left out
+    back = towers(by, low, og); by, n = grounded(by, low)
+    for s, q, lo, hi in back: by[s].append((q, lo, hi, ''))
+    print('council tiers carried down', n, 'towers put back', len({b[0] for b in back}), flush=True)
+    feet = {s: shapely.union_all([q for q, *_ in ts]) for s, ts in by.items()}
+    feet = {s: (g if g.is_valid else g.buffer(0)) for s, g in feet.items() if X0 <= g.centroid.x <= X1 and N0 <= g.centroid.y <= N1}
     hoods = json.load(open(f'{geo}/misc/hoods.geojson'))['features'] if os.path.exists(f'{geo}/misc/hoods.geojson') else []
     hg = [to_local(shapely.geometry.shape(h['geometry'])) for h in hoods if h.get('geometry')]; hn = [hood_name(h['properties']) for h in hoods if h.get('geometry')]
     ht = STRtree(hg)

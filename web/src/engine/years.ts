@@ -6,53 +6,63 @@
 import * as THREE from 'three';
 import { ERA_BASE, ERA_OFF, ERA_SPANS, ERA_U, setEra } from './era.ts';
 import type { Engine } from './engine.ts';
+import { splitClear } from './glass.ts';
 
-export interface Site { name: string; from: number; to: number; /** where to see it from */ view: { lat: number; lon: number; dist: number; az: number; tilt: number }; stages: [number, string, string][]; x: number; z: number; r: number }
+export interface Site { name: string; /** the landmarks it is made of, where it is more than one: a college's buildings */ names?: string[]; /** what to say of the years before its first stage */ before?: string; /** has a lighter form too, for when it is far off */ mid?: 1; from: number; to: number; /** where to see it from */ view: { lat: number; lon: number; dist: number; az: number; tilt: number }; stages: [number, string, string][]; x: number; z: number; r: number }
 /** What is known of a building's year: 0 nothing, 1 an estimate, 2 a date. */
 export type Known = { year: number; kind: number };
 interface Index { from: number; /** when the first tower over the old height limit was finished */ tall: number; v: string; sites: Site[]; spans: { name: string; year: number; box: [number, number, number, number] }[] }
 interface Marks { rows: Uint8Array; kinds: Uint8Array }
-const SC = 32767 / 16;
+const SC = 32767 / 16, /** metres past its edge within which a landmark is drawn whole */ NEAR = 1200;
 
 async function read(url: string): Promise<ArrayBuffer> { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }
 
 export class Years {
   /** the year the whole city is shown in, null for today */ year: number | null = null;
   /** the landmark with its own slider out, and its year */ site: number | null = null; siteYear = 0;
-  private on = false; private ways = new WeakMap<THREE.BufferGeometry, 1>(); private marks = new Map<string, Marks>(); private flying = 0; private made: (THREE.Mesh | null)[] = []; private seen = '';
+  private on = false; private ways = new WeakMap<THREE.BufferGeometry, 1>(); private marks = new Map<string, Marks>(); private flying = 0; private made: (THREE.Mesh[] | null)[] = []; /** the whole form of a site with a lighter one: asked for when the camera is near */ private whole: (THREE.Mesh[] | null)[] = []; private seen = '';
   private constructor(private en: Engine, readonly index: Index) { index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); en.city.isUp = (key, row) => this.standing(key, row); en.city.staged = (b) => index.sites.some((s, k) => ERA_U.uSiteYear.value[k] >= 0 && s.x > b[0] && s.x < b[2] && s.z > b[1] && s.z < b[3] && b[2] - b[0] > s.r); en.onFrame.push(() => this.frame()); }
   static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); return new Years(en, await r.json()); }
   /** What moves belongs to today, and is put away while the city or a landmark is shown in an earlier year. */
   get past(): boolean { const y = this.site !== null ? this.siteYear : this.year; return y !== null && y < new Date().getFullYear(); }
   /** Whether a bridge with a date is up in the year shown. */
   bridgeUp(name: string): boolean { const s = this.index.spans.find((q) => q.name === name); return !s || this.year === null || this.year >= s.year; }
-  siteNamed(name: string): number { return this.index.sites.findIndex((s) => s.name === name); }
+  siteNamed(name: string): number { return this.index.sites.findIndex((s) => s.name === name || s.names?.includes(name)); }
   setYear(y: number | null) { this.year = y; if (y !== null) this.site = null; this.apply(); }
   setSite(k: number | null, y = 0) { this.site = k; this.siteYear = y; if (k !== null) this.year = null; this.apply(); }
   private apply() {
     const on = this.year !== null || this.site !== null, S = ERA_U.uSiteYear.value, last = new Date().getFullYear() + 1;
     ERA_U.uYear.value = this.year === null ? ERA_OFF : this.year - ERA_BASE; ERA_U.uPale.value = this.year === null ? 0 : 1;
     // a landmark is drawn by its stages once they have come, and until then as the tiles have it
-    S.fill(-1); this.index.sites.forEach((_, k) => { const y = this.site === k ? this.siteYear : this.year; if (on && y !== null) { if (!this.made[k]) void this.make(k); else if (y < last) S[k] = y - ERA_BASE; } if (this.made[k]) this.made[k]!.visible = S[k] >= 0; });
+    S.fill(-1); this.index.sites.forEach((_, k) => { const y = this.site === k ? this.siteYear : this.year; if (on && y !== null) { if (!this.made[k]) void this.make(k, false); else if (y < last) S[k] = y - ERA_BASE; } this.show(k); });
     if (on !== this.on) { this.on = on; setEra(this.en.city.buildingMaterials(), on); }
     const now = `${ERA_U.uYear.value.toFixed(2)},${[...S].map((v) => v.toFixed(2))}`; if (now !== this.seen) { this.seen = now; this.en.sDirty = true; }
   }
-  private making = new Set<number>();
-  private async make(k: number) {
-    if (this.making.has(k)) return; this.making.add(k);
+  /** Draws a landmark's stages in the form that suits how far off it is. */
+  private show(k: number) {
+    const s = this.index.sites[k], up = ERA_U.uSiteYear.value[k] >= 0, c = this.en.rig.cam.position, near = !!s.mid && Math.hypot(c.x - s.x, c.y, c.z - s.z) < s.r + NEAR;
+    if (up && near && !this.whole[k]) void this.make(k, true); const full = near && !!this.whole[k];
+    for (const o of this.whole[k] ?? []) o.visible = up && full; for (const o of this.made[k] ?? []) o.visible = up && !full; if (up && this.was[k] !== full) { this.was[k] = full; this.en.sDirty = true; }
+  }
+  private was: boolean[] = [];
+  private making = new Set<string>();
+  private async make(k: number, whole: boolean) {
+    const key = `${k}${whole}`; if (this.making.has(key)) return; this.making.add(key);
     try {
-      const b = await read(`city/y/site_${k}.bin?v=${this.index.v}`), d = new DataView(b); if (d.getUint32(0) !== 0x4c425331) throw new Error('unknown stages format'); // "LBS1"
+      const b = await read(`city/y/site_${k}${this.index.sites[k].mid && !whole ? '_m' : ''}.bin?v=${this.index.v}`), d = new DataView(b); if (d.getUint32(0) !== 0x4c425331) throw new Error('unknown stages format'); // "LBS1"
       const n = d.getUint32(4, true), m = d.getUint32(8, true), g = new THREE.BufferGeometry(), s = this.index.sites[k]; let o = 12;
       g.setAttribute('pos4', new THREE.BufferAttribute(new Int16Array(b, o, n * 4), 4, true)); o += n * 8; g.setAttribute('attr', new THREE.BufferAttribute(new Uint8Array(b, o, n * 4), 4, true)); o += n * 4;
-      g.setAttribute('era', new THREE.BufferAttribute(new Uint8Array(b, o, n * 4), 4, true)); o += n * 4; g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o, m), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30 / SC, 0), (s.r + 80) / SC);
-      const o3 = new THREE.Mesh(g, this.en.city.buildingMaterials()[0]); o3.position.set(s.x, 0, s.z); o3.scale.setScalar(SC); o3.renderOrder = 7; o3.matrixAutoUpdate = false; o3.updateMatrix(); o3.visible = false;
+      g.setAttribute('era', new THREE.BufferAttribute(new Uint8Array(b, o, n * 4), 4, true)); o += n * 4; const idx = new Uint32Array(b, o, m), split = splitClear(g.getAttribute('attr').array as Uint8Array, idx); g.setIndex(new THREE.BufferAttribute(split ? split[0] : idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30 / SC, 0), (s.r + 80) / SC);
+      const mats = this.en.city.buildingMaterials(), put = (q: THREE.BufferGeometry, m: THREE.Material, order: number) => { const o = new THREE.Mesh(q, m); o.position.set(s.x, 0, s.z); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.en.scene.add(o); return o; }, o3 = put(g, mats[0], 7), all = [o3];
+      // glass that is seen through goes over what stands behind it, as in the tiles (tiles.ts), and casts no shadow
+      if (split) { const q = new THREE.BufferGeometry(); for (const a of ['pos4', 'attr', 'era']) q.setAttribute(a, g.getAttribute(a)); q.setIndex(new THREE.BufferAttribute(split[1], 1)); q.boundingSphere = g.boundingSphere; const c = put(q, mats[2], 13); c.userData.clear = true; all.push(c); }
       o3.userData.sink = this.en.city.sinkD; o3.userData.land = true;     // its own shader sinks it when another building is looked at by itself (focus.ts)
-      this.en.scene.add(o3); this.en.casters.push(o3); this.made[k] = o3; this.apply();
-    } catch (e) { console.warn('stages:', e); setTimeout(() => { this.making.delete(k); if (this.on) this.apply(); }, 8000); }
+      this.en.casters.push(o3); if (whole) this.whole[k] = all; else this.made[k] = all; this.apply();
+    } catch (e) { console.warn('stages:', e); setTimeout(() => { this.making.delete(key); if (this.on) this.apply(); }, 8000); }
   }
   /** Gives the building tiles in view their years, a few files at a time. */
   private frame() {
-    if (!this.on) return;
+    if (!this.on) return; this.index.sites.forEach((s, k) => { if (s.mid) this.show(k); });
     for (const t of this.en.city.buildingTiles()) {
       if (this.flying >= 8) return; const g = (t.objs[0] as THREE.Mesh).geometry; if (this.ways.has(g)) continue; this.ways.set(g, 1); this.flying++;
       read(`city/y/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.index.v}`).then((b) => {
