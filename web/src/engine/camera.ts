@@ -20,8 +20,8 @@ const LENS = 20, WIDE = 62;
 const EYE = 1.7, AHEAD = 90, HAZE = 500, UP = -75, DOWN = 70;
 /** Metres a second on foot, and with Shift held. */
 const WALK = 4.5, RUN = 16;
-/** A jump: the speed it leaves the ground at and what pulls it back, a little over the earth's own so that it does not hang: a metre up, and down again in three quarters of a second. */
-const LEAP = 5.2, PULL = 14;
+/** A jump: the speed it leaves the ground at and what pulls it back, a little over the earth's own so that it does not hang: not quite two metres up, and down again in a second. */
+const LEAP = 7.35, PULL = 14;
 /** A drop of more than this in one pace is fallen, not stepped down. */
 const DROP = 0.6;
 /** How far off the ground is looked for along a move, in metres: less than a stair's tread, so that a run up a flight misses none. */
@@ -143,7 +143,9 @@ export class CameraRig {
   /** Walk to a place in sight, as far as walls let you. */
   walkTo(x: number, z: number) { if (this.stood) this.stood.to = { x, z }; }
   /** Jump, if standing on something, or on landing if that is a moment away. */
-  jump() { const s = this.stood; if (s && !this.blend) { this.user(); s.leap = 0.12; } }
+  jump() { const s = this.stood; if (s && !this.blend) { this.user(); if (!s.air && s.foot !== undefined) this.spring(); else s.leap = 0.12; } }
+  /** called as the feet leave the ground in a jump, during the key press if they were on it */ onLeap: (() => void) | null = null;
+  private spring() { const s = this.stood!; s.air = true; s.vy = LEAP; s.leap = 0; this.onLeap?.(); }
   /** Turn to face a bearing. */
   face(az: number) { const s = this.stood; if (s) { s.fresh = false; s.toAz += ((((az - s.toAz) % 360) + 540) % 360) - 180; } }
   private look(dx: number, dy: number) { const s = this.stood!; s.fresh = false; const k = s.fov / (this.el.getBoundingClientRect().height || 1); this.user(); s.toAz += dx * k; s.toTilt = clamp(s.toTilt + dy * k, UP, DOWN); }
@@ -161,11 +163,11 @@ export class CameraRig {
       else if (s.to) { const dx = s.to.x - s.x, dz = s.to.z - s.z, d = Math.hypot(dx, dz); if (d < 0.3) s.to = null; else { v = clamp(d * 2, 1, 45); wx = (dx / d) * v; wz = (dz / d) * v; } }
       const k = 1 - Math.exp(-dt * (s.air ? 3 : 8)), x0 = s.x, z0 = s.z; s.vx += (wx - s.vx) * k; s.vz += (wz - s.vz) * k;
       if (Math.hypot(s.vx, s.vz) > 0.02) {
-        const x = clamp(s.x + s.vx * dt, LIMIT.x0, LIMIT.x1), z = clamp(s.z + s.vz * dt, LIMIT.z0, LIMIT.z1), [nx, nz] = this.streets?.walk(s.x, s.z, x, z, s.foot === undefined || (s.air && s.foot < s.y - 1.2) ? s.y : Math.min(s.y, s.foot)) ?? [x, z]; /* a jump clears no wall; a fall is past those above it */
+        const x = clamp(s.x + s.vx * dt, LIMIT.x0, LIMIT.x1), z = clamp(s.z + s.vz * dt, LIMIT.z0, LIMIT.z1), [nx, nz] = this.streets?.walk(s.x, s.z, x, z, s.foot === undefined ? s.y : s.air ? Math.max(Math.min(s.y, s.foot), s.y - 0.95) : Math.min(s.y, s.foot)) ?? [x, z]; /* off the ground, whatever is lower than the feet is cleared, and nothing else */
         if (s.to && Math.hypot(nx - s.x, nz - s.z) < Math.hypot(s.vx, s.vz) * dt * 0.15) s.to = null; /* a wall, and no way along it */ s.x = nx; s.z = nz;
       }
       const went = Math.hypot(s.x - x0, s.z - z0), T = this.streets;
-      if (s.leap > 0) { if (!s.air && s.foot !== undefined) { s.air = true; s.vy = LEAP; s.leap = 0; } else s.leap -= dt; }
+      if (s.leap > 0) { if (!s.air && s.foot !== undefined) this.spring(); else s.leap -= dt; }
       if (T?.groundLoaded(s.x, s.z)) {
         if (s.foot === undefined) { s.foot = T.floor(s.x, s.z); if (!this.blend) s.y = s.foot; }
         else if (s.air) s.foot = T.floor(s.x, s.z, s.y, 0.35);
