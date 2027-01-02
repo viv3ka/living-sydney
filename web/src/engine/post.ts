@@ -42,7 +42,8 @@ class Cover {
       else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(at, false, v.elements);
       else return false;
     }
-    gl.bindVertexArray(this.vao); one ? gl.drawArrays(gl.TRIANGLES, 6, 3) : gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(null); this.r.info.update(one ? 3 : 6, gl.TRIANGLES, 1); return true;
+    // three keeps its own note of the vertex array bound: left at none, the mesh it drew last, if it is also the next, would be drawn without its index
+    const was = gl.getParameter(gl.VERTEX_ARRAY_BINDING); gl.bindVertexArray(this.vao); one ? gl.drawArrays(gl.TRIANGLES, 6, 3) : gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(was); this.r.info.update(one ? 3 : 6, gl.TRIANGLES, 1); return true;
   }
 }
 
