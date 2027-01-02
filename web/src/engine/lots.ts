@@ -12,7 +12,7 @@ export interface Lots {
   /** runs of vertices, three numbers each: lot, first, one past the last */ runs: Uint32Array;
 }
 /** tints that only hand-built landmarks carry (buildings.ts) */
-export const handBuilt = (tint: number) => tint >= 10 && tint <= 40;
+export const handBuilt = (tint: number) => tint >= 10 && tint <= 41;
 
 /** p: x, height, z in sixteenths of a metre, and a fourth; a: style, chance, height, tint; info and hit: the tile's records (tiles.ts Tile). */
 export function lotsOf(p: Int16Array, a: Uint8Array, info?: Int16Array, hit?: Int16Array): Lots {
@@ -23,7 +23,7 @@ export function lotsOf(p: Int16Array, a: Uint8Array, info?: Int16Array, hit?: In
   const box: number[] = [], whole: number[] = [], chance: number[] = [], runs: number[] = [], ofMark = new Map<number, number>(), count = a.length >> 2;
   const grow = (l: number, b: number[]) => { const o = l * 6; for (let i = 0; i < 3; i++) { box[o + i] = Math.min(box[o + i], b[i]); box[o + 3 + i] = Math.max(box[o + 3 + i], b[3 + i]); } };
   for (let i = 0; i < count; ) {
-    const s = a[i * 4], c = a[i * 4 + 1], t = a[i * 4 + 3], painted = t >= 15 && t <= 40, from = i; let x0 = 32767, y0 = 32767, z0 = 32767, x1 = -32768, y1 = -32768, z1 = -32768;
+    const s = a[i * 4], c = a[i * 4 + 1], t = a[i * 4 + 3], painted = t >= 15 && t <= 41, from = i; let x0 = 32767, y0 = 32767, z0 = 32767, x1 = -32768, y1 = -32768, z1 = -32768;
     for (; i < count && a[i * 4 + 3] === t && a[i * 4] === s && a[i * 4 + 1] === c; i++) {
       const o = i * 4, x = p[o], y = p[o + 1], z = p[o + 2]; if (painted && a[o + 2] !== a[from * 4 + 2]) break;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;

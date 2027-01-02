@@ -78,6 +78,7 @@ reads as brick close up without a groove or a raised course, and it costs no tri
 | `LONGBRICK` (26) | long thin brick, 400 by 53 mm, mixed colours, in the bond read from the Ryall building |
 | `MIXEDBRICK` (31) | new brick, ordinary size, blue-grey to brown, pale joints |
 | `SPLITBLOCK` (30) | split-faced block, 400 by 200 mm, stretcher bond, fine joints |
+| `SAWNSTONE` (41) | sawn bluestone in level courses, 914 by 305 mm (3 feet by 1), fine joints, measured on the National Gallery of Victoria. Set walls to whole feet AHD and their edges fall on courses |
 | `WASH` (21) | pale concrete by day, whatever colour you give it; the colour is its glow at night |
 | `DARK` (17) | everything else that is unlit: off-form and smooth concrete in its own colour, metal, timber, render, copings, sills |
 
