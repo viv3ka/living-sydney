@@ -12,7 +12,7 @@ import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
-import { WallIndex, outlook, sight, walk } from './walls.ts';
+import { RISER, WallIndex, outlook, sight, walk } from './walls.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
 import { toLat, toLon } from '../../../shared/geo.ts';
 import { flag } from './flags.ts';
@@ -541,12 +541,20 @@ export class City {
     return false;
   }
   private roadIn(tx: number, ty: number, x: number, z: number, y: number, out: RoadHit, reach: number) { const t = this.tiles.get(`g${tx}_${ty}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out, reach); }
-  /** What someone at (x, z) stands on: a bridge's deck if it is no more than a step above their feet, else the ground, or the water. Without
-   *  `foot` they are only arriving, and stand on the ground below a viaduct, but on a bridge where there is only water below. */
-  floor(x: number, z: number, foot?: number): number {
-    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
-    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + 1.5) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + 1.5 ? under : low;
+  /** What someone at (x, z) stands on: a building's stair or podium if it is no more than a riser above their feet, a bridge's deck if it is
+   *  no more than a step above them (or either no more than `step`), else the ground, or the water. Without `foot` they are only arriving, and
+   *  stand on the ground below a viaduct, but on a bridge where there is only water below. */
+  floor(x: number, z: number, foot?: number, step?: number): number {
+    const low = this.bare(x, z, foot, step); if (foot === undefined || !this.solid) return low; let top = low;
+    for (const t of this.near4(x, z)) { const y = this.walls.get(t)?.top(x, z, foot + (step ?? RISER)); if (y != null && y > top) top = y; } return top;
   }
+  /** The same, of the ground, the water and the bridges alone. */
+  private bare(x: number, z: number, foot?: number, step = 1.5): number {
+    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
+    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + step) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + step ? under : low;
+  }
+  /** Whether buildings are there to walk into and stand on: not while hidden, or while those of another year are shown. */
+  private get solid() { return !this.focus.on && !this.mats.structure.defines?.ERA; }
   /** Whether (x, z) is out in the sea, by the shore raster: the height grid runs on level beyond a quay. */
   private afloat(x: number, z: number): boolean { const d = this.shoreData; if (!d) return false; const [x0, z0, w, h, nw, nh] = this.shoreBox, u = Math.floor(((x - x0) / w) * nw), q = Math.floor(((z - z0) / h) * nh); return u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 2; }
   /** Where to stand to see the street at (x, z): there, or, in a building, the water or a road's own lanes, at the nearest road's side, out of its traffic, and the bearing
@@ -593,7 +601,7 @@ export class City {
   /** Where a walk from (x0, z0) bound for (x1, z1) gets to, feet at `foot`. Nothing stands in the way while buildings are hidden, or are those of another year. */
   walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number] {
     const about: WallIndex[] = []; for (const t of this.near4(x0, z0)) { const w = this.walls.get(t); if (w) about.push(w); else if (w === undefined) this.raise(t); }
-    return about.length && !this.focus.on && !this.mats.structure.defines?.ERA ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
+    return about.length && this.solid ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
   }
   /** Which way to look on arriving at (x, z), if `az` is what was wanted (walls.ts `outlook`); null while the walls about it are on their way. */
   outlook(x: number, z: number, az: number, foot: number): number | null {

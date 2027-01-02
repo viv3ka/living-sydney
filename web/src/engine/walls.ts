@@ -10,6 +10,10 @@ const CELL = 128; // sixteenths of a metre, the tiles' unit: 8 m
 export const BERTH = 0.75;
 /** How long a step is tried at once: less than BERTH, so that no step crosses a wall. */
 const STEP = 0.3;
+/** How high a ledge is stepped up onto, in metres: a stair's riser, or a tall one's. */
+export const RISER = 0.4;
+/** The steepest thing stood on, as its rise over its run: about 40 degrees. */
+const STEEP = 0.85;
 export class WallIndex {
   private x0 = 0; private z0 = 0; private w = 0; private h = 0; private start = new Int32Array(1); private list = new Int32Array(0);
   /** p: x, height, z in sixteenths of a metre from the tile's centre (cx, cz), and a fourth; i: triangles */
@@ -43,6 +47,18 @@ export class WallIndex {
       const u = ((P[b + 2] - P[c + 2]) * (lx - P[c]) + (P[c] - P[b]) * (lz - P[c + 2])) / D, v = ((P[c + 2] - P[a + 2]) * (lx - P[c]) + (P[a] - P[c]) * (lz - P[c + 2])) / D; if (u >= 0 && v >= 0 && u + v <= 1 && u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1] > y * 16) return true;
     }
     return false;
+  }
+  /** The highest thing to stand on at (x, z) that is no higher than y: a stair's tread, a landing, a podium's top, but not a slope too steep for feet; null if there is none. */
+  top(x: number, z: number, y: number): number | null {
+    const P = this.p, I = this.i, lx = (x - this.cx) * 16, lz = (z - this.cz) * 16, q = Math.floor((lx - this.x0) / CELL), r = Math.floor((lz - this.z0) / CELL); if (q < 0 || r < 0 || q >= this.w || r >= this.h) return null;
+    let best = -Infinity; for (let j = this.start[r * this.w + q]; j < this.start[r * this.w + q + 1]; j++) {
+      const k = this.list[j], a = I[k] * 4, b = I[k + 1] * 4, c = I[k + 2] * 4, D = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (!D) continue;
+      const u = ((P[b + 2] - P[c + 2]) * (lx - P[c]) + (P[c] - P[b]) * (lz - P[c + 2])) / D, v = ((P[c + 2] - P[a + 2]) * (lx - P[c]) + (P[a] - P[c]) * (lz - P[c + 2])) / D; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const at = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; if (at <= best || at > y * 16) continue;
+      // D is twice the area on the plan; the other two parts of the cross product are the slope's
+      const e = P[b] - P[a], f = P[b + 1] - P[a + 1], g = P[b + 2] - P[a + 2], l = P[c] - P[a], m = P[c + 1] - P[a + 1], n = P[c + 2] - P[a + 2]; if (Math.hypot(f * n - g * m, e * m - f * l) > Math.abs(D) * STEEP) continue; best = at;
+    }
+    return best > -Infinity ? best / 16 : null;
   }
   /** The nearest wall at height y within r metres of (x, z): how far, and the point on it; null if there is none. */
   nearest(x: number, z: number, y: number, r: number): { d: number; x: number; z: number } | null {
