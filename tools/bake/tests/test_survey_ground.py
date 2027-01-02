@@ -1,12 +1,16 @@
 """The ground corrected to a survey (survey_ground.py): right at the survey, untouched far from it, and never down a pit only the laser model saw."""
 import os, sys, tempfile, unittest
-os.environ.setdefault('CITY', 'melbourne'); sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from unittest import mock
-import survey_ground as SG
-from geo import GX0
+try:
+    import numpy as np
+    import survey_ground as SG
+    from geo import GX0
+except ImportError:
+    SG = None
 
 
+@unittest.skipIf(SG is None, "needs the bake's Python")
 class Surface(unittest.TestCase):
     def setUp(self):
         self.old = np.full((400, 400), 20., 'f4'); self.x0, self.n0 = GX0 + 2000, SG.N_END - 2000
