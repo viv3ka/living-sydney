@@ -96,7 +96,7 @@ WARM = {1: '#f2e9cc', 2: '#eed98e', 3: '#e0722d', 4: '#b9481f', 5: '#e3b944', 6:
 def _face(warm):
     """The beams' painting, 5.3 m wide: bands and zigzags drawn by their own geometry, the rest from the tracings. Three gates are painted in blue and green; Swanston Street's in
     orange, yellow and green, with a blue field for the dragons, a round medallion and a cloud for the two crossed squares, and leaves of flame for the coins."""
-    c = Canvas(SPAN, TOP - FOOT, 300, '#e9a766' if warm else GREEN, .3); img = _tracings(); dark, navy, leaf, pale = COLOURS[9], COLOURS[4], COLOURS[5], COLOURS[1]; line = WARM if warm else COLOURS
+    c = Canvas(SPAN, TOP - FOOT, 260, '#e9a766' if warm else GREEN, .3); img = _tracings(); dark, navy, leaf, pale = COLOURS[9], COLOURS[4], COLOURS[5], COLOURS[1]; line = WARM if warm else COLOURS
     O, Y, W_, G_ = '#e0722d', '#e6c04e', '#f2e9cc', '#3f7d3c'
     px = lambda pts: Polygon([((x - 1060) / 400, TOP - FOOT - y / 400) for x, y in pts]); mir = lambda q: affinity.scale(q, -1, 1, origin=(0, 0))
     def both(m, q, z): c.patch(m, q, z); c.patch(m, mir(q), z)

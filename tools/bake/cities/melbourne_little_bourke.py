@@ -57,11 +57,19 @@ def gothic(u, hw, z0, spring, rise, n=6):
 
 
 def skin(m, X, u0, u1, z0, z1, holes, d=0., back=-.9, top=None):
-    """A wall with holes, each an outline, built as strips between them so that no strip has an opening inside it."""
-    wall = Polygon(top) if top else rect(u0, z0, u1, z1); q = wall.difference(unary_union([Polygon(h) for h in holes])) if holes else wall; cuts = sorted({u0, u1, *(sum(x for x, _ in h[:-1]) / (len(h) - 1) if False else (min(x for x, _ in h) + max(x for x, _ in h)) / 2 for h in holes)})
-    for a, b in zip(cuts, cuts[1:]):
-        for g in getattr(q.intersection(rect(a, z0 - 1, b, z1 + 9)), 'geoms', [q.intersection(rect(a, z0 - 1, b, z1 + 9))]):
-            if g.geom_type == 'Polygon' and g.area > 1e-3: X.relief(m, shapely.transform(g.simplify(.0005), lambda v: v + .0006 * np.sin(v[:, ::-1] * 311)), d, back)          # stirred by half a millimetre, since relief cannot close three corners in a line
+    """A wall with holes, each an outline: plain blocks in rows round the openings, and close about each arch only the two corners its curve leaves, so that no long thin triangle
+    runs across the wall, which the bake's grid would tilt and the light would show as a crease. `top` is the wall's own outline where it is not square."""
+    bx = [(min(x for x, _ in h), max(x for x, _ in h), min(y for _, y in h), max(y for _, y in h), h) for h in holes]; zs = sorted({z0, z1, *(min(max(z, z0), z1) for b in bx for z in b[2:4])}); shape = Polygon(top) if top else None
+    def block(a, b, c, e):
+        if b - a < .004 or e - c < .004: return
+        if shape is None or shape.contains(rect(a, c, b, e).buffer(-.001)): X.box(m, a, b, c, e, back, d); return
+        q = shape.intersection(rect(a, c, b, e)); [X.relief(m, shapely.transform(g, lambda v: v + .0006 * np.sin(v[:, ::-1] * 311)), d, back) for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > 1e-3]
+    for c, e in zip(zs, zs[1:]):
+        x = u0
+        for a, b, *_ in sorted((b for b in bx if b[2] < e - .002 and b[3] > c + .002), key=lambda b: b[0]): block(x, a, c, e); x = max(x, b)
+        block(x, u1, c, e)
+    for a, b, c, e, h in bx:
+        q = rect(a, c, b, e).difference(Polygon(h)); [X.relief(m, shapely.transform(g.simplify(.0005), lambda v: v + .0006 * np.sin(v[:, ::-1] * 311)), d, back) for g in getattr(q, 'geoms', [q]) if g.geom_type == 'Polygon' and g.area > 2e-4]
 
 
 def sash(frame, glass, X, h, d, bars=(), t=.06):
@@ -122,8 +130,8 @@ def baluster(m, X, u, d, z0, z1, r=.055, n=7): h = z1 - z0; loft(m, [[X.P(u + r 
 
 # ---------------------------------------------------------------- Num Pon Soon Society, 200-202
 def num_pon_soon():
-    b, a, g0, k = NPS; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; cream, pale, shade, stone = p('#cdb488'), p('#d9c49b'), p('#b0955f'), p('#55565a'); timber, glass, lead, dark = p('#5f2a30'), p('#2c3238', GLASS), p('#8a8f93', DARK), p('#3a3431', DARK); H = 2.87
-    body(F, p('#8f6f5c', BRICK), lead, b - H, b + H, a + 1.6, a + 16.0, g0, Z(8.35)); piers = (-2.45, -.95, .93, 2.45)
+    b, a, g0, k = NPS; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; cream, pale, shade, stone = p('#cebc9c'), p('#d8c8a8'), p('#b3a07a'), p('#55565a'); timber, glass, lead, dark = p('#5f2a30'), p('#2c3238', GLASS), p('#8a8f93', DARK), p('#3a3431', DARK); H = 2.87
+    body(F, p('#8d7568', BRICK), lead, b - H, b + H, a + 1.6, a + 16.0, g0, Z(8.35)); piers = (-2.45, -.95, .93, 2.45)
     # the street floor: four piers on carved pedestals, a door, a shop window, and a porch with its own arch
     for u in piers:
         X.box(stone, u - .31, u + .31, g0 - .8, Z(.27), -1.2, .1); X.box(cream, u - .27, u + .27, Z(.27), Z(.95), -1.0, .07); sweep(pale, X, [(u - .27, -.6), (u - .27, .07), (u + .27, .07), (u + .27, -.6)], [(-.05, Z(.27)), (.05, Z(.27)), (.05, Z(.32)), (.015, Z(.38)), (-.05, Z(.38))]); sweep(pale, X, [(u - .27, -.6), (u - .27, .07), (u + .27, .07), (u + .27, -.6)], [(-.05, Z(.9)), (.02, Z(.9)), (.05, Z(.94)), (.05, Z(1.0)), (-.05, Z(1.0))])
@@ -172,8 +180,8 @@ def num_pon_soon():
 
 # ---------------------------------------------------------------- Sum Kum Lee, 112-114
 def sum_kum_lee():
-    b, a, g0, k = SKL; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; cream, pale, shade, stone = p('#cfc4a8'), p('#ddd3ba'), p('#a99d80'), p('#c9bd94'); timber, glass, lead, dark = p('#6a2628'), p('#26313b', GLASS), p('#8a8f93', DARK), p('#3b322e', DARK); H = 3.9
-    body(F, p('#8d6455', BRICK), lead, b - H, b + H, a + 1.0, a + 11.5, g0, Z(12.6)); body(F, p('#8d6455', BRICK), lead, b - H, b + H - .3, a + 11.5, a + 23.4, g0, Z(9.6)); F.block(p('#8d6455', BRICK), (b - H, b - H + 4.9, a + 14, a + 17.8), Z(8.5), Z(15.4)); C, S_ = .05, 2.38          # the middle; how far out the side windows stand
+    b, a, g0, k = SKL; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; cream, pale, shade, stone = p('#cec6b2'), p('#ddd3ba'), p('#a99d80'), p('#cbc1a6'); timber, glass, lead, dark = p('#6a2628'), p('#26313b', GLASS), p('#8a8f93', DARK), p('#3b322e', DARK); H = 3.9
+    body(F, p('#8a6c60', BRICK), lead, b - H, b + H, a + 1.0, a + 11.5, g0, Z(12.6)); body(F, p('#8a6c60', BRICK), lead, b - H, b + H - .3, a + 11.5, a + 23.4, g0, Z(9.6)); F.block(p('#8a6c60', BRICK), (b - H, b - H + 4.9, a + 14, a + 17.8), Z(8.5), Z(15.4)); C, S_ = .05, 2.38          # the middle; how far out the side windows stand
     # the walls, with their openings: a wide arch at each floor either side of a doorway, a deep balcony and a window
     low = [head(C + e * S_, .68, Z(1.15), Z(3.6), .68 * k) for e in (-1, 1)]; door = head(C, .86, Z(.75), Z(3.75), .86 * k, 15); one = [head(C + e * S_, .6, Z(6.4), Z(7.85), .5 * k) for e in (-1, 1)]; two = [head(C + e * S_, .5, Z(10.05), Z(11.35), .5 * k) for e in (-1, 1)]; cave = head(C, .5, Z(6.7), Z(8.45), .5 * k); top = head(C, .56, Z(10.1), Z(11.5), .56 * k)
     skin(stone, X, -H, H, g0 - .8, Z(4.95), low + [door]); skin(cream, X, -H, H, Z(4.95), Z(9.5), one + [cave]); skin(cream, X, -H, H, Z(9.5), Z(13.0), two + [top]); X.box(dark, -H + .1, H - .1, g0, Z(12.9), -1.0, -.88)
@@ -225,10 +233,10 @@ def sum_kum_lee():
 
 # ---------------------------------------------------------------- the Chinese Mission Church, 196
 def gospel_hall():
-    b, a, g0, k = HALL; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; wall, buff, red, blue = p('#5b4039', BRICK), p('#c6a56c', BRICK), p('#a8543b', BRICK), p('#4c4d52'); hood, coping = p('#4a4344', DARK), p('#a58f68', DARK); timber, glass, slate = p('#4f2a2c'), p('#333b41', GLASS), p('#5d6168', DARK); H, EAVE, TOP = 3.15, Z(5.95), Z(6.92)
+    b, a, g0, k = HALL; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'S'); Z = lambda g: g0 + g * k; wall, buff, red, blue = p('#5c4741', BRICK), p('#c3aa80', BRICK), p('#a0634e', BRICK), p('#4c4d52'); hood, coping = p('#4a4344', DARK), p('#a58f68', DARK); timber, glass, slate = p('#4f2a2c'), p('#333b41', GLASS), p('#5d6168', DARK); H, EAVE, TOP = 3.15, Z(5.95), Z(6.92)
     W = [gothic(c, .34, Z(s), Z(s + 1.15), .27 * k) for c, s in ((-1.85, 3.6), (0, 3.6), (1.87, 3.6), (-1.86, 1.35), (1.87, 1.35))]; door = gothic(0, .47, Z(0), Z(1.18), .42 * k); R, RY = .3, .2 * k; rose = [(x, y) for x, y in arc(0, Z(5.87), R, 0, 345, 24, R)]
     gable = [(-H, g0 - .8), (H, g0 - .8), (H, EAVE), (0, TOP), (-H, EAVE)]; skin(wall, X, -H, H, g0 - .8, TOP, W + [door, rose], 0, -.5, gable); X.box(p('#2c2625', DARK), -H + .1, H - .1, g0, EAVE, -.9, -.62); X.box(glass, -.3, .3, Z(5.87) - .3, Z(5.87) + .3, -.3, -.2); [X.box(hood, -.3, .3, Z(5.87) - .27 + .09 * i, Z(5.87) - .22 + .09 * i, -.22, -.1) for i in range(6)]
-    side = p('#7b5140', BRICK); body(F, side, slate, b - H, b + H, a + .5, a + 17.9, g0, EAVE - .1, TOP - .12)
+    side = p('#775749', BRICK); body(F, side, slate, b - H, b + H, a + .5, a + 17.9, g0, EAVE - .1, TOP - .12)
     for i in range(5): z0 = a + 2.3 + 3.1 * i; E = F.wall(b + H, z0, 'E'); q = gothic(0, .4, Z(3.55), Z(4.75), .3 * k); E.relief(glass, Polygon(q), .02, -.1); ring(red, E, q, gothic(0, .58, Z(3.55), Z(4.75), .42 * k), .04, -.1); ring(hood, E, gothic(0, .58, Z(4.7), Z(4.75), .42 * k), gothic(0, .66, Z(4.7), Z(4.75), .47 * k), .09, -.1); E.box(blue, -.55, .55, Z(3.5), Z(3.56), -.1, .09)
     def voussoirs(inner, outer, n):
         """An arch's bricks in red and buff by turns, in wedges between two outlines cut alike."""
@@ -267,7 +275,7 @@ def gospel_hall():
 
 # ---------------------------------------------------------------- the Chinese Nationalist Party, 109
 def kuo_min_tang():
-    b, a, g0, k = KMT; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'N'); Z = lambda y: g0 + y * k; blue, deep, brown, glass, blind, timber = p('#86a9c2'), p('#6f93ae'), p('#64483d'), p('#2b3136', GLASS), p('#a79f8c'), p('#9a8b74'); brick, lead = p('#8a4636', BRICK), p('#85898c', DARK); lo, hi = -2.75, 2.75
+    b, a, g0, k = KMT; F = _F; p = Paint(seen=1.2); X = F.wall(b, a, 'N'); Z = lambda y: g0 + y * k; blue, deep, brown, glass, blind, timber = p('#94afc0'), p('#7f9db0'), p('#64504a'), p('#2b3136', GLASS), p('#a79f8c'), p('#9a8b74'); brick, lead = p('#855549', BRICK), p('#85898c', DARK); lo, hi = -2.75, 2.75
     body(F, brick, lead, b - 2.75, b + 2.75, a - 16.0, a - .55, g0, Z(12.1)); P_ = (-2.3, -.9, .5, 1.9); BAY = (-1.6, -.2, 1.2); hw = .46          # the pilasters; the bays between them, and half a bay
     octa = lambda c, h, z0, z1, ch: [(c + h, z0), (c + h, z1 - ch * 1.05), (c + h - ch * .5, z1 - ch * .42), (c + h - ch, z1), (c - h + ch, z1), (c - h + ch * .5, z1 - ch * .42), (c - h, z1 - ch * 1.05), (c - h, z0)]          # an arch of straight pieces
     X.box(brick, 2.2, hi, g0 - .6, Z(12.2), -.6, -.02); X.box(brick, lo, -2.58, g0 - .6, Z(12.2), -.6, -.02)

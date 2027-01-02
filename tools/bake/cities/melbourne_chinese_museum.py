@@ -27,6 +27,7 @@ from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import stem, curl, letters
 from cities.melbourne_cohen_place import lion, blob, limb
+from cities.melbourne_little_bourke import skin
 from cities.sydney_landmarks import UP, wind_outward
 
 M_AT, T_AT, AXIS = (144.969209, -37.810737), (144.972560, -37.809996), 340.2
@@ -44,18 +45,12 @@ def pictures():
 
 
 def museum():
-    F = _M; p = Paint(seen=1.2); X = F.wall(WEST, MID, 'W'); g = GROUND; red, cream, sill, timber, glass = p('#96503f', BRICK), p('#d3bd8c', BRICK), p('#5d5c5e', DARK), p('#6d2b33'), p('#2c333a', GLASS); roof, dark = p('#83878a', DARK), p('#2b2422', DARK); H = 8.15
+    F = _M; p = Paint(seen=1.2); X = F.wall(WEST, MID, 'W'); g = GROUND; red, cream, sill, timber, glass = p('#8e5a4d', BRICK), p('#d0c09a', BRICK), p('#5d5c5e', DARK), p('#6d2b33'), p('#2c333a', GLASS); roof, dark = p('#83878a', DARK), p('#2b2422', DARK); H = 8.15
     F.block(red, (WEST + .45, 10.0, -8.75, 7.4), g - 1, TOP - .3); F.block(roof, (WEST + .45, 9.9, -8.6, 7.2), TOP - .32, TOP - .25); [F.block(red, q, TOP - .32, TOP) for q in ((WEST + .45, 10.0, -8.75, -8.5), (WEST + .45, 10.0, 7.15, 7.4), (9.75, 10.0, -8.5, 7.15))]
     street = [(-6.75, .7), (-4.68, .7), (-2.62, .7), (2.6, .7), (4.66, .7), (6.72, .7)]; upper = [-7.15 + 2.043 * i for i in range(8)]; floors = [(6.75, 8.75), (10.2, 12.05), (13.3, 14.85)]; S0, S1, RISE = 2.05, 4.72, .2
     head = lambda c, h, z0, z1, rise, n=7: [(c + h, g + z0)] + [(c + h * (1 - 2 * i / (n - 1)), g + z1 + rise * (1 - (1 - 2 * i / (n - 1)) ** 2)) for i in range(n)] + [(c - h, g + z0)]
     holes = [head(c, h, S0, S1, RISE) for c, h in street] + [head(0, 1.42, .1, 4.62, .36, 11)] + [head(c, .52, a, b, .1) for a, b in floors for c in upper] + [head(c, .7, .2, 1.1, .14) for c, _ in street]
-    cuts = [-H, -5.72, -3.65, -1.75, 0, 1.75, 3.63, 5.69, H]
-    for z0, z1 in ((-1, 1.6), (1.6, 5.9), (5.9, 9.6), (9.6, 12.9), (12.9, TOP - g)):          # the front, floor by floor and between its openings, so that no piece is cut by many
-        for a, b in zip(cuts, cuts[1:]):
-            q = rect(a, g + z0, b, g + z1)
-            for h in holes: q = q.difference(Polygon(h))
-            for x in getattr(q, 'geoms', [q]):
-                if x.geom_type == 'Polygon' and x.area > .001: X.relief(red, x.simplify(.0005), 0, -.5)
+    skin(red, X, -H, H, g - 1, TOP, holes, 0, -.5)
     X.box(dark, -H + .05, H - .05, g - .5, TOP - .4, -.62, -.46)
     def flat_arch(c, h, z, rise, t, n=11, splay=.16):
         """Cream bricks on end over an opening, splayed."""
