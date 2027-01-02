@@ -6,20 +6,21 @@
 import type * as THREE from 'three';
 import { hk, type Stream } from '../people-plan.ts';
 import { CAST } from './people.ts';
-import { LEVELS, MODELS, buffersOf, levelAt, model, thingAt, uniformsOf, type Model } from './models.ts';
+import { LEVELS, MODELS, WIDE, levelAt, model, tableOf, thingAt, together, type Model } from './models.ts';
 import { FOLK_F, FOLK_V, POSE, bodyOf } from './folk-gl.ts';
 import { centreAt, party, ready, rider, sitter, type City, type Person, type Ready, type Scene } from './mix.ts';
-import { K, Poses, type PoseKit } from './poses.ts';
+import { K, Poses, type TableKit } from './poses.ts';
 
-export type FolkKit = PoseKit & Pick<typeof import('three'), 'ShaderMaterial' | 'Vector3' | 'Group'>;
-export interface FolkDeps { T: FolkKit; U: Record<string, { value: unknown }>; vert: string; frag: string; city: City; dark: boolean; renderer: THREE.WebGLRenderer }
+export type FolkKit = TableKit & Pick<typeof import('three'), 'ShaderMaterial' | 'Vector3' | 'Group' | 'BufferGeometry' | 'BufferAttribute' | 'Mesh'>;
+export interface FolkDeps { T: FolkKit; U: Record<string, { value: unknown }>; vert: string; frag: string; city: City; dark: boolean }
 const MOST = 4096;
 /** A run of lattice places of one stream on one stretch of a link, in the map's frame */
 export interface Run { st: Stream; /** the plan's own numbers for the stream: data and densities, eight each */ data: Float32Array; dyn: Float32Array; b0: number; b1: number; n: number; /** four vertices: east, height, south, metres along */ v: Float32Array; /** a ball round it, people and all */ ball?: [number, number, number, number]; /** how the street is (street()) */ at: Street }
 export interface Street { scene: Scene; steps: boolean; noChild: boolean }
 /** Somebody sitting: where, the way they face, at a table or not, when they came and go in seconds, the lamps' light there, and what makes them who they are */
 export interface Seat { x: number; y: number; z: number; way: number; table: boolean; trade: number; lamp: number; from: number; to: number; seed: number }
-interface Part { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; uFirst: { value: number } }
+/** All of them in one mesh: what three.js asks of a BatchedMesh, whose drawing (WEBGL_multi_draw, or one by one where there is none) this borrows */
+type Crowd = THREE.Mesh & { isBatchedMesh: true; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _colorsTexture: null };
 interface Known { list: Person[]; seen: number }
 
 /** What kind of place a stream's link is, for the deal: the survey's four, blended. From what the map says of the link (a path, a
@@ -37,20 +38,19 @@ function ball(v: Float32Array): [number, number, number, number] {
 }
 export class Folk {
   readonly group: THREE.Group; on = false; drawn = 0; runs: Run[] = []; /** the seats near the eye and who is in them (engine/seats.ts), and the seconds since that was worked out */ seated: Seat[] = []; seatNow = 0; hour = 12; weekend = false;
-  private readonly cast: Model[] = []; private parts: (Part | undefined)[][] = []; readonly poses: Poses; private readonly known = new Map<number, Known>(); private readonly made = new Map<Street, { hour: number; ready: Ready }>();
+  private readonly cast: Model[] = []; private crowd: { mesh: Crowd; first: Int32Array; count: Int32Array } | null = null; readonly poses: Poses; private readonly known = new Map<number, Known>(); private readonly made = new Map<Street, { hour: number; ready: Ready }>();
   private readonly shared: Record<string, { value: unknown }>; private tick = 0; private readonly planes = new Float64Array(24);
   constructor(private readonly D: FolkDeps) {
-    this.group = new D.T.Group(); this.group.matrixAutoUpdate = false; const gl = D.renderer.getContext(); this.poses = new Poses(D.T, MOST, MODELS * LEVELS, !!gl.getExtension('EXT_color_buffer_float'));
+    this.group = new D.T.Group(); this.group.matrixAutoUpdate = false; this.poses = new Poses(D.T, MOST, MODELS * LEVELS);
     this.shared = { ...D.U, ...this.poses.uniforms, uT: { value: 0 }, uPpm: { value: 1 }, uEye: { value: new D.T.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
   }
   /** Model one more of the cast, a few hundredths of a second's work; true once all are there. */
   grow(): boolean {
-    if (this.cast.length >= MODELS) return (this.on = true); this.cast.push(model(this.cast.length)); this.parts.push([]); return false;
-  }
-  private part(c: number, l: number): Part {
-    const have = this.parts[c][l]; if (have) return have; const { T } = this.D, M = this.cast[c], g = buffersOf(T, M.levels[l]), uFirst = { value: 0 };
-    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.shared, uFirst, ...uniformsOf(T, c, M.bands[l], l === M.levels.length - 1) }, vertexShader: this.D.vert + FOLK_V, fragmentShader: this.D.frag + FOLK_F, defines: this.D.dark ? { DARK: 1 } : {}, side: K.DoubleSide }));
-    m.frustumCulled = false; m.renderOrder = 8; m.matrixAutoUpdate = false; const p: Part = { m, g, uFirst }; this.group.add(m); return (this.parts[c][l] = p);
+    if (this.cast.length < MODELS) { this.cast.push(model(this.cast.length)); return false; } if (this.crowd) return true;
+    const { T } = this.D, { g, first, count } = together(T, this.cast), tex = new T.DataTexture(tableOf(T, this.cast), WIDE, MODELS, K.RGBAFormat as THREE.PixelFormat, K.FloatType as THREE.TextureDataType); tex.needsUpdate = true;
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.shared, uModels: { value: tex } }, vertexShader: this.D.vert + FOLK_V, fragmentShader: this.D.frag + FOLK_F, defines: this.D.dark ? { DARK: 1, TOGETHER: 1 } : { TOGETHER: 1 }, side: K.DoubleSide }));
+    m.frustumCulled = false; m.renderOrder = 8; m.matrixAutoUpdate = false; const mesh = Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: new Int32Array(this.poses.room), _multiDrawCounts: new Int32Array(this.poses.room), _multiDrawCount: 0, _colorsTexture: null }) as unknown as Crowd;
+    this.group.add(mesh); this.crowd = { mesh, first, count }; return (this.on = true);
   }
   private readyAt(S: Street): Ready { let m = this.made.get(S); if (!m || Math.abs(m.hour - this.hour) > 0.1 || m.ready.s.weekend !== this.weekend) this.made.set(S, (m = { hour: this.hour, ready: ready({ ...S.scene, hour: this.hour, weekend: this.weekend }) })); return m.ready; }
   /** Who stands at place `km` of a stream, dealt the first time they are seen. */
@@ -107,7 +107,6 @@ export class Folk {
     }
     if (this.tick % 120 === 0) { for (const [k, v] of this.known) if (this.tick - v.seen > 600) this.known.delete(k); if (this.made.size > 2000) this.made.clear(); }
     this.drawn = this.poses.n; this.shared.uT.value = uPT; this.shared.uPpm.value = ppm0; (this.shared.uEye.value as THREE.Vector3).copy(e);
-    this.poses.sort(); for (let m = 0; m < this.poses.count.length; m++) { const n = this.poses.count[m], c = Math.floor(m / LEVELS), have = this.parts[c][m % LEVELS]; if (!n) { if (have) have.m.visible = false; continue; } const p = have ?? this.part(c, m % LEVELS); p.m.visible = true; p.g.instanceCount = n; p.uFirst.value = this.poses.first[m]; }
-    if (this.drawn) this.poses.render(this.D.renderer, uPT);
+    this.poses.sort(); const { mesh, first, count } = this.crowd!, of = this.poses.mesh; for (let i = 0; i < this.drawn; i++) { mesh._multiDrawStarts[i] = first[of[i]]; mesh._multiDrawCounts[i] = count[of[i]]; } mesh._multiDrawCount = this.drawn; mesh.visible = this.drawn > 0;
   }
 }

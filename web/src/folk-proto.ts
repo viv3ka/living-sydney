@@ -22,7 +22,7 @@ U.uShadowOn.value = 0; U.uCloud.value = 0; U.uHeightBox.value.set(-1e6, -1e6, 2e
 /** as post.ts finishes a picture, near enough */
 const TONE = /* glsl */ `vec3 finish(vec3 c){ c*=.86; c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.); return pow(c,vec3(1./2.2)); }`;
 const finish = (f: string) => f.replace(/void main\(\)\{/, `${TONE}\nvoid main(){`).replace(/\}\s*$/, ' gl_FragColor.rgb=finish(gl_FragColor.rgb); }');
-const ROOM = Math.max(num('n', 2600), 2600) + 64, poses = new Poses(THREE, ROOM, MODELS * LEVELS, !!r.getContext().getExtension('EXT_color_buffer_float') && !q.has('half'));
+const ROOM = Math.max(num('n', 2600), 2600) + 64, poses = new Poses(THREE, ROOM, MODELS * LEVELS, r.getContext().getExtension('EXT_color_buffer_float') && !q.has('half') ? 'whole' : 'half');
 const mine = { uT: { value: 0 }, ...poses.uniforms, uPpm: { value: 1 }, uEye: { value: new THREE.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
 interface Part { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; lines: THREE.LineSegments; c: number; l: number; uFirst: { value: number } }
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 2000), parts: Part[] = [];

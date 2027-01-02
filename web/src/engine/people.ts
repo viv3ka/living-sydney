@@ -18,7 +18,7 @@ export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribu
 /** three.js's blending constants for a multiplying pass, as numbers, since the page bundles none of them (tests/people.test.ts
  *  holds them equal to three's) */
 export const GL = { CustomBlending: 5, AddEquation: 100, ZeroFactor: 200, DstColorFactor: 208, RGBAFormat: 1023, FloatType: 1015 } as const;
-export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string; /** the city's wardrobe (shared/city.ts) */ wardrobe?: 'dark'; /** which city, for who lives in it, and what ?perf=folk needs besides (engine/folk/city.ts) */ city?: 'sydney' | 'melbourne'; folk?: { T: Partial<typeof import('three')>; renderer: THREE.WebGLRenderer } }
+export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string; /** the city's wardrobe (shared/city.ts) */ wardrobe?: 'dark'; /** which city, for who lives in it (engine/folk/mix.ts) */ city?: 'sydney' | 'melbourne' }
 let T!: Kit, U!: typeof EnvU, D!: Deps;
 /** People on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). This module is loaded only in a city whose
  *  meta.json lists `p` tiles (main.ts), and draws only the p tiles City hands it (tiles.ts): a city without them loads, draws
@@ -261,7 +261,7 @@ export class People {
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
     if (o.stations) this.useStations(o.stations);
-    if (FOLK && D.folk) void import('./folk/city.ts').then((m) => { const f = new m.Folk({ T: { ...T, ...D.folk!.T } as unknown as FolkKit, U: U as never, vert: D.COMMON_VERT, frag: D.COMMON_FRAG, city: D.city ?? 'sydney', dark: D.wardrobe === 'dark', renderer: D.folk!.renderer }); this.near.folk = f; this.near.roads = m.street; });
+    if (FOLK) void import('./folk/city.ts').then((m) => { const f = new m.Folk({ T: T as FolkKit, U: U as never, vert: D.COMMON_VERT, frag: D.COMMON_FRAG, city: D.city ?? 'sydney', dark: D.wardrobe === 'dark' }); this.near.folk = f; this.near.roads = m.street; });
   }
   /** Stations' nodes, for pulses. */
   useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }

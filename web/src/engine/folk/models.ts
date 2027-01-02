@@ -24,6 +24,20 @@ export function uniformsOf(T: Pick<typeof import('three'), 'Vector3' | 'Vector4'
   return { uBand: { value: new T.Vector3(band[0], band[1], last ? 1 : 0) }, uThing: { value: t < 0 ? 0 : THINGS[t] === 'kaffiyeh' ? -1 : THINGS[t] === 'scooter' ? 2 : 1 }, uKid: { value: k?.child ? 1 : 0 }, uBag: { value: k?.bag === 'pack' ? 2 : k?.bag ? 1 : 0 }, uRun: { value: k?.runner ? 1 : 0 }, uAged: { value: k?.stick ? 2 : k?.old ? 1 : 0 },
     uMore: { value: new T.Vector3(k?.socks ? 1 : 0, k?.shoes === 'chunky' ? 0.034 : 0.019, k ? SLEEVE[k.top] : 0) }, uPaint: { value: new T.Vector4(k?.glasses ?? 0, k?.paintTop ?? 0, k?.paintLeg ?? 0, k?.hat ? hat[k.hat] : k?.dress ? 1 : 0) } };
 }
+/** What is otherwise uniform of each model, a row each, for when all are drawn at once (folk-gl.ts TOGETHER): its seven levels' bands with
+ *  what kind of thing it is; child, old, runner, bag; what is worn to be seen; its paint. */
+export const WIDE = LEVELS + 3;
+export function tableOf(T: Pick<typeof import('three'), 'Vector3' | 'Vector4'>, models: Model[]): Float32Array {
+  const a = new Float32Array(WIDE * models.length * 4);
+  models.forEach((m, i) => { const u = uniformsOf(T, i, [0, 0], false), v = (k: string) => u[k].value, at = (c: number, x: number[]) => a.set(x, (i * WIDE + c) * 4); m.bands.forEach((b, l) => at(l, [b[0], b[1], l === m.levels.length - 1 ? 1 : 0, v('uThing')])); at(LEVELS, [v('uKid'), v('uAged'), v('uRun'), v('uBag')]); at(LEVELS + 1, [...v('uMore').toArray(), 0]); at(LEVELS + 2, v('uPaint').toArray()); });
+  return a;
+}
+/** Every level of every model in one geometry, and where each (model x LEVELS + level) lies in its index: the first byte, and how many. */
+export function together(T: Pick<typeof import('three'), 'BufferAttribute' | 'BufferGeometry'>, models: Model[]): { g: THREE.BufferGeometry; first: Int32Array; count: Int32Array } {
+  const all = models.flatMap((m) => m.levels), nv = all.reduce((s, l) => s + l.a.length / 4, 0), ni = all.reduce((s, l) => s + l.index.length, 0), a = new Float32Array(nv * 4), b = new Float32Array(nv * 3), shade = new Float32Array(nv * 2), index = new Uint32Array(ni), first = new Int32Array(all.length), count = new Int32Array(all.length); let v = 0, i = 0;
+  all.forEach((l, k) => { a.set(l.a, v * 4); b.set(l.b, v * 3); shade.set(l.shade, v * 2); first[k] = i * 4; count[k] = l.index.length; for (let j = 0; j < l.index.length; j++) index[i++] = l.index[j] + v; v += l.a.length / 4; });
+  const g = new T.BufferGeometry(), at = new T.BufferAttribute(b, 3); g.setAttribute('position', at); g.setAttribute('a', new T.BufferAttribute(a, 4)); g.setAttribute('b', at); g.setAttribute('shade', new T.BufferAttribute(shade, 2)); g.setIndex(new T.BufferAttribute(index, 1)); return { g, first, count };
+}
 /** the buffers of a level, as the shaders name them */
 export function buffersOf(T: Pick<typeof import('three'), 'BufferAttribute' | 'InstancedBufferGeometry'>, L: Level): THREE.InstancedBufferGeometry {
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(L.b, 3)); g.setAttribute('a', new T.BufferAttribute(L.a, 4)); g.setAttribute('b', new T.BufferAttribute(L.b, 3)); g.setAttribute('shade', new T.BufferAttribute(L.shade, 2)); g.setIndex(new T.BufferAttribute(L.index, 1)); g.instanceCount = 0; return g;

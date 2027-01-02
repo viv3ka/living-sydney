@@ -121,15 +121,15 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 
 **Kaffiyehs.** Viveka asked for them here and there, and most in inner Melbourne. Wound about the neck with the point on the chest, black net on white, and one in five red. Any background and any clothes that leave the neck free. The shares are a guess (`kaffiyehs` in `mix.ts`): about 4 grown people in a hundred within 7 km of the middle of Melbourne, fewer than 1 in its outer suburbs and in Sydney, and more among the young.
 
-Timed on this Mac in the middle of Sydney, old and new by turns on one page. The Mac was busy with other work, so the least of eleven turns is given:
+**What it costs.** Everybody, near and far, riders' bicycles and scarves too, is drawn in one call from one geometry (`models.ts` `together`; WEBGL_multi_draw, or one by one where a browser lacks it, which gives the same picture). Timed on this Mac in the middle of Sydney, old and new by turns on one page, the best of sixty turns and then the sixteenth best, since the Mac was busy with other work:
 
 | | Old, ms a frame | New | People and things drawn |
 |---|---|---|---|
-| In a crowded mall | 7.2 | 10.3 | 222 |
-| The same from 120 m | 6.0 | 8.4 | 184 |
-| A busy footpath | 5.2 | 7.5 | 282 |
+| In a crowded mall | 6.4, 8.2 | 7.3, 9.3 | 258 |
+| The same from 120 m | 5.4, 6.6 | 5.6, 6.8 | 191 |
+| A busy footpath | 5.6, 8.1 | 6.5, 8.8 | 285 |
 
-On a quieter Mac earlier in the day, with walkers alone, the same mall took 3.0 ms and 4.1. The processor's part rises by 0.4 to 0.8 ms, in working out who is where and in 50 to 110 small draws. That is what to cut next: the far levels of all the cast could go in one draw.
+So 0.2 to 1.1 ms more than the old figures, of which the processor's part is 0.2 to 0.3. Before, it was 2.3 to 3.1 more. Nearly all of that was one thing: poses were worked out in a pass that drew textures, and the next pass could not begin on its vertices until those were done, which held the whole frame up. Leaving out either the pass or the drawing took the whole cost away. Textures of poses repay that wait for thousands of people (see Measured), not for a few hundred, so a city works each pose out where it is drawn and the prototype's page keeps its textures.
 
 Still to do before it could be the default:
 

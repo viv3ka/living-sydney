@@ -63,12 +63,9 @@ precision highp float; precision highp int; uniform highp sampler2D uFolk;
 in vec3 position; uniform vec2 uSize; flat out vec4 vWho; flat out vec3 vGo; out float vCell;
 void main(){ ivec2 i=ivec2(gl_InstanceID%${ACROSS},gl_InstanceID/${ACROSS}), q=ivec2(i.x*4,i.y); vWho=texelFetch(uFolk,q+ivec2(1,0),0); vGo=vec3(texelFetch(uFolk,q+ivec2(2,0),0).zw,texelFetch(uFolk,q+ivec2(3,0),0).x);
   vCell=position.x*6.; gl_Position=vec4((vec2(i.x*6,i.y)+position.xy*vec2(6.,1.))/uSize*2.-1.,0.,1.); }`;
-export const POSE_F = /* glsl */ `
-precision highp float; precision highp int;
-flat in vec4 vWho; flat in vec3 vGo; in float vCell; uniform float uT; uniform vec4 uTalls; ${'' /* women's mean and spread, then men's */}
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
-${SHAPE}
-float uKid, uRun, uAid, uBag; vec2 uTall, go; vec4 who;
+/** The pose, worked out: `stance` for somebody, then `cellOf` for the parts wanted. */
+const POSE_GLSL = /* glsl */ `
+float bKid, bRun, bAid, bBag; vec2 bTall, go; vec4 who;
 ${'' /* where the middle joint of a limb of two bones is, bent toward pole */}
 vec3 joint(vec3 h, inout vec3 t, float l1, float l2, vec3 pole){
   vec3 d=t-h; float D=length(d), m=(l1+l2)*.998; if(D>m){ t=h+d*(m/D); D=m; d=t-h; } vec3 u=d/D; float x=(D*D+l1*l1-l2*l2)/(2.*D);
@@ -100,7 +97,7 @@ void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tip
     bool cane=uOld>1.5&&sd<0., act=sd>0.?who.y>.5:who.y<=.5; ${'' /* the busy hand */}
     ${'' /* what each hand is at: 0 hanging or swinging, 1 on the hip, 2 holding a telephone, 3 in a pocket, 4 folded, 5 behind, 7 on the strap of a bag */}
     float odd=fract(who.x*31.7+who.y*3.1); int hand=0;
-    if(pose==0){ if(act) hand=odd<.1?2:odd<.24?3:odd<.6&&uBag>.5&&uBag<1.5?7:0; } else if(pose==1) hand=act?1:0; else if(pose==2) hand=act?2:0; else if(pose==3) hand=3; else if(pose==5) hand=act?2:3; else if(pose==6) hand=4; else if(pose==7) hand=5; else if(pose==8) hand=1; else if(pose==9) hand=act?3:0; else if(pose==10) hand=2; else if(pose==11) hand=sd>0.?7:0;
+    if(pose==0){ if(act) hand=odd<.1?2:odd<.24?3:odd<.6&&bBag>.5&&bBag<1.5?7:0; } else if(pose==1) hand=act?1:0; else if(pose==2) hand=act?2:0; else if(pose==3) hand=3; else if(pose==5) hand=act?2:3; else if(pose==6) hand=4; else if(pose==7) hand=5; else if(pose==8) hand=1; else if(pose==9) hand=act?3:0; else if(pose==10) hand=2; else if(pose==11) hand=sd>0.?7:0;
     if(cane&&!seat) hand=8; if(held) hand=(sd>0.)!=kid?9:0; if(push) hand=10; if(sit) hand=11; if(ride||scoot) hand=12; if(lead) hand=sd<0.?13:0; if(seat) hand=tel&&act?2:pose==20?15:14;
     if(run){ th=.62*sw-.25; el=1.65+.2*sw; } else if(walk){ th=(.1+.34*(.5+.8*fract(who.z*29.1)))*sw+.06; el=.22+.22*max(-sd*cos(ph-.5),-.4)+.05; } else { th=-.04+.03*sin(life*.7+sd); el=.22; }
     vec3 d1=vec3(sin(th),-cos(th),.15*sd), d2=vec3(sin(th+el),-cos(th+el),(run?-.28:.02)*sd); T=H+normalize(d1)*L1+normalize(d2)*L2;
@@ -111,8 +108,8 @@ void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tip
     else if(hand==5){ T=trunk(vec3(-.16,.955+up,.035*sd)); pl=vec3(-.35,0.,sd); }
     else if(hand==7){ T=trunk(vec3(.145,1.15+up,.015*sd)); pl=vec3(-.15,-1.,.6*sd); }
     if(hand==9){ T=vec3(.03,.77/S,.245/S*sd); pl=vec3(-.6,-.5,.6*sd); } ${'' /* two hands, one of each, met between them */}
-    else if(hand==10){ T=uAid<1.5?vec3(.25,.885,.25*sd):vec3(.34,.975,.15*sd); pl=vec3(-.7,-.6,.5*sd); }
-    else if(hand==11){ float f=PI2*fract(uT*.85+who.x), m_=step(.01,go.y); T=uAid>2.5?vec3(.17,.735,.25*sd):vec3(-.02+m_*.17*sin(f),.615-m_*.045*(1.-cos(f)),.28*sd); pl=vec3(-1.,0.,uAid>2.5?.2*sd:.5*sd); }
+    else if(hand==10){ T=bAid<1.5?vec3(.25,.885,.25*sd):vec3(.34,.975,.15*sd); pl=vec3(-.7,-.6,.5*sd); }
+    else if(hand==11){ float f=PI2*fract(uT*.85+who.x), m_=step(.01,go.y); T=bAid>2.5?vec3(.17,.735,.25*sd):vec3(-.02+m_*.17*sin(f),.615-m_*.045*(1.-cos(f)),.28*sd); pl=vec3(-1.,0.,bAid>2.5?.2*sd:.5*sd); }
     if(hand==12){ T=scoot?vec3(.305,1.075,.2*sd):pose==16?vec3(.175,1.115,.255*sd):vec3(.45,1.02,.205*sd); pl=vec3(-.35,-1.,.55*sd); }
     else if(hand==13){ T=vec3(.2,1.11,-.225); pl=vec3(-.6,-.7,-.5); }
     else if(hand==14){ float h_=fract(who.y*17.7); T=trunk(h_<.3?(act?vec3(.19,1.13+up,-.07*sd):vec3(.16,1.09+up,-.075*sd)):vec3(.24,HIP*K+.115,(h_<.65?.03:.1)*sd)); pl=vec3(-.4,-.6,.8*sd); }
@@ -123,13 +120,14 @@ void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tip
     e=joint(H,T,L1,L2,pl); vec3 u1=normalize(e-H), u2=normalize(T-e);
     u3=hand==1?normalize(vec3(.35,-.9,-.25*sd)):hand==4?normalize(vec3(-.55,act?.25:.1,-.75*sd)):hand==7?normalize(vec3(-.1,.8,.45*sd)):hand==5?u2:hand==9?normalize(kid?u2:vec3(0.,-1.,.12*sd)):hand>=10&&hand<14?normalize(vec3(.75,-.65,0.)):hand>=14?normalize(vec3(1.,-.25,-.45*sd)):normalize(u2+vec3(walk&&hand==0?-.25*sw:0.,hand==2?-.1:-.35,0.));
 }
-void main(){
-  who=vWho; go=vGo.xy; int b=int(vGo.z+.5); uKid=float(b%2); uOld=float(b/2%3); uRun=float(b/6%2); uAid=float(b/12%5); uBag=float(b/60%3); uTall=b/180>0?uTalls.zw:uTalls.xy;
-  pose=int(who.w+.5)%32; kid=uKid>.5; K=kid?.84:1.; KA=K; up=HIP*(K-1.); run=pose==4; sit=pose==12; held=pose==13; push=pose==14; ride=pose==15||pose==16; scoot=pose==17; lead=pose==18; seat=pose==19||pose==20; walk=pose==0||run||held||push||lead; tel=pose==2||pose==5||pose==10||(pose==0&&fract(who.x*31.7+who.y*3.1)<.1)||(seat&&fract(who.y*31.3)<(pose==19?.4:.18));
+${'' /* somebody at this moment: who they are and what they do, how far and how fast they go, and their body (bodyOf) */}
+void stance(vec4 who_, vec2 go_, float body){
+  who=who_; go=go_; int b=int(body+.5); bKid=float(b%2); uOld=float(b/2%3); bRun=float(b/6%2); bAid=float(b/12%5); bBag=float(b/60%3); bTall=b/180>0?uTalls.zw:uTalls.xy;
+  pose=int(who.w+.5)%32; kid=bKid>.5; K=kid?.84:1.; KA=K; up=HIP*(K-1.); run=pose==4; sit=pose==12; held=pose==13; push=pose==14; ride=pose==15||pose==16; scoot=pose==17; lead=pose==18; seat=pose==19||pose==20; walk=pose==0||run||held||push||lead; tel=pose==2||pose==5||pose==10||(pose==0&&fract(who.x*31.7+who.y*3.1)<.1)||(seat&&fract(who.y*31.3)<(pose==19?.4:.18));
   ${'' /* their height: three even chances added make a bell curve, near enough, cut off at three deviations; 1.668 m is the model's, to
         the crown, and shoes add two centimetres */}
-  float bell=(fract(who.x*57.31+who.y*13.7)+fract(who.y*91.7+who.z*3.3)+fract(who.z*43.9+who.x*7.1)-1.5)*2.; S=kid?(held?.58+.13*who.y:.72+.14*who.y):(uTall.x+.02+uTall.y*bell)/1.668;
-  float Lc=(push&&uAid<1.5?.84:run?2.3:kid?1.04:uOld>.5?1.02:1.36);
+  float bell=(fract(who.x*57.31+who.y*13.7)+fract(who.y*91.7+who.z*3.3)+fract(who.z*43.9+who.x*7.1)-1.5)*2.; S=kid?(held?.58+.13*who.y:.72+.14*who.y):(bTall.x+.02+bTall.y*bell)/1.668;
+  float Lc=(push&&bAid<1.5?.84:run?2.3:kid?1.04:uOld>.5?1.02:1.36);
   u0=fract((go.x+go.y*uT)/(Lc*S)+who.x*7.); c1=cos(PI2*u0); s1=sin(PI2*u0); life=uT+who.x*40.;
   st=run?.34:.58; g=st*Lc*.5; spread=run?.03:uOld>.5?.075:.05;
   P.look=.22*sin(life*.31)*smoothstep(.2,.9,sin(life*.23+who.z*9.)); P.cock=0.;
@@ -138,7 +136,7 @@ void main(){
     float roam=run?1.:.55+1.*fract(who.y*17.3); ${'' /* some roll along on their hips and some hardly */}
     spread*=.5+1.1*fract(who.x*23.9); P.move=vec3(run?.05:.02,bob*K*(run?1.:.75+.5*fract(who.z*19.7)),(run?.012:.026)*s1*roam); P.yawP=.13*c1*roam; P.yawS=(run?-.2:-.15)*cos(PI2*(u0-.04)); P.rollP=(run?.05:.075)*s1*roam; P.rollS=-.035*s1*roam;
     P.lean=run?.17:.03+.03*fract(who.z*23.3); P.nod=.025*cos(2.*PI2*(u0-.14))+(run?.08:0.);
-    if(push){ P.lean+=uAid<1.5?.11:.04; P.yawS*=.25; P.look*=.6; }
+    if(push){ P.lean+=bAid<1.5?.11:.04; P.yawS*=.25; P.look*=.6; }
   } else if(ride||scoot){
     SUP=FRE=vec4(0.); s1=1.; c1=0.; float upr=pose==16?1.:0.; CR=crank(go.x+go.y*uT,S,who.xyz);
     if(scoot){ P.move=vec3(-.05,.115,0.); P.lean=.06; P.yawP=P.yawS=.18; P.rollP=P.rollS=0.; P.nod=0.; }
@@ -146,7 +144,7 @@ void main(){
   } else if(seat){
     SUP=FRE=vec4(0.); s1=1.; c1=0.; P.move=vec3(0.,.555/S-HIP*K,0.); P.yawP=P.rollP=P.rollS=0.; P.yawS=.12*sin(life*.13); P.nod=tel?.34:.03; P.lean=pose==19?(tel?.16:-.1)+.03*sin(life*.19):.13+.06*sin(life*.17); if(!tel) P.look*=1.8;
   } else if(sit){
-    SUP=FRE=vec4(0.); float go_=step(.01,go.y)*step(uAid,2.5); P.move=vec3(-.04,-.345,0.); P.yawP=P.yawS=P.rollP=P.rollS=P.nod=0.; P.lean=-.05+go_*(.1+.07*sin(PI2*fract(uT*.85+who.x))); s1=1.; c1=0.;
+    SUP=FRE=vec4(0.); float go_=step(.01,go.y)*step(bAid,2.5); P.move=vec3(-.04,-.345,0.); P.yawP=P.yawS=P.rollP=P.rollS=P.nod=0.; P.lean=-.05+go_*(.1+.07*sin(PI2*fract(uT*.85+who.x))); s1=1.; c1=0.;
   } else {
     ${'' /* Standing. Each stance says where the two feet are, how far the pelvis has gone over the carrying foot, how far that hip
           is pushed up, how the shoulders answer, and whether the trunk leans ahead or back to keep the weight over the feet. Now and
@@ -166,7 +164,9 @@ void main(){
     if(P.nod>.1) P.look*=.2;
   }
   if(uOld>.5){ P.lean+=.055; P.move.y-=.012; P.move.x-=.012; }
-  int cell=int(vCell);
+}
+${'' /* one cell of six of their pose: the trunk, the head, two legs, two arms */}
+void cellOf(int cell, out vec4 o0, out vec4 o1, out vec4 o2, out vec4 o3){
   if(cell==0){
     ${'' /* whether each hand has a telephone in it */}
     o0=vec4(P.move,S); o1=vec4(P.yawP,P.yawS,P.rollP,P.rollS); vec3 H,e,T,u3,tipS; if(uOld>1.5) arm(-1.,H,e,T,u3,tipS); o2=vec4(tipS,P.lean); o3=vec4(tel?(who.y>.5?1.:-1.):0.,walk?1.:0.,0.,0.);
@@ -176,23 +176,64 @@ void main(){
     x=roll(yaw(tip(x,-P.nod),P.look+P.yawS*.25),P.cock+P.rollS*.3); y=roll(yaw(tip(y,-P.nod),P.look+P.yawS*.25),P.cock+P.rollS*.3); o1=vec4(x,.02*s1*(walk?1.:0.)); o2=vec4(y,0.); o3=vec4(0.);
   } else if(cell<4){ vec3 H,k,T; float r,yw; leg(cell==2?1.:-1.,H,k,T,r,yw); o0=vec4(H,r); o1=vec4(k,yw); o2=vec4(T,0.); o3=vec4(0.); }
   else { vec3 H,e,T,u3,tipS; arm(cell==4?1.:-1.,H,e,T,u3,tipS); o0=vec4(H,0.); o1=vec4(e,0.); o2=vec4(T,0.); o3=vec4(u3,0.); }
-}`;
+}
+`;
+export const POSE_F = /* glsl */ `
+precision highp float; precision highp int;
+flat in vec4 vWho; flat in vec3 vGo; in float vCell; uniform float uT; uniform vec4 uTalls; ${'' /* women's mean and spread, then men's */}
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+${SHAPE}
+${POSE_GLSL}
+void main(){ stance(vWho,vGo.xy,vGo.z); cellOf(int(vCell),o0,o1,o2,o3); }`;
 
 export const FOLK_V = /* glsl */ `
 attribute vec4 a; attribute vec3 b; attribute vec2 shade;
-uniform float uFirst; uniform highp sampler2D uFolk; varying vec2 vFL; ${'' /* this mesh's first in the table of people; how far faded in somebody is, and the light of their street's lamps */}
-uniform float uPpm, uKid, uAged, uThing, uT; uniform vec3 uBand, uEye; uniform highp sampler2D uPose0, uPose1, uPose2, uPose3;
+${'' /* TOGETHER (folk/city.ts): every model and level in one geometry and everybody in one call, each a draw of its own whose number is
+      their place in the table; what is otherwise uniform of a model is looked up (models.ts `tableOf`), and the pose is worked out here and
+      not in a texture. With few people that is much the quicker: a pass that draws textures the next one's vertices read holds the whole
+      frame up (3 ms of it), which only thousands of people repay. */}
+#ifdef TOGETHER
+#ifndef GL_ANGLE_multi_draw
+#define gl_DrawID _gl_DrawID
+uniform int _gl_DrawID;
+#endif
+uniform highp sampler2D uModels; uniform vec4 uTalls; varying float vModel; float uKid, uAged, uThing; vec3 uBand;
+#else
+uniform float uFirst, uKid, uAged, uThing; uniform vec3 uBand; uniform highp sampler2D uPose0, uPose1, uPose2, uPose3;
+#endif
+uniform highp sampler2D uFolk; varying vec2 vFL; ${'' /* this mesh's first in the table of people; how far faded in somebody is, and the light of their street's lamps */}
+uniform float uPpm, uT; uniform vec3 uEye;
 varying vec3 vW, vR, vM, vH;
 ${SHAPE}
+#ifdef TOGETHER
+${POSE_GLSL}
+#define CELL(n,a,b,c,d) vec4 a,b,c,d; cellOf(n,a,b,c,d);
+#else
+ivec2 C0;
+#define CELL(n,a,b,c,d) vec4 a=texelFetch(uPose0,C0+ivec2(n,0),0), b=texelFetch(uPose1,C0+ivec2(n,0),0), c=texelFetch(uPose2,C0+ivec2(n,0),0), d=texelFetch(uPose3,C0+ivec2(n,0),0);
+#endif
 void main(){
-  int id=int(uFirst+.5)+gl_InstanceID; ivec2 mine=ivec2(id%${ACROSS},id/${ACROSS}), c0=ivec2(mine.x*6,mine.y); mine.x*=4; vec4 at=texelFetch(uFolk,mine,0), who=texelFetch(uFolk,mine+ivec2(1,0),0); vec4 go=texelFetch(uFolk,mine+ivec2(2,0),0); vFL=vec2(fract(go.x)/.98,floor(go.x)/63.);
+#ifdef TOGETHER
+  int id=gl_DrawID;
+#else
+  int id=int(uFirst+.5)+gl_InstanceID;
+#endif
+  ivec2 mine=ivec2(id%${ACROSS},id/${ACROSS}), c0=ivec2(mine.x*6,mine.y); mine.x*=4; vec4 more=texelFetch(uFolk,mine+ivec2(3,0),0); vec4 at=texelFetch(uFolk,mine,0), who=texelFetch(uFolk,mine+ivec2(1,0),0); vec4 go=texelFetch(uFolk,mine+ivec2(2,0),0); vFL=vec2(fract(go.x)/.98,floor(go.x)/63.);
+#ifdef TOGETHER
+  int mo=int(more.y+.5); vModel=more.y; vec4 mb=texelFetch(uModels,ivec2(int(more.z+.5),mo),0), mk=texelFetch(uModels,ivec2(7,mo),0); uBand=mb.xyz; uThing=mb.w; uKid=mk.x; uAged=mk.y;
+#else
+  C0=c0;
+#endif
   vec3 wp=vec3(at.x,0.,at.y); float ppm=uPpm/max(distance(uEye,wp+vec3(0.,1.,0.)),.1);
   ${'' /* how far along its slide each vertex is: all within this level's band, some sooner than others, so the mesh melts and does not lurch */}
   float w=uBand.z>.5?0.:clamp((uBand.x-ppm)/(uBand.x-uBand.y),0.,1.); w=smoothstep(0.,1.,clamp(w*1.6-.6*fract(a.x*71.3+a.y*37.7+a.z*19.1),0.,1.));
   vec3 p=mix(a.xyz,b,w), R=p; int mat=int(a.w/8.+.01), ch=int(a.w+.5)-mat*8; float sd=ch==2||ch==4?1.:-1.;
 
-  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uThing<-.5?float(int(texelFetch(uFolk,mine+ivec2(3,0),0).x+.5)/2%3):uAged; ${'' /* what is worn goes with its wearer's back */} int face=int(who.w+.5)/32;
-  vec4 t0=texelFetch(uPose0,c0,0), t1=texelFetch(uPose1,c0,0), t2=texelFetch(uPose2,c0,0); float S=t0.w; P.move=t0.xyz; P.yawP=t1.x; P.yawS=t1.y; P.rollP=t1.z; P.rollS=t1.w; P.lean=t2.w;
+  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uThing<-.5?float(int(more.x+.5)/2%3):uAged; ${'' /* what is worn goes with its wearer's back */} int face=int(who.w+.5)/32;
+#ifdef TOGETHER
+  stance(who,go.zw,more.x);
+#endif
+  CELL(0,t0,t1,t2,t3) float S=t0.w; P.move=t0.xyz; P.yawP=t1.x; P.yawS=t1.y; P.rollP=t1.z; P.rollS=t1.w; P.lean=t2.w;
   ${'' /* --- a child's shorter legs and arms, in the rest pose --- */}
   if(ch==2||ch==3) p.y*=mix(1.,K,smoothstep(.0,.12,p.y)); else { if(ch>3&&ch<6) p.y=SHO+(p.y-SHO)*KA; if(kid&&ch==6) p.y=p.y>.9?p.y+HIP*(K-1.):p.y*K; else p.y+=HIP*(K-1.); }
   float up=HIP*(K-1.);
@@ -205,7 +246,7 @@ void main(){
   }
   else if(ch==0) q=trunk(p);
   else if(ch==1){
-    ivec2 c=c0+ivec2(1,0); vec4 n=texelFetch(uPose0,c,0), x=texelFetch(uPose1,c,0), y=texelFetch(uPose2,c,0);
+    CELL(1,n,x,y,z_)
     vec3 l=p-vec3(0.,1.375+up,0.); float hs=kid?1.24:1.02*pow(S,-.6); l*=hs; if(mat==2){ float lo=smoothstep(.06,-.2,l.y); l.x-=lo*n.w; l.z-=lo*x.w; }
     ${'' /* faces differ in how broad the jaw is, and the whole head a little; hair, hat and spectacles go with it */}
     float jw=float((face/32)%8)/7.-.5; l.z*=1.+.05*jw+.17*jw*smoothstep(.16,.03,l.y/hs)*smoothstep(-.03,.03,l.y);
@@ -214,9 +255,9 @@ void main(){
   else if(ch==2||ch==3||ch==6){
     vec3 acc=vec3(0.); float side6=smoothstep(-.11,.11,p.z);
     for(int i=0;i<2;i++){
-      float s=ch==6?(i==0?1.:-1.):sd; ivec2 c=c0+ivec2(s>0.?2:3,0); vec4 h=texelFetch(uPose0,c,0), kn=texelFetch(uPose1,c,0); vec3 H0=vec3(0.,HIP*K,.079*s), H=h.xyz, k=kn.xyz, T=texelFetch(uPose2,c,0).xyz, ut=normalize(k-H), us=normalize(T-k); float r=h.w, yw=kn.w;
+      float s=ch==6?(i==0?1.:-1.):sd; CELL((s>0.?2:3),h,kn,an,z_) vec3 H0=vec3(0.,HIP*K,.079*s), H=h.xyz, k=kn.xyz, T=an.xyz, ut=normalize(k-H), us=normalize(T-k); float r=h.w, yw=kn.w;
       if(ch==6){ ${'' /* a skirt is carried by the thigh on each side, and hangs */}
-        vec3 l=p-H0; float d=smoothstep(.02,-.3,l.y); vec3 uu=normalize(mix(ut,normalize(mix(T-H,k-H,.35)),smoothstep(-.2,-.5,l.y))); uu=normalize(uu*(texelFetch(uPose3,c0,0).y>.5?vec3(.8,1.,1.):vec3(.85,1.,.8))); vec3 m=H+hang(l,uu); acc+=mix(trunk(p),m,d)*(i==0?side6:1.-side6); continue; }
+        vec3 l=p-H0; float d=smoothstep(.02,-.3,l.y); vec3 uu=normalize(mix(ut,normalize(mix(T-H,k-H,.35)),smoothstep(-.2,-.5,l.y))); uu=normalize(uu*(t3.y>.5?vec3(.8,1.,1.):vec3(.85,1.,.8))); vec3 m=H+hang(l,uu); acc+=mix(trunk(p),m,d)*(i==0?side6:1.-side6); continue; }
       vec3 thigh=H+hang(p-H0,ut), shin=k+hang(p-vec3(0.,KNEE*K,.079*s),us), ft=T+yaw(tip(p-vec3(0.,ANK*K,.079*s),r),-yw);
       float wk=smoothstep(.055,-.055,p.y-KNEE*K), wf=smoothstep(.14,.085,p.y/K), wh=smoothstep(.0,.07,p.y-HIP*K+.03);
       q=mix(mix(mix(thigh,shin,wk),ft,wf),trunk(p),wh); break;
@@ -225,7 +266,7 @@ void main(){
   }
   else if(ch==7) q=p;
   else {
-    ivec2 c=c0+ivec2(sd>0.?4:5,0); vec3 S0=vec3(0.,SHO+up,.15*sd), H=texelFetch(uPose0,c,0).xyz, e=texelFetch(uPose1,c,0).xyz, T=texelFetch(uPose2,c,0).xyz, u3=texelFetch(uPose3,c,0).xyz, tipS=t2.xyz, u1=normalize(e-H), u2=normalize(T-e);
+    CELL((sd>0.?4:5),aH,aE,aT,aU) vec3 S0=vec3(0.,SHO+up,.15*sd), H=aH.xyz, e=aE.xyz, T=aT.xyz, u3=aU.xyz, tipS=t2.xyz, u1=normalize(e-H), u2=normalize(T-e);
     vec3 pa=H+hang(p-S0,u1), pf=e+hang(p-vec3(0.,ELB-SHO,0.)*KA-S0,u2), lo=p-vec3(0.,WRI-SHO,0.)*KA-S0; 
     vec3 pw=T+hang(lo,u3);
     q=mix(mix(pa,pf,smoothstep(.05,-.05,p.y-up-(SHO+(ELB-SHO)*KA))),pw,smoothstep(.02,-.03,lo.y));
@@ -233,13 +274,18 @@ void main(){
     else ${'' /* the shoulder belongs to the trunk near the neck and to the arm past its corner, and changes smoothly between */}
     q=mix(trunk(p),q,smoothstep(.08,.19,abs(p.z)+1.25*max(1.245-(p.y-up),0.)));
   }
-  if(uThing<.5&&mat==8&&texelFetch(uPose3,c0,0).x*sd<.5) q=trunk(vec3(0.,1.1+up,0.)); ${'' /* no telephone */}
+  if(uThing<.5&&mat==8&&t3.x*sd<.5) q=trunk(vec3(0.,1.1+up,0.)); ${'' /* no telephone */}
   q*=S; q.y+=q.x*go.y; q=yaw(q,at.z); ${'' /* whoever is on wheels tilts with the hill */} vec3 W=wp+vec3(q.x,q.y+at.w,-q.z);
   vR=R; vM=vec3(float(mat)+float(ch)*.1+.05,mix(shade.x,shade.y,w),float(face)); vH=who.xyz; vW=W; gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);
 }`;
 
 export const FOLK_F = /* glsl */ `
-varying vec3 vW, vR, vM, vH; uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uThing, uT, uKid, uWire, uMute, uRun;
+varying vec3 vW, vR, vM, vH; uniform float uT, uWire, uMute;
+#ifdef TOGETHER
+uniform highp sampler2D uModels; varying float vModel; vec4 uPaint; vec3 uMore; float uBag, uThing, uKid, uRun;
+#else
+uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uThing, uKid, uRun;
+#endif
 varying vec2 vFL;
 ${'' /* uPaint: glasses, top, legs, and whether top and skirt are one dress */}
 #ifdef DARK
@@ -260,6 +306,9 @@ float w_(float y){ return .034+.03*smoothstep(1.32,1.05,y); } ${'' /* how wide a
 vec3 dark(vec3 c){ return dot(c,vec3(.33))<.03?c*1.9+.012:c*vec3(.5,.49,.56); } ${'' /* a colour's darker partner (a lighter one for near black) */}
 void main(){
   if(vFL.x<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
+#ifdef TOGETHER
+  { int mo=int(vModel+.5); vec4 k=texelFetch(uModels,ivec2(7,mo),0); uKid=k.x; uRun=k.z; uBag=k.w; uThing=texelFetch(uModels,ivec2(0,mo),0).w; uMore=texelFetch(uModels,ivec2(8,mo),0).xyz; uPaint=texelFetch(uModels,ivec2(9,mo),0); }
+#endif
   float h1=vH.x, h2=vH.y, h3=vH.z; int m=int(vM.x); float chn=floor(fract(vM.x)*10.); vec3 r=vR, sk=tone(h3), al; int fit=int(fract(h1*7.3)*12.)*4; vec3 top=WEAR_C[fit], bot=WEAR_C[fit+1], acc=WEAR_C[fit+2], sho=WEAR_C[fit+3]; top=calm(top); bot=calm(bot); acc=calm(acc); sho=calm(sho); int face=int(vM.z+.5), age=(face/1024)%4; float fold=float((face/8)%4)/3.; bool pale=(face/4096)%2==1, pass=face>=8192; vec3 hr=calm(HAIR_C[face%8]*(.85+.3*fract(h2*9.1)));
   vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(N,cameraPosition-vW)<0.) N=-N; float az=abs(r.z);
   if(m==0||m==1) al=sk;
