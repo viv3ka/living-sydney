@@ -505,6 +505,8 @@ export class City {
       for (const k of far ? ['l'] : ['b', 'm']) { const t = this.tiles.get(`${k}${tx}_${ty}`); if (t?.state === 2) for (const o of t.objs) if (o.visible) out.push(o as THREE.Mesh); }
     return out;
   }
+  /** the planned buildings, while a year ahead is shown (ahead.ts) */ plans: THREE.Mesh[] = [];
+  planMask(): MaskList { return this.plans.filter((o) => o.visible).map((o) => [o, this.bldSel] as MaskList[number]); }
   private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
   /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
   buildingMask(box: readonly number[]): MaskList { if (this.staged?.(box)) return []; return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }

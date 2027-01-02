@@ -6,6 +6,7 @@
  * `era`, four bytes: the year, since 1787; the kind (tools/years/bake_years.py); and for a landmark's stages the year they went,
  * 0 for never, and which landmark. Kinds: 0 not known, 1 estimated, 2 dated, 3 a landmark that has stages of its own (its first
  * byte says which), 4 one of those stages, 5 one that is there at once, as new paint is. A vertex with no such bytes reads as 0: not known, always there.
+ * For kinds 0 to 2 the third byte is the year a plan takes the building away, 0 for none, and a last byte of 1 marks the plan itself (ahead.ts).
  */
 import * as THREE from 'three';
 export const ERA_BASE = 1787, ERA_OFF = 9999, ERA_SITES = 4, ERA_SPANS = 12;
@@ -34,6 +35,7 @@ export const ERA_VERT = /* glsl */ `
   if(er.y>3.5){ float y=uSiteYear[int(er.w)]; up=y<0.?0.:er.y>4.5?step(er.x-.5,y):smoothstep(er.x-1.,er.x,y); if(er.z>.5&&y>=er.z-.5) up=0.; }
   else if(er.y>2.5) up=uSiteYear[int(er.x)]<0.?1.:0.;
   else if(er.y>.5) up=smoothstep(er.x-1.,er.x,uYear);
+  if(er.y<2.5){ if(er.z>.5&&uYear<9000.) up*=1.-smoothstep(er.z-1.,er.z,uYear); if(er.w>.5) vPale=-1.; }
   p.y-=max(vH,0.)*(1.-up)/2047.9375;
 #endif
 `;
