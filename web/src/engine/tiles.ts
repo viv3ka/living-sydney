@@ -12,6 +12,7 @@ import { POOL_TILES, withoutStands } from './pools.ts';
 import { decodeHeight, settle, type Sections } from './codec.ts';
 import { cityStart, square, squaresUnder, type Heights } from './heights.ts';
 import type { ReadyShapes } from './shapes.ts';
+import { WallIndex, outlook, sight, walk } from './walls.ts';
 import { DECK_GRID, DeckIndex } from './decks.ts';
 import { toLat, toLon } from '../../../shared/geo.ts';
 import { flag } from './flags.ts';
@@ -102,6 +103,7 @@ function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: num
   return g;
 }
 
+/** the material of a service road's ribbon (lanes.ts ROAD_MATS) */ const SERVICE = 29;
 /** Streams and level-of-details the baked city. */
 export class City {
   group = new THREE.Group();
@@ -537,6 +539,75 @@ export class City {
     return false;
   }
   private roadIn(tx: number, ty: number, x: number, z: number, y: number, out: RoadHit, reach: number) { const t = this.tiles.get(`g${tx}_${ty}`); return !!t && t.state === 2 && !!t.road && t.road.at(x, z, y, out, reach); }
+  /** What someone at (x, z) stands on: a bridge's deck if it is no more than a step above their feet, else the ground, or the water. Without
+   *  `foot` they are only arriving, and stand on the ground below a viaduct, but on a bridge where there is only water below. */
+  floor(x: number, z: number, foot?: number): number {
+    const low = Math.max(this.height(x, z), U.uLevel.value), top = this.deck(x, z); if (top == null || top < low) return low;
+    if (foot === undefined) return this.afloat(x, z) || top - low < 3 ? top : low; if (top < foot + 1.5) return top; const under = this.deck(x, z, true); return under != null && under > low && under < foot + 1.5 ? under : low;
+  }
+  /** Whether (x, z) is out in the sea, by the shore raster: the height grid runs on level beyond a quay. */
+  private afloat(x: number, z: number): boolean { const d = this.shoreData; if (!d) return false; const [x0, z0, w, h, nw, nh] = this.shoreBox, u = Math.floor(((x - x0) / w) * nw), q = Math.floor(((z - z0) / h) * nh); return u >= 0 && q >= 0 && u < nw && q < nh && d[q * nw + u] > 2; }
+  /** Where to stand to see the street at (x, z): there, or, in a building, the water or a road's own lanes, at the nearest road's side, out of its traffic, and the bearing
+   *  the road runs (or its opposite). */
+  standAt(x: number, z: number): { x: number; z: number; along?: number } {
+    let inside = this.afloat(x, z) && !this.deck(x, z); const out = { d: 0, gx: 0, gz: 0, w: 0, lanes: 0, oneway: false, mat: 0, y: 0 } as RoadHit, road = (px: number, pz: number) => this.road(px, pz, this.floor(px, pz), out, 4);
+    if (!inside) { inside = road(x, z) && !!out.w && out.w < 40 || this.indoors(x, z); } if (!inside) return { x, z };
+    let lane: { x: number; z: number; along: number } | null = null, until = 240; // a back lane will do only if there is no street a little further on
+    for (let r = 0; r < until; r += 3) for (let k = 0, n = Math.ceil(r * 2) || 1; k < n; k++) {
+      const px = x + Math.sin((k / n) * 2 * Math.PI) * r, pz = z - Math.cos((k / n) * 2 * Math.PI) * r; if (!road(px, pz) || !out.w || (lane && out.mat === SERVICE)) continue;
+      const side = (out.d < 0 ? -1 : 1) * (out.w / 2 + 0.6) - out.d, at = { x: px + out.gx * side, z: pz + out.gz * side, along: (Math.atan2(out.gz, out.gx) * 180) / Math.PI }; if (this.indoors(at.x, at.z)) continue; if (out.mat !== SERVICE) return at; lane = at; until = Math.min(until, r + 45);
+    }
+    return lane ?? { x, z };
+  }
+  /** The building, by its box, that a point is in, the smallest if several: for a point on a wall, seen from so near that a ray would
+   *  start inside the box. A hand-built model goes by the boxes that hold its surface, as in `pick`. */
+  boxAt(x: number, y: number, z: number, m = 0): Omit<NonNullable<ReturnType<City['pick']>>, 'point'> | null {
+    let best = null, least = Infinity; for (const t of this.tiles.values()) {
+      if (!t.info || t.state !== 2 || this.frame - t.used > 5 || Math.abs(t.cx - x) > 900 || Math.abs(t.cz - z) > 900) continue; const I = t.info, H = t.hit, shaped = new Set<number>(); if (H) for (let k = 0; k < H.length; k += 7) shaped.add(H[k]);
+      const at = (B: Int16Array, o: number, r: number) => {   // B from o: a box; r: the record it is of
+        const x0 = t.cx + B[o] / 4, z1 = t.cz - B[o + 1] / 4, x1 = t.cx + B[o + 2] / 4, z0 = t.cz - B[o + 3] / 4, area = (x1 - x0) * (z1 - z0);
+        if (area >= least || x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m || y < B[o + 4] / 4 - 1 || y > B[o + 5] / 4 + 1 || this.isUp?.(t.key, r) === false || this.focus.hides(t, r)) return;
+        const k = r * 7, box: [number, number, number, number] = [t.cx + I[k] / 4, t.cz - I[k + 3] / 4, t.cx + I[k + 2] / 4, t.cz - I[k + 1] / 4]; least = area; best = { id: `${t.key}:${r}`, name: t.names?.[I[k + 6]] ?? '', x: (box[0] + box[2]) / 2, z: (box[1] + box[3]) / 2, base: I[k + 4] / 4, top: I[k + 5] / 4, box };
+      };
+      for (let k = 0; k < I.length; k += 7) if (!shaped.has(k / 7)) at(I, k, k / 7); if (H) for (let k = 0; k < H.length; k += 7) at(H, k + 1, H[k]);
+    }
+    return best;
+  }
+  /** Whether a point in the picture is on a building: null if the walls there are not in, which are kept only for the tiles about someone in the street. */
+  onBuilding(x: number, y: number, z: number, r: number): boolean | null { let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.on(x, y, z, r)) return true; } return known ? false : null; }
+  /** The tree that a point in the picture is on, its crown or its trunk. */
+  treeAt(x: number, y: number, z: number): TreeHit | null {
+    let best: TreeHit | null = null, least = 1; for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
+      if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 520 || Math.abs(t.cz - z) > 520) continue; const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
+      for (let i = 0; i < n; i++) {
+        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const h = P[i * 4 + 3] / 10, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
+        const cw = T.c ? T.c[i] / 2 : 0, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: 0 }; }
+      }
+    }
+    return best;
+  }
+  /** the walls of the tiles about someone in the street (walls.ts), by tile; null while on their way. A tile's triangles are gone from the page once the card has them, so the tile is read again. */
+  private walls = new Map<string, WallIndex | null>();
+  /** Where a walk from (x0, z0) bound for (x1, z1) gets to, feet at `foot`. Nothing stands in the way while buildings are hidden, or are those of another year. */
+  walk(x0: number, z0: number, x1: number, z1: number, foot: number): [number, number] {
+    const about: WallIndex[] = []; for (const t of this.near4(x0, z0)) { const w = this.walls.get(t); if (w) about.push(w); else if (w === undefined) this.raise(t); }
+    return about.length && !this.focus.on && !this.mats.structure.defines?.ERA ? walk(about, x0, z0, x1, z1, foot + 1) : [x1, z1];
+  }
+  /** Which way to look on arriving at (x, z), if `az` is what was wanted (walls.ts `outlook`); null while the walls about it are on their way. */
+  outlook(x: number, z: number, az: number, foot: number): number | null {
+    const about: WallIndex[] = []; let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w) about.push(w); else { all = false; if (w === undefined) this.raise(t); } } return all ? outlook((b) => sight(about, x, z, b, foot + 1), az) : null;
+  }
+  /** Under a building's roof, or, before the walls there are in (`wallsAbout`), within its box. */
+  private indoors(x: number, z: number): boolean { const y = this.floor(x, z) + 2; let known = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (!w) known = false; else if (w.covered(x, z, y)) return true; } return !known && !!this.boxAt(x, y, z); }
+  /** Settles once the walls about (x, z) are in, or after a second and a half. */
+  async wallsAbout(x: number, z: number) { const end = performance.now() + 1500; for (;;) { let all = true; for (const t of this.near4(x, z)) { const w = this.walls.get(t); if (w === undefined) this.raise(t); if (!w) all = false; } if (all || performance.now() > end) return; await new Promise((ok) => setTimeout(ok, 30)); } }
+  /** the building tiles within 250 m of a place: a building can reach past its own tile's edge */
+  private near4(x: number, z: number): string[] { const out: string[] = []; for (let ty = Math.floor((-z - 250) / 1000); ty <= Math.floor((-z + 250) / 1000); ty++) for (let tx = Math.floor((x - 250) / 1000); tx <= Math.floor((x + 250) / 1000); tx++) if (this.have.b?.has(`${tx}_${ty}`)) out.push(`${tx}_${ty}`); return out; }
+  private raise(k: string) {
+    const [tx, ty] = k.split('_').map(Number), cx = tx * 1000 + 500, cz = -(ty * 1000 + 500); this.walls.set(k, null);
+    for (const o of this.walls.keys()) if (this.walls.size > 9) this.walls.delete(o); else break;
+    this.decode(`city/b/${k}.bin?v=${this.stamp()}`).then(async ({ head, s }) => { await this.exact; settle(head, s, cx, cz, this.heightData, this.meta); this.walls.set(k, new WallIndex(s.p, withoutStands(s.p, s.i, cx, cz), cx, cz)); }).catch(() => { setTimeout(() => this.walls.delete(k), 5000); });
+  }
   /** Where a ray meets the ground (or water). */
   ground(ray: THREE.Ray, out = new THREE.Vector3()): THREE.Vector3 | null {
     if (ray.direction.y > -0.01) return null; let y = 10;

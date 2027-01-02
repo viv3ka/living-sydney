@@ -11,6 +11,7 @@ import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
 import { askedRise, type FloodLook } from './engine/flood-look.ts';
 import { readView, spent, viewUrl, type Flag, type View } from './ui/share.ts';
+import { NEAREST } from './engine/camera.ts';
 import { Cars } from './engine/cars.ts';
 import type { Seats } from './engine/seats.ts';
 import { Pools } from './engine/pools.ts';
@@ -110,22 +111,37 @@ function sing() {
     (window as any).lb.birdsong = birdsong;
   }).catch((e) => console.warn('birdsong', e));
 }
-en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); flood?.update(dt, now); celebrate(dt); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, !years?.past && (layer('walking')?.on ?? true)); labels.el.classList.toggle('hush', en.city.focus.bare); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
-/** Take the loading screen away, fly to the opening view and welcome the visitor: one step, whether the city is ready or, on a
+en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); flood?.update(dt, now); celebrate(dt); sing(); fleet.update(now, dt, live.skew); cars.update(fleet.onRoads()); world.update(dt); seats?.update(en.rig.cam, clock.now(), outside, !years?.past && (layer('walking')?.on ?? true)); labels.el.classList.toggle('hush', en.city.focus.bare); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500 && !BENCH) { skyT = now; const p = en.rig.view, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
+/** Take the loading screen away, and fly to the opening view: one step, whether the city is ready or, on a
  *  slow connection, has kept them waiting long enough. */
-function openUp(seconds: number) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, seconds); setTimeout(() => app.welcome(), hash ? 2500 : 5200); }
+function openUp(seconds: number) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, seconds); }
 setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 
 // -------------------------------------------------------------- pointing at things
 /** The mark at a place on the screen, if marks are drawn. */ const mark = (x: number, y: number) => (en.city.focus.bare ? null : world.pick(x, y));
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
-const vehicle = (e: PointerEvent | MouseEvent) => { if (en.city.focus.bare) return null; const ray = en.rig.ray(e.clientX, e.clientY), [x, y] = at(e); return fleet.pick(ray, () => (en.mpp < 5 ? en.city.pick(ray)?.point.distanceTo(ray.origin) : null) ?? Infinity, x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); };
+/** How far along a ray through a place on the screen the picture is, for one in the street: too near the buildings for their boxes to say. */
+const seen = (ray: THREE.Ray, x: number, y: number) => en.depthAt(x, y) / Math.max(0.01, ray.direction.dot(en.rig.cam.getWorldDirection(new THREE.Vector3())));
+const vehicle = (e: PointerEvent | MouseEvent) => { if (en.city.focus.bare) return null; const ray = en.rig.ray(e.clientX, e.clientY), [x, y] = at(e); return fleet.pick(ray, () => (en.rig.street ? seen(ray, x, y) + 2 : en.mpp < 5 ? en.city.pick(ray)?.point.distanceTo(ray.origin) : null) ?? Infinity, x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight, en.rig.street); };
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = mark(x, y), t = m ? null : vehicle(e); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = mark(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null;
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = mark(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY); if (en.rig.street) return pointed(e, ray, seen(ray, x, y));
+  const b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null;
   // a link of people on foot or riding, if nearer than the building or tree: a click finds the link, never a person
   const lk = people && en.mpp < 3 && !en.city.focus.bare ? people.pick(ray, en.mpp, Math.min(b ? b.point.distanceTo(ray.origin) : Infinity, tr ? tr.dist : Infinity)) : null;
-  if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) }); else app.select(null); });
-canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); if (en.rig.goal.dist > 5200) app.closeIn(1900); } else if (app.sel && en.rig.orbiting) app.closeIn(Math.max(400, en.rig.goal.dist * 0.5)); else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
+  if (lk) chooseLink(lk); else if (tr) chooseTree(tr); else if (b) chooseBuilding(e, b); else app.select(null); });
+type Hit<T> = NonNullable<T>;
+const chooseLink = (lk: { key: string; i: number; point: THREE.Vector3 }) => app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z });
+const chooseTree = (tr: Hit<ReturnType<typeof en.city.pickTree>>) => app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown });
+const chooseBuilding = (e: MouseEvent, b: Hit<ReturnType<typeof en.city.boxAt>>) => app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) });
+/** A click by someone in the street, on neither a mark nor a vehicle: what the picture shows there, `away` metres off. The ground is somewhere to
+ *  walk; else it is a building, if on its walls, a tree, or someone on a path, which finds the path. */
+function pointed(e: MouseEvent, ray: THREE.Ray, away: number) {
+  if (away > 2500) return app.select(null); const p = ray.at(away, new THREE.Vector3()), C = en.city, up = p.y - C.floor(p.x, p.z, p.y), slack = 0.35 + away * 0.004, on = C.onBuilding(p.x, p.y, p.z, slack);
+  if (on !== true && Math.abs(up) < 0.15 + away * 0.006) { if (app.sel) app.select(null); else if (away < 300) en.rig.walkTo(p.x, p.z); return; }
+  const b = on === false ? null : C.boxAt(p.x, p.y, p.z, 1 + slack); if (b && on) return chooseBuilding(e, b); const tr = C.focus.bare ? null : C.treeAt(p.x, p.y, p.z); if (tr) return chooseTree(tr); if (b) return chooseBuilding(e, b);
+  const lk = people && !C.focus.bare && up > 0 && up < 2.6 ? people.pick(new THREE.Ray(new THREE.Vector3(p.x, p.y + 20, p.z), new THREE.Vector3(0, -1, 0)), 0.7) : null; if (lk) chooseLink(lk); else app.select(null);
+}
+canvas.addEventListener('dblclick', (e) => { if (en.rig.street) return; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const t = vehicle(e); if (t) { app.select({ t: 'entity', id: t.e.id }); if (en.rig.goal.dist > 5200) app.closeIn(1900); } else if (app.sel && en.rig.orbiting) app.closeIn(Math.max(NEAREST * 1.5, en.rig.goal.dist * 0.5)); else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(NEAREST * 1.5, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 { /* the shaders of what has been made since main.ts: vehicles, marks, weather, cars */ const some = new THREE.Group(), g = new THREE.BufferGeometry(); for (const m of [vehicleMat, ghostMat, faintMat, vehicleDepth]) some.add(new THREE.InstancedMesh(g, m, 1)); en.warm(some); en.warm(); }
 if (!EARLY) en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, cars, bench: BENCH };
@@ -157,13 +173,13 @@ function loadYears() {
 }
 async function showYears(site?: string, at?: number) {
   if (!(await offered)) return; if (barNow?.at() && !site && barNow.at()!.site === null && at === undefined) { barNow.close(); return; }
-  try { const bar = await (yearsBar ??= loadYears()), k = site ? years!.siteNamed(site) : -1; if (site && k < 0) return; if (k >= 0) { const s = years!.index.sites[k], V = s.view; bar.site(k, at ?? s.stages[0][0]); if (at === undefined) en.rig.flyTo({ x: toX(V.lon), z: toZ(V.lat), dist: V.dist * (isPhone() ? 1.5 : 1), az: V.az, tilt: V.tilt }, 2); } else bar.city(at); document.getElementById('b-years')?.classList.toggle('act', k < 0); }
+  try { const bar = await (yearsBar ??= loadYears()), k = site ? years!.siteNamed(site) : -1; if (site && k < 0) return; if (k >= 0) { const s = years!.index.sites[k], V = s.view; bar.site(k, at ?? s.stages[0][0]); if (at === undefined && !en.rig.street) en.rig.flyTo({ x: toX(V.lon), z: toZ(V.lat), dist: V.dist * (isPhone() ? 1.5 : 1), az: V.az, tilt: V.tilt }, 2); } else bar.city(at); document.getElementById('b-years')?.classList.toggle('act', k < 0); }
   catch (e) { console.warn('years:', e); yearsBar = null; app.say('The years could not be loaded just now'); }
 }
 if (shared) followLink(shared); else if (rise !== null) app.toggle('sea');
 /** A link to the view as it stands (ui/share.ts), and when it opens at, in words. */
 function link() {
-  const p = en.rig.pose, at = clock.isLive ? undefined : clock.now(), light = clock.lightOffset != null ? clock.lightTime() : undefined, flags: Flag[] = [];
+  const p = en.rig.street ? en.rig.view : en.rig.pose, at = clock.isLive ? undefined : clock.now(), light = clock.lightOffset != null ? clock.lightTime() : undefined, flags: Flag[] = [];
   if (fleet.xray) flags.push('underground'); if (!labels.on) flags.push('nonames'); if (!fleet.trails) flags.push('notrails'); if (U.uPlain.value) flags.push('plain'); if (!en.post.dof) flags.push('nofocus');
   const sea = flood && flood.goal > 0 ? flood : null, own = sea ? Object.entries(sea.look).filter(([k, v]) => v !== seaSaved?.[k as keyof FloodLook]) : [];
   const v: View = { cam: { x: p.x, z: p.z, dist: p.dist, az: p.az, tilt: p.tilt }, light, at, speed: clock.speed, paused: clock.paused, wx: clock.sharedWx ?? clock.weather() ?? undefined, preview: clock.preview ?? undefined, fireworks: clock.fireworks, sea: sea?.goal, year: barNow?.at()?.year, landmark: barNow?.at()?.site ?? undefined, look: own.length ? Object.fromEntries(own) : undefined, layers: Object.fromEntries(LAYERS.filter((l) => l.on !== STARTS[l.id]).map((l) => [l.id, l.on])), flags };

@@ -5,7 +5,8 @@ melbourne_exhibition.py; so have the buildings that stand round them, in melbour
 melbourne_spring_street.py; and Flinders Street Station and the State Library, in melbourne_station.py and melbourne_library.py;
 and St Paul's Cathedral and Federation Square, in melbourne_st_pauls.py and melbourne_federation_square.py; and Federation Wharf with the Princes Walk Vaults, in melbourne_federation_wharf.py;
 and the Arts Centre with its spire, and Hamer Hall, in melbourne_arts_centre.py; and Forum Melbourne, in melbourne_forum.py;
-and the buildings of Trinity College, in melbourne_trinity.py; and the row across Flinders Street from the station, in melbourne_flinders.py.
+and the buildings of Trinity College, in melbourne_trinity.py; and the row across Flinders Street from the station, in melbourne_flinders.py; and the barque Polly Woodside, in melbourne_polly_woodside.py, with the cargo sheds round her
+dock, in melbourne_south_wharf.py, and the Convention Centre, its hotel and the Exhibition Centre, in melbourne_convention_centre.py and melbourne_exhibition_centre.py.
 
 OpenStreetMap gives the decks' lines and no heights, and Melbourne has no LiDAR in the bake, so cities/melbourne.py's DECKS
 come from here: a profile along each bridge's line, from published clearances, given to the bake as a chain of small circles
@@ -277,4 +278,8 @@ def landmarks():
     from cities.melbourne_forum import forum
     from cities.melbourne_trinity import trinity_college
     from cities.melbourne_flinders import flinders_street_row
-    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall() + forum() + trinity_college() + flinders_street_row()
+    from cities.melbourne_polly_woodside import polly_woodside
+    from cities.melbourne_south_wharf import south_wharf
+    from cities.melbourne_convention_centre import convention_centre, pan_pacific
+    from cities.melbourne_exhibition_centre import exhibition_centre
+    return west_gate() + bolte() + luna_park() + shrine() + government_house() + parliament_house() + exhibition_building() + melbourne_museum() + cathedral() + spring_street() + flinders_street_station() + state_library() + st_pauls() + federation_square() + federation_wharf() + arts_centre() + hamer_hall() + forum() + trinity_college() + flinders_street_row() + polly_woodside() + south_wharf() + convention_centre() + pan_pacific() + exhibition_centre()
