@@ -21,13 +21,13 @@ from cities.classical import Frame
 from cities.melbourne_forum import repeat, loft
 from cities.melbourne_regent import letters, berry
 from cities.melbourne_cohen_place import limb, blob
-from cities.melbourne_little_bourke import settle
+from cities.melbourne_little_bourke import settle, rooted
 from cities.sydney_landmarks import UP, wind_outward
 
 LON, LAT, AXIS = 144.965973, -37.814934, 340.2            # a point on the site; +a runs up Swanston Street to the north, +b east, toward it
 FRONT, MID, H = 10.2, -10.6, 13.45                       # the piers' faces; the front's middle; half its width
 STREET, TOP = 14.9, 51.35                                # the front is drawn as if its street stood here, and set on the street and its storeys to their height at the end (STANDS)
-DRAWN, STANDS = (STREET, 18.0, 50.3, 60), (10.35, 14.25, 50.3, 60)
+DRAWN, STANDS = (STREET, 18.0, 50.3, 60), (10.2, 14.25, 50.3, 60)
 
 
 def capitol():
@@ -87,4 +87,4 @@ def capitol():
     edges = [(a + b) / 2 for a, b in piers]
     for i, (a, b) in enumerate(zip(edges, edges[1:])):
         a, b = a + .55, b - .55; way = i == 2; d = -2.1 if way else -.5; X.box(glass, a, b, STREET + .1, 17.9, d - .1, d); n = 6 if way else 3; [X.box(p('#8c7350') if way else black, x - .03, x + .03, STREET, 17.95, d - .05, d + .1) for x in np.linspace(a, b, n + 1)]; X.box(p('#8c7350') if way else black, a, b, 17.1, 17.2, d - .05, d + .1); X.box(black, a, b, STREET - .5, STREET + (.06 if way else .4), d - .2, d + .1)
-    return settle(p.models('Capitol Theatre'), DRAWN, STANDS)
+    return rooted(settle(p.models('Capitol Theatre'), DRAWN, STANDS), 10.25, 8.0)

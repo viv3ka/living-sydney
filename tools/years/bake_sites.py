@@ -26,7 +26,7 @@ def write(k, level, ps, cx, cn, base):
 def main():
     os.makedirs(OUT, exist_ok=True); sites = []
     for k, s in enumerate(HIST.get('sites', [])):
-        if k > 3: raise SystemExit('the shader keeps four (era.ts, ERA_SITES)')
+        if k > 7: raise SystemExit('the shader keeps eight (era.ts, ERA_SITES)')
         M = importlib.import_module(s['model']); levels = getattr(M, 'LEVELS', (None,)); whole = M.pieces(); lo = np.min([v.min(0) for v, *_ in whole], 0); hi = np.max([v.max(0) for v, *_ in whole], 0); cx, cn = (float(round(q)) for q in (lo[:2] + hi[:2]) / 2)
         for level in levels: write(k, level, whole if level is None else M.pieces(level), cx, cn, M.BASE)
         sites.append({**{q: s[q] for q in ('name', 'names', 'before', 'from', 'to', 'view', 'stages') if q in s}, 'x': cx, 'z': -cn, 'r': float(np.hypot(*(hi[:2] - lo[:2])) / 2), **({'mid': 1} if len(levels) > 1 else {}), **({'pit': M.PIT} if hasattr(M, 'PIT') else {})}); print(s['name'], 'at', len(levels), 'levels')
@@ -34,6 +34,6 @@ def main():
     for d, _, fs in sorted(os.walk(OUT)):
         for f in sorted(fs):
             if f.endswith('.bin.gz'): h.update(f.encode()); h.update(open(os.path.join(d, f), 'rb').read())
-    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
+    json.dump({'from': HIST['from'], 'tall': HIST['tall']['year'], 'v': h.hexdigest()[:10], 'trees': os.path.isdir(f'{OUT}/t'), 'spans': json.load(open(f'{OUT}/spans.json')), 'sites': sites}, open(f'{OUT}/index.json', 'w'), ensure_ascii=False)
 
 if __name__ == '__main__': main()

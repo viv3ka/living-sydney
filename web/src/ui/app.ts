@@ -31,7 +31,7 @@ const INDOORS = new Set(['Museum', 'Attraction', 'Theater', 'Library', 'Hospital
 const OF_ONE = /^(inner|rare):/;
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', compass: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM15.500 8.500l-2 5-5 2 2-5z',film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 11v8.500h12V11', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; /** its box (x0, z0, x1, z1) and the bytes its face carries where it was clicked (Engine.probe), to outline it by */ box?: number[]; attr?: Uint8Array | null } | { t: 'place'; name: string; kind: string; x: number; z: number } | { t: 'obs'; id: string } | { t: 'tree'; x: number; z: number; h: number; taxon: number; q: number; crown: number } | { t: 'link'; key: string; i: number; x: number; z: number } | { t: 'plan'; plan: Plan; x: number; z: number; top: number; base: number; box: number[] };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; /** its box (x0, z0, x1, z1) and the bytes its face carries where it was clicked (Engine.probe), to outline it by */ box?: number[]; attr?: Uint8Array | null } | { t: 'place'; name: string; kind: string; x: number; z: number } | { t: 'obs'; id: string } | { t: 'tree'; /** once a years slider has been out (tiles.ts TreeHit) */ planted?: { year: number; kind: number }; x: number; z: number; h: number; taxon: number; q: number; crown: number } | { t: 'link'; key: string; i: number; x: number; z: number } | { t: 'plan'; plan: Plan; x: number; z: number; top: number; base: number; box: number[] };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', representative: 'Representative', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -191,10 +191,12 @@ export class App {
       ...(open ? more.map((l) => h('p', { class: 'detail' }, l)) : []),
       h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
   }
+  /** When a tree was planted: the council's year, those before 2000 being round ones, or the decade its size suggests. */
+  private plantedIn({ year, kind }: { year: number; kind: number }) { return kind === 5 ? `About the ${year - (year % 10)}s, from its park’s history` : kind === 4 ? `About ${year}, with its avenue` : kind === 3 ? (year <= 2000 && year % 5 === 0 ? `About ${year}` : year) : `About the ${year - (year % 10)}s, from its ${kind === 2 ? 'trunk' : 'height'}`; }
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {
     const d = SPECIES.describe(s.taxon, s.q, s.h, s.crown);
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Tree'), h('h2', {}, d.title), d.sci ? h('p', { class: 'detail' }, h('i', {}, d.sci)) : null, h('p', { class: 'detail' }, d.detail),
-      h('dl', {}, ...([this.row('Height', heightWords(d, fHeight)), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null)].filter(Boolean) as Node[])),
+      h('dl', {}, ...([this.row('Height', heightWords(d, fHeight)), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null), s.planted ? this.row('Planted', this.plantedIn(s.planted)) : null].filter(Boolean) as Node[])),
       h('p', { class: 'prov' + (d.basis !== 'observed' ? ' soft' : '') }, h('b', {}, BASIS[d.basis]), d.source ? ` · ${d.source}` : '')];
   }
   private async extra(s: Sel) {
@@ -249,7 +251,7 @@ export class App {
     this.pin.classList.remove('lift'); this.centre.set(this.here.x, 0, this.here.z); if (this.en.rig.orbiting) this.en.rig.orbit(this.circle, true);
   }
   /** The strip shown while you stand in the street, and the way back up. It asks for nothing: all but its one button lets a click through to the street, and its hint goes after a while. */
-  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
+  private afoot = h('div', { class: 'hud afoot', hidden: true, role: 'group', 'aria-label': 'Street level' }, h('i'), h('b', {}, 'Street level'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to look, tap the ground to walk there' : 'Drag to look, W A S D or click the ground to walk, Space to jump'), h('button', { title: 'Back to the map  G', onclick: () => void this.street() }, 'Back up'));
   /** Down to the street, at what is selected or else in the middle of the view; or back up from it. */
   private descending = false;
   async street() {
