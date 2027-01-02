@@ -5,7 +5,7 @@
  * them in rows. The city itself is not loaded.
  *
  * Open /figures-sheet.html on the dev server. Query: ?az=30 the eye's bearing off side-on, in degrees; ?tilt=10 its height;
- * ?t=1.25 a still at that second; ?slope=0.08 a hill; ?night=1 the lamps; ?zoom=1.5, about ?cx=0&cy=3 (metres from the middle). `sheet.at(seconds)` draws a still.
+ * ?t=1.25 a still at that second; ?slope=0.08 a hill; ?dark Melbourne's clothes; ?night=1 the lamps; ?zoom=1.5, about ?cx=0&cy=3 (metres from the middle). `sheet.at(seconds)` draws a still.
  */
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './engine/env.ts';
@@ -47,7 +47,7 @@ for (const [geo, rider] of [[GEO.walkerGeometry(THREE), false], [GEO.riderGeomet
   const g = new THREE.InstancedBufferGeometry(); for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.getIndex());
   const slots = Float32Array.from({ length: N }, (_, i) => i).filter((i) => (Math.floor(i / COLS) % ROWS >= 3) === rider);
   g.setAttribute('slot', new THREE.InstancedBufferAttribute(slots, 1)); g.instanceCount = slots.length;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, ...mine }, vertexShader: vertex, fragmentShader: COMMON_FRAG + GLSL.FIG_F, defines: rider ? { STRIDE: 1, NEAR: 1, RIDER: 1 } : { STRIDE: 1, NEAR: 1 } }));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, ...mine }, vertexShader: vertex, fragmentShader: COMMON_FRAG + GLSL.FIG_F, defines: { STRIDE: 1, NEAR: 1, ...(rider ? { RIDER: 1 } : {}), ...(q.has('dark') ? { DARK: 1 } : {}) } }));
   m.frustumCulled = false; scene.add(m); meshes.push(m);
 }
 function draw(t: number) {

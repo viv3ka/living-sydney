@@ -3,6 +3,7 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { hourIn } from '../ui/dom.ts';
 import { CLOTHES } from './people-gl.ts';
 import type { City } from './tiles.ts';
+import { CITY } from '../../../shared/city.ts';
 
 /** Benches, café tables and the people sitting at them. seats.json (tools/bake/seats.py) says where the seats are: a tile holds seven
  *  whole numbers a bench or table, centimetres east and north of its south-west corner, the height it stands at in centimetres
@@ -80,12 +81,12 @@ const chair = (x: number, z: number, back: 'x' | 'z'): Box[] => { const s = Math
 export const furniture = (k: number) => boxes(k > 3 ? [[-.85, .85, .42, .47, -.22, .22, k === 5 ? 0 : 4], ...(k === 4 ? [[-.85, .85, .56, .86, .2, .24, 4, .07] as Box] : []), [-.7, -.62, 0, k === 4 ? .56 : .42, -.18, .22, 1], [.62, .7, 0, k === 4 ? .56 : .42, -.18, .22, 1]] : k === 0 ? [[-.85, .85, .42, .47, -.22, .2, 0], [-.85, .85, .56, .86, .2, .24, 0, .07], [-.7, -.62, 0, .56, -.18, .22, 1], [.62, .7, 0, .56, -.18, .22, 1]]
   : k === 1 ? [[-.85, .85, .7, .76, -.38, .38, 0], [-.85, .85, .42, .47, -.86, -.58, 0], [-.85, .85, .42, .47, .58, .86, 0], [-.6, -.52, 0, .7, -.3, .3, 1], [.52, .6, 0, .7, -.3, .3, 1], [-.6, -.52, .36, .42, -.8, .8, 1], [.52, .6, .36, .42, -.8, .8, 1]]
   : [[-.34, .34, .71, .745, -.34, .34, 3], [-.03, .03, .03, .71, -.03, .03, 1], [-.22, .22, 0, .03, -.22, .22, 1], ...chair(-.68, 0, 'x'), ...chair(.68, 0, 'x'), ...chair(0, -.68, 'z'), ...chair(0, .68, 'z')]);
-/** Someone sitting, the seat at 0.46 m. Parts: 0 top, 1 legs, 2 skin, 3 hair. */
+/** Someone sitting, the seat at 0.46 m. Parts: 0 top, 1 lap, 2 skin, 3 hair, 4 shins, 5 forearms. */
 export const sitterGeometry = () => boxes([[-.18, .18, .46, 1.0, -.1, .12, 0, .05], [-.09, .09, 1.04, 1.18, -.08, .12, 2], [-.1, .1, 1.18, 1.3, -.1, .14, 3], [-.17, -.03, .44, .58, -.5, .08, 1], [.03, .17, .44, .58, -.5, .08, 1],
-  [-.15, -.05, .02, .46, -.5, -.39, 1], [.05, .15, .02, .46, -.5, -.39, 1], [-.25, -.17, .68, .96, -.12, .02, 0], [.17, .25, .68, .96, -.12, .02, 0], [-.24, -.16, .64, .72, -.4, .0, 2], [.16, .24, .64, .72, -.4, .0, 2]]);
+  [-.15, -.05, .02, .46, -.5, -.39, 4], [.05, .15, .02, .46, -.5, -.39, 4], [-.25, -.17, .68, .96, -.12, .02, 0], [.17, .25, .68, .96, -.12, .02, 0], [-.24, -.16, .64, .72, -.4, .0, 5], [.16, .24, .64, .72, -.4, .0, 5]]);
 
 /** The same from far off. */
-export const plainSitter = () => boxes([[-.21, .21, .46, 1.0, -.14, .12, 0, .05], [-.1, .1, 1.04, 1.28, -.09, .13, 3], [-.16, .16, .44, .58, -.5, .08, 1], [-.15, .15, .02, .46, -.5, -.39, 1]]);
+export const plainSitter = () => boxes([[-.21, .21, .46, 1.0, -.14, .12, 0, .05], [-.1, .1, 1.04, 1.28, -.09, .13, 3], [-.16, .16, .44, .58, -.5, .08, 1], [-.15, .15, .02, .46, -.5, -.39, 4]]);
 
 /** x to the right and the front toward −z, turned clockwise from north about the place */
 const TURN = /* glsl */ `vec3 turn(vec3 p,float a){ float c=cos(a), s=sin(a); return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c); }`;
@@ -101,7 +102,7 @@ void main(){
       fragmentShader: COMMON_FRAG + /* glsl */ `
 varying vec3 vW,vN,vC;
 void main(){ vec3 N=normalize(vN), a=mix(vC,vec3(.86,.88,.92),uSnow*smoothstep(.5,.9,N.y)); gl_FragColor=vec4(fog(lit(a,N,vW,.9),vW,cameraPosition),1.); }` }),
-    sitter: new THREE.ShaderMaterial({ uniforms, vertexShader: COMMON_VERT + TURN + CLOTHES + /* glsl */ `
+    sitter: new THREE.ShaderMaterial({ defines: CITY.wardrobe === 'dark' ? { DARK: 1 } : {}, uniforms, vertexShader: COMMON_VERT + TURN + CLOTHES + /* glsl */ `
 attribute vec4 at, who; attribute float part; uniform float uReach,uT; varying vec3 vW,vN,vC; varying float vA,vL;
 float h1(float k){ return fract(sin(who.x*917.3+k*12.9898)*43758.5453); }
 void main(){
@@ -110,7 +111,9 @@ void main(){
   ${'' /* they are never quite still: a slow lean, and the head turning */}
   if(part>1.5&&part<3.5&&p.y>1.02){ p-=vec3(0.,0.,.02); p=turn(p,.45*sin(uTime*.31+who.x*40.)*step(.4,h1(5.)))+vec3(0.,0.,.02); }
   p.z-=max(p.y-.5,0.)*(.05+.07*sin(uTime*.17+who.x*70.)); p.xz*=s; p.y=.46+(p.y-.46)*(p.y>.46?s:1.);
-  vC=part<.5?cloth(h1(4.)):part<1.5?legs(h1(6.),sk):part<2.5?sk:hair(h1(7.),sk);
+  ${'' /* dressed as those on foot are (people-gl.ts): a shin is bare, in tights, or covered as the lap is */}
+  float k=h1(6.), w=wearLegs(k,false,false); vec3 top=cloth(h1(4.)), low=oneDress(w,k)?top:legs(k,sk);
+  vC=part<.5?top:part<1.5?low:part<2.5?sk:part<3.5?hair(h1(7.),sk):part<4.5?(w<.5||(w>3.5&&w<4.5)?low:w>2.5&&w<3.5?TIGHTS:sk):h1(8.)<SLEEVE.y?sk:top;
   vN=turn(normal,a); vW=at.xyz+turn(p,a); gl_Position=vA<=0.?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.); }`,
       fragmentShader: COMMON_FRAG + /* glsl */ `
 varying vec3 vW,vN,vC; varying float vA,vL;
