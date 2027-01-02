@@ -9,6 +9,7 @@ import type { MovementFile, MovementReading } from '../../../shared/movement/sha
 import { ballOf } from './tile-span.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
 import PARAMETERS from '../../../shared/movement/parameters.json';
+import type { Folk, FolkKit, Run } from './folk/city.ts';
 
 /** What this module takes from the page rather than importing it: three.js, the shared uniforms and shader code, the city's
  *  time. Imported, they would be shared between the page's own bundle and this module's, and the bundler would split the page
@@ -18,7 +19,7 @@ export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribu
 /** three.js's blending constants for a multiplying pass, as numbers, since the page bundles none of them (tests/people.test.ts
  *  holds them equal to three's) */
 export const GL = { CustomBlending: 5, AddEquation: 100, ZeroFactor: 200, DstColorFactor: 208, RGBAFormat: 1023, FloatType: 1015 } as const;
-export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string; /** the city's wardrobe (shared/city.ts) */ wardrobe?: 'dark' }
+export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string; /** the city's wardrobe (shared/city.ts) */ wardrobe?: 'dark'; /** which city, for who lives in it (engine/folk/mix.ts) */ city?: 'sydney' | 'melbourne' }
 let T!: Kit, U!: typeof EnvU, D!: Deps;
 /** People on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). This module is loaded only in a city whose
  *  meta.json lists `p` tiles (main.ts), and draws only the p tiles City hands it (tiles.ts): a city without them loads, draws
@@ -44,8 +45,10 @@ const makeUniforms = () => ({
   /** the flow layer's colours, from fewest people an hour to most: one blue, light to dark over the day's pale ground and dark to
    *  light over the night's (the dataviz skill's sequential ramp, steps 150, 300, 400, 550, 700, and 650, 500, 400, 250, 100) */
   uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
+  /** who everybody is, near and far (folk/deck.ts) */ ...(FOLK ? { uDeck: { value: null as THREE.DataTexture | null } } : {}),
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
+const FOLK = flag('folk', true, 'people drawn as the modelled people of engine/folk, near and far, chosen by the street and the hour; off, the plain figures (docs/PEOPLE_FIGURES.md)');
 const STAGED = flag('peopleStaged', true, 'a people tile laid out a few milliseconds a frame, and drawn once it is done, not all in the frame it arrives');
 /** Milliseconds a frame for it. */
 const SLICE = 4;
@@ -53,7 +56,7 @@ const LEAN = flag('peopleLean', true, 'people drawn from textures many tiles sha
 const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
   const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}, own: Partial<typeof PU> = {}) =>
-    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines: D.wardrobe === 'dark' ? { ...defines, DARK: 1 } : defines, ...o });
+    new T.ShaderMaterial({ uniforms: { ...U, ...PU, ...own }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines: { ...defines, ...(D.wardrobe === 'dark' ? { DARK: 1 } : {}), ...(FOLK ? { FOLK: 1 } : {}) }, ...o });
   const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
   const paged = (own: Partial<typeof PU>) => ({
     mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m, PAGED: 1 }, { alphaToCoverage: true }, own)])) as Record<number, THREE.ShaderMaterial>,
@@ -138,7 +141,7 @@ export interface LinkHit { key: string; tx: number; ty: number; i: number; dist:
  *  to 8k + 6, offset 3), in the map's frame rather than a tile's. */
 class Near {
   readonly parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; slot: Float32Array; attr: THREE.InstancedBufferAttribute }[] = [];
-  readonly b: Bound; private used = 0;
+  readonly b: Bound; private used = 0; /** the modelled people who stand in for the walkers' figures (FOLK), once they are made */ folk: Folk | null = null; roads: typeof import('./folk/city.ts').street | null = null;
   private last = new T.Vector3(1e9, 0, 0); private sig = ''; reach = 500; band = 60; drawn = 0;
   constructor(readonly room: number, group: THREE.Group) {
     const rows = Math.ceil((2 * room * 8) / ROW);
@@ -180,6 +183,7 @@ class Near {
       if (used[w] + n > room || subs.length + mine.length > 2 * this.room) { R0 = f.d; break; }
       used[w] += n; subs.push(...mine);
     }
+    const folk = this.folk?.on ? this.folk : null, runs: Run[] = [];
     const at = [0, 0], D_ = this.b.data.image.data as Float32Array, Y = this.b.dyn.image.data as Float32Array; let k = 0;
     for (const u of subs) {
       const P = u.t.plan, si = u.pc.stream, o = k * 32, w = u.pc.rider ? 1 : 0, p = this.parts[w];
@@ -187,20 +191,23 @@ class Near {
       D_[o + 8] = u.b0; D_[o + 9] = u.b1; D_[o + 10] = 4 * k; D_[o + 11] = 2 * k;
       const r0 = (P.off[1] + u.q * 4) * 4;
       for (let c = 0; c < 4; c++) { const q = o + 12 + c * 4, r = r0 + c * 4; D_[q] = P.data[r] + u.t.cx; D_[q + 1] = P.data[r + 1]; D_[q + 2] = P.data[r + 2] + u.t.cz; D_[q + 3] = P.data[r + 3]; }
-      for (let j = 0; j < u.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
+      if (folk) runs.push({ st: P.streams[si], data: D_.slice(o, o + 8), dyn: Y.slice(o, o + 8), b0: u.b0, b1: u.b1, n: u.n, v: D_.slice(o + 12, o + 28), at: this.streetOf(u.t, P.streams[si]) });
+      else for (let j = 0; j < u.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
       k++;
     }
     // upload the rows used, now or before
     const rows = Math.ceil(Math.max(k, this.used) * 8 / ROW); this.used = k;
     for (const t of [this.b.data, this.b.dyn]) { t.clearUpdateRanges(); for (let y = 0; y < rows; y++) t.addUpdateRange(y * ROW * 4, ROW * 4); if (rows) t.needsUpdate = true; }
-    this.drawn = 0;
+    this.drawn = 0; if (folk) folk.runs = runs;
     this.parts.forEach((p, w) => {
       p.g.instanceCount = at[w]; p.m.visible = at[w] > 0; this.drawn += at[w]; if (!at[w]) return;
       p.attr.clearUpdateRanges(); p.attr.addUpdateRange(0, at[w]); p.attr.needsUpdate = true;
     });
     PU.uNearEye.value.copy(eye); PU.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
   }
-  hide() { for (const p of this.parts) p.m.visible = false; this.drawn = 0; PU.uNear.value.set(0, this.band); this.sig = ''; }
+  private streets = new WeakMap<Stream, ReturnType<NonNullable<Near['roads']>>>();
+  streetOf(t: Tile, st: Stream) { let s = this.streets.get(st); if (!s) this.streets.set(st, (s = this.roads!(st, t.tile.kind(st.link), ((t.tile.s.d[st.link * 8 + 5] << 24) >> 24) * st.dir, D.city ?? 'sydney'))); return s; }
+  hide() { this.folk?.hide(); for (const p of this.parts) p.m.visible = false; this.drawn = 0; PU.uNear.value.set(0, this.band); this.sig = ''; }
 }
 
 /** `P` defaults to shared/movement/parameters.json, bundled with this module (a dynamic import of its own would split the page's
@@ -257,6 +264,7 @@ export class People {
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
     if (o.stations) this.useStations(o.stations);
+    if (FOLK) void import('./folk/city.ts').then((m) => { if (this.near.folk) return; const f = new m.Folk({ T: T as FolkKit, U: U as never, vert: D.COMMON_VERT, frag: D.COMMON_FRAG, city: D.city ?? 'sydney', dark: D.wardrobe === 'dark' }); this.near.folk = f; this.near.roads = m.street; });
   }
   /** Stations' nodes, for pulses. */
   useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }
@@ -352,7 +360,7 @@ export class People {
   /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
   private writeTile(t: Tile, at: number, into?: Float32Array) {
     const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
-    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); const F = this.near.folk; if (F?.on) for (const st of p.streams) p.dyn[st.i * 8 + 7] = F.code(st, this.near.streetOf(t, st)); } finally { p.dyn = live; }
     if (!into) { this.sent(t); this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
@@ -491,6 +499,9 @@ export class People {
     this.near.reach = (170 * quality) / pxScale;
     if (any && shown.length && quality > 0.3) this.near.update(shown, cam.position, Math.round(this.cap * Math.min(1, quality)), this.nearDirty); else if (this.near.drawn || PU.uNear.value.x) this.near.hide();
     this.nearDirty = false;
+    const F = this.near.folk;
+    if (F && !F.on) { if (F.grow()) { this.nearDirty = this.stale = true; const u = (PU as { uDeck?: { value: unknown } }).uDeck; if (u) u.value = F.decks.tex; } }
+    else if (F) { const m = this.moment(); F.decks.tend(m.hour, m.day !== 'weekday'); if (F.seated.length || F.runs.length && PU.uNear.value.x) F.frame(cam, PU.uPT.value, PU.uSince.value, PU.uNear.value, PU.uNearEye.value); else F.hide(); }
   }
 
   /** Which meshes draw, as the loop in update() chooses them, and three.js handed those alone: it visits every child of the group,
@@ -518,7 +529,7 @@ export class People {
       }
       if (t.flow) { t.flow.mesh.visible = here && this.on.flow; if (t.flow.mesh.visible) C.push(t.flow.mesh); } else if (this.on.flow && t.seen === frame) this.makeFlow(t);
     }
-    for (const p of this.near.parts) C.push(p.m);
+    for (const p of this.near.parts) C.push(p.m); if (this.near.folk) C.push(this.near.folk.group);
   }
   private planes = new Float64Array(24);
 

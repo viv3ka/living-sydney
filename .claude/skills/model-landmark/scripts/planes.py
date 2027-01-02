@@ -25,7 +25,7 @@ import importlib, argparse
 from cities.classical import Frame
 ap=argparse.ArgumentParser();ap.add_argument('model');ap.add_argument('--frame',required=True);ap.add_argument('--lines',type=int,default=30);ap.add_argument('--step',type=float,default=.07);ap.add_argument('--ground',type=float);arg=ap.parse_args()
 L=Frame(*(float(x) for x in arg.frame.split(',')));_m,_f=arg.model.split(':');ps=getattr(importlib.import_module(_m),_f)();R=np.stack([L.B,L.A,[0,0,1]])
-nm=lambda p:'%s#%02x%02x%02x'%({15:'P',16:'L',17:'D',18:'G',19:'C',20:'B',21:'W',22:'R',23:'M',24:'K',25:'K',26:'K',27:'S',28:'K',29:'K',30:'O',31:'K',32:'F',33:'A',38:'U',39:'H',41:'U'}.get(p[5],'X'),*p[6])
+nm=lambda p:'%s#%02x%02x%02x'%({15:'P',16:'L',17:'D',18:'G',19:'C',20:'B',21:'W',22:'R',23:'M',24:'K',25:'K',26:'K',27:'S',28:'K',29:'K',30:'O',31:'K',32:'F',33:'A',38:'U',39:'H',41:'U',42:'N'}.get(p[5],'X'),*p[6])
 T=[];solids=[]
 for p in ps:
     v=(np.round(p[2]*64)/64-L.O)@R.T;t=p[3];n=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]);a=np.linalg.norm(n,axis=1);ok=a>1e-4

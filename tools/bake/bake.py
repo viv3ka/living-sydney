@@ -906,16 +906,15 @@ def hit_boxes(v, f, g=12.0):
     new = np.r_[True, (np.diff(c[:, :2], axis=0) != 0).any(1) | (np.diff(c[:, 2]) != 1)]; a = np.where(new)[0]; b = np.r_[a[1:], len(c)] - 1
     lo, hi = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0); r = np.column_stack([c[a, 0], c[a, 1], c[a, 0] + 1, c[a, 1] + 1, c[a, 2], c[b, 2] + 1]) * g
     return np.clip(r, [*lo[:2], *lo[:2], lo[2], lo[2]], [*hi[:2], *hi[:2], hi[2], hi[2]])   # no wider than the model itself
-OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 41 (cities/painted.py)
+OPEN_ROOF = 7   # the tint of a roof without walls: plain metal, no windows (web/src/engine/buildings.ts); not one of paint's, 15 to 42 (cities/painted.py)
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
+        if isinstance(tint, tuple):                         # painted: finer than the rest of the city, and its colour rides where a building's style, chance and height do (fine.py; web/src/engine/buildings.ts)
+            q, a, idx = fine.lay(v, idx, tint, ox, on, base); s.p.append(q); s.a.append(a); s.i.append(idx.reshape(-1) + s.n); s.n += len(q); return
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
-        if isinstance(tint, tuple): q = fine.pack(np.column_stack([v[:, 0] - ox, v[:, 2], -(v[:, 1] - on)]), v[:, 2] - base)      # finer than the rest of the city
-        # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
-        # and the building shader draws it flat (web/src/engine/buildings.ts)
-        a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
+        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
         s.p.append(q); s.a.append(a); s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
     def secs(s, pre=''):
         if not s.n: return {}

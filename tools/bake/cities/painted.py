@@ -1,6 +1,6 @@
 """Painted pieces for hand-built landmarks: shapes drawn on a wall, raised off it, and gathered by colour.
 
-A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 41 are paint: the piece
+A landmark model's piece carries one style and one tint (cities/__init__.py). The tints 15 to 42 are paint: the piece
 gives its own colour as a seventh item, (red, green, blue) from 0 to 255, which tools/bake/bake.py packs where a building's
 style, chance and height go, and web/src/engine/buildings.ts draws flat: 15 is floodlit at night, 16 is lit itself, as bulbs
 and neon are, and 17 stands in the dark. 18 is window glass: its own colour by day with the sky in it, and lamplight
@@ -16,7 +16,7 @@ tools/bake/pictures.py: painting, lettering and low carving for a flat face, in 
 and a course of headers, and 29 three courses of stretchers to one of headers. 30 is split-faced block, 400 by 200 mm, and 31 new brick of the ordinary
 size in mixed greys and browns with pale joints. 32 is glazed terracotta faience in panels 330 mm high, as on the Manchester Unity Building, whose level joints alone are drawn.
 33 to 37 draw what would otherwise be thousands of small solids, on any flat face: 33 fine-jointed ashlar with 27's weathering, in courses 470 mm high; 34 tiles 330 mm square cut in facets; 35 a course
-of dentils 180 mm apart (a plain band 100 to 150 mm high); 36 zinc with a standing seam every 600 mm, on slopes too; 37 flutes, for a shaft of ten sides or more; 38 rock-faced bluestone in courses 280 mm high with pale pointing; 39 smooth stone or render channelled in courses 344 mm high, a channel at 4.33 m; 40 a dentil course of a tooth every 250 mm; 41 sawn bluestone, 914 by 305 mm (3 feet by 1), in level courses from 0 m AHD, as on the National Gallery of Victoria. Silhouettes and true shadows stay modelled. Give the colour the whole wall has from far off. Brick
+of dentils 180 mm apart (a plain band 100 to 150 mm high); 36 zinc with a standing seam every 600 mm, on slopes too; 37 flutes, for a shaft of ten sides or more; 38 rock-faced bluestone in courses 280 mm high with pale pointing; 39 smooth stone or render channelled in courses 344 mm high, a channel at 4.33 m; 40 a dentil course of a tooth every 250 mm; 41 sawn bluestone, 914 by 305 mm (3 feet by 1), in level courses from 0 m AHD, as on the National Gallery of Victoria. 42 is a rounded thing, such as a face: floodlit as 15 is, and lit as the curved surface its triangles stand for, so that they do not show; an edge sharper than 72 degrees stays an edge. Silhouettes and true shadows stay modelled. Give the colour the whole wall has from far off. Brick
 and both stones stand in the dark at night. So a painted landmark is one piece for each colour and light, and `Paint` gathers them.
 
 `Wall` is the frame such a thing is drawn in: u to the right of someone facing it, w up, d out toward them. `relief` raises
@@ -34,7 +34,8 @@ PAINT, LIT, DARK, GLASS, CLEAR, BEAM, WASH = 15, 16, 17, 18, 19, 20, 21
 ROUGH, LAMPLIT, BRICK, ROCKBRICK, LONGBRICK, DRESSED = 22, 23, 24, 25, 26, 27
 ENGLISHBRICK, GARDENBRICK, SPLITBLOCK, MIXEDBRICK, FAIENCE = 28, 29, 30, 31, 32
 ASHLAR, FACETED, DENTILS, SEAMED, FLUTED, BLUESTONE, CHANNELLED, DENTILS250, SAWNSTONE = 33, 34, 35, 36, 37, 38, 39, 40, 41
-SURFACE = (ROUGH, LAMPLIT, BRICK, ROCKBRICK, LONGBRICK, DRESSED, ENGLISHBRICK, GARDENBRICK, SPLITBLOCK, MIXEDBRICK, FAIENCE, ASHLAR, FACETED, DENTILS, SEAMED, FLUTED, BLUESTONE, CHANNELLED, DENTILS250, SAWNSTONE)      # colours given as photographs show them, like PAINT and DARK
+SMOOTH = 42
+SURFACE = (ROUGH, LAMPLIT, BRICK, ROCKBRICK, LONGBRICK, DRESSED, ENGLISHBRICK, GARDENBRICK, SPLITBLOCK, MIXEDBRICK, FAIENCE, ASHLAR, FACETED, DENTILS, SEAMED, FLUTED, BLUESTONE, CHANNELLED, DENTILS250, SAWNSTONE, SMOOTH)      # colours given as photographs show them, like PAINT and DARK
 
 
 def rgb(h):

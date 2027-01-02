@@ -4,6 +4,8 @@ import { hourIn } from '../ui/dom.ts';
 import { CLOTHES } from './people-gl.ts';
 import type { City } from './tiles.ts';
 import { CITY } from '../../../shared/city.ts';
+import type { Folk, Seat } from './folk/city.ts';
+import { CARD, CARDS } from './folk/deck-gl.ts';
 
 /** Benches, café tables and the people sitting at them. seats.json (tools/bake/seats.py) says where the seats are: a tile holds seven
  *  whole numbers a bench or table, centimetres east and north of its south-west corner, the height it stands at in centimetres
@@ -103,10 +105,12 @@ void main(){
 varying vec3 vW,vN,vC;
 void main(){ vec3 N=normalize(vN), a=mix(vC,vec3(.86,.88,.92),uSnow*smoothstep(.5,.9,N.y)); gl_FragColor=vec4(fog(lit(a,N,vW,.9),vW,cameraPosition),1.); }` }),
     sitter: new THREE.ShaderMaterial({ defines: CITY.wardrobe === 'dark' ? { DARK: 1 } : {}, uniforms, vertexShader: COMMON_VERT + TURN + CLOTHES + /* glsl */ `
+#ifdef FOLK
+${CARD}#endif
 attribute vec4 at, who; attribute float part; uniform float uReach,uT; varying vec3 vW,vN,vC; varying float vA,vL;
 float h1(float k){ return fract(sin(who.x*917.3+k*12.9898)*43758.5453); }
 void main(){
-  float d=distance(at.xyz,cameraPosition); vA=clamp(min(uT-who.y,who.z-uT)/1.5,0.,1.)*(1.-smoothstep(uReach*.85,uReach,d)); vL=who.w;
+  float d=distance(at.xyz,cameraPosition); vA=clamp(min(uT-who.y,who.z-uT)/1.5,0.,1.)*(1.-smoothstep(uReach*.85,uReach,d)); vL=fract(who.w);
   float s=.93+.13*h1(1.), a=at.w+(h1(2.)-.5)*.5; vec3 sk=skin(h1(3.)), p=position;
   ${'' /* they are never quite still: a slow lean, and the head turning */}
   if(part>1.5&&part<3.5&&p.y>1.02){ p-=vec3(0.,0.,.02); p=turn(p,.45*sin(uTime*.31+who.x*40.)*step(.4,h1(5.)))+vec3(0.,0.,.02); }
@@ -114,6 +118,10 @@ void main(){
   ${'' /* dressed as those on foot are (people-gl.ts): a shin is bare, in tights, or covered as the lap is */}
   float k=h1(6.), w=wearLegs(k,false,false); vec3 top=cloth(h1(4.)), low=oneDress(w,k)?top:legs(k,sk);
   vC=part<.5?top:part<1.5?low:part<2.5?sk:part<3.5?hair(h1(7.),sk):part<4.5?(w<.5||(w>3.5&&w<4.5)?low:w>2.5&&w<3.5?TIGHTS:sk):h1(8.)<SLEEVE.y?sk:top;
+#ifdef FOLK
+  ${'' /* the card they will be when drawn whole (folk/city.ts `sits`), whose deck is the whole part of who.w, from 1 */}
+  if(who.w>=1.){ ivec2 c=cardAt(int(who.w)-1,min(int(who.x*${CARDS}.),${CARDS - 1})); if(cardOf(c,0).a>.1) vC=part<.5?cardOf(c,2).rgb:part<1.5?cardOf(c,7).rgb:part<2.5?cardOf(c,0).rgb:part<3.5?mix(cardOf(c,0).rgb,cardOf(c,1).rgb,.6):part<4.5?cardOf(c,8).rgb:cardOf(c,6).rgb; }
+#endif
   vN=turn(normal,a); vW=at.xyz+turn(p,a); gl_Position=vA<=0.?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.); }`,
       fragmentShader: COMMON_FRAG + /* glsl */ `
 varying vec3 vW,vN,vC; varying float vA,vL;
@@ -131,7 +139,7 @@ const instanced = (base: THREE.BufferGeometry) => { const g = new THREE.Instance
 
 /** The city's outdoor seats, drawn near the eye, and the people on them. */
 export class Seats {
-  group = new THREE.Group(); /** people sitting now, as last worked out */ seated = 0;
+  group = new THREE.Group(); /** who draws the sitters near the eye instead, once it can */ folk: Folk | null = null; /** people sitting now, as last worked out */ seated = 0;
   private M = mats(); private made = new Map<string, { places: Place[]; meshes: THREE.Mesh[] }>(); private geo: THREE.BufferGeometry[] = [];
   private people = [sitterGeometry, plainSitter].map((make) => {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(ROOM * 8), 8), g = instanced(make()); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('who', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;
@@ -151,21 +159,23 @@ export class Seats {
       let l = this.made.get(k); if (!l) { if (!this.city.groundLoaded(tx * 1000 + 500, -(ty * 1000 + 500))) continue; this.made.set(k, l = this.build(tx, ty, T)); }
       for (const m of l.meshes) m.visible = true; near.push(l.places); sig += k + ',';
     }
-    const on = show && near.length > 0; for (const m of this.people) m.mesh.visible = on; if (!on) { this.last.t = -1e18; this.seated = 0; return; }
-    const L = this.last, wall = performance.now(); this.M.uniforms.uT.value = (t - L.t) / 1000;
+    const on = show && near.length > 0, folk = this.folk?.on ? this.folk : null, S = this.M.sitter; if (folk && !S.defines.FOLK) { S.defines = { ...S.defines, FOLK: 1 }; S.uniforms = { ...S.uniforms, uDeck: { value: folk.decks.tex } }; S.needsUpdate = true; } if (folk && !on) folk.seated = []; for (const m of this.people) m.mesh.visible = on; if (!on) { this.last.t = -1e18; this.seated = 0; return; }
+    const L = this.last, wall = performance.now(); this.M.uniforms.uT.value = (t - L.t) / 1000; if (folk) { folk.seatNow = (t - L.t) / 1000; sig += 'f'; }
     if (sig === L.sig && Math.abs(t - L.t) < 1000 && t >= L.t && e.distanceToSquared(L.eye) < (reach * 0.02) ** 2) return;
     if (sig === L.sig && wall - L.wall < 100 && Math.abs(t - L.t) < 60e3) return;
     if (Math.abs(t - this.dayAt) > 60e3) { this.dayAt = t; this.days = [this.day(t), this.day(t - 864e5)]; }
-    const w: When = { t, hour: hourIn(t), day: this.days[0], before: this.days[1], weather: weatherShare(weather) }; for (const m of this.people) m.n = 0;
+    const w: When = { t, hour: hourIn(t), day: this.days[0], before: this.days[1], weather: weatherShare(weather) }; for (const m of this.people) m.n = 0; const sat: Seat[] = [];
     for (const places of near) for (const p of places) {
       const far = (p.x - e.x) ** 2 + (p.y - e.y) ** 2 + (p.z - e.z) ** 2; if (far > reach * reach) continue;
       const m = this.people[far > (PLAIN * reach) ** 2 ? 1 : 0], c = Math.cos(p.turn), s = Math.sin(p.turn);
       for (const q of sitters(p, w)) {
         if (m.n >= ROOM) break; const [x, f, face] = SEATS[p.kind][q.seat];
-        m.a.set([p.x + x * c + f * s, p.y, p.z + x * s - f * c, p.turn + (face * Math.PI) / 180, q.seed, q.from, q.to, p.trade ? 0.7 : 0.2], m.n++ * 8);
+        if (folk && m === this.people[0]) { const a = p.turn + (face * Math.PI) / 180 + (q.seed - 0.5) * 0.3; sat.push({ x: p.x + x * c + f * s, y: p.y, z: p.z + x * s - f * c, way: Math.atan2(-Math.cos(a), Math.sin(a)), table: !isBench(p.kind), trade: p.trade, lamp: p.trade ? 0.7 : 0.2, from: q.from, to: q.to, seed: q.seed }); continue; }
+        m.a.set([p.x + x * c + f * s, p.y, p.z + x * s - f * c, p.turn + (face * Math.PI) / 180, q.seed, q.from, q.to, (folk ? 1 + folk.decks.seat(p.trade, p.x + x * c + f * s, p.z + x * s - f * c) : 0) + (p.trade ? 0.7 : 0.2)], m.n++ * 8);
       }
     }
-    this.seated = 0; for (const m of this.people) { this.seated += m.n; m.g.instanceCount = m.n; m.buf.clearUpdateRanges(); m.buf.addUpdateRange(0, m.n * 8); m.buf.needsUpdate = true; } this.M.uniforms.uT.value = 0; L.t = t; L.wall = wall; L.eye.copy(e); L.sig = sig;
+    if (folk) { folk.seated = sat; folk.seatNow = 0; }
+    this.seated = sat.length; for (const m of this.people) { this.seated += m.n; m.g.instanceCount = m.n; m.buf.clearUpdateRanges(); m.buf.addUpdateRange(0, m.n * 8); m.buf.needsUpdate = true; } this.M.uniforms.uT.value = 0; L.t = t; L.wall = wall; L.eye.copy(e); L.sig = sig;
   }
   private build(tx: number, ty: number, T: number[]) {
     const ox = tx * 1000, oz = -ty * 1000, by: number[][] = KINDS.map(() => []), under: number[] = [], places: Place[] = [], meshes: THREE.Mesh[] = [];

@@ -17,6 +17,16 @@ class T(unittest.TestCase):
         v = np.random.default_rng(1).uniform(-700, 700, (5000, 3)); h = np.linspace(-5, 330, 5000); p = fine.pack(v, h); q, k = fine.unpack(p); s.assertEqual(p.dtype, np.int16)
         s.assertLess(np.abs(q - v).max(), GRID / 2 + 1e-9); s.assertLess(np.abs(k - h).max(), .5 + 1e-9); s.assertLess(np.abs(p[:, :3] / 16 - v).max(), .04)          # and what reads only sixteenths is close
 
+    def test_a_rounded_things_facing_comes_back(s):
+        import fine
+        n = np.random.default_rng(2).normal(size=(4000, 3)); n /= np.linalg.norm(n, axis=1, keepdims=True); v = np.random.default_rng(3).uniform(-400, 400, (4000, 3)); h = np.linspace(0, 31, 4000)
+        q, k, c, m = fine.unpack_round(*fine.pack_round(v, h, (243, 198, 7), n)); s.assertGreater((m * n).sum(1).min(), np.cos(np.radians(1.9))); s.assertLess(np.abs(q - v).max(), GRID / 2 + 1e-9); s.assertLess(np.abs(k - h).max(), .5 + 1e-9); s.assertLess(np.abs(c - (243, 198, 7)).max(), 9)
+    def test_a_ball_is_smooth_and_a_box_keeps_its_edges(s):
+        import fine
+        t, p = np.meshgrid(np.linspace(0, 2 * np.pi, 17)[:-1], np.linspace(0, np.pi, 9)); v = np.column_stack([(np.sin(p) * np.cos(t)).ravel(), (np.sin(p) * np.sin(t)).ravel(), np.cos(p).ravel()]); i = np.arange(8 * 16); j = i // 16 * 16 + (i + 1) % 16
+        f = np.concatenate([np.column_stack([i, i + 16, j + 16]), np.column_stack([i, j + 16, j])]); q = v[f]; f = f[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1e-9]; u, _, n = fine.facing(v, f); s.assertGreater((u * n).sum(1).min(), .985)
+        b = np.array([[x, y, z] for z in (0, 1) for y in (0, 1) for x in (0, 1)], 'f8'); g = np.array([[0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]]); u, _, n = fine.facing(b, g); s.assertEqual(len(u), 24); s.assertTrue(np.allclose(np.abs(n).max(1), 1))
+
     def test_an_arc_is_one_strip(s):
         g = band([(math.cos(t), math.sin(t)) for t in np.linspace(0, math.pi, 13)], .07); s.assertEqual(g.geom_type, 'Polygon'); s.assertFalse(g.interiors); s.assertEqual(len(g.exterior.coords) - 1, 26)
 
