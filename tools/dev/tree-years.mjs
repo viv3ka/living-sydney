@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const av = process.argv.slice(2), url = av[0], o = { dpr: 2, tier: 'high', shots: '', years: '1900,1950,1980,2000,2015,2027,2042' }; for (let i = 1; i < av.length; i += 2) o[av[i].slice(2)] = av[i + 1];
-const SYDNEY = { 'Hyde Park and the city': [-33.8725, 151.2112, 800, 0, 30], 'Domain and the Gardens': [-33.8670, 151.2165, 1400, 20, 30], 'Lane Cove bush': [-33.79, 151.15, 3000, 0, 35] };
+const SYDNEY = { 'Hyde Park and the city': [-33.8725, 151.2112, 800, 0, 30], 'Domain and the Gardens': [-33.8670, 151.2165, 1400, 20, 30], 'Centennial Park': [-33.8985, 151.2345, 1700, 0, 32], 'Lane Cove bush': [-33.79, 151.15, 3000, 0, 35] };
 const MELBOURNE = { 'Fitzroy Gardens, close': [-37.8125, 144.9800, 260, 30, 22], 'Carlton Gardens and the city': [-37.8055, 144.9712, 900, 200, 28], 'inner suburbs, wide': [-37.795, 144.99, 3000, 200, 35], 'Royal Park, far': [-37.79, 144.95, 7000, 180, 40] };
 const VIEWS = o.city === 'sydney' ? SYDNEY : MELBOURNE;
 const b = await chromium.launch({ channel: 'chrome', headless: !o.headed, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });

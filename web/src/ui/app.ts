@@ -192,7 +192,7 @@ export class App {
       h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
   }
   /** When a tree was planted: the council's year, those before 2000 being round ones, or the decade its size suggests. */
-  private plantedIn({ year, kind }: { year: number; kind: number }) { return kind === 4 ? `About ${year}, with its avenue` : kind === 3 ? (year <= 2000 && year % 5 === 0 ? `About ${year}` : year) : `About the ${year - (year % 10)}s, from its ${kind === 2 ? 'trunk' : 'height'}`; }
+  private plantedIn({ year, kind }: { year: number; kind: number }) { return kind === 5 ? `About the ${year - (year % 10)}s, from its park’s history` : kind === 4 ? `About ${year}, with its avenue` : kind === 3 ? (year <= 2000 && year % 5 === 0 ? `About ${year}` : year) : `About the ${year - (year % 10)}s, from its ${kind === 2 ? 'trunk' : 'height'}`; }
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {
     const d = SPECIES.describe(s.taxon, s.q, s.h, s.crown);
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Tree'), h('h2', {}, d.title), d.sci ? h('p', { class: 'detail' }, h('i', {}, d.sci)) : null, h('p', { class: 'detail' }, d.detail),

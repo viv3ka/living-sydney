@@ -18,5 +18,12 @@ class Trees(unittest.TestCase):
     def test_no_tree_is_planted_this_year_or_after(s): s.assertLess(B.planted('Acacia', .5)[0], B.NOW); s.assertLess(B.planted('Acacia', 2, 1, B.NOW)[0], B.NOW)
     def test_no_later_than_the_records_begin(s): s.assertEqual(B.planted('Ulmus', 3, 5, 0, 2004)[0], 2004)
 
+    def test_a_park_s_trees_are_dealt_by_its_shares_the_tallest_the_oldest(s):
+        h = B.np.linspace(5, 20, 1000); y = B.deal(h, [[1850, 1879, .8], [1899, 1912, .2]]); s.assertEqual(((y >= 1850) & (y <= 1879)).sum(), 800); s.assertEqual(((y >= 1899) & (y <= 1912)).sum(), 200)
+        s.assertTrue((B.np.diff(y) <= 0).all()); s.assertEqual(len(B.deal([], [[1850, 1879, 1]])), 0)
+    def test_a_tree_is_in_a_park_or_out_of_it(s):
+        at = lambda la, lo: ((lo - B.LON0) * B.M_LON, (la - B.LAT0) * B.M_LAT); a, o = B.LAT0, B.LON0
+        s.assertEqual(B.inside(B.np.array([at(a, o), at(a + .002, o), at(a, o - .002)]), [[a - .001, o - .001], [a - .001, o + .001], [a + .001, o + .001], [a + .001, o - .001]]).tolist(), [True, False, False])
+
 
 if __name__ == '__main__': unittest.main()

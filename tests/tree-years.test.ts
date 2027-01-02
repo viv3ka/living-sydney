@@ -34,4 +34,7 @@ describe('trees on the years slider', () => {
   it.each(['sydney', 'melbourne'])('%s: each documented avenue has a place, a year and a source', (c) => {
     for (const p of read(`shared/history/${c}.json`).plantings) { const [s, w, n, e] = p.box; expect(s).toBeLessThan(n); expect(w).toBeLessThan(e); expect(p.year).toBeGreaterThan(1830); expect(p.source.length).toBeGreaterThan(20); expect(p.tree.length).toBeGreaterThan(0); }
   });
+  it('each park has an outline, a source, and shares that make a whole, in order', () => {
+    for (const p of read('shared/history/sydney.json').parks) { expect(p.around.length).toBeGreaterThan(3); expect(p.source.length).toBeGreaterThan(20); expect(p.eras.reduce((n: number, e: number[]) => n + e[2], 0), p.name).toBeCloseTo(1); p.eras.forEach((e: number[], i: number) => { expect(e[1]).toBeGreaterThanOrEqual(e[0]); if (i) expect(e[0]).toBeGreaterThanOrEqual(p.eras[i - 1][1]); }); }
+  });
 });
