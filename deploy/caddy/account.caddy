@@ -1,0 +1,11 @@
+# The site's accounts, at /account/ (the wiki repository, docs/ACCOUNTS.md; a compose project of its own on this network).
+handle /account /account/* {
+	reverse_proxy accounts:8821
+}
+# No other page may ask for a passkey. They all share this one address, and a fault in any of them could otherwise ask for an
+# account's. It adds to whatever such a header a page already has (`+`), once the page has set it (`defer`).
+@elsewhere not path /account /account/*
+header @elsewhere {
+	+Permissions-Policy "publickey-credentials-get=(), publickey-credentials-create=()"
+	defer
+}
