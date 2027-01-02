@@ -1,6 +1,6 @@
 # People: prototypes of charming figures with adaptive detail
 
-2 January 2027. The cities still draw the figures of `web/src/engine/figures.ts`, unless asked: `?perf=folk` draws the nearest walkers as these people.
+2 January 2027. The cities still draw the figures of `web/src/engine/figures.ts`, unless asked: `?perf=folk` draws the nearest people on foot, riding and sitting as these.
 
 See them: `npx vite --config web/vite.config.ts`, then `/folk.html`. `?view=cast|far|face|street`, `&who=0` to `32`, `&wire`, `&dark`; the rest is at the top of `web/src/folk-proto.ts`.
 
@@ -36,7 +36,7 @@ From there: Vaporworks' [Farewell to an old friend](https://sketchfab.com/3d-mod
 
 ## How these are made
 
-- `web/src/engine/folk/people.ts`: thirty-three people built as shells of rings, among them six over 65, people using a stick, a walking frame, a wheelchair pushed by hand and a powered one, and two parents with prams. The skull is six rings of eight, its shape in the outline. A sleeve begins inside the collar and its rings turn as they cross the shoulder, so neck, shoulder and arm are one line. Hair falls in uneven clumps from a parting, with separate wedge-shaped locks.
+- `web/src/engine/folk/people.ts`: thirty-nine people built as shells of rings, six of them dressed to ride, among them six over 65, people using a stick, a walking frame, a wheelchair pushed by hand and a powered one, and two parents with prams. The skull is six rings of eight, its shape in the outline. A sleeve begins inside the collar and its rings turn as they cross the shoulder, so neck, shoulder and arm are one line. Hair falls in uneven clumps from a parting, with separate wedge-shaped locks.
 - `web/src/engine/folk/folk-gl.ts`: movement and paint. Each person's pose is worked out once a frame into a texture (`poses.ts`, `POSE_F`), and a vertex looks up the limb it is on. Legs and arms are solved from where the foot and hand are. The foot lands on its heel, rolls and leaves by the toe. Standing people bear their weight one of ten ways: on one hip; looking down at a telephone; on both legs with the belly forward; ankles crossed; sat back on the rear leg with arms folded; rocking with hands behind; planted wide; hanging off one hip with the other heel up; bent over a telephone in the hand; leaning away from a bag. Walkers differ in how much they roll, bounce and spread their feet, and some walk with a hand in a pocket, on a strap or round a telephone.
 - Clothes: twelve outfits for Sydney and twelve darker ones for Melbourne, each a top, a lower half, an accent and shoes chosen together (`OUTFITS`, `OUTFITS_DARK`). Any outfit can fall to any of the cast.
 - Skin: eight tones from deep brown to fair, a ramp by individual typology angle, the scale on which dermatology measures how light skin is. `mix.ts` gives each person a natural tone by background, then darkens it by the sun: 23.6 degrees for most, which is the difference measured on fifty adults in Brisbane between the inner arm (50.2) and the outer forearm (26.6) by [Dix and others, 2017](https://www.mdpi.com/2072-6643/9/10/1094). The effect is greater for runners, people in hi-vis and the old, less for children, for darker skin and for red-haired people. Nobody is drawn lighter than 37. The natural tones and those adjustments are judgements; the paper does not give its people's backgrounds, and Brisbane has more sun than Sydney or Melbourne. Before this, many of the lighter people stood at 36 to 53, the colour of skin the sun never reaches, partly because the page's light lifts every colour: `tools/people/skin.mjs` now works out the paint that shows as the colour meant.
@@ -106,7 +106,7 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 
 ## In a city, behind `?perf=folk`
 
-`web/src/engine/folk/city.ts` stands in for the walkers' figures of `web/src/engine/people.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt once, from the street and the hour, and kept until they leave the link.
+`web/src/engine/folk/city.ts` stands in for the near figures of `web/src/engine/people.ts`, on foot and riding, and for the near sitters of `web/src/engine/seats.ts`, as far out as those reach (about 150 m in the centre of Sydney). Where everybody is stays the walking model's to say: `tests/folk-city.test.ts` holds each of them to the place the marks' shader gives. Who they are is dealt once, from the street and the hour, and kept until they leave the link.
 
 - A street's kind is guessed from what the page knows of its link: a mall, a path, its class of rhythm, and how near the centre it is (`street`).
 - Its access is guessed from its slope, and from a station at its end. Nobody has an aid or a pram on steps. Kerb ramps and lifts are not in it yet.
@@ -115,21 +115,26 @@ Heights: the Australian Health Survey of 2011-12 measured means of 175.6 cm for 
 - People go at their stream's pace, so a stick or a frame is dealt only where that is 1.3 m a second or less.
 - The cast is modelled one a frame as the page opens, about 20 ms each, and the old figures stand in until all are done.
 
-Timed on this Mac in the middle of Sydney, old and new by turns on one page (the Mac busy with other work):
+**Riding.** A bicycle is a model apart from its rider (`people.ts` `thing`): a road bicycle, a town one to step through with a basket, and a scooter. Its wheels turn with the street and its cranks with the rider's feet. Of the time ridden on 1,065 trips by bicycle in the survey, 73% was men's and half was by people of 45 and over, and the riders follow that; the tenth that was children's is left out, for want of a child's bicycle. Scooters had 37 trips, too few to say much. Everybody on a bicycle has a helmet; a few on scooters have none. Where riders walk their bicycles, they walk on its left with a hand on the bar.
 
-| | Old, ms a frame | New | People drawn |
+**Sitting.** Who is at which seat and for how long stays as `seats.ts` has it. People sit with both feet down, legs crossed, or stretched out; with a telephone, arms folded, or hands in the lap, and lean on a table where there is one. Nobody with a pack, which would go through the chair.
+
+**Kaffiyehs.** Viveka asked for them here and there, and most in inner Melbourne. Wound about the neck with the point on the chest, black net on white, and one in five red. Any background and any clothes that leave the neck free. The shares are a guess (`kaffiyehs` in `mix.ts`): about 4 grown people in a hundred within 7 km of the middle of Melbourne, fewer than 1 in its outer suburbs and in Sydney, and more among the young.
+
+Timed on this Mac in the middle of Sydney, old and new by turns on one page. The Mac was busy with other work, so the least of eleven turns is given:
+
+| | Old, ms a frame | New | People and things drawn |
 |---|---|---|---|
-| In a crowded mall | 3.0 to 3.3 | 4.1 to 4.5 | 222 |
-| The same from 120 m | 2.4 to 2.5 | 2.9 to 3.1 | 165 |
-| A busy footpath | 2.8 to 4.1 | 3.7 to 6.3 | 260 |
+| In a crowded mall | 7.2 | 10.3 | 222 |
+| The same from 120 m | 6.0 | 8.4 | 184 |
+| A busy footpath | 5.2 | 7.5 | 282 |
 
-The processor's part rises from about 0.8 to 2.2 ms, half of it in working out who is where and half in 50 to 100 small draws. That is what to cut next: the far levels of all the cast could go in one draw.
+On a quieter Mac earlier in the day, with walkers alone, the same mall took 3.0 ms and 4.1. The processor's part rises by 0.4 to 0.8 ms, in working out who is where and in 50 to 110 small draws. That is what to cut next: the far levels of all the cast could go in one draw.
 
 Still to do before it could be the default:
 
-- Riders, people walking bicycles and people sitting still have the old bodies, and look it beside these.
-- Nobody stands still: the walking model has only walkers, so the ten stances are unused.
+- Nobody stands still: the walking model has only walkers, so the ten stances are unused. No child rides or sits.
 - Skin was set for the prototype page's light. It looks right in Sydney's sun, and has not been measured there.
 - Beyond the near figures the old marks are drawn, in the old clothes, so a person changes dress as they come near.
 - Each city's shares of skirts, hats, sleeves and shoes (`docs/melbourne/clothes.md`) do not yet choose among the cast.
-- Melbourne and phones are untried.
+- Melbourne has been looked at only briefly, and phones not at all.

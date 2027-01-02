@@ -3,14 +3,14 @@
  *  are on; so however many meshes there are, a frame sends one texture. */
 import type * as THREE from 'three';
 import { HEIGHT } from './people.ts';
-import { ACROSS, CELLS, POSES, POSE_F, POSE_V } from './folk-gl.ts';
+import { ACROSS, CELLS, POSES, POSES_MAX, POSE_F, POSE_V } from './folk-gl.ts';
 
 /** the parts of three.js used here: handed over, as engine/people.ts explains */
 export type PoseKit = Pick<typeof import('three'), 'WebGLRenderTarget' | 'InstancedBufferGeometry' | 'BufferAttribute' | 'DataTexture' | 'Mesh' | 'RawShaderMaterial' | 'Scene' | 'Camera' | 'Vector2' | 'Vector4'>;
 /** three.js's constants as numbers (tests/folk-city.test.ts holds them equal to three's) */
 export const K = { FloatType: 1015, HalfFloatType: 1016, RGBAFormat: 1023, NearestFilter: 1003, GLSL3: '300 es', DoubleSide: 2, NoBlending: 0 } as const;
-/** numbers a person: where (east, south, their way, the ground's height); who (three, and their pose with their face); how far faded
- *  in, the lamps' light on them, how far they had walked at time 0 and how fast they go; their body (bodyOf), and three spare */
+/** numbers a person: where (east, south, their way, the ground's height); who (three, and their pose with their face); how far
+ *  faded in with the lamps' light on them, the slope they ride on, how far they had walked at time 0 and how fast they go; their body (bodyOf), and three spare */
 const WIDE = 16;
 export class Poses {
   n = 0; readonly uniforms: Record<'uPose0' | 'uPose1' | 'uPose2' | 'uPose3' | 'uFolk', { value: THREE.Texture }>;
@@ -30,9 +30,9 @@ export class Poses {
   readonly room: number;
   clear() { this.n = 0; }
   /** Put somebody in, to be drawn by mesh `m`; false when there is no more room. */
-  add(m: number, x: number, z: number, way: number, y: number, who: readonly number[], pose: number, face: number, fade: number, lamp: number, s: number, v: number, body: number): boolean {
+  add(m: number, x: number, z: number, way: number, y: number, who: readonly number[], pose: number, face: number, fade: number, lamp: number, s: number, v: number, body: number, slope = 0): boolean {
     if (this.n >= this.room) return false; const A = this.rough; let o = this.n * WIDE; this.of[this.n++] = m;
-    A[o++] = x; A[o++] = z; A[o++] = way; A[o++] = y; A[o++] = who[0]; A[o++] = who[1]; A[o++] = who[2]; A[o++] = pose + 16 * face; A[o++] = fade; A[o++] = lamp; A[o++] = s; A[o++] = v; A[o] = body; return true;
+    A[o++] = x; A[o++] = z; A[o++] = way; A[o++] = y; A[o++] = who[0]; A[o++] = who[1]; A[o++] = who[2]; A[o++] = pose + POSES_MAX * face; A[o++] = Math.round(Math.min(1, Math.max(0, lamp)) * 63) + 0.98 * Math.min(1, Math.max(0, fade)); A[o++] = slope; A[o++] = s; A[o++] = v; A[o] = body; return true;
   }
   /** They are all in: sorted by mesh, and sent. */
   sort() {

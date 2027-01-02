@@ -30,7 +30,9 @@ export const skinAt = (ita: number) => Math.min(1, Math.max(0, (ita + 50) / 95))
 /** who: three numbers that dress a person (the third is where on the ramp their skin falls), and what they are doing (POSE) with
  *  sixteen times their face (mix.ts `pack`); at: where they stand and the way they face */
 /** how somebody bears their weight: walking, running, or standing one of ten ways. Most are on one leg more than the other, as people are. */
-export const POSE = { walk: 0, hip: 1, phone: 2, pockets: 3, run: 4, crossed: 5, folded: 6, behind: 7, wide: 8, slouch: 9, texting: 10, strap: 11, /** in a wheelchair */ sit: 12, /** walking hand in hand: an adult by the left, a child by the right */ hand: 13, /** walking behind a pram or a frame */ push: 14 } as const;
+export const POSE = { walk: 0, hip: 1, phone: 2, pockets: 3, run: 4, crossed: 5, folded: 6, behind: 7, wide: 8, slouch: 9, texting: 10, strap: 11, /** in a wheelchair */ sit: 12, /** walking hand in hand: an adult by the left, a child by the right */ hand: 13, /** walking behind a pram or a frame */ push: 14, /** on a road bicycle, a town one, a scooter; walking on the left of a bicycle */ road: 15, town: 16, scoot: 17, lead: 18, /** sitting on a bench, or at a table; on a seat 0.46 m up */ bench: 19, table: 20 } as const;
+/** poses a person's number has room for, below their face */
+export const POSES_MAX = 32;
 
 /** Each person's pose, worked out once a frame into a texture four pictures deep: a row of six cells a person (`CELLS`), their trunk, head,
  *  two legs and two arms. The mesh then only looks up the limb a vertex is on. The same few dozen lines would otherwise be gone through
@@ -46,6 +48,9 @@ vec3 tip(vec3 p, float r){ float c=cos(r), s=sin(r); return vec3(p.x*c-p.y*s,p.x
 ${'' /* the smallest turn that takes straight down to u */}
 vec3 hang(vec3 l, vec3 u){ vec3 v=cross(vec3(0.,-1.,0.),u); return l*-u.y+cross(v,l)+v*(dot(v,l)/max(1.-u.y,1e-3)); }
 struct Hold { vec3 move; float yawP, yawS, rollP, rollS, lean, nod, look, cock; } P;
+${'' /* which way the left crank points after so many metres: round once in 4.27 m, over the top and down ahead, and of every ten turns six to
+      nine pedalled and the rest coasted with the cranks level (some riders never coast) */}
+vec2 crank(float metres, float S, vec3 who){ float rev=metres/(4.27*S)+10.*fract(who.x*61.7+who.y*37.3), a=6.2832*fract(rev); return fract(rev*.1)*10.>=(who.x>.8?10.:6.+floor(who.x*5.))?vec2(1.,0.):vec2(cos(a),-sin(a)); }
 float K, KA, uOld; ${'' /* a child's legs and arms against an adult's; whether they are old */}
 ${'' /* the trunk: the pelvis turns and tilts one way, the shoulders the other, the spine between them */}
 vec3 trunk(vec3 p){ float h=HIP*K, t=smoothstep(h+.03,h+.38,p.y); p.y-=h; p=roll(p,mix(P.rollP,P.rollS,t)); p=yaw(p,mix(P.yawP,P.yawS,t)); p=tip(p,-P.lean*smoothstep(-.1,.3,p.y)); p.y+=h; if(uOld>.5) p.x+=.04*smoothstep(1.02,1.36,p.y); return p+P.move; } ${'' /* and an old back is rounded */}
@@ -76,14 +81,18 @@ vec3 foot(float u, float st, float g, float lift, float strike, float push){
   else { float v=(u-st)/(1.-st), e=v*v*(3.-2.*v); x=g*(2.*e-1.)+.06*sin(3.1416*v)*v; r=mix(-push,strike,smoothstep(0.,.8,v)); y=lift*sin(3.1416*pow(v,.75)); }
   vec2 pv=r>0.?vec2(-.07,0.):vec2(.11,0.), o=vec2(0.,ANK)-pv; float c=cos(r), s=sin(r);
   return vec3(x+pv.x+o.x*c-o.y*s,y+o.x*s+o.y*c,r); }
-int pose; bool kid, run, sit, held, push, walk; float S, u0, c1, s1, life, st, g, spread, up;
+int pose; bool kid, run, sit, held, push, walk, ride, scoot, lead, seat, tel; vec2 CR; ${'' /* CR: which way the left crank points */} float S, u0, c1, s1, life, st, g, spread, up;
 ${'' /* a leg, s its side: the hip, the knee, the ankle, how the foot tilts and how it is turned out */}
 void leg(float s, out vec3 H, out vec3 k, out vec3 T, out float r, out float yw){
   float L1=(HIP-KNEE)*K, L2=(KNEE-ANK)*K; H=trunk(vec3(0.,HIP*K,.079*s)); r=0.; yw=.1*s;
       if(walk){ vec3 f=foot(fract(u0+(s>0.?0.:.5)),st,g*(kid?1.:1.),run?.2:uOld>.5?.028:.045,run?.1:uOld>.5?.2:.34,run?.95:uOld>.5?.5:.8); T=vec3(f.x,f.y*1.,spread*s); r=f.z; if(kid) T.y=ANK+(f.y-ANK)*.9; }
       else { float free=clamp(.5-.5*s1*s,0.,1.); vec4 F=mix(SUP,FRE,free); float ch_=cos(F.w), sh_=sin(F.w); T=vec3(F.x+.11*(1.-ch_)+ANK*sh_,ANK*ch_+.11*sh_+.02*(1.-s1*s1),F.y*s); r=-F.w; yw=F.z*s; if(kid) T.y=ANK+(T.y-ANK)*.9; }
       if(sit){ T=vec3(.43,.165,.085*s); r=0.; yw=.08*s; }
-  k=joint(H,T,L1,L2,yaw(sit?vec3(1.,.8,0.):vec3(1.,0.,0.),-yw));
+  if(ride){ vec2 pd=vec2(0.,.28)+.17*CR*s; r=-.12-.16*CR.y*s; T=vec3(pd.x-.1,pd.y+.115,.115*s); yw=.04*s; }
+  if(scoot){ T=vec3(s>0.?-.16:.13,.135+ANK,.035*s); yw=s>0.?.5:.12; }
+  if(seat){ ${'' /* feet flat, one leg over the other, or both stretched out; a child's hang */}
+    float way=fract(who.x*53.1), over=who.y>.5?1.:-1.; T=vec3(.4/S,ANK,.1*s); if(kid){ T=vec3(.3/S,.25/S,.07*s); r=-.25; } else if(way<.3&&s==over){ T=vec3(.5,.36/S,-.03*s); r=-.35; yw=-.1*s; } else if(way<.3) T.z=.05*s; else if(way<.45){ T=vec3(.62,ANK+.01,.06*s); r=.3; } else if(way<.6&&s==over) T.x-=.2; }
+  k=joint(H,T,L1,L2,yaw(sit||seat?vec3(1.,.8,0.):ride?vec3(1.,.5,0.):vec3(1.,0.,0.),-yw));
 }
 ${'' /* an arm, sd its side: the shoulder, the elbow, the wrist, which way the hand hangs, and a stick's foot */}
 void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tipS){
@@ -92,7 +101,7 @@ void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tip
     ${'' /* what each hand is at: 0 hanging or swinging, 1 on the hip, 2 holding a telephone, 3 in a pocket, 4 folded, 5 behind, 7 on the strap of a bag */}
     float odd=fract(who.x*31.7+who.y*3.1); int hand=0;
     if(pose==0){ if(act) hand=odd<.1?2:odd<.24?3:odd<.6&&uBag>.5&&uBag<1.5?7:0; } else if(pose==1) hand=act?1:0; else if(pose==2) hand=act?2:0; else if(pose==3) hand=3; else if(pose==5) hand=act?2:3; else if(pose==6) hand=4; else if(pose==7) hand=5; else if(pose==8) hand=1; else if(pose==9) hand=act?3:0; else if(pose==10) hand=2; else if(pose==11) hand=sd>0.?7:0;
-    if(cane) hand=8; if(held) hand=(sd>0.)!=kid?9:0; if(push) hand=10; if(sit) hand=11;
+    if(cane&&!seat) hand=8; if(held) hand=(sd>0.)!=kid?9:0; if(push) hand=10; if(sit) hand=11; if(ride||scoot) hand=12; if(lead) hand=sd<0.?13:0; if(seat) hand=tel&&act?2:pose==20?15:14;
     if(run){ th=.62*sw-.25; el=1.65+.2*sw; } else if(walk){ th=(.1+.34*(.5+.8*fract(who.z*29.1)))*sw+.06; el=.22+.22*max(-sd*cos(ph-.5),-.4)+.05; } else { th=-.04+.03*sin(life*.7+sd); el=.22; }
     vec3 d1=vec3(sin(th),-cos(th),.15*sd), d2=vec3(sin(th+el),-cos(th+el),(run?-.28:.02)*sd); T=H+normalize(d1)*L1+normalize(d2)*L2;
     if(hand==1){ T=trunk(vec3(.05,.965+up,.17*sd)); pl=vec3(-.55,0.,sd); }
@@ -104,15 +113,19 @@ void arm(float sd, out vec3 H, out vec3 e, out vec3 T, out vec3 u3, out vec3 tip
     if(hand==9){ T=vec3(.03,.77/S,.245/S*sd); pl=vec3(-.6,-.5,.6*sd); } ${'' /* two hands, one of each, met between them */}
     else if(hand==10){ T=uAid<1.5?vec3(.25,.885,.25*sd):vec3(.34,.975,.15*sd); pl=vec3(-.7,-.6,.5*sd); }
     else if(hand==11){ float f=PI2*fract(uT*.85+who.x), m_=step(.01,go.y); T=uAid>2.5?vec3(.17,.735,.25*sd):vec3(-.02+m_*.17*sin(f),.615-m_*.045*(1.-cos(f)),.28*sd); pl=vec3(-1.,0.,uAid>2.5?.2*sd:.5*sd); }
+    if(hand==12){ T=scoot?vec3(.305,1.075,.2*sd):pose==16?vec3(.175,1.115,.255*sd):vec3(.45,1.02,.205*sd); pl=vec3(-.35,-1.,.55*sd); }
+    else if(hand==13){ T=vec3(.2,1.11,-.225); pl=vec3(-.6,-.7,-.5); }
+    else if(hand==14){ float h_=fract(who.y*17.7); T=trunk(h_<.3?(act?vec3(.19,1.13+up,-.07*sd):vec3(.16,1.09+up,-.075*sd)):vec3(.24,HIP*K+.115,(h_<.65?.03:.1)*sd)); pl=vec3(-.4,-.6,.8*sd); }
+    else if(hand==15){ T=vec3(.36/S,.8/S,(act?.03:.13)*sd); if(act&&fract(who.x*7.9+life*.05)<.3) T=trunk(vec3(.2,1.36+up,.05*sd)); pl=vec3(-.35,-.8,.75*sd); }
     tipS=vec3(.2,0.,-.235);
     if(cane){ ${'' /* a stick goes down with the other foot, a little ahead of it, and the hand follows */}
       if(walk){ vec3 f=foot(fract(u0+.02),st,g,.05,0.,0.); tipS=vec3(f.x+.12,max(f.y-ANK,0.),-.25); } T=vec3(mix(.1,tipS.x,.55)+.02,.79+tipS.y*.5,-.235); pl=vec3(-1.,0.,-.5); }
     e=joint(H,T,L1,L2,pl); vec3 u1=normalize(e-H), u2=normalize(T-e);
-    u3=hand==1?normalize(vec3(.35,-.9,-.25*sd)):hand==4?normalize(vec3(-.55,act?.25:.1,-.75*sd)):hand==7?normalize(vec3(-.1,.8,.45*sd)):hand==5?u2:hand==9?normalize(kid?u2:vec3(0.,-1.,.12*sd)):hand==10||hand==11?normalize(vec3(.75,-.65,0.)):normalize(u2+vec3(walk&&hand==0?-.25*sw:0.,hand==2?-.1:-.35,0.));
+    u3=hand==1?normalize(vec3(.35,-.9,-.25*sd)):hand==4?normalize(vec3(-.55,act?.25:.1,-.75*sd)):hand==7?normalize(vec3(-.1,.8,.45*sd)):hand==5?u2:hand==9?normalize(kid?u2:vec3(0.,-1.,.12*sd)):hand>=10&&hand<14?normalize(vec3(.75,-.65,0.)):hand>=14?normalize(vec3(1.,-.25,-.45*sd)):normalize(u2+vec3(walk&&hand==0?-.25*sw:0.,hand==2?-.1:-.35,0.));
 }
 void main(){
   who=vWho; go=vGo.xy; int b=int(vGo.z+.5); uKid=float(b%2); uOld=float(b/2%3); uRun=float(b/6%2); uAid=float(b/12%5); uBag=float(b/60%3); uTall=b/180>0?uTalls.zw:uTalls.xy;
-  pose=int(who.w+.5)%16; kid=uKid>.5; K=kid?.84:1.; KA=K; up=HIP*(K-1.); run=pose==4; sit=pose==12; held=pose==13; push=pose==14; walk=pose==0||run||held||push;
+  pose=int(who.w+.5)%32; kid=uKid>.5; K=kid?.84:1.; KA=K; up=HIP*(K-1.); run=pose==4; sit=pose==12; held=pose==13; push=pose==14; ride=pose==15||pose==16; scoot=pose==17; lead=pose==18; seat=pose==19||pose==20; walk=pose==0||run||held||push||lead; tel=pose==2||pose==5||pose==10||(pose==0&&fract(who.x*31.7+who.y*3.1)<.1)||(seat&&fract(who.y*31.3)<(pose==19?.4:.18));
   ${'' /* their height: three even chances added make a bell curve, near enough, cut off at three deviations; 1.668 m is the model's, to
         the crown, and shoes add two centimetres */}
   float bell=(fract(who.x*57.31+who.y*13.7)+fract(who.y*91.7+who.z*3.3)+fract(who.z*43.9+who.x*7.1)-1.5)*2.; S=kid?(held?.58+.13*who.y:.72+.14*who.y):(uTall.x+.02+uTall.y*bell)/1.668;
@@ -126,6 +139,12 @@ void main(){
     spread*=.5+1.1*fract(who.x*23.9); P.move=vec3(run?.05:.02,bob*K*(run?1.:.75+.5*fract(who.z*19.7)),(run?.012:.026)*s1*roam); P.yawP=.13*c1*roam; P.yawS=(run?-.2:-.15)*cos(PI2*(u0-.04)); P.rollP=(run?.05:.075)*s1*roam; P.rollS=-.035*s1*roam;
     P.lean=run?.17:.03+.03*fract(who.z*23.3); P.nod=.025*cos(2.*PI2*(u0-.14))+(run?.08:0.);
     if(push){ P.lean+=uAid<1.5?.11:.04; P.yawS*=.25; P.look*=.6; }
+  } else if(ride||scoot){
+    SUP=FRE=vec4(0.); s1=1.; c1=0.; float upr=pose==16?1.:0.; CR=crank(go.x+go.y*uT,S,who.xyz);
+    if(scoot){ P.move=vec3(-.05,.115,0.); P.lean=.06; P.yawP=P.yawS=.18; P.rollP=P.rollS=0.; P.nod=0.; }
+    else { P.move=vec3(-.135,.99-HIP,0.); P.lean=mix(.86,.34,upr)+.05*(fract(who.x*37.1)-.5); P.rollP=.05*CR.y; P.rollS=-.02*CR.y; P.yawP=P.yawS=0.; P.nod=mix(.12,0.,upr); }
+  } else if(seat){
+    SUP=FRE=vec4(0.); s1=1.; c1=0.; P.move=vec3(0.,.555/S-HIP*K,0.); P.yawP=P.rollP=P.rollS=0.; P.yawS=.12*sin(life*.13); P.nod=tel?.34:.03; P.lean=pose==19?(tel?.16:-.1)+.03*sin(life*.19):.13+.06*sin(life*.17); if(!tel) P.look*=1.8;
   } else if(sit){
     SUP=FRE=vec4(0.); float go_=step(.01,go.y)*step(uAid,2.5); P.move=vec3(-.04,-.345,0.); P.yawP=P.yawS=P.rollP=P.rollS=P.nod=0.; P.lean=-.05+go_*(.1+.07*sin(PI2*fract(uT*.85+who.x))); s1=1.; c1=0.;
   } else {
@@ -150,7 +169,6 @@ void main(){
   int cell=int(vCell);
   if(cell==0){
     ${'' /* whether each hand has a telephone in it */}
-    bool tel=pose==2||pose==5||pose==10||(pose==0&&fract(who.x*31.7+who.y*3.1)<.1);
     o0=vec4(P.move,S); o1=vec4(P.yawP,P.yawS,P.rollP,P.rollS); vec3 H,e,T,u3,tipS; if(uOld>1.5) arm(-1.,H,e,T,u3,tipS); o2=vec4(tipS,P.lean); o3=vec4(tel?(who.y>.5?1.:-1.):0.,walk?1.:0.,0.,0.);
   } else if(cell==1){
     ${'' /* the head rides level on the neck and looks where it likes; hair below it lags: two sides of its turn, and the third is square to both */}
@@ -163,23 +181,29 @@ void main(){
 export const FOLK_V = /* glsl */ `
 attribute vec4 a; attribute vec3 b; attribute vec2 shade;
 uniform float uFirst; uniform highp sampler2D uFolk; varying vec2 vFL; ${'' /* this mesh's first in the table of people; how far faded in somebody is, and the light of their street's lamps */}
-uniform float uPpm, uKid, uAged; uniform vec3 uBand, uEye; uniform highp sampler2D uPose0, uPose1, uPose2, uPose3;
+uniform float uPpm, uKid, uAged, uThing, uT; uniform vec3 uBand, uEye; uniform highp sampler2D uPose0, uPose1, uPose2, uPose3;
 varying vec3 vW, vR, vM, vH;
 ${SHAPE}
 void main(){
-  int id=int(uFirst+.5)+gl_InstanceID; ivec2 mine=ivec2(id%${ACROSS},id/${ACROSS}), c0=ivec2(mine.x*6,mine.y); mine.x*=4; vec4 at=texelFetch(uFolk,mine,0), who=texelFetch(uFolk,mine+ivec2(1,0),0); vFL=texelFetch(uFolk,mine+ivec2(2,0),0).xy;
+  int id=int(uFirst+.5)+gl_InstanceID; ivec2 mine=ivec2(id%${ACROSS},id/${ACROSS}), c0=ivec2(mine.x*6,mine.y); mine.x*=4; vec4 at=texelFetch(uFolk,mine,0), who=texelFetch(uFolk,mine+ivec2(1,0),0); vec4 go=texelFetch(uFolk,mine+ivec2(2,0),0); vFL=vec2(fract(go.x)/.98,floor(go.x)/63.);
   vec3 wp=vec3(at.x,0.,at.y); float ppm=uPpm/max(distance(uEye,wp+vec3(0.,1.,0.)),.1);
   ${'' /* how far along its slide each vertex is: all within this level's band, some sooner than others, so the mesh melts and does not lurch */}
   float w=uBand.z>.5?0.:clamp((uBand.x-ppm)/(uBand.x-uBand.y),0.,1.); w=smoothstep(0.,1.,clamp(w*1.6-.6*fract(a.x*71.3+a.y*37.7+a.z*19.1),0.,1.));
   vec3 p=mix(a.xyz,b,w), R=p; int mat=int(a.w/8.+.01), ch=int(a.w+.5)-mat*8; float sd=ch==2||ch==4?1.:-1.;
 
-  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uAged; int face=int(who.w+.5)/16;
+  bool kid=uKid>.5; K=kid?.84:1.; KA=K; uOld=uThing<-.5?float(int(texelFetch(uFolk,mine+ivec2(3,0),0).x+.5)/2%3):uAged; ${'' /* what is worn goes with its wearer's back */} int face=int(who.w+.5)/32;
   vec4 t0=texelFetch(uPose0,c0,0), t1=texelFetch(uPose1,c0,0), t2=texelFetch(uPose2,c0,0); float S=t0.w; P.move=t0.xyz; P.yawP=t1.x; P.yawS=t1.y; P.rollP=t1.z; P.rollS=t1.w; P.lean=t2.w;
   ${'' /* --- a child's shorter legs and arms, in the rest pose --- */}
   if(ch==2||ch==3) p.y*=mix(1.,K,smoothstep(.0,.12,p.y)); else { if(ch>3&&ch<6) p.y=SHO+(p.y-SHO)*KA; if(kid&&ch==6) p.y=p.y>.9?p.y+HIP*(K-1.):p.y*K; else p.y+=HIP*(K-1.); }
   float up=HIP*(K-1.);
   vec3 q;
-  if(ch==0) q=trunk(p);
+  if(uThing>.5){ ${'' /* a bicycle or a scooter: its wheels turn with the street, its cranks with the rider's feet */}
+    float dist=go.z+go.w*uT; vec2 o, c; q=vec3(R.x,R.y,R.z);
+    if(ch==2||ch==3){ bool sc=uThing>1.5; float rad=sc?.11:.34; o=vec2((sc?.42:.52)*(ch==2?-1.:1.),sc?.09:.326); float an=mod(dist/(rad*S),6.2832); c=vec2(cos(an),-sin(an)); }
+    else if(ch==4){ o=vec2(0.,.28); c=crank(dist,S,who.xyz); }
+    if(ch<5){ vec2 d=q.xy-o; q.xy=o+d.x*c+d.y*vec2(-c.y,c.x); }
+  }
+  else if(ch==0) q=trunk(p);
   else if(ch==1){
     ivec2 c=c0+ivec2(1,0); vec4 n=texelFetch(uPose0,c,0), x=texelFetch(uPose1,c,0), y=texelFetch(uPose2,c,0);
     vec3 l=p-vec3(0.,1.375+up,0.); float hs=kid?1.24:1.02*pow(S,-.6); l*=hs; if(mat==2){ float lo=smoothstep(.06,-.2,l.y); l.x-=lo*n.w; l.z-=lo*x.w; }
@@ -209,13 +233,13 @@ void main(){
     else ${'' /* the shoulder belongs to the trunk near the neck and to the arm past its corner, and changes smoothly between */}
     q=mix(trunk(p),q,smoothstep(.08,.19,abs(p.z)+1.25*max(1.245-(p.y-up),0.)));
   }
-  if(mat==8&&texelFetch(uPose3,c0,0).x*sd<.5) q=trunk(vec3(0.,1.1+up,0.)); ${'' /* no telephone */}
-  q*=S; q=yaw(q,at.z); vec3 W=wp+vec3(q.x,q.y+at.w,-q.z);
+  if(uThing<.5&&mat==8&&texelFetch(uPose3,c0,0).x*sd<.5) q=trunk(vec3(0.,1.1+up,0.)); ${'' /* no telephone */}
+  q*=S; q.y+=q.x*go.y; q=yaw(q,at.z); ${'' /* whoever is on wheels tilts with the hill */} vec3 W=wp+vec3(q.x,q.y+at.w,-q.z);
   vR=R; vM=vec3(float(mat)+float(ch)*.1+.05,mix(shade.x,shade.y,w),float(face)); vH=who.xyz; vW=W; gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);
 }`;
 
 export const FOLK_F = /* glsl */ `
-varying vec3 vW, vR, vM, vH; uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uT, uKid, uWire, uMute, uRun;
+varying vec3 vW, vR, vM, vH; uniform vec4 uPaint; uniform vec3 uMore; uniform float uBag, uThing, uT, uKid, uWire, uMute, uRun;
 varying vec2 vFL;
 ${'' /* uPaint: glasses, top, legs, and whether top and skirt are one dress */}
 #ifdef DARK
@@ -302,8 +326,14 @@ void main(){
     if(uPaint.z==2.&&leg&&r.y<.16) al=mix(bot,vec3(.5),.3); if(uPaint.z==3.&&abs(r.x-.003)<.0115&&az>.085) al=acc; if(uPaint.z==5.&&leg&&az>.098&&abs(r.y-.645)<.062) al=abs(r.y-.69)<.0035||r.y>.702?d:mix(bot,d,.35); if(uPaint.z==6.&&r.x>0.){ if(chn>5.5){ if(abs(fract(r.y*22.)-.5)<.17&&abs(r.z)<.0075) al=acc; else if(abs(abs(r.z)-.017)<.0016) al=d; } else if(!leg&&az<.0025&&r.y<.995) al=d; }
     if(uPaint.z==4.&&leg&&r.x>.0) al=mix(al,d,ink(abs(az-.08)-.0022,.0022)); }
   else if(m==5){ al=sho; if(r.y<uMore.y) al=vec3(.66,.64,.58); else if(r.x>.03&&abs(az-.082)<.019&&r.y>.05&&r.y<.15) al=fract(r.x*34.)<.5&&r.x<.1?dark(sho):mix(sho,vec3(.66,.64,.58),.75); else if(uMore.y>.025&&r.x<-.045) al=acc; }
-  else if(m==6){ al=acc; if(uPaint.w<.5&&r.x>.118&&r.y<1.61) al=dark(al); if(uPaint.w==2.){ al=vec3(.5,.37,.19); if(r.y>1.605&&r.y<1.638&&length(r.xz)<.15) al=vec3(.05,.045,.05); } if(uPaint.w==3.) al=fract(h2*7.7)<.6||dot(bot,vec3(.33))>.3?dark(top):dark(bot); if(uPaint.w==5.&&r.y<1.615) al=dark(al); }
+  else if(m==6){ al=acc; if(uPaint.w==6.){ ${'' /* a helmet: a plain shell with its vents */} float f=fract(h2*11.3); al=calm(f<.3?vec3(.62,.61,.58):f<.6?vec3(.035,.036,.04):f<.8?acc:top); if(r.y>1.615&&abs(fract(r.z*21.+.5)-.5)<.16&&r.x>-.1&&r.x<.085) al=al*.3+.004; } if(uPaint.w<.5&&r.x>.118&&r.y<1.61) al=dark(al); if(uPaint.w==2.){ al=vec3(.5,.37,.19); if(r.y>1.605&&r.y<1.638&&length(r.xz)<.15) al=vec3(.05,.045,.05); } if(uPaint.w==3.) al=fract(h2*7.7)<.6||dot(bot,vec3(.33))>.3?dark(top):dark(bot); if(uPaint.w==5.&&r.y<1.615) al=dark(al); }
   else if(m==7){ al=mix(acc,vec3(.33,.17,.07),step(.55,fract(h3*13.))); if(r.x<-.2&&abs(r.y-1.08)<.01) al=dark(al); }
+  else if(m==18){ ${'' /* a kaffiyeh: a net of black, or one in five of red, on white, leaves between, and two bars along its rim */}
+    vec3 w=vec3(.66,.65,.61), k=fract(h2*37.7)<.2?vec3(.46,.03,.03):vec3(.022,.022,.026); float an=atan(r.z,r.x), co=max(cos(an),0.), rim=r.y-(1.262-.15*co*co*co), u=an*.125, v=r.y; al=w;
+    vec2 g=vec2(u+v,u-v)*26.; vec2 f=abs(fract(g)-.5); al=mix(al,k,ink((.5-max(f.x,f.y))/26.-.0034,.0034)); al=mix(al,k,ink((max(f.x,f.y)-.17)/26.,.006)*.85);
+    if(rim<.034) al=rim>.027||(rim<.019&&rim>.008)?k:w; if(!gl_FrontFacing) al=mix(w,k,.35); }
+  else if(m==17) al=r.x>0.?vec3(.85):vec3(.5,.03,.02);
+  else if(m==15&&uThing>.5){ float f=fract(h2*19.3); al=calm(f<.34?vec3(.03,.032,.036):f<.48?vec3(.62,.61,.57):f<.62?vec3(.42,.05,.04):f<.76?vec3(.05,.15,.36):f<.88?vec3(.1,.27,.24):vec3(.62,.42,.1)); }
   else if(m==14) al=vec3(.13,.135,.145);
   else if(m==16) al=vec3(.028,.028,.032);
   else if(m==15) al=mix(dark(bot),acc,step(.45,fract(h2*19.)));
@@ -319,7 +349,7 @@ void main(){
   if(!gl_FrontFacing){ if(abs(dot(N,normalize(cameraPosition-vW)))<.35) discard; al*=vec3(.5,.49,.55); } ${'' /* inside a sleeve, a hem, a fall of hair; edge on, it would only draw a dark line round the limb */}
   ${'' /* light: the planes are only just told apart, for the picture is made of flat shapes; the sky's light comes from above */}
   N=normalize(mix(N,normalize(vec3(uSunDir.x*.55,.75,uSunDir.z*.55)),m==1?.94:m==2||m==6?.8:.72)); vec3 c=lit(al,N,vW,vM.y*mix(.82,1.,smoothstep(0.,.5,vW.y)));
-  c+=al*vec3(1.,.72,.45)*vFL.y*uLamps*1.1;
+  c+=al*vec3(1.,.72,.45)*vFL.y*uLamps*1.1; if(m==17) c+=(r.x>0.?vec3(1.,.95,.85)*2.4:vec3(1.,.05,.02)*1.6)*uLamps;
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
   if(uWire>.5) gl_FragColor.rgb=uWire>1.5?vec3(.05):c;
 }`;

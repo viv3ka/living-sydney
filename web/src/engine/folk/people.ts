@@ -9,7 +9,7 @@
 import type { Mesh } from './simplify.ts';
 
 export const CHAIN = { torso: 0, head: 1, legL: 2, legR: 3, armL: 4, armR: 5, skirt: 6, /** what rolls along with them: a pram, a frame, a chair */ prop: 7 } as const;
-export const MAT = { skin: 0, face: 1, hair: 2, top: 3, bottom: 4, shoe: 5, hat: 6, bag: 7, phone: 8, frame: 9, lens: 10, gold: 11, inner: 12, stick: 13, metal: 14, cloth: 15, tyre: 16 } as const;
+export const MAT = { skin: 0, face: 1, hair: 2, top: 3, bottom: 4, shoe: 5, hat: 6, bag: 7, phone: 8, frame: 9, lens: 10, gold: 11, inner: 12, stick: 13, metal: 14, cloth: 15, tyre: 16, lamp: 17, net: 18 } as const;
 /** a ring: its height, its centre ahead and to the left, its half widths ahead and across, its shade (1 is light) */
 type Ring = [y: number, cx: number, cz: number, rx: number, rz: number, shade?: number, /** how far its outer edge is tipped up, in radians: a shoulder's rings turn from lying across the body to lying across the arm */ tilt?: number];
 
@@ -203,6 +203,7 @@ function head(b: Body, hair: string | null, hat: string | null, beard: boolean, 
   if (rings) for (const d of [1, -1]) b.loft(CHAIN.head, MAT.gold, 5, [[1.474, -0.004, 0.094 * d, 0.005, 0.005], [1.452, -0.004, 0.097 * d, 0.014, 0.006], [1.43, -0.004, 0.095 * d, 0.006, 0.005]], { capA: true, capB: true, care: 2 });
   if (hat === 'scarf') HAIR.scarf(b, seed);
   if (hat === 'cap') { shell(b, { rows: 4, line: () => 1.592, thick: (a, y) => 0.013 + 0.006 * step(1.63, 1.66, y) }, MAT.hat, seed); b.along(CHAIN.head, MAT.hat, 0, [[0.085, 1.592, 1.608, 0.082, 0.95], [0.14, 1.59, 1.604, 0.084, 0.95], [0.188, 1.58, 1.592, 0.07, 0.95], [0.214, 1.571, 1.581, 0.038, 0.95]]); }
+  if (hat === 'helmet') shell(b, { rows: 5, lift: 0.01, line: (a) => (ab(a) < 62 ? 1.602 : ab(a) < 110 ? 1.58 : 1.55), thick: (a, y) => 0.02 + 0.012 * step(1.56, 1.62, y) + 0.01 * step(120, 180, ab(a)) }, MAT.hat, seed);
   if (hat === 'bucket') b.loft(CHAIN.head, MAT.hat, 13, [[1.556, -0.008, 0, 0.17, 0.152, 0.6], [1.562, -0.008, 0, 0.172, 0.154], [1.612, -0.01, 0, 0.131, 0.113], [1.618, -0.01, 0, 0.127, 0.109, 0.9], [1.69, -0.014, 0, 0.108, 0.092], [1.702, -0.014, 0, 0.094, 0.079]], { capB: true });
   if (hat === 'beanie') { shell(b, { rows: 5, lump: 0.002, lift: 0.012, line: () => 1.585, thick: () => 0.011 }, MAT.hat, seed); b.loft(CHAIN.head, MAT.hat, 13, [[1.562, -0.012, 0, 0.124, 0.104, 0.8], [1.568, -0.012, 0, 0.131, 0.111], [1.612, -0.012, 0, 0.129, 0.109], [1.622, -0.012, 0, 0.1, 0.082]], {}); }
   if (hat === 'straw') { const y = 1.6; b.loft(CHAIN.head, MAT.hat, 14, [[y - 0.016, -0.01, 0, 0.11, 0.092, 0.55], [y - 0.012, -0.01, 0, 0.225, 0.2, 0.62], [y - 0.006, -0.01, 0, 0.226, 0.201], [y + 0.012, -0.01, 0, 0.139, 0.12], [y + 0.03, -0.01, 0, 0.131, 0.112], [y + 0.1, -0.012, 0, 0.114, 0.095], [y + 0.118, -0.014, 0, 0.076, 0.06]], { capB: true }); }
@@ -210,7 +211,7 @@ function head(b: Body, hair: string | null, hat: string | null, beard: boolean, 
 
 // --- the body and its clothes -----------------------------------------------------------------------------------------------
 export interface Look {
-  name: string; hair: string | null; hat?: 'cap' | 'straw' | 'scarf' | 'bucket' | 'beanie'; beard?: boolean; /** earrings */ rings?: boolean;
+  name: string; hair: string | null; hat?: 'cap' | 'straw' | 'scarf' | 'bucket' | 'beanie' | 'helmet'; /** dressed to ride, and met only on wheels: on a road bicycle, or whatever they have */ ride?: 'road' | 'any'; beard?: boolean; /** earrings */ rings?: boolean;
   top: 'jumper' | 'tee' | 'boxy' | 'shirt' | 'singlet' | 'jacket' | 'crop' | 'blazer' | 'coat' | 'dress'; /** what stands at the neck */ neck?: 'funnel' | 'hood' | 'roll'; bottom: 'slim' | 'chinos' | 'wide' | 'baggy' | 'barrel' | 'capri' | 'shorts' | 'jorts' | 'mini' | 'midi' | 'leggings'; shoes: 'hitop' | 'sneaker' | 'chunky' | 'boot' | 'tall' | 'flat';
   bag?: 'tote' | 'pack'; /** scales: shoulders, waist, hips, belly forward in metres, limbs */ build?: [number, number, number, number, number];
   /** eyewear: 1 round, 2 square, 3 sunglasses; and paint, for the fragment shader: top: 1 a patch, 2 broad stripes, 3 a shirt open on a tee, 4 a hi-vis band, 5 buttons, 6 a print of cut leaves, 7 two blocks of colour, 8 a disc, 9 fine stripes, 10 open, with lapels, 13 spots, 14 a work jacket with pockets, open on stripes, 15 a trench coat, belted, 16 a zip, 11 dungarees over fine stripes, 12 a band across the chest; trousers: 1 torn, 2 turned up, 3 a stripe down the side, 4 a pressed crease, 5 cargo pockets, 6 a fly front with buttons */
@@ -220,15 +221,15 @@ export interface Look {
 export const SLEEVE = { jumper: 0.93, tee: 1.15, boxy: 1.085, crop: 0.84, jacket: 0.835, blazer: 0.835, shirt: 1.06, singlet: 1.28, coat: 0.84, dress: 1.19 };
 
 /** a bar from one point to another, square in section */
-function bar(b: Body, mat: number, p: P3, q: P3, r: number, care = 2.5) {
-  const t = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...t), u = ab(t[1]) / l > 0.8 ? [1, 0, 0] : [0, 1, 0], s = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], sl = Math.hypot(...s), S = s.map((x) => x / sl), V = [(t[1] * S[2] - t[2] * S[1]) / l, (t[2] * S[0] - t[0] * S[2]) / l, (t[0] * S[1] - t[1] * S[0]) / l], code = CHAIN.prop + 8 * mat;
+function bar(b: Body, mat: number, p: P3, q: P3, r: number, care = 2.5, chain: number = CHAIN.prop) {
+  const t = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...t), u = ab(t[1]) / l > 0.8 ? [1, 0, 0] : [0, 1, 0], s = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], sl = Math.hypot(...s), S = s.map((x) => x / sl), V = [(t[1] * S[2] - t[2] * S[1]) / l, (t[2] * S[0] - t[0] * S[2]) / l, (t[0] * S[1] - t[1] * S[0]) / l], code = chain + 8 * mat;
   const ring = (c: P3) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => b.v(c[0] + (S[0] * i + V[0] * j) * r, c[1] + (S[1] * i + V[1] * j) * r, c[2] + (S[2] * i + V[2] * j) * r, code, 1, care));
   b.out(b.rings([ring(p), ring(q)], true, [b.v(...p, code, 1, care), b.v(...q, code, 1, care)]));
 }
 /** a wheel standing along the way they go: a tyre, and spokes if it is big enough to see through */
-function wheel(b: Body, x: number, z: number, R: number, r: number, n = 10) {
-  const code = CHAIN.prop + 8 * MAT.tyre, rows = Array.from({ length: n + 1 }, (_, i) => { const a = ((i % n) / n) * Math.PI * 2; return [[0, 0], [-1.6, 1], [-1.6, -1]].map(([d, w]) => b.v(x + Math.cos(a) * (R + d * r), R + Math.sin(a) * (R + d * r), z + w * r * 0.8, code, 1, 2.5)); });
-  b.out(b.rings(rows, true, [null, null])); for (let i = 0; i < (R > 0.2 ? 3 : 1); i++) { const a = (i / 3) * Math.PI + 0.3, c = Math.cos(a) * (R - r), s = Math.sin(a) * (R - r); bar(b, MAT.metal, [x - c, R - s, z], [x + c, R + s, z], 0.005, 1.5); }
+function wheel(b: Body, x: number, z: number, R: number, r: number, n = 10, chain: number = CHAIN.prop, spokes = R > 0.2 ? 3 : 1) {
+  const code = chain + 8 * MAT.tyre, rows = Array.from({ length: n + 1 }, (_, i) => { const a = ((i % n) / n) * Math.PI * 2; return [[0, 0], [-1.6, 1], [-1.6, -1]].map(([d, w]) => b.v(x + Math.cos(a) * (R + d * r), R + Math.sin(a) * (R + d * r), z + w * r * 0.8, code, 1, 2.5)); });
+  b.out(b.rings(rows, true, [null, null])); for (let i = 0; i < spokes; i++) { const a = (i / spokes) * Math.PI + 0.3, c = Math.cos(a) * (R - r), s = Math.sin(a) * (R - r); bar(b, MAT.metal, [x - c, R - s, z], [x + c, R + s, z], 0.005, 1.5, chain); }
 }
 /** What goes with somebody, resting where their hands will find it (folk-gl.ts poses 12 and 14) */
 function prop(b: Body, kind: NonNullable<Look['aid']>) {
@@ -244,6 +245,42 @@ function prop(b: Body, kind: NonNullable<Look['aid']>) {
     b.along(C, MAT.cloth, 0, [[-0.17, 0.4, 0.45, 0.2, 1], [0.25, 0.4, 0.45, 0.2, 1]]); b.along(C, MAT.cloth, 0, [[-0.215, 0.45, pw ? 0.98 : 0.84, 0.19, 1], [-0.175, 0.45, pw ? 0.98 : 0.84, 0.19, 1]]); b.along(C, M, 0, [[0.38, 0.065, 0.08, 0.15, 1], [0.53, 0.065, 0.08, 0.15, 1]]);
     if (pw) { b.along(C, M, 0, [[-0.2, 0.14, 0.38, 0.19, 1], [0.24, 0.16, 0.38, 0.19, 1]]); bar(b, M, [0.2, 0.69, -0.255], [0.22, 0.76, -0.255], 0.01); }
   }
+}
+
+/** A kaffiyeh, apart from whoever wears it, so that anybody can: folded to a triangle, wound about the neck in loose folds, its point on the
+ *  chest. It hangs on the trunk and goes as that goes. Its rim falls to `kaffiyehRim` at each bearing from ahead, which the paint knows too. */
+export const kaffiyehRim = (c: number) => 1.262 - 0.15 * Math.max(0, c) ** 3;
+function kaffiyeh(): Mesh {
+  const b = new Body(), code = CHAIN.torso + 8 * MAT.net, n = 16, rows: number[][] = [];
+  for (let r = 0; r < 6; r++) rows.push(Array.from({ length: n }, (_, j) => {
+    const a = ((j + 0.5) / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), rim = kaffiyehRim(c), f = 1 + (r > 0 && r < 4 ? 0.16 * (rnd(j, r * 5.3) - 0.5) : 0);
+    const [y, rx, rz] = [[1.375, 0.064, 0.064], [1.404, 0.084, 0.086], [1.372, 0.108, 0.112], [1.335, 0.114, 0.128], [(1.335 + rim) / 2 + 0.006, 0.134 + 0.03 * Math.max(0, c), 0.166], [rim, 0.15 + 0.034 * Math.max(0, c), 0.184]][r];
+    return b.v(-0.008 + c * rx * f, y + (r === 2 ? 0.012 * (rnd(j, 9.1) - 0.5) : 0), s * rz * f, code, r === 0 ? 0.6 : j % 2 ? 1 : 0.93, 1.6); }));
+  b.out(b.rings(rows, true, [null, null]), [0, 1.25, 0]); return b;
+}
+/** What is ridden, apart from whoever rides it, so that anybody can: a road bicycle, a town one to step through with a basket, a
+ *  scooter; and what is worn over the rest. Its parts hang on chains of their own: 2 the rear wheel, 3 the front, 4 the cranks, 7 the rest (folk-gl.ts, uThing). */
+export const THINGS = ['road', 'town', 'scooter', 'kaffiyeh'] as const;
+export const BIKE = { R: 0.34, X: 0.52, bb: [0, 0.28], crank: 0.17, scooterR: 0.11, scooterX: 0.42 } as const;
+export function thing(kind: (typeof THINGS)[number]): Mesh {
+  const b = new Body(), C = CHAIN.prop, M = MAT.metal, F = MAT.cloth, two = (f: (d: number) => void) => { f(1); f(-1); };
+  if (kind === 'kaffiyeh') return kaffiyeh();
+  if (kind === 'scooter') {
+    const { scooterR: R, scooterX: X } = BIKE; wheel(b, -X, 0, R - 0.02, 0.022, 9, 2); wheel(b, X, 0, R - 0.02, 0.022, 9, 3); b.along(C, M, 0, [[-0.42, 0.1, 0.125, 0.06, 0.95], [-0.36, 0.085, 0.135, 0.08, 0.95], [0.28, 0.085, 0.135, 0.08, 0.95], [0.34, 0.11, 0.16, 0.035, 0.9]]);
+    bar(b, F, [0.33, 0.13, 0], [0.43, 0.22, 0], 0.022); bar(b, F, [0.43, 0.15, 0], [0.385, 1.04, 0], 0.02); bar(b, M, [0.38, 1.05, -0.24], [0.38, 1.05, 0.24], 0.015); bar(b, MAT.lamp, [0.405, 0.92, 0], [0.425, 0.92, 0], 0.022); bar(b, MAT.lamp, [-0.45, 0.19, 0], [-0.47, 0.19, 0], 0.02); return b;
+  }
+  const town = kind === 'town', { R, X } = BIKE, bb: P3 = [0, 0.28, 0], S: P3 = [-0.14, 0.84, 0], H: P3 = town ? [0.35, 0.94, 0] : [0.365, 0.9, 0], Ht: P3 = [0.415, 0.74, 0], r = town ? 0.017 : 0.0155;
+  wheel(b, -X, 0, R - 0.014, 0.014, 26, 2, 6); wheel(b, X, 0, R - 0.014, 0.014, 26, 3, 6);
+  two((d) => { bar(b, F, [-X, R, 0.05 * d], [-0.02, 0.28, 0.035 * d], 0.009); bar(b, F, [-X, R, 0.05 * d], [-0.13, 0.8, 0.02 * d], 0.008); bar(b, F, [0.42, 0.72, 0.03 * d], [X, R, 0.05 * d], 0.01); });
+  bar(b, F, bb, S, r); bar(b, F, bb, [0.4, 0.78, 0], r + 0.003); bar(b, F, town ? [-0.06, 0.52, 0] : S, town ? [0.375, 0.86, 0] : [0.37, 0.88, 0], r); bar(b, F, Ht, H, 0.019); bar(b, M, S, [-0.165, 0.94, 0], 0.012);
+  b.along(C, MAT.tyre, 0, [[-0.3, 0.93, 0.965, town ? 0.085 : 0.066, 0.95], [-0.2, 0.932, 0.968, 0.06, 0.95], [-0.02, 0.935, 0.96, 0.02, 0.95]]);
+  if (town) { bar(b, M, H, [0.345, 1.08, 0], 0.012); bar(b, M, [0.36, 1.085, -0.1], [0.36, 1.085, 0.1], 0.012); two((d) => { bar(b, M, [0.36, 1.085, 0.1 * d], [0.3, 1.085, 0.25 * d], 0.012); bar(b, MAT.tyre, [0.3, 1.085, 0.25 * d], [0.2, 1.08, 0.265 * d], 0.016); });
+    b.along(C, MAT.bag, 0, [[0.47, 0.8, 1.02, 0.15, 1], [0.49, 0.78, 1.02, 0.16, 1], [0.7, 0.8, 1.03, 0.175, 1], [0.72, 0.82, 1.03, 0.165, 1]]); }
+  else { bar(b, M, [0.36, 0.93, 0], [0.44, 0.97, 0], 0.012); bar(b, M, [0.44, 0.97, -0.21], [0.44, 0.97, 0.21], 0.012); two((d) => { bar(b, MAT.tyre, [0.44, 0.97, 0.21 * d], [0.53, 0.985, 0.21 * d], 0.015); bar(b, MAT.tyre, [0.53, 0.97, 0.21 * d], [0.5, 0.84, 0.215 * d], 0.012); }); }
+  wheel(b, 0, -0.055, 0.085, 0.01, 9, 4, 0); // the chain ring, lifted from the ground to its axle
+  for (let i = 0; i < b.code.length; i++) if (b.code[i] === 4 + 8 * MAT.tyre) b.pos[i * 3 + 1] += 0.28 - 0.085;
+  two((d) => { bar(b, M, [0, 0.28, 0.07 * d], [0.17 * d, 0.28, 0.085 * d], 0.01, 2.5, 4); bar(b, MAT.tyre, [0.17 * d, 0.28, 0.095 * d], [0.17 * d, 0.28, 0.17 * d], 0.018, 2.5, 4); });
+  bar(b, MAT.lamp, [0.44, 0.8, 0], [0.47, 0.8, 0], 0.02); bar(b, MAT.lamp, [-0.17, 0.8, 0], [-0.19, 0.8, 0], 0.018); return b;
 }
 
 export function person(k: Look, seed: number): Mesh {
@@ -349,4 +386,10 @@ export const CAST: Look[] = [
   { name: 'work jacket, chinos, a pram', man: true, aid: 'pram', hair: 'crop', beard: true, hat: 'cap', top: 'jacket', bottom: 'chinos', shoes: 'sneaker', paintTop: 14, build: [1.05, 1.04, 0.98, 0.015, 1] },
   { name: 'straw hat, spotted dress, canvas shoes', old: true, hair: 'bob', hat: 'straw', glasses: 1, top: 'tee', bottom: 'midi', shoes: 'sneaker', dress: true, paintTop: 13, build: [0.95, 1.08, 1.05, 0.015, 0.95] },
   { name: 'cap, zip jacket, pressed trousers', man: true, old: true, hair: 'crop', hat: 'cap', beard: true, top: 'crop', bottom: 'chinos', shoes: 'sneaker', paintTop: 16, paintLeg: 4, build: [1.02, 1.12, 1.02, 0.03, 0.97] },
+  { name: 'helmet, knit, slim jeans and a pack', ride: 'any', hair: 'bob', hat: 'helmet', top: 'jumper', bottom: 'slim', shoes: 'sneaker', bag: 'pack', paintLeg: 2, build: [0.97, 0.97, 1, 0, 0.96] },
+  { name: 'helmet, shirt, chinos turned up and a pack', ride: 'any', man: true, hair: 'crop', hat: 'helmet', glasses: 2, top: 'shirt', bottom: 'chinos', shoes: 'sneaker', bag: 'pack', paintTop: 5, paintLeg: 2, build: [1.05, 1.03, 0.97, 0.01, 1] },
+  { name: 'helmet, racing top and shorts', ride: 'road', man: true, hair: 'crop', hat: 'helmet', glasses: 3, top: 'tee', bottom: 'shorts', shoes: 'sneaker', paintTop: 7, paintLeg: 3, socks: true, build: [1.03, 1.03, 0.94, 0.01, 1] },
+  { name: 'helmet, racing top and tights', ride: 'road', hair: 'pony', hat: 'helmet', glasses: 3, top: 'tee', bottom: 'leggings', shoes: 'sneaker', paintTop: 7, paintLeg: 3, build: [0.97, 0.95, 0.97, 0, 0.97] },
+  { name: 'helmet, zip jacket, shorts', ride: 'any', man: true, hair: 'crop', hat: 'helmet', beard: true, top: 'crop', bottom: 'shorts', shoes: 'sneaker', paintTop: 16, socks: true, build: [1.05, 1.1, 1, 0.025, 1] },
+  { name: 'helmet, hooded jumper, cargo trousers', ride: 'any', man: true, hair: 'mullet', hat: 'helmet', top: 'jumper', neck: 'hood', bottom: 'baggy', shoes: 'chunky', paintTop: 12, paintLeg: 5, build: [1.04, 1, 0.96, 0, 1] },
 ];

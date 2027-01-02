@@ -1,23 +1,24 @@
-/** The walkers of engine/people.ts nearest the eye, drawn as the people of this folder: ?perf=folk.
+/** The walkers and riders of engine/people.ts nearest the eye, and the people engine/seats.ts has sitting there, drawn as the people of this folder: ?perf=folk.
  *
  *  Where everybody is stays the walking model's to say. engine/people.ts hands over the pieces of street round the eye; here each
  *  frame the same lattice is gone through that the marks' shader goes through (people-plan.ts placeAt), so that a mark gives way
  *  to a person in its own place. Who they are is dealt once, by the street and the hour (mix.ts), and kept until they leave it. */
 import type * as THREE from 'three';
 import { hk, type Stream } from '../people-plan.ts';
-import { CAST, SLEEVE, person } from './people.ts';
-import { simplify, type Level } from './simplify.ts';
+import { CAST } from './people.ts';
+import { LEVELS, MODELS, buffersOf, levelAt, model, thingAt, uniformsOf, type Model } from './models.ts';
 import { FOLK_F, FOLK_V, POSE, bodyOf } from './folk-gl.ts';
-import { centreAt, party, ready, type City, type Person, type Ready, type Scene } from './mix.ts';
+import { centreAt, party, ready, rider, sitter, type City, type Person, type Ready, type Scene } from './mix.ts';
 import { K, Poses, type PoseKit } from './poses.ts';
 
 export type FolkKit = PoseKit & Pick<typeof import('three'), 'ShaderMaterial' | 'Vector3' | 'Group'>;
 export interface FolkDeps { T: FolkKit; U: Record<string, { value: unknown }>; vert: string; frag: string; city: City; dark: boolean; renderer: THREE.WebGLRenderer }
-/** triangles at each level after the whole figure, and the pixels a level may stray before it gives way: as the prototype's page */
-const TRIS = [1200, 680, 380, 210, 110, 60], PX = 0.55, MOST = 4096, LEVELS = TRIS.length + 1;
+const MOST = 4096;
 /** A run of lattice places of one stream on one stretch of a link, in the map's frame */
 export interface Run { st: Stream; /** the plan's own numbers for the stream: data and densities, eight each */ data: Float32Array; dyn: Float32Array; b0: number; b1: number; n: number; /** four vertices: east, height, south, metres along */ v: Float32Array; /** a ball round it, people and all */ ball?: [number, number, number, number]; /** how the street is (street()) */ at: Street }
 export interface Street { scene: Scene; steps: boolean; noChild: boolean }
+/** Somebody sitting: where, the way they face, at a table or not, when they came and go in seconds, the lamps' light there, and what makes them who they are */
+export interface Seat { x: number; y: number; z: number; way: number; table: boolean; trade: number; lamp: number; from: number; to: number; seed: number }
 interface Part { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; uFirst: { value: number } }
 interface Known { list: Person[]; seen: number }
 
@@ -27,7 +28,7 @@ export function street(st: Stream, kind: string, grade: number, city: City): Str
   const km = Math.hypot(st.mx, st.mz) / 1000, centre = centreAt(city, km), r = st.rhythm, noon = r.weekday[12], eight = r.weekday[8], green = r.weather === 'recreation' || kind === 'track' || kind === 'path' || kind === 'shared';
   const shops = kind === 'mall' ? 1 : noon > 0.085 ? 0.7 : 0.3, place: Scene['place'] = green ? { park: 0.8, homes: 0.2 } : kind === 'mall' ? { shops: 1 - 0.5 * centre, centre: 0.5 * centre }
     : { centre: centre * (r.weather === 'commute' ? 0.9 : 0.65), shops: (1 - centre * 0.65) * (eight > 0.15 ? 0.1 : shops), homes: (1 - centre * 0.65) * (eight > 0.15 ? 0.9 : 1 - shops) };
-  const steps = kind === 'steps'; return { scene: { city, centre, place, weekend: false, hour: 12, access: steps ? 0 : Math.max(0, Math.min(1, 0.9 - Math.abs(grade) / 10 + (st.station ? 0.15 : 0))) }, steps, noChild: !!r.children || st.school > 0 };
+  const steps = kind === 'steps'; return { scene: { city, centre, km, place, weekend: false, hour: 12, access: steps ? 0 : Math.max(0, Math.min(1, 0.9 - Math.abs(grade) / 10 + (st.station ? 0.15 : 0))) }, steps, noChild: !!r.children || st.school > 0 };
 }
 
 function ball(v: Float32Array): [number, number, number, number] {
@@ -35,31 +36,38 @@ function ball(v: Float32Array): [number, number, number, number] {
   return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + 1, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 12];
 }
 export class Folk {
-  readonly group: THREE.Group; on = false; drawn = 0; runs: Run[] = []; hour = 12; weekend = false;
-  private readonly cast: { levels: Level[]; bands: [number, number][]; body: number }[] = []; private parts: (Part | undefined)[][] = []; readonly poses: Poses; private readonly known = new Map<number, Known>(); private readonly made = new Map<Street, { hour: number; ready: Ready }>();
+  readonly group: THREE.Group; on = false; drawn = 0; runs: Run[] = []; /** the seats near the eye and who is in them (engine/seats.ts), and the seconds since that was worked out */ seated: Seat[] = []; seatNow = 0; hour = 12; weekend = false;
+  private readonly cast: Model[] = []; private parts: (Part | undefined)[][] = []; readonly poses: Poses; private readonly known = new Map<number, Known>(); private readonly made = new Map<Street, { hour: number; ready: Ready }>();
   private readonly shared: Record<string, { value: unknown }>; private tick = 0; private readonly planes = new Float64Array(24);
   constructor(private readonly D: FolkDeps) {
-    this.group = new D.T.Group(); this.group.matrixAutoUpdate = false; const gl = D.renderer.getContext(); this.poses = new Poses(D.T, MOST, CAST.length * LEVELS, !!gl.getExtension('EXT_color_buffer_float'));
+    this.group = new D.T.Group(); this.group.matrixAutoUpdate = false; const gl = D.renderer.getContext(); this.poses = new Poses(D.T, MOST, MODELS * LEVELS, !!gl.getExtension('EXT_color_buffer_float'));
     this.shared = { ...D.U, ...this.poses.uniforms, uT: { value: 0 }, uPpm: { value: 1 }, uEye: { value: new D.T.Vector3() }, uWire: { value: 0 }, uMute: { value: 0 } };
   }
   /** Model one more of the cast, a few hundredths of a second's work; true once all are there. */
   grow(): boolean {
-    const i = this.cast.length; if (i >= CAST.length) return (this.on = true);
-    const levels = simplify(person(CAST[i], i + 1), TRIS), bands: [number, number][] = []; let top = Infinity; for (let l = 0; l < levels.length - 1; l++) { const e = Math.max(levels[l + 1].err, 1e-4), hi = Math.min(top, (PX / e) * 1.5), lo = Math.min(hi / 1.45, (PX / e) * 1.05); bands.push([hi, lo]); top = lo; } bands.push([0, 0]);
-    this.cast.push({ levels, bands, body: bodyOf(CAST[i]) }); this.parts.push([]); return false;
+    if (this.cast.length >= MODELS) return (this.on = true); this.cast.push(model(this.cast.length)); this.parts.push([]); return false;
   }
   private part(c: number, l: number): Part {
-    const have = this.parts[c][l]; if (have) return have; const { T } = this.D, L = this.cast[c].levels[l], k = CAST[c], B = this.cast[c].bands[l], g = new T.InstancedBufferGeometry(), hat = { straw: 2, scarf: 3, cap: 0, bucket: 4, beanie: 5 }[k.hat ?? 'cap'];
-    g.setAttribute('position', new T.BufferAttribute(L.b, 3)); g.setAttribute('a', new T.BufferAttribute(L.a, 4)); g.setAttribute('b', new T.BufferAttribute(L.b, 3)); g.setAttribute('shade', new T.BufferAttribute(L.shade, 2)); g.setIndex(new T.BufferAttribute(L.index, 1));
-    const uFirst = { value: 0 }, m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.shared, uFirst, uBand: { value: new T.Vector3(B[0], B[1], l === this.cast[c].levels.length - 1 ? 1 : 0) }, uKid: { value: k.child ? 1 : 0 }, uBag: { value: k.bag === 'pack' ? 2 : k.bag ? 1 : 0 }, uMore: { value: new T.Vector3(k.socks ? 1 : 0, k.shoes === 'chunky' ? 0.034 : 0.019, SLEEVE[k.top]) }, uRun: { value: k.runner ? 1 : 0 }, uAged: { value: k.stick ? 2 : k.old ? 1 : 0 }, uPaint: { value: new T.Vector4(k.glasses ?? 0, k.paintTop ?? 0, k.paintLeg ?? 0, k.hat ? hat : k.dress ? 1 : 0) } }, vertexShader: this.D.vert + FOLK_V, fragmentShader: this.D.frag + FOLK_F, defines: this.D.dark ? { DARK: 1 } : {}, side: K.DoubleSide }));
+    const have = this.parts[c][l]; if (have) return have; const { T } = this.D, M = this.cast[c], g = buffersOf(T, M.levels[l]), uFirst = { value: 0 };
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.shared, uFirst, ...uniformsOf(T, c, M.bands[l], l === M.levels.length - 1) }, vertexShader: this.D.vert + FOLK_V, fragmentShader: this.D.frag + FOLK_F, defines: this.D.dark ? { DARK: 1 } : {}, side: K.DoubleSide }));
     m.frustumCulled = false; m.renderOrder = 8; m.matrixAutoUpdate = false; const p: Part = { m, g, uFirst }; this.group.add(m); return (this.parts[c][l] = p);
   }
+  private readyAt(S: Street): Ready { let m = this.made.get(S); if (!m || Math.abs(m.hour - this.hour) > 0.1 || m.ready.s.weekend !== this.weekend) this.made.set(S, (m = { hour: this.hour, ready: ready({ ...S.scene, hour: this.hour, weekend: this.weekend }) })); return m.ready; }
   /** Who stands at place `km` of a stream, dealt the first time they are seen. */
   private at(run: Run, km: number, seed: number, variant: boolean, speed: number, kind: number): Person[] {
     const key = seed * 65536 + km, k = this.known.get(key); if (k) { k.seen = this.tick; return k.list; }
-    const S = run.at; let m = this.made.get(S); if (!m || Math.abs(m.hour - this.hour) > 0.1 || m.ready.s.weekend !== this.weekend) this.made.set(S, (m = { hour: this.hour, ready: ready({ ...S.scene, hour: this.hour, weekend: this.weekend }) }));
-    const list = party(m.ready, (i) => hk(km, seed, 64 + i), { running: kind === 1, child: kind === 0 && variant, noChild: S.noChild, quick: speed > 1.3, steps: S.steps }); this.known.set(key, { list, seen: this.tick }); return list;
+    const S = run.at, now = this.readyAt(S);
+    const h = (i: number) => hk(km, seed, 64 + i), list = kind > 1 ? [rider(now, h, variant && kind === 2 ? 'scooter' : 'bicycle')] : party(now, h, { running: kind === 1, child: kind === 0 && variant, noChild: S.noChild, quick: speed > 1.3, steps: S.steps }); this.known.set(key, { list, seen: this.tick }); return list;
   }
+  /** Who sits at a seat, kept while they do. */
+  private sits(q: Seat): Person {
+    const key = -1 - Math.floor(q.seed * 4294967296), k = this.known.get(key); if (k) { k.seen = this.tick; return k.list[0]; }
+    const km = Math.round(Math.hypot(q.x, q.z) / 500) / 2, name = `${q.trade},${km}`, c = centreAt(this.D.city, km); let S = this.rooms.get(name); if (!S) this.rooms.set(name, (S = { scene: { city: this.D.city, centre: c, km, place: q.trade ? { shops: 1 - 0.4 * c, centre: 0.4 * c } : { park: 0.5, homes: 0.5 * (1 - c), centre: 0.5 * c }, weekend: false, hour: 12, access: 0.8 }, steps: false, noChild: true }));
+    const s = Math.floor(q.seed * 16777216), list = [sitter(this.readyAt(S), (i) => hk(i * 7919, s, 64 + i))]; this.known.set(key, { list, seen: this.tick }); return list[0];
+  }
+  private readonly rooms = new Map<string, Street>();
+  private put(m: number, ppm: number, x: number, z: number, way: number, y: number, who: Person, pose: number, fade: number, lamp: number, s: number, v: number, body: number, slope = 0) { this.poses.add(m * LEVELS + levelAt(this.cast[m], ppm), x, z, way, y, who.who, pose, who.face, fade, lamp, s, v, body, slope); if (who.worn && m < CAST.length) this.poses.add(thingAt(who.worn) * LEVELS + levelAt(this.cast[thingAt(who.worn)], ppm), x, z, way, y, who.who, pose, who.face, fade, lamp, s, v, body, slope); }
+  private readonly body = CAST.map(bodyOf);
   hide() { this.group.visible = false; this.drawn = 0; }
   /** Everybody near for this frame: `near` is engine/people.ts's radius and the width of its hand-over, about `from`. */
   frame(cam: THREE.PerspectiveCamera, uPT: number, since: number, near: THREE.Vector2, from: THREE.Vector3) {
@@ -78,14 +86,24 @@ export class Folk {
         const px = v[q] + ex * f + dz * lat, py = v[q + 1] + (v[q + 5] - v[q + 1]) * f, pz = v[q + 2] + ez * f - dx * lat;
         if (Math.hypot(px - from.x, py - from.y, pz - from.z) >= near.x - near.y * hk(km, S, 5)) continue; // the marks draw this one
         const list = this.at(run, km, S, hk(km, S, 3) < y[2] - kind, sp, kind); let seen = true; for (let i = 0; i < 24; i += 4) if (P[i] * px + P[i + 1] * (py + 0.9) + P[i + 2] * pz + P[i + 3] < -2) { seen = false; break; } if (!seen) continue;
-        const ppm = ppm0 / Math.max(Math.hypot(px - e.x, py + 1 - e.y, pz - e.z), 0.1), fade = Math.min(1, Math.max(0, Math.min(a, L - a) / Math.max(Math.min(1.5, L * 0.25), 0.01))), way = Math.atan2(dz, dx);
+        const ppm = ppm0 / Math.max(Math.hypot(px - e.x, py + 1 - e.y, pz - e.z), 0.1), fade = Math.min(1, Math.max(0, Math.min(a, L - a) / Math.max(Math.min(kind > 1 ? 4 : 1.5, L * 0.25), 0.01))), way = Math.atan2(dz, dx);
+        // how far they have gone, measured back from now, so that feet and wheels keep to the street
+        const s = x - sp * uPT, lamp = y[3];
+        if (kind > 1) {
+          const who = list[0], K_ = CAST[who.c], slope = Math.max(-0.3, Math.min(0.3, ((v[q + 5] - v[q + 1]) / Math.max(l, 0.5)) * g)), scoots = kind === 2 && hk(km, S, 3) < y[2] - kind, road = K_.ride === 'road' || who.who[0] < 0.3, body = this.body[who.c];
+          this.put(thingAt(scoots ? 'scooter' : road ? 'road' : 'town'), ppm, px, pz, way, py, who, POSE.road, fade, lamp, s, sp, body, slope);
+          // one walking a bicycle is on its left
+          if (kind === 3) this.put(who.c, ppm, px + dz * 0.46, pz - dx * 0.46, way, py, who, POSE.lead, fade, lamp, s, sp, body); else this.put(who.c, ppm, px, pz, way, py, who, scoots ? POSE.scoot : road ? POSE.road : POSE.town, fade, lamp, s, sp, body, slope); continue;
+        }
         list.forEach((who, i) => {
-          const c = this.cast[who.c], K_ = CAST[who.c], out = i ? 0.5 + 0.45 * (i - 1) : 0, back = i > 1 ? 0.25 : 0; let lv = 0; while (lv < c.levels.length - 1 && ppm <= c.bands[lv][1]) lv++;
-          const pose = K_.runner ? POSE.run : K_.aid === 'chair' || K_.aid === 'power' ? POSE.sit : K_.aid ? POSE.push : who.hand && list.length > 1 ? POSE.hand : POSE.walk;
-          // how far they have walked, measured back from now, so that their feet keep to the street
-          this.poses.add(who.c * LEVELS + lv, px + dz * out - dx * back, pz - dx * out - dz * back, way, py, who.who, pose, who.face, fade, y[3], x - sp * uPT + i * 0.4, sp, c.body);
+          const K_ = CAST[who.c], out = i ? 0.5 + 0.45 * (i - 1) : 0, back = i > 1 ? 0.25 : 0, pose = K_.runner ? POSE.run : K_.aid === 'chair' || K_.aid === 'power' ? POSE.sit : K_.aid ? POSE.push : who.hand && list.length > 1 ? POSE.hand : POSE.walk;
+          this.put(who.c, ppm, px + dz * out - dx * back, pz - dx * out - dz * back, way, py, who, pose, fade, lamp, s + i * 0.4, sp, this.body[who.c]);
         });
       }
+    }
+    for (const q of this.seated) {
+      const fade = Math.min(1, Math.min(this.seatNow - q.from, q.to - this.seatNow) / 1.5); if (fade <= 0) continue; let seen = true; for (let i = 0; i < 24; i += 4) if (P[i] * q.x + P[i + 1] * (q.y + 0.7) + P[i + 2] * q.z + P[i + 3] < -1.2) { seen = false; break; } if (!seen) continue;
+      const who = this.sits(q); this.put(who.c, ppm0 / Math.max(Math.hypot(q.x - e.x, q.y + 1 - e.y, q.z - e.z), 0.1), q.x, q.z, q.way, q.y, who, q.table ? POSE.table : POSE.bench, fade, q.lamp, 0, 0, this.body[who.c]);
     }
     if (this.tick % 120 === 0) { for (const [k, v] of this.known) if (this.tick - v.seen > 600) this.known.delete(k); if (this.made.size > 2000) this.made.clear(); }
     this.drawn = this.poses.n; this.shared.uT.value = uPT; this.shared.uPpm.value = ppm0; (this.shared.uEye.value as THREE.Vector3).copy(e);

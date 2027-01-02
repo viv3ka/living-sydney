@@ -188,7 +188,7 @@ class Near {
       D_[o + 8] = u.b0; D_[o + 9] = u.b1; D_[o + 10] = 4 * k; D_[o + 11] = 2 * k;
       const r0 = (P.off[1] + u.q * 4) * 4;
       for (let c = 0; c < 4; c++) { const q = o + 12 + c * 4, r = r0 + c * 4; D_[q] = P.data[r] + u.t.cx; D_[q + 1] = P.data[r + 1]; D_[q + 2] = P.data[r + 2] + u.t.cz; D_[q + 3] = P.data[r + 3]; }
-      if (folk && !w) runs.push({ st: P.streams[si], data: D_.slice(o, o + 8), dyn: Y.slice(o, o + 8), b0: u.b0, b1: u.b1, n: u.n, v: D_.slice(o + 12, o + 28), at: this.streetOf(u.t, P.streams[si]) });
+      if (folk) runs.push({ st: P.streams[si], data: D_.slice(o, o + 8), dyn: Y.slice(o, o + 8), b0: u.b0, b1: u.b1, n: u.n, v: D_.slice(o + 12, o + 28), at: this.streetOf(u.t, P.streams[si]) });
       else for (let j = 0; j < u.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
       k++;
     }
@@ -498,7 +498,7 @@ export class People {
     this.nearDirty = false;
     const F = this.near.folk;
     if (F && !F.on) { if (F.grow()) this.nearDirty = true; }
-    else if (F) { const m = this.moment(); F.hour = m.hour; F.weekend = m.day !== 'weekday'; if (this.near.drawn || F.runs.length && PU.uNear.value.x) F.frame(cam, PU.uPT.value, PU.uSince.value, PU.uNear.value, PU.uNearEye.value); else F.hide(); }
+    else if (F) { const m = this.moment(); F.hour = m.hour; F.weekend = m.day !== 'weekday'; if (F.seated.length || F.runs.length && PU.uNear.value.x) F.frame(cam, PU.uPT.value, PU.uSince.value, PU.uNear.value, PU.uNearEye.value); else F.hide(); }
   }
 
   /** Which meshes draw, as the loop in update() chooses them, and three.js handed those alone: it visits every child of the group,

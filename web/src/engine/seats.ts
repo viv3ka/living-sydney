@@ -4,6 +4,7 @@ import { hourIn } from '../ui/dom.ts';
 import { CLOTHES } from './people-gl.ts';
 import type { City } from './tiles.ts';
 import { CITY } from '../../../shared/city.ts';
+import type { Folk, Seat } from './folk/city.ts';
 
 /** Benches, café tables and the people sitting at them. seats.json (tools/bake/seats.py) says where the seats are: a tile holds seven
  *  whole numbers a bench or table, centimetres east and north of its south-west corner, the height it stands at in centimetres
@@ -131,7 +132,7 @@ const instanced = (base: THREE.BufferGeometry) => { const g = new THREE.Instance
 
 /** The city's outdoor seats, drawn near the eye, and the people on them. */
 export class Seats {
-  group = new THREE.Group(); /** people sitting now, as last worked out */ seated = 0;
+  group = new THREE.Group(); /** ?perf=folk: who draws the sitters near the eye instead, once it can */ folk: Folk | null = null; /** people sitting now, as last worked out */ seated = 0;
   private M = mats(); private made = new Map<string, { places: Place[]; meshes: THREE.Mesh[] }>(); private geo: THREE.BufferGeometry[] = [];
   private people = [sitterGeometry, plainSitter].map((make) => {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(ROOM * 8), 8), g = instanced(make()); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('who', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = 0;
@@ -151,21 +152,23 @@ export class Seats {
       let l = this.made.get(k); if (!l) { if (!this.city.groundLoaded(tx * 1000 + 500, -(ty * 1000 + 500))) continue; this.made.set(k, l = this.build(tx, ty, T)); }
       for (const m of l.meshes) m.visible = true; near.push(l.places); sig += k + ',';
     }
-    const on = show && near.length > 0; for (const m of this.people) m.mesh.visible = on; if (!on) { this.last.t = -1e18; this.seated = 0; return; }
-    const L = this.last, wall = performance.now(); this.M.uniforms.uT.value = (t - L.t) / 1000;
+    const on = show && near.length > 0, folk = this.folk?.on ? this.folk : null; if (folk && !on) folk.seated = []; for (const m of this.people) m.mesh.visible = on; if (!on) { this.last.t = -1e18; this.seated = 0; return; }
+    const L = this.last, wall = performance.now(); this.M.uniforms.uT.value = (t - L.t) / 1000; if (folk) { folk.seatNow = (t - L.t) / 1000; sig += 'f'; }
     if (sig === L.sig && Math.abs(t - L.t) < 1000 && t >= L.t && e.distanceToSquared(L.eye) < (reach * 0.02) ** 2) return;
     if (sig === L.sig && wall - L.wall < 100 && Math.abs(t - L.t) < 60e3) return;
     if (Math.abs(t - this.dayAt) > 60e3) { this.dayAt = t; this.days = [this.day(t), this.day(t - 864e5)]; }
-    const w: When = { t, hour: hourIn(t), day: this.days[0], before: this.days[1], weather: weatherShare(weather) }; for (const m of this.people) m.n = 0;
+    const w: When = { t, hour: hourIn(t), day: this.days[0], before: this.days[1], weather: weatherShare(weather) }; for (const m of this.people) m.n = 0; const sat: Seat[] = [];
     for (const places of near) for (const p of places) {
       const far = (p.x - e.x) ** 2 + (p.y - e.y) ** 2 + (p.z - e.z) ** 2; if (far > reach * reach) continue;
       const m = this.people[far > (PLAIN * reach) ** 2 ? 1 : 0], c = Math.cos(p.turn), s = Math.sin(p.turn);
       for (const q of sitters(p, w)) {
         if (m.n >= ROOM) break; const [x, f, face] = SEATS[p.kind][q.seat];
+        if (folk && m === this.people[0]) { const a = p.turn + (face * Math.PI) / 180 + (q.seed - 0.5) * 0.3; sat.push({ x: p.x + x * c + f * s, y: p.y, z: p.z + x * s - f * c, way: Math.atan2(-Math.cos(a), Math.sin(a)), table: !isBench(p.kind), trade: p.trade, lamp: p.trade ? 0.7 : 0.2, from: q.from, to: q.to, seed: q.seed }); continue; }
         m.a.set([p.x + x * c + f * s, p.y, p.z + x * s - f * c, p.turn + (face * Math.PI) / 180, q.seed, q.from, q.to, p.trade ? 0.7 : 0.2], m.n++ * 8);
       }
     }
-    this.seated = 0; for (const m of this.people) { this.seated += m.n; m.g.instanceCount = m.n; m.buf.clearUpdateRanges(); m.buf.addUpdateRange(0, m.n * 8); m.buf.needsUpdate = true; } this.M.uniforms.uT.value = 0; L.t = t; L.wall = wall; L.eye.copy(e); L.sig = sig;
+    if (folk) { folk.seated = sat; folk.seatNow = 0; }
+    this.seated = sat.length; for (const m of this.people) { this.seated += m.n; m.g.instanceCount = m.n; m.buf.clearUpdateRanges(); m.buf.addUpdateRange(0, m.n * 8); m.buf.needsUpdate = true; } this.M.uniforms.uT.value = 0; L.t = t; L.wall = wall; L.eye.copy(e); L.sig = sig;
   }
   private build(tx: number, ty: number, T: number[]) {
     const ox = tx * 1000, oz = -ty * 1000, by: number[][] = KINDS.map(() => []), under: number[] = [], places: Place[] = [], meshes: THREE.Mesh[] = [];

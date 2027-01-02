@@ -71,7 +71,7 @@ export const unpack = (n: number): Face => ({ hair: n % 8, fold: (n >> 3) % 4, j
 const pick = (w: readonly number[], u: number) => { let s = 0, last = 0; for (const x of w) s += x; u *= s; for (let i = 0; i < w.length; i++) { if (w[i] <= 0) continue; last = i; if ((u -= w[i]) < 0) break; } return last; };
 const fr = (x: number) => x - Math.floor(x);
 /** Where and when. `place` may be a blend, such as half offices and half shops. */
-export interface Scene { city: City; /** 1 in the council area, 0 in the suburbs */ centre: number; place: Partial<Record<PlaceKind, number>>; weekend: boolean; /** from 0 to 24 */ hour: number; /** how easily the street is used by somebody on wheels or unsteady: 0 steps and steep hills, 1 level, ramped and near a station with lifts */ access: number }
+export interface Scene { city: City; /** 1 in the council area, 0 in the suburbs */ centre: number; /** kilometres from the city's middle, if it is known */ km?: number; place: Partial<Record<PlaceKind, number>>; weekend: boolean; /** from 0 to 24 */ hour: number; /** how easily the street is used by somebody on wheels or unsteady: 0 steps and steep hills, 1 level, ramped and near a station with lifts */ access: number }
 export type PlaceKind = keyof typeof OUT.places;
 const MID = OUT.parts.map((h, i) => (h + (OUT.parts[i + 1] ?? 29)) / 2);
 function atHour<T>(hour: number, f: (i: number, j: number, t: number) => T): T { // between the middles of the day's parts, round the clock
@@ -101,12 +101,18 @@ export const aided = (old: boolean, access: number) => (old ? AID.old : AID.othe
  *  live elsewhere. So these are judgements: more by day in the week, when parents work, and most in a park. */
 const grand = (s: Scene, park: number) => (s.weekend ? 0.06 + 0.06 * park : s.hour > 9 && s.hour < 17.5 ? 0.14 + 0.18 * park : 0.06);
 
-export interface Person { /** which of the cast */ c: number; who: [number, number, number]; face: number; band: number; from: Background; kind: Kind; /** they walk hand in hand with the next, or with the one before */ hand?: 'adult' | 'child' }
+export interface Person { /** which of the cast */ c: number; who: [number, number, number]; face: number; band: number; from: Background; kind: Kind; /** they walk hand in hand with the next, or with the one before */ hand?: 'adult' | 'child'; /** what they wear over the rest: a model of its own (people.ts THINGS) */ worn?: 'kaffiyeh' }
+/** Kaffiyehs: how many grown people of a hundred have one on. Viveka asked for them here and there, and most in inner Melbourne, which is
+ *  more than its council area: Brunswick and Footscray too. The numbers are a guess. Any background, any clothes that leave the neck free. */
+export const kaffiyehs = (s: Scene) => { const inner = s.km === undefined ? s.centre : Math.min(1, Math.max(0, (10 - s.km) / 3)); return s.city === 'melbourne' ? 0.8 + 3.2 * inner : 0.8; };
+const bareNeck = (k: Look) => !k.neck && k.hat !== 'scarf' && !k.child && !k.runner && !k.ride && !(k.dress && k.top === 'singlet');
 type Hash = (k: number) => number;
-function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; aid?: (typeof AIDS)[number] | 'pram'; hand?: Person['hand']; running?: boolean }): Person {
-  const keys = Object.keys(mix.from) as Background[], from = keys[pick(keys.map((k) => mix.from[k]), h(22))], B = BACKGROUND[from], man = h(21) * 100 < mix.male, work = kind === 'worker', seat = o.aid === 'chair' || o.aid === 'power';
-  const scarf = !man && !o.aid && band > 0 && band < 4 && h(23) < B.scarf, park = (o.s.place.park ?? 0) / Object.values(o.s.place).reduce((a, b) => a + b, 0);
+function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; aid?: (typeof AIDS)[number] | 'pram'; hand?: Person['hand']; running?: boolean; riding?: 'bicycle' | 'scooter'; sitting?: boolean; man?: boolean }): Person {
+  const keys = Object.keys(mix.from) as Background[], from = keys[pick(keys.map((k) => mix.from[k]), h(22))], B = BACKGROUND[from], man = o.man ?? h(21) * 100 < mix.male, work = kind === 'worker', seat = o.aid === 'chair' || o.aid === 'power';
+  const scarf = !man && !o.aid && !o.riding && band > 0 && band < 4 && h(23) < B.scarf, park = (o.s.place.park ?? 0) / Object.values(o.s.place).reduce((a, b) => a + b, 0);
   const often = (k: Look): number => {
+    if (o.riding) { if (!!k.man !== man) return 0; if (k.ride) return k.ride === 'road' ? +(o.riding === 'bicycle') : 1; return o.riding === 'scooter' && !k.child && !k.old && !k.hat && !k.runner && !k.aid && k.bag !== 'tote' && k.bottom !== 'midi' && k.bottom !== 'mini' ? 0.15 : 0; }
+    if (k.ride || (o.sitting && k.bag === 'pack')) return 0; // a pack would go through the back of a chair
     if ((k.stick ? 'stick' : k.aid) !== o.aid) return 0; if (o.aid && o.aid !== 'pram') return 1;
     if (!!k.child !== (band === 0) || !!k.old !== (band === 4 && !seat) || !!k.man !== man || (k.hat === 'scarf') !== scarf) return 0;
     if (o.running !== undefined && !!k.runner !== o.running) return 0; if (k.runner && (work || o.hand)) return 0;
@@ -115,7 +121,9 @@ function somebody(mix: Place, kind: Kind, band: number, h: Hash, o: { s: Scene; 
   const c = pick(CAST.map(often), h(24)), grey = h(25) < GREY[band], x = h(26);
   const hair = grey ? (fr(x * 7.7) < WHITE[band] ? 7 : 6) : pick(band === 0 ? B.hair.map((w, i) => w * (i > 2 ? 1.4 : 1)) : B.hair, x);
   const tone = skinAt(tan(B.tone[0] + B.tone[1] * (h(27) + h(28) - 1) * 2.45, band, CAST[c], hair === 5, h(36))), lanyard = work && (CAST[c].work ?? 0) > 1 && h(35) < 0.45;
-  return { c, from, band, kind, hand: o.hand, who: [h(1), h(2), tone], face: pack({ hair, fold: h(29) < B.fold ? 1 + Math.floor(h(30) * 3) : 0, jaw: Math.floor((h(31) + h(32)) * 4), nose: Math.floor(h(33) * 4), age: band < 2 ? 0 : band - 1, pale: h(34) < B.pale, lanyard }) };
+  // the share is of everybody grown, and falls to those whose clothes leave room for it: about six in ten
+  const worn = band > 0 && bareNeck(CAST[c]) && h(37) * 100 < (kaffiyehs(o.s) / 0.6) * [0, 1.5, 1.1, 0.7, 0.5][band] ? 'kaffiyeh' as const : undefined;
+  return { c, worn, from, band, kind, hand: o.hand, who: [h(1), h(2), tone], face: pack({ hair, fold: h(29) < B.fold ? 1 + Math.floor(h(30) * 3) : 0, jaw: Math.floor((h(31) + h(32)) * 4), nose: Math.floor(h(33) * 4), age: band < 2 ? 0 : band - 1, pale: h(34) < B.pale, lanyard }) };
 }
 /** What is worked out once for everybody at a place and hour */
 export interface Ready { s: Scene; out: Record<Kind, number>; near: Place; wide: Place; park: number; office: number }
@@ -141,4 +149,15 @@ export function party(at: Scene | Ready, h: Hash, known: Known = {}): Person[] {
   }
   const band = kind === 'worker' ? 1 + pick(OUT.workers[office > 0.5 ? 'centre' : 'else'], h(46)) : { childAlone: 0, youth: 1, adult: 2, middle: 3, old: 4 }[kind as 'old'], grown = band > 0, got = grown && !known.steps && h(47) < aided(band === 4, s.access) ? AIDS[pick(band === 4 ? AID_OLD : AID_OTHER, h(48))] : undefined, aid = known.quick && (got === 'stick' || got === 'frame') ? undefined : got;
   return [somebody(mix, kind, band, h, { s, aid, running: known.running })];
+}
+/** Who rides, by the same survey: of 1,065 trips by bicycle, 73% of the time was men's, and by age (15-24, 25-44, 45-64, over) as below, the
+ *  tenth of it that was children's left out. Of scooters' there were only 37 trips, so theirs are rounded and say little. */
+const RIDES = { bicycle: { man: 0.73, ages: [6, 34.3, 38.2, 12.4] }, scooter: { man: 0.85, ages: [25, 65, 10, 0] } };
+export function rider(at: Ready, h: Hash, on: 'bicycle' | 'scooter'): Person {
+  const R = RIDES[on], band = 1 + pick(R.ages, h(46)); return somebody(at.wide, (['youth', 'adult', 'middle', 'old'] as const)[band - 1], band, h, { s: at.s, riding: on, man: h(21) < R.man });
+}
+/** Who sits: whoever is about, but for those running, riding, on wheels of their own or minding somebody. */
+export function sitter(at: Ready, h: Hash): Person {
+  const o = at.out, units: [Kind, number][] = [['worker', o.worker], ['youth', o.youth], ['adult', o.adult + o.parent], ['middle', o.middle], ['old', o.old + o.grandparent]], kind = units[pick(units.map((u) => u[1]), h(40))][0];
+  const band = kind === 'worker' ? 1 + pick(OUT.workers[at.office > 0.5 ? 'centre' : 'else'], h(46)) : { youth: 1, adult: 2, middle: 3, old: 4 }[kind as 'old']; return somebody(kind === 'worker' || h(41) < at.office * 0.5 ? at.wide : at.near, kind, band, h, { s: at.s, running: false, sitting: true });
 }
