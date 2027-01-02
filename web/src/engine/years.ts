@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { ERA_BASE, ERA_OFF, ERA_SPANS, ERA_U, setEra } from './era.ts';
+import type { Ahead, Gone } from './ahead.ts';
 import type { Engine } from './engine.ts';
 import { splitClear } from './glass.ts';
 
@@ -12,7 +13,7 @@ export interface Site { name: string; /** the landmarks it is made of, where it 
 /** What is known of a building's year: 0 nothing, 1 an estimate, 2 a date. */
 export type Known = { year: number; kind: number };
 interface Index { from: number; /** when the first tower over the old height limit was finished */ tall: number; v: string; sites: Site[]; spans: { name: string; year: number; box: [number, number, number, number] }[] }
-interface Marks { rows: Uint8Array; kinds: Uint8Array }
+interface Marks { rows: Uint8Array; kinds: Uint8Array; /** the year a plan takes each away, where one does */ gone: Map<number, number> }
 const SC = 32767 / 16, /** metres past its edge within which a landmark is drawn whole */ NEAR = 1200;
 
 async function read(url: string): Promise<ArrayBuffer> { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }
@@ -21,10 +22,13 @@ export class Years {
   /** the year the whole city is shown in, null for today */ year: number | null = null;
   /** the landmark with its own slider out, and its year */ site: number | null = null; siteYear = 0;
   private on = false; private ways = new WeakMap<THREE.BufferGeometry, 1>(); private marks = new Map<string, Marks>(); private flying = 0; private made: (THREE.Mesh[] | null)[] = []; /** the whole form of a site with a lighter one: asked for when the camera is near */ private whole: (THREE.Mesh[] | null)[] = []; private seen = '';
-  private constructor(private en: Engine, readonly index: Index) { index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); index.sites.forEach((s, k) => { if (!s.pit) return; ERA_U.uPitAt.value.set(...s.pit.at); ERA_U.uPitBox.value.forEach((v, i) => v.set(...(s.pit!.boxes[i] ?? [1, -1, 1, -1]))); ERA_U.uPitYear.value.set(s.pit.from - ERA_BASE, s.pit.to - ERA_BASE, k); }); en.city.isUp = (key, row) => this.standing(key, row); en.city.staged = (b) => index.sites.some((s, k) => ERA_U.uSiteYear.value[k] >= 0 && s.x > b[0] && s.x < b[2] && s.z > b[1] && s.z < b[3] && b[2] - b[0] > s.r); en.onFrame.push(() => this.frame()); }
-  static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); return new Years(en, await r.json()); }
-  /** What moves belongs to today, and is put away while the city or a landmark is shown in an earlier year. */
-  get past(): boolean { const y = this.site !== null ? this.siteYear : this.year; return y !== null && y < new Date().getFullYear(); }
+  private constructor(private en: Engine, readonly index: Index, /** what is planned, where that is known */ readonly ahead: Ahead | null) { if (ahead) en.city.plans = ahead.meshes; index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); index.sites.forEach((s, k) => { if (!s.pit) return; ERA_U.uPitAt.value.set(...s.pit.at); ERA_U.uPitBox.value.forEach((v, i) => v.set(...(s.pit!.boxes[i] ?? [1, -1, 1, -1]))); ERA_U.uPitYear.value.set(s.pit.from - ERA_BASE, s.pit.to - ERA_BASE, k); }); en.city.isUp = (key, row) => this.standing(key, row); en.city.staged = (b) => index.sites.some((s, k) => ERA_U.uSiteYear.value[k] >= 0 && s.x > b[0] && s.x < b[2] && s.z > b[1] && s.z < b[3] && b[2] - b[0] > s.r); en.onFrame.push(() => this.frame()); }
+  static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); const d = await r.json(), a = await import('./ahead.ts').then((m) => m.Ahead.open(en)).catch((e) => { console.warn('plans:', e); return null; }); return new Years(en, d, a); }
+  private get shown(): number | null { return this.site !== null ? this.siteYear : this.year; }
+  /** Whether an earlier year is shown, of the city or of a landmark. */
+  get past(): boolean { const y = this.shown; return y !== null && y < new Date().getFullYear(); }
+  /** What moves belongs to today, and is put away while any other year is shown. */
+  get away(): boolean { const y = this.shown; return y !== null && y !== new Date().getFullYear(); }
   /** Whether a bridge with a date is up in the year shown. */
   bridgeUp(name: string): boolean { const s = this.index.spans.find((q) => q.name === name); return !s || this.year === null || this.year >= s.year; }
   siteNamed(name: string): number { return this.index.sites.findIndex((s) => s.name === name || s.names?.includes(name)); }
@@ -32,7 +36,9 @@ export class Years {
   setSite(k: number | null, y = 0) { this.site = k; this.siteYear = y; if (k !== null) this.year = null; this.apply(); }
   private apply() {
     const on = this.year !== null || this.site !== null, S = ERA_U.uSiteYear.value, last = new Date().getFullYear() + 1;
-    ERA_U.uYear.value = this.year === null ? ERA_OFF : this.year - ERA_BASE; ERA_U.uPale.value = this.year === null ? 0 : 1;
+    ERA_U.uYear.value = this.year === null ? ERA_OFF : this.year - ERA_BASE; const today = new Date().getFullYear();
+    // today's buildings keep their own colours in the years ahead, for the plans to stand out from
+    ERA_U.uPale.value = this.year === null ? 0 : Math.min(1, Math.max(0, 1 - (this.year - today))); this.ahead?.show(this.year !== null && this.year > today);
     // a landmark is drawn by its stages once they have come, and until then as the tiles have it
     S.fill(-1); this.index.sites.forEach((_, k) => { const y = this.site === k ? this.siteYear : this.year; if (on && y !== null) { if (!this.made[k]) void this.make(k, false); else if (y < last) S[k] = y - ERA_BASE; } this.show(k); });
     if (on !== this.on) { this.on = on; setEra(this.en.city.buildingMaterials(), on); }
@@ -67,15 +73,20 @@ export class Years {
       if (this.flying >= 8) return; const g = (t.objs[0] as THREE.Mesh).geometry; if (this.ways.has(g)) continue; this.ways.set(g, 1); this.flying++;
       read(`city/y/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.index.v}`).then((b) => {
         const d = new DataView(b); if (d.getUint32(0) !== 0x4c425931) throw new Error('unknown years format'); // "LBY1"
-        const n = d.getUint32(4, true), m = d.getUint32(8, true), runs = new Uint32Array(b, 12, n), y = new Uint8Array(b, 12 + 4 * n, n), kind = new Uint8Array(b, 12 + 5 * n, n), total = g.getAttribute('pos4').count, a = new Uint8Array(total * 4); let o = 0;
-        for (let i = 0; i < n; i++) for (let e = o + runs[i]; o < e; o++) { a[o * 4] = y[i]; a[o * 4 + 1] = kind[i]; }
+        const n = d.getUint32(4, true), m = d.getUint32(8, true), runs = new Uint32Array(b, 12, n), y = new Uint8Array(b, 12 + 4 * n, n), kind = new Uint8Array(b, 12 + 5 * n, n), total = g.getAttribute('pos4').count, a = new Uint8Array(total * 4), gone = this.goneFrom(t.key, n); let o = 0;
+        for (let i = 0; i < n; i++) for (let e = o + runs[i]; o < e; o++) { a[o * 4] = y[i]; a[o * 4 + 1] = kind[i]; a[o * 4 + 2] = gone.run.get(i) ?? 0; }
         if (o !== total) throw new Error('years made from another bake of this tile'); const at = new THREE.BufferAttribute(a, 4, true); for (const x of t.objs) (x as THREE.Mesh).geometry.setAttribute('era', at);
-        if (m) this.marks.set(t.key, { rows: new Uint8Array(b, 12 + 6 * n, m), kinds: new Uint8Array(b, 12 + 6 * n + m, m) }); this.en.sDirty = true;
+        if (m) this.marks.set(t.key, { rows: new Uint8Array(b, 12 + 6 * n, m), kinds: new Uint8Array(b, 12 + 6 * n + m, m), gone: gone.row }); this.en.sDirty = true;
       }).catch((e) => console.warn('years:', t.key, e)).finally(() => { this.flying--; });
     }
   }
   /** What is known of the year of a building picked from the map (tiles.ts pick); null before its tile's years are in. */
   known(id: string): Known | null { const [key, row] = id.split(':'), m = this.marks.get(key); return m && m.kinds[+row] < 3 ? { year: m.rows[+row] ? m.rows[+row] + ERA_BASE : 0, kind: m.kinds[+row] } : null; }
+  /** The buildings of a tile that plans take away: their years, as bytes for the shader and whole. */
+  private goneFrom(key: string, n: number) {
+    const G: Gone | undefined = this.ahead?.file.gone[key], run = new Map<number, number>(), row = new Map<number, number>(); if (!G) return { run, row }; if (G.n !== n) { console.warn('plans made from another bake of', key); return { run, row }; }
+    for (let i = 0; i < G.run.length; i += 2) run.set(G.run[i], Math.min(255, G.run[i + 1] - ERA_BASE)); for (let i = 0; i < G.row.length; i += 2) row.set(G.row[i], G.row[i + 1]); return { run, row };
+  }
   /** Whether a building is up in the year shown, for a click to find it. */
-  private standing(key: string, row: number): boolean { if (this.year === null) return true; const m = this.marks.get(key); return !m || m.kinds[row] === 0 || m.kinds[row] === 3 || m.rows[row] + ERA_BASE <= this.year; }
+  private standing(key: string, row: number): boolean { if (this.year === null) return true; const m = this.marks.get(key); if (m && this.year >= (m.gone.get(row) ?? 9999)) return false; return !m || m.kinds[row] === 0 || m.kinds[row] === 3 || m.rows[row] + ERA_BASE <= this.year; }
 }

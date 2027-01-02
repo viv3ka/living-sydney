@@ -113,6 +113,14 @@ list are dropped, names are matched to accepted names, and heights are estimated
 (`docs/natural-world/handoff-melbourne-trees.md`). None of the councils' records asks for wording of its own, so each is
 credited with its title, its licence and a link, as the licence asks:
 
+Planned buildings (`tools/years/bake_ahead.py`, `city/y/ahead.json`): in Melbourne the City of Melbourne's
+[Development Activity Monitor](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-monitor/information/),
+[Development Activity Model Footprints](https://data.melbourne.vic.gov.au/explore/dataset/development-activity-model-footprints/information/) and
+[Property boundaries](https://data.melbourne.vic.gov.au/explore/dataset/property-boundaries/information/) (CC BY 4.0); in Sydney the wiki's plans (`~/allthethings-wiki`): the
+NSW Planning Portal's [development applications](https://www.planningportal.nsw.gov.au/opendata/dataset/online-da-data-api) and
+[construction certificates](https://www.planningportal.nsw.gov.au/opendata/dataset/online-pcc-data-api) (CC BY), property boundaries from NSW Spatial Services (CC BY), and heights and
+outlines read off the documents each plan names. Those drawings are their architects' and no part of them is copied. The City of Sydney's Development Monitoring layer is not open and is not used.
+
 - City of Melbourne, [Trees, with species and dimensions (Urban Forest)](https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - City of Casey, [City of Casey owned Trees](https://data.casey.vic.gov.au/explore/dataset/council_trees_pt_t1eam/information/),
