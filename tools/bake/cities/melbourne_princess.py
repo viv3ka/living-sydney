@@ -52,12 +52,12 @@ def pictures():
 
 def _slates():
     """Scalloped slates, each row half a slate off the last, in two greys whose bands meet in zigzags, as on the domes: pale at the foot, then dark and pale by turns."""
-    W, H, w, h = 10.0, 6.4, .3, .2; c = Canvas(W, H, 44, '#5a5d64', .2); pale, dark = ('#a3a394', '#b0ae9c', '#98998f'), ('#565962', '#60636b', '#4d5059'); n = int(W / w) + 2
+    W, H, w, h = 10.0, 6.4, .4, .25; c = Canvas(W, H, 50, '#5a5d64', .2); pale, dark = ('#96978c', '#a09f92', '#8d8f88'), ('#62656c', '#6a6d74', '#5b5e66'); n = int(W / w) + 2
     for r in range(int(H / h) + 1, -1, -1):
         for i in range(-n // 2, n // 2 + 1):
-            u = (i + .5 * (r % 2)) * w; z = r * h; zig = 3 * abs(((u / w) / 4.5) % 2 - 1) - 1.5; k = r + zig; col = pale if k < 6 or 13.5 < k < 18 or 23 < k < 26 else dark
-            c.patch('#3c3e44', Polygon([(u - w / 2, z + h * 1.7), (u - w / 2, z + h * .45), (u - w * .3, z + .02), (u, z - .035), (u + w * .3, z + .02), (u + w / 2, z + h * .45), (u + w / 2, z + h * 1.7)]), .1)
-            c.patch(col[(i * 7 + r * 5) % 3], Polygon([(u - w / 2 + .012, z + h * 1.7), (u - w / 2 + .012, z + h * .47), (u - w * .28, z + .045), (u, z - .01), (u + w * .28, z + .045), (u + w / 2 - .012, z + h * .47), (u + w / 2 - .012, z + h * 1.7)]), .8)
+            u = (i + .5 * (r % 2)) * w; z = r * h; zig = 2.6 * abs(((u / w) / 3.5) % 2 - 1) - 1.3; k = r + zig; col = pale if k < 5 or 11 < k < 14.5 or 18.5 < k < 21 else dark
+            c.patch('#3c3e44', Polygon([(u - w / 2, z + h * 1.7), (u - w / 2, z + h * .55), (u - w * .42, z + h * .25), (u - w * .25, z + .01), (u, z - .05), (u + w * .25, z + .01), (u + w * .42, z + h * .25), (u + w / 2, z + h * .55), (u + w / 2, z + h * 1.7)]), .1)
+            c.patch(col[(i * 7 + r * 5) % 3], Polygon([(u - w / 2 + .012, z + h * 1.7), (u - w / 2 + .014, z + h * .57), (u - w * .39, z + h * .29), (u - w * .23, z + .04), (u, z - .018), (u + w * .23, z + .04), (u + w * .39, z + h * .29), (u + w / 2 - .014, z + h * .57), (u + w / 2 - .012, z + h * 1.7)]), .8)
     return c
 
 
@@ -72,7 +72,7 @@ SWELL = [(47.6, 4.92, 2.72), (48.5, 4.8, 2.6), (49.4, 4.55, 2.38), (50.3, 4.2, 2
 
 def princess_theatre():
     F = _F; p = Paint(seen=1.2); X = F.wall(FRONT, MID, 'E'); W_, T_, S_, C_ = p('#d8caa6'), p('#e3d8ba'), p('#b9a680'), p('#c4a765'); wall, trim, shade, carve = W_, T_, S_, C_
-    iron, grey, lead, gilt, copper, granite, wood = p('#b9c4bf'), p('#93a59b'), p('#9ba19f'), p('#e0ae3c'), p('#b0714b'), p('#3f4246'), p('#8a5330'); glass, pane, dark = p('#2c343b', GLASS), p('#3c4a5c', GLASS), p('#2b2826', DARK); louvre, steel, brick, tin = p('#6d7173', DARK), p('#a9b2b0', DARK), p('#82685a', BRICK), p('#8b9193', DARK); bulb = p('#ffe0a0', LIT)
+    iron, grey, lead, gilt, copper, granite, wood = p('#b9c4bf'), p('#93a59b'), p('#9ba19f'), p('#e0ae3c'), p('#9f6f55'), p('#3f4246'), p('#8a5330'); glass, pane, dark = p('#2c343b', GLASS), p('#3c4a5c', GLASS), p('#2b2826', DARK); louvre, steel, brick, tin = p('#6d7173', DARK), p('#a9b2b0', DARK), p('#82685a', BRICK), p('#8b9193', DARK); bulb = p('#ffe0a0', LIT)
     B = lambda m, b0, b1, s0, s1, z0, z1: F.block(m, (b0, b1, MID + s0, MID + s1), z0, z1); pair = (-1, 1); so = lambda a, b: sorted((a, b))
     hullf = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
     def hull(m, pts): v = np.array([F.O + F.B * b + F.A * (MID + s) + UP * z for b, s, z in pts]); m.add(v, wind_outward(v, np.array(hullf)))
@@ -143,7 +143,7 @@ def princess_theatre():
         for e in pair: X.box(trim, *so(c + e * 1.18, c + e * 1.56), 39.75, 43.3, -.1, .1); X.box(trim, *so(c + e * 1.14, c + e * 1.6), 43.3, 43.6, -.1, .18); roundel(c + e * .92, 43.05); [leaf(shade, X, (c + e * 1.34, 45.3), (c + e * x, z), .1, .01, .04) for x, z in ((1.02, 45.28), (1.18, 45.1), (1.5, 44.75))]
         moulding(trim, X, c - 1.18, c + 1.18, 43.38, 43.5, .09); repeat(trim, X, c - 1.1, c + 1.1, .12, lambda m, Q, s: Q.box(m, -.035, .035, 43.28, 43.38, -.05, .05))
     for e in pair: pilaster(e * 5.36, .3, D); X.box(wall, *so(e * 5.05, e * DOME), 39.0, 45.4, -.4, .1); X.box(trim, e * 1.83 - .42, e * 1.83 + .42, 39.72, 39.84, -.1, .62); column(F, X, trim, e * 1.83, .3, .265, 39.84, 44.46, 12, False); X.box(trim, e * 1.83 - .33, e * 1.83 + .33, 45.3, 45.38, -.05, .63); loft(carve, [[X.P(e * 1.83 + r * math.cos(t), z, .3 + r * math.sin(t)) for t in np.arange(12) * math.pi / 6] for r, z in ((.23, 44.4), (.235, 44.9), (.3, 45.31))]); [leaf(carve, X.moved(u=e * 1.83, d=.3, turn=t), (0, z0), (0, z1), .2, .23, .13) for z0, z1, ts in ((44.46, 44.86, range(-90, 91, 45)), (44.68, 45.14, (-67, -22, 22, 67))) for t in ts]; [stem(carve, X.moved(u=e * 1.83, d=.3, turn=t), [(x * (1 if t < 0 else -1) * -1, 45.17 + y) for x, y in curl(0, 0, .1, 90, 1., 6)], [.05, .03], .33, .05) for t in (-45, 45)]
-    Z = X.moved(d=D); entab(X, -DOME, DOME, -4.6, D, 0, True, ((-5.0, -2.5), (2.5, 5.0))); [wreath(Z, e * 5.4, 46.05) for e in pair]; letters(p('#efe3bb'), lambda x: Z.moved(u=x, w=45.89), 'PRINCESS THEATRE', .27, -.02, .045, .17, .17); berry(p('#efe3bb'), Z, .05, 46.12, .035, 0, .04, 5)
+    Z = X.moved(d=D); entab(X, -DOME, DOME, -4.6, D, 0, True, ((-5.0, -2.5), (2.5, 5.0))); [wreath(Z, e * 5.4, 46.05) for e in pair]; letters(p('#f6efd8'), lambda x: Z.moved(u=x, w=45.89), 'PRINCESS THEATRE', .27, -.02, .045, .17, .17); berry(p('#f6efd8'), Z, .05, 46.12, .035, 0, .04, 5)
     # the pediment: raking cornices on brackets, the arms, a panel of foliage in either corner
     half, base, apex = 6.35, 46.98, 49.72; rk = (apex - base - .3) / half; X.relief(wall, Polygon([(-half + .3, base - .02), (half - .3, base - .02), (0, apex - .2)]), D - .05, -1.2)
     for e in pair:
@@ -165,7 +165,7 @@ def princess_theatre():
         from cities.melbourne_regent import GLYPH
         k, strokes = GLYPH[ch]; h = .54
         for st in strokes:
-            pts = [((x - k / 2) * h, .02 + y * h) for x, y in st]; stem(sign, L, pts if len(pts) != 2 else [pts[0], pts[1]], [.13, .13], 0, .05); ls = LineString(pts); m = max(2, int(ls.length / .11)); [berry(bulb, L, *ls.interpolate((j + .5) / m, normalized=True).coords[0], .026, .045, .045, 5) for j in range(m)]
+            pts = [((x - k / 2) * h, .02 + y * h) for x, y in st]; stem(sign, L, pts if len(pts) != 2 else [pts[0], pts[1]], [.13, .13], 0, .05); ls = LineString(pts); m = max(2, int(ls.length / .11)); [berry(bulb, L, *ls.interpolate((j + .5) / m, normalized=True).coords[0], .034, .045, .05, 5) for j in range(m)]
     # ---------------------------------------------------------------- the conservatories, and the wall set back over them
     for e in pair:
         q = so(e * DOME, e * INB); bays = [e * s for s in (7.55, 10.95, 14.35)]; B(wall, 15.0, 15.7, *q, 38.3, 47); G = X.moved(d=-.05); mull = [e * s for s in (5.86, 6.42, 8.68, 9.82, 12.08, 13.22, 15.48, 15.9)]
