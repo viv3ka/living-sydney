@@ -119,6 +119,9 @@ export interface City {
     /** Where the grass curve and the weights come from. */
     note?: string;
   };
+  /** How the people drawn are dressed (web/src/engine/people-gl.ts): `dark` in black and charcoal with long sleeves and trousers on many;
+   *  unset, in pale summer clothes, short sleeves and shorts on most. */
+  wardrobe?: 'dark';
 }
 /** One place to swim: `deck` is its level in metres above the sea, `pad` how far its deck runs out from the water, `ocean` one
  *  filled by the sea, in a reef the tide covers; `rail` a rail along its seaward wall, steel or a chain between posts; `bank`
