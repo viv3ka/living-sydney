@@ -207,8 +207,8 @@ def old_melbourne_gaol():
     for e in (-1, 1): R.box(conc, c + e * 3.1 - .3, c + e * 3.1 + .3, 39.9, 41.05, -.42, .42)
     for e in (-1, 1):                                                                                                                # the iron gates, standing open into the yard
         G = R.moved(u=c + e * 1.5, d=-.4, turn=e * 82)
-        for i in range(9): u = -e * i * .19; G.box(gate, u - .02, u + .02, 33.6, 36.6, -.02, .02)
-        for z in (33.75, 35.1, 36.5): G.box(gate, *sorted((0, -e * 1.55)), z - .03, z + .03, -.03, .03)
+        for i in range(9): u = -e * i * .19; G.box(gate, u - .02, u + .02, 33.27, 36.6, -.02, .02)
+        for z in (33.45, 35.1, 36.5): G.box(gate, *sorted((0, -e * 1.55)), z - .03, z + .03, -.03, .03)
 
     # ---- the plain bodies behind, which are the gaol from far off
     for q, z in (((-12.5, E0 - .4, S0 + .45, N0 - .45), 43.9), ((W0 + .45, -12.5, S0 + .45, N0 - .45), 43.6), ((CW + .45, CE - .45, N0 - .6, CN - .45), 43.9)): F.block(st, q, GROUND, z)
