@@ -4,7 +4,7 @@ import { groundMaterial } from './ground.ts';
 import { buildingMaterial, buildingProbe, buildingSel, clearMaterial, depthMaterial, farDepthMaterial, keptDepth, sinkDepth } from './buildings.ts';
 import { Focus, type FocusTile } from './focus.ts';
 import { lotsOf } from './lots.ts';
-import { setEra } from './era.ts';
+import { ERA_BASE, TREE_WIDE, setEra, treeShare } from './era.ts';
 import { markTall } from './tall.ts';
 import { splitClear } from './glass.ts';
 import { waterMaterial, shore } from './water.ts';
@@ -50,8 +50,9 @@ interface Tile extends FocusTile { kind: string; tx: number; ty: number; state: 
   road?: RoadIndex;
   /** the lanes on them, for the cars near the camera (cars.ts) */ lanes?: LaneLines; /** the roads they have yet to be read from (nearLanes) */ unread?: Parameters<typeof laneLines>[0] }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
-interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean }
-export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
+interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh; /** drawn faint: mapped from the air, species not recorded (trees.ts UNNAMED) */ faint: boolean; /** each tree's place in the tile, where the tile's are in two */ at?: number[]; /** its planting year and rate (era.ts), and how the year is known, once a slider has been out */ grow?: Uint8Array; known?: Uint8Array }
+/** A tree that a click is on, with today's height and crown whatever year is shown. */
+export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number; /** when it was planted, and how that is known (tools/years/bake_trees.py) */ planted?: { year: number; kind: number } }
 
 /** The start-up files asked for at once, by the version the server wrote into the page, and the heights decoded in a worker. */
 const TOGETHER = flag('start', false, 'start-up files fetched together, land heights decoded in a worker');
@@ -282,11 +283,11 @@ export class City {
     } else if (t.kind === 'l') { markTall(s.p, s.a); const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = farDepthMaterial; o.userData.sink = this.sinkFar; }
     else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s, (bytes) => { t.bytes = bytes; }); }
     else if (t.kind === 't') {
-      if (s.t) { t.trees = []; for (const { faint, s: w } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
+      if (s.t) { t.trees = []; for (const { faint, s: w, at } of SPECIES.parted({ t: s.t, k: s.k, q: s.q, c: s.c })) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(w.t, 4, true))); g.instanceCount = w.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
         const kind = SPECIES.instances(w.t, w.k, w.q, w.c); g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(kind, 2, true)));   // trait row and crown width (species.ts)
         const { mesh: o, under } = treeMeshes(g, faint); for (const m of under ? [o, under] : [o]) { m.position.set(t.cx, 0, t.cz); m.visible = false; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m); t.objs.push(m); m.updateMatrixWorld(true); } o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = w.t.length / 4; o.userData.coarse = this.treeGeo[1];
-        t.trees.push({ ...w, kind, mesh: o, faint });
+        t.trees.push({ ...w, kind, mesh: o, faint, at });
       } }
       if (s.l) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
@@ -350,7 +351,7 @@ export class City {
       if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02 && !this.focus.bare; if (U.uLamps.value > 0.02 && !this.focus.bare) this.lights.push(o); } else if (o.userData.under) o.visible = vis; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; treeShape(g, src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); const holds = vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach;
         if (d < TREE * 0.6) { const form = holds && this.wholeShade ? (this.wholeShade > 5 ? 0 : 1) : this.treeShade ? 1 : -1; this.casters.push(form < 0 ? o : this.shade(o as THREE.Mesh, g.instanceCount, form)); }
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
-        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint }); } } } }
+        if (holds) { const T = t.trees!.find((x) => x.mesh === o)!; this.nearSrc.push({ inst: T.t, kind: T.kind, ox: cx, oz: cz, count: g.instanceCount, faint: T.faint, grow: T.grow }); } } } }
       if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     if (!this.merged) this.region?.clear(); const whole = REGION > 0 && this.merged && !this.focus.on ? this.squares(cp, frustum, sph, Math.max(MID * 1.6 + 3000, Region.from(pxScale))) : null; if (whole) miss += whole.miss;
@@ -377,7 +378,7 @@ export class City {
   /** Under ?perf=treeShadow or wholeShadow: a stand-in for a tile's trees that only the shadow map draws, the same trees in the near form (0) or the far (1), whose discs turn to face the sun there. */
   private shade(o: THREE.Mesh, n: number, form = 1): THREE.Mesh {
     let s: THREE.Mesh = o.userData.shade; if (!s) {
-      const g = new THREE.InstancedBufferGeometry(), G = o.geometry; for (const k of ['inst', 'kind']) g.setAttribute(k, G.getAttribute(k)); g.boundingSphere = G.boundingSphere;
+      const g = new THREE.InstancedBufferGeometry(), G = o.geometry; for (const k of ['inst', 'kind', 'grow']) if (G.getAttribute(k)) g.setAttribute(k, G.getAttribute(k)); g.boundingSphere = G.boundingSphere;
       s = o.userData.shade = new THREE.Mesh(g, treeDepth); s.userData = { cast: true, depth: treeDepth, n: o.userData.n }; s.renderOrder = o.renderOrder; s.matrixAutoUpdate = false; s.matrix.copy(o.matrix); s.matrixWorld.copy(o.matrixWorld);
     }
     const g = s.geometry as THREE.InstancedBufferGeometry, F = this.treeGeo[form]; if (g.getIndex() !== F.getIndex()) { for (const k of ['position', 'part']) g.setAttribute(k, F.getAttribute(k)); g.setIndex(F.getIndex()); }
@@ -422,6 +423,17 @@ export class City {
   staged: ((box: readonly number[]) => boolean) | null = null;
   /** The building tiles drawn or casting shadows lately, for years.ts to give their years to. */
   *buildingTiles() { for (const t of this.tiles.values()) if (t.state === 2 && (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') && t.objs.length && this.frame - t.used < 5) yield t; }
+  /** The tree tiles drawn lately whose trees' years are not in. */
+  *treeTiles() { for (const t of this.tiles.values()) if (t.state === 2 && t.trees?.length && !t.trees[0].known && this.frame - t.used < 5) yield t; }
+  /** Gives a tile's trees their planting years, rates and how each year is known, in the tile's order. */
+  plant(t: { trees?: TileTrees[] }, year: Uint8Array, rate: Uint8Array, known: Uint8Array) {
+    const all = t.trees!.reduce((n, T) => n + (T.t.length >> 2), 0); if (all !== year.length) throw new Error('years made from another bake of this tile');
+    for (const T of t.trees!) {
+      const n = T.t.length >> 2, g = new Uint8Array(n * 2), k = new Uint8Array(n); for (let i = 0; i < n; i++) { const j = T.at ? T.at[i] : i; g[i * 2] = year[j]; g[i * 2 + 1] = rate[j]; k[i] = known[j]; }
+      T.grow = g; T.known = k; const a = new THREE.InstancedBufferAttribute(g, 2, true); T.mesh.geometry.setAttribute('grow', a); (T.mesh.userData.shade as THREE.Mesh | undefined)?.geometry.setAttribute('grow', a);
+    }
+  }
+  private planted(T: TileTrees, i: number): TreeHit['planted'] { return T.known?.[i] ? { year: ERA_BASE + T.grow![i * 2], kind: T.known[i] } : undefined; }
   /** Every material that draws a building, a bridge's deck or their shadows, the near tiles' own first. */
   buildingMaterials(): THREE.ShaderMaterial[] { return [this.mats.bld, this.mats.bldFar, this.mats.clear, depthMaterial, farDepthMaterial, this.bldSel, this.bldFarSel, buildingProbe, this.mats.structure, this.mats.farov, this.sinkD, this.sinkFar, keptDepth, this.mats.base, this.mats.overlay, this.mats.far, ...(this.kept ? [this.kept] : [])]; }
   /** While only the land is kept, bridges go, but for one that is itself looked at; afterwards they are put back. */
@@ -476,10 +488,11 @@ export class City {
       sph.center.set(t.cx, 60, t.cz); sph.radius = 820; if (!ray.intersectsSphere(sph)) continue;
       const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
-        const h = P[i * 4 + 3] / 10, cw = T.c ? T.c[i] / 2 : 0, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
+        const up = treeShare(T.grow, i); if (!up) continue;   // not planted yet in the year shown
+        const h = (P[i * 4 + 3] / 10) * up, cw = (T.c ? T.c[i] / 2 : 0) * up ** TREE_WIDE, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
         c.set(t.cx + P[i * 4] / 16, P[i * 4 + 1] / 16 + h * 0.6, t.cz + P[i * 4 + 2] / 16); const ox = c.x - o.x, oy = c.y - o.y, oz = c.z - o.z, along = ox * d.x + oy * d.y + oz * d.z;
         if (along <= 0 || along - r > bt) continue; const off = ox * ox + oy * oy + oz * oz - along * along; if (off > r * r) continue;
-        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
+        const hit = along - Math.sqrt(r * r - off); if (hit < bt && !this.focus.hidesTree(c.x, P[i * 4 + 1] / 16, c.z, h, r)) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h: P[i * 4 + 3] / 10, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: T.c ? T.c[i] / 2 : 0, dist: hit, planted: this.planted(T, i) }; }
       }
     }
     return best;
@@ -582,8 +595,8 @@ export class City {
     let best: TreeHit | null = null, least = 1; for (const t of this.tiles.values()) for (const T of t.trees ?? []) {
       if (t.state !== 2 || !T.mesh.visible || Math.abs(t.cx - x) > 520 || Math.abs(t.cz - z) > 520) continue; const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
       for (let i = 0; i < n; i++) {
-        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const h = P[i * 4 + 3] / 10, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
-        const cw = T.c ? T.c[i] / 2 : 0, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: 0 }; }
+        const tx = t.cx + P[i * 4] / 16, tz = t.cz + P[i * 4 + 2] / 16, d = Math.hypot(tx - x, tz - z); if (d > 20) continue; const big = treeShare(T.grow, i); if (!big) continue; const h = (P[i * 4 + 3] / 10) * big, g = P[i * 4 + 1] / 16, up = (y - g) / h; if (up < -0.05 || up > 1.15) continue;
+        const cw = (T.c ? T.c[i] / 2 : 0) * big ** TREE_WIDE, r = up < 0.25 ? 0.5 + h * 0.03 : Math.max(cw > 0 ? cw / 2 : h * 0.4, 1) * 1.2 + 0.5; if (d / r < least && !this.focus.hidesTree(tx, g, tz, h, r)) { least = d / r; best = { x: tx, z: tz, ground: g, h: P[i * 4 + 3] / 10, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: T.c ? T.c[i] / 2 : 0, dist: 0, planted: this.planted(T, i) }; }
       }
     }
     return best;

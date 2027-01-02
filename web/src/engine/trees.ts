@@ -1,5 +1,6 @@
 import { flag } from './flags.ts';
 import { SHRINK_VERT } from './focus.ts';
+import { ERA_U, TREE_ERA, TREE_WIDE, treeShare } from './era.ts';
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SKY_CAST, SPECIES, type Form } from './species.ts';
@@ -19,7 +20,7 @@ const FORM_GLSL = [
 ].join('\n');
 /* what both levels share: the tree's height, crown and row, its colours and its form, read from its instance and its row of
       uTraits; the variant it is (arbor.ts) and that variant's crown fitted to it */
-const HEAD = SHRINK_VERT + /* glsl */ `
+const HEAD = SHRINK_VERT + TREE_ERA + /* glsl */ `
 attribute vec4 inst; attribute vec2 kind; attribute float part; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
 varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; varying vec4 vImp; float vFade; uniform highp sampler2D uTraits, uArbor; uniform vec3 uEye; uniform vec2 uNear;
 ${FORM_GLSL}
@@ -45,6 +46,10 @@ void head(bool wood){
     vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,mass?fl*.85:0.)); vFlower=vec4(c1.rgb,mass?fl:-fl); vBark=c2.rgb; vSty=vec3(semi?-1.:0.,0.,wood?1.:0.);
     float cw=kind.y*655.35; if(cw>0.) rad=cw*.5/.96; else rad*=f.x; rad=clamp(rad,.3,18.)*mix(.86,1.,vCrown.a);
   }
+#ifdef ERA
+  ${'' /* in another year: a smaller tree is a younger one, and takes the form this gives one of its height */}
+  H*=tall; rad*=wide;
+#endif
   A=FA[sty]; C=FC[sty]; D=FD[sty]; vSty.y=D.w; R=rad*.96; vi=sty*${VARIANTS}+int((th>>8u)%${VARIANTS}u); rot=float(th&1023u)/1024.*6.2832; tz=float((th>>12u)&255u)/256.;
   vec4 T=texelFetch(uArbor,ivec2(0,vi),0); f0=T.x; f1=f0; base1=T.y; gr=1.; grE=1.;
   if(C.w<.5&&D.y<.5&&f0>.01){
@@ -76,6 +81,12 @@ void finish(vec3 base, vec3 q, vec3 N){
   vec4 w=modelMatrix*vec4(base+q,1.); vW=w.xyz; vN=N;
   gl_Position=projectionMatrix*viewMatrix*w; }
 `;
+/* a tree not planted yet is put behind the eye, before anything is worked out for it */
+const UNPLANTED = `
+#ifdef ERA
+  if(!grown()){ gl_Position=vec4(0.,0.,-2.,1.); return; }
+#endif
+`;
 const V_BODY = HEAD + /* glsl */ `
 ${'' /* clump j of the four the variant's foliage gathers into (arbor.ts summary): its centre and radius across in metres, its
       half-height (e) and how high in the crown it stands (k) */}
@@ -83,8 +94,7 @@ vec4 clump(int j, out float e, out float k){
   vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); float ee=texelFetch(uArbor,ivec2(5+j,vi),0).x;
   ${'' /* (a weeping clump's hem is drawn below it, so its height, which already reaches down to the bells, is taken less) */}
   e=ee*cy*grE*mix(1.,.6,D.x); k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
-void main(){
-  int pt=int(part+.5); bool wood=pt<${CLUMP}; head(wood);
+void main(){${UNPLANTED}  int pt=int(part+.5); bool wood=pt<${CLUMP}; head(wood);
   float e, k, tw=max(texelFetch(uArbor,ivec2(0,vi),0).z*R,.07), fork=f1*H;
   vec3 base=I*.0625, q, N, cc=vec3(0.,(base1+1.)*.5*H,0.), cr=vec3(R,(1.-base1)*.5*H+.01,R); vec3 P=position; vImp=vec4(0.,0.,0.,sheen); vY=1.;
   vFade=fadeAt((modelMatrix*vec4(base,1.)).xyz);
@@ -123,8 +133,7 @@ void main(){
 /* the nearest trees, each drawn whole as its variant (arbor.ts arborGeometry); the instance carries its tile's origin (org) */
 const V_ARBOR = HEAD + /* glsl */ `
 attribute vec2 org; attribute float shade, grp; attribute vec3 ctr;
-void main(){
-  bool wood=part<.5; head(wood); vImp=vec4(0.,0.,0.,sheen);
+void main(){${UNPLANTED}  bool wood=part<.5; head(wood); vImp=vec4(0.,0.,0.,sheen);
   vec3 base=vec3(org.x,0.,org.y)+I*.0625, P=position, q; float sy=f0<.01?1.:(1.-f1)/(1.-f0), ny;
   ${'' /* wood is stretched point by point to its fitted heights; a clump moves with its centre and is drawn to the height
         cy gives it (head()), so that one below the fork is not drawn out, nor a narrow tree's drawn to a needle */}
@@ -218,7 +227,7 @@ void main(){
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
-export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uTraits: SPECIES.uniform, uArbor: { value: arborTexture as THREE.Texture }, uEye: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector2(0, 1) } };
+export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uTraits: SPECIES.uniform, uArbor: { value: arborTexture as THREE.Texture }, uYear: ERA_U.uYear, uNow: ERA_U.uNow, uEye: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector2(0, 1) } };
 export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
 const DEPTH_FRAG = `precision highp float; varying vec3 vLp; varying vec4 vCrown; varying vec3 vSty; varying vec4 vImp;
 void main(){ float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -251,10 +260,12 @@ const keepSel = (src: string) => appendToMain('uniform vec3 uSelAt;\n' + src, 'f
 const SEL_TREE_FRAG = SEL_FRAG + DEPTH_FRAG.replace(/}\s*$/, ' selOut(false); }');
 export const treeSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_BODY), fragmentShader: SEL_TREE_FRAG });
 export const arborSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_ARBOR), fragmentShader: SEL_TREE_FRAG, defines: { ARBOR: 1 } });
+/** Every material that draws a tree or its shadow, for the years to be compiled into (era.ts). */
+export const treeMaterials = [treeMaterial, treeDepth, arborMaterial, arborDepth, treeFaint, treeBehind, arborFaint, arborBehind, treeSel, arborSel];
 
 const LEAN = flag('nearLean', true, 'the nearest trees chosen without sorting every one within reach, and written straight into place');
 /** A tile's trees as the nearest-trees pass reads them: the tile's instances, its origin, and how many of them it draws. */
-export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; oz: number; count: number; /** drawn faint (UNNAMED) */ faint?: boolean }
+export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; oz: number; count: number; /** drawn faint (UNNAMED) */ faint?: boolean; /** each tree's planting year and rate (era.ts TREE_ERA), once they are in */ grow?: Uint8Array }
 /** Of the nearest trees, most stand beneath the eye or beside it, out of the picture, for the page looks down through a long lens. */
 const TREE_CULL = flag('treeCull', false, 'of the nearest trees, drawn whole, only those in the picture drawn, and in the shadow map those whose shadow may be in it');
 /** How far the camera may go before the shadow map is drawn again (Engine.shadow: 3 degrees each way about the focus, a fiftieth of its distance each way, a
@@ -271,7 +282,7 @@ const LOWEST = -5;
 export class NearTrees {
   readonly group = new THREE.Group(); cap: number; reach: number; band = 30;
   /** how many trees each part has room for: the cap it was made with, which `cap` may lower but not raise */ readonly room: number;
-  private parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; /** a faint part's depth, drawn first (treeMeshes) */ under: THREE.Mesh | null; inst: Int16Array; kind: Uint16Array; org: Float32Array; /** trees chosen */ n: number; /** of them, first in the arrays, those in the picture and then those whose shadow may be: how many the GPU holds */ up: number; /** the shadow map's stand-in under `cull` */ s?: THREE.Mesh }[] = [];
+  private parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; /** a faint part's depth, drawn first (treeMeshes) */ under: THREE.Mesh | null; inst: Int16Array; kind: Uint16Array; grow: Uint8Array; org: Float32Array; /** trees chosen */ n: number; /** of them, first in the arrays, those in the picture and then those whose shadow may be: how many the GPU holds */ up: number; /** the shadow map's stand-in under `cull` */ s?: THREE.Mesh }[] = [];
   /** ?perf=treeCull, kept here so that a measurement can turn it on one page */ cull = TREE_CULL;
   private d = new Float32Array(0); private who = new Int32Array(0); private src = new Int32Array(0); private last = new THREE.Vector3(1e9, 0, 0); private sig = '';
   /** how many trees are drawn whole; whether the last update chose them afresh */ drawn = 0; changed = false; private shown: THREE.Mesh[] = [];
@@ -283,10 +294,10 @@ export class NearTrees {
     // were drawn neither near nor far. 96 parts of 600 take 1.2 MB; each choice uploads only the trees it wrote.
     for (const faint of [false, true]) arborMeshes().forEach((vs) => vs.forEach((geo) => {
       const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'part', 'shade', 'ctr', 'grp']) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.getIndex()); g.instanceCount = 0;
-      const inst = new Int16Array(cap * 4), kind = new Uint16Array(cap * 2), org = new Float32Array(cap * 2);
-      g.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, 4, true)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2, true)); g.setAttribute('org', new THREE.InstancedBufferAttribute(org, 2));
+      const inst = new Int16Array(cap * 4), kind = new Uint16Array(cap * 2), grow = new Uint8Array(cap * 2), org = new Float32Array(cap * 2);
+      g.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, 4, true)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2, true)); g.setAttribute('grow', new THREE.InstancedBufferAttribute(grow, 2, true)); g.setAttribute('org', new THREE.InstancedBufferAttribute(org, 2));
       const { mesh: m, under } = treeMeshes(g, faint, true); for (const o of under ? [m, under] : [m]) { o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); } m.userData.cast = true; m.userData.depth = arborDepth; m.userData.n = 1;
-      this.parts.push({ g, m, under, inst, kind, org, n: 0, up: 0 });
+      this.parts.push({ g, m, under, inst, kind, grow, org, n: 0, up: 0 });
     }));
   }
   private show(p: { m: THREE.Mesh; under: THREE.Mesh | null }, on: boolean) { p.m.visible = on; if (p.under) p.under.visible = on; }
@@ -308,7 +319,7 @@ export class NearTrees {
     this.changed = false;
     if (!on || this.cap <= 0 || !sources.length) { if (this.drawn || treeUniforms.uNear.value.x) { for (const p of this.parts) { this.show(p, false); p.n = 0; } this.drawn = 0; treeUniforms.uNear.value.set(0, this.band); this.sig = ''; this.last.set(1e9, 0, 0); this.changed = true; } return []; }
     // choose again once the eye has moved a fiftieth of the radius, or the tiles or their counts have changed
-    const cap = Math.min(this.cap, this.room); let sig = `${cap},${this.reach | 0}`; for (const S of sources) sig += `,${S.ox},${S.oz},${S.count}`;
+    const cap = Math.min(this.cap, this.room); let sig = `${cap},${this.reach | 0}`; for (const S of sources) sig += `,${S.ox},${S.oz},${S.count}${S.grow ? 'g' : ''}`;
     const r = treeUniforms.uNear.value.x || this.reach;
     if (eye.distanceToSquared(this.last) < Math.max(1, (r * 0.02) ** 2) && sig === this.sig) return this.shown;
     this.last.copy(eye); this.sig = sig; this.changed = true;
@@ -334,10 +345,10 @@ export class NearTrees {
     const at = new Int32Array(this.parts.length);
     for (let x = 0; x < pick.length; x += 2) {
       const k = pick[x], j = pick[x + 1], p = this.parts[j], S = sources[this.src[k]], i = this.who[k], o = at[j]++;
-      p.inst.set(S.inst.subarray(i * 4, i * 4 + 4), o * 4); p.kind.set(S.kind.subarray(i * 2, i * 2 + 2), o * 2); p.org[o * 2] = S.ox; p.org[o * 2 + 1] = S.oz;
+      p.inst.set(S.inst.subarray(i * 4, i * 4 + 4), o * 4); p.kind.set(S.kind.subarray(i * 2, i * 2 + 2), o * 2); if (S.grow) { p.grow[o * 2] = S.grow[i * 2]; p.grow[o * 2 + 1] = S.grow[i * 2 + 1]; } else p.grow[o * 2] = 0; p.org[o * 2] = S.ox; p.org[o * 2 + 1] = S.oz;
     }
     const shown: THREE.Mesh[] = (this.shown = []); this.drawn = 0;
-    this.parts.forEach((p, j) => { p.g.instanceCount = p.n = p.up = at[j]; this.show(p, at[j] > 0); this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'org']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, at[j] * a.itemSize); a.needsUpdate = true; } shown.push(p.m); } });
+    this.parts.forEach((p, j) => { p.g.instanceCount = p.n = p.up = at[j]; this.show(p, at[j] > 0); this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'grow', 'org']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, at[j] * a.itemSize); a.needsUpdate = true; } shown.push(p.m); } });
     treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
     return shown;
   }
@@ -356,10 +367,10 @@ export class NearTrees {
     for (let k = 0; k < n; k++) {
       if (!(D[k] < R0)) continue; const S = sources[this.src[k]], I = S.inst, i = this.who[k] * 4, a = this.who[k] * 2, x = I[i], y = I[i + 1], z = I[i + 2], row = S.kind[a], h = treeHash(x, y, z);
       const j = this.formOf(row, h) * VARIANTS + (h >>> 8) % VARIANTS + (S.faint ? this.parts.length / 2 : 0), p = this.parts[j], o = at[j]++, q = o * 4, r = o * 2;
-      p.inst[q] = x; p.inst[q + 1] = y; p.inst[q + 2] = z; p.inst[q + 3] = I[i + 3]; p.kind[r] = row; p.kind[r + 1] = S.kind[a + 1]; p.org[r] = S.ox; p.org[r + 1] = S.oz;
+      p.inst[q] = x; p.inst[q + 1] = y; p.inst[q + 2] = z; p.inst[q + 3] = I[i + 3]; p.kind[r] = row; p.kind[r + 1] = S.kind[a + 1]; if (S.grow) { p.grow[r] = S.grow[a]; p.grow[r + 1] = S.grow[a + 1]; } else p.grow[r] = 0; p.org[r] = S.ox; p.org[r + 1] = S.oz;
     }
     const shown = this.shown; shown.length = 0; this.drawn = 0;
-    for (let j = 0; j < this.parts.length; j++) { const p = this.parts[j], c = at[j]; p.g.instanceCount = p.n = p.up = c; this.show(p, c > 0); this.drawn += c; if (!c) continue; for (const k of ['inst', 'kind', 'org']) { const b = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; b.clearUpdateRanges(); b.addUpdateRange(0, c * b.itemSize); b.needsUpdate = true; } shown.push(p.m); }
+    for (let j = 0; j < this.parts.length; j++) { const p = this.parts[j], c = at[j]; p.g.instanceCount = p.n = p.up = c; this.show(p, c > 0); this.drawn += c; if (!c) continue; for (const k of ['inst', 'kind', 'grow', 'org']) { const b = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; b.clearUpdateRanges(); b.addUpdateRange(0, c * b.itemSize); b.needsUpdate = true; } shown.push(p.m); }
     treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3)); return shown;
   }
   private seen = new Float64Array(28); private cast: THREE.Mesh[] = []; /** trees drawn for the eye and for the shadow, under `cull` */ inView = 0; casting = 0; private kinds: Uint8Array;
@@ -377,7 +388,7 @@ export class NearTrees {
     for (const p of this.parts) {
       const n = p.n; if (!n) continue; const { inst: I, kind: Q, org: O } = p, C = this.kinds; let a = 0, b = 0, moved = false;   // a: how many are in the picture; b: with them, how many cast into it
       for (let t = 0; t < n; t++) {
-        const q = t * 4, H = I[q + 3] / 10, row = Q[t * 2], cw = Q[t * 2 + 1] / 100, x = O[t * 2] + I[q] / 16, foot = I[q + 1] / 16, y = foot + H * 0.5, z = O[t * 2 + 1] + I[q + 2] / 16;
+        const q = t * 4, up = Math.max(1, treeShare(p.grow, t)) /* taller in a year ahead */, H = (I[q + 3] / 10) * up, row = Q[t * 2], cw = (Q[t * 2 + 1] / 100) * up ** TREE_WIDE, x = O[t * 2] + I[q] / 16, foot = I[q + 1] / 16, y = foot + H * 0.5, z = O[t * 2 + 1] + I[q + 2] / 16;
         // the most a crown reaches (head() above), and a third over for the clumps at its edge and the wind
         const rad = Math.min(18, cw > 0 ? cw * 0.53 : Math.min(H * 0.44, 6.4) * (row ? Math.max(1, traits[(row * W + 3) * 4]) : 1)) * 1.35 + 1, R = Math.hypot(H * 0.65 + 1, rad);
         const down = Math.min(20000, (y + H + 1 - LOWEST) / Math.max(sun.y, 0.01)), wide = R + focus * STALE.focus + Math.hypot(x - eye.x, y - eye.y, z - eye.z) * STALE.eye; let kind = 0;
@@ -387,16 +398,16 @@ export class NearTrees {
       // each tree out of its place changed for one that belongs there, and those in their places left alone
       const put = (from: number, to: number, kind: number, rest: number) => { for (let t = from, u = rest; t < to; t++) if (C[t] !== kind) { while (C[u] !== kind) u++; this.swap(p, t, u); C[u] = C[t]; C[t] = kind; u++; moved = true; } }; put(0, a, 0, a); put(a, b, 1, b);
       // sent to the GPU only when the order of those drawn has changed, or more are drawn than it holds
-      if (moved || b > p.up) { p.up = b; if (b) for (const k of ['inst', 'kind', 'org']) { const t = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; t.clearUpdateRanges(); t.addUpdateRange(0, b * t.itemSize); t.needsUpdate = true; } }
+      if (moved || b > p.up) { p.up = b; if (b) for (const k of ['inst', 'kind', 'grow', 'org']) { const t = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; t.clearUpdateRanges(); t.addUpdateRange(0, b * t.itemSize); t.needsUpdate = true; } }
       p.g.instanceCount = a; this.show(p, a > 0); this.inView += a; this.casting += b;
       let s = p.s; if (!s) { const g = new THREE.InstancedBufferGeometry(); for (const [k, t] of Object.entries(p.g.attributes)) g.setAttribute(k, t); g.setIndex(p.g.getIndex()); s = p.s = new THREE.Mesh(g, arborDepth); s.frustumCulled = false; s.matrixAutoUpdate = false; s.renderOrder = 8; s.userData = { cast: true, depth: arborDepth, n: 1 }; }
       (s.geometry as THREE.InstancedBufferGeometry).instanceCount = b; cast.push(s);
     }
     return cast;
   }
-  private swap(p: { inst: Int16Array; kind: Uint16Array; org: Float32Array }, i: number, j: number) {
+  private swap(p: { inst: Int16Array; kind: Uint16Array; grow: Uint8Array; org: Float32Array }, i: number, j: number) {
     for (let k = 0; k < 4; k++) { const t = p.inst[i * 4 + k]; p.inst[i * 4 + k] = p.inst[j * 4 + k]; p.inst[j * 4 + k] = t; }
-    for (let k = 0; k < 2; k++) { const t = p.kind[i * 2 + k], u = p.org[i * 2 + k]; p.kind[i * 2 + k] = p.kind[j * 2 + k]; p.kind[j * 2 + k] = t; p.org[i * 2 + k] = p.org[j * 2 + k]; p.org[j * 2 + k] = u; }
+    for (let k = 0; k < 2; k++) { const t = p.kind[i * 2 + k], u = p.org[i * 2 + k], v = p.grow[i * 2 + k]; p.grow[i * 2 + k] = p.grow[j * 2 + k]; p.grow[j * 2 + k] = v; p.kind[i * 2 + k] = p.kind[j * 2 + k]; p.kind[j * 2 + k] = t; p.org[i * 2 + k] = p.org[j * 2 + k]; p.org[j * 2 + k] = u; }
   }
 }
 /** An icosahedron standing on a corner: its top, two rings of five and its bottom, faces wound outward. */

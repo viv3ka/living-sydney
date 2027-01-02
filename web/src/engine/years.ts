@@ -4,6 +4,7 @@
  * The shaders do the rest (era.ts). Loaded when a slider is first opened.
  */
 import * as THREE from 'three';
+import { treeMaterials } from './trees.ts';
 import { ERA_BASE, ERA_OFF, ERA_SPANS, ERA_U, setEra } from './era.ts';
 import type { Ahead, Gone } from './ahead.ts';
 import type { Engine } from './engine.ts';
@@ -12,7 +13,7 @@ import { splitClear } from './glass.ts';
 export interface Site { name: string; /** the landmarks it is made of, where it is more than one: a college's buildings */ names?: string[]; /** what to say of the years before its first stage */ before?: string; /** has a lighter form too, for when it is far off */ mid?: 1; from: number; to: number; /** where to see it from */ view: { lat: number; lon: number; dist: number; az: number; tilt: number }; stages: [number, string, string][]; x: number; z: number; r: number; /** ground left open there in earlier years (era.ts, inPit) */ pit?: { at: [number, number, number, number]; boxes: [number, number, number, number][]; from: number; to: number } }
 /** What is known of a building's year: 0 nothing, 1 an estimate, 2 a date. */
 export type Known = { year: number; kind: number };
-interface Index { from: number; /** when the first tower over the old height limit was finished */ tall: number; v: string; sites: Site[]; spans: { name: string; year: number; box: [number, number, number, number] }[] }
+interface Index { from: number; /** whether the trees have years too (bake_trees.py) */ trees?: boolean; /** when the first tower over the old height limit was finished */ tall: number; v: string; sites: Site[]; spans: { name: string; year: number; box: [number, number, number, number] }[] }
 interface Marks { rows: Uint8Array; kinds: Uint8Array; /** the year a plan takes each away, where one does */ gone: Map<number, number> }
 const SC = 32767 / 16, /** metres past its edge within which a landmark is drawn whole */ NEAR = 1200;
 
@@ -23,7 +24,14 @@ export class Years {
   /** the landmark with its own slider out, and its year */ site: number | null = null; siteYear = 0;
   private on = false; private ways = new WeakMap<THREE.BufferGeometry, 1>(); private marks = new Map<string, Marks>(); private flying = 0; private made: (THREE.Mesh[] | null)[] = []; /** the whole form of a site with a lighter one: asked for when the camera is near */ private whole: (THREE.Mesh[] | null)[] = []; private seen = '';
   private constructor(private en: Engine, readonly index: Index, /** what is planned, where that is known */ readonly ahead: Ahead | null) { if (ahead) en.city.plans = ahead.meshes; index.spans.slice(0, ERA_SPANS).forEach((s, i) => { ERA_U.uSpanBox.value[i].set(...s.box); ERA_U.uSpanYear.value[i] = s.year - ERA_BASE; }); index.sites.forEach((s, k) => { if (!s.pit) return; ERA_U.uPitAt.value.set(...s.pit.at); ERA_U.uPitBox.value.forEach((v, i) => v.set(...(s.pit!.boxes[i] ?? [1, -1, 1, -1]))); ERA_U.uPitYear.value.set(s.pit.from - ERA_BASE, s.pit.to - ERA_BASE, k); }); en.city.isUp = (key, row) => this.standing(key, row); en.city.staged = (b) => index.sites.some((s, k) => ERA_U.uSiteYear.value[k] >= 0 && s.x > b[0] && s.x < b[2] && s.z > b[1] && s.z < b[3] && b[2] - b[0] > s.r); en.onFrame.push(() => this.frame()); }
-  static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); const d = await r.json(), a = await import('./ahead.ts').then((m) => m.Ahead.open(en)).catch((e) => { console.warn('plans:', e); return null; }); return new Years(en, d, a); }
+  static async open(en: Engine): Promise<Years> { const r = await fetch('city/y/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('no years for this city'); const d = await r.json(), a = await import('./ahead.ts').then((m) => m.Ahead.open(en)).catch((e) => { console.warn('plans:', e); return null; }); if (d.trees) await Years.ready(en); return new Years(en, d, a); }
+  private static kept: THREE.Material[] = [];
+  /** Has the card build the trees' shaders with the years in them while the page goes on, for the slider's first frame not to wait on them; three seconds at most. */
+  private static async ready(en: Engine) {
+    const s = new THREE.Scene(), g = new THREE.BufferGeometry(); for (const n of ['position', 'part', 'inst', 'kind', 'grow']) g.setAttribute(n, new THREE.Float32BufferAttribute(new Float32Array(12), 4));
+    for (const m of [...en.city.near.warmers(), ...treeMaterials.filter((m) => !m.defines?.ARBOR).map((m) => new THREE.Mesh(g, m))]) { const o = m.material as THREE.ShaderMaterial, c = new THREE.ShaderMaterial({ uniforms: o.uniforms, vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, defines: { ...o.defines }, alphaToCoverage: o.alphaToCoverage }); setEra([c], true); this.kept.push(c); s.add(new THREE.Mesh(m.geometry, c)); }
+    await Promise.race([en.r.compileAsync(s, en.rig.cam).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+  }
   private get shown(): number | null { return this.site !== null ? this.siteYear : this.year; }
   /** Whether an earlier year is shown, of the city or of a landmark. */
   get past(): boolean { const y = this.shown; return y !== null && y < new Date().getFullYear(); }
@@ -41,7 +49,7 @@ export class Years {
     ERA_U.uPale.value = this.year === null ? 0 : Math.min(1, Math.max(0, 1 - (this.year - today))); this.ahead?.show(this.year !== null && this.year > today);
     // a landmark is drawn by its stages once they have come, and until then as the tiles have it
     S.fill(-1); this.index.sites.forEach((_, k) => { const y = this.site === k ? this.siteYear : this.year; if (on && y !== null) { if (!this.made[k]) void this.make(k, false); else if (y < last) S[k] = y - ERA_BASE; } this.show(k); });
-    if (on !== this.on) { this.on = on; setEra(this.en.city.buildingMaterials(), on); }
+    if (on !== this.on) { this.on = on; setEra([...this.en.city.buildingMaterials(), ...(this.index.trees ? treeMaterials : [])], on); }
     const now = `${ERA_U.uYear.value.toFixed(2)},${[...S].map((v) => v.toFixed(2))}`; if (now !== this.seen) { this.seen = now; this.en.sDirty = true; }
   }
   /** Draws a landmark's stages in the form that suits how far off it is. */
@@ -68,7 +76,7 @@ export class Years {
   }
   /** Gives the building tiles in view their years, a few files at a time. */
   private frame() {
-    if (!this.on) return; this.index.sites.forEach((s, k) => { if (s.mid) this.show(k); });
+    if (!this.on) return; this.index.sites.forEach((s, k) => { if (s.mid) this.show(k); }); this.plant();
     for (const t of this.en.city.buildingTiles()) {
       if (this.flying >= 8) return; const g = (t.objs[0] as THREE.Mesh).geometry; if (this.ways.has(g)) continue; this.ways.set(g, 1); this.flying++;
       read(`city/y/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.index.v}`).then((b) => {
@@ -78,6 +86,17 @@ export class Years {
         if (o !== total) throw new Error('years made from another bake of this tile'); const at = new THREE.BufferAttribute(a, 4, true); for (const x of t.objs) (x as THREE.Mesh).geometry.setAttribute('era', at);
         if (m) this.marks.set(t.key, { rows: new Uint8Array(b, 12 + 6 * n, m), kinds: new Uint8Array(b, 12 + 6 * n + m, m), gone: gone.row }); this.en.sDirty = true;
       }).catch((e) => console.warn('years:', t.key, e)).finally(() => { this.flying--; });
+    }
+  }
+  private asked = new WeakSet<object>();
+  /** The same for the tree tiles: when each tree was planted and how fast its kind grows. */
+  private plant() {
+    if (this.index.trees && this.year !== null) for (const t of this.en.city.treeTiles()) {
+      if (this.flying >= 8) return; if (this.asked.has(t)) continue; this.asked.add(t); this.flying++;
+      read(`city/y/t/${t.tx}_${t.ty}.bin?v=${this.index.v}`).then((b) => {
+        const d = new DataView(b); if (d.getUint32(0) !== 0x4c425431) throw new Error('unknown trees format'); // "LBT1"
+        const n = d.getUint32(4, true), part = (k: number) => new Uint8Array(b, 8 + k * n, n); this.en.city.plant(t, part(0), part(1), part(2)); this.en.sDirty = true;
+      }).catch((e) => console.warn('years of trees:', t.key, e)).finally(() => { this.flying--; });
     }
   }
   /** What is known of the year of a building picked from the map (tiles.ts pick); null before its tile's years are in. */

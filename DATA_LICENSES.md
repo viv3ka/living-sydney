@@ -15,6 +15,9 @@ Sydney (`tools/bake/cities/sydney.py`):
   [BBBike](https://download.bbbike.org/osm/)
 - [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) (© DLR, CC BY 4.0): the year each 30 m square was first built on,
   1985 to 2015, read at each building for the years slider (`tools/years/`). Recorded dates there are OpenStreetMap's (ODbL) and Wikidata's (CC0), by way of the wiki
+- Trees on the years slider (`tools/years/tree_growth.py`, `bake_trees.py`): growth rates and ages fitted from the USFS Urban Tree Database (a US Government
+  work) and the City of Port Phillip's trees (2022, CC BY 2.5 AU); planting years and trunks from the councils' inventories listed here; the dates of
+  documented avenues from Wikipedia, each with its page in `shared/history/<id>.json`.
 - [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints and heights, coastline
 - Suburb and locality boundaries: © State of New South Wales (Spatial Services, Department of Customer Service),
   [NSW Administrative Boundaries, Suburb](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-administrative-boundaries-suburb),

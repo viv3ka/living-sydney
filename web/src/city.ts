@@ -136,7 +136,7 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
   if (lk) chooseLink(lk); else if (tr) chooseTree(tr); else if (b) chooseBuilding(e, b); else app.select(null); });
 type Hit<T> = NonNullable<T>;
 const chooseLink = (lk: { key: string; i: number; point: THREE.Vector3 }) => app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z });
-const chooseTree = (tr: Hit<ReturnType<typeof en.city.pickTree>>) => app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown });
+const chooseTree = (tr: Hit<ReturnType<typeof en.city.pickTree>>) => app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown, planted: tr.planted });
 const chooseBuilding = (e: MouseEvent, b: Hit<ReturnType<typeof en.city.boxAt>>) => app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base, box: b.box, attr: en.probe(e.clientX, e.clientY, en.city.buildingProbe(b.box)) });
 /** A click by someone in the street, on neither a mark nor a vehicle: what the picture shows there, `away` metres off. The ground is somewhere to
  *  walk; else it is a building, if on its walls, a tree, or someone on a path, which finds the path. */
